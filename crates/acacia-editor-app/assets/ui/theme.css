@@ -647,6 +647,45 @@ html, body {
     cursor: default;
 }
 
+input[type="checkbox"] {
+    appearance: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 14px;
+    height: 14px;
+    padding: 0;
+    border-width: 0;
+    border-radius: var(--r-xs);
+    background-color: var(--bg-inset);
+    box-shadow: inset 0 1px 2px rgba(0, 0, 0, .35);
+    color: transparent;
+    font-size: 10px;
+    font-weight: 700;
+    line-height: 1;
+    flex-shrink: 0;
+    cursor: pointer;
+}
+
+input[type="checkbox"]:checked {
+    background-color: var(--accent);
+    box-shadow: none;
+    color: var(--text-on-accent);
+}
+
+input[type="checkbox"]:checked::after {
+    content: "✓";
+    color: var(--text-on-accent);
+    font-size: 10px;
+    font-weight: 700;
+    line-height: 1;
+}
+
+input[type="checkbox"]:disabled {
+    opacity: 0.55;
+    cursor: default;
+}
+
 .switch {
     position: relative;
     display: inline-flex;
@@ -970,24 +1009,13 @@ html, body {
 }
 
 .segment {
+    --segment-weight: 0;
     flex-basis: 0;
+    flex-grow: var(--segment-weight, 0);
     min-width: 0;
     border-radius: 2px;
     background-color: #262833;
 }
-
-.segment.w1 { flex-grow: 1; }
-.segment.w2 { flex-grow: 2; }
-.segment.w3 { flex-grow: 3; }
-.segment.w4 { flex-grow: 4; }
-.segment.w5 { flex-grow: 5; }
-.segment.w6 { flex-grow: 6; }
-.segment.w7 { flex-grow: 7; }
-.segment.w8 { flex-grow: 8; }
-.segment.w9 { flex-grow: 9; }
-.segment.w10 { flex-grow: 10; }
-.segment.w11 { flex-grow: 11; }
-.segment.w12 { flex-grow: 12; }
 
 .segment.is-done {
     background-color: var(--text-2);

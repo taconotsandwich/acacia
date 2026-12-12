@@ -502,20 +502,26 @@ fn hot_reload_is_not_a_global_build_feature() {
 }
 
 #[test]
-fn dynamic_plugin_features_follow_actual_dev_outputs() {
-    assert!(dynamic_plugin_cargo_features(false, BuildProfile::Dev, true).is_empty());
-    assert_eq!(
-        dynamic_plugin_cargo_features(true, BuildProfile::Dev, true),
-        ["native-plugin-dylib", "hot-reload"]
-    );
-    assert_eq!(
-        dynamic_plugin_cargo_features(true, BuildProfile::Dev, false),
-        ["native-plugin-dylib"]
-    );
-    assert_eq!(
-        dynamic_plugin_cargo_features(true, BuildProfile::Release, true),
-        ["native-plugin-dylib"]
-    );
+fn dylib_plugin_mode_follows_shipped_libraries_profile_and_reload() {
+    for profile in [BuildProfile::Dev, BuildProfile::Release] {
+        for hot_reload in [false, true] {
+            let mode = DylibPluginMode::new(false, profile, hot_reload);
+            assert_eq!(mode, DylibPluginMode::NoLibraries, "{profile:?} {hot_reload}");
+            assert!(mode.cargo_features().is_empty());
+        }
+    }
+    let dev_reload = DylibPluginMode::new(true, BuildProfile::Dev, true);
+    assert_eq!(dev_reload, DylibPluginMode::Reload);
+    assert_eq!(dev_reload.cargo_features(), ["native-plugin-dylib", "hot-reload"]);
+    for (profile, hot_reload) in [
+        (BuildProfile::Dev, false),
+        (BuildProfile::Release, false),
+        (BuildProfile::Release, true),
+    ] {
+        let mode = DylibPluginMode::new(true, profile, hot_reload);
+        assert_eq!(mode, DylibPluginMode::Load, "{profile:?} {hot_reload}");
+        assert_eq!(mode.cargo_features(), ["native-plugin-dylib"]);
+    }
 }
 
 #[test]
@@ -610,16 +616,16 @@ fn dev_csharp_build_uses_coreclr_and_builds_source_generator() {
 }
 
 #[test]
-fn ensure_source_generator_dll_honors_cancellation() {
+fn ensure_weaver_dll_honors_cancellation() {
     let dir = tempfile::tempdir().unwrap();
     std::fs::write(
         dir.path().join("acacia.toml"),
-        "[project]\nname = \"sg-cancel\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n",
+        "[project]\nname = \"weaver-cancel\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n",
     )
     .unwrap();
     let mut ctx = BuildContext::new(dir.path(), BuildProfile::Dev, TargetPlatform::detect_host()).unwrap();
     ctx.process_cancellation = Some(std::sync::Arc::new(std::sync::atomic::AtomicBool::new(true)));
-    let err = super::managed_source_generator::ensure_source_generator_dll(&ctx).unwrap_err();
+    let err = super::managed_weaver::ensure_weaver_dll(&ctx).unwrap_err();
     assert!(matches!(
         err,
         CliError::Process(ref proc_err) if proc_err.kind == acacia_process_supervisor::ProcessRunErrorKind::Canceled

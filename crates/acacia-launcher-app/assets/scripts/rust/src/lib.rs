@@ -1,8 +1,10 @@
 #![forbid(unsafe_code)]
 
 use acacia_script_rs::{ScriptCtx, Update, script};
-use acacia_ui_api::UiDocumentInstanceId;
 use acacia_ui_api::input_port::UiInputPort;
+use acacia_ui_api::{
+    UiCommandId, UiCommandResultValueData, UiDocumentInstanceId, UiElementId, UiEventId, UiEventPhase,
+};
 use acacia_ui_script::{UiActionEvent, UiCollectionRows, UiPresentationCommands, UiPresentationSnapshot};
 use acacia_window::{
     PRIMARY_WINDOW_ID, TextInputClaims, TextInputOwner, WindowCommands, WindowInputFrames, WindowMenus, Windows,
@@ -16,6 +18,56 @@ pub mod state;
 mod view;
 use menu::PopupRequest;
 use state::LauncherState;
+
+#[derive(Clone, Default)]
+struct CreateDialog {
+    element: Option<UiElementId>,
+    lookup: Option<UiCommandId>,
+    open: bool,
+}
+
+impl CreateDialog {
+    fn mount(&mut self, commands: &mut UiPresentationCommands, document: UiDocumentInstanceId) {
+        *self = Self {
+            lookup: Some(commands.find_element(document, "new-project-backdrop")),
+            ..Self::default()
+        };
+    }
+
+    fn poll(&mut self, snapshot: &UiPresentationSnapshot) {
+        if let Some(result) = self.lookup.and_then(|lookup| snapshot.result(lookup)) {
+            if let Ok(UiCommandResultValueData::Element(element)) = result.value.data() {
+                self.element = Some(element);
+            }
+            self.lookup = None;
+        }
+    }
+
+    fn follow(&mut self, event: &UiActionEvent) {
+        if event.authored_id() == "new-project-backdrop" && event.what() == (UiEventId::Popup, UiEventPhase::End) {
+            self.open = false;
+        }
+    }
+
+    fn changing(&self, wanted: bool) -> bool {
+        self.element.is_some() && self.open != wanted
+    }
+
+    fn apply(&mut self, commands: &mut UiPresentationCommands, wanted: bool) {
+        let Some(element) = self.element else {
+            return;
+        };
+        if self.open == wanted {
+            return;
+        }
+        if wanted {
+            commands.open_modal(element, None);
+        } else {
+            commands.close_popup(element);
+        }
+        self.open = wanted;
+    }
+}
 
 #[script(access(
     resource_read(UiPresentationSnapshot, Windows, TextInputClaims),
@@ -37,6 +89,7 @@ pub struct LauncherShell {
     collections: UiCollectionRows,
     keys: keys::Keys,
     menu: menu::Menu,
+    create_dialog: CreateDialog,
     /// Whether the window had focus at the last update, once it has said.
     window_focused: Option<bool>,
     /// Whether a text field had focus when the native menu was last set.
@@ -92,6 +145,7 @@ impl Update for LauncherShell {
         let Some((document, focused)) = cx.resource::<UiPresentationSnapshot>().and_then(|snapshot| {
             self.keys.poll(&snapshot);
             self.menu.poll(&snapshot);
+            self.create_dialog.poll(&snapshot);
             snapshot
                 .documents()
                 .iter()
@@ -139,15 +193,20 @@ impl Update for LauncherShell {
             state.rescan();
         }
         self.window_focused = window_focused;
+        let wizard_was_open = state.controller.wizard().open;
         for event in events {
             self.last_action = event.sequence();
             self.keys.follow(&mut state, &event);
             self.menu.follow(&event, &mut state);
+            self.create_dialog.follow(&event);
             commands::dispatch(&mut state, &event);
         }
         let popup_request = self.menu.finish_batch(&mut state, native_results);
-        self.keys.press(&mut state, &presses, focused);
+        if !wizard_was_open {
+            self.keys.press(&mut state, &presses, focused);
+        }
         let clipboard = state.clipboard.take();
+        let create_open = state.controller.wizard().open;
         let view = (self.document != Some(document) || self.revision != state.revision)
             .then(|| view::View::from_state(&state));
         self.revision = state.revision;
@@ -166,7 +225,12 @@ impl Update for LauncherShell {
         if let Some(text) = clipboard {
             copy(cx, text);
         }
-        if view.is_none() && !self.keys.focusing() && !self.menu.changing() && !text_edited {
+        if view.is_none()
+            && !self.keys.focusing()
+            && !self.menu.changing()
+            && !self.create_dialog.changing(create_open)
+            && !text_edited
+        {
             return;
         }
         let Some(mut commands) = cx.resource_mut::<UiPresentationCommands>() else {
@@ -176,6 +240,7 @@ impl Update for LauncherShell {
             self.collections.clear();
             self.keys.mount(&mut commands, document.0);
             self.menu.mount(&mut commands, document.0);
+            self.create_dialog.mount(&mut commands, document.0);
         }
         if let Some(view) = view {
             view.publish(&mut commands, document.0, &mut self.collections);
@@ -185,6 +250,7 @@ impl Update for LauncherShell {
         }
         self.keys.focus(&mut commands);
         self.menu.apply(&mut commands);
+        self.create_dialog.apply(&mut commands, create_open);
         self.document = Some(document);
     }
 }

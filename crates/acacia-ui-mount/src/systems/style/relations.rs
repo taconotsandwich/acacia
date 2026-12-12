@@ -130,9 +130,6 @@ impl DomAccess for TrackedDom<'_> {
     fn inline_declarations(&self, idx: u32) -> &[Declaration] {
         self.view.inline_declarations(idx)
     }
-    fn presentation_declarations(&self, idx: u32) -> &[Declaration] {
-        self.view.presentation_declarations(idx)
-    }
     fn is_checked(&self, idx: u32) -> bool {
         self.note(Read::Input(idx));
         DomAccess::is_checked(&self.view, idx)
@@ -153,7 +150,7 @@ impl DomAccess for TrackedDom<'_> {
         self.note(Read::Input(idx));
         self.note(Read::Children(idx));
         let has_slot =
-            self.view.dom.element_children(idx).next().is_none() && self.view.dom.direct_text_nodes(idx).count() <= 1;
+            self.view.element_children(idx).next().is_none() && self.view.direct_text_nodes(idx).count() <= 1;
         acacia_ui_style::selector::is_control_read_write(self, idx, has_slot)
     }
     fn is_in_range(&self, idx: u32) -> bool {

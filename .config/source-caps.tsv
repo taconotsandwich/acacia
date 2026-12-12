@@ -275,7 +275,6 @@ crates/acacia-build/src/build/content_group_assets.rs	-	1
 crates/acacia-build/src/build/content_groups.rs	-	6
 crates/acacia-build/src/build/embedded_host/testing.rs	-	1
 crates/acacia-build/src/build/managed.rs	-	1
-crates/acacia-build/src/build/managed_source_generator.rs	-	4
 crates/acacia-build/src/build/native_plugins.rs	-	4
 crates/acacia-build/src/build/no_std_host.rs	-	1
 crates/acacia-build/src/build/no_std_host/render.rs	-	3
@@ -294,7 +293,6 @@ crates/acacia-build/src/tests/build/browser_wasm.rs	-	1
 crates/acacia-build/src/tests/build/cargo_graph/artifacts.rs	-	1
 crates/acacia-build/src/tests/build/command_control.rs	-	1
 crates/acacia-build/src/tests/build/input_scheme_tests.rs	-	4
-crates/acacia-build/src/tests/build/managed_runtime_tests/publish.rs	-	2
 crates/acacia-build/src/tests/build/managed_runtime_tests/runtime.rs	-	4
 crates/acacia-build/src/tests/build/mod.rs	-	1
 crates/acacia-build/src/tests/build/native_plugin_control.rs	-	2
@@ -628,8 +626,6 @@ crates/acacia-project/src/native_plugins.rs	-	1
 crates/acacia-project/src/native_plugins/editor_image.rs	-	2
 crates/acacia-project/src/native_plugins/editor_native.rs	-	1
 crates/acacia-project/src/native_plugins/engine_source.rs	-	4
-crates/acacia-project/src/scaffold/dotnet_project.rs	-	8
-crates/acacia-project/src/scaffold/dotnet_project/input_sources.rs	-	1
 crates/acacia-project/src/tests/cargo_workspace.rs	-	1
 crates/acacia-project/src/tests/cargo_workspace/builds.rs	-	1
 crates/acacia-project/src/tests/manifest/mod.rs	-	1
@@ -648,7 +644,6 @@ crates/acacia-project/src/tests/native_plugins/play_image_backends.rs	-	1
 crates/acacia-project/src/tests/native_plugins/play_image_packages.rs	-	2
 crates/acacia-project/src/tests/native_plugins/play_image_profiles.rs	-	1
 crates/acacia-project/src/tests/native_plugins/prebuilt.rs	-	1
-crates/acacia-project/src/tests/scaffold/build_props.rs	-	4
 crates/acacia-project/src/tests/scaffold/package_and_helpers.rs	-	1
 crates/acacia-project/src/tests/scaffold/project_files.rs	-	1
 crates/acacia-project/src/tests/toolchain.rs	-	1
@@ -685,7 +680,7 @@ crates/acacia-script-cs/tests/fixtures/ScriptTestAssembly/InputFixedStepScript.c
 crates/acacia-script-cs/tests/fixtures/ScriptTestAssembly/InputTimingScript.cs	-	1
 crates/acacia-script-cs/tests/fixtures/ScriptTestAssembly/NetworkActor.cs	-	3
 crates/acacia-script-cs/tests/fixtures/ScriptTestAssembly/NetworkActorOrders.cs	-	2
-crates/acacia-script-cs/tests/fixtures/ScriptTestAssembly/UiPresentationProbe.cs	-	15
+crates/acacia-script-cs/tests/fixtures/ScriptTestAssembly/UiPresentationProbe.cs	-	14
 crates/acacia-script-cs/tests/fixtures/ScriptTestAssembly/UiPresentationProxyProbe.cs	-	3
 crates/acacia-script-cs/tests/fixtures/ScriptTestAssembly/WovenCollectionReferenceScript.cs	-	1
 crates/acacia-script-cs/tests/fixtures/managed_storage.rs	-	1
@@ -809,7 +804,6 @@ crates/acacia-tween/tests/integration/capacity_lifecycle.rs	-	1
 crates/acacia-tween/tests/integration/timeline.rs	-	1
 crates/acacia-tween/tests/scale.rs	-	1
 crates/acacia-tween/tests/support/performance.rs	-	1
-crates/acacia-tweening-editor/src/tests/session/preview.rs	-	1
 crates/acacia-ufbx/src/frontend/animation.rs	-	2
 crates/acacia-ui-compiler/src/tests/compile/collection.rs	-	1
 crates/acacia-ui-compiler/src/tests/compile/component.rs	-	1
@@ -1552,12 +1546,10 @@ dotnet/Acacia/Engine/Tests/TweenSequenceEasingTests.cs	-	1
 dotnet/Acacia/Engine/Tests/TweenSequenceTests.cs	-	1
 dotnet/Acacia/Engine/Tests/TweenSerializationTests.cs	-	4
 dotnet/Acacia/Engine/Tests/TweenTypedBindingTests.cs	-	5
-dotnet/Acacia/Engine/Tests/TweenUiTargetTests.cs	-	13
 dotnet/Acacia/Engine/Tests/TweenWaitRetirementTests.cs	-	1
 dotnet/Acacia/Engine/Tests/UIActionBatchDecoderTests.cs	-	1
 dotnet/Acacia/Engine/Tests/UiCanonicalMessageTests.cs	-	11
-dotnet/Acacia/Engine/Tests/UiPropertyReadTests.cs	-	5
-dotnet/Acacia/Engine/Tests/UiPropertyValueTests.cs	-	2
+dotnet/Acacia/Engine/Tests/UiPropertyReadTests.cs	-	4
 dotnet/Acacia/Engine/Tests/VolumetricCloudsTests.cs	-	3
 dotnet/Acacia/Engine/Tests/VolumetricFogTests.cs	-	2
 dotnet/Acacia/Engine/Tests/WaterApiValidationTests.cs	-	1
@@ -1621,10 +1613,6 @@ dotnet/Acacia/Engine/UI/UIPresentationCollections.cs	-	3
 dotnet/Acacia/Engine/UI/UIPresentationScroll.cs	-	1
 dotnet/Acacia/Engine/UI/UIPresentationTree.cs	-	1
 dotnet/Acacia/Engine/UI/UiMessageBuilder.cs	-	3
-dotnet/Acacia/Engine/UI/UiPropertyValue.Compound.cs	-	2
-dotnet/Acacia/Engine/UI/UiPropertyValue.Paint.cs	-	1
-dotnet/Acacia/Engine/UI/UiPropertyValue.Read.cs	-	1
-dotnet/Acacia/Engine/UI/UiStyleOperations.cs	-	1
 dotnet/Acacia/Engine/UI/UiWire.Direct.cs	-	9
 dotnet/Acacia/Engine/Water/Buoyancy.cs	-	5
 dotnet/Acacia/Engine/Water/WaterSurface.cs	-	8

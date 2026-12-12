@@ -12,12 +12,12 @@ impl UiExtensionElements<'_> {
         placement: Option<acacia_ui_paint::UiImagePlacement>,
     ) -> Result<bool, UiExtensionRefusal> {
         let instance = self.instance_mut(element)?;
-        let node = instance.resolve(element.element)?;
-        if instance.nodes[node as usize].image_placement == placement {
+        let mut live = instance.resolve_live_node_mut(element.element)?;
+        if live.state().image_placement == placement {
             return Ok(false);
         }
-        instance.nodes[node as usize].image_placement = placement;
-        instance.mark_dirty(node, acacia_ui_layout::DirtyFlags::PAINT_DIRTY);
+        live.state_mut().image_placement = placement;
+        live.mark_dirty(acacia_ui_layout::DirtyFlags::PAINT_DIRTY);
         Ok(true)
     }
 
@@ -31,10 +31,8 @@ impl UiExtensionElements<'_> {
         // package must use the mounted handle for those, never alias them.
         Ok(id.filter(|id| {
             instance
-                .dom()
-                .nodes
-                .iter()
-                .filter(|node| node.local_id.as_deref().or(node.id.as_deref()) == Some(*id))
+                .live_nodes()
+                .filter(|live| live.node().local_id.as_deref().or(live.node().id.as_deref()) == Some(*id))
                 .take(2)
                 .count()
                 == 1
@@ -51,14 +49,13 @@ impl UiExtensionElements<'_> {
     ) -> Result<bool, UiExtensionRefusal> {
         let old = self.dynamic_image(element)?;
         let instance = self.instance_mut(element)?;
-        let node = instance.resolve(element.element)?;
-        let mut changed = instance.set_image_source_at(
-            node,
+        let mut live = instance.resolve_live_node_mut(element.element)?;
+        let mut changed = live.set_image_source(
             key.filter(|key| !key.is_empty())
                 .map(|key| UiImageSource::Asset(key.to_owned())),
         );
-        if instance.nodes[node as usize].image_placement.take().is_some() {
-            instance.mark_dirty(node, acacia_ui_layout::DirtyFlags::PAINT_DIRTY);
+        if live.state_mut().image_placement.take().is_some() {
+            live.mark_dirty(acacia_ui_layout::DirtyFlags::PAINT_DIRTY);
             changed = true;
         }
         if let Some(id) = old {

@@ -30,8 +30,8 @@ Package: none. Zone: tooling.
 | `build` | `BuildOptions`, `cmd_build`, `cmd_build_with_options`, `build_project`, `build_project_report_outcome` (an editor-protocol `BuildReport`), and the step order |
 | `context`, `profile_options`, `host_config`, `window_config`, `release_profile`, `scripting_package`, `engine_paths` | `BuildContext` and the checks that run before any work: host profile, window features, release `build-std` settings, the C# scripting package against the sources present |
 | `assets`, `import_lifetime`, `authoring_registry`, `node_capabilities`, `zone_validation`, `packages`, `package_dependencies`, `shader_validation`, `particle_validation`, `package_shaders` | Project packages through `acacia-pkg` (install, `packages.lock`, local overrides); import through the project import service, package asset merge, node packing with descriptor-id component keys, capabilities derived from packed nodes, zone profile validation; the baked shader library; particle effects and the emitters that play them |
-| `managed`, `managed_*`, `dotnet_command`, `dotnet_output`, `web_managed`, `web_bridge`, `web_boot`, `browser_wasm` | C#: IL weaver and source generator, `Directory.Build.props`, CoreCLR or NativeAOT, browser-wasm for Web, script metadata, project test assemblies, output roots |
-| `native_plugins`, `project_play`, `cargo_graph` | Native plugins: built as dylibs into the data directory, or handed to the host graph (release, no-std, Rust scripts); script inspection; engine checkout mismatch checks |
+| `managed`, `managed_*`, `sdk_prepare`, `dotnet_command`, `dotnet_output`, `web_managed`, `web_bridge`, `web_boot`, `browser_wasm` | C#: IL weaver, `Acacia.Sdk` on-demand engine preparation, CoreCLR or NativeAOT, browser-wasm for Web, script metadata, project test assemblies, output roots |
+| `native_build`, `native_plugins`, `project_play`, `cargo_graph` | `[build.native.<id>]` project steps (`step_run_native_build_steps`); native plugins built as dylibs into the data directory or handed to the host graph (release, no-std, Rust scripts); script inspection; generated host graph checks (`GeneratedHostPolicy`, `DylibPluginMode::for_build`); engine checkout mismatch checks |
 | `runtime`, `embedded_host`, `no_std_host`, `runtime_cache`, `runtime_toolchain`, `release_paths`, `cargo_jobs`, `gamepad`, `audio_toolchain` | The runtime compile: the generated host crate (linking `$ORIGIN/../lib` on Linux for `ProjectKind::Tool`), its cargo features, cross toolchains, path remapping, the `runtime-build.toml` receipt |
 | `content_groups`, `content_group_assets`, `content_group_format`, `content_image`, `runtime_manifest` | Content groups and the `catalog.bin` catalog; `runtime.bin` and the staged project settings |
 | `runtime_stage`, `wasm`, `bundle_step`, `web_bundle`, `size_report`, `progress` | `step_link`: copies runtime, scripts and data into the build's `linked` directory; `wasm-bindgen` for Web; dispatch to a bundler, the Web bundle, the optional size report, stage timings |
@@ -57,16 +57,15 @@ Package: none. Zone: tooling.
 
 `build_project_outcome` rejects the editor role and server builds for
 targets without server support, opens the import store, and creates the
-`BuildContext`. `build_context_outcome` then validates host, window,
-release and managed-mode settings, the platform package and the
-scripting package, and runs the stages of `BuildStage` in order, timing
-each: resolve packages, import assets, merge package assets, validate
-audio buses, compile scripts, compile shaders, build native plugins,
-write `runtime.bin`, stage project settings, pack nodes (then check
-emitters against their effects), pack content groups, write
-`catalog.bin`, compile the runtime, stage the player (`step_link`),
-bundle, and optionally measure the bundle. The import service is shut
-down after node packing, whether the steps succeeded or not.
+`BuildContext`. `build_context_outcome` then validates host, window, release
+and managed-mode settings, the platform package and the scripting package,
+and runs `BuildStage` in order, timing each: resolve packages, import
+assets, merge package assets, validate audio buses, run native build steps,
+compile scripts, compile shaders, build native plugins, write `runtime.bin`,
+stage project settings, pack nodes (and check emitters), pack content
+groups, write `catalog.bin`, compile the runtime, stage the player
+(`step_link`), bundle (with native build step outputs), and optionally
+measure the bundle. The import service shuts down after node packing.
 
 ## Invariants and decisions
 
@@ -78,7 +77,9 @@ down after node packing, whether the steps succeeded or not.
    crate (`embedded_host`) on `acacia-runtime` without default features.
    Embedded plugins join that graph, so the engine links once; a plugin
    anchored to another engine checkout fails `validate_generated_host_graph`.
-   Host graphs are judged without proc-macros, which run on the build host.
+   Host graphs are judged without proc-macros, which run on the build host,
+   against the build's `GeneratedHostPolicy`: only a dev build that reloads
+   plugin libraries admits the `hot-reload` chain and its `notify` watcher.
 3. Runtime features come from the content, not from guesses: the package
    set (`runtime_cargo_features_for_build`), node reference support from
    the packed nodes (`PackedNodeCapabilities`) and the lz4 or zstd
@@ -145,4 +146,5 @@ down after node packing, whether the steps succeeded or not.
 - `cmd_build`, `cmd_build_with_options`, `build_project` and
   `build_project_report_outcome`, for `acacia-cli` and `acacia-run`.
 - `build_packaged_project_tests` and `compile_managed_project_tests`, for
-  `acacia-test-runner`; `validate_dlc`, for `acacia check`.
+  `acacia-test-runner`; `prepare_sdk`, for `acacia internal prepare-sdk`;
+  `validate_dlc`, for `acacia check`.

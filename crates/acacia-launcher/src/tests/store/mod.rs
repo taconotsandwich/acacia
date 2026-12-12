@@ -217,6 +217,23 @@ fn load_config_prunes_and_persists_sessions_whose_editor_exited() {
 }
 
 #[test]
+fn excluded_projects_persist_and_dedupe_across_reloads() {
+    let temp = tempfile::tempdir().unwrap();
+    let store = LauncherStore::at(temp.path().join("state"));
+    let mut config = store.load_config().unwrap().config;
+    let first = temp.path().join("projects/alpha");
+    let second = temp.path().join("projects/beta");
+    config.excluded_projects = vec![first.clone(), second.clone(), first.clone()];
+
+    store.save_config(&config).unwrap();
+    let state = fs::read_to_string(store.state_path()).unwrap();
+    assert!(state.contains("excluded_projects"), "{state}");
+
+    let reloaded = store.load_config().unwrap().config;
+    assert_eq!(reloaded.excluded_projects, vec![first, second]);
+}
+
+#[test]
 fn startup_files_live_in_the_projects_state_directory() {
     let temp = tempfile::tempdir().unwrap();
     let store = LauncherStore::at(temp.path().join("state"));

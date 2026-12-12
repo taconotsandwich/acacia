@@ -77,9 +77,7 @@ fn an_inset_is_read_in_the_layout_pixels_the_document_is_measured_in() {
 
     let top = node_index(&world, entity, "#top");
     assert_eq!(
-        canvas(&world, entity).nodes[top as usize]
-            .computed_style
-            .width,
+        canvas(&world, entity).style(top).width,
         LengthPercentageAuto::Px(44.0),
         "the backend reports physical pixels, like every other window measurement"
     );
@@ -95,9 +93,7 @@ fn a_rule_under_a_safe_area_condition_reaches_the_document() {
     let (mut world, entity) = input_canvas(markup, 400, 400);
     let notched = node_index(&world, entity, "#notched");
     assert_eq!(
-        canvas(&world, entity).nodes[notched as usize]
-            .computed_style
-            .width,
+        canvas(&world, entity).style(notched).width,
         LengthPercentageAuto::Px(1.0),
         "a window that says nothing draws over nothing"
     );
@@ -107,9 +103,7 @@ fn a_rule_under_a_safe_area_condition_reaches_the_document() {
     ui_style_resolution_system(&mut world);
 
     assert_eq!(
-        canvas(&world, entity).nodes[notched as usize]
-            .computed_style
-            .width,
+        canvas(&world, entity).style(notched).width,
         LengthPercentageAuto::Px(30.0)
     );
 }

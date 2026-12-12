@@ -1,34 +1,26 @@
 use std::path::Path;
 
+use acacia_scripting_build::DotnetSdk;
+
 use super::CliError;
 use super::dotnet_output::{DotnetOutput, game_engine_settings};
+use super::managed::ManagedSdkBuildProps;
 use super::managed_metadata::reset_metadata_assembly_list;
-use super::managed_source_generator::{inject_source_generator_targets, msbuild_absolute_path};
-use acacia_scripting_build::msbuild_property_arg;
 
 pub(super) fn build_coreclr_project(
     ctx: &super::BuildContext,
+    dotnet: &DotnetSdk,
     csproj: &Path,
     output_dir: &Path,
     configuration: &str,
-    metadata_assembly_list: &Path,
-    directory_build_props: Option<&Path>,
-    package_defines: &str,
+    sdk_props: &ManagedSdkBuildProps<'_>,
 ) -> Result<(), CliError> {
     let working_directory = managed_project_directory(csproj)?;
-    let dotnet_output = DotnetOutput::acquire(ctx, &game_engine_settings(package_defines))?;
+    let dotnet_output = DotnetOutput::acquire(ctx, &game_engine_settings(sdk_props.package_defines))?;
     std::fs::create_dir_all(output_dir)?;
-    reset_metadata_assembly_list(metadata_assembly_list)?;
-    let metadata_assembly_list = msbuild_absolute_path(metadata_assembly_list)?;
-    let directory_build_props = directory_build_props.map(msbuild_absolute_path).transpose()?;
+    reset_metadata_assembly_list(sdk_props.metadata_assembly_list)?;
+    let sdk_args = sdk_props.msbuild_arguments()?;
 
-    // The script csproj only needs to reference Acacia.Engine -- we silently
-    // attach the source generator here so the user's project doesn't have
-    // to know about engine-internal analyzers. The shipped metadata extractor
-    // consumes the generated manifests embedded in the final woven assemblies.
-    let injected_targets = inject_source_generator_targets(csproj)?;
-
-    let dotnet = super::dotnet_sdk(ctx)?;
     let mut command = dotnet.command_in(working_directory);
     command
         .arg("build")
@@ -37,24 +29,10 @@ pub(super) fn build_coreclr_project(
         .arg(configuration)
         .arg("-o")
         .arg(output_dir)
-        .arg(msbuild_property_arg(
-            "AcaciaMetadataAssemblyList",
-            &metadata_assembly_list.to_string_lossy(),
-        ));
-    if let Some(props) = directory_build_props.as_deref() {
-        command.arg(msbuild_property_arg(
-            "DirectoryBuildPropsPath",
-            &props.to_string_lossy(),
-        ));
-    }
-    command.args(dotnet_output.arguments());
-    let build_status = ctx.run_command(&mut command, "managed CoreCLR build");
+        .args(&sdk_args)
+        .args(dotnet_output.arguments());
+    let output = ctx.run_command(&mut command, "managed CoreCLR build")?;
     drop(dotnet_output);
-
-    // Always tear down the injected targets file before propagating errors.
-    let _ = injected_targets.cleanup();
-
-    let output = build_status?;
 
     if !output.status.success() {
         let stderr = String::from_utf8_lossy(&output.stderr);
@@ -81,59 +59,28 @@ pub(super) fn build_coreclr_project(
 }
 
 /// Publish the game's C# scripts as a self-contained CoreCLR (JIT) payload for a
-/// desktop release build.
+/// desktop release build through `Acacia.Sdk`.
 ///
-/// Unlike the framework-dependent dev build, this bundles the entire .NET
-/// runtime - CoreCLR, `libhostfxr`, and the framework assemblies - next to the
-/// game assembly, so a shipped game needs nothing installed on the player's
-/// machine, and precompiles the framework with ReadyToRun (crossgen2) to cut
-/// JIT startup cost. The runtime resolves this bundled `libhostfxr` because it
-/// sits in the same directory as the game's `*.runtimeconfig.json`.
-///
-/// `GenerateRuntimeConfigurationFiles=true` is required: a class-library project
-/// emits no `*.runtimeconfig.json` by default, but on a `--self-contained`
-/// publish the generated config carries `includedFrameworks`, which tells the
-/// bundled hostfxr to resolve CoreCLR from this directory rather than a shared
-/// framework. The runtime loader keys managed hosting on that config's presence.
-///
-/// Like a CoreCLR build, the published `GameAssembly.dll` is still IL (ReadyToRun
-/// adds precompiled native code alongside it, it does not strip the IL), so its
-/// exact Release graph can be harvested without a second build.
-///
-/// This is the DEFAULT desktop shipping path (NativeAOT is opt-in), so it carries
-/// the size-focused publish knobs. They live in the injected
-/// `Directory.Build.targets` (see `inject_source_generator_targets`), gated on the
-/// `AcaciaSelfContainedPublish` global property this function sets, so each stays
-/// overridable from the game's script csproj: `InvariantGlobalization=true` drops
-/// the app-local ICU payload; `DebuggerSupport`/`UseSystemResourceKeys` and the
-/// standard shipping feature switches harden the emitted `runtimeconfig.json`; and
-/// `AcaciaPublishReadyToRun` (default true) lets a game opt out of ReadyToRun for a
-/// smaller-but-slower-startup payload.
+/// Sets `AcaciaSelfContainedPublish=true` so `Acacia.Sdk` applies the overridable
+/// shipping defaults (`InvariantGlobalization=true`, release runtime-config
+/// switches, and `AcaciaPublishReadyToRun=true`).
 pub(super) fn publish_coreclr_self_contained(
     ctx: &super::BuildContext,
+    dotnet: &DotnetSdk,
     csproj: &Path,
     output_dir: &Path,
     rid: &str,
-    metadata_assembly_list: &Path,
-    directory_build_props: Option<&Path>,
-    package_defines: &str,
+    sdk_props: &ManagedSdkBuildProps<'_>,
 ) -> Result<(), CliError> {
     let working_directory = managed_project_directory(csproj)?;
-    let dotnet_output = DotnetOutput::acquire(ctx, &game_engine_settings(package_defines))?;
+    let dotnet_output = DotnetOutput::acquire(ctx, &game_engine_settings(sdk_props.package_defines))?;
     if output_dir.exists() {
         std::fs::remove_dir_all(output_dir)?;
     }
     std::fs::create_dir_all(output_dir)?;
-    reset_metadata_assembly_list(metadata_assembly_list)?;
-    let metadata_assembly_list = msbuild_absolute_path(metadata_assembly_list)?;
-    let directory_build_props = directory_build_props.map(msbuild_absolute_path).transpose()?;
+    reset_metadata_assembly_list(sdk_props.metadata_assembly_list)?;
+    let sdk_args = sdk_props.msbuild_arguments()?;
 
-    // Attach the Acacia source generator (GeneratedRuntimeBootstrap + the ECS
-    // field manifest the metadata extractor needs), exactly as the dev CoreCLR build
-    // does. Without it the user assembly has no managed hosting surface.
-    let injected_targets = inject_source_generator_targets(csproj)?;
-
-    let dotnet = super::dotnet_sdk(ctx)?;
     let mut command = dotnet.command_in(working_directory);
     command
         .arg("publish")
@@ -144,36 +91,13 @@ pub(super) fn publish_coreclr_self_contained(
         .arg(rid)
         .arg("--self-contained")
         .arg("true")
-        // Activate the size-focused knob block in the injected
-        // Directory.Build.targets (InvariantGlobalization, the release
-        // feature switches, and the ReadyToRun opt-out). ReadyToRun is no longer
-        // forced with a `-p:PublishReadyToRun=true` global: the targets file drives
-        // it from AcaciaPublishReadyToRun (default true, so R2R stays on) precisely
-        // so a game can opt out with `<AcaciaPublishReadyToRun>false</...>` -- a
-        // command-line global would override any csproj value and make the opt-out
-        // impossible.
         .arg("-p:AcaciaSelfContainedPublish=true")
         .arg("-o")
         .arg(output_dir)
-        .arg(msbuild_property_arg(
-            "AcaciaMetadataAssemblyList",
-            &metadata_assembly_list.to_string_lossy(),
-        ));
-    if let Some(props) = directory_build_props.as_deref() {
-        command.arg(msbuild_property_arg(
-            "DirectoryBuildPropsPath",
-            &props.to_string_lossy(),
-        ));
-    }
-    command.args(dotnet_output.arguments());
-    let publish_status = ctx.run_command(&mut command, "managed CoreCLR build");
+        .args(&sdk_args)
+        .args(dotnet_output.arguments());
+    let output = ctx.run_command(&mut command, "managed CoreCLR build")?;
     drop(dotnet_output);
-
-    // Always tear down the injected targets file before propagating errors so a
-    // cleanup failure can't mask the actual publish error.
-    let _ = injected_targets.cleanup();
-
-    let output = publish_status?;
 
     if !output.status.success() {
         let stderr = String::from_utf8_lossy(&output.stderr);

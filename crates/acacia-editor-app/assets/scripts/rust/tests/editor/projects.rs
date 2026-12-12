@@ -23,9 +23,8 @@ fn open(app: &App) -> bool {
     app.world.resource::<EditorPlatform>().new_project.open
 }
 
-/// Slint's scrim cancels on a click and the panel swallows one
-/// (`new_project_dialog.slint` 22-41), nothing handles Escape, and Enter in
-/// the name field creates (`accepted`, 70-73).
+/// The scrim and Escape cancel the managed dialog, clicking the panel keeps it,
+/// and Enter in the name field creates.
 #[test]
 fn the_scrim_cancels_the_panel_keeps_and_enter_creates() {
     let (mut app, thread, entity) = fixture();
@@ -33,12 +32,15 @@ fn the_scrim_cancels_the_panel_keeps_and_enter_creates() {
     let panel = asset_browser::rect(&app, entity, "new-project-dialog", None);
     click_at(&mut app, [panel.x + 8.0, panel.y + 8.0]);
     assert!(open(&app), "a click on the panel keeps it");
-    viewport::keys(&mut app, &[("Escape", true), ("Escape", false)]);
-    assert!(open(&app), "Escape keeps it");
     let scrim = asset_browser::rect(&app, entity, "new-project-backdrop", None);
     assert_eq!(scrim.y, 36.0, "the scrim leaves the top bar");
     click_at(&mut app, [scrim.x + 8.0, scrim.y + 8.0]);
     assert!(!open(&app), "a click on the scrim cancels");
+    assert!(app.world.resource::<EditorPlatform>().requests.is_empty());
+    begin(&mut app, entity);
+    assert!(open(&app));
+    viewport::keys(&mut app, &[("Escape", true), ("Escape", false)]);
+    assert!(!open(&app), "Escape closes the managed dialog");
     assert!(app.world.resource::<EditorPlatform>().requests.is_empty());
     begin(&mut app, entity);
     type_name(&mut app, entity, "entered");

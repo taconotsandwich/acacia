@@ -5,6 +5,8 @@ mod split_views {
     const PAGE: &str = r#"<html><head><style>
 html,body { width:100%; height:100%; margin:0; padding:0; }
 acacia-split-view {width:200px;height:80px;}
+acacia-split-view.w160 {width:160px;}
+acacia-split-view.w300 {width:300px;}
 #first {min-width:60px;max-width:120px;}
 #second {min-width:80px;}
 button {width:40px;height:20px;}
@@ -184,10 +186,10 @@ button {width:40px;height:20px;}
     #[test]
     fn resizing_settles_the_numeric_fraction_against_authored_pane_limits() {
         let (mut world, entity) = navigation_world(PAGE);
-        restyle(&mut world, entity, "split", "width", &px_value(160.0));
+        restyle_class(&mut world, entity, "split", "w160", true);
         assert!((size(&world, entity, "#first").width - 74.0).abs() < 0.01);
         assert!((ratio(&world, entity) - 74.0 / 154.0).abs() < 0.0001);
-        restyle(&mut world, entity, "split", "width", &px_value(300.0));
+        restyle_class(&mut world, entity, "split", "w300", true);
         assert!((size(&world, entity, "#first").width - 120.0).abs() < 0.01);
         assert!((ratio(&world, entity) - 120.0 / 294.0).abs() < 0.0001);
         let before = ratio(&world, entity);

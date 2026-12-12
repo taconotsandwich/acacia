@@ -265,6 +265,17 @@ fn base_select_is_an_appearance_and_keeps_the_ua_control_defaults() {
 }
 
 #[test]
+fn base_is_an_appearance_and_formats_as_base() {
+    let sheet = parse_stylesheet("input { appearance: base; }").unwrap();
+    let style = resolve_style(&TestDom::single("input"), 0, None, std::slice::from_ref(&sheet));
+    assert_eq!(style.appearance, crate::Appearance::Base);
+    assert_eq!(
+        crate::CssProperty::Appearance(crate::Appearance::Base).format_css(),
+        "base"
+    );
+}
+
+#[test]
 fn slider_parts_resolve_on_range_inputs_and_progress_bars() {
     let sheet = parse_stylesheet(
         r#"

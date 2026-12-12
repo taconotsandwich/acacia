@@ -186,12 +186,12 @@ fn only_the_elements_a_flipped_safe_area_rule_matches_are_read_again() {
     };
 
     assert_eq!(
-        condition_flip_readers(&dom, 3, &sheets, bare, notched),
+        condition_flip_readers(&dom, 0..3, &sheets, bare, notched),
         vec![1],
         "the element the flipped rule matches, and no other"
     );
     assert!(
-        condition_flip_readers(&dom, 3, &sheets, bare, bare).is_empty(),
+        condition_flip_readers(&dom, 0..3, &sheets, bare, bare).is_empty(),
         "a surface that reported the same insets asks nothing again"
     );
 }

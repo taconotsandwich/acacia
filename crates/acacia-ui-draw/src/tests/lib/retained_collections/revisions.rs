@@ -69,7 +69,10 @@ fn a_freed_copys_paragraph_keeps_later_restyles_out_of_every_other_paragraph() {
     settle(&mut world);
     take();
     let chart = node_index(&world, entity, "#chart");
-    state_mut(&mut world, entity).write_class_at(chart, "restyled", true);
+    state_mut(&mut world, entity)
+        .live_node_mut(chart)
+        .unwrap()
+        .write_class("restyled", true);
     settle(&mut world);
     let work = take();
     assert!(work.contains(&Work::Style(chart)));
@@ -84,7 +87,10 @@ fn a_restyle_that_ends_a_paragraph_reconciles_only_that_paragraph() {
     let hierarchy = node_index(&world, entity, "#hierarchy");
     let inspector = node_index(&world, entity, "#inspector");
     assert!(canvas(&world, entity).inline_layout.contexts.contains_key(&hierarchy));
-    state_mut(&mut world, entity).write_class_at(hierarchy, "flex", true);
+    state_mut(&mut world, entity)
+        .live_node_mut(hierarchy)
+        .unwrap()
+        .write_class("flex", true);
     settle(&mut world);
     let work = take();
     assert!(!canvas(&world, entity).inline_layout.contexts.contains_key(&hierarchy));
@@ -162,7 +168,10 @@ fn structural_selection_readers_follow_the_selected_tabs_key() {
     let reader = node_index(&world, entity, "#selection-reader");
     let color = canvas(&world, entity).style(reader).color;
     assert_eq!([color.r, color.g, color.b], [0.0, 0.0, 1.0]);
-    state_mut(&mut world, entity).set_value_at(tabs, "value", "two");
+    state_mut(&mut world, entity)
+        .live_node_mut(tabs)
+        .unwrap()
+        .set_value("value", "two");
     settle(&mut world);
     let color = canvas(&world, entity).style(reader).color;
     assert_eq!([color.r, color.g, color.b], [1.0, 0.0, 0.0]);
@@ -229,12 +238,17 @@ fn inline_readers_reach_text_edges_and_embedded_box_sizes() {
     let edge = node_index(&world, entity, "#edge");
     let embedded = node_index(&world, entity, "#box");
     for (node, class) in [(edge, "wide"), (embedded, "wide")] {
-        state_mut(&mut world, entity).write_class_at(node, class, true);
+        state_mut(&mut world, entity)
+            .live_node_mut(node)
+            .unwrap()
+            .write_class(class, true);
         settle(&mut world);
         assert!(take().contains(&Work::InlineKey(line)));
     }
     state_mut(&mut world, entity)
-        .write_text_at(edge, "changed words that wrap to another line")
+        .live_node_mut(edge)
+        .unwrap()
+        .write_text("changed words that wrap to another line")
         .unwrap();
     settle(&mut world);
     assert!(take().contains(&Work::InlineKey(line)));
@@ -282,7 +296,10 @@ fn ancestor_placement_and_scroll_reach_retained_descendants() {
     let line = node_index(&world, entity, "#line");
     let edge = node_index(&world, entity, "#edge");
     let old = canvas(&world, entity).layout_rect(edge).unwrap();
-    state_mut(&mut world, entity).write_class_at(line, "moved", true);
+    state_mut(&mut world, entity)
+        .live_node_mut(line)
+        .unwrap()
+        .write_class("moved", true);
     ui_style_resolution_system(&mut world);
     ui_layout_system(&mut world);
     let moved = canvas(&world, entity).layout_rect(edge).unwrap();
@@ -290,7 +307,10 @@ fn ancestor_placement_and_scroll_reach_retained_descendants() {
     assert_eq!(moved.y, old.y + 12.0);
     assert!(take().contains(&Work::Placement(edge)));
     acacia_ui_mount::systems::scroll::scroll_to(state_mut(&mut world, entity), line, [0.0, 5.0]).unwrap();
-    state_mut(&mut world, entity).mark_dirty(line, DirtyFlags::LAYOUT_DIRTY);
+    state_mut(&mut world, entity)
+        .live_node_mut(line)
+        .unwrap()
+        .mark_dirty(DirtyFlags::LAYOUT_DIRTY);
     ui_layout_system(&mut world);
     assert_eq!(canvas(&world, entity).layout_rect(edge).unwrap().y, moved.y - 5.0);
     assert!(take().contains(&Work::Placement(edge)));

@@ -10,9 +10,16 @@ use crate::settings_fields::SettingsPage;
 
 impl EditorState {
     pub(super) fn camera_renderer_defaults(&self) -> std::collections::HashMap<String, String> {
-        let table = self
+        let authored = self
             .settings_file(SettingsScope::Project, "render_pipeline")
             .and_then(|path| read_settings_file(&path));
+        let table = self
+            .settings_categories
+            .iter()
+            .find(|category| category.key == "render_pipeline")
+            .map_or(authored.clone(), |category| {
+                effective_settings_table(&category.defaults, authored.as_ref())
+            });
         [
             ("Camera2D", "default_camera2d_renderer"),
             ("Camera3D", "default_camera3d_renderer"),
@@ -143,11 +150,11 @@ impl EditorState {
 
     /// Build the inspector rows for the project-settings target: one section per
     /// injected settings category (group label = the category's display name),
-    /// one editable row per schema field. Values come from the category's
-    /// settings file ([`Self::settings_file`]), falling back to an empty value
-    /// when the file or key is absent (the schema carries no defaults). Fixed-size
-    /// CSV array fields (e.g. the 32 layer-name slots) expand into one indexed
-    /// row per slot.
+    /// one editable row per schema field. Values resolve the category's authored
+    /// settings file ([`Self::settings_file`]) over its provider defaults
+    /// (`SettingsCategory::defaults`), falling back to an empty string only when
+    /// neither holds the key. Fixed-size CSV array fields (e.g. the 32
+    /// layer-name slots) expand into one indexed row per slot.
     pub(super) fn settings_inspector_fields(&self) -> Vec<InspectorField> {
         use crate::settings_fields::{
             asset_type_for_settings_field, editor_kind_for_settings_field, indexed_csv_len, indexed_field_key,
@@ -158,9 +165,10 @@ impl EditorState {
         let mut fields = Vec::new();
 
         for category in &self.settings_categories {
-            let table = self
+            let authored = self
                 .settings_file(category.scope, &category.key)
                 .and_then(|path| read_settings_file(&path));
+            let table = effective_settings_table(&category.defaults, authored.as_ref());
             if category.key == "collision" {
                 let presets = table
                     .as_ref()
@@ -289,7 +297,6 @@ impl EditorState {
                         .as_ref()
                         .and_then(|table| table.get(&field.key))
                         .map(format_settings_value)
-                        .or_else(|| crate::editor_preferences::default_value(&category.key, &field.key))
                         .unwrap_or_default();
                     fields.push(InspectorField {
                         group: category.label.clone(),
@@ -315,6 +322,38 @@ impl EditorState {
         }
 
         fields
+    }
+}
+
+/// Resolve `authored` settings values over provider `defaults`. Nested tables
+/// merge recursively so an authored leaf overrides only that leaf while
+/// sibling defaults remain visible; scalars and arrays replace the default.
+fn effective_settings_table(
+    defaults: &acacia_binary::Table,
+    authored: Option<&acacia_binary::Table>,
+) -> Option<acacia_binary::Table> {
+    match (defaults.is_empty(), authored) {
+        (true, None) => None,
+        (true, Some(authored)) => Some(authored.clone()),
+        (false, None) => Some(defaults.clone()),
+        (false, Some(authored)) => {
+            let mut merged = defaults.clone();
+            merge_table(&mut merged, authored);
+            Some(merged)
+        }
+    }
+}
+
+fn merge_table(target: &mut acacia_binary::Table, authored: &acacia_binary::Table) {
+    for (key, value) in authored {
+        match (target.get_mut(key), value) {
+            (Some(acacia_binary::Value::Table(base)), acacia_binary::Value::Table(overlay)) => {
+                merge_table(base, overlay);
+            }
+            _ => {
+                target.insert(key.clone(), value.clone());
+            }
+        }
     }
 }
 

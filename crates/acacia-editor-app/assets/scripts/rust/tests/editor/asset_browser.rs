@@ -62,10 +62,31 @@ fn folder_tiles_scope_assets_and_filtering_keeps_the_selected_asset() {
     run_until_idle(&mut app);
     let folder = acacia_editor::asset_tree::asset_parent_folder(&asset.path);
     let first = folder.split('/').next().unwrap();
-    assert_eq!(
-        menu_items::row_text(&app, entity, "folders", first, "indent"),
-        "depth-1"
-    );
+    let folder_name_x = |key: &str| {
+        let store = app.world.resource::<UiDocumentStore>();
+        let document = store.get(entity).unwrap();
+        let row = document
+            .resolve(
+                document
+                    .collection_item_handle(
+                        document.element_handle("folders").unwrap(),
+                        &acacia_ui_mount::UiSelectionKey::Text(key.into()),
+                        "folder-row",
+                    )
+                    .unwrap(),
+            )
+            .unwrap();
+        let label = document.dom().element_children(row).next().unwrap();
+        (
+            document.style(label).margin.left,
+            document.layout_rect(label).unwrap().x,
+        )
+    };
+    let (root_margin, root_x) = folder_name_x("");
+    let (child_margin, child_x) = folder_name_x(first);
+    assert_eq!(root_margin, acacia_ui_style::LengthPercentageAuto::Px(0.0));
+    assert_eq!(child_margin, acacia_ui_style::LengthPercentageAuto::Px(12.0));
+    assert_eq!(child_x - root_x, 12.0);
     // One click on a folder row opens it, as Slint's folder pane does.
     click_folder(&mut app, entity, &folder);
     assert_eq!(thread.handle().read().snapshot.asset_browser_folder, folder);
@@ -154,13 +175,21 @@ fn density_slider_reflows_the_same_assets_and_folder_splitter_clamps() {
     pointer_frame(&mut app, [slider.x + slider.width.get() + 10.0, y], false);
     run_until_idle(&mut app);
     assert_eq!(thread.handle().read().snapshot.presentation.assets.zoom(), 2.0);
-    let knob = rect(&app, entity, "asset-zoom-knob", None);
-    assert_eq!([knob.width.get(), knob.height.get()], [12.0, 12.0]);
-    assert!((knob.x + knob.width.get() - slider.x - slider.width.get()).abs() < 0.1);
+    let thumb = |app: &App| {
+        let store = app.world.resource::<UiDocumentStore>();
+        let document = store.get(entity).unwrap();
+        let node = document
+            .resolve(document.element_handle("asset-zoom").unwrap())
+            .unwrap();
+        acacia_ui_mount::systems::controls::slider_thumb_rect(document, node).unwrap()
+    };
+    let knob = thumb(&app);
+    assert_eq!([knob.width, knob.height], [12.0, 12.0]);
+    assert!((knob.x + knob.width - slider.x - slider.width.get()).abs() < 0.1);
     viewport::keys(&mut app, &[("Home", true), ("Home", false)]);
     run_until_idle(&mut app);
     assert_eq!(thread.handle().read().snapshot.presentation.assets.zoom(), 0.7);
-    assert!((rect(&app, entity, "asset-zoom-knob", None).x - slider.x).abs() < 0.1);
+    assert!((thumb(&app).x - slider.x).abs() < 0.1);
     viewport::keys(&mut app, &[("End", true), ("End", false)]);
     run_until_idle(&mut app);
     assert_eq!(

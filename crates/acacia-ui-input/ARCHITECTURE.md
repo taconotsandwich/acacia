@@ -32,7 +32,7 @@ Package: `acacia-ui`. Zone: runtime.
 | `src/routing.rs`, `src/dispatch.rs` | one window's ordered steps across its canvases |
 | `src/mounting.rs`, `src/hit_test.rs` | pointer positions per canvas, click targets |
 | `src/capture.rs` | `UiPointerCapture`: the element each pressed pointer belongs to |
-| `src/reduce.rs`, `src/publish.rs` | the shared state changes and published actions |
+| `src/reduce.rs`, `src/publish.rs` | the shared state changes (`::slider-thumb` hover/active part states) and published actions; button/`command`/`commandfor` activation resolves through the nearest activatable ancestor while `click` targets the clicked child and bubbles |
 | `src/navigate.rs`, `src/shortcut.rs` | focus movement from keys, `aria-keyshortcuts` chords |
 | `src/field_input.rs`, `src/text_edit.rs`, `src/clipboard.rs` | text field keys, IME claims, copy, cut and paste |
 | `src/select.rs`, `src/collection.rs`, `src/tree.rs`, `src/panels.rs`, `src/split.rs` | selects, collections, trees, tabs, split views |
@@ -70,12 +70,17 @@ Package: `acacia-ui`. Zone: runtime.
 3. Capture is per pointer, not per canvas: what a pressed pointer
    reports goes to the element it pressed until it lifts.
 4. A pointer, a key and an accessibility client end in the same
-   reducers, so a client cannot change what an ordinary interaction
-   cannot. A request naming a node from an older published tree does
+   reducers (including text selection and replacing selected text), so
+   a client cannot change what an ordinary interaction cannot. Platform
+   accessibility node ids and text run positions resolve through
+   `acacia-ui-mount`'s opaque table to full `UiElementId` handles, so
+   recycled rows resolve by their own generation and retired ids do
    nothing.
 5. The modal rule is read in one place: a menu takes the press that
    closes it and never takes hover; a modal dialog takes everything on
-   every canvas of its window.
+   every canvas of its window. Escape routes once, to the top surface, in
+   order: an active IME composition on a focused text field, then a
+   dismissable dialog or popover, then a focused text field cancel.
 6. A shortcut publishes the same command as activating its element. A
    chord naming a modifier or key no device reports matches nothing.
 7. A drop target accepts only the kinds its `acacia-drop` lists.
@@ -94,6 +99,10 @@ Package: `acacia-ui`. Zone: runtime.
     by id in `EarlyUpdate`, before scripts drain a window's other
     context results: a choice selects the option and publishes `change`,
     and a dismissal only clears the select's active option.
+12. Collection shift-range selection rules live in `src/collection.rs`,
+    while the selection anchor is stored on `MountedUiInstance`
+    (`selection_anchor` and `set_selection_anchor`). Input passes walk
+    and mutate mounted nodes through `LiveNode`.
 
 ## Dependencies
 

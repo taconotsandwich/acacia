@@ -6,6 +6,8 @@ pub(crate) fn stroked_canvas(css: &str) -> (World, acacia_core::Entity) {
             "<style>",
             "html, body {{ margin: 0; }}",
             "div {{ color: #ff0000; font-size: 32px; line-height: 40px; {} }}",
+            "#t.wide {{ -webkit-text-stroke-width: 6px; }}",
+            "#t.zero {{ -webkit-text-stroke-width: 0px; }}",
             "</style>",
             "<div id=\"t\">Ag</div>"
         ),

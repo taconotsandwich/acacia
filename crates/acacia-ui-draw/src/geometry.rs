@@ -865,6 +865,18 @@ pub(super) fn replay_box_surfaces_with_style(
         }
         builder.push_line_rect(r, geo.control_rect_baselines.get(&index).copied());
     }
+    if !geo.control_parts.is_empty() {
+        let transform = style_box.map_or(acacia_ui_style::Transform::IDENTITY, |(_, _, transform)| transform);
+        for part in &geo.control_parts {
+            replay_box_surfaces_with_style(
+                &part.geometry,
+                Some((&part.style, &part.layout, transform)),
+                builder,
+                opacity,
+            );
+            replay_outline_with_opacity(&part.geometry, builder, opacity);
+        }
+    }
 }
 
 /// Replay a node's direct text glyphs, text shadows, and text highlights/carets.

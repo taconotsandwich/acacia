@@ -93,7 +93,7 @@ pub(super) fn box_baseline_in_border_box(state: &MountedUiInstance, node: u32, b
     if let Some(baseline) = direct_context_last_baseline(state, node) {
         return baseline;
     }
-    if let Some(taffy_node) = state.nodes[node as usize].taffy_node
+    if let Some(taffy_node) = state.view().live_node(node).and_then(|n| n.state().taffy_node)
         && let Some(baseline) = state.layout_tree.resolved_baseline(taffy_node)
     {
         return baseline;

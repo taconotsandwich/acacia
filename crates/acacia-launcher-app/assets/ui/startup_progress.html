@@ -1,6 +1,6 @@
 <html><head></head><body>
 <template name="opening-segment">
-  <div id="segment" class="segment" acacia-bind-class="$item.weight" acacia-item-key="$key"><div id="segment-fill" class="segment-fill" acacia-bind-class="$item.state"></div></div>
+  <div id="segment" class="segment" style="--segment-weight: 1" acacia-bind-style="--segment-weight: $item.weight" acacia-item-key="$key"><div id="segment-fill" class="segment-fill" acacia-bind-class="$item.state"></div></div>
 </template>
 <template name="startup-step">
   <div id="startup-step" class="list-row list-row-dense step-row" acacia-bind-class="$item.state" acacia-item-key="$key"><div class="step-glyph"><label class="step-glyph-text" acacia-bind-text="$item.glyph" acacia-bind-hidden="$item.running"></label><div class="step-ring" acacia-bind-hidden="!$item.running"></div></div><label id="step-title" class="step-title stretch" acacia-bind-text="$item.title"></label><label id="step-elapsed" class="step-elapsed mono" acacia-bind-text="$item.elapsed"></label></div>
@@ -15,8 +15,8 @@
       <div id="opening-current" class="inset-box stack stack-xs" acacia-bind-hidden="!opening-has-current">
         <div class="row row-between"><label id="current-title" class="fw-semi" acacia-bind-text="current-title"></label><label id="current-detail" class="text-caption grow" acacia-bind-text="current-detail"></label><label id="current-count" class="text-caption mono" acacia-bind-text="current-count" acacia-bind-hidden="!current-has-item"></label></div>
         <label id="current-item" class="text-muted mono truncate" acacia-bind-text="current-item" acacia-bind-hidden="!current-has-item"></label>
-        <progress id="current-bar" class="current-bar" min="0" max="1" acacia-bind-value="current-fraction" acacia-bind-hidden="!current-known"></progress>
-        <progress id="current-busy" class="current-bar" min="0" max="1" indeterminate="true" acacia-bind-hidden="!current-unknown"></progress>
+        <progress id="current-bar" class="current-bar" max="1" acacia-bind-value="current-fraction" acacia-bind-hidden="!current-known"></progress>
+        <progress id="current-busy" class="current-bar" max="1" acacia-bind-hidden="!current-unknown"></progress>
       </div>
       <label id="opening-quiet" class="opening-note opening-quiet" acacia-bind-text="opening-quiet" acacia-bind-hidden="!opening-is-quiet"></label>
       <div id="opening-failure" class="opening-failure" acacia-bind-hidden="!opening-failed">

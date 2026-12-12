@@ -7,6 +7,7 @@ use acacia_project::bundle_staging::{
     stage_native_libraries, stage_resources,
 };
 use acacia_project::manifest::{BundleSection, ProjectManifest};
+use acacia_project::native_build::bundle_with_native_build_outputs;
 
 use super::{executable_parent_payload, replace_bundle_dir};
 use crate::platform::ManagedHostMode;
@@ -38,8 +39,14 @@ pub fn bundle_macos(
     acacia_process_supervisor::check_cancellation("bundle macOS application", deadline, canceled)?;
     let declarations = load_project_bundle_declarations(executable)?;
     let project_dir = declarations.project_dir.as_path();
-    let bundle = &declarations.manifest.bundle;
-    let declared_entitlements = declared_entitlements(project_dir, bundle)?;
+    let profile = build_profile_for_executable(project_dir, executable);
+    let bundle = bundle_with_native_build_outputs(
+        &declarations.manifest.bundle,
+        &declarations.manifest.build.native,
+        "macos",
+        profile,
+    );
+    let declared_entitlements = declared_entitlements(project_dir, &bundle)?;
     let merged_entitlements = (managed_host_mode == Some(ManagedHostMode::CoreClr))
         .then(|| macos::merge_coreclr_entitlements(declared_entitlements.as_deref()))
         .transpose()?;
@@ -77,12 +84,12 @@ pub fn bundle_macos(
         )?;
         stage_native_libraries(
             project_dir,
-            bundle,
+            &bundle,
             "macos",
             &contents.join("Frameworks"),
             &mut destinations,
         )?;
-        stage_resources(project_dir, bundle, "macos", &resources, &mut destinations)?;
+        stage_resources(project_dir, &bundle, "macos", &resources, &mut destinations)?;
 
         let plist = build_info_plist(app_name, &bundle.macos.info_plist)?;
         std::fs::write(contents.join("Info.plist"), plist)?;
@@ -111,7 +118,13 @@ pub fn bundle_windows(
     acacia_process_supervisor::check_cancellation("bundle Windows application", deadline, canceled)?;
     let declarations = load_project_bundle_declarations(executable)?;
     let project_dir = declarations.project_dir.as_path();
-    let bundle = &declarations.manifest.bundle;
+    let profile = build_profile_for_executable(project_dir, executable);
+    let bundle = bundle_with_native_build_outputs(
+        &declarations.manifest.bundle,
+        &declarations.manifest.build.native,
+        "windows",
+        profile,
+    );
 
     replace_bundle_dir(output_dir, app_name, |bundle_dir| {
         let executable_destination = bundle_dir.join(format!("{}.exe", app_name));
@@ -132,8 +145,8 @@ pub fn bundle_windows(
             &bundle_dir.join("scripts"),
             "generated managed scripts",
         )?;
-        stage_native_libraries(project_dir, bundle, "windows", bundle_dir, &mut destinations)?;
-        stage_resources(project_dir, bundle, "windows", bundle_dir, &mut destinations)?;
+        stage_native_libraries(project_dir, &bundle, "windows", bundle_dir, &mut destinations)?;
+        stage_resources(project_dir, &bundle, "windows", bundle_dir, &mut destinations)?;
         windows::stage_mingw_runtime(bundle_dir, deadline, canceled)?;
         acacia_process_supervisor::check_cancellation("publish Windows application", deadline, canceled)?;
         Ok(())
@@ -149,8 +162,14 @@ pub fn bundle_linux(
 ) -> Result<(), std::io::Error> {
     let declarations = load_project_bundle_declarations(executable)?;
     let project_dir = declarations.project_dir.as_path();
-    let bundle = &declarations.manifest.bundle;
     let platform = linux_platform_token(project_dir, executable);
+    let profile = build_profile_for_executable(project_dir, executable);
+    let bundle = bundle_with_native_build_outputs(
+        &declarations.manifest.bundle,
+        &declarations.manifest.build.native,
+        platform,
+        profile,
+    );
 
     replace_bundle_dir(output_dir, app_name, |bundle_dir| {
         let executable_destination = bundle_dir.join(app_name);
@@ -176,8 +195,8 @@ pub fn bundle_linux(
             &bundle_dir.join("scripts"),
             "generated managed scripts",
         )?;
-        stage_native_libraries(project_dir, bundle, platform, bundle_dir, &mut destinations)?;
-        stage_resources(project_dir, bundle, platform, bundle_dir, &mut destinations)?;
+        stage_native_libraries(project_dir, &bundle, platform, bundle_dir, &mut destinations)?;
+        stage_resources(project_dir, &bundle, platform, bundle_dir, &mut destinations)?;
 
         let executable_name = app_name.replace('\'', "'\\''");
         let script = format!("#!/bin/sh\ncd -- \"$(dirname -- \"$0\")\" || exit\nexec './{executable_name}' \"$@\"\n");
@@ -234,6 +253,29 @@ fn linux_platform_token(project_dir: &Path, executable: &Path) -> &'static str {
         Some("fedora") => "fedora",
         Some("ubuntu") => "ubuntu",
         _ => "linux",
+    }
+}
+
+fn build_profile_for_executable(project_dir: &Path, executable: &Path) -> &'static str {
+    let build_dir = project_dir.join("builds");
+    let Ok(relative) = executable.strip_prefix(build_dir) else {
+        return "dev";
+    };
+    let mut components = relative
+        .components()
+        .filter_map(|component| component.as_os_str().to_str());
+    let first = components.next();
+    let profile_component = if first == Some("tests") {
+        // builds/tests/<target>/<debug|release>/linked/<exe>
+        let _target = components.next();
+        components.next()
+    } else {
+        // builds/<target>/<dev|release>/[server/]linked/<exe>
+        components.next()
+    };
+    match profile_component {
+        Some("release") => "release",
+        _ => "dev",
     }
 }
 

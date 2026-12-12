@@ -33,7 +33,7 @@ impl From<Vec<StyleRule>> for StyleRules {
             for (selector_index, selector) in rule.selectors.iter().enumerate() {
                 let position = (rule_index, selector_index);
                 indexed.candidates.insert(selector.key(), position);
-                if selector.reads_structure() {
+                if selector.reads_structure() || selector.reads_style_attribute() {
                     indexed.structural.insert(selector.key(), position);
                 }
             }

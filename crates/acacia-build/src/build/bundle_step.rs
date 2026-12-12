@@ -69,23 +69,35 @@ pub(super) fn step_bundle(
             eprintln!("  bundled Linux package to {}", output_dir.display());
         }
         TargetPlatform::Android => {
+            let bundle = acacia_project::native_build::bundle_with_native_build_outputs(
+                &ctx.manifest.bundle,
+                &ctx.manifest.build.native,
+                ctx.target.package_token(),
+                ctx.profile.cargo_profile(),
+            );
             crate::bundle::bundle_android(
                 &output_dir,
                 &product_name,
                 linked_dir,
                 &ctx.project_dir,
-                &ctx.manifest.bundle,
+                &bundle,
                 project_tests,
             )?;
             eprintln!("  bundled Android Gradle project to {}", output_dir.display());
         }
         TargetPlatform::Ios | TargetPlatform::IosSimulator => {
+            let bundle = acacia_project::native_build::bundle_with_native_build_outputs(
+                &ctx.manifest.bundle,
+                &ctx.manifest.build.native,
+                ctx.target.package_token(),
+                ctx.profile.cargo_profile(),
+            );
             crate::bundle::bundle_ios(
                 &output_dir,
                 &product_name,
                 linked_dir,
                 &ctx.project_dir,
-                &ctx.manifest.bundle,
+                &bundle,
                 ctx.target,
                 project_tests,
             )?;

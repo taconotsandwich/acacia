@@ -22,23 +22,6 @@ macro_rules! keywords {
                 Err(())
             },
             keywords: &[$($css),+],
-            from_value: |value| {
-                $(
-                    if value.is_keyword($css) {
-                        return Some($wrap($value));
-                    }
-                )+
-                None
-            },
-            to_value: |declaration| {
-                $(
-                    if *declaration == $wrap($value) {
-                        return Some($crate::property::to_value::keyword($css));
-                    }
-                )+
-                None
-            },
-            write_value: |_, _| $crate::property::from_value::WrittenInPlace::Rebuild,
         }
     };
     ({ $($css:literal => $value:expr),+ $(,)? }) => {
@@ -53,23 +36,6 @@ macro_rules! keywords {
                 Err(())
             },
             keywords: &[$($css),+],
-            from_value: |value| {
-                $(
-                    if value.is_keyword($css) {
-                        return Some($value);
-                    }
-                )+
-                None
-            },
-            to_value: |declaration| {
-                $(
-                    if *declaration == $value {
-                        return Some($crate::property::to_value::keyword($css));
-                    }
-                )+
-                None
-            },
-            write_value: |_, _| $crate::property::from_value::WrittenInPlace::Rebuild,
         }
     };
 }
@@ -85,61 +51,22 @@ macro_rules! grammar {
         $crate::property::registry::UiGrammar {
             parse: |input| $parse(input).map($wrap),
             keywords: &[],
-            from_value: |value| {
-                Some($wrap(
-                    $crate::property::from_value::FromStyleValue::from_typed_value(value)?,
-                ))
-            },
-            to_value: |declaration| match declaration {
-                $wrap(value) => $crate::property::to_value::ToStyleValue::to_typed_value(value),
-                _ => None,
-            },
-            write_value: |declaration, value| match declaration {
-                $wrap(payload) => $crate::property::from_value::FromStyleValue::write_typed_value(payload, value),
-                _ => $crate::property::from_value::WrittenInPlace::Rebuild,
-            },
         }
     };
     ($parse:path => $wrap:path, values [$($css:literal),+ $(,)?]) => {
         $crate::property::registry::UiGrammar {
             parse: |input| $parse(input).map($wrap),
             keywords: &[$($css),+],
-            from_value: |value| {
-                Some($wrap(
-                    $crate::property::from_value::FromStyleValue::from_typed_value(value)?,
-                ))
-            },
-            to_value: |declaration| match declaration {
-                $wrap(value) => $crate::property::to_value::ToStyleValue::to_typed_value(value),
-                _ => None,
-            },
-            write_value: |declaration, value| match declaration {
-                $wrap(payload) => $crate::property::from_value::FromStyleValue::write_typed_value(payload, value),
-                _ => $crate::property::from_value::WrittenInPlace::Rebuild,
-            },
         }
     };
 }
 
 /// A grammar whose declaration stores a pixel count rather than a length.
-///
-/// The row still takes a length, because that is what an author writes; this
-/// states that only `px` is one the declaration can hold, and the least value
-/// the row's own parser accepts, so a typed write is refused exactly where the
-/// authored one is.
 macro_rules! pixels {
-    ($parse:path => $wrap:path, at least $least:expr) => {
+    ($parse:path => $wrap:path, at least $_least:expr) => {
         $crate::property::registry::UiGrammar {
             parse: |input| $parse(input).map($wrap),
             keywords: &[],
-            from_value: |value| value.pixels().filter(|px| *px >= $least).map($wrap),
-            to_value: |declaration| match declaration {
-                $wrap(px) => Some($crate::property::from_value::TypedValue::Length(
-                    ::acacia_ui_api::UiLengthPercentage::px(*px),
-                )),
-                _ => None,
-            },
-            write_value: |_, _| $crate::property::from_value::WrittenInPlace::Rebuild,
         }
     };
 }
@@ -150,16 +77,6 @@ macro_rules! non_negative_number {
         $crate::property::registry::UiGrammar {
             parse: |input| $parse(input).map($wrap),
             keywords: &[],
-            from_value: |value| {
-                <f32 as $crate::property::from_value::FromStyleValue>::from_typed_value(value)
-                    .filter(|number| number.is_finite() && *number >= 0.0)
-                    .map($wrap)
-            },
-            to_value: |declaration| match declaration {
-                $wrap(number) => Some($crate::property::from_value::TypedValue::Number(f64::from(*number))),
-                _ => None,
-            },
-            write_value: |_, _| $crate::property::from_value::WrittenInPlace::Rebuild,
         }
     };
 }

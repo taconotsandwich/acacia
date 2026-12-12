@@ -250,23 +250,25 @@ fn a_running_task_fills_its_share_of_the_track() {
     show(&mut app, "tasks");
     run_until_idle(&mut app);
     let key = running.as_u64().to_string();
-    let rect = |local: &str| {
+    let (track, fill) = {
         let store = app.world.resource::<UiDocumentStore>();
         let document = store.get(canvas).unwrap();
         let element = document
             .collection_item_handle(
                 document.element_handle("tasks").unwrap(),
                 &acacia_ui_mount::UiSelectionKey::Text(key.clone()),
-                local,
+                "task-progress",
             )
             .unwrap();
-        acacia_ui_mount::presentation_element_rect(&app.world, document, element).unwrap()
+        let node = document.resolve(element).unwrap();
+        let rect = document.layout_rect(node).unwrap();
+        let parts = acacia_ui_mount::systems::controls::control_part_boxes(document.view(), node, &rect, &rect, 1.0);
+        assert_eq!(parts.len(), 2, "progress paints track and fill parts");
+        (parts[0].layout, parts[1].layout)
     };
-    let track = rect("task-track");
-    let fill = rect("task-fill");
-    assert_eq!(track.width.get(), 60.0);
-    assert_eq!(track.height.get(), 4.0);
-    assert_eq!(fill.width.get(), 24.0);
+    assert_eq!(track.width, 60.0);
+    assert_eq!(track.height, 4.0);
+    assert_eq!(fill.width, 24.0);
     assert_eq!([fill.x, fill.y], [track.x, track.y]);
     app.shutdown().unwrap();
     thread.stop().unwrap();

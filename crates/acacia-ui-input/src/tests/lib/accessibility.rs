@@ -27,7 +27,6 @@ fn read_only_bindings_update_platform_state_and_refuse_accessibility_edits() {
         100,
         1.0,
     );
-    let id = platform_id(&world, entity, "field");
     for locked in [true, false] {
         {
             let store = world.resource_mut::<UiDocumentStore>();
@@ -39,6 +38,7 @@ fn read_only_bindings_update_platform_state_and_refuse_accessibility_edits() {
             .unwrap();
         }
         let update = publish(&mut world).unwrap();
+        let id = platform_id(&world, entity, "field");
         let field = stated(&update, id);
         assert_eq!(field.read_only, locked);
         assert!(!field.disabled);
@@ -231,4 +231,342 @@ fn invoking_a_text_input_through_accessibility_focuses_and_selects_all() {
     assert_eq!(state.focused_node, Some(field));
     assert!(state.focus_visible);
     assert_eq!(state.selection().range(), 0..5);
+}
+
+#[test]
+fn action_on_recycled_collection_row_reaches_it_and_stale_id_is_refused() {
+    let markup = concat!(
+        "<html><head><style>",
+        "html, body { margin: 0; width: 300px; height: 200px; }",
+        ".row { width: 200px; height: 24px; }",
+        "</style><template name=\"row\">",
+        "<button id=\"row\" class=\"row\" acacia-item-key=\"$key\" command=\"--pick\" ",
+        "acacia-bind-text=\"$item.label\"></button>",
+        "</template></head><body>",
+        "<acacia-list-view id=\"list\" acacia-items=\"items\" acacia-item-template=\"row\"></acacia-list-view>",
+        "</body></html>",
+    );
+    let collection = acacia_ui_api::UiCollectionId::from_name("items");
+    let label = acacia_ui_api::UiCollectionFieldId::from_name("label");
+    let key = |id: i64| acacia_ui_mount::UiSelectionKey::Integer(id);
+    let make = |id: i64, text: &str| {
+        acacia_ui_mount::UiCollectionRecord::new(
+            key(id),
+            vec![(label, acacia_ui_mount::UiBindingValue::text(text.to_owned()))],
+        )
+    };
+
+    let (mut world, entity) = accessible_canvas(markup, 300, 200, 1.0);
+    acacia_ui_mount::replace_presentation_collection(
+        world.resource_mut::<UiDocumentStore>().get_mut(entity).unwrap(),
+        collection,
+        vec![make(1, "First"), make(2, "Second")],
+    )
+    .unwrap();
+    publish(&mut world).expect("first publish");
+
+    let list_id = canvas(&world, entity).element_handle("list").unwrap();
+    let old_second = canvas(&world, entity)
+        .collection_item_handle(list_id, &key(2), "row")
+        .unwrap();
+    let old_second_platform = platform_id_for(&world, old_second);
+
+    // Release row 2 into the pool, then recycle its slot for row 3 so row 3
+    // carries an item generation distinct from the document generation.
+    acacia_ui_mount::replace_presentation_collection(
+        world.resource_mut::<UiDocumentStore>().get_mut(entity).unwrap(),
+        collection,
+        vec![make(1, "First")],
+    )
+    .unwrap();
+    publish(&mut world).expect("shrink publish");
+
+    acacia_ui_mount::replace_presentation_collection(
+        world.resource_mut::<UiDocumentStore>().get_mut(entity).unwrap(),
+        collection,
+        vec![make(1, "First"), make(3, "Third")],
+    )
+    .unwrap();
+    publish(&mut world).expect("recycled publish");
+
+    let doc_gen = canvas(&world, entity).generation();
+    let recycled_third = canvas(&world, entity)
+        .collection_item_handle(list_id, &key(3), "row")
+        .unwrap();
+    assert_eq!(recycled_third.slot, old_second.slot, "slot was reused from the pool");
+    assert_ne!(recycled_third.generation, doc_gen, "recycled row carries its own generation");
+    let recycled_platform = platform_id_for(&world, recycled_third);
+    assert_ne!(recycled_platform, old_second_platform);
+
+    // An id for the released row must not reach the newer row occupying its slot.
+    let stale_cursor = world.resource::<acacia_events::EngineEventQueue>().ui_next_cursor();
+    ask(&mut world, old_second_platform, WindowAccessibilityRequest::Invoke);
+    assert!(
+        world
+            .resource::<acacia_events::EngineEventQueue>()
+            .ui_actions()
+            .iter()
+            .all(|record| record.event.sequence < stale_cursor),
+        "stale id for released row must be refused after slot reuse"
+    );
+
+    // An action request on the recycled row reaches that row.
+    let cursor = world.resource::<acacia_events::EngineEventQueue>().ui_next_cursor();
+    ask(&mut world, recycled_platform, WindowAccessibilityRequest::Invoke);
+    let fired: Vec<_> = world
+        .resource::<acacia_events::EngineEventQueue>()
+        .ui_actions()
+        .iter()
+        .filter(|record| record.event.sequence >= cursor)
+        .filter(|record| record.event.what() == (UiEventId::Command, UiEventPhase::End))
+        .map(|record| record.event.source)
+        .collect();
+    assert_eq!(fired, vec![recycled_third]);
+}
+
+#[test]
+fn set_text_selection_and_replace_selected_text_use_keyboard_edit_path() {
+    let markup = concat!(
+        "<html><body>",
+        "<input id='field' value='hello world' maxlength='12'>",
+        "<input id='locked' value='fixed' readonly='true'>",
+        "<input id='num' type='number' min='0' max='100' value='12'>",
+        "<textarea id='area'>one\ntwo</textarea>",
+        "</body></html>",
+    );
+    let (mut world, entity) = accessible_canvas(markup, 300, 200, 1.0);
+    let update = publish(&mut world).expect("first publish");
+
+    let field_id = platform_id(&world, entity, "field");
+    let field_run = stated(&update, field_id).children[0];
+    let locked_id = platform_id(&world, entity, "locked");
+    let locked_run = stated(&update, locked_id).children[0];
+    let num_id = platform_id(&world, entity, "num");
+    let num_run = stated(&update, num_id).children[0];
+    let area_id = platform_id(&world, entity, "area");
+    let area_runs = stated(&update, area_id).children.clone();
+
+    // Select "world" (chars 6..11) via SetTextSelection, then replace it.
+    let cursor = world.resource::<acacia_events::EngineEventQueue>().ui_next_cursor();
+    ask(
+        &mut world,
+        field_id,
+        WindowAccessibilityRequest::SetTextSelection(acacia_window::WindowAccessibilityTextSelection {
+            anchor: acacia_window::WindowAccessibilityTextPosition {
+                node: field_run,
+                character_index: 6,
+            },
+            focus: acacia_window::WindowAccessibilityTextPosition {
+                node: field_run,
+                character_index: 11,
+            },
+        }),
+    );
+    let field_handle = canvas(&world, entity).element_handle("field").unwrap();
+    assert_eq!(
+        acacia_ui_mount::presentation_text_selection(&canvas(&world, entity), field_handle).unwrap(),
+        (6, 11)
+    );
+    let sel_events: Vec<_> = world
+        .resource::<acacia_events::EngineEventQueue>()
+        .ui_actions()
+        .iter()
+        .filter(|record| record.event.sequence >= cursor)
+        .map(|record| (record.event.what(), record.event.changed()))
+        .collect();
+    assert_eq!(
+        sel_events,
+        vec![((UiEventId::Change, UiEventPhase::End), Some(UiPropertyId::TEXT_SELECTION))]
+    );
+
+    // Replace "world" with "rust" (also verifying single-line strips newlines
+    // and maxlength clamps).
+    let edit_cursor = world.resource::<acacia_events::EngineEventQueue>().ui_next_cursor();
+    ask(
+        &mut world,
+        field_id,
+        WindowAccessibilityRequest::ReplaceSelectedText("ru\nst".into()),
+    );
+    assert_eq!(
+        acacia_ui_mount::presentation_text(&canvas(&world, entity), field_handle).unwrap(),
+        "hello rust"
+    );
+    let edit_events: Vec<_> = world
+        .resource::<acacia_events::EngineEventQueue>()
+        .ui_actions()
+        .iter()
+        .filter(|record| record.event.sequence >= edit_cursor)
+        .map(|record| (record.event.what(), record.event.changed()))
+        .collect();
+    assert_eq!(
+        edit_events,
+        vec![((UiEventId::Change, UiEventPhase::End), Some(UiPropertyId::TEXT))]
+    );
+
+    // Undo steps back through the same history recorded by keyboard edits.
+    let field_node = node_index(&world, entity, "#field");
+    let undone = acacia_ui_mount::systems::controls::field_edit::edit(
+        world.resource_mut::<UiDocumentStore>().get_mut(entity).unwrap(),
+        field_node,
+        acacia_ui_text::TextFieldOp::History(acacia_ui_text::HistoryStep::Back),
+    );
+    assert_eq!(undone.as_deref(), Some("hello world"));
+
+    // Replacing a non-empty selection with "" deletes only the selection;
+    // repeating with "" on a collapsed caret leaves the remaining text intact.
+    let update = publish(&mut world).expect("publish after undo");
+    let field_run = stated(&update, field_id).children[0];
+    ask(
+        &mut world,
+        field_id,
+        WindowAccessibilityRequest::SetTextSelection(acacia_window::WindowAccessibilityTextSelection {
+            anchor: acacia_window::WindowAccessibilityTextPosition {
+                node: field_run,
+                character_index: 5,
+            },
+            focus: acacia_window::WindowAccessibilityTextPosition {
+                node: field_run,
+                character_index: 11,
+            },
+        }),
+    );
+    ask(
+        &mut world,
+        field_id,
+        WindowAccessibilityRequest::ReplaceSelectedText(String::new()),
+    );
+    assert_eq!(
+        acacia_ui_mount::presentation_text(&canvas(&world, entity), field_handle).unwrap(),
+        "hello"
+    );
+    ask(
+        &mut world,
+        field_id,
+        WindowAccessibilityRequest::ReplaceSelectedText(String::new()),
+    );
+    assert_eq!(
+        acacia_ui_mount::presentation_text(&canvas(&world, entity), field_handle).unwrap(),
+        "hello"
+    );
+
+    // Foreign TextRun id is refused by SetTextSelection.
+    ask(
+        &mut world,
+        field_id,
+        WindowAccessibilityRequest::SetTextSelection(acacia_window::WindowAccessibilityTextSelection {
+            anchor: acacia_window::WindowAccessibilityTextPosition {
+                node: locked_run,
+                character_index: 0,
+            },
+            focus: acacia_window::WindowAccessibilityTextPosition {
+                node: locked_run,
+                character_index: 2,
+            },
+        }),
+    );
+    assert_eq!(
+        acacia_ui_mount::presentation_text_selection(&canvas(&world, entity), field_handle).unwrap(),
+        (5, 5)
+    );
+
+    // Read-only field allows SetTextSelection but refuses ReplaceSelectedText.
+    ask(
+        &mut world,
+        locked_id,
+        WindowAccessibilityRequest::SetTextSelection(acacia_window::WindowAccessibilityTextSelection {
+            anchor: acacia_window::WindowAccessibilityTextPosition {
+                node: locked_run,
+                character_index: 0,
+            },
+            focus: acacia_window::WindowAccessibilityTextPosition {
+                node: locked_run,
+                character_index: 5,
+            },
+        }),
+    );
+    let locked_handle = canvas(&world, entity).element_handle("locked").unwrap();
+    assert_eq!(
+        acacia_ui_mount::presentation_text_selection(&canvas(&world, entity), locked_handle).unwrap(),
+        (0, 5)
+    );
+    ask(
+        &mut world,
+        locked_id,
+        WindowAccessibilityRequest::ReplaceSelectedText("nope".into()),
+    );
+    assert_eq!(
+        acacia_ui_mount::presentation_text(&canvas(&world, entity), locked_handle).unwrap(),
+        "fixed"
+    );
+
+    // Number field validates through the field filter and publishes value change.
+    ask(
+        &mut world,
+        num_id,
+        WindowAccessibilityRequest::SetTextSelection(acacia_window::WindowAccessibilityTextSelection {
+            anchor: acacia_window::WindowAccessibilityTextPosition {
+                node: num_run,
+                character_index: 0,
+            },
+            focus: acacia_window::WindowAccessibilityTextPosition {
+                node: num_run,
+                character_index: 2,
+            },
+        }),
+    );
+    ask(
+        &mut world,
+        num_id,
+        WindowAccessibilityRequest::ReplaceSelectedText("abc".into()),
+    );
+    let num_handle = canvas(&world, entity).element_handle("num").unwrap();
+    assert_eq!(
+        acacia_ui_mount::presentation_text(&canvas(&world, entity), num_handle).unwrap(),
+        "12",
+        "numeric filter rejects non-numeric text"
+    );
+    let num_cursor = world.resource::<acacia_events::EngineEventQueue>().ui_next_cursor();
+    ask(
+        &mut world,
+        num_id,
+        WindowAccessibilityRequest::ReplaceSelectedText("42".into()),
+    );
+    assert_eq!(
+        acacia_ui_mount::presentation_text(&canvas(&world, entity), num_handle).unwrap(),
+        "42"
+    );
+    let num_events: Vec<_> = world
+        .resource::<acacia_events::EngineEventQueue>()
+        .ui_actions()
+        .iter()
+        .filter(|record| record.event.sequence >= num_cursor)
+        .map(|record| record.event.changed())
+        .collect();
+    assert_eq!(num_events, vec![Some(UiPropertyId::TEXT), Some(UiPropertyId::VALUE)]);
+
+    // Textarea accepts multi-line selection across runs and newline replacement.
+    ask(
+        &mut world,
+        area_id,
+        WindowAccessibilityRequest::SetTextSelection(acacia_window::WindowAccessibilityTextSelection {
+            anchor: acacia_window::WindowAccessibilityTextPosition {
+                node: area_runs[0],
+                character_index: 2,
+            },
+            focus: acacia_window::WindowAccessibilityTextPosition {
+                node: area_runs[1],
+                character_index: 1,
+            },
+        }),
+    );
+    ask(
+        &mut world,
+        area_id,
+        WindowAccessibilityRequest::ReplaceSelectedText("X\nY".into()),
+    );
+    let area_handle = canvas(&world, entity).element_handle("area").unwrap();
+    assert_eq!(
+        acacia_ui_mount::presentation_text(&canvas(&world, entity), area_handle).unwrap(),
+        "onX\nYwo"
+    );
 }

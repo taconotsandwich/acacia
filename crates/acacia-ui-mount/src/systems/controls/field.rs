@@ -248,8 +248,11 @@ pub(crate) fn control_display_text(state: &MountedUiInstance, idx: u32) -> Optio
 /// its value -- a password's mask, or the placeholder of an empty field --
 /// draws none.
 pub(crate) fn control_display_ranges(state: &MountedUiInstance, idx: u32) -> Vec<acacia_ui_text::ClassedRange> {
-    let ranges = &state.nodes[idx as usize].text_ranges;
     let view = state.view();
+    let Some(live) = view.live_node(idx) else {
+        return Vec::new();
+    };
+    let ranges = &live.state().text_ranges;
     if ranges.is_empty()
         || !is_text_input(view, idx)
         || field_variant::is_password(view, idx)
@@ -303,14 +306,14 @@ pub fn placeholder_color(style: &ComputedStyle, authored_placeholder: Option<Col
     })
 }
 
-fn text_input_layout(state: &MountedUiInstance, control: u32) -> Option<(Rect, acacia_ui_style::Transform)> {
+pub(crate) fn text_input_layout(state: &MountedUiInstance, control: u32) -> Option<(Rect, acacia_ui_style::Transform)> {
     let coordinates = crate::systems::coordinates::absolute_node_coordinates(
         state.view(),
         &state.layout_tree,
         &state.inline_layout,
         control,
     )?;
-    let node = state.nodes[control as usize].taffy_node?;
+    let node = state.view().live_node(control)?.state().taffy_node?;
     let text = crate::systems::coordinates::field_text_rect(
         state.view(),
         &state.layout_tree,

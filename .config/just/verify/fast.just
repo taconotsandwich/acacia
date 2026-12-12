@@ -537,7 +537,8 @@ fast-test-framework-cli:
 [metadata("id=fast.test-framework-cli-process", "timeout=1200", "host=dev-only-host", "kind=nextest", "resource=acacia-cli-bin", "needs=cargo-nextest")]
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
-fast-test-framework-cli-process:
+[metadata("fixtures=import-worker")]
+fast-test-framework-cli-process: import-fixture-worker
     cargo nextest run --no-fail-fast --locked -p acacia-cli --no-default-features --features test,scripting-rs --test integration -- project_test_process::
 
 # project test App session lifecycle and input delivery

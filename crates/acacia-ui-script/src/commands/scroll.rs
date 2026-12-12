@@ -10,7 +10,7 @@ impl UiPresentationCommands {
             x: UiLengthPercentage::px(offset[0]),
             y: UiLengthPercentage::px(offset[1]),
         };
-        self.set(
+        self.set_control(
             element,
             UiPropertyId::SCROLL_OFFSET,
             UiPropertyValue::new(UiPropertyValueData::Position2(offset)),

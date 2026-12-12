@@ -234,7 +234,11 @@ impl EditorState {
             return self.settings_inspector_sections();
         }
 
-        if let Some(node) = self.expanded_nodes.iter().find(|node| node.id == target.node_id) {
+        let nodes = self.inspected_target_nodes(target);
+        if nodes.len() > 1 {
+            return self.multi_node_inspector_sections(&nodes);
+        }
+        if let Some(node) = nodes.first() {
             return self.node_inspector_sections(node);
         }
 
@@ -258,7 +262,7 @@ impl EditorState {
 
     /// A world node's rows grouped into its Node, Transform, component and
     /// script sections.
-    fn node_inspector_sections(&self, node: &Node) -> Vec<InspectorSection> {
+    pub(crate) fn node_inspector_sections(&self, node: &Node) -> Vec<InspectorSection> {
         let mut sections = group_fields_into_sections(node.inspector_fields.clone(), &self.collapsed_sections);
         sections.extend(self.component_inspector_sections(node));
         sections.extend(group_fields_into_sections(

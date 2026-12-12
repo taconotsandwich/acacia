@@ -2415,6 +2415,7 @@ dependencies = [
 name = "acacia-editor-play"
 version = "0.1.0"
 dependencies = [
+ "acacia-asset",
  "acacia-benchmark-support",
  "acacia-binary",
  "acacia-core",
@@ -4017,6 +4018,7 @@ name = "acacia-persistence-editor"
 version = "0.1.0"
 dependencies = [
  "acacia-app",
+ "acacia-asset",
  "acacia-binary",
  "acacia-editor-play",
  "acacia-editor-protocol",

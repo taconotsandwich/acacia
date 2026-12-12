@@ -57,7 +57,7 @@ impl MountedUiInstance {
         let selectors = self.selectors.parse(source)?;
         let (scope, range) = match self.projected_item(origin) {
             Some((view, item)) => {
-                let item = &self.collections.projection(view)?.items[item];
+                let item = &self.collections.projection(view)?.mounted[item].1;
                 (item.root, item.root..item.root + item.length)
             }
             None => self.authored_scope(),
@@ -154,11 +154,10 @@ impl DomAccess for MountedDom<'_> {
     }
 
     fn inline_declarations(&self, idx: u32) -> &[Declaration] {
-        &self.dom.nodes[idx as usize].inline_style
-    }
-
-    fn presentation_declarations(&self, idx: u32) -> &[Declaration] {
-        &self.nodes[idx as usize].presentation
+        self.nodes[idx as usize]
+            .inline_style
+            .as_deref()
+            .unwrap_or(&self.dom.nodes[idx as usize].inline_style)
     }
 
     fn is_checked(&self, idx: u32) -> bool {

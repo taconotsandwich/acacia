@@ -3,6 +3,7 @@ use std::path::{Path, PathBuf};
 use acacia_engine_identity::{ENGINE_IDENTITY_FILE, EngineBuildIdentity, capture};
 use acacia_engine_packages::BundleArtifact;
 use acacia_paths::install::{Bundle, MACOS_EDITOR_HELPER_APP, Tool};
+use acacia_project::platform::MACOS_MIN_OS_VERSION;
 
 use super::{
     dotnet::{ManagedBuild, copy_dotnet_bundle},
@@ -248,7 +249,7 @@ fn bundle_info_plist() -> String {
 	<key>CFBundleVersion</key>
 	<string>{BUNDLE_V1}</string>
 	<key>LSMinimumSystemVersion</key>
-	<string>13.0</string>
+	<string>{MACOS_MIN_OS_VERSION}</string>
 	<key>NSDesktopFolderUsageDescription</key>
 	<string>Acacia opens and manages local project folders.</string>
 	<key>NSDocumentsFolderUsageDescription</key>
@@ -270,13 +271,13 @@ fn editor_bundle_info_plist() -> String {
 <plist version="1.0">
 <dict>
 	<key>CFBundleDisplayName</key>
-	<string>Acacia Editor</string>
+	<string>Acacia</string>
 	<key>CFBundleExecutable</key>
 	<string>acacia-editor-app</string>
 	<key>CFBundleIdentifier</key>
 	<string>dev.acacia.editor</string>
 	<key>CFBundleName</key>
-	<string>Acacia Editor</string>
+	<string>Acacia</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
@@ -284,7 +285,7 @@ fn editor_bundle_info_plist() -> String {
 	<key>CFBundleVersion</key>
 	<string>{BUNDLE_V1}</string>
 	<key>LSMinimumSystemVersion</key>
-	<string>13.0</string>
+	<string>{MACOS_MIN_OS_VERSION}</string>
 	<key>NSCameraUsageDescription</key>
 	<string>Acacia Editor uses the camera for project content.</string>
 	<key>NSDesktopFolderUsageDescription</key>

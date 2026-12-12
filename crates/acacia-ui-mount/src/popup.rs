@@ -286,7 +286,7 @@ impl MountedUiInstance {
         behavior: UiPopupBehavior,
         owner: Option<u32>,
     ) -> bool {
-        if node as usize >= self.nodes.len() {
+        if !self.is_live(node) {
             return false;
         }
         // A popup that owned itself, directly or around a cycle, could never
@@ -306,7 +306,9 @@ impl MountedUiInstance {
             }
             if modal_changed {
                 self.structural_readers.input_changed(node);
-                self.mark_dirty(node, DirtyFlags::STYLE_DIRTY);
+                if let Some(mut live) = self.live_node_mut(node) {
+                    live.mark_dirty(DirtyFlags::STYLE_DIRTY);
+                }
             }
             return changed;
         }
@@ -318,9 +320,11 @@ impl MountedUiInstance {
                 .find(|&option| self.view().is_selected(option))
                 .or_else(|| options.first().copied());
             crate::systems::controls::select::set_active(self, select, active);
-            self.nodes[select as usize].select.prefix.clear();
             self.structural_readers.input_changed(select);
-            self.mark_dirty(select, DirtyFlags::STYLE_DIRTY);
+            if let Some(mut live) = self.live_node_mut(select) {
+                live.select_mut().prefix.clear();
+                live.mark_dirty(DirtyFlags::STYLE_DIRTY);
+            }
         }
         self.popups.open.push(OpenPopup {
             node,
@@ -332,12 +336,16 @@ impl MountedUiInstance {
             side: placement.side,
             arrow: None,
         });
-        self.set_value_at(node, authored::OPEN, "true");
+        if let Some(mut live) = self.live_node_mut(node) {
+            live.set_value(authored::OPEN, "true");
+        }
         self.structural_readers.input_changed(node);
         // Being projected is a used-value change -- the box leaves its
         // author's flow -- so the style pass has to say it again, and what it
         // says lays the document out and paints it once more.
-        self.mark_dirty(node, DirtyFlags::all());
+        if let Some(mut live) = self.live_node_mut(node) {
+            live.mark_dirty(DirtyFlags::all());
+        }
         true
     }
 
@@ -347,16 +355,22 @@ impl MountedUiInstance {
             return false;
         };
         self.popups.open.remove(index);
-        self.set_value_at(node, authored::OPEN, "false");
+        if let Some(mut live) = self.live_node_mut(node) {
+            live.set_value(authored::OPEN, "false");
+        }
         self.structural_readers.input_changed(node);
         if let Some(hover) = self.tooltip_hover.as_mut().filter(|hover| hover.tooltip == node) {
             hover.dismissed = true;
         }
         if let Some(select) = crate::systems::controls::select::popup_owner(self.view(), node) {
             self.structural_readers.input_changed(select);
-            self.mark_dirty(select, DirtyFlags::STYLE_DIRTY);
+            if let Some(mut live) = self.live_node_mut(select) {
+                live.mark_dirty(DirtyFlags::STYLE_DIRTY);
+            }
         }
-        self.mark_dirty(node, DirtyFlags::all());
+        if let Some(mut live) = self.live_node_mut(node) {
+            live.mark_dirty(DirtyFlags::all());
+        }
         mark_subtree_repaint(self, node);
         true
     }
@@ -473,8 +487,9 @@ impl MountedUiInstance {
     /// The box layout gave `node`, relative to its parent.
     fn laid_out(&self, node: u32) -> Option<Rect> {
         self.inline_layout.node_box(node).or_else(|| {
-            self.nodes[node as usize]
-                .taffy_node
+            self.view()
+                .live_node(node)
+                .and_then(|live| live.state().taffy_node)
                 .map(|taffy| self.layout_tree.layout(taffy))
         })
     }
@@ -531,8 +546,10 @@ fn mark_subtree_repaint(state: &mut MountedUiInstance, root: u32) {
     let mut stack = vec![root];
     while let Some(node) = stack.pop() {
         state.placements.invalidate(node);
-        state.nodes[node as usize].mark(DirtyFlags::PAINT_DIRTY);
-        stack.extend_from_slice(&state.dom.nodes[node as usize].children);
+        if let Some(mut live) = state.live_node_mut(node) {
+            live.mark_local(DirtyFlags::PAINT_DIRTY);
+        }
+        stack.extend_from_slice(state.view().children(node));
     }
 }
 

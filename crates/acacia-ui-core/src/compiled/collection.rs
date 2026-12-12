@@ -14,9 +14,9 @@
 
 use serde::{Deserialize, Serialize};
 
-use acacia_ui_api::{UiCollectionFieldId, UiCollectionId, UiPropertyId};
+use acacia_ui_api::{UiCollectionFieldId, UiCollectionId};
 
-use crate::compiled::binding::CompiledBindingKind;
+use crate::compiled::binding::{CompiledBindingKind, CompiledBindingTarget};
 use crate::compiled::node::CompiledNodeId;
 use crate::compiled::strings::CompiledStringId;
 
@@ -89,8 +89,8 @@ pub struct CompiledItemBinding {
     pub template: u32,
     /// The element inside that template carrying the binding.
     pub element: CompiledNodeId,
-    /// The property it drives on that element.
-    pub target: UiPropertyId,
+    /// The property or inline custom property it drives on that element.
+    pub target: CompiledBindingTarget,
     /// Where the value comes from.
     pub source: CompiledItemSource,
     /// Whether to negate the Boolean item value before driving `target`.

@@ -1,8 +1,9 @@
-//! The keys the markup cannot name. Escape and `/` are written beside the
-//! controls they press; what is left is New Project on the platform's
-//! accelerator, Command on macOS and Control elsewhere, Escape in the filter,
-//! which clears it, and the list keys for when focus is on nothing: the
-//! arrows step the selection and Enter opens it.
+//! The keys the markup cannot name. `/` is written beside the control it
+//! presses and the New Project dialog dismisses through the managed `<dialog>`
+//! popup path; what is left is New Project on the platform's accelerator,
+//! Command on macOS and Control elsewhere, Escape in the filter, which clears
+//! it, and the list keys for when focus is on nothing: the arrows step the
+//! selection and Enter opens it.
 //!
 //! Focus walks the project rows by itself, so the row focus lands on becomes
 //! the selection, the way a list box selects what it focuses, and Enter on

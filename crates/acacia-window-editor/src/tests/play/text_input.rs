@@ -27,7 +27,8 @@ fn the_text_input_is_the_one_the_game_asks_its_window_for() {
             focused: true,
         })
         .unwrap();
-    backend.enter(&two_root_world(), Path::new(".")).unwrap();
+    let project = acacia_editor_runtime::test_support::TestProjectDir::new();
+    backend.enter(&two_root_world(), project.path()).unwrap();
     backend.step(1).unwrap();
     assert_eq!(
         backend.text_input(),

@@ -8,22 +8,16 @@
 //! caller, which knows what it was reacting to.
 
 use acacia_ui_style::StateReach;
+use acacia_ui_text::{TextAffinity, TextSelection};
 
 use super::*;
 
-/// The nearest control or `command` owner whose containment boundary `from`
-/// sits inside, if any. A split view holds its panes rather than being made of
-/// them, so what they hold is no part of it.
+/// The nearest control or `command`/`commandfor` owner whose containment
+/// boundary `from` sits inside, if any. A split view holds its panes rather
+/// than being made of them, so what they hold is no part of it.
 pub(crate) fn click_owner_requiring_containment(view: MountedDom<'_>, from: u32) -> Option<u32> {
-    let mut current = Some(from);
-    while let Some(node) = current {
-        let control = control_kind(view, node).filter(|kind| *kind != ControlKind::SplitView);
-        if control.is_some() || view.node(node).attribute("command").is_some() {
-            return Some(node);
-        }
-        current = view.parent(node);
-    }
-    None
+    controls::nearest_activatable_ancestor(view, from)
+        .filter(|&owner| control_kind(view, owner) != Some(ControlKind::SplitView))
 }
 
 /// The lowest common element ancestor containing both `a` and `b` in the
@@ -107,47 +101,117 @@ pub(crate) fn refresh_pseudo_states(state: &mut MountedUiInstance, hovered: Opti
     // Each line of ancestors is walked once here rather than asked about node
     // by node below.
     let mut lines = vec![PseudoState::empty(); state.node_count()];
-    for (from, flag) in [
-        (hovered, PseudoState::HOVER),
-        (pressed, PseudoState::ACTIVE),
-        (state.focused_node, PseudoState::FOCUS_WITHIN),
-    ] {
-        let mut climb = from;
-        while let Some(node) = climb {
-            lines[node as usize] |= flag;
-            climb = state.dom().nodes[node as usize].parent;
+    {
+        let view = state.view();
+        let hovered_label = hovered.and_then(|node| controls::label::activatable_target(view, node));
+        let pressed_label = pressed.and_then(|node| controls::label::activatable_target(view, node));
+        for (from, flag) in [
+            (hovered, PseudoState::HOVER),
+            (hovered_label, PseudoState::HOVER),
+            (pressed, PseudoState::ACTIVE),
+            (pressed_label, PseudoState::ACTIVE),
+            (state.focused_node, PseudoState::FOCUS_WITHIN),
+        ] {
+            let mut climb = from;
+            while let Some(node) = climb {
+                lines[node as usize] |= flag;
+                climb = view.live_node(node).and_then(|live| live.parent());
+            }
         }
     }
 
-    for (i, &line) in lines.iter().enumerate() {
-        let idx = i as u32;
-        let mut new_state = line;
-
-        if controls::select::is_active(state.view(), idx) {
-            new_state |= PseudoState::ACTIVE;
-        }
-        if state.focused_node == Some(idx) {
-            new_state |= PseudoState::FOCUS;
-            if state.focus_visible {
-                new_state |= PseudoState::FOCUS_VISIBLE;
+    let mut changed_nodes: Vec<(u32, PseudoState, PseudoState)> = Vec::new();
+    {
+        let view = state.view();
+        let focused = state.focused_node;
+        let focus_visible = state.focus_visible;
+        for live in view.live_nodes() {
+            let idx = live.index();
+            let mut new_state = lines[idx as usize];
+            if controls::select::is_active(view, idx) {
+                new_state |= PseudoState::ACTIVE;
+            }
+            if focused == Some(idx) {
+                new_state |= PseudoState::FOCUS;
+                if focus_visible {
+                    new_state |= PseudoState::FOCUS_VISIBLE;
+                }
+            }
+            let current = live.state().pseudo_state;
+            if current != new_state {
+                changed_nodes.push((idx, new_state, current ^ new_state));
             }
         }
+    }
 
-        if state.nodes[i].pseudo_state != new_state {
-            let changed = state.nodes[i].pseudo_state ^ new_state;
-            state.nodes[i].pseudo_state = new_state;
-            state.structural_readers.input_changed(idx);
-            let reach = acacia_ui_style::state_flip_reach(&state.view(), &state.stylesheets, idx, changed);
-            let from = match reach {
-                StateReach::Nowhere => None,
-                StateReach::Itself | StateReach::Within => Some(idx),
-                // The siblings after it share its parent, the nearest node
-                // holding all of them.
-                StateReach::Beside => Some(state.dom().nodes[i].parent.unwrap_or(idx)),
-            };
-            if let Some(from) = from {
-                state.mark_dirty(from, DirtyFlags::STYLE_DIRTY);
+    for (idx, new_state, changed) in changed_nodes {
+        if let Some(mut node) = state.live_node_mut(idx) {
+            node.set_pseudo_state(new_state);
+        }
+        state.structural_readers.input_changed(idx);
+        let reach = acacia_ui_style::state_flip_reach(&state.view(), &state.stylesheets, idx, changed);
+        let from = match reach {
+            StateReach::Nowhere => None,
+            StateReach::Itself | StateReach::Within => Some(idx),
+            // The siblings after it share its parent, the nearest node
+            // holding all of them.
+            StateReach::Beside => Some(state.view().live_node(idx).and_then(|n| n.parent()).unwrap_or(idx)),
+        };
+        if let Some(from) = from
+            && let Some(mut target) = state.live_node_mut(from)
+        {
+            target.mark_dirty(DirtyFlags::STYLE_DIRTY);
+        }
+    }
+}
+
+/// Synchronise `::slider-thumb` interaction states (`:hover`, `:active`) on
+/// range inputs so rules targeting `input::slider-thumb:hover` and
+/// `input::slider-thumb:active` resolve and repaint as the pointer interacts
+/// with the thumb.
+pub(crate) fn refresh_slider_thumb_part_states(
+    state: &mut MountedUiInstance,
+    hovered: Option<u32>,
+    pressed: Option<u32>,
+    position: Option<[f32; 2]>,
+) {
+    let slot = acacia_ui_style::PseudoElement::SliderThumb;
+    let active_slider = pressed
+        .and_then(|node| nearest_interactive_control(state.view(), node))
+        .filter(|&node| control_kind(state.view(), node) == Some(ControlKind::Slider));
+    let hovered_slider = hovered
+        .and_then(|node| nearest_interactive_control(state.view(), node))
+        .filter(|&node| control_kind(state.view(), node) == Some(ControlKind::Slider));
+    let point_on_thumb = |state: &MountedUiInstance, slider: u32| -> bool {
+        let Some([x, y]) = position else {
+            return false;
+        };
+        let Some(rect) = controls::slider_thumb_rect(state, slider) else {
+            return false;
+        };
+        x >= rect.x && x <= rect.x + rect.width && y >= rect.y && y <= rect.y + rect.height
+    };
+
+    let mut targets: Vec<u32> = state.parts.owners_with_state(slot);
+    for candidate in [active_slider, hovered_slider].into_iter().flatten() {
+        if !targets.contains(&candidate) {
+            targets.push(candidate);
+        }
+    }
+    for slider in targets {
+        let mut next = PseudoState::empty();
+        if active_slider == Some(slider) {
+            next |= PseudoState::ACTIVE;
+            if point_on_thumb(state, slider) {
+                next |= PseudoState::HOVER;
             }
+        } else if hovered_slider == Some(slider) && point_on_thumb(state, slider) {
+            next |= PseudoState::HOVER;
+        }
+        if state.parts.set_state(slider, slot, next)
+            && let Some(mut live) = state.live_node_mut(slider)
+        {
+            live.mark_dirty(DirtyFlags::STYLE_DIRTY);
         }
     }
 }
@@ -176,4 +240,61 @@ pub(crate) fn replace_text(state: &mut MountedUiInstance, control: u32, text: &s
     } else {
         field_edit::edit(state, control, TextFieldOp::Commit(text))
     }
+}
+
+/// Move a text input's selection to `(anchor, focus)` through the field edit
+/// path, clearing any open composition first.
+pub(crate) fn set_text_selection(
+    state: &mut MountedUiInstance,
+    control: u32,
+    anchor: (usize, TextAffinity),
+    focus: (usize, TextAffinity),
+) {
+    field_edit::clear_text_composition(state, control);
+    field_edit::apply_op(
+        state,
+        control,
+        TextFieldOp::Place {
+            offset: anchor.0,
+            affinity: anchor.1,
+            extend: false,
+        },
+    );
+    field_edit::apply_op(
+        state,
+        control,
+        TextFieldOp::Place {
+            offset: focus.0,
+            affinity: focus.1,
+            extend: true,
+        },
+    );
+}
+
+/// Replace a text input's selected range with `text`, reporting the text it
+/// now holds when that changed.
+///
+/// Runs through the same field edit path as keyboard input so undo history,
+/// read-only checks, length limits and input filters match typing.
+pub(crate) fn replace_selected_text(state: &mut MountedUiInstance, control: u32, text: &str) -> Option<String> {
+    field_edit::clear_text_composition(state, control);
+    if text.is_empty() {
+        let value = state.direct_text_content(control).unwrap_or_default();
+        let selection = state
+            .text_field(control)
+            .map_or_else(TextSelection::default, TextFieldState::selection)
+            .clamped(&value);
+        if selection.is_empty() {
+            return None;
+        }
+        return field_edit::edit(
+            state,
+            control,
+            TextFieldOp::Keys(TextEditKeys {
+                delete: true,
+                ..TextEditKeys::default()
+            }),
+        );
+    }
+    field_edit::edit(state, control, TextFieldOp::Commit(text))
 }

@@ -29,6 +29,9 @@ fn enter_rejects_invalid_persistence_fields_and_scope() {
             "[engine.packages]\nenabled = [\"acacia-persistence\"]\n",
         )
         .unwrap();
+        let mut write = acacia_asset::ProjectImportStore::begin_write(project.path()).unwrap();
+        let _ = write.manifest_mut(&acacia_asset::ImportTarget::editor());
+        write.commit().unwrap();
         let setting = project.path().join(path);
         std::fs::create_dir_all(setting.parent().unwrap()).unwrap();
         std::fs::write(setting, contents).unwrap();

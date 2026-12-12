@@ -1,7 +1,5 @@
 extern crate acacia_animation3d_editor;
 
-use std::path::Path;
-
 use acacia_animation3d::AnimationRuntimePlugin;
 use acacia_animation3d::components::Animator3D;
 use acacia_animation3d::graph::descriptor::{
@@ -42,10 +40,11 @@ fn editor_play_consumes_runtime_animator_provider_through_transport_port() {
     assert!(handle.set_loading());
     assert!(handle.set_loaded(graph));
 
+    let project = acacia_editor_runtime::test_support::TestProjectDir::new();
     let mut backend = RuntimePlayBackend::new(&[])
         .with_inspection_provider(acacia_animation3d::inspection::AnimatorInspectionProvider);
     backend
-        .enter(&minimal_world(), Path::new("."))
+        .enter(&minimal_world(), project.path())
         .expect("enter play session");
     let play_session = backend.play_session_mut().expect("active play session");
     play_session.app_mut().add_plugin(AnimationRuntimePlugin);

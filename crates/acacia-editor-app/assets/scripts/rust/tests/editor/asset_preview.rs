@@ -96,15 +96,15 @@ fn structure_selection_drives_the_inspector_and_preview_modes_use_session_state(
     {
         let store = app.world.resource::<UiDocumentStore>();
         let document = store.get(entity).unwrap();
-        for (mode, class) in [("document", ""), ("overlay", "active")] {
+        for (mode, checked) in [("document", false), ("overlay", true)] {
             assert_eq!(
                 acacia_ui_mount::presentation_binding(
                     document,
                     acacia_ui_api::UiBindingId::from_name(&format!("preview-mode-{mode}")),
                 )
                 .unwrap(),
-                Some(acacia_ui_mount::UiBindingValue::text(class.into())),
-                "the active mode's button is marked"
+                Some(acacia_ui_mount::UiBindingValue::boolean(checked)),
+                "the active mode's radio is checked"
             );
         }
     }

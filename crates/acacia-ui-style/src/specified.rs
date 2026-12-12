@@ -21,7 +21,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::custom::{self, CustomProperties, SubstitutionError};
 use crate::env::{self, EnvError};
-use crate::parser::{CssLocation, PropertyError, parse_property_value, split_important};
+use crate::parser::{CssLocation, PropertyError, parse_property_value};
 use crate::property::CssProperty;
 use crate::property::registry;
 use crate::units;
@@ -43,8 +43,6 @@ pub enum DeclarationTarget {
 pub enum SpecifiedOrigin {
     /// Authored CSS, at this position in the source it was parsed from.
     Authored(CssLocation),
-    /// A style override written at runtime through the presentation surface.
-    Presentation,
 }
 
 impl fmt::Display for SpecifiedOrigin {
@@ -53,7 +51,6 @@ impl fmt::Display for SpecifiedOrigin {
             SpecifiedOrigin::Authored(location) => {
                 write!(f, "line {}, column {}", location.line, location.column)
             }
-            SpecifiedOrigin::Presentation => write!(f, "a runtime style override"),
         }
     }
 }
@@ -85,14 +82,40 @@ impl Declaration {
         self.value.parsed()
     }
 
-    /// The typed value of a declaration a runtime surface wrote, to write a
-    /// new value over in place. `None` for authored declarations, whose typed
-    /// value has to keep matching the text it was read from.
-    pub fn presentation_value_mut(&mut self) -> Option<&mut CssProperty> {
-        match (&self.value.origin, &mut self.value.reading) {
-            (SpecifiedOrigin::Presentation, Reading::Parsed(parsed)) => Some(parsed),
-            _ => None,
+    /// Replace a custom property declaration's value with a finite numeric
+    /// literal, reporting whether the declaration changed.
+    pub fn set_custom_property_number(&mut self, value: f64) -> bool {
+        if !value.is_finite() || !matches!(self.value.target, DeclarationTarget::Custom(_)) {
+            return false;
         }
+        let normalized = if value == 0.0 { 0.0 } else { value };
+        let formatted = normalized.to_string();
+        if self.value.css == formatted
+            && matches!(self.value.reading, Reading::Deferred)
+            && self.value.references.is_empty()
+        {
+            return false;
+        }
+        self.value.css = formatted;
+        self.value.reading = Reading::Deferred;
+        self.value.references.clear();
+        true
+    }
+
+    /// Append `<name>: <value>` (with ` !important` when set) to `output` when
+    /// this declaration targets a custom property, reporting whether anything
+    /// was written.
+    pub fn write_custom_property(&self, output: &mut String) -> bool {
+        let Some(name) = self.value.custom_property() else {
+            return false;
+        };
+        output.push_str(name);
+        output.push_str(": ");
+        output.push_str(&self.value.css);
+        if self.important {
+            output.push_str(" !important");
+        }
+        true
     }
 }
 
@@ -259,21 +282,6 @@ impl SpecifiedValue {
             DeclarationTarget::MaterialProperty(name) => Some(name),
             DeclarationTarget::Longhand(_) | DeclarationTarget::Custom(_) => None,
         }
-    }
-
-    /// Update this declaration's material value in place when it already targets a
-    /// material property, returning whether the value changed.
-    pub fn set_material_value_in_place(&mut self, value: acacia_value::Value) -> bool {
-        let DeclarationTarget::MaterialProperty(_) = &self.target else {
-            return false;
-        };
-        if let Reading::MaterialValue(slot) = &mut self.reading
-            && *slot == value
-        {
-            return false;
-        }
-        self.reading = Reading::MaterialValue(value);
-        true
     }
 
     /// The component values, as written.
@@ -667,33 +675,6 @@ pub(crate) fn strip_material_property(name: &str) -> Option<&str> {
     (!suffix.is_empty()).then_some(suffix)
 }
 
-/// Why a runtime style override wrote nothing.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum PresentationRefusal {
-    /// The name is neither a canonical longhand nor a shorthand, so there is no
-    /// grammar to write it with.
-    UnknownProperty,
-    /// The grammar refused the component values.
-    UnsupportedValue,
-}
-
-/// The declarations a runtime style override writes.
-///
-/// A runtime override is a specified value like any other, and it is read where
-/// the same value authored inline would be read: a value that says the same
-/// thing for every element is read here, so the surface that wrote it is told
-/// what the grammar refuses instead of waiting for a change the cascade would
-/// drop. One that reads a custom property or an element-dependent unit is read
-/// when it wins its longhand, against the element it applies to, and what the
-/// cascade cannot read then is reported as a diagnostic.
-pub fn presentation_declarations(name: &str, value: &str) -> Result<Vec<Declaration>, PresentationRefusal> {
-    let (css, important) = split_important(value);
-    declarations(name, css, SpecifiedOrigin::Presentation, important).map_err(|error| match error {
-        PropertyError::Unknown => PresentationRefusal::UnknownProperty,
-        PropertyError::UnsupportedValue => PresentationRefusal::UnsupportedValue,
-    })
-}
-
 /// Why the cascade refused a winning declaration's value.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum StyleRefusal {
@@ -705,34 +686,6 @@ pub enum StyleRefusal {
     /// An `env()` names a value this runtime does not report, and gives no
     /// fallback to use instead.
     UnknownEnvironmentValue(String),
-}
-
-/// The declaration a runtime surface writes for a value it already holds in
-/// typed form.
-///
-/// A projection that works out its own geometry has the value, not the text
-/// that would spell it, so the value is kept as it is and read straight back
-/// rather than printed and parsed again. Nothing was written for it, so its
-/// component values are empty; what it sets is the longhand the value names.
-pub fn presentation_declaration(property: CssProperty) -> Declaration {
-    Declaration {
-        value: SpecifiedValue::read_here("", SpecifiedOrigin::Presentation, None, property),
-        important: false,
-    }
-}
-
-/// The declaration a runtime surface writes for a custom material property override.
-pub fn presentation_material_declaration(property: &str, value: acacia_value::Value) -> Declaration {
-    Declaration {
-        value: SpecifiedValue::material_here(
-            &format!("-acacia-material-{property}"),
-            property,
-            "",
-            SpecifiedOrigin::Presentation,
-            value,
-        ),
-        important: false,
-    }
 }
 
 /// A winning declaration whose value the cascade could not read.

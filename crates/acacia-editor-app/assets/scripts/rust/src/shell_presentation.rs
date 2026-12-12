@@ -45,9 +45,16 @@ impl EditorShell {
             .unwrap_or_default();
         // Read before the snapshot is: whatever changes after this raises the
         // revision again and is presented on the frame that follows.
-        let ui_designer_generation = cx
+        let (ui_designer_generation, component_guis_generation, gui_heights) = cx
             .resource::<EditorSurfaces>()
-            .map_or(0, |surfaces| surfaces.ui_designer.snapshot.generation);
+            .map(|surfaces| {
+                (
+                    surfaces.ui_designer.snapshot.generation,
+                    surfaces.component_gui_heights_generation,
+                    surfaces.component_gui_heights.clone(),
+                )
+            })
+            .unwrap_or_default();
         let revision = session.revision();
         let viewport_view = cx
             .resource::<EditorSurfaces>()
@@ -73,6 +80,7 @@ impl EditorShell {
         if self.document == Some((document, generation))
             && self.revision == revision
             && self.ui_designer_generation == ui_designer_generation
+            && self.component_guis_generation == component_guis_generation
             && self.viewport_view == viewport_view
             && self.viewport_follows_game_camera_effects == viewport_follows_game_camera_effects
             && self.viewport.game.fitted(game_stage)
@@ -92,10 +100,8 @@ impl EditorShell {
                 self.profiler.publish(
                     &mut commands,
                     document,
-                    generation,
                     &profiler,
                     &session.read().snapshot.presentation.profiler,
-                    &self.elements,
                     &mut self.collections,
                 );
             }
@@ -183,17 +189,18 @@ impl EditorShell {
             self.collections.clear();
             self.menus = menus::Menus::default();
             self.palette = crate::command_palette::CommandPalette::default();
+            self.projects.reset_dialog();
             self.rename = rename::Rename::default();
             self.build = build::Build::default();
             self.viewport.game = Default::default();
             self.viewport.tools = Default::default();
-            self.activity.clear(&mut commands);
+            self.activity.clear();
             self.presented = false;
             self.presented_playing = false;
         }
         if let Some(window) = window {
             self.projects
-                .publish(&mut commands, document, window.0, &mut self.collections);
+                .publish(&mut commands, document, window.0, &self.elements, &mut self.collections);
         }
         self.elements.mount(document, generation, &mut commands);
         for element in found {
@@ -239,7 +246,7 @@ impl EditorShell {
         );
         self.viewport
             .game
-            .fit(&mut commands, document, &snapshot.snapshot, game_stage, &self.elements);
+            .fit(&mut commands, document, &snapshot.snapshot, game_stage);
         // A floating panel window keeps its menus, so their shortcuts still
         // work there, but only the main window shows a menu bar.
         let floating = dock_frame
@@ -313,7 +320,7 @@ impl EditorShell {
             .iter()
             .any(|panel| panel.preview_shows_skeleton(&snapshot.snapshot));
         self.asset_preview
-            .publish(&mut commands, document, &snapshot.snapshot, &self.elements, skeleton);
+            .publish(&mut commands, document, &snapshot.snapshot, skeleton);
         if let Some(bridge) = designer_bridge.as_ref() {
             for panel in self.panels.iter_mut() {
                 panel.publish_preview(
@@ -345,6 +352,7 @@ impl EditorShell {
             &mut commands,
             document,
             &snapshot.snapshot,
+            &gui_heights,
             &mut self.collections,
             &self.elements,
             &mut self.follow_up,
@@ -352,6 +360,7 @@ impl EditorShell {
         self.palette.publish(
             &mut commands,
             document,
+            window.map(|window| window.0),
             &self.elements,
             &mut self.collections,
             &mut self.follow_up,
@@ -375,10 +384,8 @@ impl EditorShell {
         self.profiler.publish(
             &mut commands,
             document,
-            generation,
             &profiler,
             &snapshot.snapshot.presentation.profiler,
-            &self.elements,
             &mut self.collections,
         );
         if let Some(frame) = &dock_frame {
@@ -409,6 +416,7 @@ impl EditorShell {
         self.workflow = workflow;
         self.document = Some((document, generation));
         self.revision = revision;
+        self.component_guis_generation = component_guis_generation;
         self.viewport_view = viewport_view;
         self.viewport_follows_game_camera_effects = viewport_follows_game_camera_effects;
     }

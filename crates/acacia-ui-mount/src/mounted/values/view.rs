@@ -25,12 +25,34 @@ impl<'a> MountedDom<'a> {
     /// through here, so a mounted control answers with what it holds now while
     /// the document keeps saying what it was authored with.
     pub fn value(self, idx: u32, name: &str) -> Option<&'a str> {
-        self.nodes[idx as usize]
+        if let Some(value) = self.nodes[idx as usize]
             .values
             .iter()
             .find(|(value_name, _)| value_name == name)
             .map(|(_, value)| value.as_str())
-            .or_else(|| self.dom.nodes[idx as usize].attribute(name))
+        {
+            return Some(value);
+        }
+        if name.eq_ignore_ascii_case("style") {
+            return self.style_attribute(idx);
+        }
+        self.dom.nodes[idx as usize].attribute(name)
+    }
+
+    fn style_attribute(self, idx: u32) -> Option<&'a str> {
+        self.nodes[idx as usize]
+            .style_attribute
+            .get_or_init(|| {
+                let decls = self.nodes[idx as usize]
+                    .inline_style
+                    .as_deref()
+                    .unwrap_or(&self.dom.nodes[idx as usize].inline_style);
+                if decls.is_empty() {
+                    return self.dom.nodes[idx as usize].attribute("style").map(str::to_owned);
+                }
+                Some(format_inline_style(decls))
+            })
+            .as_deref()
     }
 
     /// Every value this element answers with: the authored attributes it was
@@ -63,18 +85,15 @@ impl<'a> MountedDom<'a> {
         matches!(self.value(idx, "checked"), Some(value) if value != "false" && value != "mixed")
     }
 
-    /// Whether this control can say neither one thing nor the other.
+    /// Whether this control matches `:indeterminate`.
     ///
-    /// `checked="mixed"` is the third answer a checkbox can give: a box
-    /// standing for several others, some of which are on. It is spelled in the
-    /// same value the other two are so that a control has one state and not
-    /// two that could disagree, which is why `is_checked` refuses it. A control
-    /// holding a number rather than a state says the same thing by being
-    /// written `indeterminate`: a progress bar reporting work that cannot say
-    /// how far along it is.
+    /// A checkbox matches when `checked="mixed"`, and a `<progress>` element
+    /// matches whenever it has no valid finite `value`.
     pub fn is_indeterminate(self, idx: u32) -> bool {
+        if crate::systems::controls::progress::is_progress(self, idx) {
+            return crate::systems::controls::progress::is_indeterminate(self, idx);
+        }
         matches!(self.value(idx, "checked"), Some("mixed"))
-            || matches!(self.value(idx, "indeterminate"), Some(value) if value != "false")
     }
 
     /// Whether this element is one of the records its parent has selected.
@@ -190,11 +209,6 @@ impl<'a> MountedDom<'a> {
         self.nodes[idx as usize].custom_states.binary_search(&state).is_ok()
     }
 
-    /// The style overrides written onto this element at runtime.
-    pub fn presentation(self, idx: u32) -> &'a [Declaration] {
-        &self.nodes[idx as usize].presentation
-    }
-
     /// The dynamic image source attached to this element, when a package
     /// attached one.
     pub fn dynamic_image(self, idx: u32) -> Option<UiDynamicSourceId> {
@@ -240,6 +254,36 @@ impl<'a> MountedDom<'a> {
     pub fn has_audio_cue_for_event(self, idx: u32, event: UiEventId) -> bool {
         self.nodes[idx as usize].computed_style.audio_cues.has_event(event)
     }
+}
+
+pub(crate) fn format_inline_style(decls: &[Declaration]) -> String {
+    let mut out = String::new();
+    let mut last_authored: Option<(acacia_ui_style::SpecifiedOrigin, &str)> = None;
+    for decl in decls {
+        if decl.value.custom_property().is_some() {
+            if !out.is_empty() {
+                out.push_str("; ");
+            }
+            decl.write_custom_property(&mut out);
+            last_authored = None;
+            continue;
+        }
+        let key = (decl.value.origin(), decl.value.written_as());
+        if last_authored == Some(key) {
+            continue;
+        }
+        last_authored = Some(key);
+        if !out.is_empty() {
+            out.push_str("; ");
+        }
+        out.push_str(decl.value.written_as());
+        out.push_str(": ");
+        out.push_str(decl.value.css());
+        if decl.important {
+            out.push_str(" !important");
+        }
+    }
+    out
 }
 
 pub(crate) fn node_audio_cue(

@@ -84,40 +84,14 @@ crate::abi_record! {
 }
 
 crate::abi_record! {
-    /// A command naming one property of its target.
+    /// A command naming one control property of its target.
     pub struct UiCommandTargetProperty {
         /// Identity of this command.
         pub command: UiCommandId,
         /// Element the command addresses.
         pub element: UiElementId,
-        /// Property the command addresses.
+        /// Control property the command addresses.
         pub property: UiPropertyId,
-    }
-}
-
-crate::abi_record! {
-    /// A command naming one custom material property of its target.
-    pub struct UiCommandTargetMaterialProperty {
-        /// Identity of this command.
-        pub command: UiCommandId,
-        /// Element the command addresses.
-        pub element: UiElementId,
-        /// Material property name in the owning message arena.
-        pub property: UiStringRef,
-    }
-}
-
-crate::abi_record! {
-    /// A command writing one custom material property of its target.
-    pub struct UiCommandTargetMaterialValue {
-        /// Identity of this command.
-        pub command: UiCommandId,
-        /// Element the command addresses.
-        pub element: UiElementId,
-        /// Material property name in the owning message arena.
-        pub property: UiStringRef,
-        /// Typed value to write.
-        pub value: UiValue,
     }
 }
 
@@ -255,12 +229,12 @@ crate::abi_union! {
         data: UiPresentationCommandData,
         payload: AbiPayload8<144>,
         variants {
-            /// Read one property of the target.
-            TryGet = 0 (arguments: UiCommandTargetProperty),
-            /// Write one property of the target.
-            TrySet = 1 (arguments: UiCommandTargetValue),
-            /// Return one property of the target to having no value of its own.
-            TryClear = 2 (arguments: UiCommandTargetProperty),
+            /// Read one control property of the target.
+            ReadControlProperty = 0 (arguments: UiCommandTargetProperty),
+            /// Write one control property of the target.
+            WriteControlProperty = 1 (arguments: UiCommandTargetValue),
+            /// Return one clearable control property of the target to having no value of its own.
+            ClearControlProperty = 2 (arguments: UiCommandTargetProperty),
             /// Read one custom presentation state.
             TryGetState = 3 (arguments: UiCommandTargetState),
             /// Write one custom presentation state.
@@ -308,12 +282,6 @@ crate::abi_union! {
             TryReplaceSelection = 27 (arguments: UiCommandTargetText),
             /// Find every element of one document that matches a selector list.
             FindAll = 28 (arguments: UiCommandFindAll),
-            /// Read one custom material property of the target.
-            TryGetMaterialProperty = 29 (arguments: UiCommandTargetMaterialProperty),
-            /// Write one custom material property of the target.
-            TrySetMaterialProperty = 30 (arguments: UiCommandTargetMaterialValue),
-            /// Return one custom material property of the target to its stylesheet or asset default.
-            TryClearMaterialProperty = 31 (arguments: UiCommandTargetMaterialProperty),
             /// Open one modal popup, with an optional explicit anchor.
             TryOpenModal = 32 (arguments: UiCommandPopupAnchor),
         }
@@ -345,8 +313,6 @@ const _: () = {
     assert!(starts_with_command(UiCommandTargetClass::ABI_FIELDS));
     assert!(starts_with_command(UiCommandTargetValue::ABI_FIELDS));
     assert!(starts_with_command(UiCommandTargetProperty::ABI_FIELDS));
-    assert!(starts_with_command(UiCommandTargetMaterialProperty::ABI_FIELDS));
-    assert!(starts_with_command(UiCommandTargetMaterialValue::ABI_FIELDS));
     assert!(starts_with_command(UiCommandWindow::ABI_FIELDS));
     assert!(starts_with_command(UiCommandWindowDirection::ABI_FIELDS));
     assert!(starts_with_command(UiCommandTargetScroll::ABI_FIELDS));

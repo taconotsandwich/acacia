@@ -206,7 +206,10 @@ pub(crate) fn set_element_image_with(
         }
         Err(error) => return Err(error.into()),
     };
-    let current = instance.nodes[node as usize].image_source.clone();
+    let current = instance
+        .view()
+        .live_node(node)
+        .and_then(|live| live.state().image_source.clone());
     let ours = images
         .shown
         .get(&key)
@@ -225,8 +228,10 @@ pub(crate) fn set_element_image_with(
             }
         }
         (Some(source), None) => {
-            instance.set_dynamic_image_at(node, None);
-            instance.nodes[node as usize].image_placement = None;
+            if let Some(mut live) = instance.live_node_mut(node) {
+                live.set_dynamic_image(None);
+                live.state_mut().image_placement = None;
+            }
             sources.unregister(source);
             images.shown.remove(&key);
         }
@@ -235,7 +240,9 @@ pub(crate) fn set_element_image_with(
                 return Err(UiElementImageRefusal::AlreadyAttached);
             }
             let source = UiDynamicSourceId::new(instance.target_window, element);
-            instance.set_dynamic_image_at(node, Some(source));
+            if let Some(mut live) = instance.live_node_mut(node) {
+                live.set_dynamic_image(Some(source));
+            }
             sources.register(source, UiDynamicSourceFormat::Texture);
             images.shown.insert(
                 key,
@@ -376,8 +383,10 @@ pub fn ui_element_image_system(world: &mut World) {
             if registries.holds(shown.image) {
                 return true;
             }
-            instance.set_dynamic_image_at(node, None);
-            instance.nodes[node as usize].image_placement = None;
+            if let Some(mut live) = instance.live_node_mut(node) {
+                live.set_dynamic_image(None);
+                live.state_mut().image_placement = None;
+            }
             false
         });
         if !keep {

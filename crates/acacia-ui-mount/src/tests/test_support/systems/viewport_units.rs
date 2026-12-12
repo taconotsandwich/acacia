@@ -38,15 +38,15 @@ pub fn surface(width: f32, height: f32) -> MediaEnvironment {
 /// the document says, so a value that survives the next pass proves the
 /// element was not restyled.
 pub fn poison(state: &mut MountedUiInstance, nodes: &[u32]) {
-    for node in &mut state.nodes {
-        node.dirty = DirtyFlags::empty();
-    }
+    state.for_each_live_node_mut(|mut node| {
+        node.clear_dirty(DirtyFlags::all());
+    });
     for &node in nodes {
-        state.nodes[node as usize].computed_style.width =
+        state.live_node_mut(node).unwrap().state_mut().computed_style.width =
             acacia_ui_style::LengthPercentageAuto::Px(42.0);
     }
 }
 
 pub fn width_of(state: &MountedUiInstance, node: u32) -> acacia_ui_style::LengthPercentageAuto {
-    state.nodes[node as usize].computed_style.width
+    state.style(node).width
 }

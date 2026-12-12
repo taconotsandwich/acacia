@@ -87,8 +87,8 @@ pub fn step(state: &mut MountedUiInstance, window_focused: bool, now: f64) -> Op
     let was = std::mem::replace(&mut blink.hidden, hidden);
     if was != hidden {
         for node in [was, hidden].into_iter().flatten() {
-            if (node as usize) < state.nodes.len() {
-                state.mark_dirty(node, DirtyFlags::PAINT_DIRTY);
+            if let Some(mut live) = state.live_node_mut(node) {
+                live.mark_dirty(DirtyFlags::PAINT_DIRTY);
             }
         }
     }

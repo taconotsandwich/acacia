@@ -37,6 +37,21 @@ impl ProjectImportService {
         Ok(())
     }
 
+    pub fn open_editor(
+        project_root: impl AsRef<Path>,
+        registry_validation_mode: RegistryValidationMode,
+        control: ImportPreparationControl,
+    ) -> Result<Self, ImportFailure> {
+        let target = ImportTarget::editor();
+        Self::open_with_registry_validation_mode(
+            project_root,
+            HostPluginRole::Client,
+            &target,
+            registry_validation_mode,
+            control,
+        )
+    }
+
     pub fn open(
         project_root: impl AsRef<Path>,
         role: HostPluginRole,

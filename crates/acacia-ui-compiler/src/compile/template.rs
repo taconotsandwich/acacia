@@ -223,6 +223,29 @@ impl DocumentBuilder<'_> {
         };
         let collection = UiCollectionId::from_name(items);
         if element.tag == "select" {
+            let root_tag = self.item_templates.get(position as usize).and_then(|template| {
+                match &self.nodes[template.root.index() as usize].kind {
+                    CompiledNodeKind::Element(node) => Some((template.root, self.strings.get(node.tag))),
+                    CompiledNodeKind::Text(_) => None,
+                }
+            });
+            match root_tag {
+                Some((_, Some("option"))) => {}
+                Some((root, Some("optgroup"))) => {
+                    let mut keys = Vec::new();
+                    self.validate_optgroup_children(root, range, &mut keys);
+                }
+                _ => {
+                    self.error(
+                        range,
+                        UiCompileErrorKind::InvalidSelectOptions {
+                            reason: "collection template root must be an option or optgroup".to_owned(),
+                        },
+                    );
+                    return;
+                }
+            }
+        } else if element.tag == "optgroup" {
             let is_option = self.item_templates.get(position as usize).is_some_and(|template| {
                 matches!(&self.nodes[template.root.index() as usize].kind,
                 CompiledNodeKind::Element(node) if self.strings.get(node.tag) == Some("option"))
@@ -231,7 +254,7 @@ impl DocumentBuilder<'_> {
                 self.error(
                     range,
                     UiCompileErrorKind::InvalidSelectOptions {
-                        reason: "collection template root must be an option".to_owned(),
+                        reason: "optgroup collection template root must be an option".to_owned(),
                     },
                 );
                 return;

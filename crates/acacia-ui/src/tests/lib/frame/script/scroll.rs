@@ -17,7 +17,10 @@ fn script_scroll_offset_clamps_and_keeps_keyboard_focus() {
         let store = world.resource::<UiDocumentStore>();
         let state = store.get(canvas).unwrap();
         let index = state.resolve(viewport).unwrap();
-        assert_eq!(state.nodes[index as usize].scroll_offset, [0.0, 200.0]);
+        assert_eq!(
+            state.view().live_node(index).unwrap().state().scroll_offset,
+            [0.0, 200.0]
+        );
         assert_eq!(state.focused_node, Some(state.resolve(input).unwrap()));
     }
     let scrolls = world.resource::<acacia_events::EngineEventQueue>().ui_actions().iter()
@@ -58,7 +61,10 @@ fn script_scroll_into_view_uses_canonical_scroll_offsets_and_events() {
         let store = world.resource::<UiDocumentStore>();
         let state = store.get(canvas).unwrap();
         let index = state.resolve(viewport).unwrap();
-        assert_eq!(state.nodes[index as usize].scroll_offset, [0.0, 120.0]);
+        assert_eq!(
+            state.view().live_node(index).unwrap().state().scroll_offset,
+            [0.0, 120.0]
+        );
     }
     let scrolls = world
         .resource::<acacia_events::EngineEventQueue>()

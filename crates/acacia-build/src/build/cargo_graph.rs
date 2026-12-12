@@ -9,9 +9,9 @@ use acacia_project::manifest::{BuildHostKind, ProjectKind};
 use camino::{Utf8Path, Utf8PathBuf};
 use cargo_metadata::{Metadata, PackageId, Resolve};
 
-use crate::platform::TargetPlatform;
+use crate::platform::{BuildProfile, TargetPlatform};
 
-use super::{BuildContext, CliError};
+use super::{BuildContext, CliError, runtime::DylibPluginMode};
 
 pub(super) fn plugin_target_directory(
     ctx: &BuildContext,
@@ -63,22 +63,41 @@ fn plugin_target_directory_from_command(
     Ok(metadata.target_directory)
 }
 
+/// What a generated host graph may link, decided by the build it serves.
+#[derive(Clone, Copy, Debug)]
+struct GeneratedHostPolicy {
+    profile: BuildProfile,
+    target: TargetPlatform,
+    host_kind: BuildHostKind,
+    project_kind: ProjectKind,
+    plugins: DylibPluginMode,
+}
+
+impl GeneratedHostPolicy {
+    /// The policy of the build `ctx` describes. Its plugin mode is the one
+    /// `DylibPluginMode::for_build` gives the host's features.
+    fn for_build(ctx: &BuildContext) -> Self {
+        Self {
+            profile: ctx.profile,
+            target: ctx.target,
+            host_kind: ctx.host_kind(),
+            project_kind: ctx.manifest.project.kind,
+            plugins: DylibPluginMode::for_build(ctx),
+        }
+    }
+}
+
 pub(super) fn validate_generated_host_graph(ctx: &BuildContext, host_manifest_path: &Path) -> Result<(), CliError> {
     let host_manifest_path = cargo_path(host_manifest_path)?;
     let mut command = cargo_metadata_command(&super::workspace_root(), host_manifest_path, ctx.rust_target())?;
-    let metadata = run_cargo_metadata(ctx, &mut command, "generated release host graph")?;
+    let metadata = run_cargo_metadata(ctx, &mut command, HOST_GRAPH)?;
     package_id(&metadata, host_manifest_path, "acacia-runtime-host")?;
-    let mut graph = release_graph_from_cargo_tree(ctx, host_manifest_path, ctx.rust_target())?;
+    let mut graph = host_graph_from_cargo_tree(ctx, host_manifest_path, ctx.rust_target())?;
     graph.resolved_packages = resolved_packages(&metadata)?;
-    validate_release_graph(
-        &graph,
-        ctx.target,
-        ctx.host_kind(),
-        ctx.manifest.project.kind,
-        !ctx.native_plugin_outputs.is_empty(),
-    )?;
-    Ok(())
+    validate_host_graph(&graph, &GeneratedHostPolicy::for_build(ctx))
 }
+
+const HOST_GRAPH: &str = "generated host graph";
 
 fn cargo_path(path: &Path) -> Result<&Utf8Path, CliError> {
     Utf8Path::from_path(path).ok_or_else(|| CliError::Other(format!("Cargo path is not UTF-8: {path:?}")))
@@ -107,22 +126,21 @@ fn cargo_command(engine_root: &Path) -> Result<Command, CliError> {
     Ok(command)
 }
 
-fn release_graph_from_cargo_tree(
+fn host_graph_from_cargo_tree(
     ctx: &BuildContext,
     manifest_path: &Utf8Path,
     target_triple: &str,
-) -> Result<ReleaseGraph, CliError> {
-    let description = "generated release host graph";
+) -> Result<HostGraph, CliError> {
     let mut command = tree_command(&super::workspace_root(), manifest_path, target_triple)?;
     let output = ctx.run_command(&mut command, "resolve dependency graph with cargo tree")?;
     if !output.status.success() {
         let stderr = String::from_utf8_lossy(&output.stderr);
         return Err(CliError::Other(format!(
-            "failed to resolve {description} with cargo tree:\n{}",
+            "failed to resolve {HOST_GRAPH} with cargo tree:\n{}",
             stderr.trim()
         )));
     }
-    parse_release_graph(&String::from_utf8_lossy(&output.stdout))
+    parse_host_graph(&String::from_utf8_lossy(&output.stdout))
 }
 
 fn run_cargo_metadata(ctx: &BuildContext, command: &mut Command, description: &str) -> Result<Metadata, CliError> {
@@ -172,7 +190,7 @@ fn resolve(metadata: &Metadata) -> Result<&Resolve, CliError> {
 }
 
 #[derive(Debug, Default, Eq, PartialEq)]
-struct ReleaseGraph {
+struct HostGraph {
     packages: BTreeMap<String, BTreeSet<String>>,
     resolved_packages: BTreeMap<String, BTreeSet<String>>,
 }
@@ -199,35 +217,26 @@ fn resolved_packages(metadata: &Metadata) -> Result<BTreeMap<String, BTreeSet<St
     Ok(packages)
 }
 
-fn parse_release_graph(output: &str) -> Result<ReleaseGraph, CliError> {
-    let mut graph = ReleaseGraph::default();
+fn parse_host_graph(output: &str) -> Result<HostGraph, CliError> {
+    let mut graph = HostGraph::default();
     for (index, raw_line) in output.lines().enumerate() {
         if raw_line.trim().is_empty() {
             continue;
         }
         let line = raw_line.strip_suffix(" (*)").unwrap_or(raw_line);
-        let (package_spec, feature_list) = line.split_once('\t').ok_or_else(|| {
-            CliError::Other(format!(
-                "cargo tree returned malformed generated release host graph line {}",
-                index + 1
-            ))
-        })?;
+        let (package_spec, feature_list) = line
+            .split_once('\t')
+            .ok_or_else(|| CliError::Other(format!("cargo tree returned malformed {HOST_GRAPH} line {}", index + 1)))?;
         let mut spec_parts = package_spec.split_whitespace();
-        let package_name = spec_parts.next().ok_or_else(|| {
-            CliError::Other(format!(
-                "cargo tree returned malformed generated release host graph line {}",
-                index + 1
-            ))
-        })?;
-        let version = spec_parts.next().ok_or_else(|| {
-            CliError::Other(format!(
-                "cargo tree returned malformed generated release host graph line {}",
-                index + 1
-            ))
-        })?;
+        let package_name = spec_parts
+            .next()
+            .ok_or_else(|| CliError::Other(format!("cargo tree returned malformed {HOST_GRAPH} line {}", index + 1)))?;
+        let version = spec_parts
+            .next()
+            .ok_or_else(|| CliError::Other(format!("cargo tree returned malformed {HOST_GRAPH} line {}", index + 1)))?;
         if version.strip_prefix('v').is_none_or(str::is_empty) {
             return Err(CliError::Other(format!(
-                "cargo tree returned malformed generated release host graph line {}",
+                "cargo tree returned malformed {HOST_GRAPH} line {}",
                 index + 1
             )));
         }
@@ -242,13 +251,14 @@ fn parse_release_graph(output: &str) -> Result<ReleaseGraph, CliError> {
     Ok(graph)
 }
 
-fn validate_release_graph(
-    graph: &ReleaseGraph,
-    target: TargetPlatform,
-    host_kind: BuildHostKind,
-    project_kind: ProjectKind,
-    dylib_plugins: bool,
-) -> Result<(), CliError> {
+fn validate_host_graph(graph: &HostGraph, policy: &GeneratedHostPolicy) -> Result<(), CliError> {
+    let GeneratedHostPolicy {
+        profile,
+        target,
+        host_kind,
+        project_kind,
+        plugins,
+    } = *policy;
     if project_kind == ProjectKind::Tool
         && (host_kind.is_no_std()
             || !matches!(
@@ -269,26 +279,30 @@ fn validate_release_graph(
             .packages
             .get("acacia-script-cs")
             .is_some_and(|features| features.contains("dotnet"));
+    let loads_libraries = plugins != DylibPluginMode::NoLibraries;
+    let reloads_libraries = plugins == DylibPluginMode::Reload;
 
     for (package_name, features) in &graph.packages {
         if project_kind == ProjectKind::Tool {
             continue;
         }
-        if let Some(reason) = forbidden_release_package(package_name) {
-            return release_graph_error(&format!("{reason} package '{package_name}'"));
+        if let Some(reason) = forbidden_host_package(package_name, reloads_libraries) {
+            return host_graph_error(profile, &format!("{reason} package '{package_name}'"));
         }
         for feature in features {
             // Built plugin libraries ship beside the player, which loads them
-            // through the same loader a dev player uses.
+            // through one loader in every profile. Only the plugin mode that
+            // reloads them links the watcher behind the `hot-reload` chain.
             let forbidden = feature == "authoring"
-                || feature == "hot-reload"
+                || (feature == "hot-reload"
+                    && !(reloads_libraries && HOT_RELOAD_PACKAGES.contains(&package_name.as_str())))
                 || feature.starts_with("editor-")
-                || (package_name == "acacia-dylib" && feature == "loader" && !managed_loader && !dylib_plugins)
+                || (package_name == "acacia-dylib" && feature == "loader" && !managed_loader && !loads_libraries)
                 || (matches!(package_name.as_str(), "acacia-app" | "acacia-runtime")
                     && feature == "native-plugin-dylib"
-                    && !dylib_plugins);
+                    && !loads_libraries);
             if forbidden {
-                return release_graph_error(&format!("feature '{package_name}::{feature}'"));
+                return host_graph_error(profile, &format!("feature '{package_name}::{feature}'"));
             }
         }
     }
@@ -300,30 +314,38 @@ fn validate_release_graph(
             .get("acacia-gpu")
             .is_some_and(|features| features.contains("wgpu"))
     {
-        return release_graph_error("feature 'acacia-gpu::wgpu' overriding the target backend");
+        return host_graph_error(profile, "feature 'acacia-gpu::wgpu' overriding the target backend");
     }
     for package in RHI_BACKEND_PACKAGES {
         // Authoring tools can open additional offscreen devices through explicit
         // backend factories. The application's default device still uses the
         // platform backend, enforced above and by its presence below.
         if project_kind == ProjectKind::Runtime && package != expected_backend && graph.packages.contains_key(package) {
-            return release_graph_error(&format!(
-                "GPU backend '{package}' on a target that links '{expected_backend}'"
-            ));
+            return host_graph_error(
+                profile,
+                &format!("GPU backend '{package}' on a target that links '{expected_backend}'"),
+            );
         }
     }
     if graph.packages.contains_key("acacia-gpu") && !graph.packages.contains_key(expected_backend) {
-        return release_graph_error(&format!("GPU graph without the target backend '{expected_backend}'"));
+        return host_graph_error(
+            profile,
+            &format!("GPU graph without the target backend '{expected_backend}'"),
+        );
     }
     Ok(())
 }
+
+/// The crates whose `hot-reload` feature forms the reload chain from
+/// `acacia-runtime` down to the `acacia-dylib` watcher.
+const HOT_RELOAD_PACKAGES: [&str; 3] = ["acacia-runtime", "acacia-app", "acacia-dylib"];
 
 /// Every RHI backend crate, so the guard proves the two the target does not
 /// link are absent instead of only checking the one pair it happens to know.
 const RHI_BACKEND_PACKAGES: [&str; 3] = ["acacia-rhi-metal", "acacia-rhi-wgpu", "acacia-rhi-ash"];
 
 fn rhi_backend_package(backend: ShaderBackend) -> &'static str {
-    // A release player links exactly one backend, and matching here makes a
+    // A player links exactly one backend, and matching here makes a
     // fourth `ShaderBackend` a compile error rather than an unguarded graph.
     match backend {
         ShaderBackend::Metal => "acacia-rhi-metal",
@@ -332,7 +354,7 @@ fn rhi_backend_package(backend: ShaderBackend) -> &'static str {
     }
 }
 
-fn validate_no_std_graph(graph: &ReleaseGraph, target: TargetPlatform) -> Result<(), CliError> {
+fn validate_no_std_graph(graph: &HostGraph, target: TargetPlatform) -> Result<(), CliError> {
     if graph.resolved_packages.contains_key("acacia-runtime") {
         return no_std_graph_error("package 'acacia-runtime'");
     }
@@ -354,14 +376,14 @@ fn validate_no_std_graph(graph: &ReleaseGraph, target: TargetPlatform) -> Result
     Ok(())
 }
 
-fn forbidden_release_package(name: &str) -> Option<&'static str> {
+fn forbidden_host_package(name: &str, reloads_libraries: bool) -> Option<&'static str> {
     // `libloading` is deliberately absent. It is what a runtime would load a
     // plugin with, but it is equally what `ash` opens the Vulkan loader with
     // and what `dlib` opens Wayland with, so forbidding it by name forbids
-    // every release build off the Metal path -- Linux and Windows both. The
+    // every player off the Metal path -- Linux and Windows both. The
     // widening it stood for is caught where it is actually switched on, as the
-    // `acacia-dylib::loader` and `native-plugin-dylib` features below.
-    if name == "notify" || name.starts_with("notify-debouncer-") {
+    // `acacia-dylib::loader` and `native-plugin-dylib` features.
+    if (name == "notify" || name.starts_with("notify-debouncer-")) && !reloads_libraries {
         Some("hot-reload")
     } else if name == "acacia-editor" || name.starts_with("acacia-editor-") {
         Some("editor")
@@ -375,9 +397,13 @@ fn forbidden_release_package(name: &str) -> Option<&'static str> {
     }
 }
 
-fn release_graph_error(forbidden: &str) -> Result<(), CliError> {
+fn host_graph_error(profile: BuildProfile, forbidden: &str) -> Result<(), CliError> {
+    let profile = match profile {
+        BuildProfile::Dev => "dev",
+        BuildProfile::Release => "release",
+    };
     Err(CliError::Other(format!(
-        "generated release host graph contains forbidden runtime widening: {forbidden}"
+        "{HOST_GRAPH} for a {profile} build contains forbidden runtime widening: {forbidden}"
     )))
 }
 

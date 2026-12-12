@@ -27,17 +27,19 @@ pub use field::{
     text_input_hit, vertical_text_hit,
 };
 pub(crate) use field::{
-    control_display_ranges, control_display_text, remove_control_display_shape, text_input_caret, text_input_line,
-    text_origin_x,
+    control_display_ranges, control_display_text, remove_control_display_shape, text_input_caret, text_input_layout,
+    text_input_line, text_origin_x,
 };
 pub mod label;
 mod number;
+pub mod parts;
 pub mod progress;
 pub mod select;
 pub(crate) use number::control_range;
 pub(crate) use number::slider_fraction;
 pub use number::{control_value, set_control_value};
 pub use number::{set_slider_value_from_pointer, step_slider_value};
+pub use parts::{ControlPartBox, control_part_boxes, slider_thumb_rect};
 pub mod panels;
 pub mod radio;
 pub mod split;
@@ -46,7 +48,7 @@ use acacia_core::Color;
 use acacia_core::Rect;
 use acacia_ui_layout::DirtyFlags;
 use acacia_ui_paint::UiRectInstance;
-use acacia_ui_style::{Appearance, ComputedStyle, Display, LengthPercentageAuto, PseudoElement, TextAlign};
+use acacia_ui_style::{Appearance, ComputedStyle, PseudoElement, TextAlign};
 use acacia_ui_text::{ShapedLine, ShapedText, TextAffinity, TextHit};
 use acacia_ui_text::{TextFieldPolicy, TextFieldState, TextInputFilter, TextSelection};
 
@@ -178,6 +180,36 @@ pub fn text_field_policy(state: &MountedUiInstance, idx: u32) -> TextFieldPolicy
     }
 }
 
+/// Whether `idx` declares a non-empty `command` or `commandfor` attribute
+/// (authored or written at runtime).
+pub(crate) fn has_command_attribute(view: MountedDom<'_>, idx: u32) -> bool {
+    view.value(idx, "command").is_some_and(|v| !v.trim().is_empty())
+        || view.value(idx, "commandfor").is_some_and(|v| !v.trim().is_empty())
+}
+
+/// Walk from `start` up through ancestors to the nearest activatable element
+/// (self included): an interactive control (`<button>`, `<input>`, `<select>`,
+/// `<option>`, `<textarea>`, `<acacia-tab>`, `<summary>`) or an element with
+/// `command`, `commandfor`, or `acacia-osk-key`.
+///
+/// A split view holds its panes rather than being made of them, so the walk
+/// stops if it reaches one from inside.
+pub fn nearest_activatable_ancestor(view: MountedDom<'_>, start: u32) -> Option<u32> {
+    let mut current = Some(start);
+    while let Some(idx) = current {
+        match control_kind(view, idx) {
+            Some(ControlKind::SplitView) if idx != start => return None,
+            Some(_) => return Some(idx),
+            None => {}
+        }
+        if has_command_attribute(view, idx) || view.value(idx, "acacia-osk-key").is_some_and(|v| !v.trim().is_empty()) {
+            return Some(idx);
+        }
+        current = view.parent(idx);
+    }
+    None
+}
+
 /// Walk from `start` up through ancestors to the nearest enabled interactive
 /// control (self included). A disabled control is skipped so it does not
 /// respond to input; an enabled control ancestor may still handle the event.
@@ -206,7 +238,10 @@ pub fn is_within_disabled_control(view: MountedDom<'_>, start: u32) -> bool {
     let mut current = Some(start);
     while let Some(idx) = current {
         if (control_kind(view, idx).is_some()
-            || matches!(view.node(idx).tag.as_str(), "fieldset" | "acacia-tabs" | "details"))
+            || matches!(
+                view.node(idx).tag.as_str(),
+                "fieldset" | "optgroup" | "acacia-tabs" | "details"
+            ))
             && view.is_disabled(idx)
         {
             return true;
@@ -268,8 +303,10 @@ pub fn set_checked(state: &mut MountedUiInstance, control: u32, checked: bool) -
 /// Write one control's checked state and mark what it costs. `:checked`
 /// decides which rules match it, so the change restyles as well as repaints.
 fn write_checked(state: &mut MountedUiInstance, control: u32, checked: bool) {
-    state.set_value_at(control, "checked", if checked { "true" } else { "false" });
-    state.mark_dirty(control, DirtyFlags::STYLE_DIRTY | DirtyFlags::PAINT_DIRTY);
+    if let Some(mut live) = state.live_node_mut(control) {
+        live.set_value("checked", if checked { "true" } else { "false" });
+        live.mark_dirty(DirtyFlags::STYLE_DIRTY | DirtyFlags::PAINT_DIRTY);
+    }
 }
 
 /// Select `radio` in the group the author wrote it into, reporting the element
@@ -291,43 +328,14 @@ fn fill_rect(x: f32, y: f32, width: f32, height: f32, color: [f32; 4]) -> UiRect
     UiRectInstance::solid([x, y], [width, height], color)
 }
 
-/// The rect one part of a slider or progress bar paints over `rect`
-/// (`[x, y, width, height]`). A rule for the part paints it in the part's
-/// `background-color` and corners, and `display: none` hides it; a part whose
-/// rule declares no background, or that no rule names, takes `fallback`,
-/// and paints nothing without one.
-fn part_rect(
-    view: MountedDom<'_>,
-    idx: u32,
-    slot: PseudoElement,
-    rect: [f32; 4],
-    fallback: Option<[f32; 4]>,
-    opacity: f32,
-) -> Option<UiRectInstance> {
-    let part = view.parts.get(idx, slot);
-    if part.is_some_and(|part| part.display == Display::None) {
-        return None;
-    }
-    let declared = part
-        .map(|part| part.background_color)
-        .filter(|color| color.a > 0.0)
-        .map(|color| [color.r, color.g, color.b, color.a]);
-    let color = declared.or(fallback)?;
-    let mut painted = fill_rect(rect[0], rect[1], rect[2], rect[3], paint_color(color, opacity));
-    if let Some(part) = part {
-        painted.corner_radii = super::scroll::bar::corner_radii(Some(&part.border_radius), [rect[2], rect[3]]);
-    }
-    Some(painted)
-}
-
-fn shaped_line_width(line: &ShapedLine) -> f32 {
+pub(crate) fn shaped_line_width(line: &ShapedLine) -> f32 {
     line.glyphs
         .iter()
         .map(|glyph| glyph.layout_x + glyph.advance_width)
         .fold(0.0f32, f32::max)
 }
 
-fn text_align_offset_x(align: TextAlign, layout_width: f32, line_width: f32) -> f32 {
+pub(crate) fn text_align_offset_x(align: TextAlign, layout_width: f32, line_width: f32) -> f32 {
     let remaining = (layout_width - line_width).max(0.0);
     match align {
         TextAlign::Center => remaining * 0.5,
@@ -363,7 +371,7 @@ pub fn append_control_parts(
         Some(ControlKind::Option) => select::append_checkmark(geo, view, idx, text_layout, opacity),
         _ => {}
     }
-    if let Some(ascending) = view.nodes[idx as usize].table_sort {
+    if let Some(ascending) = view.live_node(idx).and_then(|live| live.state().table_sort) {
         let color = paint_color([style.color.r, style.color.g, style.color.b, style.color.a], opacity);
         for step in 0..4 {
             let width = 1.0 + step as f32 * 2.0;
@@ -383,7 +391,7 @@ pub fn append_control_parts(
             ));
         }
     }
-    if let Some(expanded) = view.nodes[idx as usize].item_expanded {
+    if let Some(expanded) = view.live_node(idx).and_then(|live| live.state().item_expanded) {
         let color = paint_color([style.color.r, style.color.g, style.color.b, style.color.a], opacity);
         geo.control_rects.push(fill_rect(
             layout.x + 4.0,
@@ -402,9 +410,13 @@ pub fn append_control_parts(
             ));
         }
     }
-    // Authored controls supply their own artwork. Text editing still paints
-    // the selection, composition and caret that make its input state visible.
-    if style.appearance == Appearance::None && kind != Some(ControlKind::TextInput) {
+    // Authored controls supply their own artwork, except when they explicitly
+    // style `::checkmark` on a checkbox, and text editing always paints the
+    // selection, composition and caret that make its input state visible.
+    if style.appearance == Appearance::None
+        && kind != Some(ControlKind::TextInput)
+        && !(kind == Some(ControlKind::Toggle) && view.parts.get(idx, PseudoElement::Checkmark).is_some())
+    {
         return;
     }
     if let Some(clear) = field_variant::search_clear_rect(view, idx, layout) {
@@ -425,60 +437,9 @@ pub fn append_control_parts(
     }
     match kind {
         Some(ControlKind::Select) => select::append_parts(geo, view, idx, layout, opacity),
-        Some(kind) if kind.is_two_state() && view.is_checked(idx) => {
-            let inset = (layout.width.min(layout.height) * 0.3).max(0.0);
-            let width = (layout.width - 2.0 * inset).max(0.0);
-            let height = (layout.height - 2.0 * inset).max(0.0);
-            if width > 0.0 && height > 0.0 {
-                geo.control_rects.push(fill_rect(
-                    layout.x + inset,
-                    layout.y + inset,
-                    width,
-                    height,
-                    paint_color(control_accent(style), opacity),
-                ));
-            }
-        }
-        Some(ControlKind::Slider) => {
-            let layout = text_layout;
-            let fraction = slider_fraction(view, idx);
-            let fill_width = layout.width * fraction;
-            let track = [layout.x, layout.y, layout.width, layout.height];
-            geo.control_rects
-                .extend(part_rect(view, idx, PseudoElement::SliderTrack, track, None, opacity));
-            if fill_width > 0.0 && layout.height > 0.0 {
-                let fill = [layout.x, layout.y, fill_width, layout.height];
-                geo.control_rects.extend(part_rect(
-                    view,
-                    idx,
-                    PseudoElement::SliderFill,
-                    fill,
-                    Some(control_accent(style)),
-                    opacity,
-                ));
-            }
-            let knob = (layout.height * 2.0).max(12.0);
-            let thumb = view.parts.get(idx, PseudoElement::SliderThumb);
-            let side = |length: Option<LengthPercentageAuto>| match length {
-                Some(LengthPercentageAuto::Px(px)) => px.max(0.0),
-                _ => knob,
-            };
-            let (width, height) = (side(thumb.map(|t| t.width)), side(thumb.map(|t| t.height)));
-            let thumb = [
-                layout.x + fill_width - width * 0.5,
-                layout.y + layout.height * 0.5 - height * 0.5,
-                width,
-                height,
-            ];
-            geo.control_rects.extend(part_rect(
-                view,
-                idx,
-                PseudoElement::SliderThumb,
-                thumb,
-                Some(CONTROL_KNOB),
-                opacity,
-            ));
-        }
+        Some(ControlKind::Toggle) => parts::append_checkbox_mark(geo, view, idx, layout, text_layout, opacity),
+        Some(ControlKind::Radio) => {}
+        Some(ControlKind::Slider) => {}
         Some(ControlKind::TextInput) if text_input.focused => {
             let layout = text_layout;
             let shaped = text_input.shaped;
@@ -508,8 +469,9 @@ pub fn append_control_parts(
             // has selected inside its own preedit. A `::selection` rule that
             // declared a background replaces the runtime's own; one that did
             // not leaves it, because a fill nobody wrote is no fill at all.
-            let highlight = view.nodes[idx as usize]
-                .selection_style
+            let highlight = view
+                .live_node(idx)
+                .and_then(|live| live.state().selection_style)
                 .and_then(|selection| selection.background)
                 .map_or(SELECTION_FILL, |fill| [fill.r, fill.g, fill.b, fill.a]);
             if let Some(shaped) = shaped {
@@ -562,9 +524,7 @@ pub fn append_control_parts(
                 );
             }
         }
-        // A progress bar is no control kind -- nothing presses one -- so its
-        // parts are appended beside the kinds rather than among them.
-        _ => progress::append_parts(geo, view, idx, layout, opacity),
+        _ => {}
     }
 }
 

@@ -8,7 +8,7 @@
     <button id="notification" class="toast notification" acacia-bind-class="$item.severity" acacia-item-key="$key" command="--dismiss-notification" acacia-focusable="false"><div class="notification-icon"></div><label id="notification-message" class="notification-message" acacia-bind-text="$item.message"></label><div class="notification-slack"></div><div id="notification-bar" class="toast-bar notification-bar"></div></button>
   </template>
   <template name="timeline-track">
-    <div id="timeline-track-row" class="timeline-track-row" acacia-item-key="$key" acacia-bind-class="$item.class">
+    <div id="timeline-track-row" class="timeline-track-row" acacia-item-key="$key" acacia-bind-class="$item.class" style="--top: 0" acacia-bind-style="--top: $item.top">
       <div class="timeline-track-gutter">
         <div class="timeline-track-labels"><label id="timeline-track-name" acacia-bind-text="$item.name"></label><label class="timeline-caption" acacia-bind-text="$item.type"></label><label class="timeline-caption" acacia-bind-text="$item.binding"></label></div>
         <div class="timeline-badge"><img src="project://assets/ui/icons/speaker-x-mark.png" acacia-bind-hidden="!$item.muted"></div>
@@ -19,17 +19,17 @@
     </div>
   </template>
   <template name="timeline-tick">
-    <div id="timeline-tick" class="timeline-tick" acacia-item-key="$key"><label acacia-bind-text="$item.label"></label></div>
+    <div id="timeline-tick" class="timeline-tick" acacia-item-key="$key" style="--left: 0" acacia-bind-style="--left: $item.left"><label acacia-bind-text="$item.label"></label></div>
   </template>
   <template name="timeline-clip">
-    <div id="timeline-clip" class="timeline-clip" acacia-item-key="$key" acacia-bind-class="$item.class">
+    <div id="timeline-clip" class="timeline-clip" acacia-item-key="$key" acacia-bind-class="$item.class" style="--left: 0; --top: 0; --w: 3" acacia-bind-style="--left: $item.left; --top: $item.top; --w: $item.width">
       <button id="timeline-clip-body" class="timeline-clip-body" acacia-bind-text="$item.label" acacia-focusable="false"></button>
       <button id="timeline-clip-start" class="timeline-clip-grip start" acacia-focusable="false" acacia-bind-hidden="!$item.trimmable" aria-label="Trim clip start"></button>
       <button id="timeline-clip-end" class="timeline-clip-grip end" acacia-focusable="false" acacia-bind-hidden="!$item.trimmable" aria-label="Trim clip end"></button>
     </div>
   </template>
   <template name="animation-lane">
-    <div id="animation-lane" class="animation-lane" acacia-item-key="$key">
+    <div id="animation-lane" class="animation-lane" acacia-item-key="$key" style="--top: 0" acacia-bind-style="--top: $item.top">
       <div class="animation-property"><label acacia-bind-text="$item.group"></label><label class="animation-property-name" acacia-bind-text="$item.name"></label><label acacia-bind-text="$item.summary"></label></div>
       <div class="animation-lane-line"></div>
     </div>
@@ -41,16 +41,16 @@
     </div>
   </template>
   <template name="animation-key">
-    <div id="animation-key-span" class="animation-key-span" acacia-item-key="$key" acacia-bind-class="$item.class">
+    <div id="animation-key-span" class="animation-key-span" acacia-item-key="$key" acacia-bind-class="$item.class" style="--left: 0; --top: 0; --w: 8; --hit-w: 22" acacia-bind-style="--left: $item.left; --top: $item.top; --w: $item.width; --hit-w: $item.hit-width">
       <div id="animation-key-marker" class="animation-key-marker" acacia-bind-class="$item.problem-class"></div>
       <label class="animation-key-value" acacia-bind-hidden="!$item.selected" acacia-bind-text="$item.value"></label>
       <button id="animation-key" class="animation-key-hit" command="--animation-select-key" acacia-bind-text="$item.label"></button>
     </div>
   </template>
   <template name="node-row">
-    <div id="hierarchy-row" class="hierarchy-row" acacia-focusable="false" acacia-bind-class="$item.fill" acacia-item-key="$key" acacia-drop="asset" interestfor="hierarchy-row-tip" style="height: 20px">
-      <div class="hierarchy-guides" acacia-bind-class="$item.indent"></div>
-      <div class="hierarchy-disclosure-cell" acacia-bind-class="$item.indent"><div id="hierarchy-disclosure" class="hierarchy-disclosure" acacia-contextmenu="none" acacia-bind-hidden="!$item.has-children" acacia-bind-class="$item.chevron" interestfor="hierarchy-disclosure-tip"><editor-bound-tooltip text="$item.chevron-tooltip" style="margin-top: 3px;" id="hierarchy-disclosure-tip"></editor-bound-tooltip></div></div>
+    <div id="hierarchy-row" class="hierarchy-row" acacia-focusable="false" acacia-bind-class="$item.fill" acacia-item-key="$key" acacia-drop="asset" interestfor="hierarchy-row-tip" style="height: 20px; --depth: 0" acacia-bind-style="--depth: $item.depth">
+      <div class="hierarchy-guides"></div>
+      <div class="hierarchy-disclosure-cell"><div id="hierarchy-disclosure" class="hierarchy-disclosure" acacia-contextmenu="none" acacia-bind-hidden="!$item.has-children" acacia-bind-class="$item.chevron" interestfor="hierarchy-disclosure-tip"><editor-bound-tooltip text="$item.chevron-tooltip" style="margin-top: 3px;" id="hierarchy-disclosure-tip"></editor-bound-tooltip></div></div>
       <editor-bound-tooltip text="$item.tooltip" variant="row-tip" id="hierarchy-row-tip"></editor-bound-tooltip>
       <div id="hierarchy-icon" class="hierarchy-icon" acacia-bind-class="$item.tone"><div id="hierarchy-icon-default" class="asset-icon" acacia-bind-class="$item.icon"></div><img id="hierarchy-icon-image"></div>
       <label id="hierarchy-label" class="hierarchy-label" acacia-bind-class="$item.tone" acacia-bind-hidden="!$item.label-visible" acacia-bind-text="$item.name"></label>
@@ -62,12 +62,12 @@
     </div>
   </template>
   <template name="folder-row">
-    <div id="folder-row" class="folder-row" acacia-focusable="false" acacia-bind-class="$item.fill" acacia-item-key="$key" style="height: 20px"><label class="folder-name" acacia-bind-class="$item.indent" acacia-bind-text="$item.name"></label><label class="folder-count" acacia-bind-text="$item.count"></label></div>
+    <div id="folder-row" class="folder-row" acacia-focusable="false" acacia-bind-class="$item.fill" acacia-item-key="$key" style="height: 20px; --depth: 0" acacia-bind-style="--depth: $item.depth"><label class="folder-name" acacia-bind-text="$item.name"></label><label class="folder-count" acacia-bind-text="$item.count"></label></div>
   </template>
   <template name="structure-row">
-    <div id="structure-row" class="hierarchy-row" acacia-focusable="false" acacia-bind-class="$item.fill" acacia-item-key="$key" interestfor="structure-row-tip" style="height: 20px">
-      <div class="hierarchy-guides" acacia-bind-class="$item.indent"></div>
-      <div class="hierarchy-disclosure-cell" acacia-bind-class="$item.indent"><div id="structure-disclosure" class="hierarchy-disclosure" acacia-contextmenu="none" acacia-bind-hidden="!$item.has-children" acacia-bind-class="$item.chevron" interestfor="structure-disclosure-tip"><editor-bound-tooltip text="$item.chevron-tooltip" style="margin-top: 3px;" id="structure-disclosure-tip"></editor-bound-tooltip></div></div>
+    <div id="structure-row" class="hierarchy-row" acacia-focusable="false" acacia-bind-class="$item.fill" acacia-item-key="$key" interestfor="structure-row-tip" style="height: 20px; --depth: 0" acacia-bind-style="--depth: $item.depth">
+      <div class="hierarchy-guides"></div>
+      <div class="hierarchy-disclosure-cell"><div id="structure-disclosure" class="hierarchy-disclosure" acacia-contextmenu="none" acacia-bind-hidden="!$item.has-children" acacia-bind-class="$item.chevron" interestfor="structure-disclosure-tip"><editor-bound-tooltip text="$item.chevron-tooltip" style="margin-top: 3px;" id="structure-disclosure-tip"></editor-bound-tooltip></div></div>
       <editor-bound-tooltip text="$item.tooltip" variant="row-tip" id="structure-row-tip"></editor-bound-tooltip>
       <label class="hierarchy-label" acacia-bind-class="$item.tone" acacia-bind-hidden="!$item.label-visible" acacia-bind-text="$item.name"></label>
       <input id="structure-rename-input" class="hierarchy-rename" placeholder="id" acacia-bind-hidden="!$item.renaming" acacia-bind-value="$item.rename-text">
@@ -87,11 +87,11 @@
     </button>
   </template>
   <template name="inspector-row">
-    <div class="inspector-row" acacia-item-key="$key" acacia-bind-class="$item.kind" acacia-focusable="false" style="contain-intrinsic-block-size: auto 26px">
+    <div class="inspector-row" acacia-item-key="$key" acacia-bind-class="$item.kind" acacia-focusable="false" style="contain-intrinsic-block-size: auto 26px; --foldout-depth: 0" acacia-bind-style="--foldout-depth: $item.foldout-depth">
       <div id="inspector-card-bg" class="inspector-card-bg" acacia-bind-class="$item.card-slice"></div>
       <div id="field-header" class="inspector-section" acacia-bind-hidden="!$item.section" acacia-bind-class="$item.header">
         <div class="field-accent" acacia-bind-hidden="!$item.accent"></div>
-        <div id="field-fold" class="field-fold" command="--inspector-section" acacia-bind-class="$item.fold-class">
+        <div id="field-fold" class="field-fold" command="--inspector-section" acacia-on="pointerdown" acacia-bind-class="$item.fold-class">
           <div id="field-icon" class="field-icon" acacia-bind-hidden="!$item.icon-visible"><div id="field-icon-default" class="asset-icon field-icon-default" acacia-bind-class="$item.default-icon"></div><img id="field-icon-image" class="field-icon-image"></div>
           <label id="field-title" class="field-title" acacia-bind-class="$item.title-tone" acacia-bind-text="$item.section-title"></label>
         </div>
@@ -114,7 +114,7 @@
         <label class="ui-section-title" acacia-bind-text="$item.section-title"></label>
         <editor-bound-tooltip text="$item.fold-tooltip" variant="section-tip" style="position-area: bottom span-right; margin-top: 3px;" id="field-ui-section-tip"></editor-bound-tooltip>
       </button>
-      <button id="field-foldout" class="field-foldout" command="--inspector-section" acacia-bind-hidden="!$item.foldout" acacia-bind-class="$item.foldout-depth" acacia-focusable="false" acacia-contextmenu="none" interestfor="field-foldout-tip">
+      <button id="field-foldout" class="field-foldout" command="--inspector-section" acacia-bind-hidden="!$item.foldout" acacia-focusable="false" acacia-contextmenu="none" interestfor="field-foldout-tip">
         <img src="project://assets/ui/icons/chevron-right.png" acacia-bind-hidden="!$item.collapsed">
         <img src="project://assets/ui/icons/chevron-down.png" acacia-bind-hidden="!$item.expanded">
         <label id="field-foldout-title" class="field-foldout-title" acacia-bind-text="$item.section-title"></label>
@@ -135,7 +135,7 @@
         <button id="inspector-reimport-asset" class="flat-button" command="--inspector-reimport-asset" acacia-bind-hidden="!$item.asset-actions" acacia-bind-disabled="!$item.asset-enabled" acacia-focusable="false" interestfor="inspector-reimport-asset-tip"><img src="project://assets/ui/icons/arrow-down-on-square.png"><editor-tooltip text="Reimport the selected asset" variant="above" style="position-area: top center; margin-bottom: 5px;" id="inspector-reimport-asset-tip"></editor-tooltip></button>
       </div>
       <button id="field-ui-element" class="ui-element-row" command="--ui-element" acacia-bind-hidden="!$item.ui-element" acacia-bind-disabled="!$item.ui-selectable" acacia-bind-class="$item.ui-element-state" acacia-focusable="false">
-        <div class="ui-element-line" acacia-bind-class="$item.ui-element-depth">
+        <div class="ui-element-line">
           <div class="ui-element-branch"><img src="project://assets/ui/icons/chevron-right.png" acacia-bind-hidden="!$item.ui-element-branch"></div>
           <img class="ui-element-icon" src="project://assets/ui/icons/rectangle-group.png">
           <label class="ui-element-name" acacia-bind-text="$item.name"></label>
@@ -143,10 +143,10 @@
         <label class="ui-element-tag" acacia-bind-text="$item.x"></label>
       </button>
       <div class="inspector-field" acacia-bind-hidden="!$item.field" acacia-bind-class="$item.field-state">
-        <label id="field-name" class="field-name" acacia-bind-class="$item.foldout-depth" acacia-bind-text="$item.name" interestfor="field-name-tip"></label>
+        <label id="field-name" class="field-name" acacia-bind-text="$item.name" interestfor="field-name-tip"></label>
         <editor-bound-tooltip text="$item.name-tooltip" style="position-area: bottom span-right;" id="field-name-tip"></editor-bound-tooltip>
-        <div id="field-swatch" class="field-swatch" acacia-bind-class="$item.swatch-class" acacia-bind-hidden="!$item.color"></div>
-        <div class="slider-host field-range" acacia-bind-hidden="!$item.range"><input id="field-range" type="range" class="flat-slider" min="0" max="1" acacia-bind-value="$item.range-value" acacia-bind-disabled="!$item.editable" aria-label="Value within its range"><div class="slider-track"><div id="field-range-fill" class="slider-fill"></div><div id="field-range-knob" class="slider-knob"></div></div></div>
+        <div id="field-swatch" class="field-swatch" acacia-bind-class="$item.swatch-class" acacia-bind-hidden="!$item.color" style="--r: 0; --g: 0; --b: 0; --a: 0" acacia-bind-style="--r: $item.swatch-r; --g: $item.swatch-g; --b: $item.swatch-b; --a: $item.swatch-a"></div>
+        <div class="slider-host field-range" acacia-bind-hidden="!$item.range"><input id="field-range" type="range" class="flat-slider" min="0" max="1" acacia-bind-value="$item.range-value" acacia-bind-disabled="!$item.editable" aria-label="Value within its range"></div>
         <input id="field-value" class="field-value" acacia-bind-class="$item.value-tone" acacia-bind-hidden="!$item.scalar" acacia-bind-readonly="$item.readonly" acacia-bind-inputmode="$item.inputmode" acacia-bind-value="$item.value">
         <label id="field-fixed" class="field-value field-fixed" acacia-bind-hidden="!$item.fixed" acacia-bind-text="$item.value" interestfor="field-fixed-tip"></label>
         <editor-bound-tooltip text="$item.value-tooltip" style="position-area: bottom span-right;" id="field-fixed-tip"></editor-bound-tooltip>
@@ -175,12 +175,15 @@
         <button id="field-revert" class="field-revert" command="--inspector-revert" acacia-bind-hidden="!$item.revert" acacia-focusable="false" interestfor="field-revert-tip"><img src="project://assets/ui/icons/arrow-uturn-left.png"><editor-bound-tooltip text="$item.revert-tooltip" id="field-revert-tip"></editor-bound-tooltip></button>
         <div class="field-end"></div>
       </div>
-      <div id="field-gui" class="field-gui" acacia-bind-hidden="!$item.component-gui"></div>
+      <div id="field-gui" class="field-gui" acacia-bind-hidden="!$item.component-gui" style="--gui-h: 0" acacia-bind-style="--gui-h: $item.gui-height"></div>
     </div>
+  </template>
+  <template name="field-enum-option">
+    <option id="field-enum-option" class="field-enum-option" acacia-item-key="$key" acacia-bind-text="$item.label"></option>
   </template>
   <template name="field-option">
     <button id="field-option" class="picker-option" command="--picker-select" acacia-item-key="$key" acacia-bind-class="$item.state" style="contain-intrinsic-block-size: auto 24px">
-      <div class="picker-indent" acacia-bind-class="$item.depth"></div>
+      <div class="picker-indent"></div>
       <div class="picker-chevron" acacia-bind-hidden="!$item.folder"><img src="project://assets/ui/icons/chevron-right.png" acacia-bind-hidden="!$item.collapsed"><img src="project://assets/ui/icons/chevron-down.png" acacia-bind-hidden="!$item.expanded"></div>
       <div class="asset-icon picker-icon" acacia-bind-class="$item.icon"></div>
       <label class="picker-name" acacia-bind-text="$item.name"></label>
@@ -196,20 +199,20 @@
     </button>
   </template>
   <template name="dock-tab">
-    <div id="dock-tab" class="dock-tab" acacia-item-key="$key" acacia-bind-class="$item.class" command="--dock-select" tabindex="0" interestfor="dock-tab-tip">
+    <div id="dock-tab" class="dock-tab" acacia-item-key="$key" acacia-bind-class="$item.class" command="--dock-select" tabindex="0" interestfor="dock-tab-tip" style="--x: 0; --y: 0; --w: 0; --h: 0" acacia-bind-style="--x: $item.rect-x; --y: $item.rect-y; --w: $item.rect-w; --h: $item.rect-h">
       <label id="dock-tab-title" acacia-bind-class="$item.size" acacia-bind-text="$item.title"></label>
       <editor-bound-tooltip text="$item.tooltip" variant="inset-tip" id="dock-tab-tip"></editor-bound-tooltip>
     </div>
   </template>
   <template name="dock-leaf">
-    <div id="dock-leaf" class="dock-leaf" acacia-item-key="$key" acacia-bind-class="$item.class">
+    <div id="dock-leaf" class="dock-leaf" acacia-item-key="$key" acacia-bind-class="$item.class" style="--x: 0; --y: 0; --w: 0; --h: 0" acacia-bind-style="--x: $item.rect-x; --y: $item.rect-y; --w: $item.rect-w; --h: $item.rect-h">
       <div class="dock-leaf-header"></div>
       <div id="dock-leaf-focus" class="dock-leaf-focus" acacia-bind-class="$item.focus-accent" acacia-bind-hidden="!$item.focused"></div>
       <label id="dock-leaf-empty" class="dock-leaf-empty" acacia-bind-hidden="!$item.empty">Drop panels here</label>
     </div>
   </template>
   <template name="dock-extension">
-    <div id="dock-extension" class="dock-extension" acacia-item-key="$key" tabindex="0">
+    <div id="dock-extension" class="dock-extension" acacia-item-key="$key" tabindex="0" style="--x: 0; --y: 0; --w: 0; --h: 0" acacia-bind-style="--x: $item.rect-x; --y: $item.rect-y; --w: $item.rect-w; --h: $item.rect-h">
       <label acacia-bind-text="$item.id"></label>
       <label id="dock-extension-error" class="dock-extension-error" acacia-bind-text="$item.error" acacia-bind-hidden="!$item.failed"></label>
     </div>
@@ -221,14 +224,14 @@
     </div>
   </template>
   <template name="dock-splitter">
-    <div id="dock-splitter" class="dock-splitter" acacia-bind-class="$item.class" acacia-item-key="$key" acacia-focusable="false" interestfor="dock-splitter-tip">
+    <div id="dock-splitter" class="dock-splitter" acacia-bind-class="$item.class" acacia-item-key="$key" acacia-focusable="false" interestfor="dock-splitter-tip" style="--x: 0; --y: 0; --w: 0; --h: 0" acacia-bind-style="--x: $item.rect-x; --y: $item.rect-y; --w: $item.rect-w; --h: $item.rect-h">
       <div class="dock-splitter-bar"></div>
       <div class="dock-splitter-grip"></div>
       <editor-tooltip text="Drag to resize panels" variant="splitter-tip" id="dock-splitter-tip"></editor-tooltip>
     </div>
   </template>
   <template name="project-template">
-    <button class="project-template" acacia-item-key="$key" acacia-bind-class="$item.class" command="--new-project-template" acacia-focusable="false"><div class="template-head"><div id="project-template-icon" class="asset-icon template-icon" acacia-bind-class="$item.icon"></div><label id="project-template-label" class="template-label" acacia-bind-text="$item.label"></label></div><label class="template-desc" acacia-bind-text="$item.description"></label></button>
+    <label class="project-template" acacia-item-key="$key" acacia-bind-class="$item.class"><input id="project-template-radio" type="radio" name="editor-project-template" class="project-template-radio" acacia-bind-checked="$item.selected" acacia-focusable="false"><div class="template-head"><div id="project-template-icon" class="asset-icon template-icon" acacia-bind-class="$item.icon"></div><span id="project-template-label" class="template-label" acacia-bind-text="$item.label"></span></div><span class="template-desc" acacia-bind-text="$item.description"></span></label>
   </template>
   <template name="menu-row">
     <div id="menu-row" class="menu-row" acacia-item-key="$key">
@@ -243,9 +246,9 @@
   </template>
   <template name="command-palette-row">
     <button id="command-palette-row" class="command-palette-row" acacia-item-key="$key" acacia-bind-class="$item.palette-state" command="--command-palette-select" acacia-focusable="false" style="height: 32px">
-      <div class="command-palette-icon" acacia-bind-class="$item.palette-icon"></div>
-      <label class="command-palette-label" acacia-bind-text="$item.palette-label"></label>
-      <label class="command-palette-category" acacia-bind-text="$item.palette-category"></label>
+      <div id="command-palette-icon" class="command-palette-icon" acacia-bind-class="$item.palette-icon"></div>
+      <label id="command-palette-label" class="command-palette-label" acacia-bind-text="$item.palette-label"></label>
+      <label id="command-palette-category" class="command-palette-category" acacia-bind-text="$item.palette-category"></label>
       <label class="command-palette-shortcut" acacia-bind-hidden="!$item.palette-has-shortcut" acacia-bind-text="$item.palette-shortcut"></label>
     </button>
   </template>
@@ -282,7 +285,7 @@
       <div id="dock-shell" class="dock-shell">
       <div id="dock-area" class="workspace">
         <div id="dock-leaves" class="dock-layer" acacia-items="dock-leaves" acacia-item-template="dock-leaf"></div>
-        <div id="hierarchy-panel" class="panel" tabindex="-1">
+        <div id="hierarchy-panel" class="panel" tabindex="-1" style="--x: 0; --y: 0; --w: 0; --h: 0" acacia-bind-style="--x: hierarchy-panel-x; --y: hierarchy-panel-y; --w: hierarchy-panel-w; --h: hierarchy-panel-h">
           <div class="toolbar toolbar-compact">
             <div class="field-search">
               <div class="hierarchy-search"></div>
@@ -293,7 +296,7 @@
           <acacia-list-view id="hierarchy" acacia-items="nodes" acacia-item-template="node-row" acacia-overscan="3" acacia-bind-class="hierarchy-drag" acacia-contextmenu="hierarchy-menu"></acacia-list-view>
           <div id="hierarchy-blank"></div>
         </div>
-          <div id="world-panel" class="panel" tabindex="-1">
+          <div id="world-panel" class="panel" tabindex="-1" style="--x: 0; --y: 0; --w: 0; --h: 0" acacia-bind-style="--x: world-panel-x; --y: world-panel-y; --w: world-panel-w; --h: world-panel-h">
             <div id="world-input" class="viewport" tabindex="2" aria-label="World viewport" acacia-drop="asset">
               <img id="world-surface">
               <img id="world-overlay">
@@ -320,18 +323,18 @@
             </div>
           </div>
           <editor-game-view-panel></editor-game-view-panel>
-          <div id="assets-panel" class="panel" tabindex="-1">
+          <div id="assets-panel" class="panel" tabindex="-1" style="--x: 0; --y: 0; --w: 0; --h: 0" acacia-bind-style="--x: assets-panel-x; --y: assets-panel-y; --w: assets-panel-w; --h: assets-panel-h">
             <div class="toolbar toolbar-compact"><div class="field-search"><div class="hierarchy-search"></div><input id="asset-filter" placeholder="Search" acacia-bind-value="asset-filter"></div></div>
             <div id="asset-body">
-              <acacia-list-view id="folders" acacia-items="folders" acacia-item-template="folder-row" acacia-overscan="3"></acacia-list-view>
+              <acacia-list-view id="folders" acacia-items="folders" acacia-item-template="folder-row" acacia-overscan="3" style="--w: 150" acacia-bind-style="--w: folders-w"></acacia-list-view>
               <div id="asset-content">
-                <div id="asset-scroll" acacia-contextmenu="asset-context"><div id="assets" acacia-items="assets" acacia-item-template="asset-row"></div></div>
+                <div id="asset-scroll" acacia-contextmenu="asset-context"><div id="assets" acacia-items="assets" acacia-item-template="asset-row" style="--tile-w: 88; --tile-h: 90; --preview-h: 56" acacia-bind-style="--tile-w: asset-tile-w; --tile-h: asset-tile-h; --preview-h: asset-preview-h"></div></div>
                 <div class="asset-footer"><label acacia-bind-text="asset-path"></label><editor-flat-slider id="asset-zoom" minimum="0.7" maximum="2" binding="asset-zoom" sliding="asset-zoom-sliding" editing="asset-zoom-editing" draft="asset-zoom-draft" label="Asset thumbnail size"></editor-flat-slider></div>
               </div>
-              <div id="asset-splitter" acacia-focusable="false"><div class="asset-splitter-bar"></div></div>
+              <div id="asset-splitter" acacia-focusable="false" style="--x: 144" acacia-bind-style="--x: asset-splitter-x"><div class="asset-splitter-bar"></div></div>
             </div>
           </div>
-        <div id="structure-panel" class="panel" tabindex="-1">
+        <div id="structure-panel" class="panel" tabindex="-1" style="--x: 0; --y: 0; --w: 0; --h: 0" acacia-bind-style="--x: structure-panel-x; --y: structure-panel-y; --w: structure-panel-w; --h: structure-panel-h">
           <div class="toolbar toolbar-compact">
             <div class="field-search">
               <div class="hierarchy-search"></div>
@@ -343,14 +346,14 @@
             <label acacia-bind-text="structure-detail"></label>
           </div>
         </div>
-        <div id="preview-panel" class="panel" tabindex="-1">
+        <div id="preview-panel" class="panel" tabindex="-1" style="--x: 0; --y: 0; --w: 0; --h: 0" acacia-bind-style="--x: preview-panel-x; --y: preview-panel-y; --w: preview-panel-w; --h: preview-panel-h">
           <div class="toolbar">
             <label id="preview-label" class="fw-semi grow" acacia-bind-text="preview-label"></label>
             <div class="segmented preview-modes" acacia-bind-hidden="!preview-ui">
-              <button id="preview-mode-document" class="segmented-item" command="--preview-mode-document" acacia-bind-class="preview-mode-document" acacia-focusable="false" interestfor="preview-mode-document-tip"><img src="project://assets/ui/icons/rectangle-group.png"><editor-tooltip text="Document — preview the UI document in isolation" id="preview-mode-document-tip"></editor-tooltip></button>
-              <button id="preview-mode-overlay" class="segmented-item" command="--preview-mode-overlay" acacia-bind-class="preview-mode-overlay" acacia-focusable="false" interestfor="preview-mode-overlay-tip"><img src="project://assets/ui/icons/square-2-stack.png"><editor-tooltip text="Overlay — preview as a screen-space overlay" id="preview-mode-overlay-tip"></editor-tooltip></button>
-              <button id="preview-mode-camera2d" class="segmented-item" command="--preview-mode-camera2d" acacia-bind-class="preview-mode-camera2d" acacia-focusable="false" interestfor="preview-mode-camera2d-tip"><img src="project://assets/ui/icons/camera.png"><editor-tooltip text="Camera — preview with a synthetic Camera2D target" id="preview-mode-camera2d-tip"></editor-tooltip></button>
-              <button id="preview-mode-world2d" class="segmented-item" command="--preview-mode-world2d" acacia-bind-class="preview-mode-world2d" acacia-focusable="false" interestfor="preview-mode-world2d-tip"><img src="project://assets/ui/icons/globe-alt.png"><editor-tooltip text="World — preview with a synthetic 2D world placement" id="preview-mode-world2d-tip"></editor-tooltip></button>
+              <label class="segmented-item" interestfor="preview-mode-document-tip"><input id="preview-mode-document" type="radio" name="preview-mode" value="document" class="segmented-radio" acacia-bind-checked="preview-mode-document" acacia-focusable="false"><img src="project://assets/ui/icons/rectangle-group.png"><editor-tooltip text="Document — preview the UI document in isolation" id="preview-mode-document-tip"></editor-tooltip></label>
+              <label class="segmented-item" interestfor="preview-mode-overlay-tip"><input id="preview-mode-overlay" type="radio" name="preview-mode" value="overlay" class="segmented-radio" acacia-bind-checked="preview-mode-overlay" acacia-focusable="false"><img src="project://assets/ui/icons/square-2-stack.png"><editor-tooltip text="Overlay — preview as a screen-space overlay" id="preview-mode-overlay-tip"></editor-tooltip></label>
+              <label class="segmented-item" interestfor="preview-mode-camera2d-tip"><input id="preview-mode-camera2d" type="radio" name="preview-mode" value="camera2d" class="segmented-radio" acacia-bind-checked="preview-mode-camera2d" acacia-focusable="false"><img src="project://assets/ui/icons/camera.png"><editor-tooltip text="Camera — preview with a synthetic Camera2D target" id="preview-mode-camera2d-tip"></editor-tooltip></label>
+              <label class="segmented-item" interestfor="preview-mode-world2d-tip"><input id="preview-mode-world2d" type="radio" name="preview-mode" value="world2d" class="segmented-radio" acacia-bind-checked="preview-mode-world2d" acacia-focusable="false"><img src="project://assets/ui/icons/globe-alt.png"><editor-tooltip text="World — preview with a synthetic 2D world placement" id="preview-mode-world2d-tip"></editor-tooltip></label>
             </div>
             <div class="preview-skeleton-modes" acacia-bind-hidden="!preview-skeleton">
               <button class="flat-button" command="--preview-skeleton-rest" acacia-focusable="false">Rest</button>
@@ -359,17 +362,17 @@
             </div>
           </div>
           <div class="preview-info" acacia-bind-hidden="!preview-info"><label id="preview-detail" acacia-bind-text="preview-detail"></label><label class="preview-message" acacia-bind-text="preview-message"></label></div>
-          <div id="asset-preview-input" class="viewport asset-preview" acacia-focusable="false" aria-label="Asset Preview" acacia-bind-hidden="!preview-image">
-            <img id="asset-preview-surface" acacia-bind-class="preview-surface-class">
-            <img id="asset-preview-overlay" acacia-bind-class="preview-surface-class">
+          <div id="asset-preview-input" class="viewport asset-preview" acacia-focusable="false" aria-label="Asset Preview" acacia-bind-hidden="!preview-image" acacia-bind-class="asset-preview-cursor-class">
+            <img id="asset-preview-surface" acacia-bind-class="preview-surface-class" style="--x: 0; --y: 0; --w: 0; --h: 0" acacia-bind-style="--x: asset-preview-x; --y: asset-preview-y; --w: asset-preview-w; --h: asset-preview-h">
+            <img id="asset-preview-overlay" acacia-bind-class="preview-surface-class" style="--x: 0; --y: 0; --w: 0; --h: 0" acacia-bind-style="--x: asset-preview-x; --y: asset-preview-y; --w: asset-preview-w; --h: asset-preview-h">
             <div id="ui-designer-stage" class="ui-designer-stage" acacia-bind-hidden="!ui-designer-active">
-              <div id="ui-designer-canvas-frame" class="ui-designer-canvas-frame"></div>
-              <div id="ui-designer-canvas" class="ui-designer-canvas"></div>
+              <div id="ui-designer-canvas-frame" class="ui-designer-canvas-frame" style="--x: 0; --y: 0; --w: 960; --h: 448" acacia-bind-style="--x: ui-designer-canvas-frame-x; --y: ui-designer-canvas-frame-y; --w: ui-designer-canvas-frame-w; --h: ui-designer-canvas-frame-h"></div>
+              <div id="ui-designer-canvas" class="ui-designer-canvas" style="--x: 0; --y: 0; --w: 960; --h: 448; --scale: 1" acacia-bind-style="--x: ui-designer-canvas-x; --y: ui-designer-canvas-y; --w: ui-designer-canvas-w; --h: ui-designer-canvas-h; --scale: ui-designer-canvas-scale"></div>
             </div>
             <div id="ui-designer-overlay" class="ui-designer-overlay" acacia-bind-hidden="!ui-designer-active">
-              <div id="ui-designer-hover" class="ui-designer-hover" acacia-bind-hidden="!ui-designer-hover-visible"></div>
-              <div id="ui-designer-drop" class="ui-designer-drop" acacia-bind-hidden="!ui-designer-drop-visible"></div>
-              <div id="ui-designer-selection" class="ui-designer-selection" acacia-bind-hidden="!ui-designer-selection-visible">
+              <div id="ui-designer-hover" class="ui-designer-hover" acacia-bind-hidden="!ui-designer-hover-visible" style="--x: 0; --y: 0; --w: 0; --h: 0" acacia-bind-style="--x: ui-designer-hover-x; --y: ui-designer-hover-y; --w: ui-designer-hover-w; --h: ui-designer-hover-h"></div>
+              <div id="ui-designer-drop" class="ui-designer-drop" acacia-bind-hidden="!ui-designer-drop-visible" style="--x: 0; --y: 0; --w: 0; --h: 0" acacia-bind-style="--x: ui-designer-drop-x; --y: ui-designer-drop-y; --w: ui-designer-drop-w; --h: ui-designer-drop-h"></div>
+              <div id="ui-designer-selection" class="ui-designer-selection" acacia-bind-hidden="!ui-designer-selection-visible" style="--x: 0; --y: 0; --w: 0; --h: 0" acacia-bind-style="--x: ui-designer-selection-x; --y: ui-designer-selection-y; --w: ui-designer-selection-w; --h: ui-designer-selection-h">
                 <div id="ui-designer-handle-nw" class="ui-designer-handle nw"></div>
                 <div id="ui-designer-handle-n" class="ui-designer-handle n"></div>
                 <div id="ui-designer-handle-ne" class="ui-designer-handle ne"></div>
@@ -391,15 +394,15 @@
         </div>
         <editor-graph-panel></editor-graph-panel>
         <editor-build-panel></editor-build-panel>
-        <div id="inspector-panel" class="panel" tabindex="-1">
+        <div id="inspector-panel" class="panel" tabindex="-1" style="--x: 0; --y: 0; --w: 0; --h: 0" acacia-bind-style="--x: inspector-panel-x; --y: inspector-panel-y; --w: inspector-panel-w; --h: inspector-panel-h">
           <div class="inspector-target" acacia-bind-class="inspector-target-class">
             <input id="inspector-enabled" type="checkbox" acacia-focusable="false" acacia-bind-hidden="!inspector-enabled-visible" acacia-bind-disabled="!inspector-enabled-editable" acacia-bind-checked="inspector-enabled" interestfor="inspector-enabled-tip">
             <editor-bound-tooltip text="inspector-enabled-tooltip" style="position-area: bottom span-right;" id="inspector-enabled-tip"></editor-bound-tooltip>
             <div class="asset-icon inspector-icon" acacia-bind-class="inspector-icon"></div>
             <input id="inspector-name" acacia-bind-hidden="!inspector-has-selection" acacia-bind-class="inspector-name-class" acacia-bind-readonly="inspector-name-readonly" acacia-bind-value="inspector-title">
             <button id="inspector-overrides" class="flat-button" command="--inspector-overrides" acacia-bind-hidden="!inspector-overrides" acacia-focusable="false" interestfor="inspector-overrides-tip">Overrides<editor-tooltip text="Manage node asset overrides" id="inspector-overrides-tip"></editor-tooltip></button>
-            <div class="inspector-icon-wrap inspector-lock" acacia-bind-hidden="!inspector-has-selection"><input id="inspector-lock" type="checkbox" class="inspector-icon-toggle" acacia-focusable="false" acacia-bind-checked="inspector-locked" aria-label="Lock Inspector" interestfor="inspector-lock-tip"><img src="project://assets/ui/icons/lock-closed.png"><editor-bound-tooltip text="inspector-lock-tooltip" id="inspector-lock-tip"></editor-bound-tooltip></div>
-            <div class="inspector-icon-wrap inspector-debug" acacia-bind-hidden="!inspector-has-selection"><input id="inspector-debug" type="checkbox" class="inspector-icon-toggle" acacia-focusable="false" acacia-bind-checked="inspector-debug" aria-label="Debug Inspector" interestfor="inspector-debug-tip"><img src="project://assets/ui/icons/information-circle.png"><editor-bound-tooltip text="inspector-debug-tooltip" id="inspector-debug-tip"></editor-bound-tooltip></div>
+            <label class="inspector-icon-wrap inspector-lock" acacia-bind-hidden="!inspector-has-selection" interestfor="inspector-lock-tip"><input id="inspector-lock" type="checkbox" class="inspector-icon-toggle" acacia-focusable="false" acacia-bind-checked="inspector-locked" aria-label="Lock Inspector"><img src="project://assets/ui/icons/lock-closed.png"><editor-bound-tooltip text="inspector-lock-tooltip" id="inspector-lock-tip"></editor-bound-tooltip></label>
+            <label class="inspector-icon-wrap inspector-debug" acacia-bind-hidden="!inspector-has-selection" interestfor="inspector-debug-tip"><input id="inspector-debug" type="checkbox" class="inspector-icon-toggle" acacia-focusable="false" acacia-bind-checked="inspector-debug" aria-label="Debug Inspector"><img src="project://assets/ui/icons/information-circle.png"><editor-bound-tooltip text="inspector-debug-tooltip" id="inspector-debug-tip"></editor-bound-tooltip></label>
             <button id="inspector-more" class="icon-button inspector-more" command="--inspector-more" acacia-bind-hidden="!inspector-has-selection" acacia-focusable="false" aria-label="Inspector options" interestfor="inspector-more-tip"><img src="project://assets/ui/icons/ellipsis-vertical.png"><editor-tooltip text="Inspector options" id="inspector-more-tip"></editor-tooltip></button>
             <div class="inspector-asset-meta" acacia-bind-hidden="!inspector-asset">
               <label class="inspector-meta-label inspector-type-label">Type</label>
@@ -425,7 +428,7 @@
         <editor-debugger-panel></editor-debugger-panel>
         <editor-input-debugger-panel></editor-input-debugger-panel>
         <editor-profiler-panel></editor-profiler-panel>
-        <div id="timeline-panel" class="panel" tabindex="-1">
+        <div id="timeline-panel" class="panel" tabindex="-1" style="--x: 0; --y: 0; --w: 0; --h: 0" acacia-bind-style="--x: timeline-panel-x; --y: timeline-panel-y; --w: timeline-panel-w; --h: timeline-panel-h">
           <div class="toolbar toolbar-compact timeline-toolbar">
             <label class="fw-semi" acacia-bind-text="timeline-title"></label>
             <label class="text-muted" acacia-bind-text="timeline-context"></label>
@@ -462,14 +465,14 @@
             <div id="timeline-scrub" acacia-focusable="false" aria-label="Timeline playhead" acacia-bind-disabled="!timeline-playback"></div>
             <div id="timeline-ticks" acacia-items="timeline-ticks" acacia-item-template="timeline-tick"></div>
             <div id="timeline-marker-marks" acacia-items="timeline-marker-marks" acacia-item-template="timeline-marker-mark"></div>
-            <div id="timeline-marker" acacia-bind-hidden="!timeline-playback"></div>
+            <div id="timeline-marker" acacia-bind-hidden="!timeline-playback" style="--left: 0" acacia-bind-style="--left: timeline-marker-x"></div>
           </div>
           <div id="timeline-lanes" class="timeline-lanes">
-            <div id="timeline-lane-content" class="timeline-lane-content">
+            <div id="timeline-lane-content" class="timeline-lane-content" style="--h: 32" acacia-bind-style="--h: timeline-lane-h">
             <div id="timeline-tracks" acacia-items="timeline-tracks" acacia-item-template="timeline-track"></div>
             <div id="timeline-clips" acacia-items="timeline-clips" acacia-item-template="timeline-clip"></div>
             <div id="timeline-key-marks" acacia-items="timeline-key-marks" acacia-item-template="timeline-key-mark"></div>
-            <div id="timeline-playhead-line" acacia-bind-hidden="!timeline-playback"></div>
+            <div id="timeline-playhead-line" acacia-bind-hidden="!timeline-playback" style="--left: 0" acacia-bind-style="--left: timeline-playhead-x"></div>
             <label class="empty-state" acacia-bind-hidden="!timeline-no-tracks" acacia-bind-text="timeline-empty-tracks"></label>
             </div>
           </div>
@@ -478,7 +481,7 @@
           </div>
           <div class="timeline-transport" acacia-bind-hidden="!timeline-selected"><label acacia-bind-text="timeline-playhead"></label><label class="timeline-duration" acacia-bind-text="timeline-duration"></label><label id="timeline-preview-status" class="timeline-counts" acacia-bind-text="timeline-preview-status"></label><button id="timeline-preview-stop" class="flat-button" command="--timeline-preview-stop" acacia-bind-hidden="!timeline-previewing" acacia-focusable="false">Stop Preview</button><label class="timeline-counts" acacia-bind-text="timeline-counts"></label></div>
         </div>
-        <div id="animation-panel" class="panel" tabindex="-1">
+        <div id="animation-panel" class="panel" tabindex="-1" style="--x: 0; --y: 0; --w: 0; --h: 0" acacia-bind-style="--x: animation-panel-x; --y: animation-panel-y; --w: animation-panel-w; --h: animation-panel-h">
           <div class="animation-new" acacia-bind-hidden="!animation-new-open"><editor-retarget-new></editor-retarget-new><editor-montage-new></editor-montage-new><editor-motion-database-new></editor-motion-database-new></div>
           <editor-pose-preview-panel></editor-pose-preview-panel>
           <editor-retarget-panel></editor-retarget-panel>
@@ -523,14 +526,14 @@
             <label class="animation-ruler-caption">Properties</label>
             <div id="animation-scrub" acacia-focusable="false" aria-label="Animation playhead"></div>
             <div class="animation-tick start"><label>0s</label></div>
-            <div id="animation-middle-tick" class="animation-tick"><label acacia-bind-text="animation-middle"></label></div>
+            <div id="animation-middle-tick" class="animation-tick" style="--left: 240" acacia-bind-style="--left: animation-middle-x"><label acacia-bind-text="animation-middle"></label></div>
             <div class="animation-tick end"><label acacia-bind-text="animation-duration"></label></div>
-            <div id="animation-marker"></div>
+            <div id="animation-marker" style="--left: 0" acacia-bind-style="--left: animation-marker-x"></div>
           </div>
           <div class="animation-lanes-host" acacia-bind-hidden="!animation-selected">
             <div id="animation-lanes" acacia-items="animation-lanes" acacia-item-template="animation-lane"></div>
-            <div id="animation-middle-line" acacia-bind-hidden="!animation-has-lanes"></div>
-            <div id="animation-playhead-line" acacia-bind-hidden="!animation-has-lanes"></div>
+            <div id="animation-middle-line" acacia-bind-hidden="!animation-has-lanes" style="--left: 240" acacia-bind-style="--left: animation-middle-x"></div>
+            <div id="animation-playhead-line" acacia-bind-hidden="!animation-has-lanes" style="--left: 0" acacia-bind-style="--left: animation-playhead-x"></div>
             <div id="animation-lane-scrub" acacia-focusable="false" acacia-bind-hidden="!animation-has-lanes" aria-label="Animation lane playhead"></div>
             <div id="animation-keys" acacia-items="animation-keys" acacia-item-template="animation-key"></div>
             <label class="empty-state" acacia-bind-hidden="!animation-no-lanes" acacia-bind-text="animation-status"></label>
@@ -571,7 +574,7 @@
         <div id="dock-tabs" class="dock-layer" acacia-items="dock-tabs" acacia-item-template="dock-tab" acacia-bind-class="dock-tabs-class"></div>
         <button id="dock-redock" class="flat-button" command="--dock-redock" acacia-bind-hidden="!floating-window" acacia-focusable="false" interestfor="dock-redock-tip"><img src="project://assets/ui/icons/arrow-top-right-on-square.png"><editor-bound-tooltip text="dock-redock-tooltip" id="dock-redock-tip"></editor-bound-tooltip></button>
         <div id="dock-splitters" class="dock-layer" acacia-items="dock-splitters" acacia-item-template="dock-splitter"></div>
-        <div id="dock-drop"></div>
+        <div id="dock-drop" style="--x: 0; --y: 0; --w: 0; --h: 0" acacia-bind-style="--x: dock-drop-x; --y: dock-drop-y; --w: dock-drop-w; --h: dock-drop-h"></div>
       </div>
       </div>
       <div id="status" acacia-bind-hidden="!main-window" class="status">
@@ -582,7 +585,7 @@
         <div id="status-warnings" class="status-count" acacia-bind-hidden="!status-has-warnings"><img src="project://assets/ui/icons/exclamation-triangle.png"><label acacia-bind-text="status-warning-count"></label></div>
         <div id="status-errors" class="status-count error" acacia-bind-hidden="!status-has-errors"><img src="project://assets/ui/icons/x-circle.png"><label acacia-bind-text="status-error-count"></label></div>
       </div>
-      <div id="new-project-backdrop" class="modal-backdrop" acacia-bind-hidden="!new-project-open" command="--new-project-cancel" acacia-focusable="false">
+      <dialog id="new-project-backdrop" class="modal-backdrop" command="--new-project-cancel" acacia-focusable="false">
         <div id="new-project-dialog" class="dialog new-project-dialog" command="--modal-panel" acacia-focusable="false">
           <img class="dialog-icon" src="project://assets/ui/icons/folder-plus.png"><label class="panel-title">New Project</label>
           <div class="dialog-group"><label class="dialog-label">Project Name</label><input id="new-project-name" acacia-bind-value="new-project-name" acacia-bind-disabled="!new-project-editable" placeholder="project-name"></div>
@@ -591,8 +594,8 @@
           <label id="new-project-error" acacia-bind-hidden="!new-project-has-error" acacia-bind-text="new-project-error"></label>
           <div class="new-project-footer"><label id="new-project-target" acacia-bind-text="new-project-target"></label><div class="dialog-actions"><button id="new-project-cancel" class="flat-button btn-ghost" command="--new-project-cancel" acacia-bind-disabled="!new-project-editable" acacia-focusable="false" interestfor="new-project-cancel-tip"><label>Cancel</label><editor-tooltip text="Cancel" id="new-project-cancel-tip"></editor-tooltip></button><button id="new-project-confirm" class="flat-button prominent" command="--new-project-confirm" acacia-bind-disabled="!new-project-editable" acacia-focusable="false" interestfor="new-project-confirm-tip"><label>Create</label><editor-tooltip text="Create" id="new-project-confirm-tip"></editor-tooltip></button></div></div>
         </div>
-      </div>
-      <div id="command-palette-backdrop" class="modal-backdrop command-palette-backdrop" acacia-bind-hidden="!command-palette-open" command="--command-palette-cancel" acacia-focusable="false">
+      </dialog>
+      <dialog id="command-palette-backdrop" class="modal-backdrop command-palette-backdrop" command="--command-palette-cancel" acacia-focusable="false">
         <div id="command-palette-dialog" class="command-palette" command="--modal-panel" acacia-focusable="false">
           <div class="command-palette-header">
             <div class="command-palette-search"></div>
@@ -603,16 +606,17 @@
           <div id="command-palette-empty" class="command-palette-empty" acacia-bind-hidden="!command-palette-empty"><label>No matching commands, panels, nodes, or assets</label></div>
           <div class="palette-footer"><label>↑↓ navigate · ⏎ run · esc close</label><label acacia-bind-text="command-palette-count"></label></div>
         </div>
-      </div>
+      </dialog>
     </div>
     <div id="notifications" acacia-items="notifications" acacia-item-template="notification" acacia-bind-hidden="!main-window"></div>
-    <div id="dock-avatar"><img src="project://assets/ui/icons/squares-2x2.png"><label acacia-bind-text="dock-avatar-title"></label></div>
-    <menu id="field-picker-popup" class="field-picker" acacia-bind-class="picker-class" popover="auto" style="margin-top: 4px;">
+    <div id="dock-avatar" style="--x: 0; --y: 0; --w: 72; --h: 72" acacia-bind-style="--x: dock-avatar-x; --y: dock-avatar-y; --w: dock-avatar-w; --h: dock-avatar-h"><img src="project://assets/ui/icons/squares-2x2.png"><label acacia-bind-text="dock-avatar-title"></label></div>
+    <menu id="field-picker-popup" class="field-picker" acacia-bind-class="picker-class" popover="auto" style="margin-top: 4px; --w: 120; --h: 26" acacia-bind-style="--w: field-picker-popup-w; --h: field-picker-popup-h">
       <input id="picker-filter" acacia-bind-value="picker-filter" acacia-bind-hidden="!picker-searchable">
       <label class="picker-placeholder" acacia-bind-hidden="!picker-placeholder-visible" acacia-bind-text="picker-placeholder"></label>
       <div class="picker-divider" acacia-bind-hidden="!picker-searchable"></div>
       <acacia-list-view id="field-options" acacia-items="field-options" acacia-item-template="field-option" aria-multiselectable="false" acacia-overscan="3"></acacia-list-view>
     </menu>
+    <select id="field-enum-select" class="field-enum-select" tabindex="-1" acacia-items="field-enum-options" acacia-item-template="field-enum-option" style="--w: 120; --h: 26" acacia-bind-style="--w: field-enum-select-w; --h: field-enum-select-h"></select>
     <menu id="component-picker-popup" class="component-picker" popover="auto" style="position-area: top span-left; margin-bottom: 6px;">
       <img class="component-picker-plus" src="project://assets/ui/icons/plus.png">
       <label class="component-picker-title">Add Component</label>

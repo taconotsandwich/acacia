@@ -3576,12 +3576,6 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_ui_text_renderer_text_read();
         #[cfg(feature = "acacia-ui")]
         fn acacia_ui_text_renderer_text_set();
-        #[cfg(feature = "acacia-ui")]
-        fn acacia_ui_timeline_override_set();
-        #[cfg(feature = "acacia-ui")]
-        fn acacia_ui_timeline_resolve_element();
-        #[cfg(feature = "acacia-ui")]
-        fn acacia_ui_timeline_value_set();
         #[cfg(feature = "acacia-video")]
         fn acacia_video_clear_source();
         #[cfg(feature = "acacia-video")]
@@ -7378,12 +7372,6 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_ui_text_renderer_text_read as *const () as usize);
     #[cfg(feature = "acacia-ui")]
     black_box(acacia_ui_text_renderer_text_set as *const () as usize);
-    #[cfg(feature = "acacia-ui")]
-    black_box(acacia_ui_timeline_override_set as *const () as usize);
-    #[cfg(feature = "acacia-ui")]
-    black_box(acacia_ui_timeline_resolve_element as *const () as usize);
-    #[cfg(feature = "acacia-ui")]
-    black_box(acacia_ui_timeline_value_set as *const () as usize);
     #[cfg(feature = "acacia-video")]
     black_box(acacia_video_clear_source as *const () as usize);
     #[cfg(feature = "acacia-video")]

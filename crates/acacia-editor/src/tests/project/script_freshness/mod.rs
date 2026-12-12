@@ -21,6 +21,39 @@ fn write_source(project: &Path, relative: &str, modified: SystemTime) {
     write_at(&project.join(relative), "", modified);
 }
 
+fn write_manifest(project: &Path, packages: &[&str], entry_assembly: Option<&str>) {
+    let package_list = packages
+        .iter()
+        .map(|package| format!("\"{package}\""))
+        .collect::<Vec<_>>()
+        .join(", ");
+    let scripting = entry_assembly
+        .map(|entry| format!("\n[scripting]\nentry_assembly = \"{entry}\"\n"))
+        .unwrap_or_default();
+    write_at(
+        &project.join("acacia.toml"),
+        &format!(
+            "[project]\nname = \"freshness-test\"\n\
+             [engine]\nversion = \"0.1.0\"\n\
+             [engine.packages]\nenabled = [{package_list}]\n{scripting}"
+        ),
+        epoch(1),
+    );
+}
+
+fn write_csharp_project(project: &Path, csproj_modified: SystemTime) {
+    write_manifest(project, &["acacia-script-cs"], None);
+    write_at(
+        &project.join("assets/scripts/csharp/Game.csproj"),
+        concat!(
+            "<Project Sdk=\"Acacia.Sdk\">",
+            "<PropertyGroup><AssemblyName>GameAssembly</AssemblyName></PropertyGroup>",
+            "</Project>",
+        ),
+        csproj_modified,
+    );
+}
+
 fn write_build_manifest(project: &Path, modified: SystemTime) {
     write_at(
         &project.join(EDITOR_SCRIPTS_NATIVE_DIR).join(BEHAVIOR_MANIFEST_FILE),
@@ -59,6 +92,7 @@ fn a_project_without_script_sources_never_needs_a_rebuild() {
 fn sources_without_a_completed_build_report_never_built() {
     let temp = tempfile::tempdir().expect("create project root");
     let project = temp.path();
+    write_csharp_project(project, epoch(5));
     write_source(project, "assets/scripts/csharp/Player.cs", epoch(10));
 
     let state = script_build_state(project);
@@ -70,6 +104,7 @@ fn sources_without_a_completed_build_report_never_built() {
 fn a_source_newer_than_the_build_manifest_is_stale() {
     let temp = tempfile::tempdir().expect("create project root");
     let project = temp.path();
+    write_manifest(project, &["acacia-script-cs"], None);
     write_source(project, "assets/scripts/csharp/Player.cs", epoch(10));
     write_source(project, "assets/scripts/csharp/Game.csproj", epoch(20));
     write_build_manifest(project, epoch(30));
@@ -109,6 +144,7 @@ fn a_generator_descriptor_newer_than_the_build_manifest_is_stale() {
     ] {
         let temp = tempfile::tempdir().expect("create project root");
         let project = temp.path();
+        write_csharp_project(project, epoch(5));
         write_source(project, "assets/scripts/csharp/Player.cs", epoch(10));
         write_source(project, descriptor, epoch(20));
         write_build_manifest(project, epoch(30));
@@ -135,6 +171,7 @@ fn a_generator_descriptor_newer_than_the_build_manifest_is_stale() {
 fn project_settings_beside_the_mixer_graph_are_not_script_sources() {
     let temp = tempfile::tempdir().expect("create project root");
     let project = temp.path();
+    write_csharp_project(project, epoch(5));
     write_source(project, "assets/scripts/csharp/Player.cs", epoch(10));
     write_build_manifest(project, epoch(20));
     write_source(project, "settings/project/render_layers.acaciadata", epoch(30));
@@ -147,6 +184,7 @@ fn project_settings_beside_the_mixer_graph_are_not_script_sources() {
 fn build_intermediates_under_the_source_tree_do_not_count_as_sources() {
     let temp = tempfile::tempdir().expect("create project root");
     let project = temp.path();
+    write_csharp_project(project, epoch(5));
     write_source(project, "assets/scripts/csharp/Player.cs", epoch(10));
     write_build_manifest(project, epoch(20));
     for intermediate in BUILD_INTERMEDIATE_DIRS {
@@ -164,12 +202,103 @@ fn build_intermediates_under_the_source_tree_do_not_count_as_sources() {
 fn a_build_at_the_same_instant_as_its_sources_is_fresh() {
     let temp = tempfile::tempdir().expect("create project root");
     let project = temp.path();
+    write_csharp_project(project, epoch(10));
     write_source(project, "assets/scripts/csharp/Player.cs", epoch(10));
     write_build_manifest(project, epoch(10));
 
     let state = script_build_state(project);
     assert_eq!(state, ScriptBuildState::Fresh);
     assert!(!state.needs_rebuild());
+}
+
+#[test]
+fn a_scriptless_project_with_acaciadata_or_stray_sources_never_needs_a_rebuild() {
+    let temp = tempfile::tempdir().expect("create project root");
+    let project = temp.path();
+    write_manifest(project, &["acacia-rendering2d"], None);
+    write_source(project, "assets/materials/Surface.acaciadata", epoch(10));
+    write_source(project, "caches/bindings/morphs/Face.acaciadata", epoch(10));
+    write_source(project, "settings/project/audio_mixer.acaciadata", epoch(10));
+    write_source(project, "assets/scripts/csharp/Game.csproj", epoch(10));
+    write_source(project, "assets/scripts/csharp/Player.cs", epoch(10));
+
+    assert_eq!(script_build_state(project), ScriptBuildState::NoSources);
+}
+
+#[test]
+fn csharp_enabled_without_an_entry_csproj_is_scriptless() {
+    let temp = tempfile::tempdir().expect("create project root");
+    let project = temp.path();
+    write_manifest(project, &["acacia-script-cs"], None);
+    write_source(project, "assets/materials/Surface.acaciadata", epoch(10));
+    write_source(project, "assets/scripts/csharp/Player.cs", epoch(10));
+
+    assert_eq!(script_build_state(project), ScriptBuildState::NoSources);
+}
+
+#[test]
+fn an_implicit_empty_csharp_scaffold_counts_as_scriptless() {
+    let temp = tempfile::tempdir().expect("create project root");
+    let project = temp.path();
+    write_csharp_project(project, epoch(10));
+    write_source(project, "assets/materials/Surface.acaciadata", epoch(20));
+    write_source(project, "caches/bindings/morphs/Face.acaciadata", epoch(20));
+    write_source(project, "settings/project/audio_mixer.acaciadata", epoch(20));
+    // Generated intermediates must not count as authored C# sources.
+    write_source(project, "assets/scripts/csharp/obj/Debug/Generated.cs", epoch(20));
+
+    assert_eq!(script_build_state(project), ScriptBuildState::NoSources);
+}
+
+#[test]
+fn a_generator_only_project_must_name_its_entry_explicitly() {
+    let temp = tempfile::tempdir().expect("create project root");
+    let project = temp.path();
+    write_manifest(project, &["acacia-script-cs"], Some("GameAssembly"));
+    write_at(
+        &project.join("assets/scripts/csharp/Game.csproj"),
+        concat!(
+            "<Project Sdk=\"Acacia.Sdk\">",
+            "<PropertyGroup><AssemblyName>GameAssembly</AssemblyName></PropertyGroup>",
+            "</Project>",
+        ),
+        epoch(10),
+    );
+    write_source(project, "assets/materials/Surface.acaciadata", epoch(20));
+
+    assert_eq!(script_build_state(project), ScriptBuildState::NeverBuilt);
+    write_build_manifest(project, epoch(30));
+    assert_eq!(script_build_state(project), ScriptBuildState::Fresh);
+    write_source(project, "assets/materials/Surface.acaciadata", epoch(40));
+    assert_eq!(
+        script_build_state(project),
+        ScriptBuildState::Stale {
+            newest_source: project.join("assets/materials/Surface.acaciadata"),
+        }
+    );
+}
+
+#[test]
+fn ambiguous_or_unmatched_multi_project_layouts_do_not_trigger_freshness_rebuild() {
+    let temp = tempfile::tempdir().expect("create project root");
+    let project = temp.path();
+    write_manifest(project, &["acacia-script-cs"], None);
+    for (file, assembly) in [("A.csproj", "Alpha"), ("B.csproj", "Beta")] {
+        write_at(
+            &project.join("assets/scripts/csharp").join(file),
+            &format!(
+                "<Project Sdk=\"Acacia.Sdk\">\
+                 <PropertyGroup><AssemblyName>{assembly}</AssemblyName></PropertyGroup>\
+                 </Project>"
+            ),
+            epoch(10),
+        );
+    }
+    write_source(project, "assets/scripts/csharp/Player.cs", epoch(15));
+    assert_eq!(script_build_state(project), ScriptBuildState::NoSources);
+
+    write_manifest(project, &["acacia-script-cs"], Some("Beta"));
+    assert_eq!(script_build_state(project), ScriptBuildState::NeverBuilt);
 }
 
 #[test]
@@ -183,7 +312,7 @@ fn built_assembly_respects_the_selected_entry_project_and_assembly_name() {
         write_at(
             &root.join("assets/scripts/csharp").join(format!("{project}.csproj")),
             &format!(
-                "<Project Sdk=\"Microsoft.NET.Sdk\"><PropertyGroup><AssemblyName>{assembly}</AssemblyName></PropertyGroup></Project>"
+                "<Project Sdk=\"Acacia.Sdk\"><PropertyGroup><AssemblyName>{assembly}</AssemblyName></PropertyGroup></Project>"
             ),
             epoch(2),
         );

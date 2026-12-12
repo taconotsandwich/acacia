@@ -106,6 +106,11 @@ impl Bundle {
         self.root.join("lib/dotnet")
     }
 
+    /// The local NuGet package source holding `Acacia.Sdk.<version>.nupkg`.
+    pub fn dotnet_sdk_source_dir(&self) -> PathBuf {
+        self.dotnet_dir().join("nuget")
+    }
+
     /// The engine-wide resources: samples, the package manifest and the
     /// install identity. On macOS this is the outer bundle's, not the editor
     /// helper's own.

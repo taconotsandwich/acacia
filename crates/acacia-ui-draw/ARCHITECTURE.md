@@ -29,7 +29,7 @@ Package: `acacia-ui`. Zone: runtime.
 | `src/system.rs` | `ui_paint_system`: the per-frame walk over canvases |
 | `src/builder.rs` | `DrawListBuilder`: open clips and layers, view slots, gradients |
 | `src/stacking.rs` | Appendix E paint order, stacking contexts, layer isolation |
-| `src/cache.rs` | per-node geometry caching, content sources, mask and effect chains |
+| `src/cache.rs` | per-node geometry caching, full-box `ControlPartGeometry` emission, content sources, mask and effect chains |
 | `src/geometry.rs` | node geometry emission and replay with opacity |
 | `src/background.rs`, `src/border.rs`, `src/nine_slice.rs` | backgrounds, borders, border images |
 | `src/outline.rs`, `src/decoration.rs`, `src/glyphs.rs` | outlines, text decoration, glyph fills and strokes |
@@ -62,10 +62,13 @@ Package: `acacia-ui`. Zone: runtime.
 1. Paint follows the seven steps of CSS 2.1 Appendix E. A subtree is
    isolated into a layer only when its effect chain is not empty, it
    is promoted, or it is a backdrop root a descendant reads.
-2. Node geometry is cached and replayed; a node is emitted again only
-   when it carries `PAINT_DIRTY` or its containing block width changed.
-   Geometry that promotion, a material or CSS opacity could isolate or
-   rescale is cached at full opacity and the opacity applied on replay.
+2. Paint reads each canvas through `MountedUiInstance::paint_view`
+   (`MountedPaint`), splitting read-only live-node access from
+   `&mut GeometryCache`. Node geometry is cached and replayed; a node is
+   emitted again only when it carries `PAINT_DIRTY` or its containing
+   block width changed. Geometry that promotion, a material or CSS opacity
+   could isolate or rescale is cached at full opacity and the opacity
+   applied on replay.
 3. A derived box has no node index, so it is never cached and is
    emitted each time its owner is drawn.
 4. A canvas mounted at an element is drawn only inside its host, under

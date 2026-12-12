@@ -33,7 +33,6 @@ pub(super) fn show(view: &mut View, state: &LauncherState) {
         },
     );
     view.text("name-box", if problem.is_some() { "is-invalid" } else { "" });
-    view.flag("create-mode", controller.wizard().open);
     view.flag("can-create", problem.is_none());
     view.flag("create-git", !controller.wizard().skip_git_init);
     let rows = controller.wizard().rows();
@@ -85,6 +84,7 @@ pub(super) fn show(view: &mut View, state: &LauncherState) {
                 .flag("icon-3d", is_3d)
                 .flag("icon-2d", is_2d)
                 .flag("icon-empty", is_empty)
+                .flag("selected", id == &controller.wizard().template_id)
                 .text(
                     "class",
                     if id == &controller.wizard().template_id {

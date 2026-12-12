@@ -1,4 +1,4 @@
-//! The canonical selection and immutable option projection of a select.
+//! The canonical selection and live option children of a select.
 
 use acacia_ui_api::{SELECTION_MODE_ATTRIBUTE, UiCommandError, UiSelectionMode};
 use acacia_ui_layout::DirtyFlags;
@@ -46,43 +46,83 @@ pub fn popup_owner(view: MountedDom<'_>, popup: u32) -> Option<u32> {
         .flatten()
 }
 
+pub fn optgroup_owner(view: MountedDom<'_>, optgroup: u32) -> Option<u32> {
+    if view.node(optgroup).tag != "optgroup" {
+        return None;
+    }
+    popup_owner(view, view.parent(optgroup)?)
+}
+
+/// The select that owns a collection view placed either on the select itself
+/// (targeting its picker popup) or on one of its `<optgroup>` children.
+pub fn collection_owner(view: MountedDom<'_>, element: u32) -> Option<u32> {
+    popup_owner(view, element).or_else(|| optgroup_owner(view, element))
+}
+
 pub fn option_owner(view: MountedDom<'_>, option: u32) -> Option<u32> {
     if view.node(option).tag != "option" {
         return None;
     }
-    popup_owner(view, view.parent(option)?)
+    let parent = view.parent(option)?;
+    popup_owner(view, parent).or_else(|| optgroup_owner(view, parent))
 }
 
 pub fn options(view: MountedDom<'_>, select: u32) -> Vec<u32> {
-    popup(view, select)
-        .map(|popup| {
-            view.children(popup)
-                .iter()
-                .copied()
-                .filter(|&node| view.node(node).tag == "option")
-                .collect()
-        })
-        .unwrap_or_default()
+    let Some(popup) = popup(view, select) else {
+        return Vec::new();
+    };
+    let mut found = Vec::new();
+    for &child in view.children(popup) {
+        match view.node(child).tag.as_str() {
+            "option" => found.push(child),
+            "optgroup" => {
+                for &nested in view.children(child) {
+                    if view.node(nested).tag == "option" {
+                        found.push(nested);
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    found
+}
+
+/// Whether `option` is disabled directly or through its parent `<optgroup>`.
+pub fn is_option_disabled(view: MountedDom<'_>, option: u32) -> bool {
+    view.is_disabled(option)
+        || view
+            .parent(option)
+            .is_some_and(|parent| view.node(parent).tag == "optgroup" && view.is_disabled(parent))
 }
 
 pub fn key(view: MountedDom<'_>, option: u32) -> UiSelectionKey {
-    view.nodes[option as usize].item_key.clone().unwrap_or_else(|| {
-        UiSelectionKey::Text(
-            view.value(option, "value")
-                .map(str::to_owned)
-                .unwrap_or_else(|| label(view, option)),
-        )
-    })
+    view.live_node(option)
+        .and_then(|live| live.state().item_key.clone())
+        .unwrap_or_else(|| {
+            UiSelectionKey::Text(
+                view.value(option, "value")
+                    .map(str::to_owned)
+                    .unwrap_or_else(|| label(view, option)),
+            )
+        })
 }
 
 pub fn eligible(view: MountedDom<'_>, select: u32) -> Vec<u32> {
+    let visible = |node: u32| {
+        view.is_visible(node)
+            && view.style(node).display != acacia_ui_style::Display::None
+            && view.style(node).visibility != acacia_ui_style::Visibility::Hidden
+    };
     options(view, select)
         .into_iter()
         .filter(|&option| {
-            !view.is_disabled(option)
-                && view.is_visible(option)
-                && view.style(option).display != acacia_ui_style::Display::None
-                && view.style(option).visibility != acacia_ui_style::Visibility::Hidden
+            !is_option_disabled(view, option)
+                && visible(option)
+                && view
+                    .parent(option)
+                    .filter(|&parent| view.node(parent).tag == "optgroup")
+                    .is_none_or(visible)
         })
         .collect()
 }
@@ -192,7 +232,9 @@ pub fn normalize(
 }
 
 pub fn initialize(state: &mut MountedUiInstance) {
-    for select in 0..state.node_count() as u32 {
+    let mut cursor = 0u32;
+    while let Some(select) = state.next_live_index(cursor) {
+        cursor = select + 1;
         if !is_select(state.view(), select) {
             continue;
         }
@@ -201,29 +243,144 @@ pub fn initialize(state: &mut MountedUiInstance) {
 }
 
 pub(crate) fn initialize_one(state: &mut MountedUiInstance, select: u32) {
-    let view = state.view();
-    let options = options(view, select);
-    let mut selected: Vec<_> = options
-        .iter()
-        .copied()
-        .filter(|&node| view.value(node, "selected").is_some_and(|value| value != "false"))
-        .collect();
-    if mode(view, select) == UiSelectionMode::Single {
-        if selected.is_empty() {
-            selected.extend(options.iter().copied().find(|&node| !view.is_disabled(node)));
-        } else {
-            selected = selected.last().copied().into_iter().collect();
+    let selection = {
+        let view = state.view();
+        let options = options(view, select);
+        let mut selected: Vec<_> = options
+            .iter()
+            .copied()
+            .filter(|&node| view.value(node, "selected").is_some_and(|value| value != "false"))
+            .collect();
+        if mode(view, select) == UiSelectionMode::Single {
+            if selected.is_empty() {
+                selected.extend(options.iter().copied().find(|&node| !is_option_disabled(view, node)));
+            } else {
+                selected = selected.last().copied().into_iter().collect();
+            }
+        }
+        MountedSelection {
+            index: None,
+            keys: selected.into_iter().map(|node| key(view, node)).collect(),
+        }
+    };
+    if let Some(mut live) = state.live_node_mut(select) {
+        live.set_selection(selection);
+    }
+}
+
+/// Sync a select's displayed label, `<selectedcontent>`, and semantics after
+/// any of its live options changed label or text.
+pub(crate) fn sync_display(state: &mut MountedUiInstance, select: u32) {
+    if let Some(content) = selected_content(state.view(), select) {
+        let label = selected_label(state.view(), select);
+        if let Some(mut live) = state.live_node_mut(content) {
+            let _ = live.write_text(&label);
         }
     }
-    let selection = MountedSelection {
-        index: None,
-        keys: selected.into_iter().map(|node| key(view, node)).collect(),
+    if let Some(mut live) = state.live_node_mut(select) {
+        live.mark_dirty(DirtyFlags::LAYOUT_DIRTY | DirtyFlags::PAINT_DIRTY | DirtyFlags::SEMANTICS_DIRTY);
+    }
+}
+
+/// Reconcile a select's selection, active cursor, and displayed label against
+/// its current live option children after options were added, removed,
+/// reordered, or had their keys or disabled state changed.
+///
+/// Follows the web `<select>` selectedness model:
+/// - Surviving selected keys are kept and their index recomputed.
+/// - For a single select whose selected option disappeared, fall back to the
+///   first non-disabled option remaining (or none if none exist).
+/// - For a single select that previously had no enabled options and now does,
+///   select the last option carrying `selected` or else the first non-disabled
+///   option.
+/// - For a multiple select, only surviving keys remain selected.
+pub(crate) fn reconcile_options(state: &mut MountedUiInstance, select: u32, had_enabled: bool) {
+    let next_keys = {
+        let view = state.view();
+        let current = options(view, select);
+        let keys: Vec<_> = current.iter().map(|&option| key(view, option)).collect();
+        let prev = state.selection_at(select);
+        let surviving: Vec<_> = prev
+            .keys
+            .iter()
+            .filter(|selected| keys.contains(selected))
+            .cloned()
+            .collect();
+        match mode(view, select) {
+            UiSelectionMode::Single => {
+                if let Some(first) = surviving.into_iter().next() {
+                    vec![first]
+                } else if !prev.keys.is_empty() {
+                    current
+                        .iter()
+                        .copied()
+                        .find(|&option| !is_option_disabled(view, option))
+                        .map(|option| vec![key(view, option)])
+                        .unwrap_or_default()
+                } else if !had_enabled {
+                    let chosen = current
+                        .iter()
+                        .copied()
+                        .rfind(|&option| view.value(option, "selected").is_some_and(|value| value != "false"))
+                        .or_else(|| {
+                            current
+                                .iter()
+                                .copied()
+                                .find(|&option| !is_option_disabled(view, option))
+                        });
+                    chosen.map(|option| vec![key(view, option)]).unwrap_or_default()
+                } else {
+                    Vec::new()
+                }
+            }
+            UiSelectionMode::Multiple => surviving,
+            UiSelectionMode::None => Vec::new(),
+        }
     };
-    state.set_selection_at(select, selection);
+    if let Some(mut live) = state.live_node_mut(select) {
+        live.set_selection(MountedSelection {
+            index: None,
+            keys: next_keys,
+        });
+    }
+    reconcile_active(state, select);
+    sync_display(state, select);
+}
+
+/// Drop or relocate a select's provisional active cursor when the option it
+/// pointed to is no longer eligible.
+pub(crate) fn reconcile_active(state: &mut MountedUiInstance, select: u32) {
+    let view = state.view();
+    let Some(active_key) = view
+        .live_node(select)
+        .and_then(|live| live.state().select.active.clone())
+    else {
+        return;
+    };
+    let eligible = eligible(view, select);
+    if eligible.iter().any(|&option| key(view, option) == active_key) {
+        return;
+    }
+    let replacement = is_open(view, select)
+        .then(|| {
+            eligible
+                .iter()
+                .copied()
+                .find(|&option| view.is_selected(option))
+                .or_else(|| eligible.first().copied())
+        })
+        .flatten();
+    set_active(state, select, replacement);
+}
+
+pub fn has_enabled_option(view: MountedDom<'_>, select: u32) -> bool {
+    options(view, select)
+        .into_iter()
+        .any(|option| !is_option_disabled(view, option))
 }
 
 pub fn choose(state: &mut MountedUiInstance, select: u32, option: u32) -> bool {
-    if state.is_disabled(option) || super::is_within_disabled_control(state.view(), select) {
+    if is_option_disabled(state.view(), option) || super::is_within_disabled_control(state.view(), select) {
         return false;
     }
     let key = key(state.view(), option);
@@ -237,13 +394,12 @@ pub fn choose(state: &mut MountedUiInstance, select: u32, option: u32) -> bool {
     } else {
         selected = vec![key];
     }
-    state.set_selection_at(
-        select,
-        MountedSelection {
+    state.live_node_mut(select).is_some_and(|mut live| {
+        live.set_selection(MountedSelection {
             index: None,
             keys: selected,
-        },
-    )
+        })
+    })
 }
 
 pub fn is_open(view: MountedDom<'_>, select: u32) -> bool {
@@ -252,18 +408,28 @@ pub fn is_open(view: MountedDom<'_>, select: u32) -> bool {
 
 pub fn is_active(view: MountedDom<'_>, option: u32) -> bool {
     option_owner(view, option).is_some_and(|select| {
-        is_open(view, select) && view.nodes[select as usize].select.active.as_ref() == Some(&key(view, option))
+        is_open(view, select)
+            && view
+                .live_node(select)
+                .is_some_and(|live| live.state().select.active.as_ref() == Some(&key(view, option)))
     })
 }
 
 pub fn set_active(state: &mut MountedUiInstance, select: u32, option: Option<u32>) {
     let active = option.map(|option| key(state.view(), option));
-    if state.nodes[select as usize].select.active == active {
-        return;
+    {
+        let Some(mut live) = state.live_node_mut(select) else {
+            return;
+        };
+        if live.state().select.active == active {
+            return;
+        }
+        live.select_mut().active = active;
     }
-    state.nodes[select as usize].select.active = active;
     for option in options(state.view(), select) {
-        state.mark_dirty(option, DirtyFlags::STYLE_DIRTY);
+        if let Some(mut live) = state.live_node_mut(option) {
+            live.mark_dirty(DirtyFlags::STYLE_DIRTY);
+        }
     }
 }
 
@@ -316,7 +482,8 @@ pub(crate) fn append_checkmark(
     let Some(select) = option_owner(view, option) else {
         return;
     };
-    if view.style(select).appearance != Appearance::BaseSelect || !view.is_selected(option) {
+    if !matches!(view.style(select).appearance, Appearance::BaseSelect | Appearance::Base) || !view.is_selected(option)
+    {
         return;
     }
     let own = view.style(option);

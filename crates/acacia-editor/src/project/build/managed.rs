@@ -27,48 +27,31 @@ impl EditorDotnetTools {
     }
 }
 
-pub(in crate::project) fn write_directory_build_props_if_available(
-    project_dir: &Path,
-) -> Result<(), EditorProjectError> {
-    let Some(paths) = resolve_engine_paths() else {
-        return Ok(());
+pub(super) fn prepare_sdk_dotnet(
+    cancel: &BuildCancelHandle,
+    dotnet: &acacia_scripting_build::DotnetSdk,
+) -> Result<acacia_scripting_build::DotnetSdk, EditorProjectError> {
+    let workspace = workspace_root();
+    let control = acacia_scripting_build::DotnetSdkControl {
+        deadline: None,
+        cancellation: Some(cancel.cancellation_flag()),
     };
-    let manifest = ProjectManifest::load(project_dir)?;
-    let packages = managed_packages_for_manifest(&manifest)?;
-    let package_script_projects = resolve_existing_package_script_projects(project_dir, &manifest)?;
-    let entry_csproj = resolve_entry_game_csproj(project_dir, &manifest);
-    scaffold::generate_directory_build_props(
-        project_dir,
-        &paths,
-        &packages,
-        entry_csproj.as_deref(),
-        &package_script_projects,
-    )?;
-    Ok(())
-}
-
-pub(super) fn refresh_directory_build_props(
-    project_dir: &Path,
-    tools: Option<&EditorDotnetTools>,
-    packages: &acacia_engine_packages::ResolvedEnginePackages,
-    entry_csproj: Option<&Path>,
-) -> Result<(), EditorProjectError> {
-    let manifest = ProjectManifest::load(project_dir)?;
-    let package_script_projects = resolve_existing_package_script_projects(project_dir, &manifest)?;
-    if let Some(tools) = tools {
-        scaffold::generate_directory_build_props(
-            project_dir,
-            &tools.engine_paths,
-            packages,
-            entry_csproj,
-            &package_script_projects,
-        )?;
-        return Ok(());
-    }
-    if project_dir.join("Directory.Build.props").exists() && package_script_projects.is_empty() {
-        return Ok(());
-    }
-    Err(EditorProjectError::EnginePathsUnavailable)
+    let sdk_source = acacia_scripting_build::ensure_acacia_sdk_source(
+        dotnet,
+        Some(workspace.as_path()),
+        scaffold::ACACIA_SDK_VERSION,
+        &control,
+    )
+    .map_err(|error| {
+        if cancel.is_cancelled() {
+            EditorProjectError::BuildCancelled
+        } else {
+            EditorProjectError::DotnetUnavailable(error.to_string())
+        }
+    })?;
+    dotnet
+        .with_acacia_sdk_source(&sdk_source, scaffold::ACACIA_SDK_VERSION)
+        .map_err(|error| EditorProjectError::DotnetUnavailable(error.to_string()))
 }
 
 pub(in crate::project) fn resolve_existing_package_script_projects(
@@ -134,23 +117,6 @@ pub(in crate::project) fn resolve_existing_package_script_projects(
     acacia_pkg::csharp::resolve_package_script_projects(&package_dirs.into_iter().collect::<Vec<_>>())
         .map(|projects| projects.into_iter().map(|project| project.project_path).collect())
         .map_err(|error| EditorProjectError::PackageScriptsInvalid(error.to_string()))
-}
-
-/// Best-effort resolution of the entry game csproj for props generation. Returns
-/// `None` when scripts are absent or the entry is ambiguous; in the ambiguous
-/// case the build step itself surfaces the loud error, so props generation stays
-/// non-fatal here (it only omits the entry-assembly gating).
-pub(in crate::project) fn resolve_entry_game_csproj(project_dir: &Path, manifest: &ProjectManifest) -> Option<PathBuf> {
-    scaffold::resolve_entry_csproj(
-        &project_dir.join("assets/scripts/csharp"),
-        manifest.scripting.entry_assembly.as_deref(),
-    )
-    .ok()
-    .map(|path| path.canonicalize().unwrap_or(path))
-}
-
-pub(in crate::project) fn resolve_engine_paths() -> Option<scaffold::EnginePaths> {
-    resolve_editor_dotnet_tools().map(|tools| tools.engine_paths)
 }
 
 pub(in crate::project) fn managed_packages_for_manifest(
@@ -340,11 +306,11 @@ pub(in crate::project) fn ensure_source_generator_dll(cancel: &BuildCancelHandle
     )
 }
 
-/// Build the Acacia IL weaver from source so the weave target injected into the
-/// project's `Directory.Build.props` has a binary to invoke. Mirrors
-/// [`ensure_source_generator_dll`]; installed app bundles consume their bundled
-/// `Acacia.Weaver.dll` instead of rebuilding. Built in `Release` to match the
-/// path [`resolve_editor_dotnet_tools_from_candidates`] probes first.
+/// Build the Acacia IL weaver from source so metadata extraction and `Acacia.Sdk`
+/// packing have an up-to-date weaver binary. Mirrors [`ensure_source_generator_dll`];
+/// installed app bundles consume their bundled `Acacia.Weaver.dll` instead of
+/// rebuilding. Built in `Release` to match the path
+/// [`resolve_editor_dotnet_tools_from_candidates`] probes first.
 pub(in crate::project) fn ensure_weaver_dll(cancel: &BuildCancelHandle) -> Result<(), EditorProjectError> {
     ensure_managed_tool_dll(
         cancel,

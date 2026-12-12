@@ -1,8 +1,7 @@
 use super::*;
 use crate::custom::CustomProperties;
-use crate::parser::parse_stylesheet;
-use crate::property::registry::{longhand_css_name, longhand_id};
-use crate::property::{LengthPercentage, LengthPercentageAuto};
+use crate::parser::{CssDropReason, parse_inline_style_with_diagnostics, parse_stylesheet};
+use crate::property::LengthPercentageAuto;
 use crate::units;
 
 /// The one declaration `css` writes for the first rule's only longhand.
@@ -12,13 +11,6 @@ fn only_declaration(css: &str) -> Declaration {
         panic!("expected one declaration from {css:?}");
     };
     declaration.clone()
-}
-
-/// The one declaration a runtime override of a single longhand writes.
-fn only_override(name: &str, value: &str) -> Declaration {
-    let mut declarations = presentation_declarations(name, value).expect("the grammar accepts this override");
-    assert_eq!(declarations.len(), 1, "one longhand takes one declaration");
-    declarations.remove(0)
 }
 
 #[test]
@@ -35,25 +27,9 @@ fn an_authored_declaration_keeps_the_component_values_it_was_written_with() {
 }
 
 #[test]
-fn a_runtime_value_that_is_already_typed_is_written_as_the_value_it_is() {
-    let declaration = presentation_declaration(CssProperty::Width(LengthPercentageAuto::Px(12.0)));
-
-    assert!(!declaration.important);
-    assert_eq!(declaration.value.origin(), SpecifiedOrigin::Presentation);
-    assert_eq!(declaration.value.written_as(), "width");
-    assert_eq!(
-        declaration.parsed(),
-        Some(&CssProperty::Width(LengthPercentageAuto::Px(12.0))),
-        "a value that arrives typed is never printed and parsed again"
-    );
-}
-
-#[test]
 fn an_authored_declaration_records_where_it_was_written() {
     let sheet = parse_stylesheet("\n\n.x {\n  width: 10px;\n}").expect("test css must parse");
-    let SpecifiedOrigin::Authored(location) = sheet.rules[0].declarations[0].value.origin() else {
-        panic!("an authored declaration comes from authored CSS");
-    };
+    let SpecifiedOrigin::Authored(location) = sheet.rules[0].declarations[0].value.origin();
 
     assert_eq!((location.line, location.column), (4, 10));
 }
@@ -87,21 +63,8 @@ fn a_shorthand_declaration_records_the_name_it_was_written_under() {
 }
 
 #[test]
-fn a_runtime_override_that_stands_on_its_own_is_read_where_it_is_written() {
-    let declaration = only_override("width", "10px");
-
-    assert_eq!(declaration.value.css(), "10px");
-    assert_eq!(declaration.value.origin(), SpecifiedOrigin::Presentation);
-    assert_eq!(
-        declaration.parsed(),
-        Some(&CssProperty::Width(LengthPercentageAuto::Px(10.0))),
-        "`10px` says the same thing for every element, so the write reads it"
-    );
-}
-
-#[test]
-fn a_runtime_override_that_depends_on_the_element_waits_for_the_cascade() {
-    let declaration = only_override("width", "1.5em");
+fn an_authored_declaration_that_depends_on_the_element_waits_for_the_cascade() {
+    let declaration = only_declaration(".x { width: 1.5em; }");
 
     assert_eq!(
         declaration.parsed(),
@@ -109,7 +72,6 @@ fn a_runtime_override_that_depends_on_the_element_waits_for_the_cascade() {
         "`em` is worth what the element's font size says, and no element is in hand yet"
     );
     assert_eq!(declaration.value.css(), "1.5em");
-    assert_eq!(declaration.value.origin(), SpecifiedOrigin::Presentation);
     assert_eq!(
         declaration
             .value
@@ -129,97 +91,18 @@ fn a_runtime_override_that_depends_on_the_element_waits_for_the_cascade() {
 }
 
 #[test]
-fn a_runtime_shorthand_override_writes_every_longhand_from_one_value() {
-    let declarations =
-        presentation_declarations("padding", "1px 2px").expect("`padding: 1px 2px` is a value the grammar accepts");
-
-    let written: Vec<&str> = declarations
-        .iter()
-        .map(|declaration| {
-            longhand_css_name(declaration.longhand().expect("a longhand")).expect("a longhand has a name")
-        })
-        .collect();
-    assert_eq!(
-        written,
-        ["padding-top", "padding-right", "padding-bottom", "padding-left"]
-    );
-    for declaration in &declarations {
-        assert_eq!(declaration.value.written_as(), "padding");
-        assert_eq!(declaration.value.css(), "1px 2px");
-    }
-    assert_eq!(
-        declarations[1]
-            .value
-            .compute(&CustomProperties::default(), &units::Context::default())
-            .unwrap()
-            .value
-            .into_owned(),
-        CssProperty::PaddingRight(LengthPercentage::Px(2.0)),
-        "each longhand takes its own part of the shorthand"
-    );
-}
-
-#[test]
-fn a_runtime_override_keeps_its_important_weight() {
-    let declaration = only_override("width", "10px !important");
-
-    assert!(declaration.important);
-    assert_eq!(declaration.value.css(), "10px");
-}
-
-#[test]
-fn a_name_that_is_neither_longhand_nor_shorthand_is_refused_where_it_is_written() {
-    assert_eq!(
-        presentation_declarations("wiggle", "3px"),
-        Err(PresentationRefusal::UnknownProperty)
-    );
-}
-
-#[test]
-fn a_value_the_grammar_refuses_is_refused_where_it_is_written() {
-    assert_eq!(
-        presentation_declarations("width", "banana"),
-        Err(PresentationRefusal::UnsupportedValue),
-        "a width says the same thing for every element, so it is read here"
-    );
-}
-
-#[test]
-fn a_refused_runtime_override_names_the_longhand_the_value_and_where_it_came_from() {
-    // An element-dependent unit is only read against an element, so this value
-    // reaches the cascade and is refused there rather than at the write.
-    let declaration = only_override("width", "1em banana");
+fn a_refused_authored_declaration_names_the_longhand_the_value_and_where_it_came_from() {
+    let declaration = only_declaration(".x { width: 1em banana; }");
     let diagnostic = declaration
         .value
         .compute(&CustomProperties::default(), &units::Context::default())
         .expect_err("`1em banana` is no width");
 
-    assert_eq!(
-        diagnostic.target,
-        DeclarationTarget::Longhand(longhand_id("width").unwrap())
-    );
     assert_eq!(diagnostic.written_as, "width");
     assert_eq!(diagnostic.value, "1em banana");
-    assert_eq!(diagnostic.origin, SpecifiedOrigin::Presentation);
     assert_eq!(
         diagnostic.to_string(),
-        "unsupported value for `width`: `1em banana`, written at a runtime style override"
-    );
-}
-
-#[test]
-fn a_refused_runtime_shorthand_override_names_the_longhand_it_was_setting() {
-    let declarations = presentation_declarations("margin", "1em banana")
-        .expect("an element-dependent value is read against the element, not here");
-    let diagnostic = declarations[0]
-        .value
-        .compute(&CustomProperties::default(), &units::Context::default())
-        .expect_err("`1em banana` is no margin");
-
-    assert_eq!(
-        diagnostic.to_string(),
-        "unsupported value for `margin`: `1em banana` (sets `margin-top`), \
-         written at a runtime style override"
+        "unsupported value for `width`: `1em banana`, written at line 1, column 13"
     );
 }
 
@@ -289,12 +172,73 @@ fn material_longhand_and_material_properties_parse_and_cascade() {
         style.material_properties.get("tex"),
         Some(&Value::String("textures/spark.png".to_owned()))
     );
-    assert!(presentation_declarations("-acacia-material-", "1.0").is_err());
+    let (empty_decls, empty_diags) = parse_inline_style_with_diagnostics("-acacia-material-: 1.0");
+    assert!(empty_decls.is_empty());
+    assert!(!empty_diags.is_empty());
     for unprefixed in ["material", "material-mix", "hit-test-alpha"] {
-        assert_eq!(
-            presentation_declarations(unprefixed, "1.0"),
-            Err(PresentationRefusal::UnknownProperty),
-            "`{unprefixed}` must be rejected"
-        );
+        let (decls, diags) = parse_inline_style_with_diagnostics(&format!("{unprefixed}: 1.0"));
+        assert!(decls.is_empty(), "`{unprefixed}` must be rejected");
+        assert_eq!(diags.len(), 1);
+        assert_eq!(diags[0].reason, CssDropReason::UnknownProperty);
     }
+}
+
+#[test]
+fn set_custom_property_number_and_write_custom_property() {
+    let mut decls = crate::parse_inline_style("height: 20px; --depth: 0; --weight: var(--a) !important; --kw: inherit");
+    assert_eq!(decls.len(), 4);
+
+    // Non-custom property refuses mutation and writes nothing.
+    assert!(!decls[0].set_custom_property_number(10.0));
+    let mut out = String::new();
+    assert!(!decls[0].write_custom_property(&mut out));
+    assert!(out.is_empty());
+
+    // Equal value returns false; -0.0 normalizes to "0".
+    assert!(!decls[1].set_custom_property_number(0.0));
+    assert!(!decls[1].set_custom_property_number(-0.0));
+    assert!(!decls[1].set_custom_property_number(f64::NAN));
+    assert!(!decls[1].set_custom_property_number(f64::INFINITY));
+    assert!(decls[1].set_custom_property_number(3.5));
+    assert!(!decls[1].set_custom_property_number(3.5));
+    assert!(decls[1].write_custom_property(&mut out));
+    assert_eq!(out, "--depth: 3.5");
+
+    // Replacing a var()-referencing important declaration clears references and preserves !important.
+    assert!(!decls[2].value.references().is_empty());
+    assert!(decls[2].set_custom_property_number(4.0));
+    assert!(decls[2].value.references().is_empty());
+    assert!(decls[2].important);
+    out.clear();
+    assert!(decls[2].write_custom_property(&mut out));
+    assert_eq!(out, "--weight: 4 !important");
+
+    // Replacing a wide keyword switches reading back to deferred so the number resolves.
+    assert!(decls[3].set_custom_property_number(7.0));
+    let mut declared = std::collections::BTreeMap::new();
+    declared.insert("--kw", &decls[3].value);
+    let env = crate::custom::environment(&CustomProperties::none(), &declared);
+    assert_eq!(env.get("--kw"), Some("7"));
+}
+
+#[test]
+fn canonical_selector_reads_style_attribute_across_combinators_and_pseudos() {
+    let reads = |css: &str| {
+        crate::parse_selector_list(css)
+            .expect("valid selector")
+            .iter()
+            .any(|selector| selector.reads_style_attribute())
+    };
+    assert!(reads("[style]"));
+    assert!(reads("div[style*=\"--depth: 2\"]"));
+    assert!(reads("[STYLE^=\"--x\"]"));
+    assert!(reads(".parent[style*=\"--depth\"] > .child"));
+    assert!(reads(".parent:has(> .row[style*=\"--depth: 3\"])"));
+    assert!(reads(".row:not([style*=\"--depth: 0\"])"));
+    assert!(reads(".row:is([style], .fallback)"));
+    assert!(reads(".row:where([style*=\"--x\"])"));
+    assert!(reads("li:nth-child(2n of [style*=\"--x\"])"));
+    assert!(!reads(".style"));
+    assert!(!reads("[data-style=\"x\"]"));
+    assert!(!reads("div > span.active"));
 }

@@ -89,6 +89,24 @@ impl GeneratedBoxes {
         self.at_node.clear();
     }
 
+    /// Drop every derived box owned by `owner`, detaching and removing its layout nodes.
+    pub(crate) fn remove_owner(
+        &mut self,
+        layout_tree: &mut acacia_ui_layout::LayoutTree,
+        owner: u32,
+        owner_taffy: Option<taffy::NodeId>,
+    ) {
+        for slot in [PseudoElement::Before, PseudoElement::After] {
+            if let Some(existing) = self.boxes.remove(&(owner, slot)) {
+                if let Some(parent) = owner_taffy {
+                    layout_tree.remove_child(parent, existing.taffy_node);
+                }
+                layout_tree.remove_node(existing.taffy_node);
+                self.at_node.remove(&existing.taffy_node);
+            }
+        }
+    }
+
     /// Put `owner`'s derived boxes around `children`.
     ///
     /// Whoever rebuilds an owner's layout children rebuilds them from the
@@ -116,7 +134,12 @@ impl MountedUiInstance {
     /// damage either way: a box appearing or leaving is a child of the owner
     /// appearing or leaving, and a restyle costs what the changed longhands
     /// declare.
-    pub fn reconcile_generated_box(&mut self, owner: u32, slot: PseudoElement, style: Option<ComputedStyle>) -> bool {
+    pub(super) fn reconcile_generated_box_slot(
+        &mut self,
+        owner: u32,
+        slot: PseudoElement,
+        style: Option<ComputedStyle>,
+    ) -> bool {
         let wanted = style
             .filter(|style| style.content.derives_box())
             // Only an element owns derived boxes. A text run is content
@@ -130,7 +153,7 @@ impl MountedUiInstance {
                 }
                 self.layout_tree.remove_node(existing.taffy_node);
                 self.generated.at_node.remove(&existing.taffy_node);
-                self.mark_dirty(owner, DirtyFlags::LAYOUT_DIRTY | DirtyFlags::PAINT_DIRTY);
+                self.mark_dirty_slot(owner, DirtyFlags::LAYOUT_DIRTY | DirtyFlags::PAINT_DIRTY);
                 true
             }
             (None, Some(computed_style)) => {
@@ -157,7 +180,7 @@ impl MountedUiInstance {
                         atlas_key: None,
                     },
                 );
-                self.mark_dirty(owner, DirtyFlags::LAYOUT_DIRTY | DirtyFlags::PAINT_DIRTY);
+                self.mark_dirty_slot(owner, DirtyFlags::LAYOUT_DIRTY | DirtyFlags::PAINT_DIRTY);
                 true
             }
             (Some(existing), Some(computed_style)) => {
@@ -169,7 +192,7 @@ impl MountedUiInstance {
                     let damage = DirtyFlags::from(damage_between(&existing.computed_style, &computed_style));
                     self.layout_tree
                         .set_style(existing.taffy_node, computed_to_taffy(&computed_style));
-                    self.mark_dirty(owner, damage);
+                    self.mark_dirty_slot(owner, damage);
                 }
                 self.generated.boxes.insert(
                     (owner, slot),

@@ -3,7 +3,6 @@ use acacia_ui_layout::DirtyFlags;
 use acacia_window::PRIMARY_WINDOW_ID;
 
 use super::*;
-use crate::test_support::{color_value, integer_value, keyword_value, number_value, px_value};
 use crate::{UiBindingId, UiEventId, UiEventPhase, UiFocusDirection, UiSelectionKey};
 
 /// One document, mounted on a constant-pixel overlay canvas. Every test here
@@ -47,24 +46,6 @@ fn controls_state() -> MountedUiInstance {
     )
 }
 
-/// The identifier of one canonical longhand, by CSS name.
-fn longhand(css_name: &str) -> UiPropertyId {
-    acacia_ui_style::longhand_id(css_name).expect("test names a canonical longhand")
-}
-
-/// What the instance stored for one longhand of an element's runtime style
-/// overrides, as the typed value the cascade will use. A runtime override is
-/// written as canonical data, so there is no CSS behind it to compare.
-fn written_style(state: &MountedUiInstance, element: u32, css_name: &str) -> Option<acacia_ui_style::CssProperty> {
-    let property = longhand(css_name);
-    state
-        .view()
-        .presentation(element)
-        .iter()
-        .find(|declaration| declaration.longhand() == Some(property))
-        .and_then(|declaration| declaration.parsed().cloned())
-}
-
 /// The node an authored id names, which every one of these tests writes to by
 /// that name.
 fn node(state: &MountedUiInstance, authored_id: &str) -> u32 {
@@ -91,16 +72,6 @@ fn presentation_updates_mounted_state_without_touching_the_document() {
     assert_eq!(set_presentation_text(&mut state, label_handle, "new"), Ok(true));
     assert_eq!(set_presentation_text(&mut state, label_handle, "new"), Ok(false));
     assert_eq!(
-        set_presentation_style(
-            &mut state,
-            panel_handle,
-            longhand("display"),
-            &keyword_value("none"),
-            &[]
-        ),
-        Ok(true)
-    );
-    assert_eq!(
         set_presentation_class(&mut state, panel_handle, "active", true),
         Ok(true)
     );
@@ -109,10 +80,6 @@ fn presentation_updates_mounted_state_without_touching_the_document() {
     let label = node(&state, "label");
     let panel = node(&state, "panel");
     assert_eq!(state.direct_text_content(label).as_deref(), Some("new"));
-    assert_eq!(
-        written_style(&state, panel, "display"),
-        Some(acacia_ui_style::CssProperty::Display(acacia_ui_style::Display::None))
-    );
     assert!(state.classes_at(panel).iter().any(|class| class == "active"));
 
     // The document a second canvas would mount says what the author wrote.
@@ -132,183 +99,6 @@ fn presentation_updates_mounted_state_without_touching_the_document() {
     );
 }
 
-/// A canonical value reaches the longhand it was written for, whatever kind
-/// of payload it carries, and it is stored as the typed value the cascade uses
-/// rather than as text to be read again later.
-#[test]
-fn runtime_style_writes_carry_every_payload_kind_a_longhand_takes() {
-    let mut state = state();
-    let panel_handle = handle(&state, "panel");
-    for (name, value, expected) in [
-        (
-            "border-top-width",
-            px_value(2.0),
-            acacia_ui_style::CssProperty::BorderTopWidth(acacia_ui_style::LengthPercentage::Px(2.0)),
-        ),
-        ("opacity", number_value(0.5), acacia_ui_style::CssProperty::Opacity(0.5)),
-        (
-            "z-index",
-            integer_value(3),
-            acacia_ui_style::CssProperty::ZIndex(acacia_ui_style::ZIndex::Integer(3)),
-        ),
-        (
-            "display",
-            keyword_value("none"),
-            acacia_ui_style::CssProperty::Display(acacia_ui_style::Display::None),
-        ),
-    ] {
-        assert_eq!(
-            set_presentation_style(&mut state, panel_handle, longhand(name), &value, &[]),
-            Ok(true),
-            "`{name}` takes this payload"
-        );
-        let panel = node(&state, "panel");
-        assert_eq!(written_style(&state, panel, name), Some(expected), "{name}");
-    }
-}
-
-#[test]
-fn a_cleared_style_hands_the_longhand_back_to_the_cascade() {
-    let mut state = state();
-    let panel = node(&state, "panel");
-    let panel_handle = handle(&state, "panel");
-    assert_eq!(
-        set_presentation_style(
-            &mut state,
-            panel_handle,
-            longhand("display"),
-            &keyword_value("none"),
-            &[]
-        ),
-        Ok(true)
-    );
-    assert_eq!(
-        clear_presentation_style(&mut state, panel_handle, longhand("display")),
-        Ok(true)
-    );
-    assert_eq!(
-        clear_presentation_style(&mut state, panel_handle, longhand("display")),
-        Ok(false),
-        "clearing what is already the cascade's changes nothing"
-    );
-    assert_eq!(written_style(&state, panel, "display"), None);
-    assert!(
-        state.view().presentation(panel).is_empty(),
-        "clearing the last override leaves nothing behind"
-    );
-}
-
-#[test]
-fn a_shorthand_is_never_a_runtime_mutation_target() {
-    // A shorthand is expanded before the cascade, so it carries no identifier
-    // at all and a caller has nothing to name it with.
-    for name in acacia_ui_style::shorthand_css_names() {
-        assert_eq!(acacia_ui_style::longhand_id(name), None, "{name}");
-    }
-
-    // An identifier naming no longhand is refused, not written through, and
-    // clearing one is refused the same way.
-    let mut state = state();
-    let panel_handle = handle(&state, "panel");
-    for property in [UiPropertyId::ZERO, UiPropertyId::new(u32::MAX)] {
-        assert_eq!(
-            set_presentation_style(&mut state, panel_handle, property, &px_value(4.0), &[]),
-            Err(UiCommandError::PropertyNotWritable)
-        );
-        assert_eq!(
-            clear_presentation_style(&mut state, panel_handle, property),
-            Err(UiCommandError::PropertyNotWritable)
-        );
-    }
-    assert!(
-        state.nodes.iter().all(|node| node.presentation.is_empty()),
-        "a refused mutation must write nothing"
-    );
-}
-
-/// The registry row is the gate. A payload of a kind the row does not declare
-/// is refused for every longhand, and a keyword the row does not list is
-/// refused just as flatly -- a keyword identifier is shared by every property
-/// that accepts that spelling, so what makes `flex-start` a `justify-content`
-/// value and not a `width` one is the row, not the number.
-#[test]
-fn a_longhand_takes_only_the_payload_kinds_and_keywords_its_row_declares() {
-    let mut state = state();
-    let panel = node(&state, "panel");
-    let panel_handle = handle(&state, "panel");
-    let asset = crate::UiPropertyValue::new(crate::UiPropertyValueData::AssetId([7; 16]));
-    let boolean = crate::UiPropertyValue::new(crate::UiPropertyValueData::Boolean(true.into()));
-    for row in acacia_ui_style::longhands() {
-        let name = row.name();
-        let wrong = if row.value_kinds().contains(&acacia_ui_api::UiPropertyValueKind::AssetId) {
-            &boolean
-        } else {
-            &asset
-        };
-        assert_eq!(
-            set_presentation_style(&mut state, panel_handle, row.id(), wrong, &[]),
-            Err(UiCommandError::WrongValueKind),
-            "`{name}` must refuse a payload kind it does not declare"
-        );
-        for spelling in row.keywords() {
-            assert_eq!(
-                set_presentation_style(&mut state, panel_handle, row.id(), &keyword_value(spelling), &[]),
-                Ok(true),
-                "`{name}` must accept the keyword `{spelling}` its own row lists"
-            );
-            assert_eq!(clear_presentation_style(&mut state, panel_handle, row.id()), Ok(true));
-        }
-        assert_eq!(
-            set_presentation_style(
-                &mut state,
-                panel_handle,
-                row.id(),
-                &keyword_value("acacia-no-such-keyword"),
-                &[]
-            ),
-            Err(UiCommandError::WrongValueKind),
-            "`{name}` must refuse a keyword its row does not list"
-        );
-    }
-    assert!(
-        state.view().presentation(panel).is_empty(),
-        "a sweep that clears what it writes leaves nothing behind"
-    );
-}
-
-/// A longhand whose value has no canonical payload yet cannot be written at
-/// all. The set can only shrink: `acacia-ui-style` pins which rows declare no
-/// kinds, and every one of them refuses every payload.
-#[test]
-fn a_longhand_with_no_canonical_payload_refuses_every_value() {
-    let mut state = state();
-    let panel_handle = handle(&state, "panel");
-    let probes = [
-        px_value(4.0),
-        number_value(1.0),
-        integer_value(1),
-        keyword_value("none"),
-        keyword_value("auto"),
-        color_value([0.0, 0.0, 0.0, 1.0]),
-    ];
-    let mut refused = 0;
-    for row in acacia_ui_style::longhands() {
-        if !row.value_kinds().is_empty() {
-            continue;
-        }
-        refused += 1;
-        for probe in &probes {
-            assert_eq!(
-                set_presentation_style(&mut state, panel_handle, row.id(), probe, &[]),
-                Err(UiCommandError::WrongValueKind),
-                "`{}` declares no payload kinds and must refuse every value",
-                row.name()
-            );
-        }
-    }
-    assert!(refused > 0, "the pinned set of such rows is not empty");
-}
-
 /// A handle names an element of one mount. One from another mount names no
 /// element here, and one from an earlier mount of this canvas names an element
 /// that is gone: the closed error set says which, so a caller can tell "never
@@ -320,12 +110,12 @@ fn a_handle_from_another_mount_is_refused_before_anything_is_written() {
     let mut state = state();
     let foreign = handle(&other, "panel");
     assert_eq!(
-        set_presentation_style(&mut state, foreign, longhand("display"), &keyword_value("none"), &[]),
+        set_presentation_class(&mut state, foreign, "active", true),
         Err(UiCommandError::UnknownElement)
     );
     assert_eq!(presentation_text(&state, foreign), Err(UiCommandError::UnknownElement));
     assert!(
-        state.nodes.iter().all(|node| node.presentation.is_empty()),
+        state.live_nodes().all(|node| node.state().classes.is_none()),
         "a refused mutation must write nothing"
     );
 
@@ -357,7 +147,7 @@ fn a_text_write_to_an_element_with_children_is_refused() {
 
     assert_eq!(state.dom().node(panel).children, children);
     assert!(
-        state.nodes.iter().all(|node| node.text.is_none()),
+        state.live_nodes().all(|node| node.state().text.is_none()),
         "a refused text write stores nothing"
     );
 }
@@ -423,7 +213,7 @@ fn a_state_read_does_not_intern_the_name_and_an_unknown_element_is_refused() {
         Err(UiCommandError::UnknownElement)
     );
     assert!(
-        state.nodes.iter().all(|node| node.custom_states.is_empty()),
+        state.live_nodes().all(|node| node.state().custom_states.is_empty()),
         "a refused mutation must write nothing"
     );
 }
@@ -442,10 +232,23 @@ fn semantic_actions_resolve_from_descendants() {
     let unprefixed = mounted(concat!(
         r#"<html><body><div command="show-modal"><span id="builtin"></span></div>"#,
         r#"<div data"#,
-        r#"-action="play"><span id="legacy"></span></div></body></html>"#,
+        r#"-action="play"><span id="legacy"></span></div>"#,
+        r#"<div command="--outer"><button id="plain-btn"><span id="in-plain"></span></button>"#,
+        r#"<button id="pop-btn" command="show-popover" commandfor="pop"><span id="in-pop"></span></button></div>"#,
+        r#"<div id="pop" popover="auto"></div></body></html>"#,
     ));
     assert_eq!(action_id_for_node(unprefixed.dom(), node(&unprefixed, "builtin")), None);
     assert_eq!(action_id_for_node(unprefixed.dom(), node(&unprefixed, "legacy")), None);
+    assert_eq!(
+        action_id_for_node(unprefixed.dom(), node(&unprefixed, "in-plain")),
+        None,
+        "a plain button stops command resolution instead of leaking to an outer command"
+    );
+    assert_eq!(
+        action_id_for_node(unprefixed.dom(), node(&unprefixed, "in-pop")),
+        None,
+        "a built-in command button stops resolution instead of leaking to an outer custom command"
+    );
 }
 
 #[test]

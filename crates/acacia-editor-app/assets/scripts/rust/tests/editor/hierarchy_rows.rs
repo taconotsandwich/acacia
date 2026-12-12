@@ -539,3 +539,51 @@ fn a_filtered_hierarchy_selects_on_release_but_does_not_drag() {
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }
+
+#[test]
+fn nested_hierarchy_rows_indent_guides_disclosure_and_row_tip_by_depth() {
+    let (mut app, thread, entity) = fixture();
+    let ids = nodes(&thread, 3);
+    let (root, child, grandchild) = (&ids[0], &ids[1], &ids[2]);
+    let child_id = child.clone();
+    let root_id = root.clone();
+    let grandchild_id = grandchild.clone();
+    thread
+        .handle()
+        .with_session(move |session| {
+            assert!(session.reparent_node(&child_id, Some(&root_id)).is_success());
+            assert!(session.reparent_node(&grandchild_id, Some(&child_id)).is_success());
+        })
+        .unwrap();
+    run_until_idle(&mut app);
+
+    let store = app.world.resource::<UiDocumentStore>();
+    let document = store.get(entity).unwrap();
+    let measure = |key: &str| {
+        let row_node = document.resolve(item(&app, entity, key, "hierarchy-row")).unwrap();
+        let mut children = document.dom().element_children(row_node);
+        let guides = children.next().unwrap();
+        let disclosure = children.next().unwrap();
+        let tip = document.resolve(item(&app, entity, key, "hierarchy-row-tip")).unwrap();
+        (
+            document.layout_rect(guides).unwrap().width,
+            document.style(disclosure).margin.left,
+            document.layout_rect(disclosure).unwrap().x,
+            document.style(tip).padding.left,
+        )
+    };
+    let (g0, m0, x0, p0) = measure(root);
+    let (g1, m1, x1, p1) = measure(child);
+    let (g2, m2, x2, p2) = measure(grandchild);
+    assert_eq!((g0, g1, g2), (0.0, 12.0, 24.0));
+    assert_eq!(m0, acacia_ui_style::LengthPercentageAuto::Px(0.0));
+    assert_eq!(m1, acacia_ui_style::LengthPercentageAuto::Px(12.0));
+    assert_eq!(m2, acacia_ui_style::LengthPercentageAuto::Px(24.0));
+    assert_eq!((x1 - x0, x2 - x0), (12.0, 24.0));
+    assert_eq!(p0, acacia_ui_style::LengthPercentage::Px(10.0));
+    assert_eq!(p1, acacia_ui_style::LengthPercentage::Px(22.0));
+    assert_eq!(p2, acacia_ui_style::LengthPercentage::Px(34.0));
+    drop(store);
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}

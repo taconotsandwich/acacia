@@ -33,10 +33,7 @@ fn a_changed_order_reorders_a_laid_out_canvas() {
     {
         let store = world.resource_mut::<UiDocumentStore>();
         let state = store.get_mut(entity).expect("canvas");
-        let order = acacia_ui_style::longhand_id("order").expect("order is a longhand");
-        state
-            .write_style_at(a, order, &integer_value(-1), &[])
-            .expect("order is a writable longhand");
+        assert!(state.live_node_mut(a).unwrap().write_class("first", true));
     }
     ui_style_resolution_system(&mut world);
     ui_layout_system(&mut world);

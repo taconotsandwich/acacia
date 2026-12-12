@@ -212,14 +212,23 @@ fn the_preview_and_the_package_agree_on_packages_and_bindings() {
     );
     assert_eq!(package_element.package, 0, "it needs the one package");
 
-    let previewed_bindings: Vec<(&str, UiPropertyId)> = description
+    let previewed_bindings: Vec<(&str, crate::UiBindingTargetDescription)> = description
         .bindings()
         .iter()
-        .map(|binding| (binding.name.as_str(), binding.target))
+        .map(|binding| (binding.name.as_str(), binding.target.clone()))
         .collect();
     assert_eq!(
         previewed_bindings,
-        [("status", UiPropertyId::TEXT), ("health", UiPropertyId::VALUE),]
+        [
+            (
+                "status",
+                crate::UiBindingTargetDescription::Property(UiPropertyId::TEXT)
+            ),
+            (
+                "health",
+                crate::UiBindingTargetDescription::Property(UiPropertyId::VALUE)
+            ),
+        ]
     );
 
     // A slot is one authored name, one identity, one kind. The preview reads
@@ -250,10 +259,14 @@ fn the_preview_and_the_package_agree_on_packages_and_bindings() {
     assert_eq!(previewed_slots, shipped_slots);
     assert_eq!(mounted_slots, shipped_slots);
 
-    let driven: Vec<UiPropertyId> = mounted.bindings().iter().map(|binding| binding.target).collect();
+    let driven: Vec<acacia_ui_core::CompiledBindingTarget> =
+        mounted.bindings().iter().map(|binding| binding.target).collect();
     assert_eq!(
         driven,
-        [UiPropertyId::TEXT, UiPropertyId::VALUE],
+        [
+            acacia_ui_core::CompiledBindingTarget::Property(UiPropertyId::TEXT),
+            acacia_ui_core::CompiledBindingTarget::Property(UiPropertyId::VALUE),
+        ],
         "the elements the preview said the slots drive are the elements the mount drives"
     );
 }

@@ -105,16 +105,29 @@ scripts = ["dotnet/PixelFx/**/*.cs"]
     )
     .unwrap();
     let package_project = package_dir.join("dotnet/PixelFx/PixelFx.csproj");
-    std::fs::write(&package_project, "<Project Sdk=\"Microsoft.NET.Sdk\" />").unwrap();
+    std::fs::write(&package_project, "<Project Sdk=\"Acacia.Sdk\" />").unwrap();
 
     let manifest = ProjectManifest::load(&project_dir).unwrap();
     let projects =
         build::resolve_existing_package_script_projects(&project_dir, &manifest).unwrap();
 
     assert_eq!(projects, vec![package_project.canonicalize().unwrap()]);
-    let managed_build = include_str!("../../project/build/managed.rs");
-    assert!(managed_build.contains("&package_script_projects"));
-    assert!(!managed_build.contains("entry_csproj,\n            &[],"));
+    let args = editor_script_build_args(
+        &project_dir.join("assets/scripts/csharp/Game.csproj"),
+        &project_dir.join("out"),
+        Path::new("/engine/Acacia.Engine.dll"),
+        None,
+        "",
+        &projects,
+        &project_dir.join("assemblies.txt"),
+    );
+    assert!(args.iter().any(|arg| {
+        arg == msbuild_property_arg(
+            "AcaciaPackageScriptProjects",
+            &projects[0].to_string_lossy(),
+        )
+        .as_str()
+    }));
 }
 
 #[test]

@@ -1,4 +1,4 @@
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::{Component, Path, PathBuf};
 
 use acacia_core::AssetId;
@@ -7,12 +7,14 @@ use serde::Deserialize;
 
 mod build_config;
 mod graphics_config;
+mod native_build;
 mod native_plugin_dep;
 pub use build_config::{
     BuildFeaturesSection, BuildHostKind, BuildHostProfile, BuildHostSection, BuildReleaseSection,
     DEFAULT_BARE_HEAP_BYTES, HostSelection, TracingLevel,
 };
 pub use graphics_config::GraphicsSection;
+pub use native_build::{NativeBuildStep, VALID_NATIVE_BUILD_TARGETS};
 pub use native_plugin_dep::{NativePluginDep, NativePluginSource};
 
 #[derive(Debug, thiserror::Error)]
@@ -191,7 +193,7 @@ pub struct ProjectManifest {
     pub registry: Option<RegistryConfig>,
 }
 
-#[derive(Debug, Default, Deserialize)]
+#[derive(Debug, Clone, Default, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct BundleSection {
     #[serde(default, rename = "native_library")]
@@ -231,7 +233,7 @@ pub struct BundleResource {
     pub platforms: Vec<String>,
 }
 
-#[derive(Debug, Default, Deserialize)]
+#[derive(Debug, Clone, Default, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct BundleMacosSection {
     pub entitlements: Option<String>,
@@ -240,14 +242,14 @@ pub struct BundleMacosSection {
     pub info_plist: HashMap<String, toml::Value>,
 }
 
-#[derive(Debug, Default, Deserialize)]
+#[derive(Debug, Clone, Default, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct BundleIosSection {
     #[serde(default)]
     pub info_plist: HashMap<String, toml::Value>,
 }
 
-#[derive(Debug, Default, Deserialize)]
+#[derive(Debug, Clone, Default, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct BundleAndroidSection {
     /// `<uses-permission>` names the generated `AndroidManifest.xml` declares.
@@ -376,6 +378,10 @@ pub struct BuildSection {
     /// size-gating build steps.
     #[serde(default)]
     pub features: BuildFeaturesSection,
+
+    /// `[build.native.<id>]`: language-neutral project native build steps.
+    #[serde(default, deserialize_with = "native_build::deserialize_native_steps")]
+    pub native: BTreeMap<String, NativeBuildStep>,
 }
 
 #[derive(Debug, Default, Deserialize)]

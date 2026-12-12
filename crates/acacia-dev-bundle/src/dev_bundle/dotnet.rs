@@ -83,7 +83,9 @@ pub(super) fn clean_dotnet(
     let mut projects = vec![
         ("dotnet/Acacia/SourceGenerator/Acacia.SourceGenerator.csproj", false),
         ("dotnet/Acacia/Engine/Acacia.Engine.csproj", true),
+        ("dotnet/Acacia/Testing/Acacia.Testing.csproj", true),
         ("dotnet/Acacia/Weaver/Acacia.Weaver.csproj", false),
+        ("dotnet/Acacia/Sdk/Acacia.Sdk.csproj", false),
     ];
     if editor {
         projects.push(("dotnet/Acacia/Editor/Acacia.Editor.csproj", true));
@@ -153,6 +155,28 @@ pub(super) fn build_dotnet(
         ];
         run_dotnet_status(launch, root, &selected, &args)?;
     }
+    let engine_dll = selected
+        .output_root(root)
+        .join("bin/Acacia.Engine")
+        .join(managed.config)
+        .join("net10.0/Acacia.Engine.dll");
+    run_dotnet_status(
+        launch,
+        root,
+        &selected,
+        &[
+            "build".to_string(),
+            root.join("dotnet/Acacia/Testing/Acacia.Testing.csproj")
+                .display()
+                .to_string(),
+            "-c".to_string(),
+            managed.config.to_string(),
+            "--nologo".to_string(),
+            "-v".to_string(),
+            "quiet".to_string(),
+            acacia_scripting_build::msbuild_property_arg("AcaciaTestingEngineDll", &engine_dll.to_string_lossy()),
+        ],
+    )?;
     run_dotnet_status(
         launch,
         root,
@@ -167,6 +191,25 @@ pub(super) fn build_dotnet(
             "--nologo".to_string(),
             "-v".to_string(),
             "quiet".to_string(),
+        ],
+    )?;
+    let nuget_out = root.join("target/dotnet/nuget");
+    std::fs::create_dir_all(&nuget_out).map_err(|err| format!("create {}: {err}", nuget_out.display()))?;
+    run_dotnet_status(
+        launch,
+        root,
+        &WHOLE_ENGINE,
+        &[
+            "pack".to_string(),
+            root.join("dotnet/Acacia/Sdk/Acacia.Sdk.csproj").display().to_string(),
+            "-c".to_string(),
+            managed.config.to_string(),
+            "--nologo".to_string(),
+            "-v".to_string(),
+            "quiet".to_string(),
+            "-o".to_string(),
+            nuget_out.display().to_string(),
+            format!("-p:Version={}", acacia_engine_identity::ENGINE_VERSION),
         ],
     )
 }
@@ -188,6 +231,7 @@ pub(super) fn copy_dotnet_bundle(
     std::fs::create_dir_all(bundle_dir).map_err(|err| format!("create {}: {err}", bundle_dir.display()))?;
     let selected = managed.engine_settings(copy_editor).output_root(root);
     let engine_dir = selected.join("bin/Acacia.Engine").join(managed.config).join("net10.0");
+    let testing_dir = selected.join("bin/Acacia.Testing").join(managed.config).join("net10.0");
     let editor_dir = selected.join("bin/Acacia.Editor").join(managed.config).join("net10.0");
     let source_generator_dir = root
         .join("target/dotnet/bin/Acacia.SourceGenerator")
@@ -197,8 +241,14 @@ pub(super) fn copy_dotnet_bundle(
         .join("target/dotnet/bin/Acacia.Weaver")
         .join(managed.config)
         .join("net10.0");
+    let sdk_nupkg = root
+        .join("target/dotnet/nuget")
+        .join(acacia_scripting_build::acacia_sdk_nupkg_name(
+            acacia_engine_identity::ENGINE_VERSION,
+        ));
     let files = vec![
         engine_dir.join("Acacia.Engine.dll"),
+        testing_dir.join("Acacia.Testing.dll"),
         source_generator_dir.join("Acacia.SourceGenerator.dll"),
     ];
     for file in files {
@@ -207,6 +257,7 @@ pub(super) fn copy_dotnet_bundle(
     if copy_editor {
         copy_managed_editor_bundle(&editor_dir, bundle_dir)?;
     }
+    copy_file_to_dir(&sdk_nupkg, &bundle_dir.join("nuget"))?;
     copy_dir_contents(&weaver_dir, bundle_dir)
 }
 

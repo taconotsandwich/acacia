@@ -58,8 +58,10 @@ pub(super) fn pointer(
     )?;
     let local = coordinates.transform.inverse()?.project(point)?;
     let [first, _] = split::panes(state.view(), owner)?;
-    let first = state.layout_tree.layout(state.nodes[first as usize].taffy_node?);
-    let (width, height) = state.layout_tree.content_box(state.nodes[owner as usize].taffy_node?);
+    let first_taffy = state.view().live_node(first)?.state().taffy_node?;
+    let owner_taffy = state.view().live_node(owner)?.state().taffy_node?;
+    let first = state.layout_tree.layout(first_taffy);
+    let (width, height) = state.layout_tree.content_box(owner_taffy);
     let axis = split::axis(state.view(), owner);
     let length = ([width, height][axis] - split::THICKNESS).max(0.0);
     if length <= 0.0 {

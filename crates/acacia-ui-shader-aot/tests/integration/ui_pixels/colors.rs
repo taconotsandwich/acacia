@@ -99,10 +99,10 @@ img {{ object-fit: fill; image-rendering: pixelated; }}
         },
     );
     let handle = state.element_handle("dynamic").unwrap();
-    state.set_dynamic_image_at(
-        state.resolve(handle).unwrap(),
-        Some(UiDynamicSourceId::new(PRIMARY_WINDOW_ID, handle)),
-    );
+    state
+        .resolve_live_node_mut(handle)
+        .unwrap()
+        .set_dynamic_image(Some(UiDynamicSourceId::new(PRIMARY_WINDOW_ID, handle)));
     let mut world = World::new();
     world.insert_resource(WindowState {
         width: SIZE,

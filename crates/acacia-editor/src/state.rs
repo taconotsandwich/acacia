@@ -70,6 +70,8 @@ mod inspector_rows;
 mod inspector_state;
 #[path = "state/instance_override_commands.rs"]
 mod instance_override_commands;
+#[path = "state/multi_inspector.rs"]
+mod multi_inspector;
 #[path = "state/node_asset_commands.rs"]
 mod node_asset_commands;
 #[path = "state/node_commands.rs"]
@@ -176,6 +178,7 @@ pub(crate) use inspector::collapsed_foldouts;
 pub use inspector::{DropPosition, InspectorField, InspectorSection, SectionKind, is_transform_group};
 #[cfg(test)]
 use inspector_rows::editor_kind_for_script_value;
+pub(crate) use multi_inspector::MIXED_FIELD_VALUE;
 use node_instances::ExpansionMeta;
 pub use node_model::Node;
 pub use node_placement::NewNodeParent;

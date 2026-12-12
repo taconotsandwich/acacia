@@ -2,40 +2,25 @@ use acacia_core::Rect;
 use std::fmt::Write;
 
 use crate::graph_projection::{MinimapTransform, minimap_transform};
-use acacia_ui_api::{
-    UiElementId, UiLengthPercentage, UiPosition2, UiPropertyValue, UiPropertyValueData, UiTransformList, UiTransformOp,
-    UiTransformOpData, UiTransformScale,
-};
-use acacia_ui_script::UiPresentationCommands;
+use acacia_ui_api::UiDocumentInstanceId;
+use acacia_ui_script::{UiCollectionRow, UiPresentationCommands};
 
-pub(super) fn length(commands: &mut UiPresentationCommands, element: UiElementId, name: &str, value: f32) {
-    acacia_editor_ui::presentation::set_px(commands, element, name, value);
+pub(super) fn rect(commands: &mut UiPresentationCommands, document: UiDocumentInstanceId, prefix: &str, rect: Rect) {
+    acacia_editor_ui::presentation::rect(commands, document, prefix, [rect.x, rect.y, rect.width, rect.height]);
 }
 
-pub(super) fn percent(commands: &mut UiPresentationCommands, element: UiElementId, name: &str, value: f32) {
-    acacia_editor_ui::presentation::set_percent(commands, element, name, value);
+pub(super) fn row_rect(row: UiCollectionRow, rect: Rect) -> UiCollectionRow {
+    row.number("rect-x", f64::from(rect.x))
+        .number("rect-y", f64::from(rect.y))
+        .number("rect-w", f64::from(rect.width))
+        .number("rect-h", f64::from(rect.height))
 }
 
-pub(super) fn rect(commands: &mut UiPresentationCommands, element: UiElementId, rect: Rect) {
-    acacia_editor_ui::presentation::set_px_rect(commands, element, [rect.x, rect.y, rect.width, rect.height]);
-}
-
-pub(super) fn color(commands: &mut UiPresentationCommands, element: UiElementId, name: &str, color: [u8; 4]) {
-    acacia_editor_ui::presentation::set_rgba8(commands, element, name, color);
-}
-
-pub(super) fn transform(commands: &mut UiPresentationCommands, element: UiElementId, pan: [f32; 2], zoom: f32) {
-    let value = commands.style_value(|arena| {
-        let operations = arena.push_slice(&[
-            UiTransformOp::new(UiTransformOpData::Translate(UiPosition2::new(
-                UiLengthPercentage::px(pan[0]),
-                UiLengthPercentage::px(pan[1]),
-            ))),
-            UiTransformOp::new(UiTransformOpData::Scale(UiTransformScale { x: zoom, y: zoom })),
-        ]);
-        UiPropertyValue::new(UiPropertyValueData::TransformList(UiTransformList { operations }))
-    });
-    commands.set(element, acacia_ui_style::longhand_id("transform").unwrap(), value);
+pub(super) fn row_color(row: UiCollectionRow, color: [u8; 4]) -> UiCollectionRow {
+    row.number("r", f64::from(color[0]))
+        .number("g", f64::from(color[1]))
+        .number("b", f64::from(color[2]))
+        .number("a", f64::from(color[3]) / 255.0)
 }
 
 /// Slint's minimap fit: `region` centred in the frame less its 6 px pad,

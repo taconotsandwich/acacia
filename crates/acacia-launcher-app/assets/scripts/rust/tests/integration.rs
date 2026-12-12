@@ -391,7 +391,7 @@ impl Fixture {
     fn shows(&self, element: acacia_ui_api::UiElementId) -> bool {
         let store = self.app.world.resource::<UiDocumentStore>();
         let document = store.get(self.canvas).unwrap();
-        document.is_visible_at(document.resolve(element).unwrap())
+        document.view().is_displayed(document.resolve(element).unwrap())
     }
 
     /// The text of the label or field `element`.

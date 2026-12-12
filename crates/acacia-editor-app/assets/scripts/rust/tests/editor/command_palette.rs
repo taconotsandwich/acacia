@@ -4,8 +4,10 @@ use acacia_editor_ui::dock::{DockAction, EditorDock};
 fn is_open(app: &App, entity: acacia_core::Entity) -> bool {
     let store = app.world.resource::<UiDocumentStore>();
     let document = store.get(entity).unwrap();
-    acacia_ui_mount::presentation_visible(document, document.element_handle("command-palette-backdrop").unwrap())
-        .unwrap()
+    let dialog = document
+        .resolve(document.element_handle("command-palette-backdrop").unwrap())
+        .unwrap();
+    document.view().is_open_popup(dialog)
 }
 
 fn input_source(app: &App, entity: acacia_core::Entity) -> acacia_ui_mount::UiActionSource {
@@ -247,6 +249,71 @@ fn command_palette_finds_nodes_under_a_collapsed_parent() {
     submit_field(&mut app, entity, source);
     assert!(!is_open(&app, entity));
     assert_eq!(thread.handle().read().snapshot.selected_node_id, node);
+
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}
+
+#[test]
+fn command_palette_panel_row_icon_keeps_width_gap_and_full_label() {
+    let (mut app, thread, entity) = fixture();
+    run_until_idle(&mut app);
+
+    let trigger = menus::point(&app, entity, "command-palette-trigger", None);
+    click_at(&mut app, trigger);
+    let source = input_source(&app, entity);
+    type_field(&mut app, entity, &source, "Game View");
+
+    let key = acacia_ui_mount::UiSelectionKey::Text("panel:game-view".into());
+    let rows = activity::rows(&app, entity, "command-palette-results");
+    let panel_row = rows
+        .iter()
+        .find(|row| row.key == key)
+        .expect("Game View panel row is published");
+    assert_eq!(
+        panel_row
+            .field(acacia_ui_api::UiCollectionFieldId::from_name("palette-icon"))
+            .and_then(acacia_ui_mount::UiBindingValue::as_text),
+        Some("palette-icon-panel")
+    );
+
+    {
+        let store = app.world.resource::<UiDocumentStore>();
+        let document = store.get(entity).unwrap();
+        let list = document.element_handle("command-palette-results").unwrap();
+        let row = document
+            .collection_item_handle(list, &key, "command-palette-row")
+            .unwrap();
+        let icon = document
+            .collection_item_handle(list, &key, "command-palette-icon")
+            .unwrap();
+        let label = document
+            .collection_item_handle(list, &key, "command-palette-label")
+            .unwrap();
+        let category = document
+            .collection_item_handle(list, &key, "command-palette-category")
+            .unwrap();
+
+        let row_rect = acacia_ui_mount::presentation_element_rect(&app.world, document, row).unwrap();
+        let icon_rect = acacia_ui_mount::presentation_element_rect(&app.world, document, icon).unwrap();
+        let label_rect = acacia_ui_mount::presentation_element_rect(&app.world, document, label).unwrap();
+        let category_rect = acacia_ui_mount::presentation_element_rect(&app.world, document, category).unwrap();
+
+        assert_eq!(icon_rect.width.get(), 14.0);
+        assert_eq!(icon_rect.height.get(), 14.0);
+        assert_eq!(icon_rect.x, row_rect.x + 12.0);
+        assert_eq!(label_rect.x - (icon_rect.x + icon_rect.width.get()), 8.0);
+        assert_eq!(
+            acacia_ui_mount::presentation_text(document, label).unwrap(),
+            "Game View"
+        );
+        assert!(
+            label_rect.width.get() >= 400.0,
+            "panel label must occupy the remaining row width, got {}",
+            label_rect.width.get()
+        );
+        assert_eq!(category_rect.x - (label_rect.x + label_rect.width.get()), 8.0);
+    }
 
     app.shutdown().unwrap();
     thread.stop().unwrap();

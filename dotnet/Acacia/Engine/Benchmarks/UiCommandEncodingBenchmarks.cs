@@ -1,4 +1,3 @@
-using Acacia.Engine.Mathematics;
 using Acacia.Engine.UI;
 using BenchmarkDotNet.Attributes;
 
@@ -8,7 +7,7 @@ public class UiCommandEncodingBenchmarks
     private ulong _canvas;
     private EncodingCase _number = null!;
     private EncodingCase _text = null!;
-    private EncodingCase _style = null!;
+    private EncodingCase _class = null!;
     private EncodingCase _bindings16 = null!;
     private EncodingCase _collection100 = null!;
 
@@ -21,12 +20,16 @@ public class UiCommandEncodingBenchmarks
         var fields = Enumerable.Range(0, 16).Select(i => new UiBindingWrite(new((uint)i + 1), new UiValue.Number(i))).ToArray();
         var rows = Enumerable.Range(0, 100).Select(i => new UiCollectionRecord(new(UiCollectionKeyKind.Integer, i, ""),
             [new(new(1), new UiValue.Text($"Inventory item {i}")), new(new(2), new UiValue.Integer(i))])).ToArray();
-        var color = UiPropertyValue.Color(new Color(1, 0.25f, 0.5f, 1));
         var number = UiPropertyValue.Number(0.75);
         var label = UiPropertyValue.Text(text);
-        _number = Property(UiPropertyId.Value, number);
-        _text = Property(UiPropertyId.Text, label);
-        _style = Property(UiPropertyId.Color, color);
+        _number = ControlProperty((uint)UiPropertyId.Value, number);
+        _text = ControlProperty((uint)UiPropertyId.Text, label);
+        _class = new(UiAbi.UiPresentationCommand.TrySetClass, UiAbi.UiCommandTargetClass.Size, (b, a) =>
+        {
+            UiMessageBuilder.Element(a, UiAbi.UiCommandTargetClass.element, new(9, 3));
+            b.Text(a, UiAbi.UiCommandTargetClass.@class, "highlighted");
+            UiMessageBuilder.U32(a, UiAbi.UiCommandTargetClass.enabled, 1u);
+        });
         _bindings16 = new(UiAbi.UiPresentationCommand.ApplyBindings, UiAbi.UiCommandBindingUpdates.Size, (b, a) =>
         {
             UiMessageBuilder.U64(a, UiAbi.UiCommandBindingUpdates.document_instance, 987);
@@ -59,8 +62,8 @@ public class UiCommandEncodingBenchmarks
     [Benchmark(Description = "scripting-cs.ui-command.text")]
     public int EncodeText() => Encode(_text);
 
-    [Benchmark(Description = "scripting-cs.ui-command.style")]
-    public int EncodeStyle() => Encode(_style);
+    [Benchmark(Description = "scripting-cs.ui-command.class")]
+    public int EncodeClass() => Encode(_class);
 
     [Benchmark(Description = "scripting-cs.ui-command.bindings16")]
     public int EncodeBindings16() => Encode(_bindings16);
@@ -78,13 +81,13 @@ public class UiCommandEncodingBenchmarks
         return builder.Finish(workload.Kind, arguments).Length;
     }
 
-    /// <summary>One property write, which is how a script sets text, a number or a style.</summary>
-    private static EncodingCase Property(UiPropertyId property, UiPropertyValue value) =>
-        new(UiAbi.UiPresentationCommand.TrySet, UiAbi.UiCommandTargetValue.Size, (b, a) =>
+    /// <summary>One control property write, which is how a script sets text or a number.</summary>
+    private static EncodingCase ControlProperty(uint property, UiPropertyValue value) =>
+        new(UiAbi.UiPresentationCommand.WriteControlProperty, UiAbi.UiCommandTargetValue.Size, (b, a) =>
         {
             UiMessageBuilder.Element(a, UiAbi.UiCommandTargetValue.element, new(9, 3));
-            UiMessageBuilder.U32(a, UiAbi.UiCommandTargetValue.property, (uint)property);
-            b.Style(a, UiAbi.UiCommandTargetValue.value, value);
+            UiMessageBuilder.U32(a, UiAbi.UiCommandTargetValue.property, property);
+            b.ControlProperty(a, UiAbi.UiCommandTargetValue.value, value);
         });
 
     private sealed record EncodingCase(

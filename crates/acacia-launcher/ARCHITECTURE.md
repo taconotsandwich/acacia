@@ -9,9 +9,9 @@ Package: none. Zone: tooling.
 ## Responsibilities
 
 - Owns the launcher's files under `AcaciaPaths`: settings (project root,
-  graphics backend), state (known and recent projects, active editor
-  sessions, single-instance `launcher.lock`), launch logs and cache,
-  through `LauncherStore`.
+  graphics backend), state (known, recent, and excluded projects, active
+  editor sessions, single-instance `launcher.lock`), launch logs and
+  cache, through `LauncherStore`.
 - Enforces one desktop launcher instance at a time through `instance`:
   takes `launcher.lock` and binds the Unix control socket `launcher.sock`
   so another launcher or editor asks the running launcher to focus and
@@ -97,9 +97,11 @@ weighs each step by how long it took in the project's `last.json`.
    `load_config` and `refresh`.
 5. A snapshot an earlier start left behind is never read as this one's:
    `start_editor` removes `current.json` before it spawns.
-6. Removing from the list never touches disk; it is offered for missing
-   and external projects (`removable_from_list`). A missing folder never
-   goes to the trash (`movable_to_trash`).
+6. Removing from the list never touches disk; it is offered for every
+   listed project (`removable_from_list`). Unregistering a project under
+   the project root records its path in `excluded_projects` so discovery
+   skips it across rescans and restarts until it is imported again. A
+   missing folder never goes to the trash (`movable_to_trash`).
 7. Settings and state files reject unknown keys. A file that cannot be
    read is renamed aside (`SetAside`) and its defaults are used, so one
    bad file never stops the launcher. Each file is written beside itself

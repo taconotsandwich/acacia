@@ -225,10 +225,6 @@ fn target_fields(target: &TweenPreviewTarget) -> Vec<(&'static str, &'static str
         TweenPreviewTarget::Material { parameter, .. } => {
             vec![("Parameter", "parameter", parameter)]
         }
-        TweenPreviewTarget::Ui { element, property, .. } => vec![
-            ("Element ID", "element", element),
-            ("CSS property", "property", property),
-        ],
         _ => Vec::new(),
     }
 }
@@ -239,8 +235,6 @@ fn set_target_field(target: &mut TweenPreviewTarget, field: &str, value: &str) -
         (TweenPreviewTarget::Component { component, .. }, "component") => component,
         (TweenPreviewTarget::Component { field, .. }, "field") => field,
         (TweenPreviewTarget::Material { parameter, .. }, "parameter") => parameter,
-        (TweenPreviewTarget::Ui { element, .. }, "element") => element,
-        (TweenPreviewTarget::Ui { property, .. }, "property") => property,
         _ => return Err("Field does not belong to the selected preview target".into()),
     };
     *text = value.into();

@@ -1,6 +1,7 @@
-use acacia_ui_api::{UiBindingId, UiCollectionFieldId, UiCollectionId, UiPropertyId};
+use acacia_ui_api::{UiBindingId, UiCollectionFieldId, UiCollectionId};
 use acacia_ui_core::compiled::{
-    CompiledBindingKind, CompiledNodeId, CompiledNodeKind, CompiledUiDocument, writable_text_slot,
+    CompiledBindingKind, CompiledBindingTarget, CompiledNodeId, CompiledNodeKind, CompiledUiDocument,
+    writable_text_slot,
 };
 use acacia_ui_core::dom::{DomNode, DomTree};
 use acacia_ui_style::keyframes::{KeyframeBlock, KeyframesRule};
@@ -60,8 +61,8 @@ pub struct UiBindingSlot {
 pub struct UiBinding {
     /// The mounted element carrying the binding.
     pub element: u32,
-    /// The typed target the binding drives on it.
-    pub target: UiPropertyId,
+    /// The typed property or inline custom property target the binding drives on it.
+    pub target: CompiledBindingTarget,
     /// Which of the document's binding slots supplies the value.
     pub slot: u32,
     /// Whether to negate the Boolean slot value before driving `target`.
@@ -229,7 +230,7 @@ pub(crate) fn push_compiled_node(
         let index = nodes.len() as u32;
         let node = compiled.node(id).expect("validated compiled node");
         mounted[id.index() as usize] = Some(index);
-        let mut dom = match &node.kind {
+        let dom = match &node.kind {
             CompiledNodeKind::Text(text) => DomNode::new_text(compiled.strings().get(*text).unwrap_or_default()),
             CompiledNodeKind::Element(element) => {
                 let mut dom = DomNode::new(compiled.string(element.tag));
@@ -260,8 +261,8 @@ pub(crate) fn push_compiled_node(
             }
         };
 
-        dom.parent = parent;
         nodes.push(dom);
+        super::live::set_parent(nodes, index, parent);
         if let Some(parent) = parent {
             nodes[parent as usize].children.push(index);
         }

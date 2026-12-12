@@ -29,27 +29,28 @@
 #animation-scrub { position: absolute; left: 240px; right: 0; top: 0; height: 100%; cursor: ew-resize; }
 .animation-tick { position: absolute; top: 0; width: 1px; height: 100%; background-color: var(--border-subtle); pointer-events: none; }
 .animation-tick.start { left: 240px; }
+#animation-middle-tick { left: calc(var(--left, 240) * 1px); }
 .animation-tick.end { right: 0; }
 .animation-tick label { position: absolute; left: 5px; height: 100%; width: 72px; color: var(--text-3); font-size: 10px; overflow: hidden; white-space: nowrap; }
 .animation-tick.end label { left: -77px; text-align: right; }
-#animation-marker { position: absolute; top: 3px; width: 9px; height: 9px; border-radius: 2px; background-color: var(--accent); pointer-events: none; }
+#animation-marker { position: absolute; left: calc(var(--left, 0) * 1px); top: 3px; width: 9px; height: 9px; border-radius: 2px; background-color: var(--accent); pointer-events: none; }
 .animation-lanes-host { position: relative; flex-basis: 0; flex-grow: 2; min-height: 0; margin: 2px 4px 4px; border-radius: var(--r-sm); background-color: var(--bg-inset); overflow: hidden; }
 #animation-lanes, #animation-keys { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; }
-.animation-lane { position: absolute; left: 0; width: 100%; height: 32px; border-width: 0; background-color: rgba(255, 255, 255, 0.02); pointer-events: none; }
+.animation-lane { position: absolute; left: 0; top: calc(var(--top, 0) * 1px); width: 100%; height: 32px; border-width: 0; background-color: rgba(255, 255, 255, 0.02); pointer-events: none; }
 .animation-property { display: flex; flex-direction: column; justify-content: flex-start; width: 240px; height: 100%; padding: 0 4px 0 8px; background-color: #16171e; border-width: 0; }
 .animation-property label { flex-shrink: 0; line-height: 1.32; color: var(--text-3); font-size: 10px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .animation-property .animation-property-name { color: var(--text-2); font-size: 11px; font-weight: 600; }
 .animation-lane-line { position: absolute; left: 240px; right: 0; top: 16px; height: 1px; background-color: rgba(255, 255, 255, 0.04); }
-#animation-middle-line, #animation-playhead-line { position: absolute; top: 0; width: 1px; height: 100%; background-color: var(--border-subtle); pointer-events: none; }
+#animation-middle-line, #animation-playhead-line { position: absolute; left: calc(var(--left, 0) * 1px); top: 0; width: 1px; height: 100%; background-color: var(--border-subtle); pointer-events: none; }
 #animation-playhead-line { width: 2px; background-color: var(--accent); }
 #animation-lane-scrub { position: absolute; left: 240px; right: 0; top: 0; height: 100%; cursor: ew-resize; }
-.animation-key-span { position: absolute; height: 2px; background-color: var(--accent); pointer-events: none; }
+.animation-key-span { position: absolute; left: calc(var(--left, 0) * 1px); top: calc(var(--top, 0) * 1px); width: calc(var(--w, 8) * 1px); height: 2px; background-color: var(--accent); pointer-events: none; }
 .animation-key-span.selected { background-color: var(--accent-gold); }
 .animation-key-marker { position: absolute; left: -4px; top: -3px; width: 8px; height: 8px; border-width: 0; border-radius: 1.5px; background-color: var(--accent-cyan); transform: rotate(45deg); box-shadow: var(--shadow-1); pointer-events: none; }
 .animation-key-span .animation-key-marker.missing { background-color: var(--danger); }
 .animation-key-span.selected .animation-key-marker { background-color: var(--accent-gold); }
 .animation-key-value { position: absolute; left: 9px; top: -18px; width: 110px; height: 16px; font-size: 10px; overflow: hidden; white-space: nowrap; pointer-events: none; }
-.animation-key-hit { position: absolute; left: -11px; top: -16px; width: 22px; height: 32px; padding: 0; background-color: transparent; color: transparent; overflow: hidden; white-space: nowrap; pointer-events: auto; }
+.animation-key-hit { position: absolute; left: -11px; top: -16px; width: calc(var(--hit-w, 22) * 1px); height: 32px; padding: 0; background-color: transparent; color: transparent; overflow: hidden; white-space: nowrap; pointer-events: auto; }
 .animation-key-hit:hover, .animation-key-hit:active { background-color: transparent; }
 .animation-lanes-host > .empty-state { pointer-events: none; }
 .animation-transport { display: flex; align-items: center; flex-shrink: 1; min-width: 156px; gap: 6px; }

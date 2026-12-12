@@ -4,6 +4,7 @@ fn mixed_block_and_inline_children_split_into_anonymous_block_runs() {
         html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
         #p { width: 240px; font-size: 14px; line-height: 20px; }
         #mid { display: block; height: 30px; margin: 10px 0; }
+        #mid.as-inline { display: inline; }
     </style></head><body>
         <div id="p">First <span id="a">alpha</span><div id="mid"></div>Second <span id="b">beta</span></div>
     </body></html>"#;
@@ -30,19 +31,11 @@ fn mixed_block_and_inline_children_split_into_anonymous_block_runs() {
         assert!(rb.y >= rm.y + rm.height + 9.0, "mid={rm:?} b={rb:?}");
     }
 
-    let display_prop = acacia_ui_style::longhand_id("display").expect("display is a longhand");
-    let inline_val = crate::UiPropertyValue::new(crate::UiPropertyValueData::Keyword(
-        acacia_ui_api::UiKeywordId::from_spelling("inline"),
-    ));
-    let block_val = crate::UiPropertyValue::new(crate::UiPropertyValueData::Keyword(
-        acacia_ui_api::UiKeywordId::from_spelling("block"),
-    ));
-
     // Changing `#mid` to `inline` collapses `#p` back into a single continuous inline context.
     {
         let store = world.resource_mut::<UiDocumentStore>();
         let state = store.get_mut(entity).unwrap();
-        state.write_style_at(mid, display_prop, &inline_val, &[]).unwrap();
+        assert!(state.live_node_mut(mid).unwrap().write_class("as-inline", true));
     }
     ui_style_resolution_system(&mut world);
     ui_layout_system(&mut world);
@@ -58,7 +51,7 @@ fn mixed_block_and_inline_children_split_into_anonymous_block_runs() {
     {
         let store = world.resource_mut::<UiDocumentStore>();
         let state = store.get_mut(entity).unwrap();
-        state.write_style_at(mid, display_prop, &block_val, &[]).unwrap();
+        assert!(state.live_node_mut(mid).unwrap().write_class("as-inline", false));
     }
     ui_style_resolution_system(&mut world);
     ui_layout_system(&mut world);

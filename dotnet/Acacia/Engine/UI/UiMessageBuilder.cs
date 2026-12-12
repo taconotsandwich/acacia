@@ -132,12 +132,12 @@ internal sealed partial class UiMessageBuilder : IDisposable
             default: throw new ArgumentOutOfRangeException(nameof(value));
         }
     }
-    internal void Style(Span<byte> target, int offset, UiPropertyValue value)
+    internal void ControlProperty(Span<byte> target, int offset, UiPropertyValue value)
     {
         Span<byte> encoded = stackalloc byte[UiAbi.UiPropertyValue.Size];
         value.WriteTo(encoded);
         Span<byte> payload = encoded[UiAbi.UiPropertyValue.Payload..];
-        if (UiPropertyValueLayout.Of(value.Kind, payload) is { } layout)
+        if (UiPropertyValueLayout.Of(value.Kind) is { } layout)
         {
             // The value's references are local to its own arena until here.
             uint start = Push(value.Arena, 8);

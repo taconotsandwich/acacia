@@ -53,6 +53,9 @@ fn fixture() -> (tempfile::TempDir, NodeFile, RuntimePlayBackend) {
     let project = tempfile::tempdir().unwrap();
     std::fs::write(project.path().join("acacia.toml"),
         "[project]\nname = \"native-fields\"\nversion = \"0.1.0\"\n[engine.packages]\nenabled = [\"acacia-script-rs\"]\n[build]\nstartup_world = \"scene.acacia\"\n").unwrap();
+    let mut write = acacia_asset::ProjectImportStore::begin_write(project.path()).unwrap();
+    let _ = write.manifest_mut(&acacia_asset::ImportTarget::editor());
+    write.commit().unwrap();
     let scene = format!(
         r#"
 [node_file]

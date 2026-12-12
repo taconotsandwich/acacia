@@ -17,7 +17,7 @@ use acacia_rhi::{ShaderStages, TextureFormat};
 use acacia_shader::{Shader, ShaderLibrary, ShaderLoader, ShaderVariantCache};
 use acacia_shader_aot::{ProjectShaderSource, build_player_shader_library};
 use acacia_ui::UiPlugin;
-use acacia_ui_api::{UiElementId, UiPropertyValue, UiPropertyValueData, UiValue, UiValueData};
+use acacia_ui_api::UiElementId;
 use acacia_ui_mount::UiDocumentStore;
 use acacia_ui_mount::canvas::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas};
 use acacia_ui_paint::UiGpuBuffers;
@@ -394,9 +394,13 @@ fn material_instance_renders_writes_properties_applies_opacity_and_clips() {
     let html = r#"<html><head><style>
         html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relative; }
         #clipper { position: absolute; left: 0; top: 0; width: 40px; height: 40px; overflow: hidden; }
-        #fx { position: absolute; left: 0; top: 0; width: 56px; height: 56px; }
-    </style></head><body><div id="clipper"><div id="fx"
-        style='-acacia-material: url("assets/fx_red.mat")'></div></div></body></html>"#;
+        #fx {
+            position: absolute; left: 0; top: 0; width: 56px; height: 56px;
+            -acacia-material: url("assets/fx_red.mat");
+        }
+        #fx.green { -acacia-material-mix_amount: 1.0; }
+        #fx.half { opacity: 0.5; }
+    </style></head><body><div id="clipper"><div id="fx"></div></div></body></html>"#;
     let (mut app, canvas) = setup_app(&gpu, &fixture, html);
     let fx = element_id(&app.world, canvas, "fx");
 
@@ -405,25 +409,21 @@ fn material_instance_renders_writes_properties_applies_opacity_and_clips() {
     assert_pixel(&pixels_initial, [16, 16], [255, 0, 0, 255], 1);
     assert_pixel(&pixels_initial, [48, 16], [0, 0, 0, 255], 1);
 
-    // 2. Script write to `mix_amount` switches shader output to green.
+    // 2. Switching to `.green` switches shader output to green.
     app.world
         .resource_mut::<UiPresentationCommands>()
-        .set_material_property(fx, "mix_amount", UiValue::new(UiValueData::Number(1.0)));
+        .set_class(fx, "green", true);
     app.update();
     acacia_ui_paint::ui_gpu_upload_system(&mut app.world);
     let pixels_green = render_overlay(&gpu, &app.world);
     assert_pixel(&pixels_green, [16, 16], [0, 255, 0, 255], 1);
     assert_pixel(&pixels_green, [48, 16], [0, 0, 0, 255], 1);
 
-    // 3. Clearing `mix_amount` restores red default, and setting opacity=0.5 applies once.
+    // 3. Removing `.green` restores red default, and adding `.half` applies opacity=0.5 once.
     {
         let cmds = app.world.resource_mut::<UiPresentationCommands>();
-        cmds.clear_material_property(fx, "mix_amount");
-        cmds.set(
-            fx,
-            acacia_ui_style::longhand_id("opacity").unwrap(),
-            UiPropertyValue::new(UiPropertyValueData::Number(0.5)),
-        );
+        cmds.set_class(fx, "green", false);
+        cmds.set_class(fx, "half", true);
     }
     app.update();
     acacia_ui_paint::ui_gpu_upload_system(&mut app.world);
@@ -459,7 +459,6 @@ fn material_coverage_masks_shader_and_css_animation_interpolates_property() {
             _clock: acacia_core::ClockId,
             _element: UiElementId,
             _reduced_motion: bool,
-            _suppressed: &[UiAnimTarget],
             _candidates: &[UiTransitionCandidate],
         ) {
         }
@@ -489,15 +488,6 @@ fn material_coverage_masks_shader_and_css_animation_interpolates_property() {
         fn prune_element(&self, _world: &mut World, _canvas: acacia_core::Entity, _element: UiElementId) {}
         fn has_moving_tracks(&self, _world: &World, _canvas: acacia_core::Entity) -> bool {
             false
-        }
-        fn set_timeline_override(
-            &self,
-            _world: &mut World,
-            _canvas: acacia_core::Entity,
-            _element: UiElementId,
-            _target: &UiAnimTarget,
-            _active: bool,
-        ) {
         }
     }
 
@@ -570,8 +560,12 @@ fn material_texture_property_samples_default_and_script_override() {
     let fixture = compile_fixture(&gpu);
     let html = r#"<html><head><style>
         html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relative; }
-        #fx { position: absolute; left: 0; top: 0; width: 64px; height: 64px; }
-    </style></head><body><div id="fx" style='-acacia-material: url("assets/fx_tex.mat")'></div></body></html>"#;
+        #fx {
+            position: absolute; left: 0; top: 0; width: 64px; height: 64px;
+            -acacia-material: url("assets/fx_tex.mat");
+        }
+        #fx.green { -acacia-material-tex: url("assets/green.png"); }
+    </style></head><body><div id="fx"></div></body></html>"#;
     let (mut app, canvas) = setup_app(&gpu, &fixture, html);
     let fx = element_id(&app.world, canvas, "fx");
 
@@ -580,7 +574,7 @@ fn material_texture_property_samples_default_and_script_override() {
 
     app.world
         .resource_mut::<UiPresentationCommands>()
-        .set_material_property(fx, "tex", UiValue::asset(fixture.green_tex_id.uuid().into_bytes()));
+        .set_class(fx, "green", true);
     app.update();
     acacia_ui_paint::ui_gpu_upload_system(&mut app.world);
 

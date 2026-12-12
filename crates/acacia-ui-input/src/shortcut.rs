@@ -53,19 +53,24 @@ pub(super) fn answering_canvas(
     screens: Option<&acacia_ui_mount::screen_flow::UiScreenStack>,
     canvases: &[acacia_core::Entity],
     keyboard: &UiInputKeyStep,
+    suppress_escape: bool,
 ) -> Option<(acacia_core::Entity, u32, UiActionModifiers)> {
     canvases.iter().copied().find_map(|entity| {
         let state = store
             .get(entity)
             .filter(|_| !focus::settle::covered_with_screens(store, screens, entity))?;
-        let (node, modifiers) = commanded(state, keyboard)?;
+        let (node, modifiers) = commanded(state, keyboard, suppress_escape)?;
         Some((entity, node, modifiers))
     })
 }
 
 /// The element on `state` whose chord the keys just made, and the modifiers
 /// of the matching chord, when one has it.
-fn commanded(state: &MountedUiInstance, keyboard: &UiInputKeyStep) -> Option<(u32, UiActionModifiers)> {
+fn commanded(
+    state: &MountedUiInstance,
+    keyboard: &UiInputKeyStep,
+    suppress_escape: bool,
+) -> Option<(u32, UiActionModifiers)> {
     if keyboard.pressed_keys.is_empty() || answered_by_focus(state, keyboard) {
         return None;
     }
@@ -77,7 +82,7 @@ fn commanded(state: &MountedUiInstance, keyboard: &UiInputKeyStep) -> Option<(u3
     let mut stack = vec![scope];
     while let Some(node) = stack.pop() {
         stack.extend(view.children(node).iter().rev().copied());
-        let Some(modifiers) = matching_modifiers(view, node, keyboard) else {
+        let Some(modifiers) = matching_modifiers(view, node, keyboard, suppress_escape) else {
             continue;
         };
         let ranked = (rank(view, state.focused_node, node), node, modifiers);
@@ -106,7 +111,7 @@ fn answered_by_focus(state: &MountedUiInstance, keyboard: &UiInputKeyStep) -> bo
                 || keyboard.clipboard.is_some()
                 || keyboard.history.is_some()
                 || keyboard.submit
-                || (keyboard.cancel && controls::field_variant::is_search(view, focused))
+                || (keyboard.cancel && !state.is_disabled(focused))
         }
         Some(ControlKind::Slider | ControlKind::Radio | ControlKind::SplitView | ControlKind::Tab) => {
             keyboard.step.is_some()
@@ -117,18 +122,30 @@ fn answered_by_focus(state: &MountedUiInstance, keyboard: &UiInputKeyStep) -> bo
 
 /// The modifiers of the first chord `node` names that matches the keys just
 /// pressed, if `node` is shown, enabled, and carries a matching chord.
-fn matching_modifiers(view: MountedDom<'_>, node: u32, keyboard: &UiInputKeyStep) -> Option<UiActionModifiers> {
+fn matching_modifiers(
+    view: MountedDom<'_>,
+    node: u32,
+    keyboard: &UiInputKeyStep,
+    suppress_escape: bool,
+) -> Option<UiActionModifiers> {
     let raw = view.value(node, SHORTCUT)?;
     if !there(view, node) {
         return None;
     }
-    raw.split_ascii_whitespace().filter_map(parse).find_map(|chord| {
-        keyboard
-            .pressed_keys
-            .iter()
-            .any(|down| down.modifiers == chord.modifiers && matches_physical_key(&down.key, chord.key))
-            .then_some(chord.modifiers)
-    })
+    raw.split_ascii_whitespace()
+        .filter_map(parse)
+        .filter(|chord| {
+            !(suppress_escape
+                && chord.modifiers == UiActionModifiers::EMPTY
+                && chord.key.eq_ignore_ascii_case("Escape"))
+        })
+        .find_map(|chord| {
+            keyboard
+                .pressed_keys
+                .iter()
+                .any(|down| down.modifiers == chord.modifiers && matches_physical_key(&down.key, chord.key))
+                .then_some(chord.modifiers)
+        })
 }
 
 /// Whether `node` is somewhere a press could have reached at all: shown, and

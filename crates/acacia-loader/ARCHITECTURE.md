@@ -37,7 +37,7 @@ Package: `acacia-core`. Zone: runtime.
 | `provider` | Provider traits and implementations; `src/provider/group_reads.rs` shares overlapping reads of one group file |
 | `eviction`, `memory` | Priority tiers, the unreferenced pool and the budget; footprints and the allocation ledger in `src/memory/ledger.rs` |
 | `group_handle`, `plugin`, `error` | `GroupHandle`; `AssetLoaderPlugin` and its systems; `AssetError` |
-| `hot_reload` (`hot-reload`), `development` (`development`) | `HotReloadRequest`, `hot_reload_system`; `DevelopmentCatalog`, `DevelopmentProvider`, import snapshot mounts in `src/development/project_import.rs` |
+| `hot_reload` (`hot-reload`), `development` (`development`) | `HotReloadRequest`, `hot_reload_system`; `DevelopmentCatalog`, `DevelopmentProvider`, exact-target import snapshot mounts (`mount_project_imports`, rejecting absent manifests while accepting published empty ones) in `src/development/project_import.rs` |
 | `binary_manifest`, `content_image` | `RuntimeManifest`, `GraphicsManifest`, `RendererManifest`; `ContentImage`, `ContentImageBuilder` |
 | `inspection`, `registry` | The `acacia.loader` inspection provider, which `AssetLoaderPlugin` registers under `std`; private maps and queues |
 

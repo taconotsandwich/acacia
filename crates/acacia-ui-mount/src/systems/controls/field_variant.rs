@@ -34,11 +34,10 @@ pub(crate) fn accept_number(state: &mut MountedUiInstance, control: u32, text: &
         && let Some(value) = acacia_ui_controls::parse_value(text)
     {
         let (min, max) = super::control_range(state.view(), control);
-        state.set_value_at(
-            control,
-            "value",
-            &acacia_ui_controls::format_canonical(value.clamp(min, max)),
-        );
+        let formatted = acacia_ui_controls::format_canonical(value.clamp(min, max));
+        if let Some(mut live) = state.live_node_mut(control) {
+            live.set_value("value", &formatted);
+        }
     }
 }
 
@@ -77,9 +76,11 @@ pub fn step_number(state: &mut MountedUiInstance, control: u32, up: bool) -> Opt
     let formatted = acacia_ui_controls::format_canonical(next);
     if text != formatted {
         let policy = super::text_field_policy(state, control);
-        let field = state.text_field_mut(control);
-        field.apply(&text, policy, acacia_ui_text::TextFieldOp::SelectAll);
-        field.apply(&text, policy, acacia_ui_text::TextFieldOp::Commit(&formatted));
+        if let Some(mut live) = state.live_node_mut(control) {
+            let field = live.text_field_mut();
+            field.apply(&text, policy, acacia_ui_text::TextFieldOp::SelectAll);
+            field.apply(&text, policy, acacia_ui_text::TextFieldOp::Commit(&formatted));
+        }
     }
     super::set_control_value(state, control, next)
 }

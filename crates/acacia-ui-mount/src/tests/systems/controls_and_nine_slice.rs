@@ -28,9 +28,9 @@ fn native_control_state_resets_on_document_reload() {
 
     // Simulate runtime interaction: the toggle is checked, an input focused.
     let t = state.dom().query_selector("#t").unwrap();
-    state.set_value_at(t, "checked", "true");
+    state.live_node_mut(t).unwrap().set_value("checked", "true");
     state.focused_node = Some(t);
-    state.text_field_mut(t).apply(
+    state.live_node_mut(t).unwrap().text_field_mut().apply(
         "abc",
         acacia_ui_text::TextFieldPolicy::default(),
         acacia_ui_text::TextFieldOp::SelectAll,

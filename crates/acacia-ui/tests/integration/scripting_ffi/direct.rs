@@ -81,17 +81,19 @@ fn direct_commands_resolve_handles_and_own_result_text() {
         let response = call(
             writer,
             &[
-                UiPresentationCommand::new(UiPresentationCommandData::TrySet(UiCommandTargetValue {
+                UiPresentationCommand::new(UiPresentationCommandData::WriteControlProperty(UiCommandTargetValue {
                     command: UiCommandId::new(1),
                     element,
                     property: UiPropertyId::TEXT,
                     value: UiPropertyValue::new(UiPropertyValueData::String(text)),
                 })),
-                UiPresentationCommand::new(UiPresentationCommandData::TryGet(UiCommandTargetProperty {
-                    command: UiCommandId::new(2),
-                    element,
-                    property: UiPropertyId::TEXT,
-                })),
+                UiPresentationCommand::new(UiPresentationCommandData::ReadControlProperty(
+                    UiCommandTargetProperty {
+                        command: UiCommandId::new(2),
+                        element,
+                        property: UiPropertyId::TEXT,
+                    },
+                )),
             ],
         );
         let answer = results(&response);
@@ -108,13 +110,13 @@ fn direct_commands_resolve_handles_and_own_result_text() {
         });
         let stale = call(
             UiMessageWriter::new(UiMessageRootKind::PresentationCommands),
-            &[UiPresentationCommand::new(UiPresentationCommandData::TryGet(
-                UiCommandTargetProperty {
+            &[UiPresentationCommand::new(
+                UiPresentationCommandData::ReadControlProperty(UiCommandTargetProperty {
                     command: UiCommandId::new(1),
                     element,
                     property: UiPropertyId::TEXT,
-                },
-            ))],
+                }),
+            )],
         );
         assert!(results(&stale)[0].error.is_present());
     })
@@ -135,11 +137,11 @@ fn malformed_nested_reference_refuses_the_entire_batch_before_mutation() {
                 .unwrap()
         });
         for followup in [
-            UiPresentationCommandData::TrySet(UiCommandTargetValue {
+            UiPresentationCommandData::WriteControlProperty(UiCommandTargetValue {
                 command: UiCommandId::new(2),
                 element,
-                property: UiPropertyId::new(60),
-                value: UiPropertyValue::new(UiPropertyValueData::AnimationNameList(UiSliceRef::new(8, 1))),
+                property: UiPropertyId::TEXT_RANGES,
+                value: UiPropertyValue::new(UiPropertyValueData::RangeList(UiSliceRef::new(8, 1))),
             }),
             UiPresentationCommandData::TryFocusCollectionItem(UiCommandCollectionFocus {
                 command: UiCommandId::new(2),
@@ -172,7 +174,7 @@ fn malformed_nested_reference_refuses_the_entire_batch_before_mutation() {
             let text = writer.push_str("must not apply").unwrap();
             let commands = writer
                 .push_list(&[
-                    UiPresentationCommand::new(UiPresentationCommandData::TrySet(UiCommandTargetValue {
+                    UiPresentationCommand::new(UiPresentationCommandData::WriteControlProperty(UiCommandTargetValue {
                         command: UiCommandId::new(1),
                         element,
                         property: UiPropertyId::TEXT,
@@ -319,11 +321,13 @@ fn direct_collection_projection_and_typed_selection_share_document_scoped_bindin
                     binding: UiBindingId::from_name("chosen"),
                     value: UiValue::new(UiValueData::CollectionKeys(selected)),
                 })),
-                UiPresentationCommand::new(UiPresentationCommandData::TryGet(UiCommandTargetProperty {
-                    command: UiCommandId::new(3),
-                    element: view,
-                    property: UiPropertyId::SELECTED_KEYS,
-                })),
+                UiPresentationCommand::new(UiPresentationCommandData::ReadControlProperty(
+                    UiCommandTargetProperty {
+                        command: UiCommandId::new(3),
+                        element: view,
+                        property: UiPropertyId::SELECTED_KEYS,
+                    },
+                )),
                 UiPresentationCommand::new(UiPresentationCommandData::TryFindCollectionItem(UiCommandFindItem {
                     command: UiCommandId::new(4),
                     view,
@@ -353,13 +357,13 @@ fn direct_collection_projection_and_typed_selection_share_document_scoped_bindin
         };
         let text = call(
             UiMessageWriter::new(UiMessageRootKind::PresentationCommands),
-            &[UiPresentationCommand::new(UiPresentationCommandData::TryGet(
-                UiCommandTargetProperty {
+            &[UiPresentationCommand::new(
+                UiPresentationCommandData::ReadControlProperty(UiCommandTargetProperty {
                     command: UiCommandId::new(1),
                     element: option,
                     property: UiPropertyId::TEXT,
-                },
-            ))],
+                }),
+            )],
         );
         let UiCommandResultValueData::Property(value) = results(&text)[0].value.data().unwrap() else {
             panic!("option text");
@@ -410,25 +414,25 @@ fn a_thread_without_a_world_presents_through_its_bound_proxy() {
     let text = writer.push_str("proxied").unwrap();
     let written = call(
         writer,
-        &[UiPresentationCommand::new(UiPresentationCommandData::TrySet(
-            UiCommandTargetValue {
+        &[UiPresentationCommand::new(
+            UiPresentationCommandData::WriteControlProperty(UiCommandTargetValue {
                 command: UiCommandId::new(1),
                 element: label,
                 property: UiPropertyId::TEXT,
                 value: UiPropertyValue::new(UiPropertyValueData::String(text)),
-            },
-        ))],
+            }),
+        )],
     );
     assert!(results(&written).iter().all(|result| result.error.get().is_none()));
     let mut writer = UiMessageWriter::new(UiMessageRootKind::PresentationCommands);
     let commands = writer
-        .push_list(&[UiPresentationCommand::new(UiPresentationCommandData::TryGet(
-            UiCommandTargetProperty {
+        .push_list(&[UiPresentationCommand::new(
+            UiPresentationCommandData::ReadControlProperty(UiCommandTargetProperty {
                 command: UiCommandId::new(2),
                 element: label,
                 property: UiPropertyId::TEXT,
-            },
-        ))])
+            }),
+        )])
         .unwrap();
     let read = writer
         .finish(&UiPresentationCommands {

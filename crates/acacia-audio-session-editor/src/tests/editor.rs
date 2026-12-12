@@ -121,7 +121,7 @@ impl Shown {
                     UiCommandResultValue::new(UiCommandResultValueData::Element(UiElementId::new(slot, 1)))
                 }
             }
-            UiPresentationCommandData::TrySet(set) if set.property == UiPropertyId::TEXT => {
+            UiPresentationCommandData::WriteControlProperty(set) if set.property == UiPropertyId::TEXT => {
                 let UiPropertyValueData::String(text) = set.value.data().unwrap() else {
                     panic!("text set as {:?}", set.value);
                 };

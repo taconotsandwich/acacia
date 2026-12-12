@@ -94,12 +94,12 @@ fn structural_selectors_ignore_text_nodes_but_empty_observes_them() {
         None,
     );
     let view = state.view();
-    let only = view
-        .dom
+    let only = state
+        .dom()
         .query_selector("#only")
         .expect("only element child");
-    let text_only = view
-        .dom
+    let text_only = state
+        .dom()
         .query_selector("#text-only")
         .expect("text-only element");
     let sheet = parse_stylesheet(
@@ -148,11 +148,11 @@ fn empty_selector_respects_runtime_text_slots() {
     };
 
     assert_eq!(resolve_slot(&state).opacity, 0.25);
-    assert_eq!(state.write_text_at(slot, "filled"), Ok(true));
+    assert_eq!(state.live_node_mut(slot).unwrap().write_text("filled"), Ok(true));
     assert_eq!(resolve_slot(&state).opacity, 1.0);
-    assert_eq!(state.write_text_at(slot, ""), Ok(true));
+    assert_eq!(state.live_node_mut(slot).unwrap().write_text(""), Ok(true));
     assert_eq!(resolve_slot(&state).opacity, 0.25);
-    assert!(state.set_runtime_text_at(slot, Some("runtime")));
+    assert!(state.live_node_mut(slot).unwrap().set_runtime_text(Some("runtime")));
     assert_eq!(resolve_slot(&state).opacity, 1.0);
 }
 

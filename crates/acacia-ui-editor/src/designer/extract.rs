@@ -143,7 +143,7 @@ fn node_box(
     border_box: [f32; 4],
     padding_box_only: bool,
 ) -> [f32; 4] {
-    let Some(taffy_node) = view.nodes.get(idx as usize).and_then(|node| node.taffy_node) else {
+    let Some(taffy_node) = view.live_node(idx).and_then(|node| node.state().taffy_node) else {
         return border_box;
     };
     if !padding_box_only {

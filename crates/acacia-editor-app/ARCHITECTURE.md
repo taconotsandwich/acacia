@@ -103,8 +103,8 @@ Package: `acacia-editor`. Zone: tooling.
 
 ## Testing
 
-- `src/tests/`: arguments, asset images, the editor driver, editor UI
-  documents, native dialogs and windows, session presentation, startup
+- `src/tests/`: arguments, asset images, chrome, the editor driver, editor
+  UI documents, native dialogs and windows, session presentation, startup
   reporting and surfaces. Other crates' tests include the editor driver
   by path; it routes menu shortcuts with Control as the primary modifier
   on every host, so their results do not depend on the host.

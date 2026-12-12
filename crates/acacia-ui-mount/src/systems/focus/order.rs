@@ -103,7 +103,7 @@ fn in_scope(view: MountedDom<'_>, scope: u32, node: u32) -> Option<u32> {
 /// `scope`. Where focus is outside the order entirely, `Next` starts at its
 /// beginning and `Previous` at its end.
 fn sequential(view: MountedDom<'_>, scope: u32, from: Option<u32>, step: UiFocusDirection) -> Option<u32> {
-    step_through(&tab_order(view, scope), from, step)
+    step_through(&tab_order(view, scope, from, step), from, step)
 }
 
 /// The stop after or before `from` in `order`, wrapping at its ends. Where
@@ -122,16 +122,16 @@ fn step_through<T: Copy + PartialEq>(order: &[T], from: Option<T>, step: UiFocus
 }
 
 /// The authored order within `scope`.
-fn tab_order(view: MountedDom<'_>, scope: u32) -> Vec<u32> {
-    authored_order(view, scope, |node| node, |_| Vec::new())
+fn tab_order(view: MountedDom<'_>, scope: u32, focused: Option<u32>, step: UiFocusDirection) -> Vec<u32> {
+    authored_order(view, scope, focused, step, |node| node, |_| Vec::new())
 }
 
 /// Where Tab moves the window's focus from `canvas`, the canvas answering for
 /// it: the canvas it lands on and the element there.
 pub fn window_step(store: &UiDocumentStore, canvas: Entity, step: UiFocusDirection) -> Option<(Entity, u32)> {
     let mounted = mounted_at(store);
-    let order = canvas_order(store, &mounted, walk_root(store, canvas), &mut Vec::new());
     let from = store.get(canvas)?.focused_node.map(|node| (canvas, node));
+    let order = canvas_order(store, &mounted, walk_root(store, canvas), from, step, &mut Vec::new());
     step_through(&order, from, step)
 }
 
@@ -182,6 +182,8 @@ fn canvas_order(
     store: &UiDocumentStore,
     mounted: &BTreeMap<Entity, Vec<(u32, Entity)>>,
     canvas: Entity,
+    focused: Option<(Entity, u32)>,
+    step: UiFocusDirection,
     seen: &mut Vec<Entity>,
 ) -> Vec<(Entity, u32)> {
     let Some(state) = store.get(canvas).filter(|_| !seen.contains(&canvas)) else {
@@ -191,14 +193,17 @@ fn canvas_order(
     let view = state.view();
     let scope = active_trap(view).unwrap_or(view.root());
     let inner = mounted.get(&canvas).map_or(&[][..], Vec::as_slice);
+    let canvas_focused = focused.filter(|&(entity, _)| entity == canvas).map(|(_, node)| node);
     authored_order(
         view,
         scope,
+        canvas_focused,
+        step,
         |node| (canvas, node),
         |node| {
             let mut stops = Vec::new();
             for &(_, entity) in inner.iter().filter(|&&(at, _)| at == node) {
-                stops.extend(canvas_order(store, mounted, entity, seen));
+                stops.extend(canvas_order(store, mounted, entity, focused, step, seen));
             }
             stops
         },
@@ -213,6 +218,8 @@ fn canvas_order(
 fn authored_order<T>(
     view: MountedDom<'_>,
     scope: u32,
+    focused: Option<u32>,
+    step: UiFocusDirection,
     stop: impl Fn(u32) -> T,
     mut after: impl FnMut(u32) -> Vec<T>,
 ) -> Vec<T> {
@@ -233,7 +240,7 @@ fn authored_order<T>(
         let index = tab_index(view, node).unwrap_or(0);
         if index < 0
             || !is_focusable(view, node)
-            || (!radio_tab_stop(view, node) || !controls::panels::tab_stop(view, node))
+            || (!radio_tab_stop(view, node, focused, step) || !controls::panels::tab_stop(view, node))
         {
             continue;
         }
@@ -253,17 +260,22 @@ fn eligible_radios(view: MountedDom<'_>, radio: u32) -> Vec<u32> {
         .collect()
 }
 
-fn radio_tab_stop(view: MountedDom<'_>, node: u32) -> bool {
+fn radio_tab_stop(view: MountedDom<'_>, node: u32, focused: Option<u32>, step: UiFocusDirection) -> bool {
     if control_kind(view, node) != Some(ControlKind::Radio) {
         return true;
     }
     let members = eligible_radios(view, node);
-    members
-        .iter()
-        .copied()
-        .find(|&member| view.is_checked(member))
-        .or_else(|| members.first().copied())
-        == Some(node)
+    let target = focused
+        .filter(|candidate| members.contains(candidate))
+        .or_else(|| members.iter().copied().find(|&member| view.is_checked(member)))
+        .or_else(|| {
+            if step == UiFocusDirection::Previous {
+                members.last().copied()
+            } else {
+                members.first().copied()
+            }
+        });
+    target == Some(node)
 }
 
 pub fn radio_step(view: MountedDom<'_>, radio: u32, step: UiFocusDirection) -> Option<u32> {

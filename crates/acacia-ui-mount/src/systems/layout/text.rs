@@ -194,7 +194,7 @@ pub(super) fn measure_text_node(
     }) else {
         ctx.measured_baseline = None;
         if derived.is_none()
-            && let Some(intrinsic) = view.nodes[idx as usize].last_replaced_size
+            && let Some(intrinsic) = view.live_node(idx).and_then(|live| live.state().last_replaced_size)
         {
             return super::replaced::measure_replaced_size(view.style(idx), intrinsic, known, available);
         }
@@ -367,12 +367,13 @@ fn shape_at(
 /// from the width it was last shaped at, so the stored (paint-facing) shape
 /// wraps at the node's actual box width.
 pub(super) fn reshape_text_at_final_widths(state: &mut MountedUiInstance, font_system: &mut FontSystem) {
-    for i in 0..state.node_count() {
-        let idx = i as u32;
+    let mut cursor = 0u32;
+    while let Some(idx) = state.next_live_index(cursor) {
+        cursor = idx + 1;
         if state.inline_layout.manages(idx) || state.inline_layout.contexts.contains_key(&idx) {
             continue;
         }
-        let Some(taffy_id) = state.nodes[i].taffy_node else {
+        let Some(taffy_id) = state.view().live_node(idx).and_then(|n| n.state().taffy_node) else {
             continue;
         };
         let Some(text) = state.text_at(idx).map(str::to_owned) else {
@@ -381,39 +382,38 @@ pub(super) fn reshape_text_at_final_widths(state: &mut MountedUiInstance, font_s
         let box_width = state.layout_tree.layout(taffy_id).width;
         let (text_ov, ov_x) = block_text_overflow(state.view(), idx);
         let overflow = line_overflow(text_ov, ov_x, box_width);
-        let style = &state.nodes[i].computed_style;
-        let key = text_measure_key(
-            idx,
-            width_bucket(deciding_width(style, box_width)),
-            &text,
-            style,
-            text_direction(style),
-            overflow,
-        );
+        let key = {
+            let style = state.style(idx);
+            text_measure_key(
+                idx,
+                width_bucket(deciding_width(style, box_width)),
+                &text,
+                style,
+                text_direction(style),
+                overflow,
+            )
+        };
         if state.shaped_text_keys.get(&idx) == Some(&key) {
             continue;
         }
-        if let Some(shaped) = state.measure_cache.get(&key) {
+        if let Some(shaped) = state.measure_cache.get(&key).cloned() {
             // Already shaped at this width during measurement; reuse it.
             state.shaped_text_keys.insert(idx, key);
             state.shaped_text_atlas_keys.remove(&idx);
-            state.shaped_text.insert(idx, shaped.clone());
-            state.nodes[i].mark(DirtyFlags::PAINT_DIRTY);
+            state.shaped_text.insert(idx, shaped);
+            if let Some(mut live) = state.live_node_mut(idx) {
+                live.mark_local(DirtyFlags::PAINT_DIRTY);
+            }
             continue;
         }
-        let shaped = shape_node_text(
-            font_system,
-            &state.nodes[i].computed_style,
-            &text,
-            box_width,
-            overflow,
-            &[],
-        );
+        let shaped = shape_node_text(font_system, state.style(idx), &text, box_width, overflow, &[]);
         state.measure_cache.insert(key.clone(), shaped.clone());
         state.shaped_text_keys.insert(idx, key);
         state.shaped_text_atlas_keys.remove(&idx);
         state.shaped_text.insert(idx, shaped);
-        state.nodes[i].mark(DirtyFlags::PAINT_DIRTY);
+        if let Some(mut live) = state.live_node_mut(idx) {
+            live.mark_local(DirtyFlags::PAINT_DIRTY);
+        }
     }
 }
 
@@ -427,8 +427,9 @@ pub(super) fn reshape_text_at_final_widths(state: &mut MountedUiInstance, font_s
 /// state it was in before, which is what makes a placeholder disappear the
 /// moment a value or a preedit takes the field's display.
 pub(super) fn reshape_control_display_text(state: &mut MountedUiInstance, font_system: &mut FontSystem) {
-    for i in 0..state.node_count() {
-        let control = i as u32;
+    let mut cursor = 0u32;
+    while let Some(control) = state.next_live_index(cursor) {
+        cursor = control + 1;
         if !crate::systems::controls::is_text_input(state.view(), control)
             && !crate::systems::controls::select::is_select(state.view(), control)
         {
@@ -438,7 +439,7 @@ pub(super) fn reshape_control_display_text(state: &mut MountedUiInstance, font_s
             crate::systems::controls::remove_control_display_shape(state, control);
             continue;
         };
-        let Some(taffy_id) = state.nodes[i].taffy_node else {
+        let Some(taffy_id) = state.view().live_node(control).and_then(|n| n.state().taffy_node) else {
             continue;
         };
         let box_width = state.layout_tree.content_box(taffy_id).0;
@@ -473,7 +474,9 @@ pub(super) fn reshape_control_display_text(state: &mut MountedUiInstance, font_s
                 && shaped.ranges != classes
             {
                 shaped.ranges = classes;
-                state.mark_dirty(control, DirtyFlags::PAINT_DIRTY);
+                if let Some(mut live) = state.live_node_mut(control) {
+                    live.mark_dirty(DirtyFlags::PAINT_DIRTY);
+                }
             }
             continue;
         }
@@ -487,7 +490,9 @@ pub(super) fn reshape_control_display_text(state: &mut MountedUiInstance, font_s
         state.shaped_text_keys.insert(control, key);
         state.shaped_text_atlas_keys.remove(&control);
         state.shaped_text.insert(control, shaped);
-        state.mark_dirty(control, DirtyFlags::PAINT_DIRTY);
+        if let Some(mut live) = state.live_node_mut(control) {
+            live.mark_dirty(DirtyFlags::PAINT_DIRTY);
+        }
     }
 }
 

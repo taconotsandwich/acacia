@@ -55,10 +55,10 @@ fn a_command_exposes_its_identity_without_decoding_its_arguments() {
 
 #[test]
 fn the_widest_command_fits_the_payload_block() {
-    let command = UiPresentationCommand::new(UiPresentationCommandData::TrySet(UiCommandTargetValue {
+    let command = UiPresentationCommand::new(UiPresentationCommandData::WriteControlProperty(UiCommandTargetValue {
         command: UiCommandId::new(1),
         element: UiElementId::new(9, 2),
-        property: UiPropertyId::new(7),
+        property: UiPropertyId::VALUE,
         value: UiPropertyValue::new(UiPropertyValueData::Integer(-3)),
     }));
     assert_eq!(

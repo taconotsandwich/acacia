@@ -34,11 +34,9 @@ fn designer_element_canvas_rect(app: &App, designer_canvas: acacia_core::Entity,
     let store = app.world.resource::<UiDocumentStore>();
     let doc = store.get(designer_canvas).unwrap();
     let idx = doc
-        .dom()
-        .nodes
-        .iter()
-        .position(|node| node.local_id.as_deref() == Some(id))
-        .unwrap_or_else(|| panic!("missing element '{id}' in designer canvas")) as u32;
+        .live_nodes()
+        .find_map(|live| (live.node().local_id.as_deref() == Some(id)).then_some(live.index()))
+        .unwrap_or_else(|| panic!("missing element '{id}' in designer canvas"));
     let rect = doc.layout_rect(idx).expect("element should be laid out");
     [rect.x, rect.y, rect.width, rect.height]
 }

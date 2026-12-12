@@ -106,8 +106,9 @@ impl UiExtensionAttachments {
                 continue;
             }
             let mut rows = Vec::new();
-            for node in 0..instance.node_count() as u32 {
-                let authored = &instance.dom().nodes[node as usize];
+            for live in instance.live_nodes() {
+                let node = live.index();
+                let authored = live.node();
                 if !authored.is_element() {
                     continue;
                 }

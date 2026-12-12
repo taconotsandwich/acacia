@@ -149,16 +149,17 @@ fn interaction_target(
     surface: &GraphViewUi,
     mut index: u32,
 ) -> Option<InteractionTarget> {
+    let view = state.view();
     loop {
-        let node = state.dom().nodes.get(index as usize)?;
+        let live = view.live_node(index)?;
         let handle = state.identify(index);
         if let Some((_, id)) = surface.identities.iter().find(|(known, _)| *known == handle) {
             return Some(InteractionTarget::Element(*id));
         }
-        if node.attribute("data-graph-surface") == Some("true") {
+        if live.node().attribute("data-graph-surface") == Some("true") {
             return Some(InteractionTarget::Surface);
         }
-        index = node.parent?;
+        index = live.parent()?;
     }
 }
 

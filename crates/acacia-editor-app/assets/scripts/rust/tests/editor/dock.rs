@@ -320,7 +320,19 @@ fn each_window_keeps_its_own_hover() {
     frames.drive_pointer(window, redock, &[]);
     app.update();
     run_until_idle(&mut app);
-    assert_eq!(hovered(&app, canvas), Some(button));
+    let redock_hovered = |app: &App| {
+        let store = app.world.resource::<UiDocumentStore>();
+        let document = store.get(canvas).unwrap();
+        document
+            .view()
+            .live_node(button)
+            .unwrap()
+            .state()
+            .pseudo_state
+            .contains(acacia_ui_style::PseudoState::HOVER)
+    };
+    let panel_hover = hovered(&app, canvas);
+    assert!(panel_hover.is_some() && redock_hovered(&app));
     assert_eq!(
         hovered(&app, main),
         main_hover,
@@ -330,7 +342,8 @@ fn each_window_keeps_its_own_hover() {
     // hover and no other.
     leave(&mut app, PRIMARY_WINDOW_ID);
     assert_eq!(hovered(&app, main), None);
-    assert_eq!(hovered(&app, canvas), Some(button));
+    assert_eq!(hovered(&app, canvas), panel_hover);
+    assert!(redock_hovered(&app));
 
     // And back in the main window, onto the Viewport tab.
     let viewport = tab_center(&app, "viewport");
@@ -339,7 +352,7 @@ fn each_window_keeps_its_own_hover() {
     assert!(hovered(&app, main).is_some() && hovered(&app, main) != main_hover);
     assert_eq!(
         hovered(&app, canvas),
-        Some(button),
+        panel_hover,
         "a pointer in the main window does not move the panel window's hover"
     );
     leave(&mut app, window);

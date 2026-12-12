@@ -26,7 +26,9 @@ Package: `acacia-editor`. Zone: tooling.
   over commands, dock panels, world nodes and assets.
 - Lets inspector scalar labels and vector or color axis badges scrub
   their value with the pointer, committing one undoable `Draft` on
-  release, and offers the inspector's More menu (lock, debug, add
+  release, uses `<select>` for finite single-choice enum fields, edits
+  shared components and attaches components across multi-node
+  selections, and offers the inspector's More menu (lock, debug, add
   component).
 - Runs viewport and Game View input, toolbars, overlays and cursors, and
   publishes the surfaces to render as `EditorSurfaces`.
@@ -83,9 +85,22 @@ Package: `acacia-editor`. Zone: tooling.
 6. A command that changed nothing is not reported as a failure.
 7. No unsafe code: the crate forbids it.
 8. Menu commands wait while the command palette, a dialog, the project
-   creation form or the component picker is open.
+   creation form or the component picker is open. New Project and the
+   command palette open as managed `<dialog>` popups so Escape dismisses
+   them through the engine, and a frame whose modal dialog or picker was
+   open at the start of the frame does not forward keys to the editor's
+   shortcut scope.
 9. A click that closes a menu by clicking away does nothing else, unless
    it lands on a menu bar trigger.
+10. Continuous presentation values — dock and panel geometry, popup sizes,
+    color swatch channels, component-GUI heights, profiler bars and span
+    indents, asset browser/preview geometry, tree depths (`--depth`) and
+    inspector foldout depths (`--foldout-depth`) — are published as numeric
+    bindings or collection fields bound with `acacia-bind-style`; range
+    inputs and task `<progress>` elements bind their numeric values
+    directly with `acacia-bind-value` and style `::slider-track`,
+    `::slider-fill` and `::slider-thumb`; finite states and pointer
+    cursors use classes.
 
 ## Dependencies
 

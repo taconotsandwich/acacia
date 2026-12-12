@@ -1,8 +1,5 @@
 use super::*;
-use acacia_tween::TweenTarget;
-use acacia_ui_api::motion::{UiAnimTarget, UiMotionPort, UiPropertyPort};
 use acacia_value::Value;
-use glam::{Vec2, Vec4};
 
 #[test]
 fn transition_and_animation_events_reach_engine_event_queue_respecting_listeners_and_immediate_suppression() {
@@ -66,41 +63,21 @@ fn transition_and_animation_events_reach_engine_event_queue_respecting_listeners
         [(box_node, UiEventId::Transition, UiEventPhase::Cancel, opacity_subj)]
     );
 
-    // 3. Animation held by immediate style past its delay suppresses Start until released (bubbling to #outer);
+    // 3. Animation fires Start after its delay (bubbling to #outer);
     //    #blocked is stopped by #muted's acacia-on-stop="animationstart ..." and publishes nothing.
     h.set_class("#blocked", "on", true);
     h.set_class("#spin", "on", true);
+    assert_eq!(h.step(0.0), []);
     assert_eq!(h.step(0.1), []);
-    let spin_el = h.element("#spin");
-    let canvas = h.canvas;
-    h.world_mut()
-        .resource_mut::<UiDocumentStore>()
-        .get_mut(canvas)
-        .unwrap()
-        .write_style_now(
-            spin_el,
-            opacity_id(),
-            &UiPropertyValue::new(UiPropertyValueData::Number(0.8)),
-        )
-        .unwrap();
-    assert_eq!(h.step(0.5), []);
-    assert_close(h.opacity("#spin"), 0.8);
-
-    h.world_mut()
-        .resource_mut::<UiDocumentStore>()
-        .get_mut(canvas)
-        .unwrap()
-        .clear_style_at(spin_node, opacity_id())
-        .unwrap();
     assert_eq!(
-        h.step(0.1),
+        h.step(0.45),
         [
             (spin_node, UiEventId::Animation, UiEventPhase::Start, fade_subj),
             (outer_node, UiEventId::Animation, UiEventPhase::Start, fade_subj),
         ]
     );
     assert_eq!(
-        h.step(0.9),
+        h.step(1.0),
         [
             (spin_node, UiEventId::Animation, UiEventPhase::End, fade_subj),
             (outer_node, UiEventId::Animation, UiEventPhase::End, fade_subj),
@@ -320,128 +297,6 @@ fn post_input_checked_transition_paints_start_value_before_advancing() {
 }
 
 #[test]
-fn script_tween_ui_methods_write_fill_and_stroke_and_respect_layer_precedence() {
-    let mut h = UiAppHarness::new(
-        r#"<html><head><style>
-        @keyframes anim { from { opacity: 0.2; } to { opacity: 0.2; } }
-        #target {
-            opacity: 1;
-            translate: 0px 0px;
-            fill: rgb(0, 0, 0);
-            -webkit-text-stroke-width: 0px;
-            -webkit-text-stroke-color: rgb(0, 0, 0);
-            animation: anim 2s linear;
-            transition: opacity 2s linear;
-        }
-        </style></head><body><div id="target">A</div></body></html>"#,
-    );
-
-    let el = h.element("#target");
-    let canvas = h.canvas;
-    // CssAnimation sets 0.2 while active.
-    assert_close(h.opacity("#target"), 0.2);
-
-    // Ergonomic script API tweens Fill, TextStrokeWidth, TextStrokeColor, Translate, and Opacity.
-    let fill_h = Tween::ui_color(
-        h.world_mut(),
-        canvas,
-        el,
-        prop("fill"),
-        Color::new(1.0, 0.0, 0.0, 1.0),
-        1.0,
-        TweenSettings::default(),
-    )
-    .unwrap();
-    let stroke_w = Tween::ui_float(
-        h.world_mut(),
-        canvas,
-        el,
-        prop("-webkit-text-stroke-width"),
-        4.0,
-        1.0,
-        TweenSettings::default(),
-    )
-    .unwrap();
-    let stroke_c = Tween::ui_color(
-        h.world_mut(),
-        canvas,
-        el,
-        prop("-webkit-text-stroke-color"),
-        Vec4::new(0.0, 1.0, 0.0, 1.0),
-        1.0,
-        TweenSettings::default(),
-    )
-    .unwrap();
-    let pos_h = Tween::ui_vector2(
-        h.world_mut(),
-        canvas,
-        el,
-        prop("translate"),
-        Vec2::new(40.0, 20.0),
-        1.0,
-        TweenSettings::default(),
-    )
-    .unwrap();
-    let op_h = Tween::ui_float(
-        h.world_mut(),
-        canvas,
-        el,
-        opacity_id(),
-        0.8,
-        1.0,
-        TweenSettings::default(),
-    )
-    .unwrap();
-
-    h.step(0.5);
-    // Script tween overrides CSS animation (`opacity` ~ 0.9 between captured 1/immediate? captured 0.2->0.8 => 0.5).
-    let style = h
-        .world()
-        .resource::<UiDocumentStore>()
-        .get(canvas)
-        .unwrap()
-        .style(h.node("#target"))
-        .clone();
-    assert_close(style.opacity, 0.5);
-    assert_close(style.text_stroke_width, 2.0);
-    assert_eq!(style.translate.x, acacia_ui_style::LengthPercentage::Px(20.0));
-    let acacia_ui_style::SvgPaint::Color(fill) = style.fill else {
-        panic!("fill is {:?}, not an explicit colour", style.fill);
-    };
-    assert_close(fill.r, 0.735357);
-    assert_close(style.text_stroke_color.resolve(style.color).g, 0.735357);
-
-    // Higher Timeline layer overrides both Script & CSS layers until cleared.
-    let motion_host = h.world().resource::<UiMotionPort>().host();
-    let backend = h.world().resource::<UiPropertyPort>().backend();
-    let op_target = UiAnimTarget::Longhand(opacity_id());
-    motion_host.set_timeline_override(h.world_mut(), canvas, el, &op_target, true);
-    backend
-        .write_layer_value(h.world_mut(), canvas, el, &op_target, Value::Float(0.95), true)
-        .unwrap();
-    assert_close(h.opacity("#target"), 0.95);
-
-    // Clearing Timeline & killing Script restores control cleanly to CSS animation (0.2).
-    motion_host.set_timeline_override(h.world_mut(), canvas, el, &op_target, false);
-    op_h.kill(h.world_mut()).unwrap();
-    let target_node = h.node("#target");
-    h.world_mut()
-        .resource_mut::<UiDocumentStore>()
-        .get_mut(canvas)
-        .unwrap()
-        .clear_style_at(target_node, opacity_id())
-        .unwrap();
-    h.step(0.25);
-    assert_close(h.opacity("#target"), 0.2);
-
-    h.step(0.5);
-    assert!(!fill_h.is_active(h.world()));
-    assert!(!stroke_w.is_active(h.world()));
-    assert!(!stroke_c.is_active(h.world()));
-    assert!(!pos_h.is_active(h.world()));
-}
-
-#[test]
 fn delay_interruption_emits_transition_cancel_and_animation_iteration_emits_update() {
     let mut h = UiAppHarness::new(
         r#"<html><head><style>
@@ -537,12 +392,11 @@ fn delay_interruption_emits_transition_cancel_and_animation_iteration_emits_upda
 }
 
 #[test]
-fn css_material_transitions_keyframes_restore_and_script_tween_precedence() {
+fn css_material_transitions_and_keyframes_restore() {
     let mut h = UiAppHarness::new(
         r#"<html><head><style>
         #box { width: 10px; height: 10px; -acacia-material-mix: 1; transition: -acacia-material-mix 1s linear; }
         #box.off { -acacia-material-mix: 0; }
-        #box.held { -acacia-material-mix: 1; }
         @keyframes pulse_mix { 0% { -acacia-material-mix: 0.2; } 100% { -acacia-material-mix: 0.8; } }
         #absent { width: 10px; height: 10px; animation: pulse_mix 1s linear; }
         </style></head><body><div id="box"></div><div id="absent"></div></body></html>"#,
@@ -563,7 +417,7 @@ fn css_material_transitions_keyframes_restore_and_script_tween_precedence() {
     // Frame 0 `@keyframes` samples 0% (`0.2`) onto `#absent`, which had no base `material-mix`.
     assert_eq!(read_mix(&h, "#absent"), Some(Value::from_f32(0.2)));
 
-    // Delayed transition on `material-mix` samples at 0.5s cleanly.
+    // Transition on `material-mix` samples at 0.5s cleanly.
     h.set_class("#box", "off", true);
     h.step(0.0);
     h.step(0.5);
@@ -576,27 +430,6 @@ fn css_material_transitions_keyframes_restore_and_script_tween_precedence() {
     h.step(0.5);
     assert_eq!(read_mix(&h, "#box"), Some(Value::Float(0.0)));
     assert_eq!(read_mix(&h, "#absent"), None);
-
-    // Script TweenTarget::ui_material_float reserves & suppresses concurrent CSS transitions on `material-mix`.
-    let canvas = h.canvas;
-    let box_el = h.element("#box");
-    let mat_tween = TweenTarget::ui_material_float(canvas, box_el, "mix").unwrap();
-    let clip = acacia_tween::TweenClip::to(mat_tween, 0.4, 1.0, TweenSettings::default())
-        .unwrap()
-        .play(h.world_mut())
-        .unwrap();
-    h.step(0.5);
-    let Some(Value::Float(held)) = read_mix(&h, "#box") else {
-        panic!("expected script material-mix");
-    };
-    assert!((held - 0.2).abs() < 1e-4, "expected 0.2, got {held}");
-    h.set_class("#box", "off", false);
-    h.step(0.5);
-    let Some(Value::Float(final_mix)) = read_mix(&h, "#box") else {
-        panic!("expected final script material-mix");
-    };
-    assert!((final_mix - 0.4).abs() < 1e-4, "expected 0.4, got {final_mix}");
-    assert!(!clip.is_active(h.world()));
 }
 
 #[test]
@@ -694,118 +527,4 @@ fn css_transition_and_animation_audio_cues_fire_without_data_on() {
             && c.3 == AudioCueSource::Url("sfx/a_end.wav".into())
     }));
     assert!(h.motion_actions().iter().all(|r| r.0 != plain_node));
-}
-
-#[test]
-fn timeline_layer_persists_across_restyle_script_and_css_and_yields_back_on_release() {
-    let mut h = UiAppHarness::new(
-        r#"<html><head><style>
-        @keyframes pulse { 0% { opacity: 0.2; } 100% { opacity: 0.8; } }
-        #base { width: 40px; height: 20px; opacity: 0.3; transition: width 1s linear; }
-        #base.wide { width: 120px; }
-        #anim { width: 40px; height: 20px; animation: pulse 1s linear infinite; }
-        </style></head><body><div id="base"></div><div id="anim"></div></body></html>"#,
-    );
-
-    let canvas = h.canvas;
-    let base_el = h.element("#base");
-    let anim_el = h.element("#anim");
-    let op_target = UiAnimTarget::Longhand(opacity_id());
-    let width_id = acacia_ui_style::longhand_id("width").unwrap();
-    let width_target = UiAnimTarget::Longhand(width_id);
-
-    let motion_host = h.world().resource::<UiMotionPort>().host();
-    let backend = h.world().resource::<UiPropertyPort>().backend();
-
-    // 1. Timeline overrides base opacity and holds through concurrent restyles & script writes.
-    motion_host.set_timeline_override(h.world_mut(), canvas, base_el, &op_target, true);
-    backend
-        .write_layer_value(h.world_mut(), canvas, base_el, &op_target, Value::Float(0.92), true)
-        .unwrap();
-    assert_close(h.opacity("#base"), 0.92);
-
-    // Concurrent CSS restyle (class toggle) + Script immediate write must not clobber Timeline.
-    h.set_class("#base", "wide", true);
-    backend
-        .write_script_value(
-            h.world_mut(),
-            canvas,
-            base_el,
-            opacity_id(),
-            acacia_ui_api::motion::UiPropertyValueShape::Number,
-            Value::Float(0.55),
-        )
-        .unwrap();
-    assert_close(h.opacity("#base"), 0.92);
-    h.step(0.5);
-    assert_close(h.opacity("#base"), 0.92);
-
-    // Release Timeline: Script's underlying value (0.55) resumes cleanly on the settled frame!
-    motion_host.set_timeline_override(h.world_mut(), canvas, base_el, &op_target, false);
-    h.step(0.0);
-    assert_close(h.opacity("#base"), 0.55);
-
-    // Clear Script override: base CSS style (0.3) resumes cleanly!
-    let base_node = h.node("#base");
-    h.world_mut()
-        .resource_mut::<UiDocumentStore>()
-        .get_mut(canvas)
-        .unwrap()
-        .clear_style_at(base_node, opacity_id())
-        .unwrap();
-    h.step(0.0);
-    assert_close(h.opacity("#base"), 0.3);
-
-    // 2. Timeline overrides an active CSS transition and yields back cleanly.
-    // Finish settling #base.wide at 120px first so reversing starts a full 1s transition.
-    h.step(1.0);
-    assert_close(h.width_px("#base"), 120.0);
-    h.set_class("#base", "wide", false);
-    h.step(0.0);
-    h.step(0.25);
-    let mid_width = h.width_px("#base");
-    assert!(mid_width > 40.0 && mid_width < 120.0);
-
-    motion_host.set_timeline_override(h.world_mut(), canvas, base_el, &width_target, true);
-    backend
-        .write_layer_value(h.world_mut(), canvas, base_el, &width_target, Value::Float(250.0), true)
-        .unwrap();
-    h.step(0.25);
-    assert_close(h.width_px("#base"), 250.0);
-    motion_host.set_timeline_override(h.world_mut(), canvas, base_el, &width_target, false);
-    h.step(0.25);
-    let resumed_width = h.width_px("#base");
-    assert!(
-        resumed_width < mid_width && resumed_width > 40.0,
-        "transition should resume toward 40px, got {resumed_width} (mid was {mid_width})"
-    );
-
-    // Releasing a timeline override after the transition completes must snap straight
-    // back to base style (40px) rather than starting a spurious transition from 250px.
-    h.step(0.5);
-    assert_close(h.width_px("#base"), 40.0);
-    motion_host.set_timeline_override(h.world_mut(), canvas, base_el, &width_target, true);
-    backend
-        .write_layer_value(h.world_mut(), canvas, base_el, &width_target, Value::Float(250.0), true)
-        .unwrap();
-    h.step(0.05);
-    assert_close(h.width_px("#base"), 250.0);
-    motion_host.set_timeline_override(h.world_mut(), canvas, base_el, &width_target, false);
-    h.step(0.05);
-    assert_close(h.width_px("#base"), 40.0);
-
-    // 3. Timeline overrides active @keyframes animation and yields back to the advancing animation.
-    motion_host.set_timeline_override(h.world_mut(), canvas, anim_el, &op_target, true);
-    backend
-        .write_layer_value(h.world_mut(), canvas, anim_el, &op_target, Value::Float(0.11), true)
-        .unwrap();
-    h.step(0.25);
-    assert_close(h.opacity("#anim"), 0.11);
-    motion_host.set_timeline_override(h.world_mut(), canvas, anim_el, &op_target, false);
-    h.step(0.25);
-    let resumed_op = h.opacity("#anim");
-    assert!(
-        (resumed_op - 0.11).abs() > 0.05 && resumed_op > 0.2,
-        "CSS @keyframes should resume advancing once timeline releases, got {resumed_op}"
-    );
 }

@@ -3,9 +3,11 @@
 
 use crate::systems::hit_test::canvas_pointer_position;
 
+mod bind_style;
 pub(super) mod draw_list;
 mod inline_spans;
 pub(super) mod keyed;
+mod pooled_copies;
 pub(super) mod table;
 mod work_counters;
 include!("layout_and_cache.rs");
@@ -69,7 +71,6 @@ include!("generated_content.rs");
 include!("presentation_geometry.rs");
 include!("transforms.rs");
 include!("transforms_3d.rs");
-include!("immediate_styles.rs");
 include!("position_and_replaced.rs");
 
 use crate::test_support::systems::{
@@ -78,10 +79,10 @@ use crate::test_support::systems::{
     assert_close, assert_rect, atlas_region, box_doc, build_test_state, canvas, canvas_on_window, canvas_rect,
     clip_doc, conditional_document, covered_surface, custom_property_css, derived_content, element, element_rect,
     ellipsis_id, empty_doc, focus_kinds, focused, font_size_css, font_size_document, hits_at, holds, input_canvas,
-    input_canvas_scaled, inset_document, keys_under, laid_out_width, line_width, mount_text_canvas, mounted_longhand,
-    move_focus, named, navigation_world, node_index, node_layout, notched_window, offset_of, overlay_document,
-    platform_id, poison, publish, raster_keys, reached, resolved, restyle, root_font_size_css, root_font_size_document,
-    same_glyphs_apart, scaled_overlay_state, scaled_text_node, scroll_canvas, semantics, set_inline_style_property,
+    input_canvas_scaled, inset_document, keys_under, laid_out_width, line_width, mount_text_canvas, move_focus, named,
+    navigation_world, node_index, node_layout, notched_window, offset_of, overlay_document, platform_id,
+    platform_id_for, poison, publish, raster_keys, reached, resolved, restyle_class, root_font_size_css,
+    root_font_size_document, same_glyphs_apart, scaled_overlay_state, scaled_text_node, scroll_canvas, semantics,
     shape_overflowing, shape_tracked, shape_under, shape_worded, shaped_case, shaped_direction, shaped_glyphs,
     shaped_line_heights, show_element, stage_doc, stated, stated_root_size, surface, text_child_idx, two_display_world,
     viewport_document, viewport_scroll_area, walk_by_name, width_of, world_with_text_in_container,

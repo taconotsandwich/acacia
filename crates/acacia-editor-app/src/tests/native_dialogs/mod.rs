@@ -2,6 +2,46 @@ use super::*;
 use acacia_editor::state::{ConsoleEntry, ConsoleLevel};
 
 #[test]
+fn unsaved_changes_dialogs_use_custom_three_choice_buttons_and_cancel_on_dismissal() {
+    use rfd::MessageDialogResult;
+
+    assert_eq!(
+        format!("{:?}", three_choice_buttons(WORLD_SAVE_BUTTONS)),
+        r#"YesNoCancelCustom("Save", "Don't Save", "Cancel")"#
+    );
+    assert_eq!(
+        format!("{:?}", three_choice_buttons(PREVIEW_SAVE_BUTTONS)),
+        r#"YesNoCancelCustom("Apply", "Discard", "Cancel")"#
+    );
+
+    for (response, expected) in [
+        (MessageDialogResult::Custom("Save".into()), SaveDecision::Save),
+        (MessageDialogResult::Custom("Don't Save".into()), SaveDecision::Discard),
+        (MessageDialogResult::Custom("Cancel".into()), SaveDecision::Cancel),
+        (MessageDialogResult::Cancel, SaveDecision::Cancel),
+        (MessageDialogResult::Yes, SaveDecision::Cancel),
+        (MessageDialogResult::No, SaveDecision::Cancel),
+        (MessageDialogResult::Ok, SaveDecision::Cancel),
+        (MessageDialogResult::Custom("Apply".into()), SaveDecision::Cancel),
+    ] {
+        assert_eq!(three_choice_decision(WORLD_SAVE_BUTTONS, response), expected);
+    }
+
+    for (response, expected) in [
+        (MessageDialogResult::Custom("Apply".into()), SaveDecision::Save),
+        (MessageDialogResult::Custom("Discard".into()), SaveDecision::Discard),
+        (MessageDialogResult::Custom("Cancel".into()), SaveDecision::Cancel),
+        (MessageDialogResult::Cancel, SaveDecision::Cancel),
+        (MessageDialogResult::Yes, SaveDecision::Cancel),
+        (MessageDialogResult::No, SaveDecision::Cancel),
+        (MessageDialogResult::Ok, SaveDecision::Cancel),
+        (MessageDialogResult::Custom("Save".into()), SaveDecision::Cancel),
+    ] {
+        assert_eq!(three_choice_decision(PREVIEW_SAVE_BUTTONS, response), expected);
+    }
+}
+
+#[test]
 fn window_close_prompt_uses_save_discard_cancel_and_cancels_without_an_answer() {
     use rfd::MessageDialogResult;
     for (response, expected) in [

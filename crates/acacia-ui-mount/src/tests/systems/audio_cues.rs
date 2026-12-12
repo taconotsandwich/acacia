@@ -108,8 +108,10 @@ fn dispatches_css_hover_click_and_inherited_volume_through_port() {
     world.resource_mut::<EngineEventQueue>().begin_frame();
     {
         let mounted = state_mut(&mut world, entity);
-        mounted.nodes[btn as usize].pseudo_state |= PseudoState::HOVER;
-        mounted.nodes[btn as usize].mark(acacia_ui_layout::DirtyFlags::STYLE_DIRTY);
+        let mut node = mounted.live_node_mut(btn).unwrap();
+        let next = node.state().pseudo_state | PseudoState::HOVER;
+        node.set_pseudo_state(next);
+        node.mark_dirty(acacia_ui_layout::DirtyFlags::STYLE_DIRTY);
     }
     ui_style_resolution_system(&mut world);
     push_event(&mut world, entity, btn, UiEventId::Hover, UiEventPhase::Start);
@@ -228,8 +230,14 @@ fn transition_and_animation_cues_fire_without_data_on() {
     ui_audio_cue_system(&mut world);
     probe.take();
 
-    state_mut(&mut world, entity).write_class_at(boxed, "dim", true);
-    state_mut(&mut world, entity).write_class_at(spin, "on", true);
+    state_mut(&mut world, entity)
+        .live_node_mut(boxed)
+        .unwrap()
+        .write_class("dim", true);
+    state_mut(&mut world, entity)
+        .live_node_mut(spin)
+        .unwrap()
+        .write_class("on", true);
 
     world.resource_mut::<EngineEventQueue>().begin_frame();
     ui_style_resolution_system(&mut world);

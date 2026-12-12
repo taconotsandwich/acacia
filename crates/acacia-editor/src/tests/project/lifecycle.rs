@@ -183,10 +183,8 @@ fn ensure_source_generator_dll_aborts_when_already_cancelled() {
 
 #[test]
 fn ensure_source_generator_dll_targets_workspace_generator_csproj() {
-    // The staleness fix hinges on rebuilding the exact csproj whose Debug
-    // output the editor's Directory.Build.props references as a prebuilt
-    // analyzer. Assert that path resolves to the in-tree generator project so
-    // a refactor of the workspace layout can't silently sever the rebuild.
+    // Assert that the workspace generator project resolves from the workspace
+    // root so a refactor of the workspace layout cannot silently sever the rebuild.
     let generator_project =
         workspace_root().join("dotnet/Acacia/SourceGenerator/Acacia.SourceGenerator.csproj");
     assert!(
@@ -399,8 +397,8 @@ fn opening_a_checkout_that_ships_only_the_baseline_imports_it_for_this_machine()
     // store however complete its manifests look.
     assert!(
         matches!(
-            prepare_editor_target(&service, &project_dir, &|_| {}).unwrap(),
-            EditorTargetHeal::FirstImportOnThisMachine { .. }
+            service.prepare_editor_target().unwrap(),
+            acacia_import::EditorTargetHeal::FirstImportOnThisMachine { .. }
         ),
         "a manifest read from the baseline is not an import this machine has done"
     );

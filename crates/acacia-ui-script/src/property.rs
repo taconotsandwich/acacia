@@ -1,14 +1,9 @@
-//! Serving a property by its row.
+//! Serving a control property by its state-property row.
 //!
-//! Three commands name a property by identifier: read it, write it, clear it.
-//! What the identifier means is not decided here. The registry row says
-//! whether the property exists, what may be done with it and which value kinds
-//! it takes, so a refusal is read off the row before anything is touched, and
-//! a property added to the registry is served without a command added for it.
-//!
-//! A longhand goes to the style surface. Element state goes to the same
-//! presentation functions the facet commands call, so a value written by
-//! property identifier and one written through its own command cannot differ.
+//! Three commands name a control property by identifier: read it, write it,
+//! clear it. The state-property registry row says whether the property exists,
+//! what may be done with it and which value kinds it takes, so a refusal is
+//! read off the row before anything is touched.
 
 use std::ops::Range;
 
@@ -18,46 +13,40 @@ use acacia_ui_api::{
     UiLengthPercentage, UiLengthPercentageUnit, UiPropertyAccess, UiPropertyId, UiPropertyValue, UiPropertyValueData,
     UiRange, UiSliceRef, UiStateProperty, UiStringRef,
 };
-use acacia_ui_style::property::registry::UiProperty;
 use acacia_value::Value;
 
 use super::{owner, read, write};
 use crate::arena::{UiMessageArena, arena_slice, arena_str};
-use crate::value::{binding_value, canonical_material_value, collection_key, wire_material_value};
+use crate::value::{binding_value, collection_key};
+use acacia_ui_mount::CompiledBindingTarget;
 use acacia_ui_mount::action_events::UiActionSink;
 use acacia_ui_mount::mounted::UiDocumentStore;
 use acacia_ui_mount::presentation::binding::{drive, writable};
 use acacia_ui_mount::presentation::{
-    UiBindingValue, clear_presentation_material_property, clear_presentation_style, element_of, presentation_checked,
-    presentation_element_rect, presentation_enabled, presentation_focus_within, presentation_number,
-    presentation_selected_index, presentation_selected_key, presentation_selected_keys, presentation_text,
-    presentation_text_selection, presentation_visible, set_presentation_checked, set_presentation_enabled,
-    set_presentation_material_property, set_presentation_number, set_presentation_selected_index,
-    set_presentation_selected_key, set_presentation_selected_keys, set_presentation_style, set_presentation_text,
-    set_presentation_text_ranges, set_presentation_text_selection, set_presentation_visible,
-    try_presentation_set_scroll_offset,
+    UiBindingValue, element_of, presentation_checked, presentation_element_rect, presentation_enabled,
+    presentation_focus_within, presentation_number, presentation_selected_index, presentation_selected_key,
+    presentation_selected_keys, presentation_text, presentation_text_selection, presentation_visible,
+    set_presentation_checked, set_presentation_enabled, set_presentation_number, set_presentation_selected_index,
+    set_presentation_selected_key, set_presentation_selected_keys, set_presentation_text, set_presentation_text_ranges,
+    set_presentation_text_selection, set_presentation_visible, try_presentation_set_scroll_offset,
 };
 use acacia_ui_mount::systems::controls::{ControlKind, control_kind};
 
-/// The row `property` names, when it allows `wanted`.
+/// The control-property row `property` names, when it allows `wanted`.
 ///
-/// An identifier nothing carries and a property that does not allow the access
-/// are different mistakes, so they are different refusals.
+/// An identifier that does not name a control property and a control property
+/// that does not allow the access are different mistakes, so they are different
+/// refusals.
 fn row(
     property: UiPropertyId,
     wanted: UiPropertyAccess,
     refused: UiCommandError,
-) -> Result<UiProperty, UiCommandError> {
-    let row = UiProperty::find(property).ok_or(UiCommandError::UnknownProperty)?;
-    row.access().allows(wanted).then_some(row).ok_or(refused)
+) -> Result<&'static UiStateProperty, UiCommandError> {
+    let row = UiStateProperty::find(property).ok_or(UiCommandError::UnknownProperty)?;
+    row.access.allows(wanted).then_some(row).ok_or(refused)
 }
 
-/// Read one property of `element`.
-///
-/// A longhand answers what the element's style last resolved to. Commands run
-/// before the frame's style pass, so a longhand written earlier in the same
-/// frame reads back as it was resolved the frame before. A longhand whose
-/// resolved value has no canonical form is refused as not readable.
+/// Read one control property of `element`.
 ///
 /// A selection that holds nothing answers no value rather than a refusal.
 pub(super) fn get(
@@ -67,16 +56,8 @@ pub(super) fn get(
     property: UiPropertyId,
     out: &mut UiMessageArena,
 ) -> Result<UiCommandResultValue, UiCommandError> {
-    let value = match row(property, UiPropertyAccess::READ, UiCommandError::PropertyNotReadable)? {
-        UiProperty::Style(longhand) => read(store, element, |state| {
-            let node = element_of(state, element)?;
-            longhand
-                .value_of(state.style(node), out)
-                .map(Some)
-                .ok_or(UiCommandError::PropertyNotReadable)
-        })?,
-        UiProperty::State(_) => state_value(world, store, element, property, out)?.map(UiPropertyValue::new),
-    };
+    let _ = row(property, UiPropertyAccess::READ, UiCommandError::PropertyNotReadable)?;
+    let value = state_value(world, store, element, property, out)?.map(UiPropertyValue::new);
     Ok(value.map_or_else(UiCommandResultValue::none, |value| {
         UiCommandResultValue::new(UiCommandResultValueData::Property(value))
     }))
@@ -141,7 +122,7 @@ fn state_value(
     })
 }
 
-/// Write one property of `element`, reporting whether anything changed.
+/// Write one control property of `element`, reporting whether anything changed.
 pub(super) fn set(
     store: &mut UiDocumentStore,
     stream: Option<&mut UiActionSink<'_>>,
@@ -150,14 +131,8 @@ pub(super) fn set(
     value: &UiPropertyValue,
     arena: &[u8],
 ) -> Result<bool, UiCommandError> {
-    match row(property, UiPropertyAccess::WRITE, UiCommandError::PropertyNotWritable)? {
-        // The longhand's own row checks the value against the kinds and the
-        // keywords it accepts.
-        UiProperty::Style(_) => write(store, element, |state| {
-            set_presentation_style(state, element, property, value, arena)
-        }),
-        UiProperty::State(state_row) => set_state(store, stream, element, state_row, value, arena),
-    }
+    let state_row = row(property, UiPropertyAccess::WRITE, UiCommandError::PropertyNotWritable)?;
+    set_state(store, stream, element, state_row, value, arena)
 }
 
 /// Write one piece of element state.
@@ -243,32 +218,32 @@ fn set_state(
         // it, after the same question about whether the element offers it.
         _ => {
             let node = element_of(state, element)?;
-            writable(state, node, property)?;
-            Ok(drive(state, node, property, &value, None))
+            let target = CompiledBindingTarget::Property(property);
+            writable(state, node, target)?;
+            Ok(drive(state, node, target, &value, None))
         }
     })
 }
 
-/// Hand one property of `element` back to what it would be unwritten.
+/// Hand one control property of `element` back to what it would be unwritten.
 ///
-/// A longhand goes back to the cascade and a selection goes back to holding
-/// nothing. Other element state has no unwritten value to go back to -- an
-/// element is checked or it is not -- so its row does not allow clearing and
-/// the request is refused before the element is looked at.
+/// A selection goes back to holding nothing. Other element state has no
+/// unwritten value to go back to -- an element is checked or it is not -- so
+/// its row does not allow clearing and the request is refused before the
+/// element is looked at.
 pub(super) fn clear(
     store: &mut UiDocumentStore,
     element: UiElementId,
     property: UiPropertyId,
 ) -> Result<bool, UiCommandError> {
-    let row = row(property, UiPropertyAccess::CLEAR, UiCommandError::PropertyNotWritable)?;
-    write(store, element, |state| match (row, property) {
-        (UiProperty::Style(_), _) => clear_presentation_style(state, element, property),
-        (_, UiPropertyId::SELECTED_INDEX) => set_presentation_selected_index(state, element, None),
-        (_, UiPropertyId::SELECTED_KEY) => set_presentation_selected_key(state, element, None),
-        (_, UiPropertyId::SELECTED_KEYS) => set_presentation_selected_keys(state, element, &[]),
+    let _ = row(property, UiPropertyAccess::CLEAR, UiCommandError::PropertyNotWritable)?;
+    write(store, element, |state| match property {
+        UiPropertyId::SELECTED_INDEX => set_presentation_selected_index(state, element, None),
+        UiPropertyId::SELECTED_KEY => set_presentation_selected_key(state, element, None),
+        UiPropertyId::SELECTED_KEYS => set_presentation_selected_keys(state, element, &[]),
         // A row that allows clearing and is not named above was added to
         // the registry without a way to empty it.
-        (UiProperty::State(_), _) => Err(UiCommandError::PropertyNotWritable),
+        _ => Err(UiCommandError::PropertyNotWritable),
     })
 }
 
@@ -294,63 +269,6 @@ fn is_text_input(state: &acacia_ui_mount::MountedUiInstance, node: u32) -> bool 
 /// Scrolling is measured in the pixels the content is laid out in; a
 /// percentage or a font-relative length would need a reference this command
 /// does not carry.
-/// Read one custom material property of `element`.
-pub(super) fn get_material_property(
-    world: &World,
-    store: &UiDocumentStore,
-    element: UiElementId,
-    property: acacia_ui_api::UiStringRef,
-    arena: &[u8],
-    out: &mut UiMessageArena,
-) -> Result<UiCommandResultValue, UiCommandError> {
-    let property = arena_str(arena, property).ok_or(UiCommandError::WrongValueKind)?;
-    if property.is_empty() {
-        return Err(UiCommandError::UnknownProperty);
-    }
-    let value = read(store, element, |state| {
-        let node = element_of(state, element)?;
-        Ok(state.material_property_in_world(node, world, property))
-    })?;
-    Ok(match value {
-        Some(value) => UiCommandResultValue::new(UiCommandResultValueData::Value(wire_material_value(&value, out))),
-        None => UiCommandResultValue::none(),
-    })
-}
-
-/// Write one custom material property override on `element`.
-pub(super) fn set_material_property(
-    store: &mut UiDocumentStore,
-    element: UiElementId,
-    property: acacia_ui_api::UiStringRef,
-    value: &acacia_ui_api::UiValue,
-    arena: &[u8],
-) -> Result<bool, UiCommandError> {
-    let property = arena_str(arena, property).ok_or(UiCommandError::WrongValueKind)?;
-    if property.is_empty() {
-        return Err(UiCommandError::UnknownProperty);
-    }
-    let canonical = canonical_material_value(*value, arena)?;
-    write(store, element, |state| {
-        set_presentation_material_property(state, element, property, canonical)
-    })
-}
-
-/// Clear one custom material property override on `element`.
-pub(super) fn clear_material_property(
-    store: &mut UiDocumentStore,
-    element: UiElementId,
-    property: acacia_ui_api::UiStringRef,
-    arena: &[u8],
-) -> Result<bool, UiCommandError> {
-    let property = arena_str(arena, property).ok_or(UiCommandError::WrongValueKind)?;
-    if property.is_empty() {
-        return Err(UiCommandError::UnknownProperty);
-    }
-    write(store, element, |state| {
-        clear_presentation_material_property(state, element, property)
-    })
-}
-
 fn local_pixels(length: UiLengthPercentage) -> Result<f32, UiCommandError> {
     match length.unit {
         UiLengthPercentageUnit::Px => Ok(length.value),

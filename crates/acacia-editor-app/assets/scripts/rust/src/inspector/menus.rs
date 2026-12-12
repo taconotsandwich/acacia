@@ -65,7 +65,7 @@ impl Menus {
         {
             (MORE, Target::More)
         } else {
-            if panel.target.target_type != "node" || snapshot.inspector_selection_count > 1 {
+            if panel.target.target_type != "node" {
                 return None;
             }
             // As Slint's header, the menu opens from the title, not the chevron.
@@ -76,6 +76,7 @@ impl Menus {
             if id == "inspector-overrides"
                 && event.what() == (UiEventId::Command, UiEventPhase::End)
                 && snapshot.selected_is_node_instance
+                && snapshot.inspector_selection_count <= 1
             {
                 (OVERRIDES, Target::Overrides)
             } else if (id == "field-menu" && event.what() == (UiEventId::Command, UiEventPhase::End)) || secondary {
@@ -111,7 +112,6 @@ impl Menus {
         let panel = InspectorPanel::from_snapshot(snapshot, &AssetStructurePanel::from_snapshot(snapshot));
         let enabled = target.stamp == panel.target.stamp
             && panel.target.target_type == "node"
-            && snapshot.inspector_selection_count <= 1
             && !snapshot.play_session_state.is_active();
         let entries = match &target.target {
             Target::Component { component, script } if popup == COMPONENT => {
@@ -132,7 +132,7 @@ impl Menus {
                 }
             }
             Target::Overrides if popup == OVERRIDES => {
-                let enabled = enabled && snapshot.selected_is_node_instance;
+                let enabled = enabled && snapshot.selected_is_node_instance && snapshot.inspector_selection_count <= 1;
                 vec![
                     item(
                         "inspector-source",
@@ -169,7 +169,7 @@ impl Menus {
                         snapshot.inspector_debug,
                     ),
                 ];
-                if panel.target.target_type == "node" && snapshot.inspector_selection_count <= 1 {
+                if panel.target.target_type == "node" {
                     let can_add = !options::component_options(snapshot, "").is_empty()
                         || options::component_picker_needs_build(snapshot);
                     entries.push(WindowMenuEntry::Separator);

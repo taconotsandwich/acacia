@@ -298,7 +298,6 @@ fn reapplying_the_dimensions_replaces_the_array_instead_of_growing_it() {
             force: true,
             engine_packages: packages.iter().map(|id| (*id).to_string()).collect(),
             skip_git_init: true,
-            ..Default::default()
         },
     )
     .unwrap();

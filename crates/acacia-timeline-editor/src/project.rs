@@ -105,6 +105,11 @@ pub fn timeline_add_track(
     name: &str,
     type_name: &str,
 ) -> Result<(AssetFilesystemOperation, String), EditorProjectError> {
+    if schema::is_retired_track_type(type_name) {
+        return Err(EditorProjectError::InvalidTimelineEdit(
+            "UiProperty tracks were removed. Animate the element in CSS.".to_string(),
+        ));
+    }
     let track_id = timeline_generate_id("track");
     let inserted = track_id.clone();
     let name = name.to_string();

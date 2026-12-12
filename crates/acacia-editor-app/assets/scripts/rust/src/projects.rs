@@ -1,8 +1,11 @@
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui_api::{UiActionId, UiActionPayloadData, UiDocumentInstanceId, UiPropertyId};
+use acacia_ui_api::{
+    UiActionId, UiActionPayloadData, UiDocumentInstanceId, UiElementId, UiEventId, UiEventPhase, UiPropertyId,
+};
 use acacia_ui_script::{UiActionEvent, UiCollectionRow, UiCollectionRows, UiPresentationCommands};
 
 use crate::{
+    elements::Elements,
     platform::{EditorPlatform, PlatformRequest},
     presentation,
 };
@@ -11,9 +14,13 @@ use crate::{
 pub struct Projects {
     previous: Option<(acacia_editor_host::new_project::NewProjectDraft, Option<u64>, bool)>,
     templates: Vec<acacia_editor_host::new_project::NewProjectTemplate>,
+    dialog: Option<UiElementId>,
 }
 
 impl Projects {
+    pub fn reset_dialog(&mut self) {
+        self.dialog = None;
+    }
     pub fn observe(&mut self, platform: &EditorPlatform) -> bool {
         let next = (
             platform.new_project.clone(),
@@ -60,9 +67,15 @@ impl Projects {
         true
     }
 
-    pub fn handle(event: &UiActionEvent, platform: &mut EditorPlatform) -> bool {
+    pub fn handle(&mut self, event: &UiActionEvent, platform: &mut EditorPlatform) -> bool {
         if platform.project_window != Some(event.window()) || !platform.new_project.open || platform.dialog_open {
             return false;
+        }
+        if event.authored_id() == "new-project-backdrop" && event.what() == (UiEventId::Popup, UiEventPhase::End) {
+            self.dialog = None;
+            platform.new_project.cancel();
+            platform.project_window = None;
+            return true;
         }
         match event.payload() {
             Some(UiActionPayloadData::Value(_)) if event.changed() == Some(UiPropertyId::TEXT) => {
@@ -76,8 +89,8 @@ impl Projects {
                     platform.new_project.edit(field, text);
                 }
             }
-            Some(UiActionPayloadData::Command(command))
-                if command.action == UiActionId::from_name("new-project-template") =>
+            Some(UiActionPayloadData::Value(_))
+                if event.changed() == Some(UiPropertyId::VALUE) && event.authored_id() == "project-template-radio" =>
             {
                 if let Some(template) = event.item_text_key() {
                     platform.new_project.edit("template", template);
@@ -89,21 +102,28 @@ impl Projects {
     }
 
     pub fn publish(
-        &self,
+        &mut self,
         commands: &mut UiPresentationCommands,
         document: UiDocumentInstanceId,
         window: u64,
+        elements: &Elements,
         rows: &mut UiCollectionRows,
     ) {
         let Some((draft, owner, busy)) = &self.previous else {
             return;
         };
-        presentation::flag(
-            commands,
-            document,
-            "new-project-open",
-            draft.open && *owner == Some(window),
-        );
+        let open = draft.open && *owner == Some(window);
+        if open {
+            if let Some(dialog) = elements.get("new-project-backdrop")
+                && self.dialog != Some(dialog)
+            {
+                let anchor = elements.get("top-bar").filter(|_| window == 0);
+                commands.open_modal(dialog, anchor);
+                self.dialog = Some(dialog);
+            }
+        } else if let Some(dialog) = self.dialog.take() {
+            commands.close_popup(dialog);
+        }
         presentation::flag(commands, document, "new-project-editable", !busy);
         presentation::flag(commands, document, "new-project-has-error", !draft.error.is_empty());
         for (name, value) in [
@@ -125,6 +145,7 @@ impl Projects {
                         .text("label", &template.label)
                         .text("description", &template.description)
                         .text("icon", &template.icon)
+                        .flag("selected", template.id == draft.template)
                         .text("class", if template.id == draft.template { "selected" } else { "" })
                 })
                 .collect(),

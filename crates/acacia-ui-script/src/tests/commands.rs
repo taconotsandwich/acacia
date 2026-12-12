@@ -77,9 +77,9 @@ fn a_text_selection_is_written_read_and_typed_over() {
     let (selected, read, replaced, caret) = queue(&mut world, |commands| {
         (
             commands.set_text_selection(field, 1, 5),
-            commands.get(field, UiPropertyId::TEXT_SELECTION),
+            commands.get_text_selection(field),
             commands.try_replace_selection(field, "y"),
-            commands.get(field, UiPropertyId::TEXT_SELECTION),
+            commands.get_text_selection(field),
         )
     });
     frame(&mut world);
@@ -106,16 +106,14 @@ fn a_text_selection_is_written_read_and_typed_over() {
 }
 
 #[test]
-fn text_ranges_are_written_by_their_identifier() {
+fn text_ranges_are_written_through_their_typed_command() {
     let (mut world, canvas) = world(CONTROLS);
     let field = element(&world, canvas, "field");
 
     let (written, unknown) = queue(&mut world, |commands| {
-        let keyword = commands.ranges_property(&[(0..3, "kw")]);
-        let missing = commands.ranges_property(&[(0..3, "missing")]);
         (
-            commands.set(field, UiPropertyId::TEXT_RANGES, keyword),
-            commands.set(field, UiPropertyId::TEXT_RANGES, missing),
+            commands.set_text_ranges(field, &[(0..3, "kw")]),
+            commands.set_text_ranges(field, &[(0..3, "missing")]),
         )
     });
     frame(&mut world);
@@ -125,7 +123,10 @@ fn text_ranges_are_written_by_their_identifier() {
     let store = world.resource::<acacia_ui_mount::mounted::UiDocumentStore>();
     let state = store.get(canvas).expect("the canvas is mounted");
     let node = state.resolve(field).expect("the handle is live");
-    let ranges: Vec<_> = state.nodes[node as usize]
+    let view = state.view();
+    let live = view.live_node(node).expect("the handle is live");
+    let ranges: Vec<_> = live
+        .state()
         .text_ranges
         .iter()
         .map(|range| (range.source.start, range.source.end))
@@ -152,25 +153,6 @@ fn a_selected_index_is_read_as_an_integer_and_cleared_to_no_value() {
     assert_eq!(served_property(&world, read), UiPropertyValueData::Integer(1));
     assert_eq!(served(&world, clear), UiCommandResultValueData::None);
     assert_eq!(served(&world, cleared), UiCommandResultValueData::None);
-}
-
-#[test]
-fn a_vector_material_property_reads_back_as_written() {
-    let (mut world, canvas) = world(CONTROLS);
-    let card = element(&world, canvas, "card");
-
-    let written = queue(&mut world, |commands| {
-        commands.set_material_property(card, "bounds", UiValue::vec4([0.1, 0.2, 0.3, 0.4]))
-    });
-    frame(&mut world);
-    assert_eq!(served(&world, written), UiCommandResultValueData::None);
-
-    let read = queue(&mut world, |commands| commands.get_material_property(card, "bounds"));
-    frame(&mut world);
-    let UiCommandResultValueData::Value(value) = served(&world, read) else {
-        panic!("a material property reads back as a value");
-    };
-    assert_eq!(value.data(), Ok(UiValueData::Vec4([0.1, 0.2, 0.3, 0.4])));
 }
 
 #[test]

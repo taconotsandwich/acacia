@@ -156,22 +156,6 @@ impl Reader<'_> {
                     parameter: self.string()?,
                 });
             }
-            10 => {
-                target.adapter = Some(AdapterTarget::Ui {
-                    entity: self.u64()?,
-                    slot: self.u64()?,
-                    generation: self.u32()?,
-                    property: self.u32()?,
-                });
-            }
-            11 => {
-                target.adapter = Some(AdapterTarget::UiMaterial {
-                    entity: self.u64()?,
-                    slot: self.u64()?,
-                    generation: self.u32()?,
-                    parameter: self.string()?,
-                });
-            }
             _ => return Err(TweenError::InvalidComposition),
         }
         Ok(target)

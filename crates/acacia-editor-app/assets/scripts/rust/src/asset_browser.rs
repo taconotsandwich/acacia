@@ -6,8 +6,7 @@ use acacia_editor::{
 use acacia_editor_host::session_thread::SessionHandle;
 use acacia_editor_theme as theme;
 use acacia_ui_api::{
-    UiActionPayloadData, UiDocumentInstanceId, UiElementId, UiEventId, UiEventPhase, UiLengthPercentage,
-    UiPointerButton, UiPropertyId,
+    UiActionPayloadData, UiDocumentInstanceId, UiElementId, UiEventId, UiEventPhase, UiPointerButton, UiPropertyId,
 };
 use acacia_ui_controls::value_edit::{ValueContext, ValueEffect};
 use acacia_ui_script::{
@@ -215,18 +214,28 @@ impl AssetBrowser {
             });
         presentation::text(commands, document, "asset-path", &path);
         self.zoom.publish(commands, document, &zoom_context(snapshot), elements);
-        for (name, property, value) in [
-            ("folders", "width", self.folder_width),
-            (
-                "asset-splitter",
-                "left",
-                self.folder_width - theme::SPLITTER_HIT_SIZE / 2.0,
-            ),
-        ] {
-            if let Some(element) = elements.get(name) {
-                crate::presentation::set_px(commands, element, property, value);
-            }
-        }
+        presentation::number(commands, document, "folders-w", f64::from(self.folder_width));
+        presentation::number(
+            commands,
+            document,
+            "asset-splitter-x",
+            f64::from(self.folder_width - theme::SPLITTER_HIT_SIZE / 2.0),
+        );
+        let zoom = view.zoom();
+        let preview = theme::ASSET_TILE_PREVIEW * zoom;
+        presentation::number(
+            commands,
+            document,
+            "asset-tile-w",
+            f64::from(theme::ASSET_TILE_W * zoom),
+        );
+        presentation::number(
+            commands,
+            document,
+            "asset-tile-h",
+            f64::from(preview + 2.0 * theme::SPACING_TIGHT + theme::ASSET_TILE_CAPTION_BLOCK),
+        );
+        presentation::number(commands, document, "asset-preview-h", f64::from(preview));
         if let Some(window) = self.clear_focus.take() {
             commands.clear_focus(window);
         }
@@ -240,7 +249,7 @@ impl AssetBrowser {
                     let row = assets::folder_row(node, &snapshot.asset_browser_folder);
                     UiCollectionRow::new(&row.path)
                         .text("name", &row.name)
-                        .text("indent", format!("depth-{}", row.depth.clamp(0, 16)))
+                        .number("depth", f64::from(row.depth.clamp(0, 16)))
                         .text("fill", if row.selected { "selected" } else { "" })
                         .text("count", count(&row))
                 })
@@ -285,48 +294,16 @@ impl AssetBrowser {
         let changed = collections.publish(commands, document, "assets", records);
         if let Some(content) = elements.get("assets") {
             commands.set_class(content, "asset-list", list);
-            for key in &keys {
-                for (slot, local) in [
-                    ("tile", "asset-entry"),
-                    ("preview", "asset-thumbnail"),
-                    ("image", "asset-thumbnail-image"),
-                ] {
+            for key in keys.iter().filter(|key| key.starts_with("asset:")) {
+                for (slot, local) in [("preview", "asset-thumbnail"), ("image", "asset-thumbnail-image")] {
                     self.items
                         .request(commands, content, format!("{slot}:{key}"), key, local, changed);
                 }
             }
         }
-        let zoom = view.zoom();
-        self.items.retain(commands, |slot, element, commands| {
-            let Some((kind, key)) = slot.split_once(':') else {
-                return false;
-            };
-            if !keys.iter().any(|known| known == key) {
-                return false;
-            }
-            let preview = theme::ASSET_TILE_PREVIEW * zoom;
-            let (width, height) = match (kind, list) {
-                ("image", _) => return true,
-                ("tile", true) => (UiLengthPercentage::percent(100.0), theme::ASSET_GRID_ROW_HEIGHT),
-                ("tile", false) => (
-                    UiLengthPercentage::px(theme::ASSET_TILE_W * zoom),
-                    preview + 2.0 * theme::SPACING_TIGHT + theme::ASSET_TILE_CAPTION_BLOCK,
-                ),
-                // A list row's folder glyph sits in an icon-sized box, an
-                // asset's in the list thumbnail's.
-                (_, true) => {
-                    let size = if key.starts_with("folder:") {
-                        theme::ICON_SIZE
-                    } else {
-                        theme::ASSET_LIST_THUMB_SIZE
-                    };
-                    (UiLengthPercentage::px(size), size)
-                }
-                (_, false) => (UiLengthPercentage::percent(100.0), preview),
-            };
-            crate::presentation::set_length(commands, element, "width", width);
-            crate::presentation::set_px(commands, element, "height", height);
-            true
+        self.items.retain(commands, |slot, _| {
+            slot.split_once(':')
+                .is_some_and(|(_, key)| keys.iter().any(|known| known == key))
         });
     }
 }

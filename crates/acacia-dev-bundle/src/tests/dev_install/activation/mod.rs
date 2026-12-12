@@ -108,3 +108,51 @@ fn reactivating_an_already_active_slot_validates_command_links() {
     let error = activate_bundle(&layout, &slot.id, InstallPlatform::Ubuntu).unwrap_err();
     assert!(error.contains("active command link is inconsistent"), "{error}");
 }
+
+#[cfg(unix)]
+#[test]
+fn dev_slot_activation_switches_and_uninstall_cleans_local_nuget_source() {
+    let temp = tempfile::tempdir().unwrap();
+    let home = temp.path().join("home");
+    fs::create_dir_all(&home).unwrap();
+    let layout = BundleLayout::resolve(Some(&temp.path().join("prefix")), Some(&home)).unwrap();
+    let first = layout.slot(&BundleId::parse("slot-a").unwrap());
+    let second = layout.slot(&BundleId::parse("slot-b").unwrap());
+    let source_a = stage(&temp.path().join("src-a"), &["acacia"]);
+    let source_b = stage(&temp.path().join("src-b"), &["acacia"]);
+    for src in [&source_a, &source_b] {
+        let nuget = src.join("lib/dotnet/nuget");
+        fs::create_dir_all(&nuget).unwrap();
+        fs::write(nuget.join("Acacia.Sdk.0.1.0.nupkg"), b"nupkg").unwrap();
+    }
+
+    install_bundle_slot(&source_a, "core", InstallPlatform::Ubuntu, &layout, &first, |_, _| {
+        Ok(())
+    })
+    .unwrap();
+    install_bundle_slot(&source_b, "core", InstallPlatform::Ubuntu, &layout, &second, |_, _| {
+        Ok(())
+    })
+    .unwrap();
+
+    let nuget_config = layout.nuget_config.as_ref().unwrap();
+    assert!(!nuget_config.exists(), "inactive slot install must not register source");
+
+    activate_bundle(&layout, &first.id, InstallPlatform::Ubuntu).unwrap();
+    let first_source = first.payload_dir.join("lib/dotnet/nuget");
+    assert!(
+        fs::read_to_string(nuget_config)
+            .unwrap()
+            .contains(&first_source.display().to_string())
+    );
+
+    activate_bundle(&layout, &second.id, InstallPlatform::Ubuntu).unwrap();
+    let second_source = second.payload_dir.join("lib/dotnet/nuget");
+    let after_switch = fs::read_to_string(nuget_config).unwrap();
+    assert!(after_switch.contains(&second_source.display().to_string()));
+    assert!(!after_switch.contains(&first_source.display().to_string()));
+
+    super::super::slot_uninstall::uninstall_bundle_slot(&layout, &second.id).unwrap();
+    let after_uninstall = fs::read_to_string(nuget_config).unwrap();
+    assert!(!after_uninstall.contains(r#"key="Acacia""#), "{after_uninstall}");
+}

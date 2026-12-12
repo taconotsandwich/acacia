@@ -50,6 +50,10 @@ pub enum WindowAccessibilityRole {
     Slider,
     /// Editable text.
     TextInput,
+    /// Multi-line editable text.
+    MultilineTextInput,
+    /// One run of text carrying character layout inside a text container.
+    TextRun,
     /// A report of how far along work is.
     Progress,
     ComboBox,
@@ -82,6 +86,45 @@ pub enum WindowAccessibilityOrientation {
     Vertical,
 }
 
+/// Reading direction of a text run.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum WindowAccessibilityTextDirection {
+    #[default]
+    LeftToRight,
+    RightToLeft,
+}
+
+/// Character layout of one text run node.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct WindowAccessibilityTextRun {
+    /// Reading direction of the run.
+    pub direction: WindowAccessibilityTextDirection,
+    /// UTF-8 byte length of each character in the run's text value.
+    pub character_lengths: Vec<u8>,
+    /// Position of each character from the run's leading edge, in physical pixels.
+    pub character_positions: Vec<f32>,
+    /// Advance width of each character, in physical pixels.
+    pub character_widths: Vec<f32>,
+}
+
+/// One end of a text selection inside a text run node.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct WindowAccessibilityTextPosition {
+    /// The text run node containing this position.
+    pub node: WindowAccessibilityNodeId,
+    /// Character index inside the run's `character_lengths`, or its length for the end of the run.
+    pub character_index: usize,
+}
+
+/// Text selection or caret position inside a text container.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct WindowAccessibilityTextSelection {
+    /// The stationary end of the selection, equal to `focus` for a caret.
+    pub anchor: WindowAccessibilityTextPosition,
+    /// The active end of the selection, where the caret sits.
+    pub focus: WindowAccessibilityTextPosition,
+}
+
 /// The value a node holds.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub enum WindowAccessibilityValue {
@@ -107,6 +150,8 @@ pub struct WindowAccessibilityActions {
     pub invoke: bool,
     pub set_value: bool,
     pub set_text: bool,
+    pub set_text_selection: bool,
+    pub replace_selected_text: bool,
 }
 
 impl WindowAccessibilityActions {
@@ -146,6 +191,8 @@ pub struct WindowAccessibilityNode {
     pub selected: bool,
     pub expanded: Option<bool>,
     pub orientation: Option<WindowAccessibilityOrientation>,
+    pub text_run: Option<WindowAccessibilityTextRun>,
+    pub text_selection: Option<WindowAccessibilityTextSelection>,
     pub actions: WindowAccessibilityActions,
 }
 
@@ -189,6 +236,10 @@ pub enum WindowAccessibilityRequest {
     SetValue(f64),
     /// Replace the node's text.
     SetText(String),
+    /// Set the node's text selection.
+    SetTextSelection(WindowAccessibilityTextSelection),
+    /// Replace the node's currently selected text.
+    ReplaceSelectedText(String),
 }
 
 /// One thing the platform asked, and of what.

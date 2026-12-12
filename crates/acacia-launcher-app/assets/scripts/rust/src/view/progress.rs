@@ -85,7 +85,7 @@ pub(super) fn show(view: &mut View, state: &LauncherState, now_ms: u64) {
             .enumerate()
             .map(|(index, segment)| {
                 UiCollectionRow::new(format!("segment:{index}"))
-                    .text("weight", format!("w{}", segment.weight))
+                    .number("weight", f64::from(segment.weight))
                     .text("state", state_class(segment.state))
             })
             .collect(),

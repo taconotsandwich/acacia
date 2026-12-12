@@ -2,11 +2,7 @@ use std::path::Path;
 
 use acacia_asset::{AssetRegistry, ImportTarget, ProjectImportStore, ProjectImportWrite};
 use acacia_core::AssetId;
-use acacia_editor_protocol::startup::{StartupEvent, StartupProgress, StartupStep};
-use acacia_import::{
-    HostPluginRole, ImportBatchCancellation, ImportBatchCompletion, ImportBatchProgress, ImportOutcome,
-    ProjectImportService, RegistryValidationMode,
-};
+use acacia_import::{HostPluginRole, ProjectImportService, RegistryValidationMode};
 
 use super::super::EditorProjectError;
 
@@ -20,128 +16,6 @@ pub(crate) fn project_import_service_for_project(
     // dedicated server, and the editor is not one. Every non-server role loads
     // the same importer set.
     project_import_service_for_project_target(project_dir, HostPluginRole::Client, &target, import_worker)
-}
-
-/// What opening a project had to do about the editor's own import target.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum EditorTargetHeal {
-    /// The store holds current editor outputs, so the open reads them as is.
-    AlreadyImported,
-    /// The store held no manifest for any target. Importing one is the first
-    /// import this project has ever had, not a gap worth remarking on.
-    FirstImport { imported: usize },
-    /// The store held manifests, but none for the editor. This is the case
-    /// worth telling the user about: without the heal every imported asset
-    /// would have resolved to nothing.
-    ImportedForOtherTargetsOnly { imported: usize },
-    /// The generation came from the tracked baseline, so the project has been
-    /// imported before but never on this machine. The manifests are real and
-    /// not one of the objects they name is here yet.
-    FirstImportOnThisMachine { imported: usize },
-    /// The editor target exists, but its inputs, importer, or output objects
-    /// changed since the last import.
-    RefreshedStale { imported: usize },
-}
-
-/// Prepare current imported outputs for the editor's own target.
-///
-/// A project imported by `acacia import` carries a manifest for the shipping
-/// role it was asked for and nothing for the editor's target. The editor reads
-/// only its own target, so on such a project every imported asset resolves to
-/// nothing: the hierarchy expands into stubs and the viewport comes up empty.
-/// Producing the missing manifest on open is what makes a CLI-imported project
-/// openable at all. Existing manifests are checked through the import service
-/// so source changes, importer upgrades, and missing objects refresh on open.
-///
-/// A store read from the tracked baseline heals too, manifest or not. The
-/// baseline is the asset-id map plus the manifests describing it and nothing
-/// else -- publishing one deliberately leaves the objects behind, because they
-/// are rebuildable per machine and never tracked. So a fresh clone carries a
-/// manifest for the editor's target whose every output is missing, and taking
-/// that manifest as proof of an import left the open to fail later on the first
-/// object it tried to read.
-pub(crate) fn prepare_editor_target(
-    service: &ProjectImportService,
-    project_dir: &Path,
-    progress: StartupProgress<'_>,
-) -> Result<EditorTargetHeal, EditorProjectError> {
-    progress(import_step("checking for changed assets"));
-    let store = ProjectImportStore::open(project_dir)?;
-    let from_baseline = store.is_baseline();
-    let had_editor_target = !from_baseline && store.manifest(service.target()).is_some();
-    if had_editor_target && service.stale_assets()?.is_empty() {
-        return Ok(EditorTargetHeal::AlreadyImported);
-    }
-    let had_other_targets = store.has_manifests();
-    drop(store);
-    progress(import_step(if had_editor_target {
-        "refreshing changed assets"
-    } else if from_baseline {
-        "first import on this machine"
-    } else if had_other_targets {
-        "first import for the editor"
-    } else {
-        "first import"
-    }));
-    let outcomes = import_all_reporting(service, progress)?;
-    let imported = outcomes.iter().filter(|outcome| !outcome.is_skipped()).count();
-    Ok(if had_editor_target {
-        EditorTargetHeal::RefreshedStale { imported }
-    } else if from_baseline {
-        EditorTargetHeal::FirstImportOnThisMachine { imported }
-    } else if had_other_targets {
-        EditorTargetHeal::ImportedForOtherTargetsOnly { imported }
-    } else {
-        EditorTargetHeal::FirstImport { imported }
-    })
-}
-
-fn import_step(detail: &str) -> StartupEvent {
-    StartupEvent::Step {
-        step: StartupStep::Import,
-        detail: detail.to_owned(),
-    }
-}
-
-/// Import every asset, reporting each one as it starts and as it finishes.
-fn import_all_reporting(
-    service: &ProjectImportService,
-    progress: StartupProgress<'_>,
-) -> Result<Vec<ImportOutcome>, EditorProjectError> {
-    let mut done = 0;
-    let mut total = None;
-    let mut report = |event: ImportBatchProgress| {
-        let action = match event {
-            ImportBatchProgress::Planned { actions } => {
-                total = Some(actions.len() as u64);
-                return;
-            }
-            ImportBatchProgress::ActionStarted { action } => action,
-            ImportBatchProgress::ActionCompleted {
-                action,
-                completed,
-                total: planned,
-                ..
-            } => {
-                done = completed as u64;
-                total = Some(planned as u64);
-                action
-            }
-            _ => return,
-        };
-        progress(StartupEvent::Item {
-            done,
-            total,
-            label: action.source_path,
-        });
-    };
-    let cancellation = ImportBatchCancellation::new();
-    match service.import_all_with_progress(&cancellation, &mut report)? {
-        ImportBatchCompletion::Published { outcomes, .. } => Ok(outcomes),
-        ImportBatchCompletion::Cancelled => {
-            unreachable!("a fresh import-all cancellation token cannot be cancelled")
-        }
-    }
 }
 
 /// Open the import service the editor reads a project through.

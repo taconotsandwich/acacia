@@ -125,6 +125,10 @@ pub(super) fn apply(
     let previous_source = state.focused_node.map(|node| UiActionSource::new(state, node));
     let target = if let Some(to) = to {
         Some(to)
+    } else if radio {
+        radio_step(state.view(), state.focused_node.unwrap(), step)
+    } else if tab {
+        controls::panels::tab_step(state.view(), state.focused_node.unwrap(), step)
     } else if let Some(target) = collection_focus_step(state, step) {
         target
     } else if let Some(target) = super::tree::navigate(state, step) {
@@ -135,10 +139,6 @@ pub(super) fn apply(
                 Some(node)
             }
         }
-    } else if tab {
-        controls::panels::tab_step(state.view(), state.focused_node.unwrap(), step)
-    } else if radio {
-        radio_step(state.view(), state.focused_node.unwrap(), step)
     } else {
         focus_step(state, step)
     };
@@ -147,6 +147,10 @@ pub(super) fn apply(
     };
     seat_focus(state, Some(target), UiFocusModality::Keyboard);
     if previous_source.as_ref().map(|source| source.element) == Some(state.identify(target)) {
+        if radio && !state.is_checked(target) {
+            super::publish::invoke(state, stream, canvas, window, modifiers, target, None);
+            return true;
+        }
         return false;
     }
     // A field Tab walks into has its whole text selected, so what is typed

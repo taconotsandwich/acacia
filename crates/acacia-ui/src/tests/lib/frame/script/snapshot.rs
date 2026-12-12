@@ -222,11 +222,10 @@ fn a_slot_nothing_has_committed_into_publishes_nothing() {
 fn a_record_carries_the_box_this_frame_laid_out_not_the_one_it_started_with() {
     let (mut world, canvas) = world(GEOMETRY);
     let near = element(&world, canvas, "near");
-    let width = acacia_ui_style::longhand_id("width").expect("width is a canonical longhand");
 
     queue(&mut world, |commands| {
         commands.declare_access(near);
-        commands.set(near, width, acacia_ui_mount::test_support::px_value(48.0))
+        commands.set_class(near, "wide", true)
     });
     frame(&mut world);
 

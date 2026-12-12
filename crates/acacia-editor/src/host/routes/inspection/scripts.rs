@@ -73,56 +73,105 @@ impl EditorSession {
     }
 }
 
-/// The C# scripts attached to all of `targets` (intersection by script key),
-/// each as `{ scriptType, fields }`. Scripts serialize separately from native
-/// components, so the inspector context exposes them under their own key.
+/// The C# scripts attached to all of `targets` (intersection by script
+/// descriptor identity when known, or script key otherwise), each as
+/// `{ scriptType, manifestKnown, fields, properties }`. Scripts serialize
+/// separately from native components, so the inspector context exposes them
+/// under their own key.
 pub(super) fn node_scripts_value(snapshot: &EditorPanelSnapshot, targets: &[String]) -> EditorHostValue {
     let target_nodes: Vec<&Node> = targets
         .iter()
         .filter_map(|id| snapshot.nodes.iter().find(|node| node.id == *id))
         .collect();
-    let Some((first, rest)) = target_nodes.split_first() else {
+    if target_nodes.is_empty() || target_nodes.len() != targets.len() {
         return EditorHostValue::List(Vec::new());
-    };
+    }
+    let (first, rest) = target_nodes.split_first().expect("non-empty targets checked above");
+    let mut seen_descriptor_ids = std::collections::HashSet::new();
     let scripts = first
         .scripts
         .iter()
-        .filter(|(name, _)| rest.iter().all(|node| node.scripts.contains_key(name.as_str())))
-        .map(|(name, fields)| script_state_value(snapshot, name, fields, &first.refs))
+        .filter_map(|(name, fields)| {
+            let behavior = snapshot
+                .script_behaviors
+                .iter()
+                .find(|behavior| behavior.simple_name == *name || behavior.is_named(name));
+            if let Some(behavior) = behavior
+                && !seen_descriptor_ids.insert(behavior.descriptor.id)
+            {
+                return None;
+            }
+            let mut target_entries = Vec::with_capacity(target_nodes.len());
+            target_entries.push((*first, fields));
+            for node in rest {
+                let entry = node_script_value(snapshot, node, name, behavior)?;
+                target_entries.push((*node, entry));
+            }
+            Some(script_state_value(name, behavior, &target_entries))
+        })
         .collect();
     EditorHostValue::List(scripts)
+}
+
+fn node_script_value<'a>(
+    snapshot: &EditorPanelSnapshot,
+    node: &'a Node,
+    script_name: &str,
+    behavior: Option<&crate::state::ScriptBehaviorEntry>,
+) -> Option<&'a acacia_binary::Value> {
+    if let Some(value) = node.scripts.get(script_name) {
+        return Some(value);
+    }
+    let behavior = behavior?;
+    node.scripts.iter().find_map(|(name, value)| {
+        snapshot
+            .script_behaviors
+            .iter()
+            .find(|candidate| candidate.simple_name == *name || candidate.is_named(name))
+            .filter(|candidate| candidate.descriptor.id == behavior.descriptor.id)
+            .map(|_| value)
+    })
 }
 
 /// One attached script's inspector payload for the Inspect route. Carries the raw
 /// serialized table (`fields`) as before, plus the descriptor-driven model so a
 /// headless agent reads back exactly what the UI renders: `manifestKnown` plus a
-/// `properties` list of `{schema, value}` for each editor-visible manifest field
-/// (value from the table, falling back to the descriptor default), mirroring the
-/// component-property shape. A script with no manifest entry reports
-/// `manifestKnown: false` and an empty `properties` list (the UI shows a notice).
+/// `properties` list of `{schema, value, hasMultipleValues}` for each
+/// editor-visible manifest field (value from the table, falling back to the
+/// descriptor default), mirroring the component-property shape. A script with no
+/// manifest entry reports `manifestKnown: false` and an empty `properties` list
+/// (the UI shows a notice).
 fn script_state_value(
-    snapshot: &EditorPanelSnapshot,
     script_name: &str,
-    fields: &acacia_binary::Value,
-    refs: &acacia_node::SerializedReferenceTable,
+    behavior: Option<&crate::state::ScriptBehaviorEntry>,
+    targets: &[(&Node, &acacia_binary::Value)],
 ) -> EditorHostValue {
-    let behavior = snapshot
-        .script_behaviors
-        .iter()
-        .find(|behavior| behavior.simple_name == script_name || behavior.is_named(script_name));
-    let table = fields.as_table();
+    let first_fields = targets[0].1;
     let properties = behavior
         .map(|behavior| {
             behavior
                 .editor_visible_fields()
                 .map(|field| {
-                    let value = property_value_for_field(
-                        &field.ty,
-                        table.and_then(|table| table.get(&field.name)),
-                        field.default_value.as_ref(),
-                        Some(refs),
-                    );
-                    object([("schema", property_schema_value(field)), ("value", value)])
+                    let values = targets
+                        .iter()
+                        .map(|(node, fields)| {
+                            property_value_for_field(
+                                &field.ty,
+                                fields.as_table().and_then(|table| table.get(&field.name)),
+                                field.default_value.as_ref(),
+                                Some(&node.refs),
+                            )
+                        })
+                        .collect::<Vec<_>>();
+                    let first = values.first().cloned().unwrap_or_else(|| {
+                        property_value_for_field(&field.ty, None, field.default_value.as_ref(), None)
+                    });
+                    let has_multiple_values = values.iter().any(|value| value != &first);
+                    object([
+                        ("schema", property_schema_value(field)),
+                        ("value", first),
+                        ("hasMultipleValues", has_multiple_values.into()),
+                    ])
                 })
                 .collect()
         })
@@ -130,7 +179,7 @@ fn script_state_value(
     object([
         ("scriptType", EditorHostValue::String(script_name.to_string())),
         ("manifestKnown", EditorHostValue::Bool(behavior.is_some())),
-        ("fields", toml_to_host_value(fields)),
+        ("fields", toml_to_host_value(first_fields)),
         ("properties", EditorHostValue::List(properties)),
     ])
 }

@@ -100,6 +100,9 @@ pub(super) fn install_bundle_slot(
         slot,
         transition.as_ref(),
     )?;
+    if active.as_ref() == Some(&slot.id) {
+        super::activation::register_slot_nuget_source(layout, slot, &receipt)?;
+    }
     if let (Some(backup), Some(old)) = (backup, old.as_ref())
         && let Err(err) = remove_owned_directory(&backup, old)
     {

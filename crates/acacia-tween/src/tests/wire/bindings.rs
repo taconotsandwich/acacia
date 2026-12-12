@@ -52,3 +52,73 @@ fn bounded_transport_rejects_truncation_wrong_indices_and_trailing_bytes() {
     bytes.push(0);
     assert!(decode(&bytes, &clip).is_err());
 }
+
+#[test]
+fn retired_ui_adapter_tags_are_rejected_while_surviving_adapter_tags_decode() {
+    let clip = TweenClip::to(
+        crate::TweenTarget::<f32>::named("value").unwrap(),
+        1.,
+        1.,
+        Default::default(),
+    )
+    .unwrap();
+    let header = || {
+        let mut bytes = b"ATB1".to_vec();
+        bytes.extend(1u32.to_le_bytes());
+        bytes.extend(0u32.to_le_bytes());
+        bytes.extend(0u32.to_le_bytes());
+        bytes.push(2); // ValueShape::Float
+        bytes
+    };
+
+    // Retired tag 10 (UI property) is rejected as InvalidComposition.
+    let mut ui_bytes = header();
+    ui_bytes.push(10);
+    ui_bytes.extend((1u64 << 32).to_le_bytes());
+    ui_bytes.extend(1u64.to_le_bytes());
+    ui_bytes.extend(1u32.to_le_bytes());
+    ui_bytes.extend(1u32.to_le_bytes());
+    assert!(matches!(decode(&ui_bytes, &clip), Err(TweenError::InvalidComposition)));
+
+    // Retired tag 11 (UI material parameter) is rejected as InvalidComposition.
+    let mut ui_mat_bytes = header();
+    ui_mat_bytes.push(11);
+    ui_mat_bytes.extend((1u64 << 32).to_le_bytes());
+    ui_mat_bytes.extend(1u64.to_le_bytes());
+    ui_mat_bytes.extend(1u32.to_le_bytes());
+    ui_mat_bytes.extend(3u32.to_le_bytes());
+    ui_mat_bytes.extend(b"mix");
+    assert!(matches!(
+        decode(&ui_mat_bytes, &clip),
+        Err(TweenError::InvalidComposition)
+    ));
+
+    // Surviving adapter tags (5..=9) keep decoding.
+    let mut audio_volume = header();
+    audio_volume.push(5);
+    audio_volume.extend(7u32.to_le_bytes());
+    assert!(decode(&audio_volume, &clip).is_ok());
+
+    let mut audio_pitch = header();
+    audio_pitch.push(6);
+    audio_pitch.extend(7u32.to_le_bytes());
+    assert!(decode(&audio_pitch, &clip).is_ok());
+
+    let mut camera_fov = header();
+    camera_fov.push(7);
+    camera_fov.extend((1u64 << 32).to_le_bytes());
+    assert!(decode(&camera_fov, &clip).is_ok());
+
+    let mut camera_ortho = header();
+    camera_ortho.push(8);
+    camera_ortho.extend((1u64 << 32).to_le_bytes());
+    assert!(decode(&camera_ortho, &clip).is_ok());
+
+    let mut material = header();
+    material.push(9);
+    material.extend(1u64.to_le_bytes());
+    material.extend(2u64.to_le_bytes());
+    material.extend(9u32.to_le_bytes());
+    material.extend(b"roughness");
+    assert!(decode(&material, &clip).is_ok());
+}

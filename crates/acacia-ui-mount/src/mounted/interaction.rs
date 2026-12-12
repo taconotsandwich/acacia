@@ -57,6 +57,7 @@ pub(crate) struct TypedField {
 /// the caret went with the text.
 pub(crate) struct PendingTextSelection {
     pub control: u32,
+    pub id: UiElementId,
     pub before: TextSelection,
     pub edited: bool,
 }

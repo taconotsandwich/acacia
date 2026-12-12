@@ -18,24 +18,31 @@ pub fn world_with_text_in_container(width: f32, text: &str) -> (World, acacia_co
         std::sync::Arc::new(crate::test_support::from_dom(dom, Vec::new())),
         None,
     );
-    state.nodes[0].computed_style.display = Display::Flex;
-    state.nodes[0].computed_style.flex_direction = acacia_ui_style::FlexDirection::Column;
-    state.nodes[0].computed_style.width = LengthPercentageAuto::Px(width);
-    state.nodes[0].computed_style.height = LengthPercentageAuto::Auto;
-    state.nodes[text_idx as usize].computed_style.width = LengthPercentageAuto::Auto;
-    state.nodes[text_idx as usize].computed_style.height = LengthPercentageAuto::Auto;
+    {
+        let mut root = state.live_node_mut(0).unwrap();
+        let style = &mut root.state_mut().computed_style;
+        style.display = Display::Flex;
+        style.flex_direction = acacia_ui_style::FlexDirection::Column;
+        style.width = LengthPercentageAuto::Px(width);
+        style.height = LengthPercentageAuto::Auto;
+    }
+    {
+        let mut text = state.live_node_mut(text_idx).unwrap();
+        let style = &mut text.state_mut().computed_style;
+        style.width = LengthPercentageAuto::Auto;
+        style.height = LengthPercentageAuto::Auto;
+    }
 
-    for i in 0..state.node_count() {
-        let style = computed_to_taffy(&state.nodes[i].computed_style);
-        let id = state.layout_tree.add_node(style, i as u32);
-        state.nodes[i].taffy_node = Some(id);
+    for i in 0..state.node_count() as u32 {
+        let style = computed_to_taffy(state.style(i));
+        let id = state.layout_tree.add_node(style, i);
+        state.live_node_mut(i).unwrap().state_mut().taffy_node = Some(id);
     }
     for (i, own) in children.iter().enumerate() {
+        let parent_taffy = state.view().live_node(i as u32).unwrap().state().taffy_node;
         for &child in own {
-            if let (Some(p), Some(c)) = (
-                state.nodes[i].taffy_node,
-                state.nodes[child as usize].taffy_node,
-            ) {
+            let child_taffy = state.view().live_node(child).unwrap().state().taffy_node;
+            if let (Some(p), Some(c)) = (parent_taffy, child_taffy) {
                 state.layout_tree.add_child(p, c);
             }
         }

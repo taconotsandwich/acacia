@@ -153,9 +153,5 @@ pub fn create_project(project: &Path) {
             std::fs::remove_file(marker).unwrap();
         }
     }
-    std::fs::write(
-        project.join("global.json"),
-        acacia_scripting_build::pinned_global_json(),
-    )
-    .unwrap();
+    acacia_project::scaffold::write_dotnet_global_json(project).unwrap();
 }

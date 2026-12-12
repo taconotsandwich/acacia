@@ -28,6 +28,10 @@ impl BuildCancelHandle {
         self.requested.load(Ordering::SeqCst)
     }
 
+    pub(in crate::project) fn cancellation_flag(&self) -> Arc<AtomicBool> {
+        Arc::clone(&self.requested)
+    }
+
     /// Mark cancellation requested and kill the live child, if any. Safe to call
     /// from a thread other than the worker, and idempotent.
     pub fn cancel(&self) {

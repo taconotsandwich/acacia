@@ -61,6 +61,10 @@ impl ProjectImportTransaction<'_> {
         self.coordinator_mut().stale_assets()
     }
 
+    pub(super) fn has_pending_changes(&mut self) -> Result<bool, ImportFailure> {
+        self.coordinator_mut().has_pending_changes()
+    }
+
     pub fn commit(self) -> Result<Sha256Digest, ImportFailure> {
         self.commit_report().map(|(generation, _)| generation)
     }
@@ -70,6 +74,10 @@ impl ProjectImportTransaction<'_> {
         self.finished = true;
         let report = self.coordinator().last_report().clone();
         Ok((generation, report))
+    }
+
+    pub(crate) fn is_asset_dir(&self, path: &Path) -> bool {
+        self.coordinator().is_asset_dir(path)
     }
 
     pub(crate) fn registry_asset_path(&self, path: &Path) -> Result<String, AssetRegistryError> {

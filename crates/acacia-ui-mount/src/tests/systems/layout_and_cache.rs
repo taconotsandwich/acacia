@@ -1,5 +1,4 @@
 use super::*;
-use crate::test_support::{color_value, integer_value, length_value, number_value, px_value};
 use acacia_ui_api::{UiEventId, UiEventPhase};
 use acacia_ui_style::LengthPercentageAuto;
 
@@ -93,13 +92,17 @@ fn text_reshapes_when_container_resizes() {
     {
         let store = world.get_resource_mut::<UiDocumentStore>().unwrap();
         let state = store.get_mut(entity).unwrap();
-        state.nodes[0].computed_style.width = LengthPercentageAuto::Px(60.0);
-        let taffy_id = state.nodes[0].taffy_node.unwrap();
-        let taffy_style = computed_to_taffy(&state.nodes[0].computed_style);
+        let (taffy_id, taffy_style) = {
+            let mut root = state.live_node_mut(0).unwrap();
+            root.state_mut().computed_style.width = LengthPercentageAuto::Px(60.0);
+            let taffy_id = root.state().taffy_node.unwrap();
+            let taffy_style = computed_to_taffy(root.style());
+            (taffy_id, taffy_style)
+        };
         state.layout_tree.set_style(taffy_id, taffy_style);
-        for node in &mut state.nodes {
-            node.dirty.insert(DirtyFlags::LAYOUT_DIRTY);
-        }
+        state.for_each_live_node_mut(|mut node| {
+            node.mark_dirty(DirtyFlags::LAYOUT_DIRTY);
+        });
     }
     ui_layout_system(&mut world);
 
@@ -141,17 +144,18 @@ fn measure_cache_reuses_shape_for_same_width() {
         let store = world.get_resource::<UiDocumentStore>().unwrap();
         let state = store.get(entity).unwrap();
         // The text child should have a cache entry at its final width bucket.
+        let text_live = state.view().live_node(text_child_idx()).unwrap();
         let final_width = {
-            let taffy_id = state.nodes[text_child_idx() as usize].taffy_node.unwrap();
+            let taffy_id = text_live.state().taffy_node.unwrap();
             state.layout_tree.layout(taffy_id).width
         };
         let bucket = width_bucket(final_width);
         let key = text_measure_key(
             text_child_idx(),
             bucket,
-            state.dom().nodes[text_child_idx() as usize].text().unwrap(),
-            &state.nodes[text_child_idx() as usize].computed_style,
-            state.nodes[text_child_idx() as usize].computed_style.direction,
+            text_live.node().text().unwrap(),
+            text_live.style(),
+            text_live.style().direction,
             acacia_ui_text::LineOverflow::Clip,
         );
         assert!(
@@ -205,10 +209,9 @@ fn dirty_same_size_layout_reuses_existing_final_shape() {
     {
         let store = world.get_resource_mut::<UiDocumentStore>().unwrap();
         let state = store.get_mut(entity).unwrap();
-        for node in &mut state.nodes {
-            node.dirty.insert(DirtyFlags::LAYOUT_DIRTY);
-            node.dirty.insert(DirtyFlags::PAINT_DIRTY);
-        }
+        state.for_each_live_node_mut(|mut node| {
+            node.mark_dirty(DirtyFlags::LAYOUT_DIRTY | DirtyFlags::PAINT_DIRTY);
+        });
     }
 
     ui_layout_system(&mut world);
@@ -258,9 +261,10 @@ fn text_shaping_skips_already_atlas_resolved_shape() {
     {
         let store = world.get_resource_mut::<UiDocumentStore>().unwrap();
         let state = store.get_mut(entity).unwrap();
-        state.nodes[text_child_idx() as usize]
-            .dirty
-            .insert(DirtyFlags::PAINT_DIRTY);
+        state
+            .live_node_mut(text_child_idx())
+            .unwrap()
+            .mark_dirty(DirtyFlags::PAINT_DIRTY);
     }
 
     ui_text_shaping_system(&mut world);
@@ -360,10 +364,7 @@ fn replace_canvas_state_document_skips_identical_runtime_snapshot() {
         let store = world.get_resource::<UiDocumentStore>().unwrap();
         let state = store.get(entity).unwrap();
         assert!(
-            !state
-                .nodes
-                .iter()
-                .any(|node| node.dirty.contains(DirtyFlags::LAYOUT_DIRTY)),
+            !state.any_dirty(DirtyFlags::LAYOUT_DIRTY),
             "layout pass should clear layout dirtiness before replacement"
         );
         assert!(
@@ -383,10 +384,7 @@ fn replace_canvas_state_document_skips_identical_runtime_snapshot() {
             "identical runtime snapshots must preserve shaped text cache"
         );
         assert!(
-            !state
-                .nodes
-                .iter()
-                .any(|node| node.dirty.contains(DirtyFlags::LAYOUT_DIRTY)),
+            !state.any_dirty(DirtyFlags::LAYOUT_DIRTY),
             "identical runtime snapshots must not dirty layout"
         );
     }
@@ -405,10 +403,7 @@ fn replace_canvas_state_document_skips_identical_runtime_snapshot() {
             "changed runtime snapshots rebuild state and clear stale measure cache"
         );
         assert!(
-            state
-                .nodes
-                .iter()
-                .any(|node| node.dirty.contains(DirtyFlags::LAYOUT_DIRTY)),
+            state.any_dirty(DirtyFlags::LAYOUT_DIRTY),
             "changed runtime snapshots must dirty layout"
         );
     }

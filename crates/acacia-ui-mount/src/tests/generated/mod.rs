@@ -73,8 +73,18 @@ fn a_derived_box_brackets_its_owners_own_children() {
     let label = node(&state, "label");
     let label_node = state.nodes[label as usize].taffy_node.expect("mounted");
 
-    assert!(state.reconcile_generated_box(panel, PseudoElement::After, Some(content("after"))));
-    assert!(state.reconcile_generated_box(panel, PseudoElement::Before, Some(content("before"))));
+    assert!(
+        state
+            .live_node_mut(panel)
+            .unwrap()
+            .reconcile_generated_box(PseudoElement::After, Some(content("after")))
+    );
+    assert!(
+        state
+            .live_node_mut(panel)
+            .unwrap()
+            .reconcile_generated_box(PseudoElement::Before, Some(content("before")))
+    );
 
     let before = state
         .generated
@@ -109,7 +119,12 @@ fn a_derived_box_is_no_document_node() {
         .collect();
     let children = state.view().child_count(panel);
 
-    assert!(state.reconcile_generated_box(panel, PseudoElement::Before, Some(content("mark"))));
+    assert!(
+        state
+            .live_node_mut(panel)
+            .unwrap()
+            .reconcile_generated_box(PseudoElement::Before, Some(content("mark")))
+    );
 
     assert_eq!(
         state.node_count(),
@@ -149,8 +164,18 @@ fn a_style_that_derives_no_content_derives_no_box() {
     let mut state = mount();
     let panel = node(&state, "panel");
 
-    assert!(!state.reconcile_generated_box(panel, PseudoElement::Before, None));
-    assert!(!state.reconcile_generated_box(panel, PseudoElement::Before, Some(ComputedStyle::default())));
+    assert!(
+        !state
+            .live_node_mut(panel)
+            .unwrap()
+            .reconcile_generated_box(PseudoElement::Before, None)
+    );
+    assert!(
+        !state
+            .live_node_mut(panel)
+            .unwrap()
+            .reconcile_generated_box(PseudoElement::Before, Some(ComputedStyle::default()))
+    );
     assert!(state.generated.get(panel, PseudoElement::Before).is_none());
 }
 
@@ -161,7 +186,12 @@ fn a_text_node_derives_no_box() {
     let text = crate::test_support::fixture_dom(&state.document).nodes[label as usize].children[0];
     assert!(crate::test_support::fixture_dom(&state.document).nodes[text as usize].is_text());
 
-    assert!(!state.reconcile_generated_box(text, PseudoElement::Before, Some(content("mark"))));
+    assert!(
+        !state
+            .live_node_mut(text)
+            .unwrap()
+            .reconcile_generated_box(PseudoElement::Before, Some(content("mark")))
+    );
     assert!(state.generated.get(text, PseudoElement::Before).is_none());
 }
 
@@ -172,11 +202,21 @@ fn a_box_that_stops_being_derived_leaves_the_layout_tree() {
     let panel_node = state.nodes[panel as usize].taffy_node.expect("mounted");
     let children = state.layout_tree.children(panel_node).len();
 
-    assert!(state.reconcile_generated_box(panel, PseudoElement::Before, Some(content("mark"))));
+    assert!(
+        state
+            .live_node_mut(panel)
+            .unwrap()
+            .reconcile_generated_box(PseudoElement::Before, Some(content("mark")))
+    );
     assert_eq!(state.layout_tree.children(panel_node).len(), children + 1);
 
     state.nodes[panel as usize].dirty = DirtyFlags::empty();
-    assert!(state.reconcile_generated_box(panel, PseudoElement::Before, None));
+    assert!(
+        state
+            .live_node_mut(panel)
+            .unwrap()
+            .reconcile_generated_box(PseudoElement::Before, None)
+    );
 
     assert!(state.generated.get(panel, PseudoElement::Before).is_none());
     assert_eq!(
@@ -196,7 +236,12 @@ fn a_derived_box_that_is_restyled_keeps_its_layout_node() {
     let mut state = mount();
     let panel = node(&state, "panel");
 
-    assert!(state.reconcile_generated_box(panel, PseudoElement::Before, Some(content("mark"))));
+    assert!(
+        state
+            .live_node_mut(panel)
+            .unwrap()
+            .reconcile_generated_box(PseudoElement::Before, Some(content("mark")))
+    );
     let taffy_node = state
         .generated
         .get(panel, PseudoElement::Before)
@@ -205,7 +250,10 @@ fn a_derived_box_that_is_restyled_keeps_its_layout_node() {
 
     state.nodes[panel as usize].dirty = DirtyFlags::empty();
     assert!(
-        !state.reconcile_generated_box(panel, PseudoElement::Before, Some(content("mark"))),
+        !state
+            .live_node_mut(panel)
+            .unwrap()
+            .reconcile_generated_box(PseudoElement::Before, Some(content("mark"))),
         "a style that says the same thing changes nothing"
     );
     assert_eq!(
@@ -214,7 +262,12 @@ fn a_derived_box_that_is_restyled_keeps_its_layout_node() {
         "and costs nothing"
     );
 
-    assert!(state.reconcile_generated_box(panel, PseudoElement::Before, Some(content("other"))));
+    assert!(
+        state
+            .live_node_mut(panel)
+            .unwrap()
+            .reconcile_generated_box(PseudoElement::Before, Some(content("other")))
+    );
     assert_eq!(
         state
             .generated
@@ -238,7 +291,12 @@ fn a_derived_box_carries_its_own_style_into_the_layout_tree() {
     let mut style = content("mark");
     style.display = Display::None;
 
-    assert!(state.reconcile_generated_box(panel, PseudoElement::Before, Some(style.clone())));
+    assert!(
+        state
+            .live_node_mut(panel)
+            .unwrap()
+            .reconcile_generated_box(PseudoElement::Before, Some(style.clone()))
+    );
     let derived = state.generated.get(panel, PseudoElement::Before).expect("derived");
     assert_eq!(derived.computed_style.display, Display::None);
     assert_eq!(

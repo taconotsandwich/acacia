@@ -53,13 +53,17 @@ fn discard_context_run(state: &mut MountedUiInstance, root: u32, run_index: usiz
         state.placements.invalidate(node);
         state.inline_layout.node_boxes.remove(&node);
         state.inline_layout.fragments.remove(&node);
-        state.nodes[node as usize].mark(acacia_ui_layout::DirtyFlags::PAINT_DIRTY);
+        if let Some(mut live) = state.live_node_mut(node) {
+            live.mark_local(acacia_ui_layout::DirtyFlags::PAINT_DIRTY);
+        }
     }
     for node in installed.shapes {
         state.shaped_text.remove(&node);
         state.shaped_text_keys.remove(&node);
         state.shaped_text_atlas_keys.remove(&node);
-        state.nodes[node as usize].mark(acacia_ui_layout::DirtyFlags::PAINT_DIRTY);
+        if let Some(mut live) = state.live_node_mut(node) {
+            live.mark_local(acacia_ui_layout::DirtyFlags::PAINT_DIRTY);
+        }
     }
 }
 
@@ -83,7 +87,9 @@ pub(super) fn install_context(
     nodes.dedup();
     for &node in &nodes {
         state.placements.invalidate(node);
-        state.nodes[node as usize].mark(acacia_ui_layout::DirtyFlags::PAINT_DIRTY);
+        if let Some(mut live) = state.live_node_mut(node) {
+            live.mark_local(acacia_ui_layout::DirtyFlags::PAINT_DIRTY);
+        }
     }
     state.inline_layout.installed.insert(
         (root, run_index),

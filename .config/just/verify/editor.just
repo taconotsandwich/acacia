@@ -90,14 +90,16 @@ editor-project-tests-authoring: import-fixture-worker
 [private, group("test-framework")]
 [metadata("id=editor.project-tests-native", "timeout=7200", "host=dev-only-host", "resource=project-play-build", "kind=libtest", "packages=acacia-input")]
 [env("CARGO_INCREMENTAL", "0")]
-editor-project-tests-native:
+[metadata("fixtures=import-worker")]
+editor-project-tests-native: import-fixture-worker
     cargo test --locked -p acacia-test-runner --no-default-features --features build,scripting-rs,acacia-input --test integration -- native_project:: --ignored
 
 # native audio project output, clock, recording and cleanup probes
 [private, group("test-framework")]
 [metadata("id=editor.project-tests-audio-native", "timeout=7200", "host=dev-only-host", "resource=project-play-build", "kind=libtest", "packages=acacia-audio,acacia-rendering")]
 [env("CARGO_INCREMENTAL", "0")]
-editor-project-tests-audio-native:
+[metadata("fixtures=import-worker")]
+editor-project-tests-audio-native: import-fixture-worker
     cargo test --locked -p acacia-test-runner --no-default-features --features build,scripting-rs,acacia-audio,acacia-rendering --test integration audio_project::native_offline_audio_preserves_signals_clocks_recordings_and_cleanup -- --ignored --exact
 
 # Test the Rust editor scripting API with every feature.

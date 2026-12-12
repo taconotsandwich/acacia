@@ -36,7 +36,7 @@ fn part_styles_resolve_with_part_state_and_no_taffy_node() {
 
     // Owner hover does not flip part state.
     state.nodes[dlg as usize].pseudo_state.insert(PseudoState::HOVER);
-    state.mark_dirty(dlg, DirtyFlags::STYLE_DIRTY);
+    state.live_node_mut(dlg).unwrap().mark_dirty(DirtyFlags::STYLE_DIRTY);
     resolve_styles_for_canvas(&mut state, MediaEnvironment::default(), 0.0);
     assert_eq!(
         state
@@ -58,7 +58,7 @@ fn part_styles_resolve_with_part_state_and_no_taffy_node() {
         acacia_ui_style::PseudoElement::Backdrop,
         PseudoState::HOVER | PseudoState::ACTIVE,
     ));
-    state.mark_dirty(dlg, DirtyFlags::STYLE_DIRTY);
+    state.live_node_mut(dlg).unwrap().mark_dirty(DirtyFlags::STYLE_DIRTY);
     resolve_styles_for_canvas(&mut state, MediaEnvironment::default(), 0.0);
     assert!(state.layout_tree.children(dlg_taffy).is_empty());
     assert_eq!(

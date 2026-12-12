@@ -105,6 +105,7 @@ pub struct EditorShell {
     /// presented.
     revision: u64,
     ui_designer_generation: u64,
+    component_guis_generation: u64,
     viewport_view: ((i32, bool), String),
     viewport_follows_game_camera_effects: bool,
     last_action: u64,
@@ -153,8 +154,6 @@ impl Update for EditorShell {
             .unwrap_or_default();
         if let Some(snapshot) = cx.resource::<UiPresentationSnapshot>() {
             found.extend(self.dock.poll(&snapshot));
-            found.extend(self.profiler.poll(&snapshot));
-            found.extend(self.activity.poll(&snapshot));
             found.extend(self.assets.poll(&snapshot));
             found.extend(self.viewport.tools.poll(&snapshot));
             found.extend(self.inspector.fields.poll(&snapshot));
@@ -260,6 +259,11 @@ impl Update for EditorShell {
         self.dock.begin_frame();
         let prev_action = self.last_action;
         self.menus.begin_events(canvas, prev_action, &events, &self.elements);
+        let modal_before = cx
+            .resource::<EditorPlatform>()
+            .is_some_and(|platform| platform.dialog_open || platform.new_project.open)
+            || self.palette.is_open()
+            || self.inspector.picker_open();
         for event in &events {
             if event.canvas != canvas || event.sequence() <= self.last_action {
                 continue;
@@ -361,7 +365,7 @@ impl Update for EditorShell {
                 continue;
             }
             if cx.resource_mut::<EditorPlatform>().is_some_and(|mut platform| {
-                projects::Projects::handle(event, &mut platform) || self.inspector.open_help(event, &mut platform)
+                self.projects.handle(event, &mut platform) || self.inspector.open_help(event, &mut platform)
             }) {
                 changed = true;
                 continue;
@@ -495,7 +499,7 @@ impl Update for EditorShell {
                 });
                 let target = cx.resource_mut::<UiPresentationCommands>().and_then(|mut commands| {
                     self.palette
-                        .handle_keys(window, &presses, focused, &self.elements, &mut commands)
+                        .handle_keys(&presses, focused, &self.elements, &mut commands)
                 });
                 if let Some(target) = target {
                     self.execute_palette_target(target, cx, &session, Some(window), metrics);
@@ -520,7 +524,9 @@ impl Update for EditorShell {
             changed |= self.assets.cancel(&session);
         } else {
             changed |= self.open_native_context(cx, &session);
-            changed |= self.keyboard(cx, &session, window, text_focused, claimed);
+            if !modal_before {
+                changed |= self.keyboard(cx, &session, window, text_focused, claimed);
+            }
         }
         if let Some(mut commands) = cx.resource_mut::<WindowCommands>() {
             self.viewport.hold_cursor(&session, &mut commands);

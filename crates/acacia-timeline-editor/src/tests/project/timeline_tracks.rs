@@ -614,3 +614,53 @@ fn adding_a_registered_track_selects_it() {
     );
     assert_eq!(selected(&session), track_at(&session, 4));
 }
+
+#[test]
+fn retired_ui_property_tracks_are_reserved_non_editable_and_keep_source() {
+    assert!(!BUILTIN_TRACK_TYPES.contains(&"UiProperty"));
+    assert!(register_timeline_track(Arc::new(CueTrack("UiProperty"))).is_err());
+
+    let (_temp, mut session, id, source, _) = session_with_timeline();
+    assert!(!session.timeline_add_track_of_type("UiProperty").is_success());
+
+    let retired_source = r##"type = "TimelineAsset"
+schema = "acacia.timeline.v1"
+duration = 4.0
+
+[[bindings]]
+id = "Root"
+kind = "Entity"
+required = true
+
+[[tracks]]
+id = "track-16"
+name = "Opacity"
+type = "UiProperty"
+binding = "Root"
+element = "#panel"
+property = "opacity"
+
+[[tracks.clips]]
+id = "clip-16"
+start = 0.0
+duration = 1.0
+interpolation = "Linear"
+keyframes = [{ time = 0.0, value = 0.0 }, { time = 1.0, value = 1.0 }]
+"##;
+    std::fs::write(&source, retired_source).unwrap();
+
+    let view = session.snapshot().timeline_panel.unwrap();
+    assert!(!view.editable);
+    assert!(!view.playback_enabled);
+    assert!(view.tracks.is_empty());
+    assert!(
+        view.status_label
+            .contains("track 'track-16', clip 'clip-16' (tracks[0].clips[0]): UiProperty clips were removed."),
+        "{}",
+        view.status_label
+    );
+
+    let edit = session.set_asset_field(&id, "duration", "6");
+    assert!(!edit.is_success(), "{edit:?}");
+    assert_eq!(std::fs::read_to_string(&source).unwrap(), retired_source);
+}

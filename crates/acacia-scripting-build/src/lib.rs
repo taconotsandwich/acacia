@@ -1,9 +1,14 @@
+mod acacia_sdk;
 mod dotnet_output;
 mod dotnet_sdk;
 pub mod macos;
 pub mod manifest;
 pub mod nativeaot;
 
+pub use acacia_sdk::{
+    ACACIA_SDK_PACKAGE_ID, ACACIA_SDK_SOURCE_ENV, acacia_sdk_nupkg_name, ensure_acacia_sdk_source,
+    pack_workspace_acacia_sdk, resolve_acacia_sdk_source,
+};
 pub use dotnet_output::{
     DotnetOutputError, EngineBuildSettings, WHOLE_ENGINE, lock_engine_output_root, msbuild_property_arg,
 };

@@ -1,22 +1,3 @@
-/// Write one longhand onto a mounted element the way a script does, and mark
-/// what a test that skips the restyle pass needs marked.
-pub fn set_inline_style_property(
-    state: &mut MountedUiInstance,
-    node_index: u32,
-    property: &str,
-    value: &crate::UiPropertyValue,
-) {
-    let longhand =
-        crate::longhand_id(property).expect("test property must be a canonical longhand");
-    state
-        .write_style_at(node_index, longhand, value, &[])
-        .expect("test value must be one the runtime honors");
-    state.mark_dirty(
-        node_index,
-        DirtyFlags::STYLE_DIRTY | DirtyFlags::LAYOUT_DIRTY | DirtyFlags::PAINT_DIRTY,
-    );
-}
-
 pub fn external_stylesheets_mount_in_authored_order_when_second_loads_first() {
     let first_id = acacia_core::AssetId::new();
     let second_id = acacia_core::AssetId::new();

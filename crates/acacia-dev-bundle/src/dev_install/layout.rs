@@ -24,17 +24,19 @@ pub(super) struct BundleLayout {
     pub(super) bundles_root: PathBuf,
     pub(super) active_path: PathBuf,
     pub(super) lock_path: PathBuf,
+    pub(super) nuget_config: Option<PathBuf>,
+    pub(super) nuget_packages: Option<PathBuf>,
 }
 
 impl BundleLayout {
     pub(super) fn resolve(prefix: Option<&std::path::Path>, home: Option<&std::path::Path>) -> Result<Self, String> {
+        let resolved_home = home.map(|path| canonicalize_available_path(path, "HOME")).transpose()?;
         let prefix = match prefix {
             Some(prefix) => canonicalize_available_path(prefix, "--prefix")?,
             None => {
-                let home = canonicalize_available_path(
-                    home.ok_or_else(|| "HOME is not set; pass --prefix explicitly".to_string())?,
-                    "HOME",
-                )?;
+                let home = resolved_home
+                    .as_deref()
+                    .ok_or_else(|| "HOME is not set; pass --prefix explicitly".to_string())?;
                 canonicalize_available_path(&home.join(".local"), "default install prefix")?
             }
         };
@@ -44,6 +46,12 @@ impl BundleLayout {
             bin_dir: prefix.join("bin"),
             active_path: bundles_root.join(ACTIVE_STATE_FILE),
             lock_path: tree_root.join(BUNDLE_LOCK_FILE),
+            nuget_config: resolved_home
+                .as_deref()
+                .map(crate::nuget_source::user_nuget_config_path),
+            nuget_packages: resolved_home
+                .as_deref()
+                .map(crate::nuget_source::user_nuget_packages_dir),
             prefix,
             tree_root,
             bundles_root,

@@ -1,18 +1,20 @@
 use std::path::{Path, PathBuf};
 
 use acacia_editor_protocol::startup::{StartupEvent, StartupProgress, StartupStep};
-use acacia_import::ProjectImportService;
+use acacia_import::{
+    EditorTargetHeal, EditorTargetImportReason, EditorTargetPreparationProgress, ImportBatchProgress,
+    ProjectImportService,
+};
 use acacia_node::{NodeFile, read_node_file, write_node_file};
 use acacia_project::{manifest::ProjectManifest, scaffold};
 
 use crate::state::{AssetLifecycleState, ConsoleLevel, EditorState, Node};
 
 use super::{
-    EditorProjectError, EditorTargetHeal, canonicalize_node_file_script_fields, existing_project_relative_file,
-    load_asset_registry, load_native_script_behaviors, load_reference_editor_metadata, load_script_behavior_manifest,
-    prepare_editor_target, project_import_service_for_project, recover_interrupted_package_refresh,
-    refresh_data_asset_type_names, report_descriptor_manifest_status, resolve_engine_paths,
-    script_manifest_console_level, writable_project_relative_file, write_directory_build_props_if_available,
+    EditorProjectError, canonicalize_node_file_script_fields, existing_project_relative_file, load_asset_registry,
+    load_native_script_behaviors, load_reference_editor_metadata, load_script_behavior_manifest,
+    project_import_service_for_project, recover_interrupted_package_refresh, refresh_data_asset_type_names,
+    report_descriptor_manifest_status, script_manifest_console_level, writable_project_relative_file,
 };
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -68,17 +70,10 @@ fn open_project(
     let project_dir = normalize_project_dir(path.as_ref())?;
     recover_interrupted_package_refresh(&project_dir).map_err(EditorProjectError::PackageRefreshRecovery)?;
     let manifest = ProjectManifest::load(&project_dir)?;
-    // `Directory.Build.props` carries absolute engine paths and the globs that
-    // hand the Roslyn generators their descriptors, so it is a product of this
-    // machine and this engine build rather than of the checkout. Rewrite it from
-    // the current template here, so an IDE opened beside the editor compiles
-    // against what is installed now and sees every generator input; without an
-    // engine to point at it is left alone.
-    write_directory_build_props_if_available(&project_dir)?;
     let import_service = project_import_service_for_project(&project_dir, import_worker)?;
     // Refresh the editor target before loading assets: a shipping-only import
     // has no editor manifest, and an existing one may use an older importer.
-    let healed_editor_target = prepare_editor_target(&import_service, &project_dir, progress);
+    let healed_editor_target = prepare_editor_target_reporting(&import_service, progress);
     let project_name = manifest.project.name.clone();
     progress(StartupEvent::Step {
         step: StartupStep::World,
@@ -290,7 +285,6 @@ pub fn create_project_into_state(
         .filter(|value| !value.is_empty())
         .unwrap_or("acacia-project");
 
-    let engine_paths = resolve_engine_paths();
     let template_id = match template_id {
         Some(id) => id,
         None => scaffold::default_template_id()?,
@@ -300,7 +294,6 @@ pub fn create_project_into_state(
         name,
         scaffold::ScaffoldOptions {
             template_id,
-            engine_paths: engine_paths.as_ref(),
             ..Default::default()
         },
     )?;
@@ -385,6 +378,60 @@ pub fn load_project_world_file(
     let mut node_file = acacia_node::parse_node_file(&content)?;
     canonicalize_node_file_script_fields(project_dir, &mut node_file)?;
     Ok((world_path, node_file))
+}
+
+fn prepare_editor_target_reporting(
+    service: &ProjectImportService,
+    progress: StartupProgress<'_>,
+) -> Result<EditorTargetHeal, EditorProjectError> {
+    let mut done = 0;
+    let mut total = None;
+    let heal = service.prepare_editor_target_with_progress(|event| match event {
+        EditorTargetPreparationProgress::Checking => {
+            progress(import_step("checking for changed assets"));
+        }
+        EditorTargetPreparationProgress::Importing(reason) => {
+            progress(import_step(match reason {
+                EditorTargetImportReason::RefreshingChanged => "refreshing changed assets",
+                EditorTargetImportReason::FirstImportOnThisMachine => "first import on this machine",
+                EditorTargetImportReason::ImportedForOtherTargetsOnly => "first import for the editor",
+                EditorTargetImportReason::FirstImport => "first import",
+            }));
+        }
+        EditorTargetPreparationProgress::Batch(batch) => {
+            let action = match batch {
+                ImportBatchProgress::Planned { actions } => {
+                    total = Some(actions.len() as u64);
+                    return;
+                }
+                ImportBatchProgress::ActionStarted { action } => action,
+                ImportBatchProgress::ActionCompleted {
+                    action,
+                    completed,
+                    total: planned,
+                    ..
+                } => {
+                    done = completed as u64;
+                    total = Some(planned as u64);
+                    action
+                }
+                _ => return,
+            };
+            progress(StartupEvent::Item {
+                done,
+                total,
+                label: action.source_path,
+            });
+        }
+    })?;
+    Ok(heal)
+}
+
+fn import_step(detail: &str) -> StartupEvent {
+    StartupEvent::Step {
+        step: StartupStep::Import,
+        detail: detail.to_owned(),
+    }
 }
 
 fn nodes_from_file(node_file: NodeFile) -> Vec<Node> {

@@ -2,11 +2,11 @@ mod case;
 pub use case::run_image_case;
 mod execution;
 
-use crate::{TestBuildRequest, TestImage, worker::WorkerClient};
+use crate::{TestBuildRequest, TestImage, TestSuite, worker::WorkerClient};
 use acacia_test::{FailureKind, TestDescriptor, TestFailure, TestSessionRequest, TestSessionResponse};
 use std::{
     collections::{BTreeMap, BTreeSet},
-    path::Path,
+    path::{Path, PathBuf},
     sync::{
         Arc, Mutex,
         atomic::{AtomicBool, Ordering},
@@ -18,6 +18,7 @@ pub struct TestRunner {
     active: Mutex<BTreeMap<String, Arc<AtomicBool>>>,
     build: Arc<ProjectImageBuilder>,
     build_timeout: Duration,
+    nextest_override: Option<PathBuf>,
 }
 
 type ProjectImageBuilder =
@@ -40,7 +41,14 @@ impl TestRunner {
             active: Mutex::new(BTreeMap::new()),
             build: Arc::new(build),
             build_timeout: crate::DEFAULT_BUILD_TIMEOUT,
+            nextest_override: None,
         }
+    }
+
+    /// Override the pinned `cargo-nextest` executable path used for Cargo script tests.
+    pub fn with_nextest_path(mut self, path: impl Into<PathBuf>) -> Self {
+        self.nextest_override = Some(path.into());
+        self
     }
 
     pub fn with_build_timeout(mut self, timeout: Duration) -> Result<Self, TestFailure> {
@@ -54,6 +62,15 @@ impl TestRunner {
     }
 
     pub fn discover(&self, project: &Path, canceled: Arc<AtomicBool>) -> Result<Vec<TestDescriptor>, TestFailure> {
+        self.discover_suite(project, TestSuite::All, canceled)
+    }
+
+    pub fn discover_suite(
+        &self,
+        project: &Path,
+        suite: TestSuite,
+        canceled: Arc<AtomicBool>,
+    ) -> Result<Vec<TestDescriptor>, TestFailure> {
         let _span = tracing::info_span!(
             target: "acacia::test_runner",
             "test_discover",
@@ -72,15 +89,54 @@ impl TestRunner {
             run_id: &discovery_id,
         };
         check_discovery_cancellation(&canceled)?;
-        let image = (self.build)(
-            &project,
-            TestBuildRequest {
+        let mut tests = Vec::new();
+        if suite.includes_engine() {
+            let image = (self.build)(
+                &project,
+                TestBuildRequest {
+                    timeout: self.build_timeout,
+                    ..Default::default()
+                },
+                &canceled,
+            )?;
+            tests.extend(discover_image(&image, &project, Arc::clone(&canceled), None)?);
+        }
+        if suite.includes_cargo() {
+            let cargo_cases = self.discover_cargo_cases(&project, suite, &canceled)?;
+            tests.extend(cargo_cases.into_iter().map(|case| case.descriptor));
+        }
+        ensure_unique_identities(&tests)?;
+        Ok(tests)
+    }
+
+    pub(super) fn discover_cargo_cases(
+        &self,
+        project: &Path,
+        suite: TestSuite,
+        canceled: &Arc<AtomicBool>,
+    ) -> Result<Vec<crate::nextest::CargoTestCase>, TestFailure> {
+        #[cfg(feature = "build")]
+        {
+            let _ = suite;
+            let deadline = TestBuildRequest {
                 timeout: self.build_timeout,
                 ..Default::default()
-            },
-            &canceled,
-        )?;
-        discover_image(&image, &project, canceled, None)
+            }
+            .deadline()?;
+            crate::nextest::exec::discover_cargo_tests(project, self.nextest_override.as_deref(), deadline, canceled)
+        }
+        #[cfg(not(feature = "build"))]
+        {
+            let _ = (project, canceled);
+            if suite == TestSuite::Cargo {
+                Err(TestFailure::new(
+                    FailureKind::Capability,
+                    "Cargo script tests require acacia-test-runner built with the `build` feature",
+                ))
+            } else {
+                Ok(Vec::new())
+            }
+        }
     }
 
     pub fn cancel_all(&self) {
@@ -166,6 +222,21 @@ fn discover_image(
         TestSessionResponse::Rejected { failure } => Err(failure),
         _ => Err(infrastructure("test worker did not return discovery results")),
     }
+}
+
+fn ensure_unique_identities(tests: &[TestDescriptor]) -> Result<(), TestFailure> {
+    let mut identities = BTreeSet::new();
+    for test in tests {
+        test.validate()
+            .map_err(|error| TestFailure::new(FailureKind::Setup, error))?;
+        if !identities.insert(&test.id) {
+            return Err(TestFailure::new(
+                FailureKind::Setup,
+                format!("duplicate test identity: {}", test.id),
+            ));
+        }
+    }
+    Ok(())
 }
 
 fn check_discovery_cancellation(canceled: &AtomicBool) -> Result<(), TestFailure> {

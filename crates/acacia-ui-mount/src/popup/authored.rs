@@ -180,9 +180,9 @@ pub fn anchor(state: &MountedUiInstance, node: u32) -> Option<UiPopupAnchor> {
         PositionAnchor::Auto => {}
     }
     for attr in [INTEREST_FOR, CONTEXT_MENU, COMMAND_FOR] {
-        for cand in 0..view.len() as u32 {
-            if invoker_target(state, cand, attr) == Some(node) {
-                return Some(UiPopupAnchor::Element(cand));
+        for cand in view.live_nodes() {
+            if invoker_target(state, cand.index(), attr) == Some(node) {
+                return Some(UiPopupAnchor::Element(cand.index()));
             }
         }
     }
@@ -193,14 +193,22 @@ fn find_by_anchor_name(state: &MountedUiInstance, popup: u32, name: &str) -> Opt
     let view = state.view();
     let item = state.projected_item(popup);
     if let Some((view_index, item_index)) = item
-        && let Some(found) = (0..view.len() as u32).find(|&cand| {
-            state.projected_item(cand) == Some((view_index, item_index))
-                && view.style(cand).anchor_name.0.iter().any(|declared| declared == name)
+        && let Some(found) = view.live_nodes().find_map(|cand| {
+            (state.projected_item(cand.index()) == Some((view_index, item_index))
+                && cand.style().anchor_name.0.iter().any(|declared| declared == name))
+            .then_some(cand.index())
         })
     {
         return Some(found);
     }
-    (0..view.len() as u32).find(|&cand| view.style(cand).anchor_name.0.iter().any(|declared| declared == name))
+    view.live_nodes().find_map(|cand| {
+        cand.style()
+            .anchor_name
+            .0
+            .iter()
+            .any(|declared| declared == name)
+            .then_some(cand.index())
+    })
 }
 
 /// Whether `node` may flip to the opposite side when `side` lacks room in the viewport.
@@ -219,7 +227,9 @@ pub fn keeps_secondary_press(view: MountedDom<'_>, node: u32) -> bool {
 
 /// The element that declares `acacia-contextmenu` pointing to `popup`, when any.
 pub fn context_target(state: &MountedUiInstance, popup: u32) -> Option<u32> {
-    (0..state.view().len() as u32).find(|&cand| invoker_target(state, cand, CONTEXT_MENU) == Some(popup))
+    state
+        .live_nodes()
+        .find_map(|cand| (invoker_target(state, cand.index(), CONTEXT_MENU) == Some(popup)).then_some(cand.index()))
 }
 
 /// Context menu popup resolved for `target` via `acacia-contextmenu`.

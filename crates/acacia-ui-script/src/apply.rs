@@ -93,7 +93,7 @@ pub(super) fn apply_commands(
 /// rather than with the box the frame started from.
 pub(super) fn reads_layout(command: &UiPresentationCommand) -> bool {
     match command.data() {
-        Ok(UiPresentationCommandData::TryGet(args)) => args.property == UiPropertyId::RECT,
+        Ok(UiPresentationCommandData::ReadControlProperty(args)) => args.property == UiPropertyId::RECT,
         Ok(UiPresentationCommandData::HitTestWindow(_)) => true,
         _ => false,
     }
@@ -114,8 +114,8 @@ fn apply_one(
 ) -> Result<UiCommandResultValue, UiCommandError> {
     use UiPresentationCommandData as Command;
     match data {
-        Command::TryGet(args) => property::get(world, store, args.element, args.property, out),
-        Command::TrySet(args) => changed(property::set(
+        Command::ReadControlProperty(args) => property::get(world, store, args.element, args.property, out),
+        Command::WriteControlProperty(args) => changed(property::set(
             store,
             stream,
             args.element,
@@ -123,23 +123,7 @@ fn apply_one(
             &args.value,
             arena,
         )),
-        Command::TryClear(args) => changed(property::clear(store, args.element, args.property)),
-        Command::TryGetMaterialProperty(args) => {
-            property::get_material_property(world, store, args.element, args.property, arena, out)
-        }
-        Command::TrySetMaterialProperty(args) => changed(property::set_material_property(
-            store,
-            args.element,
-            args.property,
-            &args.value,
-            arena,
-        )),
-        Command::TryClearMaterialProperty(args) => changed(property::clear_material_property(
-            store,
-            args.element,
-            args.property,
-            arena,
-        )),
+        Command::ClearControlProperty(args) => changed(property::clear(store, args.element, args.property)),
         Command::TryFocusCollectionItem(args) => collection_focus::focus(store, stream, args, arena),
         Command::TryReplaceSelection(args) => text_selection::replace(store, stream, args, arena),
         Command::TryGetTreeExpanded(args) => boolean_value(read(store, args.element, |state| {

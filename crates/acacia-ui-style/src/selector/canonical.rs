@@ -142,6 +142,22 @@ impl CanonicalSelector {
         })
     }
 
+    /// Whether this selector reads any element's `style` attribute, including
+    /// inside functional pseudo-classes.
+    pub fn reads_style_attribute(&self) -> bool {
+        self.compounds.iter().any(|compound| {
+            compound.simple.iter().any(|simple| match simple {
+                Simple::Attribute { name, .. } => name.eq_ignore_ascii_case("style"),
+                Simple::Not(selectors)
+                | Simple::Is(selectors)
+                | Simple::Where(selectors)
+                | Simple::NthOf { of: selectors, .. } => selectors.iter().any(Self::reads_style_attribute),
+                Simple::Has(rels) => rels.iter().any(|rel| rel.selector.reads_style_attribute()),
+                _ => false,
+            })
+        })
+    }
+
     /// One necessary condition on the element itself, never on an ancestor
     /// or inside a negation. A selector without one stays in the unkeyed set.
     pub(crate) fn key(&self) -> Option<SelectorKey<'_>> {

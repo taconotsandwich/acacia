@@ -170,19 +170,17 @@ fn section_headers_stay_inside_the_fields_list() {
 fn the_bottom_of_a_section_header_receives_clicks() {
     let (_temp, mut app, thread, entity) = header_fixture();
     {
-        let store = app.world.resource_mut::<UiDocumentStore>();
-        let document = store.get_mut(entity).unwrap();
-        let fields = document.element_handle("inspector-fields").unwrap();
-        document
-            .write_style(
-                fields,
-                acacia_ui_style::longhand_id("max-height").unwrap(),
-                &acacia_ui_api::UiPropertyValue::new(acacia_ui_api::UiPropertyValueData::LengthPercentage(
-                    acacia_ui_api::UiLengthPercentage::px(26.0),
-                )),
-                &[],
-            )
+        let dock = app.world.resource_mut::<acacia_editor_ui::dock::EditorDock>();
+        dock.main_tree = None;
+        let leaf = dock
+            .frames
+            .get_mut(&0)
+            .unwrap()
+            .leaves
+            .iter_mut()
+            .find(|leaf| leaf.selected_panel == "inspector")
             .unwrap();
+        leaf.h = acacia_editor_theme::TAB_HEIGHT + 28.0 + 26.0;
     }
     run_until_idle(&mut app);
     let (_, header) = headers(&thread);

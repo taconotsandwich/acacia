@@ -73,7 +73,7 @@ scripts = ["dotnet/PixelFx/**/*.cs"]
     )
     .unwrap();
     let project = package_dir.join("dotnet/PixelFx/PixelFx.csproj");
-    std::fs::write(&project, "<Project Sdk=\"Microsoft.NET.Sdk\" />").unwrap();
+    std::fs::write(&project, "<Project Sdk=\"Acacia.Sdk\" />").unwrap();
 
     let projects = resolve_package_script_projects(&[("pixel-fx".to_string(), package_dir)]).unwrap();
 

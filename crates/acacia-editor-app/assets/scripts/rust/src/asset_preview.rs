@@ -170,7 +170,6 @@ impl AssetPreview {
         commands: &mut UiPresentationCommands,
         document: UiDocumentInstanceId,
         snapshot: &EditorPanelSnapshot,
-        elements: &Elements,
         skeleton: bool,
     ) {
         let structure = AssetStructurePanel::from_snapshot(snapshot);
@@ -232,10 +231,6 @@ impl AssetPreview {
             size[0],
             size[1],
         ];
-        for name in ["asset-preview-surface", "asset-preview-overlay"] {
-            if let Some(element) = elements.get(name) {
-                crate::presentation::set_px_rect(commands, element, rect);
-            }
-        }
+        presentation::rect(commands, document, "asset-preview", rect);
     }
 }

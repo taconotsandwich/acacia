@@ -341,3 +341,104 @@ fn a_modal_popup_takes_focus_and_gives_it_back_where_it_found_it() {
         "and hands them back where it took them from, in the frame that closed it"
     );
 }
+
+const DIALOG_FIELD_DOC: &str = r#"<html><head><style>
+html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
+#opener { position: absolute; left: 0; top: 0; width: 80px; height: 24px; }
+#outside { position: absolute; left: 0; top: 30px; width: 120px; height: 24px; }
+#dialog { position: absolute; left: 20px; top: 70px; width: 160px; height: 60px; }
+#inside { width: 120px; height: 24px; }
+</style></head><body>
+  <button id="opener" command="--opener"></button>
+  <input id="outside" type="text" value="outside">
+  <button id="shortcut" command="--shortcut" aria-keyshortcuts="Escape"></button>
+  <dialog id="dialog"><input id="inside" type="text" value="inside"></dialog>
+</body></html>"#;
+
+#[test]
+fn escape_with_focused_field_in_open_dialog_closes_dialog_without_cancelling_field() {
+    let (mut world, entity) = navigation_world(DIALOG_FIELD_DOC);
+    let dialog = raise(&mut world, entity, "#dialog", "#opener", UiPopupBehavior::modal());
+    let inside = node_index(&world, entity, "#inside");
+    hold_keys(&mut world, &[]);
+    assert_eq!(focused(&world, entity), Some(inside));
+
+    hold_keys(&mut world, &["Escape"]);
+    assert!(!up(&world, entity, dialog), "Escape closes the open dialog");
+    assert_eq!(
+        closed(&world),
+        vec![(dialog, acacia_ui_api::UiPopupReason::Escape)],
+        "the dialog reports Escape dismissal"
+    );
+    assert!(
+        addressed(&world, (UiEventId::Submit, UiEventPhase::Cancel)).is_empty(),
+        "Escape routed to the dialog must not also cancel the field"
+    );
+    assert!(
+        commands(&world).is_empty(),
+        "Escape routed to the dialog must not also fire an Escape shortcut"
+    );
+}
+
+#[test]
+fn escape_during_ime_composition_only_ends_composition_and_keeps_dialog_open() {
+    use acacia_window::WindowTextEvent;
+
+    let (mut world, entity) = navigation_world(DIALOG_FIELD_DOC);
+    let dialog = raise(&mut world, entity, "#dialog", "#opener", UiPopupBehavior::modal());
+    let inside = node_index(&world, entity, "#inside");
+    hold_keys(&mut world, &[]);
+    assert_eq!(focused(&world, entity), Some(inside));
+
+    text_event_frame(
+        &mut world,
+        [40.0, 82.0],
+        [WindowTextEvent::CompositionUpdated {
+            text: "にほん".to_owned(),
+            selection: None,
+        }],
+    );
+    assert!(canvas(&world, entity).composition().is_some());
+
+    hold_keys(&mut world, &["Escape"]);
+    assert!(
+        canvas(&world, entity).composition().is_none(),
+        "Escape ends the active IME composition"
+    );
+    assert!(up(&world, entity, dialog), "Escape during composition keeps the dialog open");
+    assert!(
+        addressed(&world, (UiEventId::Submit, UiEventPhase::Cancel)).is_empty(),
+        "Escape during composition must not also cancel the field"
+    );
+    assert!(
+        commands(&world).is_empty(),
+        "Escape during composition must not fire an Escape shortcut"
+    );
+
+    hold_keys(&mut world, &[]);
+    hold_keys(&mut world, &["Escape"]);
+    assert!(
+        !up(&world, entity, dialog),
+        "a second Escape after composition ended closes the dialog"
+    );
+    assert_eq!(closed(&world), vec![(dialog, acacia_ui_api::UiPopupReason::Escape)]);
+}
+
+#[test]
+fn escape_with_no_dialog_cancels_focused_field_edit() {
+    let (mut world, entity) = navigation_world(DIALOG_FIELD_DOC);
+    let outside = node_index(&world, entity, "#outside");
+    click_at(&mut world, [40.0, 42.0]);
+    assert_eq!(focused(&world, entity), Some(outside));
+
+    hold_keys(&mut world, &["Escape"]);
+    assert_eq!(
+        addressed(&world, (UiEventId::Submit, UiEventPhase::Cancel)),
+        vec![(entity, outside)],
+        "with no open dialog Escape cancels the focused field edit"
+    );
+    assert!(
+        commands(&world).is_empty(),
+        "Escape consumed by a field cancel must not also fire an Escape shortcut"
+    );
+}

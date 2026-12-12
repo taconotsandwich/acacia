@@ -128,7 +128,9 @@ pub fn drop_disabled(
     state.focused_node = None;
     state.logical_focus = None;
     state.pending_paste = None;
-    state.mark_dirty(focused, DirtyFlags::PAINT_DIRTY);
+    if let Some(mut live) = state.live_node_mut(focused) {
+        live.mark_dirty(DirtyFlags::PAINT_DIRTY);
+    }
     push_ui_event(
         stream,
         canvas,

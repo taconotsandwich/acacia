@@ -240,7 +240,11 @@ fn assert_hovered(world: &World, entity: acacia_core::Entity, selector: &str, ex
     let state = canvas(world, entity);
     let node = state.dom().query_selector(selector).unwrap();
     assert_eq!(
-        state.nodes[node as usize]
+        state
+            .view()
+            .live_node(node)
+            .unwrap()
+            .state()
             .pseudo_state
             .contains(acacia_ui_style::PseudoState::HOVER),
         expected,
@@ -303,5 +307,13 @@ fn a_host_scrollbar_over_a_mount_takes_the_press_before_the_mounted_canvas() {
         "the scrollbar takes the press before any document element"
     );
     let scroller = node_index(&world, host, "#scroller");
-    assert!(canvas(&world, host).nodes[scroller as usize].scroll_offset[1] > 0.0);
+    assert!(
+        canvas(&world, host)
+            .view()
+            .live_node(scroller)
+            .unwrap()
+            .state()
+            .scroll_offset[1]
+            > 0.0
+    );
 }

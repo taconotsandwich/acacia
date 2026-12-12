@@ -8,7 +8,7 @@ use acacia_graph_view::{
 };
 use acacia_loader::Handle;
 use acacia_node::NodeComponentRegistry;
-use acacia_ui_style::{CssProperty, LengthPercentageAuto};
+use acacia_ui_style::LengthPercentageAuto;
 use uuid::Uuid;
 use {
     acacia_ui_api::{
@@ -65,8 +65,8 @@ fn projection_carries_asset_text_as_content_and_keeps_stable_ids() {
     assert!(projection.apply(&mut mounted).unwrap());
     let identities = projection.identities(&mounted);
     assert_eq!(identities.len(), 8);
-    for node in &mounted.dom().nodes {
-        assert!(!matches!(node.tag.as_str(), "script" | "img"));
+    for live in mounted.live_nodes() {
+        assert!(!matches!(live.node().tag.as_str(), "script" | "img"));
     }
     let view = mounted.element_handle("elements").unwrap();
     let item = mounted
@@ -74,11 +74,20 @@ fn projection_carries_asset_text_as_content_and_keeps_stable_ids() {
         .unwrap();
     let index = mounted.resolve(item).unwrap();
     assert!(mounted.classes_at(index).iter().any(|class| class == "is-selected"));
-    assert!(
-        acacia_ui_style::DomAccess::presentation_declarations(&mounted.view(), index)
-            .iter()
-            .any(|declaration| { declaration.parsed() == Some(&CssProperty::Left(LengthPercentageAuto::Px(42.0))) })
-    );
+    assert!(mounted.classes_at(index).iter().any(|class| class == "has-accent"));
+    let mut style_world = graph_ui_world();
+    let style_entity = style_world.spawn();
+    style_world
+        .resource_mut::<UiDocumentStore>()
+        .insert(style_entity, mounted);
+    acacia_ui_mount::systems::ui_style_resolution_system(&mut style_world);
+    let mut mounted = style_world
+        .resource_mut::<UiDocumentStore>()
+        .remove(style_entity)
+        .unwrap();
+    assert_eq!(mounted.style(index).inset.left, LengthPercentageAuto::Px(42.0));
+    let border = mounted.style(index).border_color.top;
+    assert!((border.r - 0.25).abs() < 0.005 && (border.g - 0.5).abs() < 0.005 && (border.b - 0.75).abs() < 0.005);
     let label = mounted
         .collection_item_handle(view, &crate::projection::key(node), "label")
         .unwrap();
@@ -489,8 +498,9 @@ fn graph_view_stylesheet_uses_borderless_subpanel_nodes_without_legacy_grays() {
         [0x34, 0x34, 0x34],
         [0x50, 0x50, 0x50],
     ];
-    for node in 0..state.view().len() as u32 {
-        let node_style = state.style(node);
+    for live in state.live_nodes() {
+        let node = live.index();
+        let node_style = live.style();
         let mut paints = Vec::new();
         if node_style.background_color.a > 0.0 {
             paints.push(("background", node_style.background_color));

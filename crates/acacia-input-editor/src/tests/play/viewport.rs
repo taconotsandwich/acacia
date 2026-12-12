@@ -1,8 +1,6 @@
 //! The Game View's scale factor and focus, as the play world's window reports
 //! them; focus leaving reaches the window's input frame with the play input.
 
-use std::path::Path;
-
 use acacia_editor_play::PlayViewport;
 use acacia_editor_runtime::test_support::two_root_world;
 use acacia_window::{PRIMARY_WINDOW_ID, WindowInputFrames, WindowState, Windows};
@@ -51,9 +49,10 @@ fn play_window_reports_the_game_views_scale_factor_and_focus() {
         scale_factor: 2.0,
         focused: true,
     };
+    let project = acacia_editor_runtime::test_support::TestProjectDir::new();
     let mut backend = RuntimePlayBackend::new(&[]);
     backend.set_viewport(game_view).unwrap();
-    backend.enter(&two_root_world(), Path::new(".")).unwrap();
+    backend.enter(&two_root_world(), project.path()).unwrap();
     backend.step(1).unwrap();
     assert_eq!(
         window_facts(&backend),

@@ -50,7 +50,9 @@ pub fn an_attached_surface_is_replaced_content_and_outranks_an_authored_src() {
         .unwrap()
         .get_mut(entity)
         .unwrap()
-        .set_dynamic_image_at(photo, Some(attached));
+        .live_node_mut(photo)
+        .unwrap()
+        .set_dynamic_image(Some(attached));
 
     ui_paint_system(&mut world);
 

@@ -13,8 +13,7 @@ use std::borrow::Cow;
 use acacia_ui_layout::DirtyFlags;
 use acacia_ui_style::{MediaEnvironment, SafeArea, Viewport, condition_flip_readers};
 
-use crate::dom::DomTree;
-use crate::mounted::{MountedNode, MountedUiInstance};
+use crate::mounted::MountedUiInstance;
 
 /// Mark every descendant of `node` whose own winning declarations read one of
 /// the custom properties in `changed` for restyling.
@@ -23,17 +22,19 @@ use crate::mounted::{MountedNode, MountedUiInstance};
 /// it: an element that declares the name itself gives its whole subtree its
 /// own value, which the change above never reached.
 pub(super) fn restyle_custom_property_readers(
-    dom: &DomTree,
-    nodes: &mut [MountedNode],
+    state: &mut MountedUiInstance,
     node: u32,
     changed: &[&str],
     environment: &std::sync::Arc<acacia_ui_style::CustomProperties>,
 ) {
+    restyle_tooltip_custom_property_reader(state, node, changed, environment);
     let mut slot = 0;
-    while slot < dom.nodes[node as usize].children.len() {
-        let child = dom.nodes[node as usize].children[slot];
+    while let Some(&child) = state.view().children(node).get(slot) {
         slot += 1;
-        let dependencies = nodes[child as usize].computed_style.custom_dependencies.clone();
+        let Some(mut live) = state.live_node_mut(child) else {
+            continue;
+        };
+        let dependencies = live.style().custom_dependencies.clone();
         let inherited: Cow<'_, [&str]> = if changed.iter().any(|name| dependencies.declares(name)) {
             Cow::Owned(
                 changed
@@ -49,14 +50,53 @@ pub(super) fn restyle_custom_property_readers(
             continue;
         }
         if inherited.iter().any(|name| dependencies.reads(name)) {
-            nodes[child as usize].mark(DirtyFlags::STYLE_DIRTY);
+            live.mark_local(DirtyFlags::STYLE_DIRTY);
             continue;
         }
-        let current = &nodes[child as usize].computed_style.custom_properties;
-        let environment = acacia_ui_style::CustomProperties::inherit_changes(current, environment, &inherited);
-        nodes[child as usize].computed_style.custom_properties = environment.clone();
-        restyle_custom_property_readers(dom, nodes, child, &inherited, &environment);
+        let next_env = acacia_ui_style::CustomProperties::inherit_changes(
+            &live.style().custom_properties,
+            environment,
+            &inherited,
+        );
+        live.state_mut().computed_style.custom_properties = next_env.clone();
+        restyle_custom_property_readers(state, child, &inherited, &next_env);
     }
+}
+
+fn restyle_tooltip_custom_property_reader(
+    state: &mut MountedUiInstance,
+    owner: u32,
+    changed: &[&str],
+    environment: &std::sync::Arc<acacia_ui_style::CustomProperties>,
+) {
+    let Some(hint) = state.view().live_node(owner).and_then(|live| live.state().tooltip_node) else {
+        return;
+    };
+    let Some(mut live) = state.live_node_mut(hint) else {
+        return;
+    };
+    let dependencies = live.style().custom_dependencies.clone();
+    let inherited: Cow<'_, [&str]> = if changed.iter().any(|name| dependencies.declares(name)) {
+        Cow::Owned(
+            changed
+                .iter()
+                .copied()
+                .filter(|name| !dependencies.declares(name))
+                .collect(),
+        )
+    } else {
+        Cow::Borrowed(changed)
+    };
+    if inherited.is_empty() {
+        return;
+    }
+    if inherited.iter().any(|name| dependencies.reads(name)) {
+        live.mark_local(DirtyFlags::STYLE_DIRTY);
+        return;
+    }
+    let next_env =
+        acacia_ui_style::CustomProperties::inherit_changes(&live.style().custom_properties, environment, &inherited);
+    live.state_mut().computed_style.custom_properties = next_env;
 }
 
 /// Mark the children of an element whose computed font size changed for
@@ -66,9 +106,13 @@ pub(super) fn restyle_custom_property_readers(
 /// lengths in its declarations were measured against it. Recomputing the child
 /// says whether its own font size changed in turn, which is what carries the
 /// walk further down: a child that pins its font size stops it.
-pub(super) fn restyle_inherited_font_size(dom: &DomTree, nodes: &mut [MountedNode], node: u32) {
-    for &child in &dom.nodes[node as usize].children {
-        nodes[child as usize].mark(DirtyFlags::STYLE_DIRTY);
+pub(super) fn restyle_inherited_font_size(state: &mut MountedUiInstance, node: u32) {
+    let mut slot = 0;
+    while let Some(&child) = state.view().children(node).get(slot) {
+        slot += 1;
+        if let Some(mut live) = state.live_node_mut(child) {
+            live.mark_local(DirtyFlags::STYLE_DIRTY);
+        }
     }
 }
 
@@ -86,18 +130,10 @@ pub(super) fn restyle_surface_readers(
     previous: Option<MediaEnvironment>,
     media: MediaEnvironment,
 ) {
-    restyle_viewport_readers(
-        &mut state.nodes,
-        previous.map(|previous| previous.viewport),
-        media.viewport,
-    );
-    restyle_safe_area_readers(
-        &mut state.nodes,
-        previous.map(|previous| previous.safe_area),
-        media.safe_area,
-    );
+    restyle_viewport_readers(state, previous.map(|previous| previous.viewport), media.viewport);
+    restyle_safe_area_readers(state, previous.map(|previous| previous.safe_area), media.safe_area);
     restyle_keyboard_inset_readers(
-        &mut state.nodes,
+        state,
         previous.map(|previous| previous.keyboard_inset_bottom),
         media.keyboard_inset_bottom,
     );
@@ -106,10 +142,10 @@ pub(super) fn restyle_surface_readers(
     let Some(previous) = previous else {
         return;
     };
-    restyle_reduced_motion_readers(&mut state.nodes, previous.reduced_motion, media.reduced_motion);
+    restyle_reduced_motion_readers(state, previous.reduced_motion, media.reduced_motion);
     let readers = condition_flip_readers(
         &state.view(),
-        state.node_count() as u32,
+        state.live_nodes().map(|node| node.index()),
         &state.stylesheets,
         previous,
         media,
@@ -118,7 +154,9 @@ pub(super) fn restyle_surface_readers(
     // matches inherit down, so each is marked the way any other style change
     // on that element is.
     for node in readers {
-        state.mark_dirty(node, DirtyFlags::STYLE_DIRTY);
+        if let Some(mut live) = state.live_node_mut(node) {
+            live.mark_dirty(DirtyFlags::STYLE_DIRTY);
+        }
     }
 }
 
@@ -129,7 +167,7 @@ pub(super) fn restyle_surface_readers(
 /// pass over the document rather than a walk down it, and each axis is asked
 /// separately: a window that grew only wider leaves the `vh` lengths alone.
 /// A canvas that had no viewport yet has both axes to answer for.
-fn restyle_viewport_readers(nodes: &mut [MountedNode], previous: Option<Viewport>, viewport: Viewport) {
+fn restyle_viewport_readers(state: &mut MountedUiInstance, previous: Option<Viewport>, viewport: Viewport) {
     let (width_changed, height_changed) = match previous {
         Some(previous) => (previous.width != viewport.width, previous.height != viewport.height),
         None => (true, true),
@@ -137,12 +175,12 @@ fn restyle_viewport_readers(nodes: &mut [MountedNode], previous: Option<Viewport
     if !width_changed && !height_changed {
         return;
     }
-    for node in nodes.iter_mut() {
-        let dependencies = node.computed_style.unit_dependencies;
+    state.for_each_live_node_mut(|mut node| {
+        let dependencies = node.style().unit_dependencies;
         if (width_changed && dependencies.viewport_width()) || (height_changed && dependencies.viewport_height()) {
-            node.mark(DirtyFlags::STYLE_DIRTY);
+            node.mark_local(DirtyFlags::STYLE_DIRTY);
         }
-    }
+    });
 }
 
 /// Mark every element that read a safe-area inset for restyling when the
@@ -152,39 +190,39 @@ fn restyle_viewport_readers(nodes: &mut [MountedNode], previous: Option<Viewport
 /// about together: an element that read any of them is read again when any of
 /// them moves, which is a single pass over the document rather than a walk down
 /// it, because an `env()` says nothing about where its element sits.
-fn restyle_safe_area_readers(nodes: &mut [MountedNode], previous: Option<SafeArea>, safe_area: SafeArea) {
+fn restyle_safe_area_readers(state: &mut MountedUiInstance, previous: Option<SafeArea>, safe_area: SafeArea) {
     if previous == Some(safe_area) {
         return;
     }
-    for node in nodes.iter_mut() {
-        if node.computed_style.unit_dependencies.safe_area() {
-            node.dirty |= DirtyFlags::STYLE_DIRTY;
+    state.for_each_live_node_mut(|mut node| {
+        if node.style().unit_dependencies.safe_area() {
+            node.state_mut().dirty |= DirtyFlags::STYLE_DIRTY;
         }
-    }
+    });
 }
 
-fn restyle_keyboard_inset_readers(nodes: &mut [MountedNode], previous: Option<f32>, keyboard_inset: f32) {
+fn restyle_keyboard_inset_readers(state: &mut MountedUiInstance, previous: Option<f32>, keyboard_inset: f32) {
     if previous == Some(keyboard_inset) {
         return;
     }
-    for node in nodes.iter_mut() {
-        if node.computed_style.unit_dependencies.keyboard_inset() {
-            node.dirty |= DirtyFlags::STYLE_DIRTY;
+    state.for_each_live_node_mut(|mut node| {
+        if node.style().unit_dependencies.keyboard_inset() {
+            node.state_mut().dirty |= DirtyFlags::STYLE_DIRTY;
         }
-    }
+    });
 }
 
 /// Mark elements declaring animations or transitions for restyling when the
 /// user's reduced-motion preference flips.
-fn restyle_reduced_motion_readers(nodes: &mut [MountedNode], previous: bool, current: bool) {
+fn restyle_reduced_motion_readers(state: &mut MountedUiInstance, previous: bool, current: bool) {
     if previous == current {
         return;
     }
-    for node in nodes.iter_mut() {
-        if !node.computed_style.animation_name.is_empty() || acacia_ui_style::declares_movement(&node.computed_style) {
-            node.mark(DirtyFlags::STYLE_DIRTY);
+    state.for_each_live_node_mut(|mut node| {
+        if !node.style().animation_name.is_empty() || acacia_ui_style::declares_movement(node.style()) {
+            node.mark_local(DirtyFlags::STYLE_DIRTY);
         }
-    }
+    });
 }
 
 /// Give every descendant of `node` the root font size `rem` now stands for,
@@ -193,19 +231,21 @@ fn restyle_reduced_motion_readers(nodes: &mut [MountedNode], previous: bool, cur
 /// The root's font size is document-wide: an element holds it to resolve the
 /// `rem` lengths written on it, so the value is carried down to all of them
 /// while only the elements that used it are read again.
-pub(super) fn restyle_root_font_size_readers(dom: &DomTree, nodes: &mut [MountedNode], node: u32, root_font_size: f32) {
+pub(super) fn restyle_root_font_size_readers(state: &mut MountedUiInstance, node: u32, root_font_size: f32) {
     let mut slot = 0;
-    while slot < dom.nodes[node as usize].children.len() {
-        let child = dom.nodes[node as usize].children[slot];
+    while let Some(&child) = state.view().children(node).get(slot) {
         slot += 1;
+        let Some(mut live) = state.live_node_mut(child) else {
+            continue;
+        };
         let reads_root = {
-            let style = &mut nodes[child as usize].computed_style;
+            let style = &mut live.state_mut().computed_style;
             style.root_font_size = root_font_size;
             style.unit_dependencies.root_font()
         };
         if reads_root {
-            nodes[child as usize].mark(DirtyFlags::STYLE_DIRTY);
+            live.mark_local(DirtyFlags::STYLE_DIRTY);
         }
-        restyle_root_font_size_readers(dom, nodes, child, root_font_size);
+        restyle_root_font_size_readers(state, child, root_font_size);
     }
 }

@@ -7,8 +7,9 @@ use acacia_project::bundle_staging::{
     stage_resources,
 };
 use acacia_project::manifest::BundleSection;
+use acacia_project::platform::IOS_MIN_OS_VERSION;
 
-use crate::platform::{IOS_DEPLOYMENT_TARGET, TargetPlatform};
+use crate::platform::TargetPlatform;
 
 use super::apple::{append_declared_info_plist, xml_escaped};
 use super::{find_named_or_ext, identifier_suffix};
@@ -145,7 +146,7 @@ int main(int argc, char * argv[]) {
             app_name,
             &bundle_id_suffix,
             sdkroot,
-            IOS_DEPLOYMENT_TARGET,
+            IOS_MIN_OS_VERSION,
             &ldflags,
             &bundle_resources,
         ),
@@ -201,7 +202,6 @@ fn build_info_plist(
     } else {
         "AcaciaSceneDelegate"
     };
-    let deployment_target = IOS_DEPLOYMENT_TARGET;
     let mut plist = format!(
         r#"<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -218,7 +218,7 @@ fn build_info_plist(
     <key>CFBundleVersion</key>
     <string>1.0</string>
     <key>MinimumOSVersion</key>
-    <string>{deployment_target}</string>
+    <string>{IOS_MIN_OS_VERSION}</string>
     <key>UILaunchScreen</key>
     <dict/>
     <key>UIApplicationSceneManifest</key>

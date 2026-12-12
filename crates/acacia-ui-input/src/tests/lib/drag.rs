@@ -261,7 +261,9 @@ fn a_source_that_stops_accepting_input_cancels_the_drag_it_started() {
         .resource_mut::<UiDocumentStore>()
         .get_mut(entity)
         .unwrap()
-        .set_value_at(holder, "disabled", "true");
+        .live_node_mut(holder)
+        .unwrap()
+        .set_value("disabled", "true");
     drag_frame(&mut world, [130.0, 30.0], true);
 
     let kinds = frame_kinds(&world);

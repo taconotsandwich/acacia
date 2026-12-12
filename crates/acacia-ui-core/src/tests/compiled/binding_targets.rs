@@ -11,7 +11,7 @@ fn disclosure() -> CompiledUiDocumentParts {
     parts.binding_slots[0].kind = CompiledBindingKind::Boolean;
     parts.bindings = vec![CompiledBinding {
         element: LABEL,
-        target: UiPropertyId::EXPANDED,
+        target: CompiledBindingTarget::Property(UiPropertyId::EXPANDED),
         slot: 0,
         inverted: false,
     }];
@@ -53,7 +53,7 @@ fn projected_expansion_rejects_a_key_as_a_boolean_source() {
     parts.item_bindings.push(CompiledItemBinding {
         template: 0,
         element: LABEL,
-        target: UiPropertyId::EXPANDED,
+        target: CompiledBindingTarget::Property(UiPropertyId::EXPANDED),
         source: CompiledItemSource::Key,
         inverted: false,
     });
@@ -96,4 +96,75 @@ fn a_binding_attribute_names_the_property_it_binds_and_nothing_else_does() {
     }
     assert_eq!(bound_property("data-score"), None);
     assert_eq!(bound_property(""), None);
+}
+
+#[test]
+fn custom_property_binding_validates_declaration_index_kind_and_uniqueness() {
+    let mut parts = bound_parts();
+    parts.binding_slots[0].kind = CompiledBindingKind::Number;
+    let CompiledNodeKind::Element(element) = &mut parts.nodes[1].kind else {
+        unreachable!()
+    };
+    element.inline_style = acacia_ui_style::parse_inline_style("height: 20px; --depth: 0");
+    parts.bindings = vec![CompiledBinding {
+        element: LABEL,
+        target: CompiledBindingTarget::CustomProperty { declaration: 1 },
+        slot: 0,
+        inverted: false,
+    }];
+
+    let document = CompiledUiDocument::new(parts.clone()).unwrap();
+    let decoded = CompiledUiDocument::from_bytes(&document.to_bytes()).unwrap();
+    assert_eq!(decoded, document);
+
+    // Out-of-bounds declaration index is refused.
+    let mut oob = parts.clone();
+    oob.bindings[0].target = CompiledBindingTarget::CustomProperty { declaration: 9 };
+    assert!(matches!(
+        error(oob),
+        CompiledUiDocumentError::InvalidBindingTarget { .. }
+    ));
+
+    // Ordinary CSS longhand declaration is refused.
+    let mut non_custom = parts.clone();
+    non_custom.bindings[0].target = CompiledBindingTarget::CustomProperty { declaration: 0 };
+    assert!(matches!(
+        error(non_custom),
+        CompiledUiDocumentError::InvalidBindingTarget { .. }
+    ));
+
+    // Non-Number slot kind is refused.
+    let mut wrong_kind = parts.clone();
+    wrong_kind.binding_slots[0].kind = CompiledBindingKind::Text;
+    assert!(matches!(
+        error(wrong_kind),
+        CompiledUiDocumentError::InvalidBindingTarget { .. }
+    ));
+
+    // Inverted custom property binding is refused.
+    let mut inverted = parts.clone();
+    inverted.bindings[0].inverted = true;
+    assert!(matches!(
+        error(inverted),
+        CompiledUiDocumentError::InvalidBindingTarget { .. }
+    ));
+
+    // Duplicate custom property declarations in inline_style are refused.
+    let mut dup_decl = parts.clone();
+    if let CompiledNodeKind::Element(el) = &mut dup_decl.nodes[1].kind {
+        el.inline_style = acacia_ui_style::parse_inline_style("--depth: 0; --depth: 1");
+    }
+    dup_decl.bindings[0].target = CompiledBindingTarget::CustomProperty { declaration: 0 };
+    assert!(matches!(
+        error(dup_decl),
+        CompiledUiDocumentError::InvalidBindingTarget { .. }
+    ));
+
+    // Duplicate bindings targeting the same declaration are refused.
+    let mut dup_binding = parts;
+    dup_binding.bindings.push(dup_binding.bindings[0]);
+    assert!(matches!(
+        error(dup_binding),
+        CompiledUiDocumentError::InvalidBindingTarget { .. }
+    ));
 }

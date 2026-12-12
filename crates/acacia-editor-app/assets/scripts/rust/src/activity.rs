@@ -2,14 +2,10 @@ use acacia_editor::presentation::activity::{debugger_rows, task_rows};
 use acacia_editor::session::EditorJobId;
 use acacia_editor::state::EditorPanelSnapshot;
 use acacia_editor_host::session_thread::{SESSION_THREAD_CLOSED, SessionHandle};
-use acacia_ui_api::{
-    UiActionPayloadData, UiDocumentInstanceId, UiElementId, UiEventId, UiEventPhase, UiPropertyId, UiValueData,
-};
+use acacia_ui_api::{UiActionPayloadData, UiDocumentInstanceId, UiEventId, UiEventPhase, UiPropertyId, UiValueData};
 use acacia_ui_script::{UiActionEvent, UiPresentationCommands, arena_str};
 use acacia_ui_script::{UiCollectionRow, UiCollectionRows, UiPresentationSnapshot};
-use std::collections::BTreeMap;
 
-use crate::collection_elements::CollectionElements;
 use crate::elements::Elements;
 use crate::presentation::{flag, text};
 
@@ -20,8 +16,6 @@ pub struct Activity {
     command: String,
     clear_command: bool,
     follow: follow::LogFollow,
-    /// Each task row's progress fill.
-    fills: CollectionElements,
     /// Whether the Log tab was showing when last presented.
     shown: bool,
 }
@@ -31,13 +25,8 @@ impl Activity {
         self.follow.observe(snapshot, elements)
     }
 
-    pub fn poll(&mut self, snapshot: &UiPresentationSnapshot) -> Vec<UiElementId> {
-        self.fills.poll(snapshot)
-    }
-
     /// Forgets the elements of a document that was replaced.
-    pub fn clear(&mut self, commands: &mut UiPresentationCommands) {
-        self.fills.clear(commands);
+    pub fn clear(&mut self) {
         self.shown = false;
     }
 
@@ -244,17 +233,6 @@ impl Activity {
         flag(commands, document, "no-tasks", tasks.is_empty());
         // A running task fills its share of the track; any other leaves it
         // empty.
-        let progress: BTreeMap<String, f32> = tasks
-            .iter()
-            .map(|row| {
-                let share = if row.is_running {
-                    row.progress.clamp(0, 100) as f32
-                } else {
-                    0.0
-                };
-                (row.id.to_string(), share)
-            })
-            .collect();
         collections.publish(
             commands,
             document,
@@ -262,26 +240,20 @@ impl Activity {
             tasks
                 .into_iter()
                 .map(|row| {
+                    let share = if row.is_running {
+                        f64::from(row.progress.clamp(0, 100))
+                    } else {
+                        0.0
+                    };
                     UiCollectionRow::new(row.id.to_string())
                         .text("label", row.label)
                         .text("class", row.status)
                         .text("message", row.message)
                         .flag("running", row.is_running)
+                        .number("progress", share)
                 })
                 .collect(),
         );
-        if let Some(view) = elements.get("tasks") {
-            for key in progress.keys() {
-                self.fills.request(commands, view, key.clone(), key, "task-fill", false);
-            }
-        }
-        self.fills.retain(commands, |key, fill, commands| {
-            let Some(share) = progress.get(key) else {
-                return false;
-            };
-            crate::presentation::set_percent(commands, fill, "width", *share);
-            true
-        });
         use acacia_editor::presentation::activity::{input_debugger_rows, input_debugger_status, input_trace_rows};
         text(
             commands,

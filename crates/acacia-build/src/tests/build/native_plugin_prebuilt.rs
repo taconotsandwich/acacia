@@ -68,6 +68,54 @@ fn a_built_library_ships_in_dev_and_release_players() {
         );
         assert!(ctx.embedded_native_plugins.is_empty());
         assert!(ctx.host_plugins.is_empty());
+
+        // The host loads the staged library in both profiles, and a dev build
+        // with the default `hot_reload` also reloads it: its graph links the
+        // reload chain and the watcher behind it.
+        std::fs::write(
+            ctx.build_dir.join("data/catalog.bin"),
+            BinaryCatalog::encode(&[], &[]).unwrap(),
+        )
+        .unwrap();
+        let host_dir = ctx.build_dir.join("runtime-host");
+        let features = embedded_host::generate_checked_host(
+            &ctx,
+            &host_dir,
+            &ctx.host_plugins,
+            &PackedNodeCapabilities::default(),
+        )
+        .unwrap();
+        assert!(
+            features.iter().any(|feature| feature == "native-plugin-dylib"),
+            "{profile:?}: {features:?}"
+        );
+        assert_eq!(
+            features.iter().any(|feature| feature == "hot-reload"),
+            profile == BuildProfile::Dev,
+            "{profile:?}: {features:?}"
+        );
+
+        // Held to a build that reloads nothing, or ships nothing to load,
+        // the same graph names what it links.
+        let (name, widening) = match profile {
+            BuildProfile::Dev => {
+                ctx.manifest.build.features.hot_reload = false;
+                ("dev", "hot-reload")
+            }
+            BuildProfile::Release => {
+                ctx.native_plugin_outputs.clear();
+                ("release", "native-plugin-dylib")
+            }
+        };
+        assert_eq!(
+            cargo_graph::validate_generated_host_graph(&ctx, &host_dir.join("Cargo.toml"))
+                .unwrap_err()
+                .to_string(),
+            format!(
+                "generated host graph for a {name} build contains forbidden runtime widening: \
+                 feature 'acacia-app::{widening}'"
+            )
+        );
     }
 }
 

@@ -13,7 +13,7 @@ Package: none. Zone: tooling.
   engine package selection, which it resolves through
   `acacia-engine-packages`.
 - Creates projects by copying a canonical sample and rewriting it for its
-  name, packages, engine paths and C# project files.
+  name, packages and C# project files (`Sdk="Acacia.Sdk"` and `global.json`).
 - Builds a project's Rust code: native plugins, the generated executable
   that links the project's script crates (the Play image), the editor
   image and editor native plugins, and host importer snapshots. Each is
@@ -27,12 +27,14 @@ Package: none. Zone: tooling.
 
 | Module | Responsibility |
 |---|---|
-| `manifest` | `ProjectManifest` and its sections; `load_persistence_settings`; project name and directory validation; `src/manifest/build_config.rs` holds `[build.host]`, `[build.release]`, `[build.features]` |
-| `scaffold` | `create_project` and `create_project_with_packages`; `src/scaffold/sample_templates.rs` reads the samples catalog, which gives each sample its label, description, icon name and order (`TemplatePreset`); `dotnet_project` writes csproj, sln, `Directory.Build.props` and `global.json`; `rust_project` anchors plugin path dependencies |
+| `manifest` | `ProjectManifest` and its sections; `load_persistence_settings`; project name and directory validation; `src/manifest/build_config.rs` holds `[build.host]`, `[build.release]`, `[build.features]`; `src/manifest/native_build.rs` holds `[build.native.<id>]` |
+| `scaffold` | `create_project` and `create_project_with_packages`; `src/scaffold/sample_templates.rs` reads the samples catalog, which gives each sample its label, description, icon name and order (`TemplatePreset`); `dotnet_project` writes `Sdk="Acacia.Sdk"` csproj, sln and `global.json` (pinning `.NET` SDK and `Acacia.Sdk`); `rust_project` anchors plugin path dependencies |
 | `native_plugins` | `resolve_native_plugins`, `prebuilt_native_plugins`, `NativePluginError`; `cargo_graph` asks `cargo metadata` whether a crate links `acacia-script-rs` |
 | `native_plugins::play_image` | `ProjectImageBuild` and `ProjectPlayImage`; `benchmarks` with the `benchmarks` feature |
 | `native_plugins::editor_image`, `native_plugins::editor_native` | The Rust editor plugin image; the plugins opted in to the editor process |
 | `engine_source`, `shared_build`, `host_artifact`, `runtime_build` (in `native_plugins`) | `EngineSource` pinning; `SharedBuildDir`; `prepare_host_importer_artifacts`; `build_runtime_plugins` |
+| `native_build` | `run_native_build_steps`, `run_host_dev_native_build_steps`, `bundle_with_native_build_outputs`, `NativeBuildContext`, `AndroidNativeToolchain` |
+| `platform` | Minimum OS versions shared across builds, bundles and native build steps (`MACOS_MIN_OS_VERSION`, `IOS_MIN_OS_VERSION`, `ANDROID_MIN_OS_VERSION`, `default_min_os_version`) |
 | `native_plugin_features` | `NativePluginFeatures`, one plugin's Cargo feature selection for every build kind |
 | `bundle_staging` | `stage_native_libraries`, `stage_resources`, `stage_editor_play_native_payload`, `StagedDestinations` |
 | `classification` | `tag_reference_changes` and `apply_changes`: tag renames as checked, reversible file edits |

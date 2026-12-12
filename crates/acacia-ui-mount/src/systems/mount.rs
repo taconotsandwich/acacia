@@ -233,7 +233,7 @@ fn element_placement(
     if !view.is_displayed(node) {
         return None;
     }
-    let taffy_node = view.nodes[node as usize].taffy_node?;
+    let taffy_node = view.live_node(node)?.state().taffy_node?;
     let coordinates = absolute_node_coordinates(view, &host.layout_tree, &host.inline_layout, node)?;
     let content = content_rect(&host.layout_tree, taffy_node, coordinates.border_box);
     let to_host = Transform::translation(content.x, content.y).then(coordinates.transform);

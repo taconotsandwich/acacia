@@ -312,13 +312,13 @@ fn mount(dom: acacia_ui_core::dom::DomTree) -> acacia_ui_mount::mounted::Mounted
 /// Every node a fresh mount holds is dirty; clear the column so a single mark
 /// is the only thing in it.
 fn settle(state: &mut acacia_ui_mount::mounted::MountedUiInstance) {
-    for node in &mut state.nodes {
-        node.dirty = DirtyFlags::empty();
-    }
+    state.for_each_live_node_mut(|mut node| {
+        node.clear_dirty(DirtyFlags::all());
+    });
 }
 
 fn dirty(state: &acacia_ui_mount::mounted::MountedUiInstance, node: u32) -> DirtyFlags {
-    state.nodes[node as usize].dirty
+    state.view().live_node(node).unwrap().state().dirty
 }
 
 #[test]
@@ -332,7 +332,7 @@ fn mounted_dirty_propagation() {
     settle(&mut state);
 
     // Mark grandchild PAINT_DIRTY -- this should NOT propagate layout to ancestors
-    state.mark_dirty(grandchild, DirtyFlags::PAINT_DIRTY);
+    state.live_node_mut(grandchild).unwrap().mark_dirty(DirtyFlags::PAINT_DIRTY);
     assert!(dirty(&state, grandchild).contains(DirtyFlags::PAINT_DIRTY));
     assert!(!dirty(&state, child).contains(DirtyFlags::LAYOUT_DIRTY));
 
@@ -340,7 +340,7 @@ fn mounted_dirty_propagation() {
     settle(&mut state);
 
     // Mark grandchild LAYOUT_DIRTY -- this SHOULD propagate up
-    state.mark_dirty(grandchild, DirtyFlags::LAYOUT_DIRTY);
+    state.live_node_mut(grandchild).unwrap().mark_dirty(DirtyFlags::LAYOUT_DIRTY);
     assert!(dirty(&state, grandchild).contains(DirtyFlags::LAYOUT_DIRTY));
     assert!(
         dirty(&state, child).contains(DirtyFlags::LAYOUT_DIRTY),
@@ -364,7 +364,7 @@ fn marking_one_instance_leaves_another_mount_of_the_document_clean() {
     settle(&mut first);
     settle(&mut second);
 
-    first.mark_dirty(child, DirtyFlags::LAYOUT_DIRTY);
+    first.live_node_mut(child).unwrap().mark_dirty(DirtyFlags::LAYOUT_DIRTY);
 
     assert!(dirty(&first, child).contains(DirtyFlags::LAYOUT_DIRTY));
     assert!(
@@ -429,7 +429,7 @@ fn dirty_propagation_10k_nodes_no_stack_overflow() {
     settle(&mut state);
 
     // Mark deepest node LAYOUT_DIRTY
-    state.mark_dirty(deepest, DirtyFlags::LAYOUT_DIRTY);
+    state.live_node_mut(deepest).unwrap().mark_dirty(DirtyFlags::LAYOUT_DIRTY);
 
     // The deepest node should have LAYOUT_DIRTY
     assert!(
@@ -470,11 +470,13 @@ fn display_none_skips_painting() {
     let child = dom.add_node(0, "div");
     let mut state = mount(dom);
 
-    // Set the child to display: none
-    state.nodes[child as usize].computed_style = ComputedStyle {
-        display: Display::None,
-        ..Default::default()
-    };
+    // Gate the child invisible, which resolves to display: none.
+    assert!(state.live_node_mut(child).unwrap().set_visible(false));
+    acacia_ui_mount::systems::style::resolve_styles_for_canvas(
+        &mut state,
+        acacia_ui_style::MediaEnvironment::default(),
+        0.0,
+    );
     assert_eq!(state.style(child).display, Display::None);
 
     // The paint system skips display:none nodes before emitting any geometry.
@@ -588,7 +590,7 @@ fn style_dirty_propagates_to_descendants() {
     settle(&mut state);
 
     // Mark root STYLE_DIRTY -- should propagate down to all descendants
-    state.mark_dirty(0, DirtyFlags::STYLE_DIRTY);
+    state.live_node_mut(0).unwrap().mark_dirty(DirtyFlags::STYLE_DIRTY);
 
     assert!(
         dirty(&state, 0).contains(DirtyFlags::STYLE_DIRTY),
@@ -622,7 +624,7 @@ fn style_dirty_propagates_wide_tree() {
     let mut state = mount(dom);
     settle(&mut state);
 
-    state.mark_dirty(0, DirtyFlags::STYLE_DIRTY);
+    state.live_node_mut(0).unwrap().mark_dirty(DirtyFlags::STYLE_DIRTY);
 
     assert!(
         dirty(&state, 0).contains(DirtyFlags::STYLE_DIRTY),

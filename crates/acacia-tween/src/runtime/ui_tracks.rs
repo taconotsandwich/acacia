@@ -50,7 +50,6 @@ impl UiMotionHost for TweenUiMotionHost {
         clock: ClockId,
         element: UiElementId,
         reduced_motion: bool,
-        suppressed: &[UiAnimTarget],
         candidates: &[UiTransitionCandidate],
     ) {
         world.resource_scope::<TweenRuntime, _>(|world, runtime| {
@@ -60,7 +59,6 @@ impl UiMotionHost for TweenUiMotionHost {
                 TweenClock::Clock(clock),
                 element,
                 reduced_motion,
-                suppressed,
                 candidates,
             );
         });
@@ -105,9 +103,6 @@ impl UiMotionHost for TweenUiMotionHost {
         if let Some(runtime) = world.get_resource_mut::<TweenRuntime>() {
             runtime.ui_tracks.clear_canvas(canvas);
         }
-        if let Some(backend) = world.get_resource::<UiPropertyPort>().map(|port| port.backend()) {
-            backend.clear_timeline_overrides(world, canvas);
-        }
     }
 
     fn prune_element(&self, world: &mut World, canvas: Entity, element: UiElementId) {
@@ -120,24 +115,6 @@ impl UiMotionHost for TweenUiMotionHost {
         world
             .get_resource::<TweenRuntime>()
             .is_some_and(|runtime| runtime.ui_tracks.has_moving_tracks(canvas))
-    }
-
-    fn set_timeline_override(
-        &self,
-        world: &mut World,
-        canvas: Entity,
-        element: UiElementId,
-        target: &UiAnimTarget,
-        active: bool,
-    ) {
-        let edge = world
-            .get_resource_mut::<TweenRuntime>()
-            .and_then(|runtime| runtime.ui_tracks.set_timeline_override(canvas, element, target, active));
-        if let Some(active_edge) = edge
-            && let Some(backend) = world.get_resource::<UiPropertyPort>().map(|port| port.backend())
-        {
-            backend.set_timeline_override(world, canvas, element, target, active_edge);
-        }
     }
 }
 
@@ -319,7 +296,6 @@ pub(crate) struct CanvasTracks {
     pub(crate) clock: TweenClock,
     pub(crate) animations: HashMap<ElementKey, Vec<UiAnimationTrack>>,
     pub(crate) transitions: HashMap<ElementKey, Vec<UiTransitionTrack>>,
-    pub(crate) timeline_overrides: HashMap<(ElementKey, UiAnimTarget), usize>,
     pub(crate) pending_finalize: Vec<UiElementId>,
     pub(crate) needs_flush_elements: Vec<UiElementId>,
 }
@@ -366,10 +342,9 @@ impl UiTrackBank {
         let key = element_key(element);
         tracks.animations.remove(&key);
         tracks.transitions.remove(&key);
-        tracks.timeline_overrides.retain(|(el, _), _| *el != key);
         tracks.pending_finalize.retain(|el| *el != element);
         tracks.needs_flush_elements.retain(|el| *el != element);
-        if tracks.animations.is_empty() && tracks.transitions.is_empty() && tracks.timeline_overrides.is_empty() {
+        if tracks.animations.is_empty() && tracks.transitions.is_empty() {
             self.canvases.remove(&canvas);
         }
     }
@@ -385,46 +360,6 @@ impl UiTrackBank {
             return false;
         };
         !tracks.transitions.is_empty() || tracks.animations.values().flatten().any(UiAnimationTrack::moving)
-    }
-
-    pub(crate) fn set_timeline_override(
-        &mut self,
-        canvas: Entity,
-        element: UiElementId,
-        target: &UiAnimTarget,
-        active: bool,
-    ) -> Option<bool> {
-        let el_key = element_key(element);
-        let key = (el_key, target.clone());
-        if active {
-            let entry = self
-                .canvases
-                .entry(canvas)
-                .or_default()
-                .timeline_overrides
-                .entry(key)
-                .or_default();
-            *entry += 1;
-            return (*entry == 1).then_some(true);
-        }
-        if let Some(tracks) = self.canvases.get_mut(&canvas)
-            && let Some(count) = tracks.timeline_overrides.get_mut(&key)
-        {
-            if *count <= 1 {
-                tracks.timeline_overrides.remove(&key);
-                if let Some(anims) = tracks.animations.get_mut(&el_key) {
-                    for anim in anims.iter_mut() {
-                        if anim.tracks.iter().any(|track| &track.target == target) {
-                            anim.needs_flush = true;
-                        }
-                    }
-                }
-                return Some(false);
-            } else {
-                *count -= 1;
-            }
-        }
-        None
     }
 
     pub(crate) fn append_custom_clocks(&self, out: &mut smallvec::SmallVec<[ClockId; 4]>) {
@@ -554,9 +489,8 @@ impl UiTrackBank {
                 let k = element_key(dead);
                 tracks.animations.remove(&k);
                 tracks.transitions.remove(&k);
-                tracks.timeline_overrides.retain(|(el, _), _| *el != k);
             }
-            if tracks.animations.is_empty() && tracks.transitions.is_empty() && tracks.timeline_overrides.is_empty() {
+            if tracks.animations.is_empty() && tracks.transitions.is_empty() {
                 self.canvases.remove(&canvas);
             }
         }
@@ -571,7 +505,7 @@ impl UiTrackBank {
 
     fn evaluate_element(
         &mut self,
-        world: &World,
+        _world: &World,
         backend: &dyn UiPropertyBackend,
         canvas: Entity,
         element: UiElementId,
@@ -591,35 +525,26 @@ impl UiTrackBank {
                 if delta > 0.0 && anim.play_state == UiPlayState::Running {
                     anim.elapsed_secs += delta;
                 }
-                let reports = anim.tracks.is_empty()
-                    || anim.tracks.iter().any(|curve| {
-                        !canvas_tracks
-                            .timeline_overrides
-                            .contains_key(&(el_key, curve.target.clone()))
-                            && !backend.is_immediate_suppressed(world, canvas, element, &curve.target)
-                    });
-                if reports {
-                    let iter_now = anim.completed_iteration();
-                    let starts = !anim.begun && anim.elapsed_secs >= anim.delay_secs;
-                    if starts {
-                        anim.begun = true;
-                        anim.last_iteration = iter_now;
+                let iter_now = anim.completed_iteration();
+                let starts = !anim.begun && anim.elapsed_secs >= anim.delay_secs;
+                if starts {
+                    anim.begun = true;
+                    anim.last_iteration = iter_now;
+                    self.event_scratch
+                        .push((element, UiEventKey::animation(&anim.name, UiEventPhase::Start)));
+                }
+                if anim.begun && !anim.ended && iter_now > anim.last_iteration {
+                    for _ in anim.last_iteration..iter_now {
                         self.event_scratch
-                            .push((element, UiEventKey::animation(&anim.name, UiEventPhase::Start)));
+                            .push((element, UiEventKey::animation(&anim.name, UiEventPhase::Update)));
                     }
-                    if anim.begun && !anim.ended && iter_now > anim.last_iteration {
-                        for _ in anim.last_iteration..iter_now {
-                            self.event_scratch
-                                .push((element, UiEventKey::animation(&anim.name, UiEventPhase::Update)));
-                        }
-                        anim.last_iteration = iter_now;
-                    }
-                    let ends = anim.begun && !anim.ended && !anim.running_at(anim.elapsed_secs);
-                    anim.ended |= ends;
-                    if ends {
-                        self.event_scratch
-                            .push((element, UiEventKey::animation(&anim.name, UiEventPhase::End)));
-                    }
+                    anim.last_iteration = iter_now;
+                }
+                let ends = anim.begun && !anim.ended && !anim.running_at(anim.elapsed_secs);
+                anim.ended |= ends;
+                if ends {
+                    self.event_scratch
+                        .push((element, UiEventKey::animation(&anim.name, UiEventPhase::End)));
                 }
                 let moving = anim.moving();
                 let flush = restyled || anim.needs_flush;
@@ -684,13 +609,6 @@ impl UiTrackBank {
                 if delta > 0.0 {
                     tr.elapsed_since_mount += delta;
                 }
-                let suppressed = canvas_tracks
-                    .timeline_overrides
-                    .contains_key(&(el_key, tr.target.clone()))
-                    || backend.is_immediate_suppressed(world, canvas, element, &tr.target);
-                if suppressed {
-                    return tr.local_elapsed() < tr.duration_secs;
-                }
                 let local = tr.local_elapsed();
                 let begins = !tr.begun;
                 tr.begun |= begins;
@@ -737,13 +655,6 @@ impl UiTrackBank {
         }
 
         for state in &self.prop_scratch {
-            let suppressed = canvas_tracks
-                .timeline_overrides
-                .contains_key(&(el_key, state.target.clone()))
-                || backend.is_immediate_suppressed(world, canvas, element, &state.target);
-            if suppressed {
-                continue;
-            }
             if let Some(value) = &state.value {
                 self.write_scratch.push(UiCssPropertyWrite {
                     element,

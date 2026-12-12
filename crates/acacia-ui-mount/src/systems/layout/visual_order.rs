@@ -12,32 +12,32 @@ use crate::mounted::MountedUiInstance;
 pub(super) fn refresh_visual_order(state: &mut MountedUiInstance) {
     let mut visual = std::mem::take(&mut state.visual_order);
     let mut moved: Vec<u32> = Vec::new();
-    for parent in 0..state.node_count() as u32 {
-        // A box that hands its children to an anonymous inline formatting
-        // context, or that sits inside one, does not own the layout nodes
-        // under it: its lines are laid out as fragments, not as ordered items.
-        // Reading every child's `order` as zero leaves such a box in source
-        // order and drops any traversal it recorded before.
-        let owns_children = owns_its_children(state, parent);
-        let children = &state.dom.nodes[parent as usize].children;
-        let style = &state.nodes[parent as usize].computed_style;
-        let changed = visual.record(parent, style, children, |child| {
-            if owns_children {
-                state.nodes[child as usize].computed_style.order
-            } else {
-                0
+    {
+        let view = state.view();
+        for live in view.live_nodes() {
+            let parent = live.index();
+            // A box that hands its children to an anonymous inline formatting
+            // context, or that sits inside one, does not own the layout nodes
+            // under it: its lines are laid out as fragments, not as ordered items.
+            // Reading every child's `order` as zero leaves such a box in source
+            // order and drops any traversal it recorded before.
+            let owns_children = owns_its_children(state, parent);
+            let children = view.children(parent);
+            let style = live.style();
+            let changed = visual.record(parent, style, children, |child| {
+                if owns_children { view.style(child).order } else { 0 }
+            });
+            if changed && owns_children {
+                moved.push(parent);
             }
-        });
-        if changed && owns_children {
-            moved.push(parent);
         }
     }
 
     for parent in moved {
-        let Some(taffy_parent) = state.nodes[parent as usize].taffy_node else {
+        let Some(taffy_parent) = state.view().live_node(parent).and_then(|n| n.state().taffy_node) else {
             continue;
         };
-        let ordered = visual.children(parent, &state.dom.nodes[parent as usize].children);
+        let ordered = visual.children(parent, state.view().children(parent));
         let mut children = Vec::with_capacity(ordered.len());
         crate::systems::inline_layout::structure::append_flat_taffy_children(state, ordered, &mut children);
         // The traversal is derived from the document, which says nothing about
@@ -56,6 +56,5 @@ pub(super) fn refresh_visual_order(state: &mut MountedUiInstance) {
 /// anonymous context box instead, and an element inside one contributes
 /// fragments rather than a box of its own.
 fn owns_its_children(state: &MountedUiInstance, node: u32) -> bool {
-    !state.inline_layout.formats(node)
-        && state.nodes[node as usize].computed_style.display != acacia_ui_style::Display::Contents
+    !state.inline_layout.formats(node) && state.style(node).display != acacia_ui_style::Display::Contents
 }

@@ -1,7 +1,9 @@
 use std::sync::Arc;
 
 use super::super::{EditorSession, file_facts::FileFacts};
-use crate::state::{EditorPanelSnapshot, SnapshotHandle};
+use crate::state::{
+    EditorPanelSnapshot, SectionKind, SnapshotHandle, component_descriptor_matches_name, inspector_attribute_keys,
+};
 
 #[cfg(any(test, feature = "test-support"))]
 thread_local! {
@@ -62,6 +64,9 @@ impl EditorSession {
                 .flat_map(|section| section.fields.iter().cloned())
                 .collect();
         }
+        if snapshot.inspector_target_type == "node" && snapshot.inspector_selection_count > 1 {
+            self.mark_custom_gui_fields_readonly_for_multi_select(&mut snapshot);
+        }
         // The state snapshot defaults `jobs` empty; the session owns the queue, so
         // override it here. The shell's Jobs refresh hint reads this to feed the
         // Tasks panel without poking the private job list directly.
@@ -96,5 +101,67 @@ impl EditorSession {
         snapshot.animation_selection = self.animation_view.project(&snapshot);
         snapshot.timeline_selection = self.timeline_view.project(&snapshot);
         snapshot
+    }
+
+    /// Under multi-selection, custom component editors and field drawers that
+    /// have not opted in to multi-edit keep their sections or fields read-only
+    /// on the fallback default rows.
+    fn mark_custom_gui_fields_readonly_for_multi_select(&self, snapshot: &mut EditorPanelSnapshot) {
+        let editors = self.extensions.component_editors();
+        let mut changed = false;
+        for section in &mut snapshot.inspector_sections {
+            let descriptor = match section.kind {
+                SectionKind::Script => snapshot
+                    .script_behaviors
+                    .iter()
+                    .find(|behavior| behavior.is_named(&section.component))
+                    .map(|behavior| &behavior.descriptor),
+                SectionKind::Component => snapshot
+                    .component_descriptors
+                    .iter()
+                    .find(|descriptor| component_descriptor_matches_name(descriptor, &section.component)),
+                SectionKind::Intrinsic | SectionKind::Transform => None,
+            };
+            let Some(descriptor) = descriptor else {
+                continue;
+            };
+            if editors.has_editor(descriptor.key.as_str()) {
+                for field in &mut section.fields {
+                    if field.editable {
+                        field.editable = false;
+                        changed = true;
+                    }
+                }
+                continue;
+            }
+            for field in &mut section.fields {
+                if !field.editable {
+                    continue;
+                }
+                let root = field
+                    .field_key
+                    .split(['.', '['])
+                    .next()
+                    .unwrap_or(field.field_key.as_str());
+                let has_drawer = descriptor
+                    .fields
+                    .iter()
+                    .find(|candidate| candidate.name == root)
+                    .is_some_and(|candidate| {
+                        inspector_attribute_keys(candidate).any(|attribute| editors.has_field_drawer(attribute))
+                    });
+                if has_drawer {
+                    field.editable = false;
+                    changed = true;
+                }
+            }
+        }
+        if changed {
+            snapshot.inspector_fields = snapshot
+                .inspector_sections
+                .iter()
+                .flat_map(|section| section.fields.iter().cloned())
+                .collect();
+        }
     }
 }

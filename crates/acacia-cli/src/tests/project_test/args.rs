@@ -76,9 +76,38 @@ fn selection_and_report_options_parse_into_the_shared_runner_request() {
     assert!(args.update_baselines);
     let request = args.selection.into_request();
     assert_eq!(request.project, std::path::PathBuf::from("game"));
+    assert_eq!(request.suite, acacia_test_runner::TestSuite::All);
     assert_eq!(request.filter.as_deref(), Some("movement"));
     assert_eq!(request.tags, ["smoke", "input"]);
     assert_eq!(request.ids, ["walk", "run"]);
+}
+
+#[test]
+fn suite_selector_parses_cargo_engine_and_rejects_unknown_values() {
+    for action in ["list", "run"] {
+        let omitted = TestCli::try_parse_from(["acacia-test", action]).unwrap();
+        let omitted_suite = match omitted.action {
+            TestAction::List(args) => args.selection.into_request().suite,
+            TestAction::Run(args) => args.selection.into_request().suite,
+            TestAction::Build(_) => unreachable!(),
+        };
+        assert_eq!(omitted_suite, acacia_test_runner::TestSuite::All);
+
+        for (raw, expected) in [
+            ("cargo", acacia_test_runner::TestSuite::Cargo),
+            ("engine", acacia_test_runner::TestSuite::Engine),
+        ] {
+            let parsed = TestCli::try_parse_from(["acacia-test", action, "--suite", raw]).unwrap();
+            let suite = match parsed.action {
+                TestAction::List(args) => args.selection.into_request().suite,
+                TestAction::Run(args) => args.selection.into_request().suite,
+                TestAction::Build(_) => unreachable!(),
+            };
+            assert_eq!(suite, expected);
+        }
+
+        assert!(TestCli::try_parse_from(["acacia-test", action, "--suite", "doctest"]).is_err());
+    }
 }
 
 #[test]

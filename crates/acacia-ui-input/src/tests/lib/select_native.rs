@@ -31,7 +31,14 @@ fn native_world() -> (World, acacia_core::Entity) {
 }
 
 fn active(world: &World, entity: acacia_core::Entity, select: u32) -> Option<UiSelectionKey> {
-    canvas(world, entity).nodes[select as usize].select.active.clone()
+    canvas(world, entity)
+        .view()
+        .live_node(select)
+        .unwrap()
+        .state()
+        .select
+        .active
+        .clone()
 }
 
 #[test]
@@ -78,7 +85,7 @@ fn a_native_picker_lists_the_eligible_options_and_applies_the_one_chosen() {
         state.selection_at(select).keys,
         vec![UiSelectionKey::Text("beta".into())]
     );
-    assert_eq!(state.nodes[select as usize].select.active, None);
+    assert_eq!(state.view().live_node(select).unwrap().state().select.active, None);
     drop(state);
     assert!(frame_kinds(&world).contains(&(UiEventId::Change, UiEventPhase::End)));
 }
@@ -117,7 +124,13 @@ fn reopening_a_native_picker_leaves_no_answer_for_the_one_it_replaced() {
 
     assert_ne!(first.id, second.id);
     assert_eq!(
-        canvas(&world, entity).nodes[select as usize].select.native_menu,
+        canvas(&world, entity)
+            .view()
+            .live_node(select)
+            .unwrap()
+            .state()
+            .select
+            .native_menu,
         Some((PRIMARY_WINDOW_ID, second.id))
     );
     assert!(

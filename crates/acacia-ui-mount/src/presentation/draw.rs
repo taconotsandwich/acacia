@@ -104,13 +104,14 @@ pub fn replace_presentation_draw_list(
     if state.view().node(node).tag != DRAW_ELEMENT || !items.iter().all(UiDrawItem::drawable) {
         return Err(UiCommandError::WrongValueKind);
     }
-    let slot = &mut state.nodes[node as usize].draw_list;
+    let mut live = state.live_node_mut(node).ok_or(crate::UiHandleRefusal::Stale)?;
+    let slot = &mut live.state_mut().draw_list;
     let current = slot.as_deref().map_or(&[][..], |list| list.items.as_slice());
     if current == items.as_slice() {
         return Ok(false);
     }
     *slot = (!items.is_empty()).then(|| Box::new(DrawList { items, shapes: None }));
-    state.mark_dirty(node, DirtyFlags::PAINT_DIRTY);
+    live.mark_dirty(DirtyFlags::PAINT_DIRTY);
     Ok(true)
 }
 
@@ -120,7 +121,10 @@ pub fn presentation_draw_list(
     element: UiElementId,
 ) -> Result<Vec<UiDrawItem>, UiCommandError> {
     let node = super::element_of(state, element)?;
-    Ok(state.nodes[node as usize]
+    let view = state.view();
+    let live = view.live_node(node).ok_or(crate::UiHandleRefusal::Stale)?;
+    Ok(live
+        .state()
         .draw_list
         .as_deref()
         .map_or_else(Vec::new, |list| list.items.clone()))

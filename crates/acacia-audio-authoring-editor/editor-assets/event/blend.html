@@ -155,6 +155,8 @@ html, body {
 /* The curve control places each handle's 10px box centred on its point. */
 .curve-handle {
   position: absolute;
+  left: calc(var(--x, 0) * 1px);
+  top: calc(var(--y, 0) * 1px);
   width: 10px;
   height: 10px;
   margin: 0;
@@ -254,13 +256,13 @@ html, body {
           <label id="blend-readout" class="audio-note mono" acacia-bind-text="blend-readout"></label>
           <div id="blend-surface">
             <svg><path id="blend-line" stroke-width="2" acacia-bind-d="blend-line"></path></svg>
-          <button id="blend-insert-0" class="curve-handle curve-insert" acacia-focusable="false"></button>
-          <button id="blend-insert-1" class="curve-handle curve-insert" acacia-focusable="false"></button>
-          <button id="blend-insert-2" class="curve-handle curve-insert" acacia-focusable="false"></button>
-          <button id="blend-point-0" class="curve-handle" acacia-focusable="false"></button>
-          <button id="blend-point-1" class="curve-handle" acacia-focusable="false"></button>
-          <button id="blend-point-2" class="curve-handle" acacia-focusable="false"></button>
-          <button id="blend-point-3" class="curve-handle" acacia-focusable="false"></button>
+          <button id="blend-insert-0" class="curve-handle curve-insert" style="--x: 0; --y: 0" acacia-bind-style="--x: blend-insert-0-x; --y: blend-insert-0-y" acacia-focusable="false"></button>
+          <button id="blend-insert-1" class="curve-handle curve-insert" style="--x: 0; --y: 0" acacia-bind-style="--x: blend-insert-1-x; --y: blend-insert-1-y" acacia-focusable="false"></button>
+          <button id="blend-insert-2" class="curve-handle curve-insert" style="--x: 0; --y: 0" acacia-bind-style="--x: blend-insert-2-x; --y: blend-insert-2-y" acacia-focusable="false"></button>
+          <button id="blend-point-0" class="curve-handle" style="--x: 0; --y: 0" acacia-bind-style="--x: blend-point-0-x; --y: blend-point-0-y" acacia-focusable="false"></button>
+          <button id="blend-point-1" class="curve-handle" style="--x: 0; --y: 0" acacia-bind-style="--x: blend-point-1-x; --y: blend-point-1-y" acacia-focusable="false"></button>
+          <button id="blend-point-2" class="curve-handle" style="--x: 0; --y: 0" acacia-bind-style="--x: blend-point-2-x; --y: blend-point-2-y" acacia-focusable="false"></button>
+          <button id="blend-point-3" class="curve-handle" style="--x: 0; --y: 0" acacia-bind-style="--x: blend-point-3-x; --y: blend-point-3-y" acacia-focusable="false"></button>
           </div>
         </div>
       </div>

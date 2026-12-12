@@ -22,10 +22,9 @@ use super::{
     node_capabilities::{PackedNodeCapabilities, node_reference_cargo_feature},
     release_profile::{apply_runtime_build_config, cargo_uses_host_default_layout},
     runtime::{
-        build_features_cargo_features, dynamic_plugin_cargo_features, graphics_backend_cargo_feature,
-        remove_runtime_build_receipt, runtime_cargo_features_for_build, runtime_cargo_subcommand,
-        runtime_cargo_target_args, runtime_uses_host_target, snapshot_host_runtime_artifact,
-        write_runtime_build_receipt,
+        DylibPluginMode, build_features_cargo_features, graphics_backend_cargo_feature, remove_runtime_build_receipt,
+        runtime_cargo_features_for_build, runtime_cargo_subcommand, runtime_cargo_target_args,
+        runtime_uses_host_target, snapshot_host_runtime_artifact, write_runtime_build_receipt,
     },
     runtime_toolchain::configure_runtime_build_env,
     workspace_root,
@@ -85,7 +84,7 @@ pub(super) fn embedded_host_cargo_layout<'a>(
     }
 }
 
-/// Compile the release runtime and its native plugin in one cargo graph.
+/// Compile the std runtime and its linked native plugins in one cargo graph.
 pub(super) fn compile_embedded_host_runtime(
     ctx: &mut BuildContext,
     plugins: &[EmbeddedNativePlugin],
@@ -106,15 +105,29 @@ pub(super) fn compile_embedded_host_runtime(
     );
 
     let host_dir = ctx.build_dir.join("runtime-host");
+    let features = generate_checked_host(ctx, &host_dir, plugins, node_capabilities)?;
+    compile_checked_host(ctx, &host_dir, &features, plugins, shader_library)
+}
+
+/// Write the generated host crate into `host_dir` and hold its dependency
+/// graph to the build's policy; returns the host's runtime features. The
+/// features select the plugin mode the graph check admits.
+pub(super) fn generate_checked_host(
+    ctx: &BuildContext,
+    host_dir: &Path,
+    plugins: &[EmbeddedNativePlugin],
+    node_capabilities: &PackedNodeCapabilities,
+) -> Result<Vec<String>, CliError> {
     let mut features = runtime_cargo_features_for_build(&ctx.engine_packages, ctx.is_server(), ctx.target);
     if !plugins.is_empty() {
         features.push("native-plugin-embedded".to_string());
     }
-    features.extend(dynamic_plugin_cargo_features(
-        !ctx.native_plugin_outputs.is_empty(),
-        ctx.profile,
-        ctx.manifest.build.features.hot_reload,
-    ));
+    features.extend(
+        DylibPluginMode::for_build(ctx)
+            .cargo_features()
+            .iter()
+            .map(|feature| (*feature).to_string()),
+    );
     if ctx.test_host == Some(super::context::TestBuildHost::Player) {
         features.push("project-tests".to_owned());
         if ctx.target != TargetPlatform::Web {
@@ -140,7 +153,7 @@ pub(super) fn compile_embedded_host_runtime(
     features.extend(content_compression_cargo_features(ctx)?);
     generate_embedded_host_crate(
         plugins,
-        &host_dir,
+        host_dir,
         &features,
         &acacia_project::cargo_workspace::profiles_toml(&ctx.project_dir).map_err(CliError::Other)?,
         ctx.is_server(),
@@ -152,7 +165,19 @@ pub(super) fn compile_embedded_host_runtime(
     // checkout collides here rather than in the plugin's own build.
     super::cargo_graph::validate_generated_host_graph(ctx, &host_dir.join("Cargo.toml"))
         .map_err(|error| explain_host_error(plugins, error))?;
+    Ok(features)
+}
 
+/// Compile the host `generate_checked_host` wrote and checked, and snapshot
+/// its runtime artifact.
+fn compile_checked_host(
+    ctx: &BuildContext,
+    host_dir: &Path,
+    features: &[String],
+    plugins: &[EmbeddedNativePlugin],
+    shader_library: Option<&Path>,
+) -> Result<PathBuf, CliError> {
+    let target_triple = ctx.rust_target();
     let profile_dir = if ctx.runtime_cargo_profile() == "dev" {
         "debug"
     } else {
@@ -174,7 +199,7 @@ pub(super) fn compile_embedded_host_runtime(
     let mut command = host_command(
         ctx,
         &workspace_root(),
-        &host_dir,
+        host_dir,
         &host_target_dir,
         uses_host_default_layout,
         shader_library,
@@ -182,7 +207,7 @@ pub(super) fn compile_embedded_host_runtime(
 
     let _build_directory = super::runtime_cache::configure_shared_host_build(
         ctx,
-        &host_dir,
+        host_dir,
         (!uses_host_default_layout).then_some(target_triple),
         &mut command,
     )?;

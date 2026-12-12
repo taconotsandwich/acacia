@@ -334,19 +334,9 @@ fn package_driven_scaffold_uses_transitive_renderer_sample() {
 }
 
 #[test]
-fn package_driven_scaffold_writes_managed_package_defines() {
+fn package_driven_scaffold_writes_acacia_sdk_pin_and_csproj() {
     let dir = tempfile::tempdir().unwrap();
     let project_path = dir.path().join("package-defines");
-    let engine_dll = dir.path().join("Acacia.Engine.dll");
-    let generator_dll = dir.path().join("Acacia.SourceGenerator.dll");
-    std::fs::write(&engine_dll, b"engine").unwrap();
-    std::fs::write(&generator_dll, b"generator").unwrap();
-    let paths = EnginePaths {
-        engine_dll,
-        source_generator_dll: Some(generator_dll),
-        weaver_dll: None,
-        editor_dll: None,
-    };
 
     create_project_with_packages(
         &project_path,
@@ -359,7 +349,6 @@ fn package_driven_scaffold_writes_managed_package_defines() {
                 "acacia-script-cs".to_string(),
                 "acacia-ui".to_string(),
             ],
-            engine_paths: Some(&paths),
             skip_git_init: true,
             ..Default::default()
         },
@@ -374,17 +363,9 @@ fn package_driven_scaffold_writes_managed_package_defines() {
         generated_pin,
         "the generated managed SDK pin must be semantically accepted without replacement"
     );
-    let content = std::fs::read_to_string(project_path.join("Directory.Build.props")).unwrap();
-    assert!(content.contains("<AcaciaEnginePackageDefines>"));
-    assert!(content.contains("ACACIA_ENGINE_PACKAGE_ACACIA_INPUT"));
-    assert!(content.contains("ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING"));
-    assert!(content.contains("ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D"));
-    assert!(content.contains("ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D"));
-    assert!(content.contains("ACACIA_ENGINE_PACKAGE_ACACIA_SCRIPT_CS"));
-    assert!(content.contains("ACACIA_ENGINE_PACKAGE_ACACIA_UI"));
-    assert!(content.contains(
-        "<DefineConstants>$(DefineConstants);$(AcaciaEnginePackageDefines)</DefineConstants>"
-    ));
+    assert!(!project_path.join("Directory.Build.props").exists());
+    let csproj = std::fs::read_to_string(project_path.join("assets/scripts/csharp/PackageDefines.csproj")).unwrap();
+    assert!(csproj.starts_with("<Project Sdk=\"Acacia.Sdk\">"), "{csproj}");
 }
 
 #[test]

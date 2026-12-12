@@ -49,8 +49,8 @@ pub(super) fn sync_wrappers(state: &mut MountedUiInstance) {
 
 fn collect_plans(state: &MountedUiInstance) -> Vec<StaticTablePlan> {
     let mut plans = Vec::new();
-    for index in 0..state.node_count() as u32 {
-        if let Some(plan) = collect_table(state, index) {
+    for live in state.live_nodes() {
+        if let Some(plan) = collect_table(state, live.index()) {
             plans.push(plan);
         }
     }
@@ -58,22 +58,18 @@ fn collect_plans(state: &MountedUiInstance) -> Vec<StaticTablePlan> {
 }
 
 fn collect_table(state: &MountedUiInstance, table_idx: u32) -> Option<StaticTablePlan> {
-    state.nodes[table_idx as usize].taffy_node?;
-    if !state.view().node(table_idx).is_element()
-        || !state.view().is_displayed(table_idx)
-        || !matches!(
-            state.nodes[table_idx as usize].computed_style.display,
-            Display::Table | Display::InlineTable
-        )
+    let view = state.view();
+    let live = view.live_node(table_idx)?;
+    live.state().taffy_node?;
+    if !live.node().is_element()
+        || !view.is_displayed(table_idx)
+        || !matches!(live.style().display, Display::Table | Display::InlineTable)
         || state.tables.iter().any(|table| table.view == table_idx)
     {
         return None;
     }
 
-    let ordered_children = state
-        .visual_order
-        .children(table_idx, &state.dom.nodes[table_idx as usize].children)
-        .to_vec();
+    let ordered_children = view.visual_children(table_idx).to_vec();
     let col_widths = read_colgroup_widths(state, &ordered_children);
     let groups = collect_groups(state, &ordered_children);
     if groups.is_empty() {
@@ -134,14 +130,15 @@ fn collect_table(state: &MountedUiInstance, table_idx: u32) -> Option<StaticTabl
 }
 
 fn read_colgroup_widths(state: &MountedUiInstance, children: &[u32]) -> Vec<Option<ColWidth>> {
+    let view = state.view();
     let mut widths = Vec::new();
     for &child in children {
-        let tag = state.dom.nodes[child as usize].tag.as_str();
+        let tag = view.node(child).tag.as_str();
         if tag == "col" {
             widths.push(col_width(state, child));
         } else if tag == "colgroup" {
-            for &col in &state.dom.nodes[child as usize].children {
-                if state.dom.nodes[col as usize].tag == "col" {
+            for &col in view.children(child) {
+                if view.node(col).tag == "col" {
                     widths.push(col_width(state, col));
                 }
             }
@@ -151,7 +148,7 @@ fn read_colgroup_widths(state: &MountedUiInstance, children: &[u32]) -> Vec<Opti
 }
 
 fn col_width(state: &MountedUiInstance, node: u32) -> Option<ColWidth> {
-    match state.nodes[node as usize].computed_style.width {
+    match state.style(node).width {
         LengthPercentageAuto::Px(w) if w.is_finite() && w >= 0.0 => Some(ColWidth::Px(w)),
         LengthPercentageAuto::Percent(p) if p.is_finite() && p >= 0.0 => Some(ColWidth::Percent(p)),
         _ => None,
@@ -159,6 +156,7 @@ fn col_width(state: &MountedUiInstance, node: u32) -> Option<ColWidth> {
 }
 
 fn collect_groups(state: &MountedUiInstance, children: &[u32]) -> Vec<(Option<u32>, Vec<u32>)> {
+    let view = state.view();
     let mut head = Vec::new();
     let mut body = Vec::new();
     let mut foot = Vec::new();
@@ -171,10 +169,10 @@ fn collect_groups(state: &MountedUiInstance, children: &[u32]) -> Vec<(Option<u3
     };
 
     for &child in children {
-        if !state.view().node(child).is_element() {
+        if !view.node(child).is_element() {
             continue;
         }
-        let style = &state.nodes[child as usize].computed_style;
+        let style = view.style(child);
         if style.display == Display::None || matches!(style.position, Position::Absolute | Position::Fixed) {
             continue;
         }
@@ -209,34 +207,31 @@ fn collect_groups(state: &MountedUiInstance, children: &[u32]) -> Vec<(Option<u3
 }
 
 fn collect_section_rows(state: &MountedUiInstance, section: u32) -> Vec<u32> {
-    state
-        .visual_order
-        .children(section, &state.dom.nodes[section as usize].children)
+    let view = state.view();
+    view.visual_children(section)
         .iter()
         .copied()
         .filter(|&child| {
-            let style = &state.nodes[child as usize].computed_style;
-            state.view().node(child).is_element()
+            let style = view.style(child);
+            view.node(child).is_element()
                 && style.display != Display::None
                 && !matches!(style.position, Position::Absolute | Position::Fixed)
-                && (style.display == Display::TableRow || state.dom.nodes[child as usize].tag == "tr")
+                && (style.display == Display::TableRow || view.node(child).tag == "tr")
         })
         .collect()
 }
 
 fn collect_row_cells(state: &MountedUiInstance, row: u32) -> Vec<u32> {
-    state
-        .visual_order
-        .children(row, &state.dom.nodes[row as usize].children)
+    let view = state.view();
+    view.visual_children(row)
         .iter()
         .copied()
         .filter(|&child| {
-            let style = &state.nodes[child as usize].computed_style;
-            state.view().node(child).is_element()
+            let style = view.style(child);
+            view.node(child).is_element()
                 && style.display != Display::None
                 && !matches!(style.position, Position::Absolute | Position::Fixed)
-                && (style.display == Display::TableCell
-                    || matches!(state.dom.nodes[child as usize].tag.as_str(), "th" | "td"))
+                && (style.display == Display::TableCell || matches!(view.node(child).tag.as_str(), "th" | "td"))
         })
         .collect()
 }
@@ -278,18 +273,22 @@ fn mark_occupied(occupied: &mut Vec<Vec<bool>>, row_start: usize, row_span: usiz
 }
 
 fn apply_plan(state: &mut MountedUiInstance, plan: &StaticTablePlan) {
-    let Some(table_taffy) = state.nodes[plan.table_idx as usize].taffy_node else {
+    let Some(table_taffy) = state
+        .view()
+        .live_node(plan.table_idx)
+        .and_then(|n| n.state().taffy_node)
+    else {
         return;
     };
 
     for (group_node, group_rows) in &plan.groups {
         if let Some(group) = group_node
-            && let Some(taffy) = state.nodes[*group as usize].taffy_node
+            && let Some(taffy) = state.view().live_node(*group).and_then(|n| n.state().taffy_node)
         {
             state.layout_tree.set_children(taffy, &[]);
         }
         for &row in group_rows {
-            if let Some(taffy) = state.nodes[row as usize].taffy_node {
+            if let Some(taffy) = state.view().live_node(row).and_then(|n| n.state().taffy_node) {
                 state.layout_tree.set_children(taffy, &[]);
             }
         }
@@ -304,10 +303,7 @@ fn apply_plan(state: &mut MountedUiInstance, plan: &StaticTablePlan) {
                     let has_fixed_cell = plan.cells.iter().any(|cell| {
                         cell.col_span == 1
                             && cell.col_start == col
-                            && matches!(
-                                state.nodes[cell.cell_idx as usize].computed_style.width,
-                                LengthPercentageAuto::Px(_)
-                            )
+                            && matches!(state.style(cell.cell_idx).width, LengthPercentageAuto::Px(_))
                     });
                     if has_fixed_cell {
                         taffy::TrackSizingFunction {
@@ -328,7 +324,7 @@ fn apply_plan(state: &mut MountedUiInstance, plan: &StaticTablePlan) {
             let track = plan
                 .rows
                 .get(row_idx)
-                .and_then(|&row_node| match state.nodes[row_node as usize].computed_style.height {
+                .and_then(|&row_node| match state.style(row_node).height {
                     LengthPercentageAuto::Px(h) if h.is_finite() && h >= 0.0 => Some(taffy::TrackSizingFunction {
                         min: taffy::MinTrackSizingFunction::length(h),
                         max: taffy::MaxTrackSizingFunction::auto(),
@@ -340,7 +336,7 @@ fn apply_plan(state: &mut MountedUiInstance, plan: &StaticTablePlan) {
         })
         .collect();
 
-    let mut table_style = computed_to_taffy_for_element(&state.nodes[plan.table_idx as usize].computed_style, false);
+    let mut table_style = computed_to_taffy_for_element(state.style(plan.table_idx), false);
     table_style.display = taffy::Display::Grid;
     table_style.justify_content = taffy::JustifyContent::NORMAL;
     table_style.align_content = taffy::AlignContent::NORMAL;
@@ -351,11 +347,11 @@ fn apply_plan(state: &mut MountedUiInstance, plan: &StaticTablePlan) {
 
     let mut children = Vec::with_capacity(plan.cells.len());
     for cell in &plan.cells {
-        let Some(cell_taffy) = state.nodes[cell.cell_idx as usize].taffy_node else {
+        let Some(cell_taffy) = state.view().live_node(cell.cell_idx).and_then(|n| n.state().taffy_node) else {
             continue;
         };
         let is_replaced = is_replaced_node(state.view(), cell.cell_idx);
-        let mut style = computed_to_taffy_for_element(&state.nodes[cell.cell_idx as usize].computed_style, is_replaced);
+        let mut style = computed_to_taffy_for_element(state.style(cell.cell_idx), is_replaced);
         style.grid_row = taffy::Line {
             start: taffy::GridPlacement::from_line_index(cell.row_start as i16 + 1),
             end: taffy::GridPlacement::Span(cell.row_span as u16),
@@ -372,7 +368,11 @@ fn apply_plan(state: &mut MountedUiInstance, plan: &StaticTablePlan) {
 }
 
 fn sync_plan_wrappers(state: &mut MountedUiInstance, plan: &StaticTablePlan) {
-    let Some(table_taffy) = state.nodes[plan.table_idx as usize].taffy_node else {
+    let Some(table_taffy) = state
+        .view()
+        .live_node(plan.table_idx)
+        .and_then(|n| n.state().taffy_node)
+    else {
         return;
     };
     let (content_x, content_y) = state.layout_tree.content_origin(table_taffy);
@@ -383,7 +383,7 @@ fn sync_plan_wrappers(state: &mut MountedUiInstance, plan: &StaticTablePlan) {
         if cell.row_span != 1 {
             continue;
         }
-        let Some(cell_taffy) = state.nodes[cell.cell_idx as usize].taffy_node else {
+        let Some(cell_taffy) = state.view().live_node(cell.cell_idx).and_then(|n| n.state().taffy_node) else {
             continue;
         };
         let rect = state.layout_tree.layout(cell_taffy);
@@ -435,14 +435,14 @@ fn sync_plan_wrappers(state: &mut MountedUiInstance, plan: &StaticTablePlan) {
                     height: 0.0,
                 }
             };
-            if let Some(group_taffy) = state.nodes[group as usize].taffy_node {
+            if let Some(group_taffy) = state.view().live_node(group).and_then(|n| n.state().taffy_node) {
                 state.layout_tree.set_wrapper_layout(group_taffy, rect);
             }
             Some(rect)
         });
 
         for &row_node in group_rows {
-            let Some(row_taffy) = state.nodes[row_node as usize].taffy_node else {
+            let Some(row_taffy) = state.view().live_node(row_node).and_then(|n| n.state().taffy_node) else {
                 continue;
             };
             let Some(row_rect) = row_rects.get(&row_node).copied() else {

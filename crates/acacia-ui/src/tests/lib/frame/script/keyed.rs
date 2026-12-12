@@ -31,7 +31,8 @@ fn script_keyed_focus_materializes_a_template_target_and_returns_its_handle() {
         state.collection_item_handle(list, &acacia_ui_mount::UiSelectionKey::Integer(500), "edit"),
         Some(focused)
     );
-    assert!(state.collections.projection(0).unwrap().items.len() < 12);
+    let list_node = state.resolve(list).unwrap();
+    assert!(state.view().element_children(list_node).count() < 12);
 }
 
 #[test]

@@ -87,7 +87,9 @@ pub(crate) fn validate_selection(
 }
 
 pub fn initialize(state: &mut MountedUiInstance) {
-    for owner in 0..state.node_count() as u32 {
+    let mut cursor = 0u32;
+    while let Some(owner) = state.next_live_index(cursor) {
+        cursor = owner + 1;
         if state.view().node(owner).tag != "acacia-tabs" {
             continue;
         }
@@ -108,13 +110,12 @@ pub fn initialize(state: &mut MountedUiInstance) {
             });
         if let Some(tab) = initial {
             let position = members.iter().position(|&node| node == tab).unwrap();
-            state.set_selection_at(
-                owner,
-                MountedSelection {
+            if let Some(mut live) = state.live_node_mut(owner) {
+                live.set_selection(MountedSelection {
                     index: Some(position as i64),
                     keys: Vec::new(),
-                },
-            );
+                });
+            }
         }
     }
 }
@@ -133,7 +134,9 @@ pub fn expanded(view: MountedDom<'_>, owner: u32) -> bool {
 }
 
 pub fn set_expanded(state: &mut MountedUiInstance, owner: u32, value: bool) -> bool {
-    state.set_value_at(owner, "open", if value { "true" } else { "false" })
+    state
+        .live_node_mut(owner)
+        .is_some_and(|mut live| live.set_value("open", if value { "true" } else { "false" }))
 }
 
 // This gate is derived independently from the caller's visibility override.
@@ -163,7 +166,9 @@ pub(crate) fn selection_changed(state: &mut MountedUiInstance, owner: u32) {
     if state.view().node(owner).tag != "acacia-tabs" {
         return;
     }
-    state.mark_dirty(owner, DirtyFlags::STYLE_DIRTY | DirtyFlags::SEMANTICS_DIRTY);
+    if let Some(mut live) = state.live_node_mut(owner) {
+        live.mark_dirty(DirtyFlags::STYLE_DIRTY | DirtyFlags::SEMANTICS_DIRTY);
+    }
     let fallback = selected(state.view(), owner);
     restore_hidden_focus(state, owner, fallback);
 }
@@ -173,13 +178,14 @@ pub(crate) fn value_changed(state: &mut MountedUiInstance, owner: u32, name: &st
         ("details", "open") => {
             // The body's `::details-content` and the summary's marker are
             // drawn from the open state, so both repaint with it.
-            state.mark_dirty(
-                owner,
-                DirtyFlags::STYLE_DIRTY | DirtyFlags::SEMANTICS_DIRTY | DirtyFlags::PAINT_DIRTY,
-            );
+            if let Some(mut live) = state.live_node_mut(owner) {
+                live.mark_dirty(DirtyFlags::STYLE_DIRTY | DirtyFlags::SEMANTICS_DIRTY | DirtyFlags::PAINT_DIRTY);
+            }
             let summary = details_summary(state.view(), owner);
-            if let Some(summary) = summary {
-                state.mark_dirty(summary, DirtyFlags::PAINT_DIRTY);
+            if let Some(summary) = summary
+                && let Some(mut live) = state.live_node_mut(summary)
+            {
+                live.mark_dirty(DirtyFlags::PAINT_DIRTY);
             }
             restore_hidden_focus(state, owner, summary);
         }
@@ -190,7 +196,9 @@ pub(crate) fn value_changed(state: &mut MountedUiInstance, owner: u32, name: &st
                     state.value_at(owner, "value").unwrap_or_default().to_owned(),
                 )],
             };
-            state.set_selection_at(owner, selection);
+            if let Some(mut live) = state.live_node_mut(owner) {
+                live.set_selection(selection);
+            }
         }
         _ => {}
     }
@@ -210,7 +218,9 @@ fn restore_hidden_focus(state: &mut MountedUiInstance, owner: u32, fallback: Opt
 pub fn invoke(state: &mut MountedUiInstance, control: u32) -> Option<(u32, UiBindingValue)> {
     if super::split::is_split(state.view(), control) {
         let expanded = !super::split::expanded(state.view(), control);
-        state.set_value_at(control, "open", if expanded { "true" } else { "false" });
+        if let Some(mut live) = state.live_node_mut(control) {
+            live.set_value("open", if expanded { "true" } else { "false" });
+        }
         return Some((
             control,
             UiBindingValue::number(f64::from(super::control_value(state.view(), control))),
@@ -219,13 +229,12 @@ pub fn invoke(state: &mut MountedUiInstance, control: u32) -> Option<(u32, UiBin
     if state.view().node(control).tag == "acacia-tab" {
         let owner = tabs_owner(state.view(), control)?;
         let value = key(state.view(), control);
-        if !state.set_selection_at(
-            owner,
-            MountedSelection {
+        if !state.live_node_mut(owner).is_some_and(|mut live| {
+            live.set_selection(MountedSelection {
                 index: None,
                 keys: vec![value.clone()],
-            },
-        ) {
+            })
+        }) {
             return None;
         }
         let UiSelectionKey::Text(text) = value else {
@@ -328,12 +337,12 @@ pub fn append_details_content(
     let Some(style) = view.parts.get(details, PseudoElement::DetailsContent) else {
         return;
     };
-    let Some(node) = view.nodes[details as usize].taffy_node else {
+    let Some(node) = view.live_node(details).and_then(|live| live.state().taffy_node) else {
         return;
     };
     let content = crate::systems::coordinates::content_rect(tree, node, rect);
     let top = details_summary(view, details)
-        .and_then(|summary| view.nodes[summary as usize].taffy_node)
+        .and_then(|summary| view.live_node(summary)?.state().taffy_node)
         .map_or(content.y, |summary| {
             let summary = tree.layout(summary);
             (rect.y + summary.y + summary.height).max(content.y)

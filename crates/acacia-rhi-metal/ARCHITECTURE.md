@@ -118,8 +118,8 @@ no lock held.
   `CompareFunction`); `parking_lot`, `raw-window-handle`, `tracing`; on
   macOS the `objc2` crates for Metal, Quartz Core, AppKit, IOSurface and
   Foundation, and `dispatch2`.
-- Must not depend on another RHI backend: `validate_release_graph` in
-  `acacia-build` rejects a release graph with a second backend crate.
+- Must not depend on another RHI backend: `validate_host_graph` in
+  `acacia-build` rejects a runtime host graph with a second backend crate.
 - Dependents: `acacia-gpu` (macOS, `crates/acacia-gpu/src/selection.rs`)
   and `acacia-shader-aot` (`authoring`,
   `crates/acacia-shader-aot/src/package/metal.rs`).
@@ -130,7 +130,7 @@ no lock held.
   before encoding. `acacia-gpu` forwards its own `submit-validation`.
 - `authoring`: exposes `encode_metal_backend_abi` for the shader
   compiler. A tooling feature under `edge-feature-purity`, and refused
-  in release graphs by `validate_release_graph`.
+  in runtime host graphs by `validate_host_graph`.
 
 ## Testing
 

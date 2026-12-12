@@ -12,13 +12,14 @@ mod templates;
 
 pub use dotnet_project::{
     EntryProjectError, PROJECT_AUDIO_MIXER_CONFIG, PROJECT_INPUT_SETTINGS, collect_csprojs, csproj_assembly_name,
-    ensure_csproj, ensure_sln, generate_directory_build_props, resolve_entry_csproj, write_dotnet_global_json,
+    ensure_csproj, ensure_sln, resolve_entry_csproj, write_dotnet_global_json,
 };
 pub use sample_templates::{
     TemplatePreset, bundled_template_preset_pairs, bundled_template_presets, default_template_id, sample_project_path,
     template_project_packages,
 };
 use templates::*;
+pub use templates::{ACACIA_SDK_VERSION, pinned_project_global_json};
 
 #[derive(Debug, thiserror::Error)]
 pub enum ProjectError {
@@ -36,21 +37,14 @@ pub enum ProjectError {
 }
 
 /// Paths to engine DLLs resolved at build/editor time.
-/// Used to generate `Directory.Build.props` so `dotnet build` can find them.
 pub struct EnginePaths {
     pub engine_dll: PathBuf,
     pub source_generator_dll: Option<PathBuf>,
-    /// Path to the built `Acacia.Weaver.dll` host tool. When present,
-    /// `Directory.Build.props` injects the IL weave target that runs it after
-    /// compilation; when `None` (e.g. the tool has not been built yet at scaffold
-    /// time) the target is omitted and a later `acacia build` regenerates the
-    /// props with it wired in.
+    /// Path to the built `Acacia.Weaver.dll` host tool.
     pub weaver_dll: Option<PathBuf>,
     /// Path to the `Acacia.Editor.dll` built with `engine_dll`: the one
     /// beside it, or for an editor run out of cargo output, the one that
-    /// editor loads. When present, `Directory.Build.props` references it for
-    /// builds that set `AcaciaEditor=true`, which only the editor's own script
-    /// build does.
+    /// editor loads.
     pub editor_dll: Option<PathBuf>,
 }
 
@@ -96,7 +90,7 @@ pub fn csharp_project_namespace(name: &str) -> String {
 }
 
 /// Options for creating a project from one exact canonical sample.
-pub struct ScaffoldOptions<'a> {
+pub struct ScaffoldOptions {
     /// Overwrite the target directory if it already exists.
     pub force: bool,
 
@@ -107,38 +101,33 @@ pub struct ScaffoldOptions<'a> {
     /// projects that already live inside another repo or shouldn't have their
     /// own.
     pub skip_git_init: bool,
-
-    /// Paths to engine DLLs so `Directory.Build.props` can resolve them.
-    pub engine_paths: Option<&'a EnginePaths>,
 }
 
-impl Default for ScaffoldOptions<'_> {
+impl Default for ScaffoldOptions {
     fn default() -> Self {
         Self {
             force: false,
             template_id: "sample-3d-minimal".to_string(),
             skip_git_init: false,
-            engine_paths: None,
         }
     }
 }
 
 #[derive(Default)]
-pub struct PackageScaffoldOptions<'a> {
+pub struct PackageScaffoldOptions {
     pub force: bool,
     pub engine_packages: Vec<String>,
     pub skip_git_init: bool,
-    pub engine_paths: Option<&'a EnginePaths>,
 }
 
-struct PackageScaffoldPlan<'a> {
-    options: PackageScaffoldOptions<'a>,
+struct PackageScaffoldPlan {
+    options: PackageScaffoldOptions,
     resolved_packages: ResolvedEnginePackages,
     sample_id: &'static str,
 }
 
-impl<'a> PackageScaffoldPlan<'a> {
-    fn resolve(options: PackageScaffoldOptions<'a>) -> Result<Self, ProjectError> {
+impl PackageScaffoldPlan {
+    fn resolve(options: PackageScaffoldOptions) -> Result<Self, ProjectError> {
         let resolved_packages = resolve_engine_packages(options.engine_packages.iter().map(String::as_str))?;
         let sample_id = sample_id_for_packages(&resolved_packages);
         Ok(Self {
@@ -166,15 +155,14 @@ fn sample_id_for_packages(engine_packages: &ResolvedEnginePackages) -> &'static 
     }
 }
 
-pub fn create_project(project_dir: &Path, name: &str, options: ScaffoldOptions<'_>) -> Result<(), ProjectError> {
+pub fn create_project(project_dir: &Path, name: &str, options: ScaffoldOptions) -> Result<(), ProjectError> {
     let ScaffoldOptions {
         force,
         template_id,
         skip_git_init,
-        engine_paths,
     } = options;
     let template = sample_templates::resolve_template(&template_id)?;
-    create_project_from_sample(project_dir, name, force, &template, skip_git_init, engine_paths)
+    create_project_from_sample(project_dir, name, force, &template, skip_git_init)
 }
 
 fn create_project_from_sample(
@@ -183,7 +171,6 @@ fn create_project_from_sample(
     force: bool,
     template: &sample_templates::SampleTemplate,
     skip_git_init: bool,
-    engine_paths: Option<&EnginePaths>,
 ) -> Result<(), ProjectError> {
     crate::manifest::validate_project_name(name)?;
     if project_dir.exists() {
@@ -197,7 +184,7 @@ fn create_project_from_sample(
     }
 
     copy_sample_tree(&template.source_dir, project_dir)?;
-    finalize_sample_project(project_dir, name, &template.source_dir, engine_paths)?;
+    finalize_sample_project(project_dir, name, &template.source_dir)?;
     if !skip_git_init {
         init_git(project_dir)?;
     }
@@ -238,12 +225,7 @@ fn should_skip_sample_entry(file_name: &OsStr) -> bool {
     )
 }
 
-fn finalize_sample_project(
-    project_dir: &Path,
-    name: &str,
-    template_dir: &Path,
-    engine_paths: Option<&EnginePaths>,
-) -> Result<(), ProjectError> {
+fn finalize_sample_project(project_dir: &Path, name: &str, template_dir: &Path) -> Result<(), ProjectError> {
     std::fs::create_dir_all(acacia_paths::project_cache_dir(project_dir))?;
     rewrite_manifest_project_name(&project_dir.join("acacia.toml"), name)?;
     crate::cargo_workspace::load(project_dir).map_err(ProjectError::Other)?;
@@ -252,29 +234,6 @@ fn finalize_sample_project(
 
     if project_has_csharp(project_dir)? {
         write_dotnet_global_json(project_dir)?;
-        match engine_paths {
-            Some(paths) => {
-                let manifest = crate::manifest::ProjectManifest::load(project_dir)
-                    .map_err(|err| ProjectError::Other(err.to_string()))?;
-                let resolved_packages = manifest
-                    .resolve_engine_packages()
-                    .map_err(|err| ProjectError::Other(err.to_string()))?;
-                let entry_csproj = resolve_entry_csproj(
-                    &project_dir.join("assets/scripts/csharp"),
-                    manifest.scripting.entry_assembly.as_deref(),
-                )
-                .ok();
-                generate_directory_build_props(project_dir, paths, &resolved_packages, entry_csproj.as_deref(), &[])?;
-            }
-            None => {
-                dotnet_project::generate_output_build_props(project_dir)?;
-                tracing::warn!(
-                    "Engine DLLs not found — only build output paths were configured. \
-                     The C# project will not build until engine DLLs are available. \
-                     Re-open the project in the editor to auto-generate it."
-                );
-            }
-        }
     }
 
     Ok(())
@@ -422,7 +381,7 @@ fn require_git_success(action: &str, output: std::process::Output) -> Result<(),
 pub fn create_project_with_packages(
     project_dir: &Path,
     name: &str,
-    options: PackageScaffoldOptions<'_>,
+    options: PackageScaffoldOptions,
 ) -> Result<(), ProjectError> {
     let plan = PackageScaffoldPlan::resolve(options)?;
     create_project_package_driven(project_dir, name, plan)
@@ -431,7 +390,7 @@ pub fn create_project_with_packages(
 fn create_project_package_driven(
     project_dir: &Path,
     name: &str,
-    plan: PackageScaffoldPlan<'_>,
+    plan: PackageScaffoldPlan,
 ) -> Result<(), ProjectError> {
     let PackageScaffoldPlan {
         options,
@@ -442,10 +401,9 @@ fn create_project_package_driven(
         force,
         engine_packages,
         skip_git_init,
-        engine_paths,
     } = options;
     let template = sample_templates::resolve_template(sample_id)?;
-    create_project_from_sample(project_dir, name, force, &template, true, None)?;
+    create_project_from_sample(project_dir, name, force, &template, true)?;
 
     let has_input_settings = resolved_packages.contains("acacia-input");
     let has_audio_settings = resolved_packages.contains("acacia-audio");
@@ -466,14 +424,10 @@ fn create_project_package_driven(
     write_render_pipeline_settings(project_dir, &resolved_packages)?;
     write_sort_layers_settings(project_dir, &resolved_packages)?;
 
-    // Before the props: they list the input settings for the generators only
-    // when the file exists.
     if has_input_settings {
         std::fs::write(project_dir.join(PROJECT_INPUT_SETTINGS), DEFAULT_INPUT)?;
     }
 
-    // Before the props below, which give the audio-bus generator this file only
-    // when it exists.
     if has_audio_settings {
         std::fs::write(project_dir.join(PROJECT_AUDIO_MIXER_CONFIG), DEFAULT_AUDIO_MIXER)?;
     }
@@ -496,21 +450,6 @@ fn create_project_package_driven(
             .replace("{project_name}", &namespace);
         let sln_name = format!("{}.sln", namespace);
         std::fs::write(project_dir.join(&sln_name), sln_content)?;
-
-        let entry_csproj = project_dir.join(format!("assets/scripts/csharp/{}.csproj", namespace));
-        match engine_paths {
-            Some(paths) => {
-                generate_directory_build_props(project_dir, paths, &resolved_packages, Some(&entry_csproj), &[])?
-            }
-            None => {
-                dotnet_project::generate_output_build_props(project_dir)?;
-                tracing::warn!(
-                    "Engine DLLs not found — only build output paths were configured. \
-                     The C# project will not build until engine DLLs are available. \
-                     Re-open the project in the editor to auto-generate it."
-                );
-            }
-        }
     }
 
     if has_physics3d_settings {

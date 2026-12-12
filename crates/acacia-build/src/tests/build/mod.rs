@@ -31,6 +31,8 @@ mod host_config_tests;
 mod import_handoff;
 #[cfg(all(feature = "acacia-audio", feature = "acacia-tweening"))]
 mod managed_engine_output;
+#[cfg(unix)]
+mod native_build;
 mod native_plugin_control;
 mod native_plugin_prebuilt;
 mod native_plugin_staging;

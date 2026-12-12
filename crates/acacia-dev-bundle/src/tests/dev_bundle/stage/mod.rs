@@ -73,8 +73,14 @@ fn macos_bundle_stages_nested_editor_helper_app_with_distinct_identity() {
 
     let plist = std::fs::read_to_string(helper_app.join("Contents/Info.plist")).unwrap();
     assert_plist_string(&plist, "CFBundleIdentifier", "dev.acacia.editor");
-    assert_plist_string(&plist, "CFBundleName", "Acacia Editor");
+    assert_plist_string(&plist, "CFBundleDisplayName", "Acacia");
+    assert_plist_string(&plist, "CFBundleName", "Acacia");
     assert_plist_string(&plist, "CFBundleExecutable", "acacia-editor-app");
+    assert_plist_string(&plist, "LSMinimumSystemVersion", MACOS_MIN_OS_VERSION);
+
+    let outer_plist = std::fs::read_to_string(app_dir.join("Contents/Info.plist")).unwrap();
+    assert_plist_string(&outer_plist, "LSMinimumSystemVersion", MACOS_MIN_OS_VERSION);
+    assert_eq!(MACOS_MIN_OS_VERSION, "13.0");
 }
 
 #[cfg(unix)]

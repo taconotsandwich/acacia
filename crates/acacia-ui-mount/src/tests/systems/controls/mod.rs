@@ -36,7 +36,7 @@ fn is_checked_treats_present_non_false_as_on() {
 #[test]
 fn a_written_checked_value_shadows_the_authored_one() {
     let mut state = mounted("input", &[("type", "checkbox"), ("checked", "false")]);
-    assert!(state.set_value_at(CONTROL, "checked", "true"));
+    assert!(state.live_node_mut(CONTROL).unwrap().set_value("checked", "true"));
     assert!(state.is_checked(CONTROL));
     assert_eq!(
         state.dom().node(CONTROL).attribute("checked"),
@@ -68,9 +68,9 @@ fn a_control_value_clamps_into_its_range() {
         &[("type", "range"), ("min", "10"), ("max", "20"), ("value", "100")],
     );
     assert_eq!(control_value(state.view(), CONTROL), 20.0);
-    state.set_value_at(CONTROL, "value", "-5");
+    state.live_node_mut(CONTROL).unwrap().set_value("value", "-5");
     assert_eq!(control_value(state.view(), CONTROL), 10.0);
-    state.set_value_at(CONTROL, "value", "15");
+    state.live_node_mut(CONTROL).unwrap().set_value("value", "15");
     assert!((slider_fraction(state.view(), CONTROL) - 0.5).abs() < 1e-6);
 }
 
@@ -119,25 +119,33 @@ fn caret_offset_x_is_zero_without_glyphs() {
 }
 
 #[test]
-fn a_progress_bar_shows_the_fraction_of_the_range_its_value_stands_at() {
-    let state = mounted("progress", &[("min", "0"), ("max", "50"), ("value", "20")]);
+fn a_progress_bar_shows_the_fraction_of_its_maximum_and_ignores_min() {
+    let state = mounted("progress", &[("min", "10"), ("max", "50"), ("value", "20")]);
     assert_eq!(
         progress::display(state.view(), CONTROL),
         Some(acacia_ui_controls::ProgressDisplay::Determinate(0.4))
     );
+    assert!(!state.view().is_indeterminate(CONTROL));
 }
 
 #[test]
-fn a_progress_bar_written_indeterminate_shows_that_instead_of_its_value() {
-    let state = mounted("progress", &[("max", "10"), ("value", "9"), ("indeterminate", "true")]);
+fn a_progress_bar_without_a_valid_value_is_indeterminate() {
+    let missing = mounted("progress", &[("max", "10")]);
     assert_eq!(
-        progress::display(state.view(), CONTROL),
+        progress::display(missing.view(), CONTROL),
         Some(acacia_ui_controls::ProgressDisplay::Indeterminate)
     );
     assert!(
-        state.view().is_indeterminate(CONTROL),
-        "and a rule asking for :indeterminate matches it"
+        missing.view().is_indeterminate(CONTROL),
+        "a progress bar without a value matches :indeterminate"
     );
+
+    let invalid = mounted("progress", &[("max", "10"), ("value", "not-a-number")]);
+    assert_eq!(
+        progress::display(invalid.view(), CONTROL),
+        Some(acacia_ui_controls::ProgressDisplay::Indeterminate)
+    );
+    assert!(invalid.view().is_indeterminate(CONTROL));
 }
 
 #[test]

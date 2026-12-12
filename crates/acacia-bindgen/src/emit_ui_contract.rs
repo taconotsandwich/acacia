@@ -60,23 +60,29 @@ pub fn emit() -> String {
     }
     emit_event_table(&mut text);
     text.push_str("}\n");
-    for (name, summary) in [
-        ("UiEventId", "What a semantic UI action is about."),
-        ("UiEventPhase", "Which stage of an event an action reports."),
-        ("UiCommandError", "Why the UI refused a command."),
+    for (visibility, name, summary) in [
+        ("public", "UiEventId", "What a semantic UI action is about."),
+        ("public", "UiEventPhase", "Which stage of an event an action reports."),
+        ("public", "UiCommandError", "Why the UI refused a command."),
         (
+            "internal",
             "UiPropertyValueKind",
             "Which payload a <see cref=\"UiPropertyValue\"/> carries.",
         ),
         (
+            "public",
             "UiLengthPercentageUnit",
             "The unit a length is expressed in. A unit whose meaning depends on the element it lands on is refused by the write rather than resolved later.",
         ),
-        ("UiPointerType", "Which kind of device produced a pointer action."),
-        ("UiPointerButton", "The one button a pointer action is about."),
-        ("UiCursorIcon", "The shape a window's pointer takes."),
+        (
+            "public",
+            "UiPointerType",
+            "Which kind of device produced a pointer action.",
+        ),
+        ("public", "UiPointerButton", "The one button a pointer action is about."),
+        ("public", "UiCursorIcon", "The shape a window's pointer takes."),
     ] {
-        emit_public_enum(&mut text, name, summary);
+        emit_enum(&mut text, visibility, name, summary);
     }
     emit_public_mask(
         &mut text,
@@ -105,8 +111,8 @@ fn emit_event_table(text: &mut String) {
     text.push_str("            default: payload = 0; return false;\n        }\n    }\n");
 }
 
-/// One manifest enum as the public C# enum scripts read.
-fn emit_public_enum(text: &mut String, name: &str, summary: &str) {
+/// One manifest enum as a C# enum with `visibility`.
+fn emit_enum(text: &mut String, visibility: &str, name: &str, summary: &str) {
     let entry = types()
         .into_iter()
         .find(|entry| entry.name == name)
@@ -116,7 +122,7 @@ fn emit_public_enum(text: &mut String, name: &str, summary: &str) {
     };
     writeln!(
         text,
-        "\n/// <summary>{summary}</summary>\npublic enum {name} : uint\n{{"
+        "\n/// <summary>{summary}</summary>\n{visibility} enum {name} : uint\n{{"
     )
     .unwrap();
     for variant in variants {

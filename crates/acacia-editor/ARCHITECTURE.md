@@ -46,7 +46,7 @@ Package: `acacia-editor`. Zone: tooling.
 | `package` | Package seams: file facts, asset kinds, asset creation, previews, thumbnails, transforms, inspectors, viewport gestures, lifecycle hooks |
 | `protocol` | Refresh hints, `normalize_snapshot`, the session replay log |
 | `recent` | `RecentProjectEntry`, `LauncherService` |
-| `data_fields`, `material_fields`, `settings_fields`, `editor_preferences` | Inspector field descriptors for data, materials, settings and preferences |
+| `data_fields`, `material_fields`, `settings_fields`, `editor_preferences` | Inspector field descriptors for data, materials, settings (including provider defaults resolved under authored files) and preferences |
 | `asset_tree`, `project_paths`, `authoring_source`, `file_stamp`, `project_capabilities` | Path math, file change stamps, per-project panel and build target availability |
 | `play` | Re-exports `acacia-editor-play` |
 | `test_play_backend` | A play backend that runs no game (`test-support`) |
@@ -86,11 +86,21 @@ Package: `acacia-editor`. Zone: tooling.
    closes, an asset is replaced, the project switches or Play starts or
    stops. Preview ids are never reused.
 8. `PlaySessionState` belongs to the session alone; other surfaces read
-   it as a projection.
-9. The editor builds the engine, source generator and weaver into the
-   roots `acacia-scripting-build` names for their settings (the engine
-   as an editor build, under the project's package defines) and holds
-   each root's lock for the run; a canceled build stops waiting for it.
+   it as a projection. `PlayDomain::enter` runs matching host `dev`
+   `[build.native.<id>]` steps before entering the play backend, so native
+   outputs are staged before Play starts and never spend its IPC timeout.
+9. The editor builds managed scripts through `Acacia.Sdk` (from the
+   bundled or packed local NuGet source) after building the engine, source
+   generator and weaver into the roots `acacia-scripting-build` names for
+   their settings (holding each root's lock; a canceled build stops
+   waiting for it).
+10. Multi-node inspection (`InspectorPanel` and `Inspect(nodes)`)
+    intersects shared components and scripts by descriptor identity,
+    collapses differing field values to `"-"`, commits multi-target
+    field edits and node actions (including Add Component) as one undo
+    step that preserves the multi-selection, and leaves non-opted-in
+    custom component editors and field drawers read-only under
+    multi-selection.
 
 ## Dependencies
 

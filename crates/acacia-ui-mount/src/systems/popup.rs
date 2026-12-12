@@ -58,10 +58,12 @@ pub fn ui_popup_placement_system(world: &mut World) {
 /// Bring one canvas's layer into line with what its popup elements say, and
 /// show each of them exactly while it is up.
 fn reconcile(state: &mut MountedUiInstance, mut stream: Option<&mut UiActionSink<'_>>, canvas: Entity) {
-    let elements: Vec<u32> = (0..state.view().len() as u32)
-        .filter(|&node| authored::tag(state.view(), node).is_some())
-        .collect();
-    for &node in &elements {
+    let mut cursor = 0u32;
+    while let Some(node) = state.next_live_index(cursor) {
+        cursor = node + 1;
+        if authored::tag(state.view(), node).is_none() {
+            continue;
+        }
         let up = state.popups.is_open(node);
         match (authored::is_open(state.view(), node), up) {
             (true, false) => {
@@ -185,7 +187,8 @@ pub fn open_as(
     if state.tooltip_owner(node).is_some() {
         return true;
     }
-    let source = UiActionSource::new(state, node);
+    let reported = crate::systems::controls::select::popup_owner(state.view(), node).unwrap_or(node);
+    let source = UiActionSource::new(state, reported);
     let element = source.element;
     push_ui_event(
         stream,
@@ -221,7 +224,10 @@ pub fn close(
         .owned_by(node)
         .into_iter()
         .chain(std::iter::once(node))
-        .map(|node| (node, UiActionSource::new(state, node)))
+        .map(|node| {
+            let reported = crate::systems::controls::select::popup_owner(state.view(), node).unwrap_or(node);
+            (node, UiActionSource::new(state, reported))
+        })
         .collect();
     let closed = state.close_popup_tree(node);
     for (popup, source) in sources

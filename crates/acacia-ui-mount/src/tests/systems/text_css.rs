@@ -25,7 +25,7 @@ fn box_text_decoration_and_underline_offset_propagate_to_mounted_text_nodes() {
 
     for (id, span) in spans {
         let text_node = state.dom().nodes[span as usize].children[0];
-        let text_style = &state.nodes[text_node as usize].computed_style;
+        let text_style = state.style(text_node);
         assert!(text_style.text_decoration_line.underline, "{id} text should inherit underline");
         assert_eq!(
             text_style.text_decoration_color,
@@ -41,7 +41,7 @@ fn box_text_decoration_and_underline_offset_propagate_to_mounted_text_nodes() {
     }
 
     let ib_text = state.dom().nodes[ib as usize].children[0];
-    assert!(!state.nodes[ib_text as usize].computed_style.text_decoration_line.underline);
+    assert!(!state.style(ib_text).text_decoration_line.underline);
 }
 
 #[test]

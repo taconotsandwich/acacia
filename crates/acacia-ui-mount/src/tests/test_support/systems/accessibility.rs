@@ -51,10 +51,20 @@ pub fn platform_id(
     entity: acacia_core::Entity,
     authored_id: &str,
 ) -> WindowAccessibilityNodeId {
-    let handle = canvas(world, entity)
-        .element_handle(authored_id)
+    let store = world.resource::<UiDocumentStore>();
+    let handle = store
+        .get(entity)
+        .and_then(|state| state.element_handle(authored_id))
         .unwrap_or_else(|| panic!("the document addresses {authored_id}"));
-    WindowAccessibilityNodeId(handle.slot)
+    crate::systems::accessibility::accessibility_node_id(&store, handle)
+        .unwrap_or_else(|| panic!("the platform was never told about {authored_id} ({handle:?})"))
+}
+
+/// The platform's name for any published element handle.
+pub fn platform_id_for(world: &World, handle: acacia_ui_api::UiElementId) -> WindowAccessibilityNodeId {
+    let store = world.resource::<UiDocumentStore>();
+    crate::systems::accessibility::accessibility_node_id(&store, handle)
+        .unwrap_or_else(|| panic!("the platform was never told about {handle:?}"))
 }
 
 pub const CANVAS_DOC: &str = r#"<html><head><style>

@@ -94,8 +94,248 @@ fn collection_options_preserve_key_selection_and_handles_through_script_reorder(
     served(&world, removed);
     let store = world.resource::<UiDocumentStore>();
     let state = store.get(canvas).unwrap();
-    assert_eq!(acacia_ui_mount::presentation_selected_key(state, pick), Ok(None));
+    assert_eq!(
+        acacia_ui_mount::presentation_selected_key(state, pick),
+        Ok(Some(acacia_ui_mount::UiSelectionKey::Integer(1)))
+    );
+    assert_eq!(acacia_ui_mount::presentation_selected_index(state, pick), Ok(Some(0)));
+    assert_eq!(
+        acacia_ui_mount::systems::controls::select::display(state.view(), state.resolve(pick).unwrap()),
+        "first"
+    );
     assert!(state.resolve(handle).is_err());
+    drop(store);
+    let cleared = queue(&mut world, |commands| {
+        commands.replace_collection(instance, collection, &[])
+    });
+    frame(&mut world);
+    served(&world, cleared);
+    let store = world.resource::<UiDocumentStore>();
+    let state = store.get(canvas).unwrap();
+    assert_eq!(acacia_ui_mount::presentation_selected_key(state, pick), Ok(None));
+    assert_eq!(acacia_ui_mount::presentation_selected_index(state, pick), Ok(None));
+}
+
+#[test]
+fn live_select_updates_selectedcontent_on_add_relabel_reorder_and_removal() {
+    use acacia_ui_api::UiCollectionId;
+    let html = concat!(
+        r#"<html><head><template name="choice">"#,
+        r#"<option id="option" acacia-item-key="$key" acacia-bind-text="$item.label"></option>"#,
+        r#"</template></head><body>"#,
+        r#"<select id="pick" acacia-items="choices" acacia-item-template="choice">"#,
+        r#"<button id="face"><selectedcontent id="shown"></selectedcontent></button></select></body></html>"#,
+    );
+    let (mut world, canvas) = world(html);
+    let instance = collection_instance(&world, canvas);
+    let collection = UiCollectionId::from_name("choices");
+    let pick = element(&world, canvas, "pick");
+    let shown = element(&world, canvas, "shown");
+
+    let populated = queue(&mut world, |commands| {
+        let records = [
+            wire_record(commands, 1, "Alpha"),
+            wire_record(commands, 2, "Beta"),
+        ];
+        commands.replace_collection(instance, collection, &records)
+    });
+    frame(&mut world);
+    served(&world, populated);
+    {
+        let store = world.resource::<UiDocumentStore>();
+        let state = store.get(canvas).unwrap();
+        assert_eq!(
+            acacia_ui_mount::presentation_selected_key(state, pick),
+            Ok(Some(acacia_ui_mount::UiSelectionKey::Integer(1)))
+        );
+        assert_eq!(acacia_ui_mount::presentation_selected_index(state, pick), Ok(Some(0)));
+        assert_eq!(state.read_text(shown).unwrap().as_deref(), Some("Alpha"));
+    }
+
+    let relabelled = queue(&mut world, |commands| {
+        let records = [
+            wire_record(commands, 1, "Alpha Renamed"),
+            wire_record(commands, 2, "Beta"),
+        ];
+        commands.replace_collection(instance, collection, &records)
+    });
+    frame(&mut world);
+    served(&world, relabelled);
+    {
+        let store = world.resource::<UiDocumentStore>();
+        let state = store.get(canvas).unwrap();
+        assert_eq!(state.read_text(shown).unwrap().as_deref(), Some("Alpha Renamed"));
+        assert_eq!(
+            acacia_ui_mount::systems::controls::select::display(state.view(), state.resolve(pick).unwrap()),
+            "Alpha Renamed"
+        );
+    }
+
+    let reordered = queue(&mut world, |commands| {
+        let records = [
+            wire_record(commands, 2, "Beta"),
+            wire_record(commands, 1, "Alpha Renamed"),
+        ];
+        commands.replace_collection(instance, collection, &records)
+    });
+    frame(&mut world);
+    served(&world, reordered);
+    {
+        let store = world.resource::<UiDocumentStore>();
+        let state = store.get(canvas).unwrap();
+        assert_eq!(acacia_ui_mount::presentation_selected_index(state, pick), Ok(Some(1)));
+        assert_eq!(state.read_text(shown).unwrap().as_deref(), Some("Alpha Renamed"));
+    }
+
+    let removed = queue(&mut world, |commands| {
+        let records = [wire_record(commands, 2, "Beta")];
+        commands.replace_collection(instance, collection, &records)
+    });
+    frame(&mut world);
+    served(&world, removed);
+    let store = world.resource::<UiDocumentStore>();
+    let state = store.get(canvas).unwrap();
+    assert_eq!(
+        acacia_ui_mount::presentation_selected_key(state, pick),
+        Ok(Some(acacia_ui_mount::UiSelectionKey::Integer(2)))
+    );
+    assert_eq!(acacia_ui_mount::presentation_selected_index(state, pick), Ok(Some(0)));
+    assert_eq!(state.read_text(shown).unwrap().as_deref(), Some("Beta"));
+}
+
+#[test]
+fn select_reads_live_optgroup_options_and_respects_disabled_optgroup() {
+    use acacia_ui_api::UiCollectionId;
+    let html = concat!(
+        r#"<html><head><template name="choice">"#,
+        r#"<option id="option" acacia-item-key="$key" acacia-bind-text="$item.label"></option>"#,
+        r#"</template></head><body>"#,
+        r#"<select id="pick"><optgroup label="Locked" disabled><option value="locked">Locked</option></optgroup>"#,
+        r#"<optgroup id="dyn" label="Live" acacia-items="choices" acacia-item-template="choice">"#,
+        r#"</optgroup></select></body></html>"#,
+    );
+    let (mut world, canvas) = world(html);
+    let instance = collection_instance(&world, canvas);
+    let collection = UiCollectionId::from_name("choices");
+    let pick = element(&world, canvas, "pick");
+    {
+        let store = world.resource::<UiDocumentStore>();
+        let state = store.get(canvas).unwrap();
+        assert_eq!(acacia_ui_mount::presentation_selected_key(state, pick), Ok(None));
+    }
+
+    let populated = queue(&mut world, |commands| {
+        let records = [
+            wire_record(commands, 10, "Live One"),
+            wire_record(commands, 20, "Live Two"),
+        ];
+        commands.replace_collection(instance, collection, &records)
+    });
+    frame(&mut world);
+    served(&world, populated);
+    {
+        let store = world.resource::<UiDocumentStore>();
+        let state = store.get(canvas).unwrap();
+        let node = state.resolve(pick).unwrap();
+        assert_eq!(acacia_ui_mount::systems::controls::select::options(state.view(), node).len(), 3);
+        assert_eq!(acacia_ui_mount::systems::controls::select::eligible(state.view(), node).len(), 2);
+        assert_eq!(
+            acacia_ui_mount::presentation_selected_key(state, pick),
+            Ok(Some(acacia_ui_mount::UiSelectionKey::Integer(10)))
+        );
+        assert_eq!(acacia_ui_mount::presentation_selected_index(state, pick), Ok(Some(1)));
+    }
+
+    let removed_first = queue(&mut world, |commands| {
+        let records = [wire_record(commands, 20, "Live Two")];
+        commands.replace_collection(instance, collection, &records)
+    });
+    frame(&mut world);
+    served(&world, removed_first);
+    let store = world.resource::<UiDocumentStore>();
+    let state = store.get(canvas).unwrap();
+    assert_eq!(
+        acacia_ui_mount::presentation_selected_key(state, pick),
+        Ok(Some(acacia_ui_mount::UiSelectionKey::Integer(20)))
+    );
+    assert_eq!(acacia_ui_mount::presentation_selected_index(state, pick), Ok(Some(1)));
+}
+
+#[test]
+fn multiple_select_drops_removed_keys_without_fallback_and_direct_relabel_syncs_selectedcontent() {
+    use acacia_ui_api::UiCollectionId;
+    let html = concat!(
+        r#"<html><head><template name="choice">"#,
+        r#"<option id="option" acacia-item-key="$key" acacia-bind-text="$item.label"></option>"#,
+        r#"</template></head><body>"#,
+        r#"<select id="multi" multiple acacia-items="choices" acacia-item-template="choice">"#,
+        r#"<button id="mface"><selectedcontent id="mshown"></selectedcontent></button></select>"#,
+        r#"<select id="static"><button id="sface"><selectedcontent id="sshown"></selectedcontent></button>"#,
+        r#"<option id="sopt" value="a">Alpha</option></select></body></html>"#,
+    );
+    let (mut world, canvas) = world(html);
+    let instance = collection_instance(&world, canvas);
+    let collection = UiCollectionId::from_name("choices");
+    let multi = element(&world, canvas, "multi");
+    let mshown = element(&world, canvas, "mshown");
+    let sopt = element(&world, canvas, "sopt");
+    let sshown = element(&world, canvas, "sshown");
+
+    let populated = queue(&mut world, |commands| {
+        let records = [
+            wire_record(commands, 1, "One"),
+            wire_record(commands, 2, "Two"),
+        ];
+        commands.replace_collection(instance, collection, &records)
+    });
+    frame(&mut world);
+    served(&world, populated);
+    let selected = queue(&mut world, |commands| {
+        commands.set_selected_keys(multi, &[UiCollectionKey::integer(1), UiCollectionKey::integer(2)])
+    });
+    frame(&mut world);
+    served(&world, selected);
+    {
+        let store = world.resource::<UiDocumentStore>();
+        let state = store.get(canvas).unwrap();
+        assert_eq!(state.read_text(mshown).unwrap().as_deref(), Some("One, Two"));
+    }
+
+    let shrink = queue(&mut world, |commands| {
+        let records = [wire_record(commands, 2, "Two")];
+        commands.replace_collection(instance, collection, &records)
+    });
+    frame(&mut world);
+    served(&world, shrink);
+    {
+        let store = world.resource::<UiDocumentStore>();
+        let state = store.get(canvas).unwrap();
+        assert_eq!(
+            acacia_ui_mount::presentation_selected_keys(state, multi),
+            Ok(vec![acacia_ui_mount::UiSelectionKey::Integer(2)])
+        );
+        assert_eq!(state.read_text(mshown).unwrap().as_deref(), Some("Two"));
+    }
+
+    let drop_selected = queue(&mut world, |commands| {
+        let records = [wire_record(commands, 3, "Three")];
+        commands.replace_collection(instance, collection, &records)
+    });
+    frame(&mut world);
+    served(&world, drop_selected);
+    {
+        let store = world.resource::<UiDocumentStore>();
+        let state = store.get(canvas).unwrap();
+        assert_eq!(acacia_ui_mount::presentation_selected_keys(state, multi), Ok(Vec::new()));
+        assert_eq!(state.read_text(mshown).unwrap().as_deref(), Some(""));
+    }
+
+    let relabel = queue(&mut world, |commands| commands.set_text(sopt, "Alpha Live"));
+    frame(&mut world);
+    served(&world, relabel);
+    let store = world.resource::<UiDocumentStore>();
+    let state = store.get(canvas).unwrap();
+    assert_eq!(state.read_text(sshown).unwrap().as_deref(), Some("Alpha Live"));
 }
 
 #[test]

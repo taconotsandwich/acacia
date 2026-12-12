@@ -18,6 +18,8 @@ fn node(id: u64, role: WindowAccessibilityRole) -> WindowAccessibilityNode {
         selected: false,
         expanded: None,
         orientation: None,
+        text_run: None,
+        text_selection: None,
         actions: WindowAccessibilityActions::default(),
     }
 }
@@ -292,4 +294,62 @@ fn a_client_that_has_just_started_listening_is_told_the_whole_tree() {
 
     // And once said, it is not said again.
     assert_eq!(exchange.take_update(PRIMARY_WINDOW_ID), None);
+}
+
+#[test]
+fn changing_text_selection_or_text_run_publishes_only_that_node() {
+    let mut exchange = WindowAccessibility::default();
+    let mut input = node(2, WindowAccessibilityRole::TextInput);
+    input.children = vec![WindowAccessibilityNodeId(3)];
+    input.text_selection = Some(WindowAccessibilityTextSelection {
+        anchor: WindowAccessibilityTextPosition {
+            node: WindowAccessibilityNodeId(3),
+            character_index: 0,
+        },
+        focus: WindowAccessibilityTextPosition {
+            node: WindowAccessibilityNodeId(3),
+            character_index: 0,
+        },
+    });
+    let mut run = node(3, WindowAccessibilityRole::TextRun);
+    run.value = WindowAccessibilityValue::Text("hi".into());
+    run.text_run = Some(WindowAccessibilityTextRun {
+        direction: WindowAccessibilityTextDirection::LeftToRight,
+        character_lengths: vec![1, 1],
+        character_positions: vec![0.0, 8.0],
+        character_widths: vec![8.0, 6.0],
+    });
+    exchange.publish(
+        PRIMARY_WINDOW_ID,
+        tree(vec![
+            node(1, WindowAccessibilityRole::Window),
+            input.clone(),
+            run.clone(),
+        ]),
+    );
+    exchange.take_update(PRIMARY_WINDOW_ID);
+
+    input.text_selection = Some(WindowAccessibilityTextSelection {
+        anchor: WindowAccessibilityTextPosition {
+            node: WindowAccessibilityNodeId(3),
+            character_index: 0,
+        },
+        focus: WindowAccessibilityTextPosition {
+            node: WindowAccessibilityNodeId(3),
+            character_index: 2,
+        },
+    });
+    exchange.publish(
+        PRIMARY_WINDOW_ID,
+        tree(vec![
+            node(1, WindowAccessibilityRole::Window),
+            input.clone(),
+            run.clone(),
+        ]),
+    );
+    let update = exchange
+        .take_update(PRIMARY_WINDOW_ID)
+        .expect("selection change publishes an update");
+    assert_eq!(update.changed, vec![input]);
+    assert!(update.removed.is_empty());
 }

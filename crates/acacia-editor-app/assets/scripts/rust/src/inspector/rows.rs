@@ -13,7 +13,7 @@ pub struct RowContext {
     pub node: bool,
     /// The target is an asset.
     pub asset: bool,
-    /// Several nodes are selected; the rows show the last one picked.
+    /// Several nodes are selected; shared components edit across all targets.
     pub multi: bool,
     /// An asset is selected for the Open and Reimport buttons.
     pub asset_selected: bool,
@@ -26,16 +26,6 @@ impl RowContext {
     /// or an asset target.
     pub fn shows(&self, row: &InspectorRow) -> bool {
         row.editor_kind != "inspector-actions" || self.node || self.asset
-    }
-}
-
-/// The class that indents a field row by the `Group` foldouts it sits in,
-/// or a foldout's header by those around it and its own; four deep and more
-/// share the deepest indent.
-fn foldout_depth(depth: usize) -> String {
-    match depth.min(4) {
-        0 => String::new(),
-        depth => format!("foldout-depth-{depth}"),
     }
 }
 
@@ -154,12 +144,14 @@ pub fn field_row(
     cx: RowContext,
     card_slice: &str,
     scrub: Option<(Option<usize>, f64, &str)>,
+    range_drag: Option<f32>,
+    gui_height: f32,
 ) -> UiCollectionRow {
     let kind = row.editor_kind.as_str();
     let shape = RowShape::of(kind);
     let section = shape.section;
     let structure = ArrayActions::new(row.array_index, row.fixed_size, row.editable, &row.value);
-    let removable = section && cx.node && row.is_removable && !cx.multi;
+    let removable = section && cx.node && row.is_removable;
     let check = section && cx.node && row.enableable;
     let icon = section && cx.node;
     let help = section && !row.help_url.is_empty();
@@ -168,15 +160,17 @@ pub fn field_row(
     let scrubbable = shape.field && super::scrub::scalar_scrubbable(row);
     let [axis_x, axis_y, axis_z, axis_w] = axis_labels(kind);
     let badge = section_badge(section, row, cx);
+    let range_val = range_drag.unwrap_or_else(|| range_value(row, scrub));
+    let swatch = row.swatch_color;
     let ui_row = UiCollectionRow::new(&row.key)
         .text("kind", shape.class(scrubbable))
         .text("card-slice", card_slice)
-        .text(
+        .number(
             "foldout-depth",
             if shape.field || shape.foldout {
-                foldout_depth(row.hints.foldout.len())
+                row.hints.foldout.len().min(4) as f64
             } else {
-                String::new()
+                0.0
             },
         )
         .text("header", header_class(removable, check, help))
@@ -196,6 +190,10 @@ pub fn field_row(
         .text("axis-w", axis_w)
         .flag("color", matches!(kind, "rgba" | "ui-style-color"))
         .text("swatch-class", if kind == "ui-style-color" { "css-color" } else { "" })
+        .number("swatch-r", f64::from(swatch.red))
+        .number("swatch-g", f64::from(swatch.green))
+        .number("swatch-b", f64::from(swatch.blue))
+        .number("swatch-a", f64::from(swatch.alpha) / 255.0)
         .text("value", scrubbed(scrub, None, &row.value))
         .text("section-title", &row.group)
         // A node's section shows its component's icon before the title, or
@@ -217,6 +215,7 @@ pub fn field_row(
         .text("fold-tooltip", fold_tooltip(shape.foldout, row.collapsed))
         .text("tooltip", field_tooltip(kind, row))
         .flag("component-gui", shape.gui)
+        .number("gui-height", f64::from(gui_height))
         .flag("collapsed", row.collapsed)
         .flag("expanded", !row.collapsed)
         .text("x", scrubbed(scrub, Some(0), &row.value_x))
@@ -227,7 +226,7 @@ pub fn field_row(
         .flag("readonly", !row.editable)
         .text("value-tone", value_tone(row.editable, ranged))
         .flag("range", ranged)
-        .number("range-value", range_value(row, scrub).into())
+        .number("range-value", range_val.into())
         .text("value-tooltip", if kind == "none" { row.value.as_str() } else { "" })
         .text(
             "inputmode",
@@ -243,9 +242,9 @@ pub fn field_row(
         .flag("badge-visible", !badge.is_empty())
         .flag("modified", section && row.is_modified && !cx.asset)
         .flag("section-toggle", check)
-        .flag("section-editable", check && !cx.multi)
+        .flag("section-editable", check)
         .flag("section-enabled", row.enabled)
-        .text("section-tooltip", section_tooltip(row, cx.multi))
+        .text("section-tooltip", section_tooltip(row))
         .flag("removable", removable)
         .flag("has-help", help)
         .flag("ui-section", shape.ui_section)
@@ -253,17 +252,21 @@ pub fn field_row(
         .flag("style-section", shape.style_section)
         .flag("ui-prepare", shape.prepare)
         .flag("actions", shape.actions)
-        .flag("add-visible", cx.node && !cx.multi)
+        .flag("add-visible", cx.node)
         .flag("add-enabled", cx.can_add)
         .text(
             "add-tooltip",
             if cx.can_add {
-                "Add a component or script to the selected node"
+                if cx.multi {
+                    "Add a component or script to the selected nodes"
+                } else {
+                    "Add a component or script to the selected node"
+                }
             } else {
                 "No attachable components"
             },
         )
-        .flag("multi-note", cx.node && cx.multi)
+        .flag("multi-note", false)
         .flag("asset-actions", cx.asset)
         .flag("asset-enabled", cx.asset_selected)
         .flag("field", shape.field)
@@ -272,7 +275,6 @@ pub fn field_row(
         .flag("ui-element", shape.ui_element)
         .flag("ui-selectable", !row.field_key.is_empty())
         .text("ui-element-state", if row.is_modified { "selected" } else { "" })
-        .text("ui-element-depth", format!("depth-{}", row.array_index.clamp(0, 16)))
         .flag("ui-element-branch", row.fixed_size)
         .flag("toggle", shape.toggle)
         .flag("checked", row.value == "true")
@@ -364,11 +366,9 @@ fn section_badge(section: bool, row: &InspectorRow, cx: RowContext) -> &'static 
     }
 }
 
-/// What a section header's enable toggle does, or why it cannot.
-fn section_tooltip(row: &InspectorRow, multi: bool) -> String {
-    if multi {
-        String::from("Multiple nodes selected")
-    } else if row.enabled {
+/// What a section header's enable toggle does.
+fn section_tooltip(row: &InspectorRow) -> String {
+    if row.enabled {
         format!("Disable {}", row.group)
     } else {
         format!("Enable {}", row.group)

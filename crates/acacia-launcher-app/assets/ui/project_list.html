@@ -9,7 +9,7 @@
         <label id="card-subtitle" class="card-path mono truncate" acacia-bind-text="$item.subtitle" interestfor="card-subtitle-tip"></label>
         <launcher-bound-tooltip text="$item.path" id="card-subtitle-tip"></launcher-bound-tooltip>
       </div>
-      <progress id="card-progress" class="card-progress" min="0" max="1" acacia-bind-value="$item.progress" acacia-bind-hidden="!$item.opening"></progress>
+      <progress id="card-progress" class="card-progress" max="1" acacia-bind-value="$item.progress" acacia-bind-hidden="!$item.opening"></progress>
     </button>
   </div>
 </template>

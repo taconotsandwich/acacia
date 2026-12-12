@@ -115,11 +115,13 @@ impl Inspector {
             self.reset_picker = true;
         }
     }
+    #[allow(clippy::too_many_arguments)]
     pub fn publish(
         &mut self,
         commands: &mut UiPresentationCommands,
         document: UiDocumentInstanceId,
         snapshot: &EditorPanelSnapshot,
+        gui_heights: &std::collections::BTreeMap<String, f32>,
         collections: &mut UiCollectionRows,
         elements: &crate::elements::Elements,
         follow_up: &mut crate::follow_up::FollowUp,
@@ -204,7 +206,11 @@ impl Inspector {
             (
                 "inspector-enabled-tooltip",
                 if multi {
-                    "Multiple nodes selected"
+                    if target.enabled {
+                        "Disable selected nodes"
+                    } else {
+                        "Enable selected nodes"
+                    }
                 } else if target.enabled {
                     "Selected node is enabled"
                 } else {
@@ -255,7 +261,7 @@ impl Inspector {
             ("inspector-has-error", !field_error.is_empty()),
             ("inspector-name-readonly", readonly),
             ("inspector-enabled-visible", target.has_enabled_toggle),
-            ("inspector-enabled-editable", target.has_enabled_toggle && !multi),
+            ("inspector-enabled-editable", target.has_enabled_toggle),
             ("inspector-enabled", target.enabled),
             ("inspector-locked", snapshot.inspector_locked),
             ("inspector-debug", snapshot.inspector_debug),
@@ -269,6 +275,7 @@ impl Inspector {
             &panel,
             &snapshot.presentation.inspector.field_feedback,
             &snapshot.assets,
+            gui_heights,
             collections,
             elements,
             cx,
@@ -284,9 +291,19 @@ impl Inspector {
         );
         if let Some(picker) = &mut self.picker {
             let (popup, view, filter) = if picker.components_open() {
-                ("component-picker-popup", "component-options", "component-filter")
+                (
+                    "component-picker-popup",
+                    Some("component-options"),
+                    Some("component-filter"),
+                )
+            } else if picker.is_combo() {
+                ("field-enum-select", None, None)
             } else {
-                ("field-picker-popup", "field-options", "picker-filter")
+                (
+                    "field-picker-popup",
+                    Some("field-options"),
+                    picker.searchable().then_some("picker-filter"),
+                )
             };
             // A field popup waits for its field's width.
             if let Some(popup) = elements
@@ -301,24 +318,25 @@ impl Inspector {
                         .anchor
                         .or_else(|| self.fields.add_button())
                         .or_else(|| elements.get("inspector-fields"));
-                    picker.fit(commands, popup);
+                    if picker.is_combo() {
+                        let selected = picker.selected_combo_value().map(|value| commands.text_key(value));
+                        commands.set_selected_key(popup, selected);
+                    }
+                    picker.fit(commands, document);
                     commands.open_popup(popup, anchor);
-                    // Slint builds the popup's content anew on each show, so
-                    // its list opens at the top with nothing selected.
-                    if let Some(view) = elements.get(view) {
+                    if let Some(view) = view.and_then(|name| elements.get(name)) {
                         commands.set_selected_keys(view, &[]);
                         commands.set_scroll_offset(view, [0.0, 0.0]);
                     }
-                    if let Some(filter) = elements
-                        .get(filter)
-                        .filter(|_| picker.components_open() || picker.searchable())
-                    {
+                    if picker.is_combo() {
+                        commands.focus(popup);
+                    } else if let Some(filter) = filter.and_then(|name| elements.get(name)) {
                         commands.focus(filter);
                     }
                     self.picker_popup = Some(popup);
                     self.reset_picker = false;
                 } else {
-                    picker.refit(commands, popup);
+                    picker.refit(commands, document);
                 }
             }
         } else if let Some(popup) = self.picker_popup.take() {
@@ -336,14 +354,6 @@ impl Inspector {
         commands: &mut UiPresentationCommands,
     ) -> Option<Result<(), String>> {
         if self.picker.is_some() {
-            // The first Escape in the component search only leaves the search,
-            // as Slint's picker does; the popup's own Escape closes it.
-            if matches!(event.authored_id(), "component-filter" | "picker-filter")
-                && event.what() == (UiEventId::Submit, UiEventPhase::Cancel)
-            {
-                self.clear_focus = Some(event.window());
-                return Some(Ok(()));
-            }
             return picker::handle(&mut self.picker, event, session);
         }
         if let Some(result) = self

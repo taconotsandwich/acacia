@@ -44,13 +44,6 @@ pub struct FfiUiCanvasMount {
     pub element_generation: u32,
 }
 
-#[repr(C)]
-#[derive(Clone, Copy, Debug)]
-pub struct FfiUiElementTarget {
-    pub slot: u64,
-    pub generation: u32,
-}
-
 pub(crate) fn render_mode_to_u8(mode: acacia_ui_mount::RenderMode) -> u8 {
     match mode {
         acacia_ui_mount::RenderMode::ScreenSpaceOverlay => 0,

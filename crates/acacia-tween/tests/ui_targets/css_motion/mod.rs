@@ -9,11 +9,9 @@ use acacia_app::{App, FrameDemand, FrameExecution, FrameRenderMode, FrameUpdateM
 use acacia_core::{AssetId, ClockId, Color, Entity};
 use acacia_ecs::World;
 use acacia_loader::Handle;
-use acacia_tween::{Tween, TweenPlugin, TweenSettings};
+use acacia_tween::TweenPlugin;
 use acacia_ui::UiPlugin;
-use acacia_ui_api::{
-    UiActionId, UiElementId, UiEventId, UiEventPhase, UiPropertyId, UiPropertyValue, UiPropertyValueData,
-};
+use acacia_ui_api::{UiActionId, UiElementId, UiEventId, UiEventPhase, UiPropertyId};
 use acacia_ui_core::CompiledUiDocument;
 use acacia_ui_mount::{
     CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas, UiActionQueueExt, UiDocumentStore,
@@ -126,7 +124,9 @@ impl UiAppHarness {
             .resource_mut::<UiDocumentStore>()
             .get_mut(self.canvas)
             .unwrap()
-            .write_class_at(node, class, present);
+            .live_node_mut(node)
+            .unwrap()
+            .write_class(class, present);
     }
 
     pub(super) fn step(&mut self, dt_secs: f32) -> Vec<(u32, UiEventId, UiEventPhase, u32)> {
@@ -222,7 +222,10 @@ impl UiAppHarness {
             .resource::<UiDocumentStore>()
             .get(self.canvas)
             .unwrap()
-            .nodes[node as usize]
+            .view()
+            .live_node(node)
+            .unwrap()
+            .state()
             .dirty
             .bits()
     }
@@ -235,8 +238,9 @@ impl UiAppHarness {
             .resource_mut::<UiDocumentStore>()
             .get_mut(self.canvas)
             .unwrap();
-        let current = state.nodes[node as usize].dirty;
-        state.nodes[node as usize].dirty.remove(current);
+        let mut live = state.live_node_mut(node).unwrap();
+        let current = live.state().dirty;
+        live.clear_dirty(current);
     }
 
     pub(super) fn set_reduced_motion(&mut self, reduced: bool) {

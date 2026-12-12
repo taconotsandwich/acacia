@@ -424,6 +424,7 @@ mod action_cache;
 mod build;
 mod bundle;
 mod graphics;
+mod native_build;
 mod native_plugins;
 
 #[test]

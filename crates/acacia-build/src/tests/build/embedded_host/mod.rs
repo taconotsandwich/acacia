@@ -447,3 +447,34 @@ fn linux_tool_host_adds_bundle_native_rpath_and_runtime_host_omits_it() {
         }
     }
 }
+
+#[test]
+fn an_expired_build_deadline_stops_both_host_stages_before_cargo_builds() {
+    let dir = tempfile::tempdir().unwrap();
+    acacia_project::cargo_workspace::write_default(dir.path(), &[]).unwrap();
+    std::fs::write(
+        dir.path().join("acacia.toml"),
+        "[project]\nname = 'deadline'\n[engine]\nversion = '0.1.0'\n[engine.packages]\nenabled = []\n",
+    )
+    .unwrap();
+    let mut ctx = BuildContext::new(dir.path(), BuildProfile::Dev, TargetPlatform::detect_host()).unwrap();
+    std::fs::create_dir_all(ctx.build_dir.join("data")).unwrap();
+    std::fs::write(
+        ctx.build_dir.join("data/catalog.bin"),
+        acacia_loader::BinaryCatalog::encode(&[], &[]).unwrap(),
+    )
+    .unwrap();
+    let capabilities = PackedNodeCapabilities::default();
+    let host_dir = ctx.build_dir.join("runtime-host");
+    let features = generate_checked_host(&ctx, &host_dir, &[], &capabilities).unwrap();
+    ctx.process_deadline = Some(std::time::Instant::now() - std::time::Duration::from_millis(1));
+
+    let expired = |result: Result<PathBuf, CliError>| {
+        let Err(CliError::Process(failure)) = result else {
+            panic!("the host stage ran past the build deadline: {result:?}");
+        };
+        assert_eq!(failure.kind, acacia_process_supervisor::ProcessRunErrorKind::Deadline);
+    };
+    expired(compile_checked_host(&ctx, &host_dir, &features, &[], None));
+    expired(compile_embedded_host_runtime(&mut ctx, &[], None, &capabilities));
+}

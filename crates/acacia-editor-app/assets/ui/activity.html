@@ -3,15 +3,13 @@
 .log-toolbar .flat-button, .tasks-footer .flat-button { height: 22px; padding: 0 6px; flex-shrink: 0; cursor: pointer; }
 .log-toolbar .flat-button:active, .tasks-footer .flat-button:active { background-color: var(--bg-raised-active); }
 .log-levels { flex-shrink: 0; color: var(--text-2); font-size: 10px; font-weight: 700; }
-.mono-check-wrap { position: relative; display: flex; flex-direction: row; align-items: center; min-width: 86px; height: 22px; padding: 0 0 0 22px; flex-shrink: 0; }
-input[type="checkbox"].mono-check { appearance: none; position: absolute; left: 0; top: 0; width: 100%; height: 100%; padding: 0; border-width: 0; border-radius: var(--r-xs); background-color: transparent; cursor: pointer; }
-input[type="checkbox"].mono-check:hover { background-color: var(--bg-hover); }
+.mono-check-wrap { display: inline-flex; flex-direction: row; align-items: center; min-width: 86px; height: 22px; padding: 0 6px 0 4px; gap: 6px; flex-shrink: 0; border-radius: var(--r-xs); cursor: pointer; }
+.mono-check-wrap:hover { background-color: var(--bg-hover); }
+input[type="checkbox"].mono-check { appearance: base; width: 10px; height: 10px; flex-shrink: 0; padding: 0; border-width: 0; border-radius: 2px; background-color: var(--bg-inset); box-shadow: none; cursor: pointer; }
 input[type="checkbox"].mono-check::before, input[type="checkbox"].mono-check::after { display: none; }
-.mono-box { position: absolute; left: 4px; top: 6px; width: 10px; height: 10px; border-width: 0; border-radius: 2px; background-color: var(--bg-inset); pointer-events: none; }
-.mono-dot { position: absolute; left: 3px; top: 3px; width: 4px; height: 4px; border-radius: 1px; background-color: var(--text-on-accent); display: none; }
-input[type="checkbox"].mono-check:checked + .mono-box { background-color: var(--accent); }
-input[type="checkbox"].mono-check:checked + .mono-box .mono-dot { display: block; }
-.mono-check-wrap label { white-space: nowrap; pointer-events: none; }
+input[type="checkbox"].mono-check:checked { background-color: var(--accent); }
+input[type="checkbox"].mono-check::checkmark { width: 4px; height: 4px; border-radius: 1px; background-color: var(--text-on-accent); }
+.mono-check-wrap span { white-space: nowrap; }
 #console-command { flex-grow: 1; min-width: 0; height: 22px; padding: 0 7px; background-color: var(--bg-inset); border-width: 0; border-radius: var(--r-sm); box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35); font-size: 12px; }
 #console-command:focus { box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35), 0 0 0 2px var(--focus-ring); }
 #logs, #tasks, #debugger, #input-debugger, #input-trace { flex-grow: 1; min-height: 0; padding: 2px 4px; }
@@ -40,13 +38,14 @@ input[type="checkbox"].mono-check:checked + .mono-box .mono-dot { display: block
 .task-row.failed .task-dot { background-color: var(--danger); }
 .task-label { width: 120px; flex-shrink: 0; font-weight: 500; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .task-row.failed .task-label { color: var(--danger); }
-.task-track { position: relative; width: 60px; height: 4px; flex-shrink: 0; border-radius: var(--r-pill); background-color: var(--bg-inset); overflow: hidden; }
-.task-fill { position: absolute; left: 0; top: 0; width: 0; height: 4px; border-radius: var(--r-pill); background-color: var(--accent-cyan); background-image: var(--accent-gradient-h); }
+progress.task-progress { appearance: base; width: 60px; height: 4px; flex-shrink: 0; border-width: 0; border-radius: var(--r-pill); background-color: transparent; overflow: hidden; }
+progress.task-progress::slider-track { height: 4px; border-radius: var(--r-pill); background-color: var(--bg-inset); }
+progress.task-progress::slider-fill { height: 4px; border-radius: var(--r-pill); background-color: var(--accent-cyan); background-image: var(--accent-gradient-h); }
 .task-message { flex-grow: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--text-2); }
 .task-cancel { display: flex; align-items: center; justify-content: center; width: 20px; height: 20px; flex-shrink: 0; padding: 0; border-radius: var(--r-xs); background-color: transparent; cursor: pointer; }
 .task-cancel:hover { background-color: var(--bg-hover); }
 .task-cancel:active { background-color: var(--bg-raised-active); }
-.task-cancel img { width: 12px; height: 12px; pointer-events: none; }
+.task-cancel img { width: 12px; height: 12px; }
 .tasks-footer { display: flex; flex-direction: row; justify-content: flex-end; align-items: center; height: 24px; flex-shrink: 0; padding: 0 8px; border-width: 0; background-color: var(--bg-header); }
 .debugger-columns { position: relative; display: flex; flex-direction: row; align-items: center; height: 22px; flex-shrink: 0; margin: 4px 4px 0; padding: 0 8px; gap: 6px; border-radius: var(--r-sm); background-color: var(--bg-header); color: var(--text-2); font-size: 11px; font-weight: 600; }
 .debugger-columns label, .debugger-row label { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
@@ -75,7 +74,7 @@ input[type="checkbox"].mono-check:checked + .mono-box .mono-dot { display: block
   <div class="task-row" acacia-item-key="$key" acacia-bind-class="$item.class" style="height: 24px">
     <div class="task-dot"></div>
     <label class="task-label" acacia-bind-text="$item.label"></label>
-    <div id="task-track" class="task-track"><div id="task-fill" class="task-fill"></div></div>
+    <progress id="task-progress" class="task-progress" max="100" acacia-bind-value="$item.progress"></progress>
     <label class="task-message" acacia-bind-text="$item.message"></label>
     <button id="task-cancel" class="task-cancel" command="--task-cancel" acacia-bind-hidden="!$item.running" acacia-focusable="false" aria-label="Cancel task" interestfor="task-cancel-tip"><img src="project://assets/ui/icons/x-circle.png"><editor-tooltip text="Cancel task" id="task-cancel-tip"></editor-tooltip></button>
   </div>
@@ -92,15 +91,15 @@ input[type="checkbox"].mono-check:checked + .mono-box .mono-dot { display: block
 <!-- Slint's LogPanel: a toolbar of icon buttons and the command field, the
      entries, and the selected entry's detail pane. -->
 <acacia-component name="editor-log-panel">
-  <div id="log-panel" class="panel" tabindex="-1">
+  <div id="log-panel" class="panel" tabindex="-1" style="--x: 0; --y: 0; --w: 0; --h: 0" acacia-bind-style="--x: log-panel-x; --y: log-panel-y; --w: log-panel-w; --h: log-panel-h">
     <div class="toolbar log-toolbar">
       <button id="log-clear" class="flat-button" command="--log-clear" acacia-focusable="false" aria-label="Clear log" interestfor="log-clear-tip"><img src="project://assets/ui/icons/trash.png"><editor-tooltip text="Clear log" id="log-clear-tip"></editor-tooltip></button>
       <button id="log-help" class="flat-button" command="--log-help" acacia-focusable="false" aria-label="List available commands" interestfor="log-help-tip"><img src="project://assets/ui/icons/question-mark-circle.png"><editor-tooltip text="List available commands" id="log-help-tip"></editor-tooltip></button>
       <label class="log-levels">Levels</label>
-      <div class="flat-toggle-wrap"><input id="log-info" type="checkbox" class="flat-toggle" acacia-bind-checked="log-info" acacia-focusable="false" aria-label="Show info messages" interestfor="log-info-tip"><img src="project://assets/ui/icons/information-circle.png"><editor-tooltip text="Show info messages" id="log-info-tip"></editor-tooltip></div>
-      <div class="flat-toggle-wrap"><input id="log-warn" type="checkbox" class="flat-toggle" acacia-bind-checked="log-warn" acacia-focusable="false" aria-label="Show warning messages" interestfor="log-warn-tip"><img src="project://assets/ui/icons/exclamation-triangle.png"><editor-tooltip text="Show warning messages" id="log-warn-tip"></editor-tooltip></div>
-      <div class="flat-toggle-wrap"><input id="log-error" type="checkbox" class="flat-toggle" acacia-bind-checked="log-error" acacia-focusable="false" aria-label="Show error messages" interestfor="log-error-tip"><img src="project://assets/ui/icons/x-circle.png"><editor-tooltip text="Show error messages" id="log-error-tip"></editor-tooltip></div>
-      <div class="mono-check-wrap"><input id="log-collapse" type="checkbox" class="mono-check" acacia-bind-checked="log-collapse" acacia-focusable="false" interestfor="log-collapse-tip"><div class="mono-box"><div class="mono-dot"></div></div><label>Collapse</label><editor-tooltip text="Collapse duplicate entries" style="position-area: bottom span-right;" id="log-collapse-tip"></editor-tooltip></div>
+      <label class="flat-toggle-wrap" interestfor="log-info-tip"><input id="log-info" type="checkbox" class="flat-toggle" acacia-bind-checked="log-info" acacia-focusable="false" aria-label="Show info messages"><img src="project://assets/ui/icons/information-circle.png"><editor-tooltip text="Show info messages" id="log-info-tip"></editor-tooltip></label>
+      <label class="flat-toggle-wrap" interestfor="log-warn-tip"><input id="log-warn" type="checkbox" class="flat-toggle" acacia-bind-checked="log-warn" acacia-focusable="false" aria-label="Show warning messages"><img src="project://assets/ui/icons/exclamation-triangle.png"><editor-tooltip text="Show warning messages" id="log-warn-tip"></editor-tooltip></label>
+      <label class="flat-toggle-wrap" interestfor="log-error-tip"><input id="log-error" type="checkbox" class="flat-toggle" acacia-bind-checked="log-error" acacia-focusable="false" aria-label="Show error messages"><img src="project://assets/ui/icons/x-circle.png"><editor-tooltip text="Show error messages" id="log-error-tip"></editor-tooltip></label>
+      <label class="mono-check-wrap" interestfor="log-collapse-tip"><input id="log-collapse" type="checkbox" class="mono-check" acacia-bind-checked="log-collapse" acacia-focusable="false"><span>Collapse</span><editor-tooltip text="Collapse duplicate entries" style="position-area: bottom span-right;" id="log-collapse-tip"></editor-tooltip></label>
       <input id="console-command" placeholder="command (e.g. help, spawn-empty)">
     </div>
     <acacia-list-view id="logs" acacia-items="logs" acacia-item-template="log-row" aria-multiselectable="false" acacia-overscan="3"></acacia-list-view>
@@ -115,7 +114,7 @@ input[type="checkbox"].mono-check:checked + .mono-box .mono-dot { display: block
   </div>
 </acacia-component>
 <acacia-component name="editor-tasks-panel">
-  <div id="tasks-panel" class="panel" tabindex="-1">
+  <div id="tasks-panel" class="panel" tabindex="-1" style="--x: 0; --y: 0; --w: 0; --h: 0" acacia-bind-style="--x: tasks-panel-x; --y: tasks-panel-y; --w: tasks-panel-w; --h: tasks-panel-h">
     <div class="toolbar log-toolbar"><label class="fw-semi">Tasks</label><label class="text-muted">Imports, builds, and saves</label></div>
     <label class="empty-state activity-empty" acacia-bind-hidden="!no-tasks">No queued tasks</label>
     <acacia-list-view id="tasks" acacia-items="tasks" acacia-item-template="task-row" acacia-overscan="3" acacia-bind-hidden="!has-tasks"></acacia-list-view>
@@ -125,7 +124,7 @@ input[type="checkbox"].mono-check:checked + .mono-box .mono-dot { display: block
   </div>
 </acacia-component>
 <acacia-component name="editor-debugger-panel">
-  <div id="debugger-panel" class="panel" tabindex="-1">
+  <div id="debugger-panel" class="panel" tabindex="-1" style="--x: 0; --y: 0; --w: 0; --h: 0" acacia-bind-style="--x: debugger-panel-x; --y: debugger-panel-y; --w: debugger-panel-w; --h: debugger-panel-h">
     <div class="toolbar log-toolbar"><label class="fw-semi">Debugger</label><label class="text-muted" acacia-bind-text="debugger-session"></label></div>
     <label class="empty-state activity-empty" acacia-bind-hidden="!no-debugger">No runtime diagnostics</label>
     <div class="debugger-columns" acacia-bind-hidden="!has-debugger"><div class="debugger-icon"></div><label class="debugger-scope">Scope</label><label class="debugger-signal">Signal</label><label class="debugger-state">State</label><label class="debugger-detail">Detail</label></div>
@@ -133,7 +132,7 @@ input[type="checkbox"].mono-check:checked + .mono-box .mono-dot { display: block
   </div>
 </acacia-component>
 <acacia-component name="editor-input-debugger-panel">
-  <div id="input-debugger-panel" class="panel" tabindex="-1">
+  <div id="input-debugger-panel" class="panel" tabindex="-1" style="--x: 0; --y: 0; --w: 0; --h: 0" acacia-bind-style="--x: input-debugger-panel-x; --y: input-debugger-panel-y; --w: input-debugger-panel-w; --h: input-debugger-panel-h">
     <div class="input-dbg-split">
       <div class="input-dbg-col">
         <div class="toolbar log-toolbar"><label class="fw-semi">Input Debugger</label><label class="text-muted push-end" acacia-bind-text="input-debugger-status"></label></div>

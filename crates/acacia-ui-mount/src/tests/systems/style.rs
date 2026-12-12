@@ -135,12 +135,6 @@ fn authored_css_display_rules_resolve_for_preview_state() {
         .dom()
         .query_selector("#load-button")
         .expect("load button");
-    assert_eq!(
-        state.nodes[play as usize].computed_style.display,
-        Display::Flex
-    );
-    assert_eq!(
-        state.nodes[load as usize].computed_style.display,
-        Display::None
-    );
+    assert_eq!(state.style(play).display, Display::Flex);
+    assert_eq!(state.style(load).display, Display::None);
 }

@@ -356,21 +356,6 @@ public sealed class TimelineRuntimeLoadTests : IDisposable
             case TimelinePlayableClip playable:
                 Assert.Equal(playable.PlayableBindingId, ((TimelinePlayableClip)actual).PlayableBindingId);
                 break;
-            case TimelineUiPropertyClip<float> uiFloat:
-                AssertUiPropertyClipEqual(uiFloat, (TimelineUiPropertyClip<float>)actual);
-                break;
-            case TimelineUiPropertyClip<Vector2> uiVec2:
-                AssertUiPropertyClipEqual(uiVec2, (TimelineUiPropertyClip<Vector2>)actual);
-                break;
-            case TimelineUiPropertyClip<Vector3> uiVec3:
-                AssertUiPropertyClipEqual(uiVec3, (TimelineUiPropertyClip<Vector3>)actual);
-                break;
-            case TimelineUiPropertyClip<Vector4> uiVec4:
-                AssertUiPropertyClipEqual(uiVec4, (TimelineUiPropertyClip<Vector4>)actual);
-                break;
-            case TimelineUiPropertyClip<Color> uiColor:
-                AssertUiPropertyClipEqual(uiColor, (TimelineUiPropertyClip<Color>)actual);
-                break;
             default:
                 Assert.Fail($"No comparison for clip type '{expected.GetType()}'.");
                 break;
@@ -383,15 +368,84 @@ public sealed class TimelineRuntimeLoadTests : IDisposable
         Assert.Equal(expected.Keys, actual.Keys);
     }
 
-    private static void AssertUiPropertyClipEqual<T>(
-        TimelineUiPropertyClip<T> expected,
-        TimelineUiPropertyClip<T> actual)
-        where T : struct
+    [Fact]
+    public void RetiredUiPropertyTrack_FailsOnBothTomlTextAndBakedPaths()
     {
-        Assert.Equal(expected.ElementSelector, actual.ElementSelector);
-        Assert.Equal(expected.ElementSlot, actual.ElementSlot);
-        Assert.Equal(expected.ElementGeneration, actual.ElementGeneration);
-        Assert.Equal(expected.PropertyName, actual.PropertyName);
-        AssertCurveEqual(expected.Curve, actual.Curve);
+        const string toml = """
+            type = "TimelineAsset"
+            schema = "acacia.timeline.v1"
+            duration = 2
+
+            [[bindings]]
+            id = "Canvas"
+            kind = "Entity"
+            required = true
+
+            [[tracks]]
+            id = "track-16"
+            name = "Opacity"
+            type = "UiProperty"
+            binding = "Canvas"
+            element = "#panel"
+            property = "opacity"
+            muted = true
+            locked = true
+
+            [[tracks.clips]]
+            id = "clip-16"
+            start = 0.0
+            duration = 1.0
+            keyframes = [{ time = 0.0, value = 0.0 }, { time = 1.0, value = 1.0 }]
+            """;
+        Dictionary<string, object?> document = TimelineTomlText.Parse(toml);
+        document.Remove("type");
+
+        var text = Assert.Throws<FormatException>(() => TimelineTomlLoader.Load(document));
+        var baked = Assert.Throws<FormatException>(() =>
+            DataBridge.CacheDataAsset(AssetId.New(), TimelineAuthoredDocuments.Bake(toml)));
+
+        const string expected =
+            "TimelineAsset: track 'track-16', clip 'clip-16' (tracks[0].clips[0]): " +
+            "UiProperty clips were removed. Animate the element in CSS.";
+        Assert.Equal(expected, text.Message);
+        Assert.Equal(expected, baked.Message);
+    }
+
+    [Fact]
+    public void EmptyRetiredUiPropertyTrack_FailsExplicitlyOnBothPaths()
+    {
+        const string toml = """
+            type = "TimelineAsset"
+            schema = "acacia.timeline.v1"
+            duration = 2
+
+            [[tracks]]
+            id = "track-empty"
+            name = "Empty"
+            type = "UiProperty"
+            binding = "Canvas"
+            clips = []
+            """;
+        Dictionary<string, object?> document = TimelineTomlText.Parse(toml);
+        document.Remove("type");
+
+        var text = Assert.Throws<FormatException>(() => TimelineTomlLoader.Load(document));
+        var baked = Assert.Throws<FormatException>(() =>
+            DataBridge.CacheDataAsset(AssetId.New(), TimelineAuthoredDocuments.Bake(toml)));
+
+        const string expected =
+            "TimelineAsset: track 'track-empty' (tracks[0]): empty track; " +
+            "UiProperty tracks were removed. Animate the element in CSS.";
+        Assert.Equal(expected, text.Message);
+        Assert.Equal(expected, baked.Message);
+    }
+
+    [Fact]
+    public void RetiredUiPropertyTrackName_IsReservedInTimelineRegistry()
+    {
+        var customId = new TrackTypeId(60_199);
+        var error = Assert.Throws<ArgumentException>(() =>
+            TimelineRegistry.Register("UiProperty", customId, static () => new MethodCallBinder()));
+        Assert.Contains("retired", error.Message);
     }
 }

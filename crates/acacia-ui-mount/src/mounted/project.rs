@@ -15,13 +15,13 @@ use std::sync::Arc;
 
 use crate::mounted::compiled::{UiItemBinding, UiItemTemplate, UiTextSlot};
 use acacia_ui_api::{UiCollectionId, UiPropertyId};
-use acacia_ui_core::CompiledItemSource;
 use acacia_ui_core::compiled::collection::CompiledListLayout;
 use acacia_ui_core::dom::DomNode;
+use acacia_ui_core::{CompiledBindingTarget, CompiledItemSource};
 use acacia_ui_layout::{DirtyFlags, LayoutTree, VisualOrder};
 use acacia_ui_style::{
-    ContainIntrinsicBlockSize, ContainerBox, Declaration, DomAccess, LengthPercentageAuto, PseudoState,
-    QueryContainers, StyleContext, StyleResolver,
+    ComputedStyle, ContainIntrinsicBlockSize, ContainerBox, Declaration, DomAccess, LengthPercentageAuto,
+    MediaEnvironment, PseudoState, QueryContainers, StyleContext, StyleResolver,
 };
 
 use super::collection::{ProjectedItem, UiCollectionRecord, UiProjection};
@@ -50,7 +50,7 @@ impl MountedUiInstance {
         }
         let (view, item) = self.projected_item(element)?;
         let template = self.item_template(self.collection_views[view].template)?;
-        let root = self.collections.projection(view)?.items[item].root;
+        let root = self.collections.projection(view)?.mounted[item].1.root;
         let slot = template.text_slot(element - root)?;
         Some(UiTextSlot {
             element,
@@ -68,12 +68,7 @@ impl MountedUiInstance {
             let Some(projection) = self.collections.projection(view) else {
                 continue;
             };
-            if let Some(item) = projection
-                .mounted
-                .iter()
-                .map(|(_, item)| *item)
-                .find(|&item| projection.items[item].holds(node))
-            {
+            if let Some(item) = projection.mounted.iter().position(|(_, item)| item.holds(node)) {
                 return Some((view, item));
             }
         }
@@ -213,14 +208,34 @@ impl MountedUiInstance {
             self.nodes[element as usize].mark(DirtyFlags::LAYOUT_DIRTY);
         }
         let records = visible.as_slice();
+        let template_id = self.collection_views[index].template;
         let reassigned = projection
             .mounted
             .iter()
             .map(|(key, _)| key)
             .ne(records.iter().map(|record| &record.key));
-        self.assign(&mut projection, template, records);
+        // Put the projection back while closing popups and ending interactions
+        // for outgoing rows so their old element identities still resolve.
+        let outgoing_ranges: Vec<(u32, u32)> = projection
+            .mounted
+            .iter()
+            .filter(|(key, _)| !records.iter().any(|record| &record.key == key))
+            .map(|(_, item)| (item.root, item.length))
+            .collect();
+        if let Some(slot) = self.collections.projection_mut(index) {
+            *slot = projection;
+        }
+        for (root, length) in outgoing_ranges {
+            self.end_item_interactions(root, length);
+        }
+        let mut projection = std::mem::take(
+            self.collections
+                .projection_mut(index)
+                .expect("checked collection projection"),
+        );
+        self.assign(index, element, template_id, &mut projection, template, records);
         for ((_, item), &index) in projection.mounted.iter().zip(&indices) {
-            let node = &mut self.nodes[projection.items[*item].root as usize];
+            let node = &mut self.nodes[item.root as usize];
             node.item_depth = tree.then_some(logical[index].1);
             node.item_expanded = node
                 .item_key
@@ -237,7 +252,7 @@ impl MountedUiInstance {
         self.record_collection_focus(previous_focus);
         let wrote = self.write_items(index, template, records, &indices);
         if moved {
-            self.mark_dirty(element, DirtyFlags::LAYOUT_DIRTY);
+            self.mark_dirty_slot(element, DirtyFlags::LAYOUT_DIRTY);
             self.queue_layout_subtree(element);
         }
         (moved, wrote || geometry_changed)
@@ -245,75 +260,83 @@ impl MountedUiInstance {
 
     /// Decide which copy each record is projected through.
     ///
-    /// A record that already had one keeps it, whatever it moved past; a copy
-    /// whose record is gone is freed before any is taken, so a record removed
-    /// and one inserted in the same write reuse the one copy between them.
-    fn assign(&mut self, projection: &mut UiProjection, template: &UiItemTemplate, records: &[UiCollectionRecord]) {
-        let mut taken: Vec<Option<usize>> = records.iter().map(|record| projection.item_of(&record.key)).collect();
-        let mut held = vec![false; projection.items.len()];
-        for item in taken.iter().flatten() {
-            held[*item] = true;
-        }
-        for (_, item) in &projection.mounted {
-            if !held[*item] {
-                self.release_item(&mut projection.items[*item]);
-                projection.free.push(*item);
+    /// A surviving key keeps its copy. Within one reconcile call, outgoing
+    /// copies pair directly with incoming records (new generation, fresh dirty
+    /// nodes, `styled = false`, retaining shapes whose final inputs still
+    /// match). Unpaired incoming records take from the view's pool through
+    /// `LiveNode::reuse_copy` or materialize a fresh copy; unpaired outgoing
+    /// copies are parked into the pool with all derived state dropped.
+    fn assign(
+        &mut self,
+        view: usize,
+        element: u32,
+        template_id: u32,
+        projection: &mut UiProjection,
+        template: &UiItemTemplate,
+        records: &[UiCollectionRecord],
+    ) {
+        let previous = std::mem::take(&mut projection.mounted);
+        let mut survivors: Vec<Option<ProjectedItem>> = (0..records.len()).map(|_| None).collect();
+        let mut outgoing: Vec<ProjectedItem> = Vec::new();
+        for (key, item) in previous {
+            if let Some(pos) = records.iter().position(|record| record.key == key) {
+                survivors[pos] = Some(item);
+            } else {
+                outgoing.push(item);
             }
         }
-        for entry in taken.iter_mut() {
-            if entry.is_some() {
-                continue;
-            }
-            let item = match projection.free.pop() {
-                Some(item) => {
-                    let copy = &projection.items[item];
-                    for node in copy.root..copy.root + copy.length {
-                        self.nodes[node as usize].visible = true;
-                        // A free copy may have resolved its closed visibility
-                        // gate during an earlier frame.
-                        self.nodes[node as usize].mark(DirtyFlags::STYLE_DIRTY);
-                    }
-                    item
-                }
+        let mut mounted = Vec::with_capacity(records.len());
+        for (record, existing) in records.iter().zip(survivors) {
+            let item = match existing {
+                Some(item) => item,
                 None => {
-                    projection.items.push(self.materialize(template));
-                    projection.items.len() - 1
+                    if let Some(mut item) = outgoing.pop() {
+                        self.rebind_item(&mut item);
+                        item
+                    } else if let Some(pooled) = projection.pop_pooled() {
+                        self.live_node_mut(element)
+                            .expect("collection view must be live")
+                            .reuse_copy(pooled, view, template_id, template)
+                    } else {
+                        let item = self.materialize(template);
+                        for node in item.root..item.root + item.length {
+                            if crate::systems::controls::select::is_select(self.view(), node) {
+                                crate::systems::controls::select::initialize_one(self, node);
+                            }
+                        }
+                        item
+                    }
                 }
             };
-            let copy = &projection.items[item];
-            for node in copy.root..copy.root + copy.length {
-                if crate::systems::controls::select::is_select(self.view(), node) {
-                    crate::systems::controls::select::initialize_one(self, node);
-                }
-            }
-            *entry = Some(item);
+            self.nodes[item.root as usize].item_key = Some(record.key.clone());
+            mounted.push((record.key.clone(), item));
         }
-        projection.mounted = records
-            .iter()
-            .zip(taken)
-            .filter_map(|(record, item)| Some((record.key.clone(), item?)))
-            .collect();
-        for (key, item) in &projection.mounted {
-            self.nodes[projection.items[*item].root as usize].item_key = Some(key.clone());
+        for item in outgoing {
+            let pooled = self.release_item(view, template_id, item);
+            projection.push_pooled(pooled);
         }
+        projection.mounted = mounted;
     }
 
     /// Append one copy of `template` to this instance's tree.
     ///
     /// The copy is the template's own tree with every index shifted to where
     /// it landed. Its root has no parent until the view takes it, which is
-    /// also what a freed copy goes back to.
+    /// also what a parked copy goes back to.
     fn materialize(&mut self, template: &UiItemTemplate) -> ProjectedItem {
         let base = self.dom.nodes.len() as u32;
-        for node in &template.dom.nodes {
+        for (offset, node) in template.dom.nodes.iter().enumerate() {
             let mut copy = node.clone();
-            copy.parent = copy.parent.map(|parent| parent + base);
+            let parent = copy.parent.map(|parent| parent + base);
+            copy.parent = None;
             for child in &mut copy.children {
                 *child += base;
             }
             self.dom.nodes.push(copy);
+            super::live::set_parent(&mut self.dom.nodes, base + offset as u32, parent);
             self.nodes.push(MountedNode::new());
         }
+        self.live.extend_live(template.dom.nodes.len());
         self.reserve_slots(self.dom.nodes.len());
         ProjectedItem {
             generation: self.generation,
@@ -328,7 +351,7 @@ impl MountedUiInstance {
     fn attach(&mut self, element: u32, projection: &UiProjection) -> bool {
         let mut children = self.authored_children[element as usize].clone();
         for (_, item) in &projection.mounted {
-            children.push(projection.items[*item].root);
+            children.push(item.root);
         }
         children.extend(
             self.dom.nodes[element as usize]
@@ -340,18 +363,11 @@ impl MountedUiInstance {
         if self.dom.nodes[element as usize].children == children {
             return false;
         }
-        for item in &projection.free {
-            let root = projection.items[*item].root;
-            if self.dom.nodes[root as usize].parent.is_some() {
-                self.structural_readers.parent_changed(root);
-            }
-            self.dom.nodes[root as usize].parent = None;
-        }
         for &child in &children {
             if self.dom.nodes[child as usize].parent != Some(element) {
                 self.structural_readers.parent_changed(child);
             }
-            self.dom.nodes[child as usize].parent = Some(element);
+            super::live::set_parent(&mut self.dom.nodes, child, Some(element));
         }
         self.dom.nodes[element as usize].children = children.clone();
         for child in children {
@@ -377,10 +393,10 @@ impl MountedUiInstance {
         let mut wrote = false;
         for (position, record) in records.iter().enumerate() {
             let projection = self.collections.projection(view).expect("compiled collection view");
-            let Some(item) = projection.mounted.get(position).map(|(_, item)| *item) else {
+            let Some((_, item)) = projection.mounted.get(position) else {
                 continue;
             };
-            let root = projection.items[item].root;
+            let root = item.root;
             for (index, binding) in template.bindings.iter().enumerate() {
                 let Some(value) = item_value(binding, record, indices[position]) else {
                     continue;
@@ -389,7 +405,8 @@ impl MountedUiInstance {
                     .collections
                     .projection(view)
                     .expect("compiled collection view")
-                    .items[item]
+                    .mounted[position]
+                    .1
                     .bound[index]
                     .clone();
                 if previous.as_ref() == Some(&value) {
@@ -404,7 +421,8 @@ impl MountedUiInstance {
                 self.collections
                     .projection_mut(view)
                     .expect("compiled collection view")
-                    .items[item]
+                    .mounted[position]
+                    .1
                     .bound[index] = Some(value);
             }
         }
@@ -414,6 +432,10 @@ impl MountedUiInstance {
     /// Rebuild derived layout after wholesale snapshot restoration. Ordinary
     /// collection edits retain their arena and reconcile affected child lists.
     pub fn rebuild_layout_scaffold(&mut self) {
+        self.scaffold_epoch = self
+            .scaffold_epoch
+            .checked_add(1)
+            .expect("UI layout scaffold epoch exhausted");
         self.pending_layout_structure.clear();
         #[cfg(any(test, feature = "test-support"))]
         crate::test_support::record(crate::test_support::Work::Scaffold);
@@ -427,8 +449,10 @@ impl MountedUiInstance {
         self.layout_tree = LayoutTree::new();
         self.placements = Default::default();
         self.structural_readers = Default::default();
-        for index in 0..self.nodes.len() {
-            let idx = index as u32;
+        let mut cursor = 0u32;
+        while let Some(idx) = self.live.next_live_index(cursor) {
+            cursor = idx + 1;
+            let index = idx as usize;
             let is_replaced = crate::systems::layout::replaced::is_replaced_node(self.view(), idx);
             let fixed_cb = acacia_ui_layout::establishes_fixed_containing_block(&self.nodes[index].computed_style);
             let top_layer = self.popups.is_open(idx);
@@ -449,6 +473,7 @@ impl MountedUiInstance {
             MountedDom {
                 dom: &self.dom,
                 nodes: &self.nodes,
+                live: self.live.view(),
                 visual_order: &self.visual_order,
                 popups: &self.popups,
                 text_fields: &self.text_fields,
@@ -461,8 +486,10 @@ impl MountedUiInstance {
         self.shaped_text_keys.clear();
         self.shaped_text_atlas_keys.clear();
         self.geometry_cache.clear();
-        for node in &mut self.nodes {
-            node.dirty = DirtyFlags::all();
+        let mut cursor = 0u32;
+        while let Some(idx) = self.live.next_live_index(cursor) {
+            self.nodes[idx as usize].dirty = DirtyFlags::all();
+            cursor = idx + 1;
         }
     }
 
@@ -478,15 +505,18 @@ impl MountedUiInstance {
         let mounted = self.view();
         let probe_idx = mounted.len() as u32;
         let containers = TemplateRootContainers {
-            inner: crate::containers::Containers::stored(self.dom(), &self.nodes),
+            inner: crate::containers::Containers::stored(mounted),
             probe_idx,
             parent_idx: element,
         };
+        let style_attr =
+            (!root_node.inline_style.is_empty()).then(|| super::values::format_inline_style(&root_node.inline_style));
         let probe = TemplateRootDom {
             mounted,
             probe_idx,
             parent_idx: element,
             root: root_node,
+            style_attr,
         };
         let (computed, _) = StyleResolver::resolve_with_diagnostics(
             &probe,
@@ -498,7 +528,10 @@ impl MountedUiInstance {
                 containers: &containers,
             },
         );
-        if let LengthPercentageAuto::Px(height) = computed.height
+        let bound_size_varies =
+            self.row_root_size_reads_bound_property(template, root_node, parent_style, element, media, &computed);
+        if !bound_size_varies
+            && let LengthPercentageAuto::Px(height) = computed.height
             && height.is_finite()
             && height > 0.0
         {
@@ -510,9 +543,99 @@ impl MountedUiInstance {
             {
                 est
             }
-            _ => 24.0,
+            _ => match computed.height {
+                LengthPercentageAuto::Px(height) if height.is_finite() && height > 0.0 => height,
+                _ => 24.0,
+            },
         };
         Some(CompiledListLayout::Variable { estimate, overscan })
+    }
+
+    fn row_root_size_reads_bound_property(
+        &self,
+        template: &UiItemTemplate,
+        root_node: &DomNode,
+        parent_style: &ComputedStyle,
+        element: u32,
+        media: MediaEnvironment,
+        base: &ComputedStyle,
+    ) -> bool {
+        let bound_declarations: Vec<usize> = template
+            .bindings
+            .iter()
+            .filter(|binding| binding.element == template.dom.root)
+            .filter_map(|binding| match binding.target {
+                CompiledBindingTarget::CustomProperty { declaration } => Some(declaration as usize),
+                CompiledBindingTarget::Property(_) => None,
+            })
+            .collect();
+        if bound_declarations.is_empty() {
+            return false;
+        }
+        let reads_bound_custom = bound_declarations.iter().any(|&idx| {
+            root_node
+                .inline_style
+                .get(idx)
+                .and_then(|decl| decl.value.custom_property())
+                .is_some_and(|name| base.custom_dependencies.reads(name))
+        });
+        let reads_style_attr = self.stylesheets.iter().any(|sheet| {
+            sheet
+                .rules
+                .iter()
+                .any(|rule| rule.selectors.iter().any(|selector| selector.reads_style_attribute()))
+        });
+        if !reads_bound_custom && !reads_style_attr {
+            return false;
+        }
+        let mounted = self.view();
+        let probe_idx = mounted.len() as u32;
+        let containers = TemplateRootContainers {
+            inner: crate::containers::Containers::stored(mounted),
+            probe_idx,
+            parent_idx: element,
+        };
+        let mut probed_root = root_node.clone();
+        for sample in [0.0, 1.0, 1000.0] {
+            let mut changed = false;
+            for &decl_idx in &bound_declarations {
+                if let Some(decl) = probed_root.inline_style.get_mut(decl_idx) {
+                    changed |= decl.set_custom_property_number(sample);
+                }
+            }
+            if !changed {
+                continue;
+            }
+            let style_attr = Some(super::values::format_inline_style(&probed_root.inline_style));
+            let probe = TemplateRootDom {
+                mounted,
+                probe_idx,
+                parent_idx: element,
+                root: &probed_root,
+                style_attr,
+            };
+            let (alt, _) = StyleResolver::resolve_with_diagnostics(
+                &probe,
+                probe_idx,
+                Some(parent_style),
+                &self.stylesheets,
+                StyleContext {
+                    media,
+                    containers: &containers,
+                },
+            );
+            if alt.height != base.height
+                || alt.min_height != base.min_height
+                || alt.max_height != base.max_height
+                || alt.padding.top != base.padding.top
+                || alt.padding.bottom != base.padding.bottom
+                || alt.border_width.top != base.border_width.top
+                || alt.border_width.bottom != base.border_width.bottom
+            {
+                return true;
+            }
+        }
+        false
     }
 }
 
@@ -521,6 +644,7 @@ struct TemplateRootDom<'a> {
     probe_idx: u32,
     parent_idx: u32,
     root: &'a DomNode,
+    style_attr: Option<String>,
 }
 
 impl DomAccess for TemplateRootDom<'_> {
@@ -582,6 +706,9 @@ impl DomAccess for TemplateRootDom<'_> {
 
     fn attribute(&self, idx: u32, name: &str) -> Option<&str> {
         if idx == self.probe_idx {
+            if name.eq_ignore_ascii_case("style") {
+                return self.style_attr.as_deref().or_else(|| self.root.attribute(name));
+            }
             self.root.attribute(name)
         } else {
             self.mounted.attribute(idx, name)
@@ -698,8 +825,14 @@ impl DomAccess for TemplateRootDom<'_> {
 
     fn is_indeterminate(&self, idx: u32) -> bool {
         if idx == self.probe_idx {
-            matches!(self.root.attribute("checked"), Some("mixed"))
-                || matches!(self.root.attribute("indeterminate"), Some(v) if v != "false")
+            if self.root.tag == "progress" {
+                self.root
+                    .attribute("value")
+                    .and_then(acacia_ui_controls::parse_value)
+                    .is_none()
+            } else {
+                matches!(self.root.attribute("checked"), Some("mixed"))
+            }
         } else {
             DomAccess::is_indeterminate(&self.mounted, idx)
         }
@@ -732,11 +865,13 @@ fn item_value(binding: &UiItemBinding, record: &UiCollectionRecord, position: us
     match binding.source {
         CompiledItemSource::Field(field) => record.field(field).cloned(),
         CompiledItemSource::Key => Some(match binding.target {
-            UiPropertyId::SELECTED_KEY => UiBindingValue::CollectionKey(record.key.clone()),
+            CompiledBindingTarget::Property(UiPropertyId::SELECTED_KEY) => {
+                UiBindingValue::CollectionKey(record.key.clone())
+            }
             _ => UiBindingValue::text(key_text(&record.key)),
         }),
         CompiledItemSource::Index => Some(match binding.target {
-            UiPropertyId::SELECTED_INDEX => UiBindingValue::integer(position as i64),
+            CompiledBindingTarget::Property(UiPropertyId::SELECTED_INDEX) => UiBindingValue::integer(position as i64),
             _ => UiBindingValue::text(position.to_string()),
         }),
     }

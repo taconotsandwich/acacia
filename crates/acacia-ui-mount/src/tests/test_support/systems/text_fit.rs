@@ -14,6 +14,7 @@ pub fn fitted_canvas(css: &str, text: &str, width: u32) -> (World, acacia_core::
             "body {{ flex-direction: column; align-items: flex-start; }}",
             "#t {{ display: flex; flex-direction: column; width: {}px; font-size: 16px; line-height: 1.25; ",
             "white-space: nowrap; {} }}",
+            "#t.narrow {{ width: 100px; }}",
             "</style>",
             "<div id=\"t\">{}</div>"
         ),

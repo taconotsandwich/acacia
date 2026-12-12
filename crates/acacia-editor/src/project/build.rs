@@ -22,16 +22,15 @@ pub(in crate::project) use managed::load_metadata_assemblies;
 #[cfg(test)]
 pub(super) use managed::{
     EditorDotnetToolSource, lock_output_root, map_output_lock_error, require_script_metadata_artifacts,
-    resolve_editor_dotnet_tools_from_candidates, resolve_editor_dotnet_tools_in,
-    resolve_existing_package_script_projects, workspace_root,
+    resolve_editor_dotnet_tools_from_candidates, resolve_editor_dotnet_tools_in, workspace_root,
 };
 use managed::{
-    EditorDotnetTools, bundled_dotnet_dir, ensure_weaver_dll, refresh_directory_build_props,
-    reset_metadata_assembly_list, resolve_editor_dotnet_tools, run_script_metadata_extraction,
+    EditorDotnetTools, bundled_dotnet_dir, ensure_weaver_dll, prepare_sdk_dotnet, reset_metadata_assembly_list,
+    resolve_editor_dotnet_tools, run_script_metadata_extraction,
 };
 pub(super) use managed::{
-    ensure_editor_engine_dll, ensure_source_generator_dll, managed_packages_for_manifest, resolve_engine_paths,
-    write_directory_build_props_if_available,
+    ensure_editor_engine_dll, ensure_source_generator_dll, managed_packages_for_manifest,
+    resolve_existing_package_script_projects,
 };
 #[cfg(test)]
 pub(super) use platform::run_streaming_command;
@@ -255,14 +254,16 @@ pub fn run_build_scripts_blocking(
     {
         ensure_source_generator_dll(cancel)?;
         ensure_editor_engine_dll(cancel, None)?;
-        // Build the IL weaver before re-resolving tools so the refreshed
-        // Directory.Build.props picks up its path and wires the weave target.
         ensure_weaver_dll(cancel)?;
         editor_dotnet_tools = resolve_editor_dotnet_tools();
         if let Some(tools) = editor_dotnet_tools.as_mut() {
             tools.engine_paths.engine_dll = ensure_editor_engine_dll(cancel, Some(&package_defines))?;
         }
     }
+    let Some(tools) = editor_dotnet_tools else {
+        return Err(EditorProjectError::EnginePathsUnavailable);
+    };
+    let package_script_projects = resolve_existing_package_script_projects(project_dir, &manifest)?;
     // Resolve the entry game csproj honoring `[scripting].entry_assembly`. A
     // brand-new project has no csproj yet, so `NoCsproj` falls back to scaffolding
     // the default project-named entry. An ambiguous multi-project layout without
@@ -276,22 +277,23 @@ pub fn run_build_scripts_blocking(
         }
         Err(err) => return Err(EditorProjectError::from(err)),
     };
-    refresh_directory_build_props(project_dir, editor_dotnet_tools.as_ref(), &packages, Some(&csproj))?;
     let output_dir = acacia_paths::editor_scripts_native_dir(project_dir);
     std::fs::create_dir_all(&output_dir)?;
     let metadata_assembly_list =
         acacia_paths::project_cache_dir(project_dir).join("script-metadata/editor-assemblies.txt");
     reset_metadata_assembly_list(&metadata_assembly_list)?;
 
-    let dotnet = dotnet_sdk()?;
+    let dotnet = prepare_sdk_dotnet(cancel, &dotnet_sdk()?)?;
     let mut command = dotnet.command_in(project_dir);
     command
         .args(editor_script_build_args(
             &csproj,
             &output_dir,
+            &tools.engine_paths.engine_dll,
+            tools.engine_paths.editor_dll.as_deref(),
             &package_defines,
+            &package_script_projects,
             &metadata_assembly_list,
-            &project_dir.join("Directory.Build.props"),
         ))
         .env("PWD", project_dir);
     let output = run_cancellable_command(command, cancel, |err| {
@@ -315,13 +317,8 @@ pub fn run_build_scripts_blocking(
         .write_hostfxr_marker(&runtime_config)
         .map_err(|error| EditorProjectError::DotnetUnavailable(error.to_string()))?;
 
-    let script_assembly_path = run_script_metadata_extraction(
-        &csproj,
-        &output_dir,
-        &metadata_assembly_list,
-        editor_dotnet_tools.as_ref(),
-        cancel,
-    )?;
+    let script_assembly_path =
+        run_script_metadata_extraction(&csproj, &output_dir, &metadata_assembly_list, Some(&tools), cancel)?;
 
     build_editor_plugins(project_dir, &manifest, cancel)?;
     script_build_outcome(project_dir, output_dir, Some(script_assembly_path), "C# scripts")
@@ -333,11 +330,13 @@ pub fn run_build_scripts_blocking(
 pub(super) fn editor_script_build_args(
     csproj: &Path,
     output_dir: &Path,
+    engine_assembly: &Path,
+    editor_assembly: Option<&Path>,
     package_defines: &str,
+    package_script_projects: &[PathBuf],
     metadata_assembly_list: &Path,
-    directory_build_props: &Path,
 ) -> Vec<OsString> {
-    vec![
+    let mut args: Vec<OsString> = vec![
         "build".into(),
         csproj.into(),
         "-c".into(),
@@ -346,10 +345,23 @@ pub(super) fn editor_script_build_args(
         output_dir.into(),
         "-p:UseSharedCompilation=false".into(),
         "-p:AcaciaEditor=true".into(),
+        msbuild_property_arg("AcaciaEngineAssembly", &engine_assembly.to_string_lossy()).into(),
+        msbuild_property_arg("AcaciaEntryProject", &csproj.to_string_lossy()).into(),
         msbuild_property_arg("AcaciaEnginePackageDefines", package_defines).into(),
         msbuild_property_arg("AcaciaMetadataAssemblyList", &metadata_assembly_list.to_string_lossy()).into(),
-        msbuild_property_arg("DirectoryBuildPropsPath", &directory_build_props.to_string_lossy()).into(),
-    ]
+    ];
+    if let Some(editor_dll) = editor_assembly {
+        args.push(msbuild_property_arg("AcaciaEditorAssembly", &editor_dll.to_string_lossy()).into());
+    }
+    if !package_script_projects.is_empty() {
+        let joined = package_script_projects
+            .iter()
+            .map(|path| path.to_string_lossy())
+            .collect::<Vec<_>>()
+            .join(";");
+        args.push(msbuild_property_arg("AcaciaPackageScriptProjects", &joined).into());
+    }
+    args
 }
 
 fn build_editor_plugins(

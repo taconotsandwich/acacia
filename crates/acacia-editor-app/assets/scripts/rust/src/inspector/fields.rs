@@ -1,13 +1,15 @@
+use std::collections::BTreeMap;
+
 use super::rows::{RowContext, field_row};
 use crate::{
-    collection_elements::{CollectionElements, SetStyle},
+    collection_elements::CollectionElements,
     component_icons::{IconImages, IconView},
     elements::Elements,
     thumbnails::ThumbnailTarget,
 };
 use acacia_editor::presentation::inspector::{FieldFeedback, InspectorPanel, InspectorRow};
 use acacia_editor::state::AssetEntry;
-use acacia_ui_api::{UiDocumentInstanceId, UiElementId, UiPropertyValue, UiPropertyValueData};
+use acacia_ui_api::{UiDocumentInstanceId, UiElementId};
 use acacia_ui_script::{UiCollectionRows, UiPresentationCommands, UiPresentationSnapshot};
 
 /// The in-list Add Component button, which the component picker opens over.
@@ -15,7 +17,6 @@ const ADD: &str = "inspector-add";
 
 #[derive(Clone, Default)]
 pub struct Fields {
-    swatches: CollectionElements,
     /// The sliders of the shown fields a `Range` bounds.
     pub(super) ranges: super::range::Ranges,
     pub(super) scrub: super::scrub::Scrub,
@@ -29,8 +30,7 @@ pub struct Fields {
 
 impl Fields {
     pub fn poll(&mut self, snapshot: &UiPresentationSnapshot) -> Vec<UiElementId> {
-        let mut found = self.swatches.poll(snapshot);
-        found.extend(self.anchors.poll(snapshot));
+        let mut found = self.anchors.poll(snapshot);
         found.extend(self.icons.poll(snapshot));
         found.extend(self.ranges.poll(snapshot));
         found.extend(self.scrub_inputs.poll(snapshot));
@@ -38,7 +38,6 @@ impl Fields {
     }
 
     pub fn clear(&mut self, commands: &mut UiPresentationCommands) {
-        self.swatches.clear(commands);
         self.anchors.clear(commands);
         self.icons.clear(commands);
         self.ranges.clear(commands);
@@ -85,16 +84,32 @@ impl Fields {
         panel: &InspectorPanel,
         feedback: &FieldFeedback,
         assets: &[AssetEntry],
+        gui_heights: &BTreeMap<String, f32>,
         collections: &mut UiCollectionRows,
         elements: &Elements,
         cx: RowContext,
     ) {
         let rows = panel.rows.iter().filter(|row| cx.shows(row)).collect::<Vec<_>>();
         let slices = card_slices(&rows);
+        let range_preview = self.ranges.preview();
         let published_rows = rows
             .iter()
             .zip(slices)
-            .map(|(row, slice)| field_row(row, feedback, cx, slice, self.scrub.preview_for(&row.key)))
+            .map(|(row, slice)| {
+                let drag = range_preview
+                    .filter(|(key, _)| *key == row.key)
+                    .map(|(_, fraction)| fraction);
+                let gui_height = gui_heights.get(&row.key).copied().unwrap_or(0.0);
+                field_row(
+                    row,
+                    feedback,
+                    cx,
+                    slice,
+                    self.scrub.preview_for(&row.key),
+                    drag,
+                    gui_height,
+                )
+            })
             .collect();
         let changed = collections.publish(commands, document, "inspector-fields", published_rows);
         let refresh = changed || self.refresh;
@@ -103,11 +118,11 @@ impl Fields {
         let add = rows
             .iter()
             .find(|row| row.editor_kind == "inspector-actions")
-            .filter(|_| cx.node && !cx.multi);
+            .filter(|_| cx.node);
         if let (Some(view), Some(row)) = (view, add) {
             self.anchors.request(commands, view, ADD.into(), &row.key, ADD, refresh);
         }
-        self.anchors.retain(commands, |_, _, _| add.is_some() && view.is_some());
+        self.anchors.retain(commands, |_, _| add.is_some() && view.is_some());
         self.icons.publish(
             commands,
             IconView {
@@ -121,9 +136,8 @@ impl Fields {
             assets,
             refresh,
         );
-        let mut visible = Vec::new();
         let mut shown = Vec::new();
-        if let (Some(view), Some([scroll, height])) = (view, self.viewport) {
+        if let (Some(_), Some([scroll, height])) = (view, self.viewport) {
             // Unmeasured rows use the 26px estimate; rows measure 24 to 34px.
             // Cover either bound while virtualization settles its cache. A
             // component editor's GUI is as tall as its document, so above
@@ -135,24 +149,7 @@ impl Fields {
             };
             let end = ((scroll.max(0.0) + height) / 24.0).ceil() as usize + 3;
             shown.extend(rows.iter().copied().take(end).skip(first.saturating_sub(3)));
-            for row in shown
-                .iter()
-                .filter(|row| matches!(row.editor_kind.as_str(), "rgba" | "ui-style-color"))
-            {
-                visible.push(*row);
-                self.swatches
-                    .request(commands, view, row.key.clone(), &row.key, "field-swatch", refresh);
-            }
         }
-        let scrub_range = self.scrub.preview_target().and_then(|(key, channel, _)| {
-            channel.is_none().then_some(())?;
-            let (_, number, _) = self.scrub.preview_for(key)?;
-            let range = rows.iter().find(|row| row.key == key)?.hints.range?;
-            Some((
-                key,
-                acacia_ui_controls::fraction_of_value(range.min as f32, range.max as f32, number as f32),
-            ))
-        });
         if let (Some(view), Some((key, channel, text))) = (view, self.scrub.preview_target()) {
             let local_id = match channel {
                 None => Some("field-value"),
@@ -169,28 +166,14 @@ impl Fields {
                 if let Some(element) = self.scrub_inputs.get(&slot) {
                     commands.set_text(element, text);
                 }
-                self.scrub_inputs.retain(commands, |held, _, _| held == slot);
+                self.scrub_inputs.retain(commands, |held, _| held == slot);
             } else {
-                self.scrub_inputs.retain(commands, |_, _, _| false);
+                self.scrub_inputs.retain(commands, |_, _| false);
             }
         } else {
-            self.scrub_inputs.retain(commands, |_, _, _| false);
+            self.scrub_inputs.retain(commands, |_, _| false);
         }
-        self.ranges.publish(commands, view, &shown, refresh, scrub_range);
-        self.swatches.retain(commands, |key, element, commands| {
-            let Some(row) = visible.iter().find(|row| row.key == key) else {
-                return false;
-            };
-            let color = row.swatch_color;
-            commands.set(
-                element,
-                acacia_ui_style::longhand_id("background-color").unwrap(),
-                UiPropertyValue::new(UiPropertyValueData::Color(
-                    [color.red, color.green, color.blue, color.alpha].map(|channel| f32::from(channel) / 255.0),
-                )),
-            );
-            true
-        });
+        self.ranges.publish(commands, view, &shown, refresh);
     }
 }
 

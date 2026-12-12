@@ -54,7 +54,7 @@ fn pointer_on_scrollbar_keeps_owner_hover_while_leaving_hovered_node_none() {
     {
         let state = canvas(&world, entity);
         assert_eq!(state.hovered_node, Some(under));
-        assert!(state.nodes[viewport as usize].pseudo_state.contains(PseudoState::HOVER));
+        assert!(state.view().live_node(viewport).unwrap().state().pseudo_state.contains(PseudoState::HOVER));
     }
 
     // Moving onto the bar clears hovered_node (so under isn't hovered), while
@@ -62,8 +62,8 @@ fn pointer_on_scrollbar_keeps_owner_hover_while_leaving_hovered_node_none() {
     pointer_at(&mut world, [94.0, 40.0], &[]);
     let state = canvas(&world, entity);
     assert_eq!(state.hovered_node, None);
-    assert!(!state.nodes[under as usize].pseudo_state.contains(PseudoState::HOVER));
-    assert!(state.nodes[viewport as usize].pseudo_state.contains(PseudoState::HOVER));
+    assert!(!state.view().live_node(under).unwrap().state().pseudo_state.contains(PseudoState::HOVER));
+    assert!(state.view().live_node(viewport).unwrap().state().pseudo_state.contains(PseudoState::HOVER));
     assert_eq!(
         state.parts.state(viewport, acacia_ui_style::PseudoElement::Scrollbar),
         PseudoState::HOVER

@@ -14,8 +14,8 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relativ
     let rect = {
         let store = world.resource_mut::<UiDocumentStore>();
         let state = store.get_mut(entity).expect("canvas");
-        state.nodes[outer as usize].scroll_offset = [3.0, 5.0];
-        state.nodes[inner as usize].scroll_offset = [7.0, 11.0];
+        state.live_node_mut(outer).unwrap().state_mut().scroll_offset = [3.0, 5.0];
+        state.live_node_mut(inner).unwrap().state_mut().scroll_offset = [7.0, 11.0];
         super::controls::absolute_layout_rect(state, target).expect("target layout")
     };
 
@@ -25,22 +25,15 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relativ
 #[test]
 fn relayout_refreshes_the_scroll_extent() {
     let (mut world, entity) = scroll_canvas(
-        "",
-        "<div id='target' style='width:100px;height:80px'></div>",
+        "#target { width: 100px; height: 80px; } #target.tall { height: 180px; }",
+        "<div id='target'></div>",
     );
     assert_eq!(viewport_scroll_area(&world, entity).limit(), [0.0, 30.0]);
     {
         let store = world.resource_mut::<UiDocumentStore>();
         let state = store.get_mut(entity).unwrap();
         let target = state.element_handle("target").unwrap();
-        crate::presentation::set_presentation_style(
-            state,
-            target,
-            acacia_ui_style::longhand_id("height").unwrap(),
-            &crate::test_support::px_value(180.0),
-            &[],
-        )
-        .unwrap();
+        crate::presentation::set_presentation_class(state, target, "tall", true).unwrap();
     }
     ui_style_resolution_system(&mut world);
     ui_layout_system(&mut world);
@@ -172,6 +165,7 @@ fn overflow_anchor_none_disables_anchoring_and_anchor_adjustment_emits_scroll_ev
 html, body { margin: 0; padding: 0; }
 #viewport { width: 100px; height: 60px; overflow: auto; }
 #grower { height: 20px; }
+#grower.tall { height: 50px; }
 #anchor { height: 200px; }
 </style></head><body>
 <div id="viewport"><div id="grower"></div><div id="anchor"></div></div>
@@ -192,7 +186,7 @@ html, body { margin: 0; padding: 0; }
         .unwrap();
     }
     world.resource_mut::<acacia_events::EngineEventQueue>().begin_frame();
-    restyle(&mut world, entity, "grower", "height", &crate::test_support::px_value(50.0));
+    restyle_class(&mut world, entity, "grower", "tall", true);
     assert_eq!(offset_of(&world, entity, "#viewport"), [0.0, 70.0]);
     let scroll_updates: Vec<(u32, UiEventPhase)> = world
         .resource::<acacia_events::EngineEventQueue>()
@@ -210,6 +204,7 @@ html, body { margin: 0; padding: 0; }
 html, body { margin: 0; padding: 0; }
 #viewport { width: 100px; height: 60px; overflow: auto; overflow-anchor: none; }
 #grower { height: 20px; }
+#grower.tall { height: 50px; }
 #anchor { height: 200px; }
 </style></head><body>
 <div id="viewport"><div id="grower"></div><div id="anchor"></div></div>
@@ -228,13 +223,14 @@ html, body { margin: 0; padding: 0; }
         )
         .unwrap();
     }
-    restyle(&mut world, entity, "grower", "height", &crate::test_support::px_value(50.0));
+    restyle_class(&mut world, entity, "grower", "tall", true);
     assert_eq!(offset_of(&world, entity, "#viewport"), [0.0, 40.0]);
 
     let none_child_doc = r#"<html><head><style>
 html, body { margin: 0; padding: 0; }
 #viewport { width: 100px; height: 60px; overflow: auto; }
 #grower { height: 20px; overflow-anchor: none; }
+#grower.tall { height: 50px; }
 #anchor { height: 200px; overflow-anchor: none; }
 </style></head><body>
 <div id="viewport"><div id="grower"></div><div id="anchor"></div></div>
@@ -253,7 +249,7 @@ html, body { margin: 0; padding: 0; }
         )
         .unwrap();
     }
-    restyle(&mut world, entity, "grower", "height", &crate::test_support::px_value(50.0));
+    restyle_class(&mut world, entity, "grower", "tall", true);
     assert_eq!(offset_of(&world, entity, "#viewport"), [0.0, 40.0]);
 }
 

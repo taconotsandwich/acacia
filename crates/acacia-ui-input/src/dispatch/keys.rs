@@ -24,6 +24,9 @@ pub(super) struct Keys<'k> {
     pub(super) time: Option<&'k acacia_app::Time>,
     pub(super) allow_gamepad_osk: bool,
     pub(super) active_osk_canvas: Option<acacia_core::Entity>,
+    /// Whether Escape may cancel a focused text field edit. False when a
+    /// dismissable dialog or popover sits above the field and owns Escape.
+    pub(super) allow_field_escape: bool,
 }
 
 /// What the keys did on this canvas that the window's answer reads.
@@ -94,6 +97,7 @@ pub(super) fn route(
                 state,
                 focused,
                 field_step.as_ref(),
+                keys.allow_field_escape,
                 stream.as_deref_mut(),
                 entity,
                 window,

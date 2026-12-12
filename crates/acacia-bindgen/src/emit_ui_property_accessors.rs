@@ -108,7 +108,7 @@ fn emit_getter(out: &mut String, row: &UiStateProperty, kind: &KindSurface, opti
             out,
             "    public bool TryGet{name}(UiElementId element, out {read}? value)\n    {{\n        \
              value = null;\n        \
-             if (!TryGet(element, UiPropertyId.{name}, out UiPropertyValue? read)) return false;\n        \
+             if (!TryGetControl(element, Control{name}, out UiPropertyValue? read)) return false;\n        \
              if (read is not {{ }} held) return true;\n        \
              if (!held.{reader}(out {read} present)) return false;\n        \
              value = present;\n        \
@@ -119,7 +119,7 @@ fn emit_getter(out: &mut String, row: &UiStateProperty, kind: &KindSurface, opti
             out,
             "    public bool TryGet{name}(UiElementId element, out {read} value)\n    {{\n        \
              value = {empty};\n        \
-             return TryGet(element, UiPropertyId.{name}, out UiPropertyValue? read)\n            \
+             return TryGetControl(element, Control{name}, out UiPropertyValue? read)\n            \
              && read is {{ }} held && held.{reader}(out value);\n    }}\n"
         );
     }
@@ -144,14 +144,14 @@ fn emit_setter(out: &mut String, row: &UiStateProperty, kind: &KindSurface, opti
             out,
             "    public bool TrySet{name}(UiElementId element, {write}? value) =>\n        \
              value is {{ }} present\n            \
-             ? TrySet(element, UiPropertyId.{name}, UiPropertyValue.{factory}(present))\n            \
-             : TryClear(element, UiPropertyId.{name});\n"
+             ? TrySetControl(element, Control{name}, UiPropertyValue.{factory}(present))\n            \
+             : TryClearControl(element, Control{name});\n"
         );
     } else {
         let _ = write!(
             out,
             "    public bool TrySet{name}(UiElementId element, {write} value) =>\n        \
-             TrySet(element, UiPropertyId.{name}, UiPropertyValue.{factory}(value));\n"
+             TrySetControl(element, Control{name}, UiPropertyValue.{factory}(value));\n"
         );
     }
 }
@@ -163,12 +163,18 @@ pub fn emit_csharp_property_accessors() -> (String, String) {
     out.push_str("using System.Collections.Immutable;\n\n");
     out.push_str("namespace Acacia.Engine.UI;\n\n");
     out.push_str("/// <summary>\n");
-    out.push_str("/// Typed access to element state. Each member is one row of the engine's\n");
-    out.push_str("/// property registry read or written through <see cref=\"TryGet\"/>,\n");
-    out.push_str("/// <see cref=\"TrySet\"/> and <see cref=\"TryClear\"/>; a state that may hold\n");
-    out.push_str("/// nothing reads as <c>null</c> and is emptied by writing <c>null</c>.\n");
+    out.push_str("/// Typed access to element state. Each member is one control row of the\n");
+    out.push_str("/// engine's state-property table; a state that may hold nothing reads as\n");
+    out.push_str("/// <c>null</c> and is emptied by writing <c>null</c>.\n");
     out.push_str("/// </summary>\n");
-    out.push_str("public sealed partial class UiPresentation\n{");
+    out.push_str("public sealed partial class UiPresentation\n{\n");
+    for row in STATE_PROPERTIES {
+        if !row.access.allows(UiPropertyAccess::READ) && !row.access.allows(UiPropertyAccess::WRITE) {
+            continue;
+        }
+        let name = pascal_case(row.name);
+        let _ = writeln!(out, "    private const uint Control{name} = {};", row.id.get());
+    }
     for row in STATE_PROPERTIES {
         for kind in row.kinds {
             let kind = surface(row, *kind);

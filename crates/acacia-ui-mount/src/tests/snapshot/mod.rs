@@ -107,8 +107,11 @@ fn asset_remount_restores_presentation_focus_popup_and_composition() {
     source.focused_node = Some(field);
     source.focus_visible = true;
     source.focus_modality = crate::UiFocusModality::Keyboard;
-    source.nodes[field as usize].pseudo_state = crate::PseudoState::FOCUS;
-    source.nodes[field as usize].scroll_offset = [3.0, 0.0];
+    {
+        let mut live = source.live_node_mut(field).unwrap();
+        live.set_pseudo_state(crate::PseudoState::FOCUS);
+        live.state_mut().scroll_offset = [3.0, 0.0];
+    }
     source.open_popup_owned(
         menu,
         crate::UiPopupAnchor::Element(field),
@@ -120,7 +123,8 @@ fn asset_remount_restores_presentation_focus_popup_and_composition() {
         crate::UiPopupBehavior::menu(),
         None,
     );
-    let field_state = source.text_field_mut(field);
+    let mut live_field = source.live_node_mut(field).unwrap();
+    let field_state = live_field.text_field_mut();
     field_state.apply(
         "abcdef",
         TextFieldPolicy::default(),
@@ -143,7 +147,10 @@ fn asset_remount_restores_presentation_focus_popup_and_composition() {
     let field = target.resolve(target.element_handle("field").unwrap()).unwrap();
     assert_eq!(target.focused_node, Some(field));
     assert_eq!(target.focus_modality, crate::UiFocusModality::Keyboard);
-    assert_eq!(target.nodes[field as usize].scroll_offset, [3.0, 0.0]);
+    assert_eq!(
+        target.view().live_node(field).unwrap().state().scroll_offset,
+        [3.0, 0.0]
+    );
     assert_eq!(target.text_field(field).unwrap().selection().caret(), 2);
     assert_eq!(target.text_field(field).unwrap().preedit(), "typed");
     assert_eq!(target.popups.len(), 1);
@@ -194,11 +201,7 @@ fn tree_expansion_and_typed_parent_keys_restore_before_projected_state() {
     let child = label(&source, &UiSelectionKey::Text(String::new()));
     source.write_text(child, "expanded child").unwrap();
     let child_node = source.resolve(child).unwrap();
-    source.nodes[child_node as usize]
-        .presentation
-        .push(acacia_ui_style::presentation_declaration(
-            acacia_ui_style::CssProperty::Opacity(0.5),
-        ));
+    assert!(source.live_node_mut(child_node).unwrap().write_class("dimmed", true));
     let mut target = mount(markup);
     restore(&mut target, &capture(&source).unwrap()).unwrap();
     assert_eq!(
@@ -208,8 +211,8 @@ fn tree_expansion_and_typed_parent_keys_restore_before_projected_state() {
     let child = label(&target, &UiSelectionKey::Text(String::new()));
     assert_eq!(target.read_text(child).unwrap().as_deref(), Some("expanded child"));
     assert_eq!(
-        target.nodes[target.resolve(child).unwrap() as usize].presentation,
-        source.nodes[child_node as usize].presentation
+        target.classes_at(target.resolve(child).unwrap()),
+        source.classes_at(child_node)
     );
     assert_eq!(
         target.collection_records(UiCollectionId::from_name("rows")).unwrap()[1].parent,

@@ -43,13 +43,12 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
     {
         let store = world.resource_mut::<acacia_ui_mount::mounted::UiDocumentStore>();
         let state = store.get_mut(entity).expect("the canvas is mounted");
-        assert!(state.reconcile_generated_box(
-            panel,
+        let mut live = state.live_node_mut(panel).unwrap();
+        assert!(live.reconcile_generated_box(
             acacia_ui_style::PseudoElement::Before,
             Some(derived_box_style([1.0, 0.0, 0.0], 10.0)),
         ));
-        assert!(state.reconcile_generated_box(
-            panel,
+        assert!(live.reconcile_generated_box(
             acacia_ui_style::PseudoElement::After,
             Some(derived_box_style([1.0, 1.0, 1.0], 10.0)),
         ));

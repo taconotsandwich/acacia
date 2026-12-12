@@ -149,18 +149,16 @@ fn is_suppressed_text_child(view: MountedDom<'_>, idx: u32) -> bool {
 fn has_overlapping_primitives(view: MountedDom<'_>, idx: u32, geo: &NodeGeometry, style: &ComputedStyle) -> bool {
     let has_bg_fill = style.background_color.a > 0.0 && !geo.rects.is_empty();
     let has_border = !geo.rects.is_empty() && (!has_bg_fill || geo.rects.len() > 1);
-    let multi_vector = view.nodes[idx as usize]
-        .vector_image
-        .as_deref()
-        .is_some_and(|img| img.drawing.as_deref().is_some_and(|d| d.shapes.len() > 1))
-        || view.nodes[idx as usize]
-            .draw_list
+    let multi_vector = view.live_node(idx).is_some_and(|live| {
+        live.state()
+            .vector_image
             .as_deref()
-            .is_some_and(|dl| dl.items.len() > 1)
-        || (matches!(view.node(idx).tag.as_str(), "path" | "circle" | "line" | "rect")
-            && style.fill.resolve(style.color).a > 0.0
-            && style.stroke.resolve(style.color).a > 0.0
-            && super::path::effective_stroke_width(view, idx).is_ok_and(|w| w > 0.0));
+            .is_some_and(|img| img.drawing.as_deref().is_some_and(|d| d.shapes.len() > 1))
+            || live.state().draw_list.as_deref().is_some_and(|dl| dl.items.len() > 1)
+    }) || (matches!(view.node(idx).tag.as_str(), "path" | "circle" | "line" | "rect")
+        && style.fill.resolve(style.color).a > 0.0
+        && style.stroke.resolve(style.color).a > 0.0
+        && super::path::effective_stroke_width(view, idx).is_ok_and(|w| w > 0.0));
     let vector_layers = if geo.path_vertices.is_empty() {
         0
     } else {
@@ -178,6 +176,7 @@ fn has_overlapping_primitives(view: MountedDom<'_>, idx: u32, geo: &NodeGeometry
         + usize::from(!geo.nine_slices.is_empty())
         + usize::from(!geo.outline_rects.is_empty())
         + usize::from(!geo.control_rects.is_empty())
+        + geo.control_parts.len()
         + vector_layers
         + text_layers;
     layer_count > 1
@@ -544,7 +543,7 @@ fn paint_placement_mount(ctx: &mut PaintContext<'_>, placement: &NodePlacement, 
     if ctx.view.style(idx).visibility == Visibility::Hidden {
         return;
     }
-    let taffy_node = ctx.view.nodes[idx as usize].taffy_node;
+    let taffy_node = ctx.view.live_node(idx).and_then(|live| live.state().taffy_node);
     builder.with_clips(&placement.content_clips, |builder| {
         builder.set_transform(placement.coordinates.batch_transform());
         super::mount::paint_at(

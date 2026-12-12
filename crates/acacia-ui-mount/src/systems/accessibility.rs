@@ -10,23 +10,243 @@
 //! A canvas that is not a rectangle on a window, a world-space one, is not
 //! published: there is no window box to announce it in.
 
-use std::collections::BTreeMap;
+mod text;
 
+use std::collections::{BTreeMap, HashMap};
+
+use acacia_core::Entity;
 use acacia_ecs::World;
 use acacia_ui_api::UiElementId;
+use acacia_ui_text::TextAffinity;
 use acacia_window::{
     WindowAccessibility, WindowAccessibilityActions, WindowAccessibilityNode, WindowAccessibilityNodeId,
-    WindowAccessibilityRole, WindowAccessibilityTree, WindowAccessibilityValue, WindowId,
+    WindowAccessibilityRole, WindowAccessibilityTextPosition, WindowAccessibilityTree, WindowAccessibilityValue,
+    WindowId,
 };
 
 use crate::mounted::{MountedUiInstance, UiDocumentStore};
 use crate::semantics::{UiSemanticActions, UiSemanticNode, UiSemanticRole, UiSemanticValue};
 
+use super::controls;
 use super::{UiFrameContext, canvas_layout_size, canvas_window_placement, ui_frame_context};
 
-/// The window's own node, the one every canvas on it hangs under. Slot zero is
-/// never handed to an element, so no canvas can claim this identity.
+/// The window's own node, the one every canvas on it hangs under. Issued
+/// element ids start at one, so no published element can claim this identity.
 const WINDOW_ROOT: WindowAccessibilityNodeId = WindowAccessibilityNodeId(0);
+
+/// Mapping metadata kept for each published `TextRun` child node so an
+/// incoming `SetTextSelection` request can translate `(node, character_index)`
+/// back to a UTF-8 byte offset and affinity on the owning text field.
+#[derive(Debug, Clone)]
+pub(super) struct PublishedTextRun {
+    pub(super) owner: UiElementId,
+    pub(super) byte_start: usize,
+    pub(super) character_lengths: Vec<u8>,
+    pub(super) ends_with_newline: bool,
+    pub(super) continued_on_next_line: bool,
+}
+
+/// Bidirectional table mapping each published [`UiElementId`] (slot plus its
+/// own generation) and its derived text runs to opaque
+/// [`WindowAccessibilityNodeId`]s.
+///
+/// Ids are issued once on first publish, kept stable while that handle's
+/// generation lives, and retired when that generation retires so a stale
+/// platform id can never reach a newer occupant of the same slot.
+#[derive(Debug)]
+pub(crate) struct AccessibilityNodeIds {
+    next_id: u64,
+    to_platform: HashMap<(u64, u32), WindowAccessibilityNodeId>,
+    to_element: HashMap<WindowAccessibilityNodeId, (Entity, UiElementId)>,
+    run_to_platform: HashMap<((u64, u32), usize), WindowAccessibilityNodeId>,
+    published_runs: HashMap<WindowAccessibilityNodeId, PublishedTextRun>,
+}
+
+impl AccessibilityNodeIds {
+    pub(crate) fn new() -> Self {
+        Self {
+            next_id: 1,
+            to_platform: HashMap::new(),
+            to_element: HashMap::new(),
+            run_to_platform: HashMap::new(),
+            published_runs: HashMap::new(),
+        }
+    }
+
+    fn key(element: UiElementId) -> (u64, u32) {
+        (element.slot, element.generation)
+    }
+
+    fn allocate_id(&mut self) -> WindowAccessibilityNodeId {
+        let id = WindowAccessibilityNodeId(self.next_id);
+        self.next_id = self.next_id.checked_add(1).expect("accessibility node ids exhausted");
+        id
+    }
+
+    fn id_for(&mut self, entity: Entity, element: UiElementId) -> WindowAccessibilityNodeId {
+        let key = Self::key(element);
+        if let Some(&id) = self.to_platform.get(&key) {
+            return id;
+        }
+        let id = self.allocate_id();
+        self.to_platform.insert(key, id);
+        self.to_element.insert(id, (entity, element));
+        id
+    }
+
+    pub(super) fn register_text_run(
+        &mut self,
+        owner: UiElementId,
+        run_index: usize,
+        run: PublishedTextRun,
+    ) -> WindowAccessibilityNodeId {
+        let key = (Self::key(owner), run_index);
+        let id = match self.run_to_platform.get(&key).copied() {
+            Some(existing) => existing,
+            None => {
+                let fresh = self.allocate_id();
+                self.run_to_platform.insert(key, fresh);
+                fresh
+            }
+        };
+        self.published_runs.insert(id, run);
+        id
+    }
+
+    pub(super) fn retire_excess_text_runs(&mut self, owner: UiElementId, kept_count: usize) {
+        let owner_key = Self::key(owner);
+        self.run_to_platform.retain(|&(key, index), id| {
+            let keep = key != owner_key || index < kept_count;
+            if !keep {
+                self.published_runs.remove(id);
+            }
+            keep
+        });
+    }
+
+    fn retire_runs_for(&mut self, owner_key: (u64, u32)) {
+        self.run_to_platform.retain(|&(key, _), id| {
+            let keep = key != owner_key;
+            if !keep {
+                self.published_runs.remove(id);
+            }
+            keep
+        });
+    }
+
+    fn platform_id(&self, element: UiElementId) -> Option<WindowAccessibilityNodeId> {
+        self.to_platform.get(&Self::key(element)).copied()
+    }
+
+    fn resolve(&self, id: WindowAccessibilityNodeId) -> Option<(Entity, UiElementId)> {
+        self.to_element.get(&id).copied()
+    }
+
+    fn resolve_text_position(
+        &self,
+        owner: UiElementId,
+        position: WindowAccessibilityTextPosition,
+    ) -> Option<(usize, TextAffinity)> {
+        let run = self.published_runs.get(&position.node)?;
+        if run.owner != owner || position.character_index > run.character_lengths.len() {
+            return None;
+        }
+        let offset = run.byte_start
+            + run.character_lengths[..position.character_index]
+                .iter()
+                .map(|&len| usize::from(len))
+                .sum::<usize>();
+        let affinity = if position.character_index == run.character_lengths.len()
+            && !run.ends_with_newline
+            && run.continued_on_next_line
+        {
+            TextAffinity::Upstream
+        } else {
+            TextAffinity::Downstream
+        };
+        Some((offset, affinity))
+    }
+
+    pub(crate) fn retire_stale(&mut self, canvases: &BTreeMap<Entity, MountedUiInstance>) {
+        let mut retired = Vec::new();
+        self.to_element.retain(|_, (entity, element)| {
+            let alive = canvases
+                .get(entity)
+                .is_some_and(|state| state.resolve(*element).is_ok());
+            if !alive {
+                let key = Self::key(*element);
+                self.to_platform.remove(&key);
+                retired.push(key);
+            }
+            alive
+        });
+        for key in retired {
+            self.retire_runs_for(key);
+        }
+    }
+
+    pub(crate) fn retire_stale_for(&mut self, entity: Entity, state: &MountedUiInstance) {
+        let mut retired = Vec::new();
+        self.to_element.retain(|_, (owner, element)| {
+            if *owner != entity {
+                return true;
+            }
+            let alive = state.resolve(*element).is_ok();
+            if !alive {
+                let key = Self::key(*element);
+                self.to_platform.remove(&key);
+                retired.push(key);
+            }
+            alive
+        });
+        for key in retired {
+            self.retire_runs_for(key);
+        }
+    }
+
+    pub(crate) fn retire_canvas(&mut self, entity: Entity) {
+        let mut retired = Vec::new();
+        self.to_element.retain(|_, (owner, element)| {
+            let keep = *owner != entity;
+            if !keep {
+                let key = Self::key(*element);
+                self.to_platform.remove(&key);
+                retired.push(key);
+            }
+            keep
+        });
+        for key in retired {
+            self.retire_runs_for(key);
+        }
+    }
+}
+
+/// The opaque platform accessibility node id issued for `element`, if it has
+/// been published and its generation has not retired.
+pub fn accessibility_node_id(store: &UiDocumentStore, element: UiElementId) -> Option<WindowAccessibilityNodeId> {
+    store.accessibility_ids.platform_id(element)
+}
+
+/// Resolve an opaque platform accessibility node id back to the owning canvas
+/// and full element handle (slot plus generation), or `None` if unknown or
+/// retired.
+pub fn resolve_accessibility_node(
+    store: &UiDocumentStore,
+    id: WindowAccessibilityNodeId,
+) -> Option<(Entity, UiElementId)> {
+    store.accessibility_ids.resolve(id)
+}
+
+/// Resolve a platform text position (text run node id plus character index)
+/// belonging to `owner` into a UTF-8 byte offset in the field's published text
+/// and a line-wrap affinity.
+pub fn resolve_accessibility_text_position(
+    store: &UiDocumentStore,
+    owner: UiElementId,
+    position: WindowAccessibilityTextPosition,
+) -> Option<(usize, TextAffinity)> {
+    store.accessibility_ids.resolve_text_position(owner, position)
+}
 
 /// State what every window means now.
 ///
@@ -39,18 +259,20 @@ pub fn ui_accessibility_publish_system(world: &mut World) {
     let Some(mut accessibility) = resources.borrow_mut::<WindowAccessibility>() else {
         return;
     };
-    let Some(store) = resources.borrow::<UiDocumentStore>() else {
+    let Some(mut store) = resources.borrow_mut::<UiDocumentStore>() else {
         return;
     };
+    let (canvases, ids) = store.accessibility_parts_mut();
+    ids.retire_stale(canvases);
 
     let mut windows: BTreeMap<WindowId, WindowAccessibilityTree> = frame_context
         .window_sizes
         .keys()
         .map(|&window| (window, window_tree(window, &frame_context)))
         .collect();
-    for (_, state) in store.iter() {
+    for (&entity, state) in canvases.iter() {
         if let Some(tree) = windows.get_mut(&state.target_window) {
-            append_canvas(tree, state, &frame_context);
+            append_canvas(tree, entity, state, &frame_context, ids);
         }
     }
     for (window, tree) in windows {
@@ -81,13 +303,21 @@ fn window_tree(window: WindowId, frame_context: &UiFrameContext) -> WindowAccess
             selected: false,
             expanded: None,
             orientation: None,
+            text_run: None,
+            text_selection: None,
             actions: WindowAccessibilityActions::default(),
         }],
     }
 }
 
 /// Hang one canvas's semantics under the window root, placed on the window.
-fn append_canvas(out: &mut WindowAccessibilityTree, state: &MountedUiInstance, frame_context: &UiFrameContext) {
+fn append_canvas(
+    out: &mut WindowAccessibilityTree,
+    entity: Entity,
+    state: &MountedUiInstance,
+    frame_context: &UiFrameContext,
+    ids: &mut AccessibilityNodeIds,
+) {
     let semantics = state.semantics();
     let Some(root) = semantics.root else {
         return;
@@ -118,43 +348,75 @@ fn append_canvas(out: &mut WindowAccessibilityTree, state: &MountedUiInstance, f
             node.bounds[2] * horizontal,
             node.bounds[3] * vertical,
         ];
-        out.nodes.push(published_node(node, bounds));
+        let mut published = published_node(entity, node, bounds, ids);
+        if controls::is_text_input(state.view(), node.node) {
+            let field = text::build_field_text_runs(
+                state,
+                node.id,
+                node.node,
+                node.bounds,
+                origin,
+                horizontal,
+                vertical,
+                ids,
+            );
+            if field.multiline {
+                published.role = WindowAccessibilityRole::MultilineTextInput;
+            }
+            if !node.state.disabled {
+                published.actions.set_text_selection = true;
+                published.actions.replace_selected_text = !node.state.read_only;
+            }
+            published.text_selection = Some(field.selection);
+            for run in &field.run_nodes {
+                published.children.push(run.id);
+            }
+            out.nodes.push(published);
+            out.nodes.extend(field.run_nodes);
+        } else {
+            out.nodes.push(published);
+        }
     }
-    out.nodes[0].children.push(node_id(root));
+    out.nodes[0].children.push(ids.id_for(entity, root));
     // Only one canvas holds the window's keyboard focus. The first that says it
     // has it is the one the platform is told about, so the answer does not
     // depend on how many canvases went looking.
     if out.focus.is_none() {
-        out.focus = semantics.focus.map(node_id);
+        out.focus = semantics.focus.map(|focus| ids.id_for(entity, focus));
     }
 }
 
-fn published_node(node: &UiSemanticNode, bounds: [f32; 4]) -> WindowAccessibilityNode {
+fn published_node(
+    entity: Entity,
+    node: &UiSemanticNode,
+    bounds: [f32; 4],
+    ids: &mut AccessibilityNodeIds,
+) -> WindowAccessibilityNode {
     WindowAccessibilityNode {
         table: node.table,
         level: node.level,
-        id: node_id(node.id),
+        id: ids.id_for(entity, node.id),
         role: published_role(node.role),
         name: node.name.clone(),
         description: node.description.clone(),
         value: published_value(&node.value),
         bounds,
-        children: node.children.iter().copied().map(node_id).collect(),
-        active_descendant: node.active_descendant.map(node_id),
+        children: node
+            .children
+            .iter()
+            .copied()
+            .map(|child| ids.id_for(entity, child))
+            .collect(),
+        active_descendant: node.active_descendant.map(|active| ids.id_for(entity, active)),
         disabled: node.state.disabled,
         read_only: node.state.read_only,
         selected: node.state.selected,
         expanded: node.state.expanded,
         orientation: node.state.orientation,
+        text_run: None,
+        text_selection: None,
         actions: published_actions(node.actions),
     }
-}
-
-/// The platform names a node by the slot of the identity every other surface
-/// addresses it with. One mount owns a contiguous slot range, so a slot is
-/// unique across every canvas sharing a window.
-fn node_id(id: UiElementId) -> WindowAccessibilityNodeId {
-    WindowAccessibilityNodeId(id.slot)
 }
 
 fn published_role(role: UiSemanticRole) -> WindowAccessibilityRole {
@@ -213,5 +475,7 @@ fn published_actions(actions: UiSemanticActions) -> WindowAccessibilityActions {
         invoke: actions.invoke,
         set_value: actions.set_value,
         set_text: actions.set_text,
+        set_text_selection: false,
+        replace_selected_text: false,
     }
 }

@@ -185,6 +185,11 @@ impl FormatCache {
     pub fn clear(&mut self) {
         self.entries.clear();
     }
+
+    /// Drop formatted cache entries for roots that `drop_root` names.
+    pub(crate) fn remove_roots(&mut self, drop_root: &impl Fn(u32) -> bool) {
+        self.entries.retain(|&(root, _, _), _| !drop_root(root));
+    }
 }
 
 /// `root`'s `run_index` formatted at `width`, or the result it was last formatted into there
@@ -267,10 +272,14 @@ pub(super) fn formatted<'a>(
 }
 
 fn box_revisions(state: &MountedUiInstance, node: u32, finite: bool) -> (u64, u64, u64) {
-    let (size, base) = state.nodes[node as usize].taffy_node.map_or((0, 0), |node| {
-        let data = state.layout_tree.node_data(node);
-        (data.size_revision, data.baseline_revision)
-    });
+    let (size, base) = state
+        .view()
+        .live_node(node)
+        .and_then(|live| live.state().taffy_node)
+        .map_or((0, 0), |node| {
+            let data = state.layout_tree.node_data(node);
+            (data.size_revision, data.baseline_revision)
+        });
     let intrinsic = state.inline_layout.contexts.get(&node).map_or(0, |context| {
         if finite {
             context.intrinsic_revision

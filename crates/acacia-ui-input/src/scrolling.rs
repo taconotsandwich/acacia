@@ -328,10 +328,12 @@ impl<'a> Scrolling<'a> {
     ) -> bool {
         let stale = self.moved_host
             || self.moved.len() > self.seen
-            || self
-                .moved
-                .iter()
-                .any(|&(node, _)| state.nodes[node as usize].virtual_extent.is_some());
+            || self.moved.iter().any(|&(node, _)| {
+                state
+                    .view()
+                    .live_node(node)
+                    .is_some_and(|live| live.state().virtual_extent.is_some())
+            });
         for (node, delta) in self.moved {
             push_scroll(stream.as_deref_mut(), canvas, state, node, window, modifiers, delta);
         }

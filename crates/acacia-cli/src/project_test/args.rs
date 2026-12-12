@@ -1,14 +1,14 @@
 use std::{path::PathBuf, time::Duration};
 
 use acacia_test::{TestGpuAdapter, TestHost, TestPresentation};
-use acacia_test_runner::{TestRunRequest, TestRuntime, TestTarget};
+use acacia_test_runner::{TestRunRequest, TestRuntime, TestSuite, TestTarget};
 use clap::{Args, Subcommand, ValueEnum};
 
 #[derive(Debug, Subcommand)]
 pub enum TestAction {
     #[command(hide = true)]
     Build(BuildArgs),
-    /// Build the project test host and list registered Rust and C# tests.
+    /// List registered engine and Cargo Rust script tests.
     List(ListArgs),
     /// Run selected tests in isolated sessions. Failures return a nonzero exit code.
     Run(RunArgs),
@@ -48,6 +48,9 @@ pub struct Selection {
     /// Project directory containing acacia.toml.
     #[arg(long, default_value = ".")]
     pub project: PathBuf,
+    /// Select one suite: cargo (Rust script crate Cargo tests) or engine. Both when omitted.
+    #[arg(long, value_parser = parse_suite)]
+    pub suite: Option<TestSuite>,
     /// Select names or stable IDs containing this text (case-sensitive).
     #[arg(long)]
     pub filter: Option<String>,
@@ -62,6 +65,7 @@ pub struct Selection {
 impl Selection {
     pub(super) fn into_request(self) -> TestRunRequest {
         TestRunRequest {
+            suite: self.suite.unwrap_or(TestSuite::All),
             filter: self.filter,
             tags: self.tags,
             ids: self.ids,
@@ -157,5 +161,13 @@ fn parse_gpu_adapter(value: &str) -> Result<TestGpuAdapter, String> {
         "hardware" => Ok(TestGpuAdapter::Hardware),
         "software" => Ok(TestGpuAdapter::Software),
         _ => Err("GPU adapter must be hardware or software".to_owned()),
+    }
+}
+
+fn parse_suite(value: &str) -> Result<TestSuite, String> {
+    match value {
+        "cargo" => Ok(TestSuite::Cargo),
+        "engine" => Ok(TestSuite::Engine),
+        _ => Err("suite must be cargo or engine".to_owned()),
     }
 }

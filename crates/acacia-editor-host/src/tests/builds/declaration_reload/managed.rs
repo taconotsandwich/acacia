@@ -15,7 +15,7 @@ fn project(marker: &Path) -> tempfile::TempDir {
     let editor = crate::managed_editor::fixture::managed_editor_dir().join("Acacia.Editor.dll");
     let editor = editor.to_str().unwrap().replace('&', "&amp;").replace('<', "&lt;");
     std::fs::write(scripts.join("Reload.csproj"), format!(
-        "<Project Sdk=\"Microsoft.NET.Sdk\"><PropertyGroup><TargetFramework>net10.0</TargetFramework></PropertyGroup>\
+        "<Project Sdk=\"Acacia.Sdk\"><PropertyGroup><TargetFramework>net10.0</TargetFramework></PropertyGroup>\
          <ItemGroup><Reference Include=\"Acacia.Editor\"><HintPath>{editor}</HintPath></Reference></ItemGroup></Project>",
     )).unwrap();
     std::fs::write(scripts.join("ReloadPlugin.cs"), source(marker, "first", "First")).unwrap();

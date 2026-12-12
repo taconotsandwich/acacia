@@ -30,13 +30,18 @@ pub fn claimed_keys_reach_the_focused_element_without_ui_navigation() {
             let store = world.resource_mut::<UiDocumentStore>();
             let state = store.get_mut(canvas).unwrap();
             acacia_ui_mount::try_presentation_focus(state, None, canvas, element).unwrap();
-            state.nodes[scroll as usize].scroll_offset = before_scroll;
+            acacia_ui_mount::systems::scroll::scroll_to(state, scroll, before_scroll);
         }
         let held = if shift { vec!["ShiftLeft", key] } else { vec![key] };
         hold_keys(&mut world, &held);
         assert_eq!(focused(&world, canvas), Some(target), "{key}, shift={shift}");
         assert_eq!(
-            self::canvas(&world, canvas).nodes[scroll as usize].scroll_offset,
+            self::canvas(&world, canvas)
+                .view()
+                .live_node(scroll)
+                .unwrap()
+                .state()
+                .scroll_offset,
             before_scroll,
             "{key}"
         );

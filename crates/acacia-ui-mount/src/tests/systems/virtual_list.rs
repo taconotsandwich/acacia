@@ -38,7 +38,10 @@ fn virtual_list_reorder_keeps_the_visible_key_and_offset_within_it() {
     ui_layout_system(&mut world);
     let store = world.resource::<UiDocumentStore>();
     let state = store.get(entity).unwrap();
-    assert_eq!(state.nodes[list(state) as usize].scroll_offset[1], 1987.0);
+    assert_eq!(
+        state.view().live_node(list(state)).unwrap().state().scroll_offset[1],
+        1987.0
+    );
     assert_eq!(state.layout_rect(state.resolve(before).unwrap()).unwrap().y, -7.0);
     let position = state
         .collection_item_handle(state.identify(list(state)), &key(100), "position")
@@ -68,7 +71,8 @@ fn virtual_list_relayouts_extent_changes_outside_the_visible_window() {
             }],
         )
         .unwrap();
-        super::set_inline_style_property(state, list(state), "row-gap", &super::px_value(5.0));
+        let list_node = list(state);
+        assert!(state.live_node_mut(list_node).unwrap().write_class("gapped", true));
     }
     ui_style_resolution_system(&mut world);
     ui_layout_system(&mut world);
@@ -115,7 +119,7 @@ fn padded_virtual_list_keeps_its_end_once_the_last_rows_are_laid_out() {
         crate::systems::scroll::area(state.scroll_view(), list).unwrap().limit()[1],
         19_898.0
     );
-    assert_eq!(state.nodes[list as usize].scroll_offset[1], 19_898.0);
+    assert_eq!(state.view().live_node(list).unwrap().state().scroll_offset[1], 19_898.0);
 }
 
 /// Rows of a fractional height add up to where the list ends one way and are
@@ -143,7 +147,7 @@ fn a_virtual_list_of_fractional_rows_rests_exactly_at_its_end() {
     let state = store.get(entity).unwrap();
     let list = list(state);
     let limit = crate::systems::scroll::area(state.scroll_view(), list).unwrap().limit()[1];
-    assert_eq!(state.nodes[list as usize].scroll_offset[1], limit);
+    assert_eq!(state.view().live_node(list).unwrap().state().scroll_offset[1], limit);
 }
 
 use crate::test_support::systems::virtual_list::{fill, key, list, markup};

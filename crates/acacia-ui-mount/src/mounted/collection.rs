@@ -96,52 +96,100 @@ pub struct UiCollectionState {
     pub records: Vec<UiCollectionRecord>,
 }
 
-/// One copy of an item template, mounted.
-#[derive(Clone, Debug)]
-pub struct ProjectedItem {
-    pub generation: u32,
+/// An opaque, detached copy of an item template parked in a collection view's pool.
+///
+/// External callers cannot construct, inspect, or mutate a parked copy; only
+/// `mounted` may release an attached item into one or reattach it through
+/// [`super::LiveNode`].
+///
+/// ```compile_fail
+/// use acacia_ui_mount::mounted::collection::PooledCopy;
+///
+/// let _ = PooledCopy {
+///     mount: 0,
+///     view: 0,
+///     template: 0,
+///     root: 0,
+///     length: 0,
+///     generation: 0,
+///     scaffold_epoch: 0,
+///     hints: Vec::new(),
+/// };
+/// ```
+///
+/// ```compile_fail
+/// use acacia_ui_mount::mounted::collection::PooledCopy;
+///
+/// fn duplicate(copy: &PooledCopy) -> PooledCopy {
+///     copy.clone()
+/// }
+/// ```
+#[derive(Debug)]
+pub struct PooledCopy {
+    pub(super) mount: u64,
+    pub(super) view: usize,
+    pub(super) template: u32,
+    pub(super) root: u32,
+    pub(super) length: u32,
+    pub(super) generation: u32,
+    pub(super) scaffold_epoch: u64,
+    pub(super) hints: Vec<(u32, u32)>,
+}
+
+/// One copy of an item template, attached and live.
+#[derive(Debug)]
+pub(crate) struct ProjectedItem {
+    pub(crate) generation: u32,
     /// The first node index of the copy, which is its root.
-    pub root: u32,
+    pub(crate) root: u32,
     /// How many nodes the copy holds, so the copy's node `n` of the template
     /// is `root + n`.
-    pub length: u32,
+    pub(crate) length: u32,
     /// What each of the template's bindings last wrote through this copy, in
     /// the template's binding order. A copy taken for another record has to
     /// know what the previous one left on it: a bound class is worn until the
     /// binding that put it there takes it off.
-    pub bound: Vec<Option<UiBindingValue>>,
+    pub(crate) bound: Vec<Option<UiBindingValue>>,
 }
 
 impl ProjectedItem {
     /// Whether `node` is one of this copy's nodes.
-    pub fn holds(&self, node: u32) -> bool {
+    pub(crate) fn holds(&self, node: u32) -> bool {
         node >= self.root && node - self.root < self.length
     }
 }
 
 /// The copies one view projects through, and which record holds each.
-#[derive(Clone, Debug, Default)]
-pub struct UiProjection {
-    pub expanded: Vec<UiSelectionKey>,
-    pub sort: Option<(acacia_ui_api::UiCollectionFieldId, bool)>,
+#[derive(Debug, Default)]
+pub(crate) struct UiProjection {
+    pub(crate) expanded: Vec<UiSelectionKey>,
+    pub(crate) sort: Option<(acacia_ui_api::UiCollectionFieldId, bool)>,
     pub(crate) table_width: f32,
-    pub selection_anchor: Option<UiSelectionKey>,
-    pub rows: super::virtual_list::VirtualRows,
-    /// Every copy ever materialized for this view, in the order taken.
-    pub items: Vec<ProjectedItem>,
-    /// Which copy each key is projected through, in projected order.
-    pub mounted: Vec<(UiSelectionKey, usize)>,
-    /// Copies holding no record, ready to be taken again.
-    pub free: Vec<usize>,
+    pub(crate) selection_anchor: Option<UiSelectionKey>,
+    pub(crate) rows: super::virtual_list::VirtualRows,
+    /// Attached copies in projected order, each paired with its record key.
+    pub(crate) mounted: Vec<(UiSelectionKey, ProjectedItem)>,
+    /// Detached copies parked for reuse by this view's template.
+    pool: Vec<PooledCopy>,
 }
 
 impl UiProjection {
-    /// The copy `key` is projected through, when it is projected.
+    /// Position of `key` in [`Self::mounted`], when it is projected.
     pub(crate) fn item_of(&self, key: &UiSelectionKey) -> Option<usize> {
-        self.mounted
-            .iter()
-            .find(|(known, _)| known == key)
-            .map(|(_, item)| *item)
+        self.mounted.iter().position(|(known, _)| known == key)
+    }
+
+    pub(super) fn push_pooled(&mut self, copy: PooledCopy) {
+        self.pool.push(copy);
+    }
+
+    pub(super) fn pop_pooled(&mut self) -> Option<PooledCopy> {
+        self.pool.pop()
+    }
+
+    #[cfg(any(test, feature = "test-support"))]
+    pub(crate) fn total_copies(&self) -> usize {
+        self.mounted.len() + self.pool.len()
     }
 }
 
@@ -150,7 +198,7 @@ impl UiProjection {
 /// The tables are sized from the document at mount, so a collection the
 /// document does not project is not here and a write naming it is refused for
 /// naming nothing rather than quietly stored.
-#[derive(Clone, Debug, Default)]
+#[derive(Debug, Default)]
 pub struct UiCollections {
     /// One entry per collection the document projects, in document order.
     collections: Vec<(UiCollectionId, UiCollectionState)>,
@@ -170,7 +218,7 @@ impl UiCollections {
         }
         Self {
             collections,
-            projections: vec![UiProjection::default(); views.len()],
+            projections: (0..views.len()).map(|_| UiProjection::default()).collect(),
         }
     }
 
@@ -190,22 +238,13 @@ impl UiCollections {
             .map(|(_, state)| state)
     }
 
-    pub(crate) fn latest_generation(&self) -> u32 {
-        self.projections
-            .iter()
-            .flat_map(|projection| &projection.items)
-            .map(|item| item.generation)
-            .max()
-            .unwrap_or(0)
-    }
-
     /// The copies this view projects through.
-    pub fn projection_mut(&mut self, view: usize) -> Option<&mut UiProjection> {
+    pub(crate) fn projection_mut(&mut self, view: usize) -> Option<&mut UiProjection> {
         self.projections.get_mut(view)
     }
 
     /// The copies the view at `view` projects through.
-    pub fn projection(&self, view: usize) -> Option<&UiProjection> {
+    pub(crate) fn projection(&self, view: usize) -> Option<&UiProjection> {
         self.projections.get(view)
     }
 }
@@ -215,6 +254,18 @@ impl MountedUiInstance {
     /// when this document projects no such collection.
     pub fn collection_records(&self, collection: UiCollectionId) -> Option<&[UiCollectionRecord]> {
         self.collections.get(collection).map(|state| state.records.as_slice())
+    }
+
+    /// The range-selection anchor stored for the collection view at `view`, when set.
+    pub fn selection_anchor(&self, view: usize) -> Option<&UiSelectionKey> {
+        self.collections.projection(view)?.selection_anchor.as_ref()
+    }
+
+    /// Set or clear the range-selection anchor stored for the collection view at `view`.
+    pub fn set_selection_anchor(&mut self, view: usize, key: Option<UiSelectionKey>) {
+        if let Some(projection) = self.collections.projection_mut(view) {
+            projection.selection_anchor = key;
+        }
     }
 
     /// Store `records` as what `collection` holds, reporting whether that

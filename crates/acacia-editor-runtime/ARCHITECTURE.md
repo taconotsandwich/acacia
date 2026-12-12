@@ -28,7 +28,7 @@ Package: `acacia-editor`. Zone: tooling.
 | Module | Responsibility |
 |---|---|
 | crate root | `RuntimePlayBackend`, its builders and test accessors |
-| `backend`, `enter`, `play_start`, `project_config` | The trait implementation, Play entry, package and settings application |
+| `backend`, `enter`, `play_start`, `project_config` | The trait implementation, Play entry, package and settings application, and staging `[bundle]` plus `[build.native.<id>]` host outputs |
 | `host_inspection` | The host's inspection providers and each session's registry |
 | `session`, `live_world`, `world_node`, `node_hierarchy` | `PlaySession`, the running world as the editor reads it, live edits |
 | `app_stack`, `logs`, `script_command`, `script_reload` | Scripting install, console capture, field commands, reloads |

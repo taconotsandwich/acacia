@@ -73,7 +73,7 @@ fn proxied_element(proxy: &UiPresentationProxy, canvas: Entity, authored_id: &st
 
 /// The command reading `element`'s text.
 fn read_text(command: u64, element: UiElementId) -> acacia_ui_api::UiPresentationCommandData {
-    acacia_ui_api::UiPresentationCommandData::TryGet(acacia_ui_api::UiCommandTargetProperty {
+    acacia_ui_api::UiPresentationCommandData::ReadControlProperty(acacia_ui_api::UiCommandTargetProperty {
         command: UiCommandId::new(command),
         element,
         property: acacia_ui_api::UiPropertyId::TEXT,
@@ -125,7 +125,7 @@ fn a_batch_reading_the_live_presentation_is_refused_whole() {
     assert_eq!(
         proxy.execute(&read),
         Err(UiProxyError::NeedsWorld(
-            acacia_ui_api::UiPresentationCommandKind::TryGet
+            acacia_ui_api::UiPresentationCommandKind::ReadControlProperty
         ))
     );
     assert!(

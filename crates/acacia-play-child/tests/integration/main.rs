@@ -83,6 +83,9 @@ second = { path = "script_second", importers = false }
 "#,
     )
     .unwrap();
+    let mut write = acacia_asset::ProjectImportStore::begin_write(root).unwrap();
+    let _ = write.manifest_mut(&acacia_asset::ImportTarget::editor());
+    write.commit().unwrap();
     root.canonicalize().unwrap()
 }
 

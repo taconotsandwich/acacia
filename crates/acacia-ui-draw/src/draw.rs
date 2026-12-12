@@ -32,63 +32,73 @@ pub(super) fn shape_draw_lists(store: &mut UiDocumentStore, fonts: &mut FontSyst
     for (_, state) in store.iter_mut() {
         let scale = state.atlas_scale;
         let render_mode = state.render_mode;
-        for node in &mut state.nodes {
-            let Some(list) = node.draw_list.as_deref_mut() else {
-                continue;
-            };
-            let style = &node.computed_style;
-            let use_sdf = use_sdf_text(render_mode, style.text_rendering);
-            let font = (style.font_family.as_str(), style.font_weight, style.line_height);
-            if list.shapes.as_ref().is_some_and(|shapes| {
-                shapes.scale == scale
-                    && shapes.faces == faces
-                    && (shapes.font.0.as_str(), shapes.font.1, shapes.font.2) == font
-                    && shapes.text.iter().flatten().all(|shaped| shaped.sdf == use_sdf)
-            }) {
-                continue;
-            }
-            let text: Vec<Option<ShapedText>> = list
-                .items
-                .iter()
-                .map(|item| {
-                    (item.kind == UiDrawKind::Text).then(|| {
-                        let mut shaped = shape(fonts, style, item);
-                        shaped.sdf = use_sdf;
-                        shaped
+        state.for_each_live_node_mut(|mut live| {
+            let next_shapes = {
+                let Some(list) = live.state().draw_list.as_deref() else {
+                    return;
+                };
+                let style = live.style();
+                let use_sdf = use_sdf_text(render_mode, style.text_rendering);
+                let font = (style.font_family.as_str(), style.font_weight, style.line_height);
+                if list.shapes.as_ref().is_some_and(|shapes| {
+                    shapes.scale == scale
+                        && shapes.faces == faces
+                        && (shapes.font.0.as_str(), shapes.font.1, shapes.font.2) == font
+                        && shapes.text.iter().flatten().all(|shaped| shaped.sdf == use_sdf)
+                }) {
+                    return;
+                }
+                let text: Vec<Option<ShapedText>> = list
+                    .items
+                    .iter()
+                    .map(|item| {
+                        (item.kind == UiDrawKind::Text).then(|| {
+                            let mut shaped = shape(fonts, style, item);
+                            shaped.sdf = use_sdf;
+                            shaped
+                        })
                     })
-                })
-                .collect();
-            for shaped in text.iter().flatten() {
-                populate_glyph_atlas(shaped, fonts, atlas, scale);
+                    .collect();
+                for shaped in text.iter().flatten() {
+                    populate_glyph_atlas(shaped, fonts, atlas, scale);
+                }
+                DrawShapes {
+                    text,
+                    scale,
+                    faces,
+                    font: (font.0.to_owned(), font.1, font.2),
+                    revision: None,
+                }
+            };
+            if let Some(list) = live.draw_list_mut() {
+                list.shapes = Some(next_shapes);
             }
-            list.shapes = Some(DrawShapes {
-                text,
-                scale,
-                faces,
-                font: (font.0.to_owned(), font.1, font.2),
-                revision: None,
-            });
-        }
+        });
     }
     let revision = Some(atlas.placement_revision());
     for (_, state) in store.iter_mut() {
-        for index in 0..state.nodes.len() {
-            let Some(shapes) = state.nodes[index]
+        let mut refreshed = Vec::new();
+        state.for_each_live_node_mut(|mut live| {
+            let needs_refresh = live
+                .state()
                 .draw_list
-                .as_deref_mut()
-                .and_then(|list| list.shapes.as_mut())
-            else {
-                continue;
-            };
-            if shapes.revision == revision {
-                continue;
+                .as_deref()
+                .and_then(|list| list.shapes.as_ref())
+                .is_some_and(|shapes| shapes.revision != revision);
+            if !needs_refresh {
+                return;
             }
-            for shaped in shapes.text.iter_mut().flatten() {
-                refresh_glyph_uvs(shaped, atlas, shapes.scale);
+            if let Some(shapes) = live.draw_list_mut().and_then(|list| list.shapes.as_mut()) {
+                for shaped in shapes.text.iter_mut().flatten() {
+                    refresh_glyph_uvs(shaped, atlas, shapes.scale);
+                }
+                shapes.revision = revision;
             }
-            shapes.revision = revision;
-            state.nodes[index].mark(DirtyFlags::PAINT_DIRTY);
-            state.geometry_cache.remove(index as u32);
+            live.mark_dirty(DirtyFlags::PAINT_DIRTY);
+            refreshed.push(live.index());
+        });
+        for index in refreshed {
+            state.geometry_cache.remove(index);
         }
     }
 }
@@ -120,7 +130,10 @@ pub(super) fn append_draw_list(
     layout: &Rect,
     opacity: f32,
 ) {
-    let Some(list) = view.nodes[idx as usize].draw_list.as_deref() else {
+    let Some(live) = view.live_node(idx) else {
+        return;
+    };
+    let Some(list) = live.state().draw_list.as_deref() else {
         return;
     };
     for (at, item) in list.items.iter().enumerate() {

@@ -137,12 +137,14 @@ fn text(world: &World, canvas: Entity, element: UiElementId) -> String {
 fn set_text(element: UiElementId, text: &str) -> Vec<u8> {
     let mut writer = api::UiMessageWriter::new(api::UiMessageRootKind::PresentationCommands);
     let text = writer.push_str(text).unwrap();
-    let command = api::UiPresentationCommand::new(api::UiPresentationCommandData::TrySet(api::UiCommandTargetValue {
-        command: api::UiCommandId::new(1),
-        element,
-        property: api::UiPropertyId::TEXT,
-        value: api::UiPropertyValue::new(api::UiPropertyValueData::String(text)),
-    }));
+    let command = api::UiPresentationCommand::new(api::UiPresentationCommandData::WriteControlProperty(
+        api::UiCommandTargetValue {
+            command: api::UiCommandId::new(1),
+            element,
+            property: api::UiPropertyId::TEXT,
+            value: api::UiPropertyValue::new(api::UiPropertyValueData::String(text)),
+        },
+    ));
     let commands = writer.push_list(&[command]).unwrap();
     writer
         .finish(&api::UiPresentationCommands {

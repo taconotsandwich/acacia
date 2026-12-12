@@ -112,6 +112,20 @@ impl PopupStack {
         self.frames.iter().any(|frame| frame.behavior.modal)
     }
 
+    /// Whether Escape will dismiss a popup on this stack.
+    pub(super) fn dismisses_on_escape(&self) -> bool {
+        for frame in &self.frames {
+            if frame.behavior.dismiss_on_escape {
+                return true;
+            }
+            if frame.tooltip {
+                continue;
+            }
+            return false;
+        }
+        false
+    }
+
     /// What a pointer over `target` on `canvas` actually reaches.
     ///
     /// With no modal popup up a pointer reaches what it is over. With one up it
@@ -508,7 +522,8 @@ fn context_menu(
 }
 
 /// Executes built-in invoker commands (`show-modal`, `close`, `request-close`,
-/// `show-popover`, `hide-popover`, `toggle-popover`) targeting `commandfor`.
+/// `show-popover`, `hide-popover`, `toggle-popover`) targeting `commandfor`
+/// on the nearest activatable ancestor of `target`.
 pub(super) fn invoke_command(
     state: &mut MountedUiInstance,
     stream: Option<&mut UiActionSink<'_>>,
@@ -517,9 +532,13 @@ pub(super) fn invoke_command(
     target: u32,
 ) -> bool {
     let view = state.view();
-    let Some((invoker, command)) = std::iter::successors(Some(target), |&node| view.parent(node))
-        .find_map(|node| view.value(node, "command").map(|value| (node, value.trim().to_owned())))
-    else {
+    let Some(invoker) = controls::nearest_activatable_ancestor(view, target) else {
+        return false;
+    };
+    if is_within_disabled_control(view, invoker) {
+        return false;
+    }
+    let Some(command) = view.value(invoker, "command").map(|value| value.trim().to_owned()) else {
         return false;
     };
     if command.starts_with("--") {
@@ -608,7 +627,8 @@ pub(super) fn submit_or_cancel(
     let Some(popup) = state.innermost_popup(target) else {
         return false;
     };
-    let Some((key, reason)) = submission(state, popup, target) else {
+    let owner = controls::nearest_activatable_ancestor(state.view(), target).unwrap_or(target);
+    let Some((key, reason)) = submission(state, popup, owner) else {
         return false;
     };
     let source = UiActionSource::new(state, popup);
@@ -622,7 +642,7 @@ pub(super) fn submit_or_cancel(
         UiActionPayloadData::Command(UiActionCommand {
             // The button may also stand for a named command, which is what a
             // consumer branches on when a dialog has more than one way out.
-            action: acacia_ui_mount::action_id_for_node(state.dom(), target).unwrap_or(UiActionId::ZERO),
+            action: super::publish::command_action_at(state.view(), owner).unwrap_or(UiActionId::ZERO),
             argument: UiOptionValue::none(),
         }),
     );

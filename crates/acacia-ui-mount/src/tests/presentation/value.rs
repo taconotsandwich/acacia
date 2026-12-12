@@ -74,7 +74,10 @@ fn checked_is_the_two_state_controls_own_state() {
     let mut state = controls_state();
     let switch = handle(&state, "switch");
     let switch_node = node(&state, "switch");
-    state.nodes[switch_node as usize].dirty = acacia_ui_layout::DirtyFlags::empty();
+    state
+        .live_node_mut(switch_node)
+        .unwrap()
+        .clear_dirty(acacia_ui_layout::DirtyFlags::all());
 
     assert_eq!(presentation_checked(&state, switch), Ok(false));
     assert_eq!(set_presentation_checked(&mut state, switch, true), Ok(true));
@@ -83,9 +86,17 @@ fn checked_is_the_two_state_controls_own_state() {
         state.is_checked(switch_node),
         "the mounted control holds it"
     );
-    assert!(state.nodes[switch_node as usize].dirty.contains(
-        acacia_ui_layout::DirtyFlags::STYLE_DIRTY | acacia_ui_layout::DirtyFlags::PAINT_DIRTY
-    ));
+    assert!(
+        state
+            .view()
+            .live_node(switch_node)
+            .unwrap()
+            .state()
+            .dirty
+            .contains(
+                acacia_ui_layout::DirtyFlags::STYLE_DIRTY | acacia_ui_layout::DirtyFlags::PAINT_DIRTY
+            )
+    );
 
     assert_eq!(
         set_presentation_checked(&mut state, switch, true),
@@ -139,9 +150,15 @@ fn visible_answers_the_runtime_gate() {
     assert_eq!(set_presentation_visible(&mut state, plain, false), Ok(true));
     assert_eq!(presentation_visible(&state, plain), Ok(false));
     assert!(!state.is_visible_at(plain_node));
-    assert!(state.nodes[plain_node as usize]
-        .dirty
-        .contains(acacia_ui_layout::DirtyFlags::STYLE_DIRTY));
+    assert!(
+        state
+            .view()
+            .live_node(plain_node)
+            .unwrap()
+            .state()
+            .dirty
+            .contains(acacia_ui_layout::DirtyFlags::STYLE_DIRTY)
+    );
     assert_eq!(
         set_presentation_visible(&mut state, plain, false),
         Ok(false),

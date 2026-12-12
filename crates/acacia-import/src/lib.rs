@@ -72,7 +72,8 @@ pub use pipeline::{
 pub use plugin::AssetWatcherPlugin;
 pub use project_catalog::HostPluginRole;
 pub use project_service::{
-    ImportPreparationControl, ProjectGenerationActivation, ProjectImportService, ProjectImportTransaction,
+    EditorTargetHeal, EditorTargetImportReason, EditorTargetPreparationProgress, ImportPreparationControl,
+    ProjectGenerationActivation, ProjectImportService, ProjectImportTransaction,
 };
 pub use systems::poll_watcher_system;
 pub use watcher::{AssetWatcher, WatchBatch, watch_notify};

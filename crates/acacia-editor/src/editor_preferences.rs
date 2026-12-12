@@ -6,6 +6,11 @@ use crate::state::EditorState;
 const DEFAULT_AUTO_REFRESH: bool = true;
 
 pub fn settings_category() -> SettingsCategory {
+    let mut defaults = acacia_binary::Table::new();
+    defaults.insert(
+        "auto_refresh".into(),
+        acacia_binary::Value::Boolean(DEFAULT_AUTO_REFRESH),
+    );
     SettingsCategory::new(
         "editor",
         "Editor",
@@ -24,10 +29,7 @@ pub fn settings_category() -> SettingsCategory {
         },
     )
     .with_scope(SettingsScope::User)
-}
-
-pub(crate) fn default_value(category: &str, field: &str) -> Option<String> {
-    (category == "editor" && field == "auto_refresh").then(|| DEFAULT_AUTO_REFRESH.to_string())
+    .with_defaults(defaults)
 }
 
 pub(crate) fn auto_refresh(state: &EditorState) -> bool {

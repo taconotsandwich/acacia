@@ -16,7 +16,7 @@ use crate::{
 };
 use acacia_script_rs::EditorIcons;
 
-/// The deepest row indent the stylesheet spells out.
+/// The deepest row indent the tree shows.
 const DEPTHS: i32 = 16;
 
 /// Publishes the world rows as Slint paints them. `press` is the row a
@@ -59,7 +59,7 @@ pub fn publish(
                 .text("icon", component_icons::token(&row.icon_token, EditorIcons::DOCUMENT))
                 .text("name", &row.name)
                 .text("fill", fill)
-                .text("indent", format!("depth-{}", row.depth.clamp(0, DEPTHS)))
+                .number("depth", f64::from(row.depth.clamp(0, DEPTHS)))
                 .text("tone", if row.active { "" } else { "inactive" })
                 .text("tooltip", row_tooltip(row))
                 .text("chevron-tooltip", if row.expanded { "Collapse" } else { "Expand" })

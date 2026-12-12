@@ -61,10 +61,6 @@ fn authored() -> String {
         add_clip(&mut session, type_name);
         match *type_name {
             "AnimationOverride" => set(&mut session, "track.parameter", "Speed"),
-            "UiProperty" => {
-                set(&mut session, "track.element", "#panel");
-                set(&mut session, "track.property", "opacity");
-            }
             "MethodCall" => {
                 set(&mut session, "track.component", "Door");
                 set(&mut session, "track.method", "Open");

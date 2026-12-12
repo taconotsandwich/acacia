@@ -23,6 +23,7 @@ use acacia_editor_play::ipc_backend::{CHILD_PATH_VAR, IpcPlayBackend};
 #[test]
 fn the_in_process_and_ipc_backends_answer_the_contract_identically() {
     let project = tempfile::tempdir().expect("temp project root");
+    crate::test_support::publish_empty_editor_imports(project.path());
 
     let in_process = backend_contract::record_all(project.path(), || RuntimePlayBackend::new(&[]));
     let over_ipc = backend_contract::record_all(project.path(), spawn_child);

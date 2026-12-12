@@ -9,16 +9,16 @@ use acacia_app::{App, FrameDemand};
 use acacia_ecs::{Phase, Resource, World};
 use acacia_editor::presentation::inspector::{component_gui_row_key, shown_component_editor_guis};
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui_api::UiElementId;
 use acacia_ui_mount::{UICanvasMount, UiDocumentStore, UiSelectionKey};
 
 use crate::managed_windows::Mounted;
 
 #[derive(Default)]
-struct Guis {
+pub(crate) struct Guis {
     mounted: Mounted,
-    /// The height each GUI's element was given, by section id.
-    heights: BTreeMap<String, (UiElementId, f32)>,
+    /// Measured document heights, keyed by Inspector row key (`component_gui_row_key`).
+    pub(crate) heights: BTreeMap<String, f32>,
+    pub(crate) generation: u64,
 }
 
 impl Resource for Guis {}
@@ -46,37 +46,37 @@ fn sync(world: &mut World) {
         .mounted
         .sync(world, &session, desired, |store, id| row_element(store, id));
     let canvases = guis.mounted.canvases();
-    guis.heights
-        .retain(|id, _| canvases.iter().any(|(shown, _)| shown == id));
-    for (id, canvas) in canvases {
-        let store = world.resource_mut::<UiDocumentStore>();
-        let Some(target) = row_element(store, &id) else {
-            continue;
-        };
-        let Some(height) = store
-            .get(canvas)
-            .and_then(|document| document.layout_rect(document.root()))
-            .map(|rect| rect.height)
-        else {
-            continue;
-        };
-        if guis.heights.get(&id) == Some(&(target.element, height)) {
-            continue;
+    let prev_len = guis.heights.len();
+    guis.heights.retain(|row_key, _| {
+        canvases
+            .iter()
+            .any(|(shown, _)| component_gui_row_key(shown) == *row_key)
+    });
+    let mut heights_changed = guis.heights.len() != prev_len;
+    {
+        let store = world.resource::<UiDocumentStore>();
+        for (id, canvas) in canvases {
+            let Some(height) = store
+                .get(canvas)
+                .and_then(|document| document.layout_rect(document.root()))
+                .map(|rect| rect.height)
+            else {
+                continue;
+            };
+            let row_key = component_gui_row_key(&id);
+            if guis.heights.get(&row_key).copied() != Some(height) {
+                guis.heights.insert(row_key, height);
+                heights_changed = true;
+            }
         }
-        let Some(host) = store.get_mut(target.host) else {
-            continue;
-        };
-        let written = acacia_ui_mount::set_presentation_style(
-            host,
-            target.element,
-            acacia_ui_style::longhand_id("height").unwrap(),
-            &crate::presentation::px_value(height),
-            &[],
-        );
-        if written.is_ok() {
-            guis.heights.insert(id, (target.element, height));
-            changed = true;
+    }
+    if heights_changed {
+        guis.generation = guis.generation.wrapping_add(1);
+        if let Some(surfaces) = world.get_resource_mut::<crate::surfaces::EditorSurfaces>() {
+            surfaces.component_gui_heights = guis.heights.clone();
+            surfaces.component_gui_heights_generation = guis.generation;
         }
+        changed = true;
     }
     *world.resource_mut::<Guis>() = guis;
     if changed {

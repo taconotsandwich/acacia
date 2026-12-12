@@ -81,6 +81,7 @@ pub struct DotnetSdk {
     version: String,
     host: String,
     cli_home: PathBuf,
+    nuget_packages: Option<PathBuf>,
 }
 
 impl DotnetSdk {
@@ -146,6 +147,32 @@ impl DotnetSdk {
         workload::ensure_wasm_tools(self, control)
     }
 
+    /// Return a `DotnetSdk` handle whose child processes resolve `Acacia.Sdk`
+    /// from `feed_dir` inside a content-addressed private CLI home without
+    /// modifying the user's real `~/.nuget` configuration or package cache.
+    pub fn with_acacia_sdk_source(&self, feed_dir: &Path, version: &str) -> Result<Self, DotnetSdkError> {
+        let fallback = crate::acacia_sdk::detect_host_nuget_packages_dir();
+        self.with_acacia_sdk_source_and_fallback(feed_dir, version, fallback.as_deref())
+    }
+
+    pub(crate) fn with_acacia_sdk_source_and_fallback(
+        &self,
+        feed_dir: &Path,
+        version: &str,
+        fallback: Option<&Path>,
+    ) -> Result<Self, DotnetSdkError> {
+        let (sdk_home, nuget_packages) =
+            crate::acacia_sdk::prepare_private_sdk_home(&self.cli_home, feed_dir, version, fallback)?;
+        Ok(Self {
+            root: self.root.clone(),
+            executable: self.executable.clone(),
+            version: self.version.clone(),
+            host: self.host.clone(),
+            cli_home: sdk_home,
+            nuget_packages: Some(nuget_packages),
+        })
+    }
+
     fn configure_child<'a>(&self, command: &'a mut Command) -> &'a mut Command {
         command
             .env("DOTNET_ROOT", &self.root)
@@ -167,6 +194,9 @@ impl DotnetSdk {
             .env_remove("MSBuildSDKsPath")
             .env_remove("DOTNET_MSBUILD_SDK_RESOLVER_CLI_DIR")
             .env("PATH", root_first_path(&self.root));
+        if let Some(nuget_packages) = &self.nuget_packages {
+            command.env("NUGET_PACKAGES", nuget_packages);
+        }
         command
     }
 
@@ -183,6 +213,7 @@ impl DotnetSdk {
             version,
             host,
             cli_home,
+            nuget_packages: None,
         }
     }
 }

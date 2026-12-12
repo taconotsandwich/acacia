@@ -55,3 +55,46 @@ fn a_press_unchecks_its_own_form_and_leaves_the_other_alone() {
         "the same name in another form is another group"
     );
 }
+
+#[test]
+fn unchecked_radio_group_enters_at_first_or_last_and_exits_from_focused_member() {
+    let mut dom = DomTree::new();
+    let before = dom.add_node(dom.root, "button");
+    dom.nodes[before as usize].id = Some("before".into());
+    let mut radios = Vec::new();
+    for id in ["r1", "r2", "r3"] {
+        let node = dom.add_node(dom.root, "input");
+        let el = &mut dom.nodes[node as usize];
+        el.id = Some(id.into());
+        el.attributes.push(("type".into(), "radio".into()));
+        el.attributes.push(("name".into(), "choice".into()));
+        radios.push(node);
+    }
+    let after = dom.add_node(dom.root, "button");
+    dom.nodes[after as usize].id = Some("after".into());
+
+    let mut state = MountedUiInstance::new(Arc::new(crate::test_support::from_dom(dom, Vec::new())), None);
+    state.focused_node = Some(before);
+    assert_eq!(
+        crate::systems::focus::order::focus_step(&state, acacia_ui_api::UiFocusDirection::Next),
+        Some(radios[0]),
+        "Tab enters unchecked radio group at first member"
+    );
+    state.focused_node = Some(after);
+    assert_eq!(
+        crate::systems::focus::order::focus_step(&state, acacia_ui_api::UiFocusDirection::Previous),
+        Some(radios[2]),
+        "Shift+Tab enters unchecked radio group at last member"
+    );
+    state.focused_node = Some(radios[1]);
+    assert_eq!(
+        crate::systems::focus::order::focus_step(&state, acacia_ui_api::UiFocusDirection::Next),
+        Some(after),
+        "Tab exits unchecked radio group from whichever member has focus"
+    );
+    assert_eq!(
+        crate::systems::focus::order::focus_step(&state, acacia_ui_api::UiFocusDirection::Previous),
+        Some(before),
+        "Shift+Tab exits unchecked radio group cleanly"
+    );
+}

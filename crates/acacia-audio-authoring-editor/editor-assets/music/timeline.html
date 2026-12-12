@@ -155,6 +155,8 @@ html, body {
 /* The curve control places each handle's 10px box centred on its point. */
 .curve-handle {
   position: absolute;
+  left: calc(var(--x, 0) * 1px);
+  top: calc(var(--y, 0) * 1px);
   width: 10px;
   height: 10px;
   margin: 0;
@@ -239,37 +241,37 @@ html, body {
               </div>
               <div id="markers-surface">
                 <svg><path id="markers-line" stroke-width="2" acacia-bind-d="markers-line"></path></svg>
-          <button id="markers-insert-0" class="curve-handle curve-insert" acacia-focusable="false"></button>
-          <button id="markers-insert-1" class="curve-handle curve-insert" acacia-focusable="false"></button>
-          <button id="markers-insert-2" class="curve-handle curve-insert" acacia-focusable="false"></button>
-          <button id="markers-insert-3" class="curve-handle curve-insert" acacia-focusable="false"></button>
-          <button id="markers-insert-4" class="curve-handle curve-insert" acacia-focusable="false"></button>
-          <button id="markers-insert-5" class="curve-handle curve-insert" acacia-focusable="false"></button>
-          <button id="markers-insert-6" class="curve-handle curve-insert" acacia-focusable="false"></button>
-          <button id="markers-insert-7" class="curve-handle curve-insert" acacia-focusable="false"></button>
-          <button id="markers-insert-8" class="curve-handle curve-insert" acacia-focusable="false"></button>
-          <button id="markers-insert-9" class="curve-handle curve-insert" acacia-focusable="false"></button>
-          <button id="markers-insert-10" class="curve-handle curve-insert" acacia-focusable="false"></button>
-          <button id="markers-insert-11" class="curve-handle curve-insert" acacia-focusable="false"></button>
-          <button id="markers-insert-12" class="curve-handle curve-insert" acacia-focusable="false"></button>
-          <button id="markers-insert-13" class="curve-handle curve-insert" acacia-focusable="false"></button>
-          <button id="markers-insert-14" class="curve-handle curve-insert" acacia-focusable="false"></button>
-          <button id="markers-point-0" class="curve-handle" acacia-focusable="false"></button>
-          <button id="markers-point-1" class="curve-handle" acacia-focusable="false"></button>
-          <button id="markers-point-2" class="curve-handle" acacia-focusable="false"></button>
-          <button id="markers-point-3" class="curve-handle" acacia-focusable="false"></button>
-          <button id="markers-point-4" class="curve-handle" acacia-focusable="false"></button>
-          <button id="markers-point-5" class="curve-handle" acacia-focusable="false"></button>
-          <button id="markers-point-6" class="curve-handle" acacia-focusable="false"></button>
-          <button id="markers-point-7" class="curve-handle" acacia-focusable="false"></button>
-          <button id="markers-point-8" class="curve-handle" acacia-focusable="false"></button>
-          <button id="markers-point-9" class="curve-handle" acacia-focusable="false"></button>
-          <button id="markers-point-10" class="curve-handle" acacia-focusable="false"></button>
-          <button id="markers-point-11" class="curve-handle" acacia-focusable="false"></button>
-          <button id="markers-point-12" class="curve-handle" acacia-focusable="false"></button>
-          <button id="markers-point-13" class="curve-handle" acacia-focusable="false"></button>
-          <button id="markers-point-14" class="curve-handle" acacia-focusable="false"></button>
-          <button id="markers-point-15" class="curve-handle" acacia-focusable="false"></button>
+          <button id="markers-insert-0" class="curve-handle curve-insert" style="--x: 0; --y: 0" acacia-bind-style="--x: markers-insert-0-x; --y: markers-insert-0-y" acacia-focusable="false"></button>
+          <button id="markers-insert-1" class="curve-handle curve-insert" style="--x: 0; --y: 0" acacia-bind-style="--x: markers-insert-1-x; --y: markers-insert-1-y" acacia-focusable="false"></button>
+          <button id="markers-insert-2" class="curve-handle curve-insert" style="--x: 0; --y: 0" acacia-bind-style="--x: markers-insert-2-x; --y: markers-insert-2-y" acacia-focusable="false"></button>
+          <button id="markers-insert-3" class="curve-handle curve-insert" style="--x: 0; --y: 0" acacia-bind-style="--x: markers-insert-3-x; --y: markers-insert-3-y" acacia-focusable="false"></button>
+          <button id="markers-insert-4" class="curve-handle curve-insert" style="--x: 0; --y: 0" acacia-bind-style="--x: markers-insert-4-x; --y: markers-insert-4-y" acacia-focusable="false"></button>
+          <button id="markers-insert-5" class="curve-handle curve-insert" style="--x: 0; --y: 0" acacia-bind-style="--x: markers-insert-5-x; --y: markers-insert-5-y" acacia-focusable="false"></button>
+          <button id="markers-insert-6" class="curve-handle curve-insert" style="--x: 0; --y: 0" acacia-bind-style="--x: markers-insert-6-x; --y: markers-insert-6-y" acacia-focusable="false"></button>
+          <button id="markers-insert-7" class="curve-handle curve-insert" style="--x: 0; --y: 0" acacia-bind-style="--x: markers-insert-7-x; --y: markers-insert-7-y" acacia-focusable="false"></button>
+          <button id="markers-insert-8" class="curve-handle curve-insert" style="--x: 0; --y: 0" acacia-bind-style="--x: markers-insert-8-x; --y: markers-insert-8-y" acacia-focusable="false"></button>
+          <button id="markers-insert-9" class="curve-handle curve-insert" style="--x: 0; --y: 0" acacia-bind-style="--x: markers-insert-9-x; --y: markers-insert-9-y" acacia-focusable="false"></button>
+          <button id="markers-insert-10" class="curve-handle curve-insert" style="--x: 0; --y: 0" acacia-bind-style="--x: markers-insert-10-x; --y: markers-insert-10-y" acacia-focusable="false"></button>
+          <button id="markers-insert-11" class="curve-handle curve-insert" style="--x: 0; --y: 0" acacia-bind-style="--x: markers-insert-11-x; --y: markers-insert-11-y" acacia-focusable="false"></button>
+          <button id="markers-insert-12" class="curve-handle curve-insert" style="--x: 0; --y: 0" acacia-bind-style="--x: markers-insert-12-x; --y: markers-insert-12-y" acacia-focusable="false"></button>
+          <button id="markers-insert-13" class="curve-handle curve-insert" style="--x: 0; --y: 0" acacia-bind-style="--x: markers-insert-13-x; --y: markers-insert-13-y" acacia-focusable="false"></button>
+          <button id="markers-insert-14" class="curve-handle curve-insert" style="--x: 0; --y: 0" acacia-bind-style="--x: markers-insert-14-x; --y: markers-insert-14-y" acacia-focusable="false"></button>
+          <button id="markers-point-0" class="curve-handle" style="--x: 0; --y: 0" acacia-bind-style="--x: markers-point-0-x; --y: markers-point-0-y" acacia-focusable="false"></button>
+          <button id="markers-point-1" class="curve-handle" style="--x: 0; --y: 0" acacia-bind-style="--x: markers-point-1-x; --y: markers-point-1-y" acacia-focusable="false"></button>
+          <button id="markers-point-2" class="curve-handle" style="--x: 0; --y: 0" acacia-bind-style="--x: markers-point-2-x; --y: markers-point-2-y" acacia-focusable="false"></button>
+          <button id="markers-point-3" class="curve-handle" style="--x: 0; --y: 0" acacia-bind-style="--x: markers-point-3-x; --y: markers-point-3-y" acacia-focusable="false"></button>
+          <button id="markers-point-4" class="curve-handle" style="--x: 0; --y: 0" acacia-bind-style="--x: markers-point-4-x; --y: markers-point-4-y" acacia-focusable="false"></button>
+          <button id="markers-point-5" class="curve-handle" style="--x: 0; --y: 0" acacia-bind-style="--x: markers-point-5-x; --y: markers-point-5-y" acacia-focusable="false"></button>
+          <button id="markers-point-6" class="curve-handle" style="--x: 0; --y: 0" acacia-bind-style="--x: markers-point-6-x; --y: markers-point-6-y" acacia-focusable="false"></button>
+          <button id="markers-point-7" class="curve-handle" style="--x: 0; --y: 0" acacia-bind-style="--x: markers-point-7-x; --y: markers-point-7-y" acacia-focusable="false"></button>
+          <button id="markers-point-8" class="curve-handle" style="--x: 0; --y: 0" acacia-bind-style="--x: markers-point-8-x; --y: markers-point-8-y" acacia-focusable="false"></button>
+          <button id="markers-point-9" class="curve-handle" style="--x: 0; --y: 0" acacia-bind-style="--x: markers-point-9-x; --y: markers-point-9-y" acacia-focusable="false"></button>
+          <button id="markers-point-10" class="curve-handle" style="--x: 0; --y: 0" acacia-bind-style="--x: markers-point-10-x; --y: markers-point-10-y" acacia-focusable="false"></button>
+          <button id="markers-point-11" class="curve-handle" style="--x: 0; --y: 0" acacia-bind-style="--x: markers-point-11-x; --y: markers-point-11-y" acacia-focusable="false"></button>
+          <button id="markers-point-12" class="curve-handle" style="--x: 0; --y: 0" acacia-bind-style="--x: markers-point-12-x; --y: markers-point-12-y" acacia-focusable="false"></button>
+          <button id="markers-point-13" class="curve-handle" style="--x: 0; --y: 0" acacia-bind-style="--x: markers-point-13-x; --y: markers-point-13-y" acacia-focusable="false"></button>
+          <button id="markers-point-14" class="curve-handle" style="--x: 0; --y: 0" acacia-bind-style="--x: markers-point-14-x; --y: markers-point-14-y" acacia-focusable="false"></button>
+          <button id="markers-point-15" class="curve-handle" style="--x: 0; --y: 0" acacia-bind-style="--x: markers-point-15-x; --y: markers-point-15-y" acacia-focusable="false"></button>
               </div>
               <label class="audio-label">Markers, one per line: seconds, name</label>
               <textarea id="timeline-markers" class="audio-area mono"></textarea>

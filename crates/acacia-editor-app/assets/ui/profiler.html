@@ -11,57 +11,7 @@
 #profiler-frames { display: flex; flex-direction: row; height: 100%; padding: 2px; }
 .profiler-frame { position: relative; flex-grow: 1; flex-shrink: 1; flex-basis: 0; min-width: 0; height: 50px; padding: 0; background-color: transparent; }
 .profiler-frame:hover { background-color: transparent; }
-.profiler-bar { position: absolute; left: 0; bottom: 0; width: 100%; height: 0; border-radius: 1px 1px 0 0; background-color: rgba(236, 236, 242, 0.42); pointer-events: none; }
-.profiler-bar.h1 { height: 1px; }
-.profiler-bar.h2 { height: 2px; }
-.profiler-bar.h3 { height: 3px; }
-.profiler-bar.h4 { height: 4px; }
-.profiler-bar.h5 { height: 5px; }
-.profiler-bar.h6 { height: 6px; }
-.profiler-bar.h7 { height: 7px; }
-.profiler-bar.h8 { height: 8px; }
-.profiler-bar.h9 { height: 9px; }
-.profiler-bar.h10 { height: 10px; }
-.profiler-bar.h11 { height: 11px; }
-.profiler-bar.h12 { height: 12px; }
-.profiler-bar.h13 { height: 13px; }
-.profiler-bar.h14 { height: 14px; }
-.profiler-bar.h15 { height: 15px; }
-.profiler-bar.h16 { height: 16px; }
-.profiler-bar.h17 { height: 17px; }
-.profiler-bar.h18 { height: 18px; }
-.profiler-bar.h19 { height: 19px; }
-.profiler-bar.h20 { height: 20px; }
-.profiler-bar.h21 { height: 21px; }
-.profiler-bar.h22 { height: 22px; }
-.profiler-bar.h23 { height: 23px; }
-.profiler-bar.h24 { height: 24px; }
-.profiler-bar.h25 { height: 25px; }
-.profiler-bar.h26 { height: 26px; }
-.profiler-bar.h27 { height: 27px; }
-.profiler-bar.h28 { height: 28px; }
-.profiler-bar.h29 { height: 29px; }
-.profiler-bar.h30 { height: 30px; }
-.profiler-bar.h31 { height: 31px; }
-.profiler-bar.h32 { height: 32px; }
-.profiler-bar.h33 { height: 33px; }
-.profiler-bar.h34 { height: 34px; }
-.profiler-bar.h35 { height: 35px; }
-.profiler-bar.h36 { height: 36px; }
-.profiler-bar.h37 { height: 37px; }
-.profiler-bar.h38 { height: 38px; }
-.profiler-bar.h39 { height: 39px; }
-.profiler-bar.h40 { height: 40px; }
-.profiler-bar.h41 { height: 41px; }
-.profiler-bar.h42 { height: 42px; }
-.profiler-bar.h43 { height: 43px; }
-.profiler-bar.h44 { height: 44px; }
-.profiler-bar.h45 { height: 45px; }
-.profiler-bar.h46 { height: 46px; }
-.profiler-bar.h47 { height: 47px; }
-.profiler-bar.h48 { height: 48px; }
-.profiler-bar.h49 { height: 49px; }
-.profiler-bar.h50 { height: 50px; }
+.profiler-bar { position: absolute; left: 0; bottom: 0; width: 100%; height: calc(var(--bar-height, 0) * 1px); border-radius: 1px 1px 0 0; background-color: rgba(236, 236, 242, 0.42); pointer-events: none; }
 .profiler-frame.over-budget .profiler-bar { background-color: var(--danger); }
 .profiler-frame.selected .profiler-bar { background-color: var(--accent); }
 .profiler-empty { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: center; align-content: center; color: var(--text-2); pointer-events: none; }
@@ -81,20 +31,21 @@
 .profiler-name { flex-grow: 1; min-width: 0; }
 .profiler-phase-name { width: 84px; flex-shrink: 0; }
 .profiler-phase-track { position: relative; flex-grow: 1; min-width: 0; height: 20px; }
-.profiler-phase-fill { position: absolute; left: 0; top: 5px; width: 0; height: 10px; border-radius: 2px; background-color: var(--accent-cyan); background-image: var(--accent-gradient-h); }
+.profiler-phase-fill { position: absolute; left: 0; top: 5px; width: calc(var(--pct, 0) * 1%); height: 10px; border-radius: 2px; background-color: var(--accent-cyan); background-image: var(--accent-gradient-h); }
+#profiler-span { padding-left: calc(var(--pad-left, 4) * 1px); }
 .profiler-scope { width: 76px; flex-shrink: 0; color: var(--text-2); }
 .profiler-duration { display: flex; flex-direction: row; justify-content: flex-end; width: 56px; flex-shrink: 0; color: var(--text-2); }
 .profiler-duration label { flex-shrink: 0; }
 </style></head><body>
 <template name="profiler-frame">
   <button id="profiler-frame" class="profiler-frame" acacia-item-key="$key" command="--profiler-frame" acacia-bind-class="$item.class" acacia-focusable="false">
-    <div id="profiler-bar" class="profiler-bar" acacia-bind-class="$item.height"></div>
+    <div id="profiler-bar" class="profiler-bar" style="--bar-height: 0" acacia-bind-style="--bar-height: $item.height"></div>
   </button>
 </template>
 <template name="profiler-phase">
   <div class="profiler-row" acacia-item-key="$key" style="height: 20px">
     <label class="profiler-phase-name" acacia-bind-text="$item.name"></label>
-    <div id="profiler-phase-track" class="profiler-phase-track"><div id="profiler-phase-fill" class="profiler-phase-fill"></div></div>
+    <div id="profiler-phase-track" class="profiler-phase-track"><div id="profiler-phase-fill" class="profiler-phase-fill" style="--pct: 0" acacia-bind-style="--pct: $item.width-pct"></div></div>
     <div class="profiler-duration"><label acacia-bind-text="$item.duration"></label></div>
   </div>
 </template>
@@ -106,7 +57,7 @@
   </div>
 </template>
 <template name="profiler-span">
-  <div id="profiler-span" class="profiler-row" acacia-item-key="$key" style="height: 20px">
+  <div id="profiler-span" class="profiler-row" acacia-item-key="$key" style="height: 20px; --pad-left: 4" acacia-bind-style="--pad-left: $item.pad-left">
     <label class="profiler-name" acacia-bind-text="$item.name"></label>
     <div class="profiler-duration"><label acacia-bind-text="$item.duration"></label></div>
   </div>
@@ -132,7 +83,7 @@
 <!-- Slint's ProfilerPanel: the recording controls, target & detail selectors,
      sparkline of recent frames, and frame phases, systems, spans, GPU passes, counters and gauges. -->
 <acacia-component name="editor-profiler-panel">
-  <div id="profiler-panel" class="panel" tabindex="-1">
+  <div id="profiler-panel" class="panel" tabindex="-1" style="--x: 0; --y: 0; --w: 0; --h: 0" acacia-bind-style="--x: profiler-panel-x; --y: profiler-panel-y; --w: profiler-panel-w; --h: profiler-panel-h">
     <div class="toolbar profiler-toolbar">
       <label class="fw-semi">Profiler</label>
       <label id="profiler-status" class="text-muted grow" acacia-bind-text="profiler-status"></label>

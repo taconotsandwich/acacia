@@ -254,7 +254,7 @@ fn automatic_placement_and_flow_reach_computed_style() {
 }
 
 #[test]
-fn important_inverts_user_agent_and_author_while_presentation_wins_all() {
+fn important_inverts_user_agent_and_author() {
     let decl = |value, origin, important, specificity, source_order| MatchedDeclaration {
         value,
         important,
@@ -263,29 +263,25 @@ fn important_inverts_user_agent_and_author_while_presentation_wins_all() {
         origin,
         replaceable_ua_control: false,
     };
-    let d1 = crate::specified::presentation_declarations("opacity", "0.1").unwrap();
-    let d2 = crate::specified::presentation_declarations("opacity", "0.2").unwrap();
-    let d3 = crate::specified::presentation_declarations("opacity", "0.3").unwrap();
-    let d4 = crate::specified::presentation_declarations("opacity", "0.4").unwrap();
-    let d5 = crate::specified::presentation_declarations("opacity", "0.5").unwrap();
+    let d1 = crate::parse_inline_style("opacity: 0.1");
+    let d2 = crate::parse_inline_style("opacity: 0.2");
+    let d3 = crate::parse_inline_style("opacity: 0.3");
+    let d4 = crate::parse_inline_style("opacity: 0.4");
     let ua_normal = decl(&d1[0].value, CascadeOrigin::UserAgent, false, 100, 0);
     let author_normal = decl(&d2[0].value, CascadeOrigin::Author, false, 1, 1);
     let author_important = decl(&d3[0].value, CascadeOrigin::Author, true, 1, 2);
     let ua_important = decl(&d4[0].value, CascadeOrigin::UserAgent, true, 1, 3);
-    let presentation_normal = decl(&d5[0].value, CascadeOrigin::Presentation, false, 1, 4);
 
     assert!(ua_normal.weight() < author_normal.weight());
     assert!(author_normal.weight() < author_important.weight());
     assert!(author_important.weight() < ua_important.weight());
-    assert!(ua_important.weight() < presentation_normal.weight());
 }
 
 #[test]
 fn revert_rolls_back_to_lower_origin_or_unsets() {
-    let ua_display = crate::specified::presentation_declarations("display", "flex").unwrap();
-    let author_display = crate::specified::presentation_declarations("display", "grid").unwrap();
-    let author_revert = crate::specified::presentation_declarations("display", "revert").unwrap();
-    let pres_revert = crate::specified::presentation_declarations("display", "revert").unwrap();
+    let ua_display = crate::parse_inline_style("display: flex");
+    let author_display = crate::parse_inline_style("display: grid");
+    let author_revert = crate::parse_inline_style("display: revert");
     let decl = |value, specificity, source_order, origin| MatchedDeclaration {
         value,
         important: false,
@@ -306,25 +302,12 @@ fn revert_rolls_back_to_lower_origin_or_unsets() {
         StyleContext::on(MediaEnvironment::default()),
     );
     assert_eq!(style.display, Display::Flex);
-
-    // Presentation revert rolls back to Author declaration.
-    let (style, _) = cascade(
-        vec![
-            decl(&ua_display[0].value, 1, 0, CascadeOrigin::UserAgent),
-            decl(&author_display[0].value, 10, 1, CascadeOrigin::Author),
-            decl(&pres_revert[0].value, u32::MAX, 2, CascadeOrigin::Presentation),
-        ],
-        None,
-        StyleContext::on(MediaEnvironment::default()),
-    );
-    assert_eq!(style.display, Display::Grid);
 }
 
 #[test]
 fn currentcolor_resolves_across_color_properties_and_custom_mixes() {
-    use crate::parser::parse_inline_style;
+    use crate::parser::{parse_inline_style, parse_inline_style_with_diagnostics};
     use crate::property::{AutoColor, BackgroundImage, ColorOrCurrent, TextShadow};
-    use crate::specified::presentation_declarations;
     use acacia_core::Color;
 
     // Parent provides `color: red`; child sets `color: currentcolor` (keeps parent's color)
@@ -432,9 +415,18 @@ fn currentcolor_resolves_across_color_properties_and_custom_mixes() {
     assert!((var_child.background_color.b - 1.0).abs() < 1e-4);
 
     // Invalid property with `currentcolor` is still refused eagerly.
-    assert!(presentation_declarations("width", "currentcolor").is_err());
-    assert!(presentation_declarations("background-color", "currentcolor garbage").is_err());
-    assert!(presentation_declarations("border-top-color", "currentcolor").is_ok());
+    assert!(parse_inline_style_with_diagnostics("width: currentcolor").0.is_empty());
+    assert!(
+        parse_inline_style_with_diagnostics("background-color: currentcolor garbage")
+            .0
+            .is_empty()
+    );
+    assert_eq!(
+        parse_inline_style_with_diagnostics("border-top-color: currentcolor")
+            .0
+            .len(),
+        1
+    );
     let _ = Color::BLACK;
     let _ = ColorOrCurrent::CurrentColor;
 }

@@ -51,13 +51,14 @@ fn element_at(world: &World, window_position: [f32; 2]) -> Option<String> {
 /// element the outline lists. The synthetic root wrapper has no id, so a
 /// background click yields `None`.
 fn data_acacia_id_for(state: &MountedUiInstance, dom_index: u32) -> Option<String> {
+    let view = state.view();
     let mut current = Some(dom_index);
     while let Some(idx) = current {
-        let node = state.dom().nodes.get(idx as usize)?;
-        if let Some(local_id) = &node.local_id {
+        let live = view.live_node(idx)?;
+        if let Some(local_id) = &live.node().local_id {
             return Some(local_id.clone());
         }
-        current = node.parent;
+        current = live.parent();
     }
     None
 }
@@ -75,10 +76,8 @@ fn element_rect(world: &World, acacia_id: &str) -> Option<[f32; 4]> {
 /// live element carries the id.
 fn selection_highlight_rect(state: &MountedUiInstance, acacia_id: &str) -> Option<[f32; 4]> {
     let dom_index = state
-        .dom()
-        .nodes
-        .iter()
-        .position(|node| node.local_id.as_deref() == Some(acacia_id))? as u32;
+        .live_nodes()
+        .find_map(|live| (live.node().local_id.as_deref() == Some(acacia_id)).then_some(live.index()))?;
 
     let rect = state.layout_rect(dom_index)?;
     Some([rect.x, rect.y, rect.width, rect.height])

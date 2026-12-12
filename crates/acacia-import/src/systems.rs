@@ -121,7 +121,7 @@ fn missing_outputs(
     let removed = removed
         .iter()
         .map(|path| {
-            if path == service.asset_dir() {
+            if transaction.is_asset_dir(path) {
                 Ok("assets".to_string())
             } else {
                 transaction.registry_asset_path(path).map_err(|error| error.to_string())

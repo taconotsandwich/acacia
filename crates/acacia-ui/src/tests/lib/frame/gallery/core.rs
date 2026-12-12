@@ -588,6 +588,71 @@ pub(super) fn bindings() {
     select_options::select_presentation_and_binding_writes_resolve_both_facets_and_refuse_unknown_keys();
     read_only_binding_preserves_copy_and_applies_to_pending_paste();
     digit_only_fields_filter_typing_and_pending_paste_after_a_binding_change();
+    bind_style_drives_layout_geometry();
+}
+
+fn bind_style_drives_layout_geometry() {
+    use acacia_ui_api::{UiCollectionFieldId, UiCollectionId};
+    use acacia_ui_mount::{UiCollectionRecord, replace_presentation_collection, set_presentation_binding};
+
+    let markup = concat!(
+        "<html><head><style>",
+        "html, body { margin: 0; padding: 0; width: 400px; height: 200px; }",
+        "#bar { width: calc(var(--w, 0) * 1px); height: calc(var(--h, 0) * 1px); }",
+        ".row { width: calc(var(--item-w, 0) * 1px); height: 20px; }",
+        "</style><template name=\"row\">",
+        "<div id=\"row\" class=\"row\" acacia-item-key=\"$key\" ",
+        "style=\"--item-w: 0\" acacia-bind-style=\"--item-w: $item.w\"></div>",
+        "</template></head><body>",
+        "<div id=\"bar\" style=\"--w: 20; --h: 10\" acacia-bind-style=\"--w: width; --h: height\"></div>",
+        "<div id=\"list\" acacia-items=\"items\" acacia-item-template=\"row\"></div>",
+        "</body></html>",
+    );
+    let (mut world, entity) = input_canvas(markup, 400, 200);
+    let bar = node_index(&world, entity, "#bar");
+    let initial = canvas(&world, entity).layout_rect(bar).unwrap();
+    assert_eq!([initial.width, initial.height], [20.0, 10.0]);
+
+    let items = UiCollectionId::from_name("items");
+    let item_w = UiCollectionFieldId::from_name("w");
+    let row_key = UiSelectionKey::Integer(1);
+    let apply = |world: &mut World, width: f64, height: f64, row_width: f64| {
+        let state = world.resource_mut::<UiDocumentStore>().get_mut(entity).unwrap();
+        set_presentation_binding(state, UiBindingId::from_name("width"), UiBindingValue::number(width)).unwrap();
+        set_presentation_binding(state, UiBindingId::from_name("height"), UiBindingValue::number(height)).unwrap();
+        replace_presentation_collection(
+            state,
+            items,
+            vec![UiCollectionRecord::new(
+                row_key.clone(),
+                vec![(item_w, UiBindingValue::number(row_width))],
+            )],
+        )
+        .unwrap();
+        ui_frame_context_system(world);
+        ui_style_resolution_system(world);
+        ui_layout_system(world);
+    };
+
+    apply(&mut world, 120.0, 35.0, 84.0);
+    let state = canvas(&world, entity);
+    let list_id = state.element_handle("list").unwrap();
+    let row_handle = state.collection_item_handle(list_id, &row_key, "row").unwrap();
+    let row_node = state.resolve(row_handle).unwrap();
+    let first_bar = state.layout_rect(bar).unwrap();
+    let first_row = state.layout_rect(row_node).unwrap();
+    assert_eq!([first_bar.width, first_bar.height], [120.0, 35.0]);
+    assert_eq!([first_row.width, first_row.height], [84.0, 20.0]);
+    drop(state);
+
+    apply(&mut world, 64.0, 48.0, 156.0);
+    let state = canvas(&world, entity);
+    let row_handle = state.collection_item_handle(list_id, &row_key, "row").unwrap();
+    let row_node = state.resolve(row_handle).unwrap();
+    let second_bar = state.layout_rect(bar).unwrap();
+    let second_row = state.layout_rect(row_node).unwrap();
+    assert_eq!([second_bar.width, second_bar.height], [64.0, 48.0]);
+    assert_eq!([second_row.width, second_row.height], [156.0, 20.0]);
 }
 
 pub(super) fn input_prompts() {

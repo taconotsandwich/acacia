@@ -4,7 +4,6 @@ use acacia_editor::{
 };
 use acacia_editor_host::session_thread::SessionHandle;
 use acacia_editor_ui::{
-    collection_elements::CollectionElements,
     elements::Elements,
     panels::{SHELL_PANELS, ShellPanel, ShellPanelProvider},
 };
@@ -43,7 +42,6 @@ struct Capture {
 #[derive(Clone, Default)]
 pub struct Timeline {
     document: Option<(acacia_ui_api::UiDocumentInstanceId, u32)>,
-    items: CollectionElements,
     bounds: [f32; 4],
     context: String,
     capture: Option<Capture>,
@@ -55,10 +53,6 @@ pub struct Timeline {
 }
 
 impl Timeline {
-    pub fn poll(&mut self, snapshot: &UiPresentationSnapshot) -> Vec<UiElementId> {
-        self.items.poll(snapshot)
-    }
-
     pub fn cancel(&mut self, session: &SessionHandle) -> Result<(), String> {
         self.details.cancel();
         self.tween.cancel(session)?;
@@ -380,10 +374,6 @@ impl ShellPanel for Timeline {
 
     fn dock_panel(&self) -> &'static str {
         "timeline"
-    }
-
-    fn poll(&mut self, snapshot: &UiPresentationSnapshot) -> Vec<UiElementId> {
-        Timeline::poll(self, snapshot)
     }
 
     fn observe(

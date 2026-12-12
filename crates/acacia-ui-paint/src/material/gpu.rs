@@ -572,6 +572,7 @@ impl UiMaterialGpuState {
                 .find(|(name, _)| *name == prop.name)
                 .and_then(|(_, val)| match val {
                     Value::Asset(id) => Some(*id),
+                    Value::String(key) => super::resolve_texture_key(assets, key),
                     _ => None,
                 })
                 .or_else(|| {

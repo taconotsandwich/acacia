@@ -1,9 +1,8 @@
 <html><head><link rel="acacia-component" href="tooltip.html"><link rel="acacia-component" href="transport.html"><style>
 .game-toolbar { display: flex; flex-direction: row; align-items: center; height: 26px; flex-shrink: 0; padding: 2px 8px; gap: 6px; border-width: 0; background-color: var(--bg-header); }
 .game-combo { display: flex; flex-direction: row; align-items: center; width: 168px; height: 22px; flex-shrink: 0; padding: 0 7px; gap: 6px; border-width: 0; border-radius: var(--r-sm); background-color: var(--bg-raised); color: var(--text); font-size: 11px; text-align: left; cursor: pointer; pointer-events: auto; }
-.game-combo > * { pointer-events: none; }
-.game-combo label { flex-grow: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; pointer-events: none; }
-.game-combo img { position: relative; top: -1px; width: 12px; height: 12px; flex-shrink: 0; opacity: 0.72; pointer-events: none; }
+.game-combo label { flex-grow: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.game-combo img { position: relative; top: -1px; width: 12px; height: 12px; flex-shrink: 0; opacity: 0.72; }
 .game-combo:hover { background-color: var(--bg-raised-hover); }
 .game-combo:active { background-color: var(--bg-raised-active); }
 .game-combo.picker-open { background-color: var(--bg-raised-hover); box-shadow: 0 0 0 2px var(--focus-ring); }
@@ -16,17 +15,17 @@
 #game-camera-status { position: absolute; left: 0; top: 0; width: 100%; height: 100%; align-content: center; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: right; color: var(--text-2); font-size: 11px; pointer-events: none; }
 .game-stage { position: relative; display: flex; flex-direction: row; align-items: center; justify-content: center; flex-grow: 1; min-height: 0; overflow: hidden; background-color: #08090d; }
 .game-frame { position: absolute; left: 0; top: 0; width: 100%; height: 100%; min-width: 0; min-height: 0; flex-shrink: 0; border-radius: var(--r-sm); box-shadow: var(--shadow-3); overflow: hidden; }
+.game-frame.fitted { left: calc(var(--x, 0) * 1px); top: calc(var(--y, 0) * 1px); width: calc(var(--w, 0) * 1px); height: calc(var(--h, 0) * 1px); }
 .game-frame-border { position: absolute; left: 0; top: 0; width: 100%; height: 100%; border-width: 0; pointer-events: none; }
 #game-empty { position: absolute; left: 8px; right: 8px; top: 0; bottom: 0; align-content: center; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: center; color: var(--text-2); font-size: 12px; pointer-events: none; }
 .game-stats { position: absolute; left: 8px; right: 8px; bottom: 8px; display: flex; flex-direction: row; align-items: center; max-width: 460px; height: 28px; padding: 0 8px; border-width: 0; border-radius: var(--r-md); background-color: rgba(26, 27, 34, 0.94); box-shadow: var(--shadow-2); font-size: 11px; pointer-events: none; }
 .game-stats label { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .game-stats label:first-child { flex-grow: 1; }
 .game-stats label:last-child { flex-shrink: 0; color: var(--text-2); text-align: right; }
-.game-profile-popup { position: relative; padding: 4px 0; border-width: 0; border-radius: var(--r-lg); background-color: var(--bg-overlay); box-shadow: var(--shadow-3); overflow: hidden; }
+.game-profile-popup { position: relative; width: calc(var(--w, 120) * 1px); height: calc(var(--h, 26) * 1px); padding: 4px 0; border-width: 0; border-radius: var(--r-lg); background-color: var(--bg-overlay); box-shadow: var(--shadow-3); overflow: hidden; }
 #game-profile-options { position: absolute; left: 4px; top: 4px; right: 4px; bottom: 4px; display: flex; flex-direction: column; overflow-y: auto; gap: 1px; }
 .game-option { display: flex; flex-direction: row; align-items: center; width: 100%; height: 24px; flex-shrink: 0; padding: 0 8px; border-radius: var(--r-sm); background-color: transparent; color: var(--text); font-size: 11px; text-align: left; cursor: pointer; pointer-events: auto; }
-.game-option > * { pointer-events: none; }
-.game-option label { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; pointer-events: none; }
+.game-option label { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .game-option.current { background-color: var(--bg-selected); font-weight: 600; }
 .game-option:hover { background-color: var(--bg-hover); }
 .game-option:active { background-color: var(--bg-active); }
@@ -48,18 +47,18 @@
      camera status over a black stage, which centres the frame at the
      profile's aspect. The script sizes the frame. -->
 <acacia-component name="editor-game-view-panel">
-  <div id="game-panel" class="panel" tabindex="-1">
+  <div id="game-panel" class="panel" tabindex="-1" style="--x: 0; --y: 0; --w: 0; --h: 0" acacia-bind-style="--x: game-panel-x; --y: game-panel-y; --w: game-panel-w; --h: game-panel-h">
     <div class="game-toolbar">
       <button id="game-profile" class="game-combo" command="--game-profile" acacia-focusable="false" interestfor="game-profile-tip"><label id="game-profile-value" acacia-bind-text="game-profile-label"></label><img src="project://assets/ui/icons/chevron-down.png"><editor-tooltip text="Choose Game View preview profile" id="game-profile-tip"></editor-tooltip></button>
       <button id="game-scale-fit" class="flat-button game-scale-label" command="--game-scale-fit" acacia-focusable="false" aria-label="Fit Game View" interestfor="game-scale-fit-tip"><label acacia-bind-text="game-scale-label"></label><editor-tooltip text="Scale in physical pixels. Click to fit; middle-drag or Shift+wheel to pan." id="game-scale-fit-tip"></editor-tooltip></button>
-      <div class="slider-host game-scale"><input id="game-scale" type="range" class="flat-slider" min="0" max="1" acacia-bind-value="game-scale" aria-label="Game View scale"><div class="slider-track"><div id="game-scale-fill" class="slider-fill"></div><div id="game-scale-knob" class="slider-knob"></div></div></div>
+      <div class="slider-host game-scale"><input id="game-scale" type="range" class="flat-slider" min="0" max="1" acacia-bind-value="game-scale" aria-label="Game View scale"></div>
       <div class="game-separator"></div>
-      <div class="flat-toggle-wrap"><input id="game-stats" type="checkbox" class="flat-toggle" acacia-bind-checked="game-stats" acacia-focusable="false" aria-label="Show camera stats" interestfor="game-stats-tip"><img src="project://assets/ui/icons/chart-bar.png"><editor-tooltip text="Show camera stats" id="game-stats-tip"></editor-tooltip></div>
+      <label class="flat-toggle-wrap" interestfor="game-stats-tip"><input id="game-stats" type="checkbox" class="flat-toggle" acacia-bind-checked="game-stats" acacia-focusable="false" aria-label="Show camera stats"><img src="project://assets/ui/icons/chart-bar.png"><editor-tooltip text="Show camera stats" id="game-stats-tip"></editor-tooltip></label>
       <label id="game-cursor-hint" acacia-bind-hidden="!game-cursor-hint">Shift+Esc releases the cursor</label>
       <div class="game-status" interestfor="game-status-tip"><label id="game-camera-status" acacia-bind-text="game-camera-status"></label><editor-bound-tooltip text="game-camera-status" style="position-area: bottom span-left;" id="game-status-tip"></editor-bound-tooltip></div>
     </div>
     <div id="game-stage" class="game-stage">
-      <div id="game-input" class="game-frame" tabindex="0" acacia-bind-key-claims="game-key-claims" aria-label="Game View">
+      <div id="game-input" class="game-frame" tabindex="0" acacia-bind-class="game-input-class" acacia-bind-key-claims="game-key-claims" aria-label="Game View" style="--x: 0; --y: 0; --w: 0; --h: 0" acacia-bind-style="--x: game-input-x; --y: game-input-y; --w: game-input-w; --h: game-input-h">
         <div class="game-frame-border"></div>
         <img id="game-surface">
         <label id="game-empty" acacia-bind-hidden="!game-empty-shown" acacia-bind-text="game-empty"></label>
@@ -72,7 +71,7 @@
 <!-- The combo's option list: under the field, at least 120px wide, and as
      tall as its options up to 260px; the script sizes and opens it. -->
 <acacia-component name="editor-game-profile-popup">
-  <menu id="game-profile-popup" class="game-profile-popup" popover="auto" style="margin-top: 4px;">
+  <menu id="game-profile-popup" class="game-profile-popup" popover="auto" style="margin-top: 4px; --w: 120; --h: 26" acacia-bind-style="--w: game-profile-popup-w; --h: game-profile-popup-h">
     <div id="game-profile-options" acacia-items="game-profiles" acacia-item-template="game-profile-option"></div>
   </menu>
 </acacia-component>

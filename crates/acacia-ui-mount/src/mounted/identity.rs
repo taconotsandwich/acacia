@@ -88,7 +88,9 @@ impl MountedUiInstance {
         let generation = if (owner_or_node as usize) < self.authored_children.len() {
             self.generation
         } else if let Some((view, item)) = self.projected_item(owner_or_node) {
-            self.collections.projection(view).expect("projected view").items[item].generation
+            self.collections.projection(view).expect("projected view").mounted[item]
+                .1
+                .generation
         } else {
             return UiElementId::NONE;
         };
@@ -206,7 +208,7 @@ impl MountedUiInstance {
         let element = crate::systems::controls::select::popup(self.view(), element).unwrap_or(element);
         let index = self.collection_views.iter().position(|view| view.element == element)?;
         let projection = self.collections.projection(index)?;
-        let item = &projection.items[projection.item_of(key)?];
+        let item = &projection.mounted[projection.item_of(key)?].1;
         (item.root..item.root + item.length)
             .find(|&node| {
                 let node = &self.dom.nodes[node as usize];
@@ -242,7 +244,7 @@ impl MountedUiInstance {
 
     pub(crate) fn find_local_node(&self, origin: u32, authored_id: &str) -> Option<u32> {
         if let Some((view, item)) = self.projected_item(origin) {
-            let item = &self.collections.projection(view)?.items[item];
+            let item = &self.collections.projection(view)?.mounted[item].1;
             return (item.root..item.root + item.length).find(|&node| {
                 let node = &self.dom.nodes[node as usize];
                 node.local_id.as_deref() == Some(authored_id) || node.id.as_deref() == Some(authored_id)
@@ -265,10 +267,12 @@ impl MountedUiInstance {
         self.slot_base = previous.slot_base;
         self.slot_capacity = previous.slot_capacity;
         self.slot_extra.clear();
-        self.generation = previous
+        let next = previous
             .generation
-            .max(previous.collections.latest_generation())
+            .max(previous.max_generation)
             .checked_add(1)
             .expect("UI identity generation exhausted");
+        self.generation = next;
+        self.max_generation = next;
     }
 }

@@ -32,8 +32,8 @@ use acacia_ui_api::{UiAuthoringDigest, UiBindingId};
 use serde::{Deserialize, Serialize};
 
 pub use binding::{
-    CompiledBinding, CompiledBindingKind, CompiledBindingSlot, CompiledBindingSurface, binding_attribute,
-    binding_attributes, binding_inverts, binding_selection_mode, bound_property,
+    CompiledBinding, CompiledBindingKind, CompiledBindingSlot, CompiledBindingSurface, CompiledBindingTarget,
+    binding_attribute, binding_attributes, binding_inverts, binding_selection_mode, bound_property,
 };
 pub use collection::{
     CompiledCollectionField, CompiledCollectionView, CompiledItemBinding, CompiledItemSource, CompiledItemTemplate,
@@ -51,20 +51,18 @@ pub use style::{
 };
 pub use text::{CompiledTextSlot, writable_text_slot};
 
-/// The version of the compiled document schema. It stays at 0.
+/// The version of the compiled document schema.
 ///
 /// Bytes written by a different version are rejected: a compiled document is
 /// build output, and a stale one is rebuilt rather than interpreted.
 ///
 /// Adding a longhand breaks nothing: a declaration is stored under its
 /// property identifier, so documents written before the longhand existed still
-/// read. A binding names what it drives by property identifier for the same
-/// reason. Changing how an existing declaration is stored does break them, and
-/// this check does not notice, since the version stays the same:
-/// `compiled/declarations.txt` notices, the importer's cache key follows its
-/// digest so stale imports rebuild, and the commit that changes a row states
-/// the break.
-pub const COMPILED_UI_DOCUMENT_SCHEMA_VERSION: u32 = 0;
+/// read. Changing how an existing declaration is stored breaks them:
+/// `compiled/declarations.txt` tracks both the schema version and every stored
+/// declaration shape, and the importer's cache key follows its digest so stale
+/// imports rebuild.
+pub const COMPILED_UI_DOCUMENT_SCHEMA_VERSION: u32 = 1;
 
 /// The tables a compiled document is made of.
 ///

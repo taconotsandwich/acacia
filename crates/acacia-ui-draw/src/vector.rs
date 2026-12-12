@@ -12,7 +12,6 @@ use acacia_core::Rect;
 use acacia_loader::AssetServer;
 use acacia_ui_api::UiFillRule;
 use acacia_ui_core::UiVectorImage;
-use acacia_ui_layout::DirtyFlags;
 use acacia_ui_paint::UiPathVertex;
 use lyon_tessellation::path::math::{Point, Transform, vector};
 
@@ -31,13 +30,13 @@ pub(super) fn resolve_vector_images(store: &mut UiDocumentStore, server: &AssetS
     for (_, state) in store.iter_mut() {
         let view = state.view();
         let mut changed = Vec::new();
-        for (index, node) in view.nodes.iter().enumerate() {
-            let idx = index as u32;
-            let current = node.vector_image.as_deref();
-            if current.is_none() && view.node(idx).tag != "img" {
+        for live in view.live_nodes() {
+            let idx = live.index();
+            let current = live.state().vector_image.as_deref();
+            if current.is_none() && live.node().tag != "img" {
                 continue;
             }
-            let key = (view.node(idx).tag == "img")
+            let key = (live.node().tag == "img")
                 .then(|| view.value(idx, "src"))
                 .flatten()
                 .filter(|key| !key.is_empty());
@@ -72,13 +71,13 @@ pub(super) fn resolve_vector_images(store: &mut UiDocumentStore, server: &AssetS
                 }
             };
             if next.is_some() || current.is_some() {
-                changed.push((index, next));
+                changed.push((idx, next));
             }
         }
-        for (index, next) in changed {
-            state.nodes[index].vector_image = next.map(Box::new);
-            state.nodes[index].mark(DirtyFlags::PAINT_DIRTY);
-            state.geometry_cache.remove(index as u32);
+        for (idx, next) in changed {
+            if let Some(mut live) = state.live_node_mut(idx) {
+                live.set_vector_image(next);
+            }
         }
     }
 }
@@ -101,9 +100,9 @@ pub(super) fn append_vector_image(
     layout: &Rect,
     opacity: f32,
 ) {
-    let drawing = view.nodes[idx as usize]
-        .vector_image
-        .as_deref()
+    let drawing = view
+        .live_node(idx)
+        .and_then(|live| live.state().vector_image.as_deref())
         .and_then(|source| source.drawing.as_deref());
     let Some(drawing) = drawing else { return };
     let cb_width =

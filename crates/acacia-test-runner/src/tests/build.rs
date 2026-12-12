@@ -109,3 +109,69 @@ fn unsupported_player_runtimes_fail_before_resolving_a_project() {
         assert!(!project.exists());
     }
 }
+
+#[test]
+fn native_discovery_image_prepares_editor_imports_before_plugin_resolution_or_publish() {
+    let directory = tempfile::tempdir().unwrap();
+    let project = directory.path().join("project");
+    std::fs::create_dir_all(project.join("caches")).unwrap();
+    std::fs::write(
+        project.join("acacia.toml"),
+        concat!(
+            "[project]\nname = \"prep-order\"\n",
+            "[engine]\nversion = \"0.1.0\"\n",
+            "[engine.packages]\nenabled = []\n",
+            "[native_plugins]\nmissing = { path = \"missing-plugin\", importers = false }\n",
+        ),
+    )
+    .unwrap();
+    // A regular file where the import store directory belongs ensures import
+    // preparation fails even when a worker binary happens to be staged beside
+    // this test executable.
+    std::fs::write(project.join("caches/imports"), b"not-a-store-directory").unwrap();
+
+    let failure = project_image(
+        &project,
+        TestBuildRequest::default(),
+        &Default::default(),
+        &Arc::new(AtomicBool::new(false)),
+    )
+    .unwrap_err();
+    assert_eq!(failure.kind, FailureKind::Setup, "{failure}");
+    assert!(
+        failure.message.contains("import"),
+        "expected import preparation failure before plugin resolution, got: {failure}"
+    );
+    assert!(
+        !failure.message.contains("missing-plugin"),
+        "import preparation must run before native plugin resolution: {failure}"
+    );
+    assert!(
+        !acacia_project::native_plugins::play_image::image_root(&project).exists(),
+        "no native play image should be generated or published when import preparation fails"
+    );
+}
+
+#[test]
+fn import_failure_maps_cancellation_timeout_and_setup_kinds() {
+    let target = acacia_asset::ImportTarget::editor();
+    let context = acacia_import::ImportFailureContext::Project {
+        project_root: "project".to_owned(),
+    };
+    for (kind, expected) in [
+        (acacia_import::ImportFailureKind::Canceled, FailureKind::Canceled),
+        (acacia_import::ImportFailureKind::TimedOut, FailureKind::Timeout),
+        (acacia_import::ImportFailureKind::StoreRejected, FailureKind::Setup),
+    ] {
+        let error = acacia_import::ImportFailure::new(
+            acacia_import::ImportFailurePhase::Preparation,
+            kind,
+            target.clone(),
+            context.clone(),
+            "synthetic import failure",
+        )
+        .unwrap();
+        let failure = import_failure(error);
+        assert_eq!(failure.kind, expected, "{kind:?}: {failure}");
+    }
+}

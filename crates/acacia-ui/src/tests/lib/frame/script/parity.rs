@@ -30,23 +30,23 @@ fn bindings_and_lookup_are_scoped_to_the_requested_document_instance() {
 }
 
 #[test]
-fn script_compound_style_payload_lives_in_the_command_queue_arena() {
-    use acacia_ui_api::{
-        UiPropertyValue, UiPropertyValueData, UiTransformList, UiTransformOp, UiTransformOpData,
-    };
-    let (mut world, canvas) = world("<div id=panel></div>");
+fn script_class_switch_and_compound_control_payload_live_in_the_command_queue_arena() {
+    let (mut world, canvas) = world(concat!(
+        r#"<html><head><style>.rotated { transform: rotate(0.5rad); } .kw { color: #00ff00; }</style></head>"#,
+        r#"<body><div id="panel"></div><input id="field" type="text" value="let x"></input></body></html>"#,
+    ));
     let panel = element(&world, canvas, "panel");
-    let write = queue(&mut world, |commands| {
+    let field = element(&world, canvas, "field");
+    let (classed, ranged) = queue(&mut world, |commands| {
         commands.text_value("preceding unrelated bytes");
-        let value = commands.style_value(|arena| {
-            UiPropertyValue::new(UiPropertyValueData::TransformList(UiTransformList {
-                operations: arena.push_slice(&[UiTransformOp::new(UiTransformOpData::Rotate(0.5))]),
-            }))
-        });
-        commands.set(panel, acacia_ui_style::longhand_id("transform").unwrap(), value)
+        (
+            commands.set_class(panel, "rotated", true),
+            commands.set_text_ranges(field, &[(0..3, "kw")]),
+        )
     });
     frame(&mut world);
-    served(&world, write);
+    served(&world, classed);
+    served(&world, ranged);
     let store = world.resource::<UiDocumentStore>();
     let state = store.get(canvas).unwrap();
     assert_eq!(
@@ -55,6 +55,16 @@ fn script_compound_style_payload_lives_in_the_command_queue_arena() {
             .style(state.resolve(panel).unwrap())
             .transform
             .ops()
+            .len(),
+        1
+    );
+    assert_eq!(
+        state
+            .view()
+            .live_node(state.resolve(field).unwrap())
+            .unwrap()
+            .state()
+            .text_ranges
             .len(),
         1
     );

@@ -260,8 +260,11 @@ fn click_on_second_field_after_drafting_the_first_reaches_it() {
     let open = {
         let store = app.world.resource::<UiDocumentStore>();
         let document = store.get(entity).unwrap();
-        let popup = document.element_handle("field-picker-popup").unwrap();
-        document.view().is_open_popup(document.resolve(popup).unwrap())
+        let select = document
+            .resolve(document.element_handle("field-enum-select").unwrap())
+            .unwrap();
+        acacia_ui_mount::systems::controls::select::popup(document.view(), select)
+            .is_some_and(|popup| document.view().is_open_popup(popup))
     };
     assert!(open, "the click reaches the dropdown and opens it");
     app.shutdown().unwrap();

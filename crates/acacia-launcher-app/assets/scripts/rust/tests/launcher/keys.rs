@@ -264,12 +264,12 @@ fn delete_and_accelerator_backspace_request_legal_removals() {
     fixture.press(&[], "Delete");
     let request = take_request(&mut fixture).unwrap();
     assert_eq!(request.path, std::path::PathBuf::from(&keys[0]));
-    assert!((request.remove, request.trash) == (false, true));
+    assert!((request.remove, request.trash) == (true, true));
 
     fixture.press(&[ACCELERATOR], "Backspace");
     let request = take_request(&mut fixture).unwrap();
     assert_eq!(request.path, std::path::PathBuf::from(&keys[0]));
-    assert!((request.remove, request.trash) == (false, true));
+    assert!((request.remove, request.trash) == (true, true));
 
     // A missing project only offers Remove from List.
     std::fs::remove_dir_all(&keys[0]).unwrap();

@@ -128,10 +128,6 @@ internal sealed class TweenPreparedClip : IDisposable
                     case "camera_field_of_view": Byte(7); UInt64(adapter.Entity!.Value); break;
                     case "camera_orthographic_size": Byte(8); UInt64(adapter.Entity!.Value); break;
                     case "material": Byte(9); UInt64(adapter.IdLo!.Value); UInt64(adapter.IdHi!.Value); Text(adapter.Parameter!); break;
-                    case "ui": Byte(10); UInt64(adapter.Entity!.Value); UInt64(adapter.Slot!.Value);
-                        UInt32(adapter.Generation!.Value); UInt32(adapter.Property!.Value); break;
-                    case "ui_material": Byte(11); UInt64(adapter.Entity!.Value); UInt64(adapter.Slot!.Value);
-                        UInt32(adapter.Generation!.Value); Text(adapter.Parameter!); break;
                     default: throw new TweenException(TweenError.MissingBinding);
                 }
             }

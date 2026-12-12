@@ -174,6 +174,10 @@ const ACTION_ATTRIBUTES: &[&str] = &[
     "acacia-drop",
 ];
 
+/// The attribute binding numeric slots or item fields to inline custom
+/// properties declared in the same element's `style` attribute.
+pub const BIND_STYLE_ATTRIBUTE: &str = "acacia-bind-style";
+
 /// The attribute naming the events an element hears from the elements below
 /// it, as a space-separated list of event names.
 pub const EVENT_LISTEN_ATTRIBUTE: &str = "acacia-on";
@@ -203,7 +207,6 @@ const CONTROL_ATTRIBUTES: &[&str] = &[
     "min",
     "max",
     "step",
-    "indeterminate",
     "aria-orientation",
     "inputmode",
     SELECTION_MODE_ATTRIBUTE,
@@ -410,6 +413,9 @@ pub fn core_authoring_fragment() -> UiAuthoringFragment {
             .core_entry(UiAuthoringEntryKind::Attribute, attribute, BINDING_SCENARIO)
             .expect("binding attribute names are descriptor keys");
     }
+    fragment = fragment
+        .core_entry(UiAuthoringEntryKind::Attribute, BIND_STYLE_ATTRIBUTE, BINDING_SCENARIO)
+        .expect("binding attribute names are descriptor keys");
     fragment
 }
 

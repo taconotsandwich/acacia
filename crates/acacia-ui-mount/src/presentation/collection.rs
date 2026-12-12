@@ -143,13 +143,29 @@ pub fn validate(
         return Err(UiCommandError::UnknownElement);
     }
     let required = required_fields(state, collection);
-    let static_keys: Vec<_> = state
-        .collection_views_of(collection)
-        .filter(|view| crate::systems::controls::select::popup_owner(state.view(), view.element).is_some())
-        .flat_map(|view| &state.authored_children[view.element as usize])
-        .filter(|&&option| state.view().node(option).tag == "option")
-        .map(|&option| crate::systems::controls::select::key(state.view(), option))
-        .collect();
+    let mut other_select_keys = Vec::new();
+    for (view_index, view) in state.collection_views.iter().enumerate() {
+        if view.collection != collection {
+            continue;
+        }
+        let Some(select) = crate::systems::controls::select::collection_owner(state.view(), view.element) else {
+            continue;
+        };
+        let template_is_option = state
+            .item_template(view.template)
+            .and_then(|template| template.dom.nodes.get(template.dom.root as usize))
+            .is_some_and(|node| node.tag == "option");
+        if !template_is_option {
+            continue;
+        }
+        let dom = state.view();
+        for option in crate::systems::controls::select::options(dom, select) {
+            if state.projected_item(option).map(|(owner_view, _)| owner_view) == Some(view_index) {
+                continue;
+            }
+            other_select_keys.push(crate::systems::controls::select::key(dom, option));
+        }
+    }
     for (position, record) in records.iter().enumerate() {
         let mut parent = record.parent.as_ref();
         let mut depth = 0;
@@ -164,7 +180,7 @@ pub fn validate(
             parent = ancestor.parent.as_ref();
             depth += 1;
         }
-        if static_keys.contains(&record.key) {
+        if other_select_keys.contains(&record.key) {
             return Err(UiCommandError::TransactionRejected);
         }
         if position_of(&records[position + 1..], &record.key).is_some() {
@@ -217,27 +233,22 @@ fn required_fields(state: &MountedUiInstance, collection: UiCollectionId) -> Vec
 /// Store `records` and project them, reporting whether anything changed.
 fn commit(state: &mut MountedUiInstance, collection: UiCollectionId, records: Vec<UiCollectionRecord>) -> bool {
     let previous = state.collection_records(collection).unwrap_or_default().to_vec();
-    let views: Vec<_> = state
-        .collection_views_of(collection)
-        .map(|view| crate::systems::controls::select::popup_owner(state.view(), view.element).unwrap_or(view.element))
-        .collect();
-    let selections: Vec<_> = views
+    let mut selects: Vec<(u32, bool)> = Vec::new();
+    let mut non_select_views: Vec<u32> = Vec::new();
+    for view in state.collection_views_of(collection) {
+        if let Some(select) = crate::systems::controls::select::collection_owner(state.view(), view.element) {
+            if !selects.iter().any(|&(known, _)| known == select) {
+                let had_enabled = crate::systems::controls::select::has_enabled_option(state.view(), select);
+                selects.push((select, had_enabled));
+            }
+        } else {
+            non_select_views.push(view.element);
+        }
+    }
+    let selections: Vec<_> = non_select_views
         .into_iter()
         .map(|element| {
             let mut selection = state.selection_at(element).clone();
-            if let Some(popup) = crate::systems::controls::select::popup(state.view(), element) {
-                let static_keys: Vec<_> = state.authored_children[popup as usize]
-                    .iter()
-                    .copied()
-                    .filter(|&option| state.view().node(option).tag == "option")
-                    .map(|option| crate::systems::controls::select::key(state.view(), option))
-                    .collect();
-                selection
-                    .keys
-                    .retain(|key| static_keys.contains(key) || records.iter().any(|record| &record.key == key));
-                selection.index = None;
-                return (element, selection);
-            }
             selection
                 .keys
                 .retain(|key| records.iter().any(|record| &record.key == key));
@@ -258,10 +269,12 @@ fn commit(state: &mut MountedUiInstance, collection: UiCollectionId, records: Ve
         return false;
     }
     state.project_collection(collection);
+    for (select, had_enabled) in selects {
+        crate::systems::controls::select::reconcile_options(state, select, had_enabled);
+    }
     for (element, selection) in selections {
-        state.set_selection_at(element, selection);
-        if crate::systems::controls::select::is_select(state.view(), element) {
-            state.mark_dirty(element, acacia_ui_layout::DirtyFlags::LAYOUT_DIRTY);
+        if let Some(mut live) = state.live_node_mut(element) {
+            live.set_selection(selection);
         }
     }
     true

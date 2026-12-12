@@ -25,7 +25,7 @@ mod text_selection;
 mod tree;
 mod value;
 
-use acacia_ui_api::{UiActionId, UiCommandError, UiElementId, UiPropertyId, UiPropertyValue, UiStateId};
+use acacia_ui_api::{UiActionId, UiCommandError, UiElementId, UiStateId};
 
 use crate::mounted::UiHandleRefusal;
 use crate::{DomTree, MountedUiInstance, UiDocumentStore};
@@ -115,66 +115,8 @@ pub fn set_presentation_text(
     value: &str,
 ) -> Result<bool, UiCommandError> {
     let node = element_of(state, element)?;
-    state.write_text_at(node, value).map_err(Into::into)
-}
-
-/// Write one canonical longhand onto an element, as if the author had written
-/// it inline.
-///
-/// The property is named by its registry identifier and the value is the
-/// canonical typed value, so no CSS is composed here and none is parsed. That
-/// longhand's own row says which payload kinds and which keywords it accepts,
-/// and anything else is refused at the write instead of being stored and
-/// dropped later. `arena` holds the bytes any reference in `value` points
-/// into.
-///
-/// Returns whether the mutation changed anything.
-pub fn set_presentation_style(
-    state: &mut MountedUiInstance,
-    element: UiElementId,
-    property: UiPropertyId,
-    value: &UiPropertyValue,
-    arena: &[u8],
-) -> Result<bool, UiCommandError> {
-    let node = element_of(state, element)?;
-    state.write_style_at(node, property, value, arena).map_err(Into::into)
-}
-
-/// Clear one canonical longhand's runtime override on an element, handing that
-/// longhand back to the cascade. What the author wrote is untouched and wins
-/// again, because an override never wrote over it.
-///
-/// Returns whether the mutation changed anything.
-pub fn clear_presentation_style(
-    state: &mut MountedUiInstance,
-    element: UiElementId,
-    property: UiPropertyId,
-) -> Result<bool, UiCommandError> {
-    let node = element_of(state, element)?;
-    state.clear_style_at(node, property).map_err(Into::into)
-}
-
-/// Write one custom material property override onto an element.
-pub fn set_presentation_material_property(
-    state: &mut MountedUiInstance,
-    element: UiElementId,
-    property: &str,
-    value: acacia_value::Value,
-) -> Result<bool, UiCommandError> {
-    let node = element_of(state, element)?;
-    state
-        .write_material_property_at(node, property, value)
-        .map_err(Into::into)
-}
-
-/// Clear one custom material property override on an element.
-pub fn clear_presentation_material_property(
-    state: &mut MountedUiInstance,
-    element: UiElementId,
-    property: &str,
-) -> Result<bool, UiCommandError> {
-    let node = element_of(state, element)?;
-    state.clear_material_property_at(node, property).map_err(Into::into)
+    let mut live = state.live_node_mut(node).ok_or(UiHandleRefusal::Stale)?;
+    live.write_text(value).map_err(Into::into)
 }
 
 /// Add or remove one class on an element.
@@ -187,7 +129,8 @@ pub fn set_presentation_class(
     enabled: bool,
 ) -> Result<bool, UiCommandError> {
     let node = element_of(state, element)?;
-    Ok(state.write_class_at(node, class_name, enabled))
+    let mut live = state.live_node_mut(node).ok_or(UiHandleRefusal::Stale)?;
+    Ok(live.write_class(class_name, enabled))
 }
 
 /// Set or clear one custom presentation state on an element.
@@ -206,7 +149,8 @@ pub fn set_presentation_state(
 ) -> Result<bool, UiCommandError> {
     let node = element_of(state, element)?;
     let custom_state: UiStateId = acacia_ui_style::intern_custom_state(state_name);
-    Ok(state.write_custom_state_at(node, custom_state, enabled))
+    let mut live = state.live_node_mut(node).ok_or(UiHandleRefusal::Stale)?;
+    Ok(live.write_custom_state(custom_state, enabled))
 }
 
 /// Whether one custom presentation state is set on an element.
@@ -234,13 +178,23 @@ pub fn action_owner_for_node(dom: &DomTree, node_index: u32) -> Option<(u32, UiA
     let mut current = Some(node_index);
     while let Some(index) = current {
         let node = dom.nodes.get(index as usize)?;
-        if let Some(command) = node.attribute("command")
-            && let Some(action) = command.trim().strip_prefix("--")
-        {
-            let id = UiActionId::from_name(action);
-            if !id.is_zero() {
-                return Some((index, id));
+        if let Some(command) = node.attribute("command") {
+            let trimmed = command.trim();
+            if let Some(action) = trimmed.strip_prefix("--") {
+                let id = UiActionId::from_name(action);
+                if !id.is_zero() {
+                    return Some((index, id));
+                }
             }
+            if !trimmed.is_empty() {
+                return None;
+            }
+        }
+        if node.attribute("commandfor").is_some_and(|v| !v.trim().is_empty()) {
+            return None;
+        }
+        if node.tag == "button" && !node.parent.is_some_and(|p| dom.nodes[p as usize].tag == "select") {
+            return None;
         }
         current = node.parent;
     }
