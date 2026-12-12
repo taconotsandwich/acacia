@@ -19,7 +19,7 @@ use selectors::parser::{self, NonTSPseudoClass};
 use super::atoms::AcaciaSelector;
 use crate::custom_state::{custom_state_name, intern_custom_state};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum PseudoClass {
     Hover,
     Active,
@@ -58,6 +58,14 @@ pub enum PseudoClass {
     /// rather than the name itself, so matching compares two numbers and the
     /// state a runtime surface set is the state the selector asks about.
     State(#[serde(with = "super::state_name")] UiStateId),
+    /// `:dir()`, holding the identifier written, ASCII lowercased: an element
+    /// whose directionality (HTML "the directionality") is the one named.
+    /// Selectors 4 §7.1 keeps an identifier other than `ltr` or `rtl` valid,
+    /// matching nothing.
+    Dir(String),
+    /// `:lang()`, holding the language ranges written: an element whose
+    /// content language matches one of them (Selectors 4 §7.2).
+    Lang(Vec<String>),
 }
 
 impl ToCss for PseudoClass {
@@ -92,6 +100,27 @@ impl ToCss for PseudoClass {
                 cssparser::serialize_identifier(&name, dest)?;
                 dest.write_str(")")
             }
+            PseudoClass::Dir(direction) => {
+                dest.write_str(":dir(")?;
+                cssparser::serialize_identifier(direction, dest)?;
+                dest.write_str(")")
+            }
+            PseudoClass::Lang(ranges) => {
+                dest.write_str(":lang(")?;
+                for (index, range) in ranges.iter().enumerate() {
+                    if index != 0 {
+                        dest.write_str(", ")?;
+                    }
+                    // The empty range, which only an unknown language
+                    // matches, has no spelling as an identifier.
+                    if range.is_empty() {
+                        cssparser::serialize_string(range, dest)?;
+                    } else {
+                        cssparser::serialize_identifier(range, dest)?;
+                    }
+                }
+                dest.write_str(")")
+            }
         }
     }
 }
@@ -99,7 +128,7 @@ impl ToCss for PseudoClass {
 use crate::pseudo::PseudoState;
 
 impl PseudoClass {
-    pub(super) fn attribute_inputs(self) -> &'static [&'static str] {
+    pub(super) fn attribute_inputs(&self) -> &'static [&'static str] {
         match self {
             Self::Checked => &["checked", "value"],
             Self::Indeterminate => &["checked", "value", "max"],
@@ -110,13 +139,15 @@ impl PseudoClass {
             Self::PopoverOpen => &["popover"],
             Self::PlaceholderShown => &["placeholder", "type", "value"],
             Self::Default => &["type"],
+            Self::Dir(_) => &["dir"],
+            Self::Lang(_) => &["lang"],
             _ => &[],
         }
     }
 
     /// The interaction state this class reads, for the classes the input pass
     /// answers rather than the tree.
-    pub(super) fn interaction(self) -> Option<PseudoState> {
+    pub(super) fn interaction(&self) -> Option<PseudoState> {
         match self {
             Self::Hover => Some(PseudoState::HOVER),
             Self::Active => Some(PseudoState::ACTIVE),
@@ -376,12 +407,14 @@ impl<'i> parser::Parser<'i> for SelectorParser {
         }
     }
 
-    /// `:state(name)` is the one custom functional pseudo-class this engine has.
+    /// The functional pseudo-classes: `:state()`, `:dir()` and `:lang()`.
     ///
-    /// The name is interned as it is parsed, so the rule carries the same
-    /// identifier the presentation surface is given for that name and matching
-    /// never compares strings. A `:state()` with anything but one identifier
-    /// inside it is refused, and the rule carrying it is dropped with the
+    /// A `:state()` name is interned as it is parsed, so the rule carries the
+    /// same identifier the presentation surface is given for that name and
+    /// matching never compares strings. `:state()` and `:dir()` take one
+    /// identifier, and `:lang()` a comma-separated list of language ranges,
+    /// each an identifier or a string (Selectors 4 §7.2). Anything else inside
+    /// them is refused, and the rule carrying it is dropped with the
     /// diagnostic every unsupported selector gets.
     fn parse_non_ts_functional_pseudo_class(
         &self,
@@ -389,13 +422,24 @@ impl<'i> parser::Parser<'i> for SelectorParser {
         parser: &mut Parser<'i>,
         _after_part: bool,
     ) -> Result<PseudoClass, cssparser::ParseError<Self::Error>> {
-        if !name.eq_ignore_ascii_case("state") {
-            return Err(cssparser::ParseError::custom(
+        match name.to_ascii_lowercase().as_str() {
+            "state" => {
+                let state = parser.expect_ident()?.as_ref().to_owned();
+                Ok(PseudoClass::State(intern_custom_state(&state)))
+            }
+            "dir" => Ok(PseudoClass::Dir(parser.expect_ident()?.to_ascii_lowercase())),
+            "lang" => parser
+                .parse_comma_separated(|range| {
+                    range
+                        .expect_ident_or_string()
+                        .map(|range| range.as_ref().to_owned())
+                        .map_err(Into::into)
+                })
+                .map(PseudoClass::Lang),
+            _ => Err(cssparser::ParseError::custom(
                 selectors::parser::SelectorParseErrorKind::UnsupportedPseudoClassOrElement,
-            ));
+            )),
         }
-        let state = parser.expect_ident()?.as_ref().to_owned();
-        Ok(PseudoClass::State(intern_custom_state(&state)))
     }
 
     /// The pseudo-elements this engine supports, and nothing else.

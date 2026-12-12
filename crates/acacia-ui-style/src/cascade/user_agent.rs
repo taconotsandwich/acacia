@@ -62,8 +62,8 @@ u { text-decoration-line: underline; }
 s { text-decoration-line: line-through; }
 bdi { unicode-bidi: isolate; }
 bdo { unicode-bidi: bidi-override; }
-[dir="ltr" i] { direction: ltr; }
-[dir="rtl" i] { direction: rtl; }
+[dir]:dir(ltr), bdi:dir(ltr), input[type="tel" i]:dir(ltr) { direction: ltr; }
+[dir]:dir(rtl), bdi:dir(rtl) { direction: rtl; }
 [dir="auto" i] { unicode-bidi: plaintext; }
 small { font-size: 0.83em; }
 sub { font-size: 0.83em; vertical-align: sub; }

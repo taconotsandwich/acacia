@@ -42,6 +42,10 @@ pub(super) const SCENARIOS: &[Scenario] = &[
         ],
     },
     Scenario {
+        assert: direction_and_language,
+        entries: &[(PseudoClass, "dir"), (PseudoClass, "lang")],
+    },
+    Scenario {
         assert: generated,
         entries: &[
             (PseudoElement, "before"),
@@ -111,6 +115,23 @@ fn basic() {
             "{selector}"
         );
     }
+}
+
+/// `:dir()` matches the direction an element's `dir` gives it, found in its
+/// text for `dir=auto`, and `:lang()` the language its nearest `lang` states.
+fn direction_and_language() {
+    let state = resolved(concat!(
+        "<html><head><style>p:dir(rtl) { opacity: 0.5; } span:lang(fr) { opacity: 0.25; }</style></head><body>",
+        "<p id=\"auto\" dir=\"auto\">\u{05d0}\u{05d1}</p><p id=\"latin\" dir=\"auto\">abc</p>",
+        "<div lang=\"fr-CA\"><span id=\"french\">bonjour</span></div><span id=\"english\" lang=\"en\"></span>",
+        "</body></html>",
+    ));
+    let style = |query: &str| state.style(state.dom().query_selector(query).unwrap());
+    assert_eq!(style("#auto").opacity, 0.5);
+    assert_eq!(style("#auto").direction, acacia_ui_style::Direction::Rtl);
+    assert_eq!(style("#latin").opacity, 1.0);
+    assert_eq!(style("#french").opacity, 0.25);
+    assert_eq!(style("#english").opacity, 1.0);
 }
 
 fn states() {

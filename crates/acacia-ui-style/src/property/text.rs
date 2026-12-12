@@ -254,7 +254,8 @@ pub enum TextDecorationStyle {
 /// CSS `direction`: the base directional embedding of text (`ltr | rtl`).
 ///
 /// Automatic paragraph direction (`dir="auto"`) maps in the user-agent
-/// stylesheet to `unicode-bidi: plaintext`.
+/// stylesheet to `unicode-bidi: plaintext`, and to the direction its text
+/// gives the element through `:dir()`.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum Direction {
     /// Left to right, which is the CSS initial value.

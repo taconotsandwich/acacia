@@ -149,3 +149,23 @@ fn a_select_picker_answers_to_its_select() {
         Some(PseudoElement::Picker)
     );
 }
+
+/// `:dir()` and `:lang()` keep their arguments through the compiled form,
+/// matching the directionality and content language the element inherits.
+#[test]
+fn dir_and_lang_keep_what_they_match_through_the_compiled_form() {
+    let mut tree = DomTree::new();
+    let section = tree.add_node(tree.root, "section");
+    tree.node_mut(section)
+        .attributes
+        .extend([("dir".into(), "rtl".into()), ("lang".into(), "de-CH".into())]);
+    let paragraph = tree.add_node(section, "p");
+    for source in [":dir(rtl)", "p:lang(de)", r#":lang(fr, "*-CH")"#] {
+        let selector = decoded(source);
+        assert!(selector.matches(&tree, paragraph), "{source}");
+        assert_eq!(selector.specificity()[1], 1, "{source}");
+    }
+    for source in [":dir(ltr)", r#":lang("")"#, ":lang(fr)"] {
+        assert!(!decoded(source).matches(&tree, paragraph), "{source}");
+    }
+}

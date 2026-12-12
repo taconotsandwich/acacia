@@ -11,7 +11,9 @@ use std::ops::Range;
 use std::sync::{Arc, Mutex, PoisonError};
 
 use acacia_ui_api::UiStateId;
-use acacia_ui_style::{CanonicalSelector, Declaration, DomAccess, PseudoState};
+use acacia_ui_style::selector::participates_in_auto_directionality;
+use acacia_ui_style::{CanonicalSelector, Declaration, Direction, DomAccess, PseudoState};
+use acacia_ui_text::direction::first_strong_direction;
 
 use super::{MountedDom, MountedUiInstance};
 
@@ -101,6 +103,34 @@ impl<'a> MountedDom<'a> {
         self.dom.element_children(idx).filter(move |&child| {
             nodes[child as usize].tooltip_owner.is_none() && nodes[child as usize].default_summary_owner.is_none()
         })
+    }
+
+    /// The direction the first strong character of the text inside `idx`
+    /// gives, in tree order: the run `idx` holds, then its children's that
+    /// [`Self::text_counts_around`] keeps.
+    fn first_strong_within(self, idx: u32) -> Option<Direction> {
+        self.text(idx).and_then(first_strong_direction).or_else(|| {
+            self.dom.nodes[idx as usize]
+                .children
+                .iter()
+                .copied()
+                .filter(|&child| self.text_counts_around(child))
+                .find_map(|child| self.first_strong_within(child))
+        })
+    }
+
+    /// Whether the text inside `node` counts toward the automatic direction
+    /// of the element around it. A text node's does. An element's does unless
+    /// it is one of the internal nodes no author wrote, a text field, whose
+    /// value is not text inside it, or an element
+    /// [`participates_in_auto_directionality`] leaves out.
+    pub(crate) fn text_counts_around(self, node: u32) -> bool {
+        let state = &self.nodes[node as usize];
+        self.dom.nodes[node as usize].is_text()
+            || (state.tooltip_owner.is_none()
+                && state.default_summary_owner.is_none()
+                && !crate::systems::controls::is_text_input(self, node)
+                && participates_in_auto_directionality(&self, node))
     }
 }
 
@@ -244,5 +274,15 @@ impl DomAccess for MountedDom<'_> {
 
     fn computed_display(&self, idx: u32) -> Option<acacia_ui_style::Display> {
         Some(self.style(idx).display)
+    }
+
+    fn auto_directionality(&self, idx: u32) -> Option<Direction> {
+        if crate::systems::controls::is_text_input(*self, idx) {
+            return self
+                .direct_text_content(idx)
+                .as_deref()
+                .and_then(first_strong_direction);
+        }
+        self.first_strong_within(idx)
     }
 }

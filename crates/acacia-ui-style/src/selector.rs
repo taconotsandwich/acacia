@@ -2,10 +2,13 @@ mod atoms;
 mod authored;
 mod canonical;
 mod compile;
+mod direction;
 mod format;
+mod language;
 mod matching;
 mod state_name;
 
+use crate::property::Direction;
 use crate::pseudo::PseudoState;
 use crate::specified::Declaration;
 use acacia_ui_api::UiStateId;
@@ -15,6 +18,8 @@ pub(crate) use canonical::SelectorKey;
 pub use canonical::{CanonicalSelector, Specificity};
 pub(crate) use compile::parse_selectors;
 use cssparser::Parser;
+pub use direction::participates_in_auto_directionality;
+pub(crate) use language::{LANG_ATTRIBUTE, stated_language};
 pub use matching::StateReach;
 
 /// Trait providing read-only DOM tree access for CSS selector matching.
@@ -169,6 +174,17 @@ pub trait DomAccess {
     /// The resolved `display` of an ancestor when available, used to skip
     /// `display: contents` wrappers during CSS Display 3 §2.7 blockification.
     fn computed_display(&self, _idx: u32) -> Option<crate::property::Display> {
+        None
+    }
+
+    /// The direction the node's own text gives it when its direction is
+    /// automatic (HTML "auto directionality"), for `dir=auto` and `bdi`: a
+    /// text control's value, or else the text inside the node in tree order,
+    /// leaving out the elements [`participates_in_auto_directionality`]
+    /// refuses. The first strong character decides, by the Unicode
+    /// bidirectional algorithm's rules P2 and P3. `None` when no character is
+    /// strong; that is also the default, for a tree that holds no text.
+    fn auto_directionality(&self, _idx: u32) -> Option<Direction> {
         None
     }
 }
@@ -358,3 +374,7 @@ pub fn match_selector_text(
         .max()
         .map(|specificity| SelectorMatch { specificity }))
 }
+
+#[cfg(test)]
+#[path = "tests/selector/dir_lang.rs"]
+mod tests;

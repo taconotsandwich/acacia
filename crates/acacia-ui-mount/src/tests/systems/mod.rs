@@ -12,6 +12,7 @@ mod inline_shaping;
 mod inline_spans;
 pub(super) mod keyed;
 mod pooled_copies;
+mod selector_direction;
 pub(super) mod table;
 mod work_counters;
 include!("layout_and_cache.rs");

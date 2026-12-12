@@ -183,6 +183,7 @@ impl MountedUiInstance {
         let was_empty = self.nodes[idx as usize].text.as_deref().is_none_or(str::is_empty);
         let is_empty = next.as_deref().is_none_or(str::is_empty);
         self.nodes[idx as usize].text = next;
+        self.text_changed(idx);
         if was_empty != is_empty {
             self.structural_readers.children_changed(idx);
             self.mark_dirty_slot(idx, DirtyFlags::STYLE_DIRTY);
@@ -315,6 +316,18 @@ impl MountedUiInstance {
             self.structural_readers.input_changed(idx);
             self.mark_dirty_slot(idx, DirtyFlags::STYLE_DIRTY);
         }
+        // A text field's value is its text, and an element's `dir` decides
+        // whether its text counts toward the direction of the elements around
+        // it.
+        match name {
+            "value" if crate::systems::controls::is_text_input(self.view(), idx) => self.text_changed(idx),
+            "dir" => {
+                if let Some(parent) = self.dom.nodes[idx as usize].parent {
+                    self.text_changed(parent);
+                }
+            }
+            _ => {}
+        }
         if matches!(name, "colspan" | "rowspan") && matches!(self.dom.nodes[idx as usize].tag.as_str(), "td" | "th") {
             self.mark_dirty_slot(idx, DirtyFlags::LAYOUT_DIRTY);
         }
@@ -362,6 +375,25 @@ impl MountedUiInstance {
         }
     }
 
+    /// Tell the elements whose automatic direction reads the text at `node`
+    /// that it changed: the element holding it and each one around that, up
+    /// to the first whose text does not count toward the element around it.
+    /// Only the ones whose direction the change flips are restyled.
+    pub(super) fn text_changed(&mut self, node: u32) {
+        let mut current = if self.dom.nodes[node as usize].is_text() {
+            self.dom.nodes[node as usize].parent
+        } else {
+            Some(node)
+        };
+        while let Some(element) = current {
+            self.structural_readers.text_changed(element);
+            if !self.view().text_counts_around(element) {
+                break;
+            }
+            current = self.dom.nodes[element as usize].parent;
+        }
+    }
+
     /// Replace the text of an element's writable text slot, reporting whether
     /// it changed.
     ///
@@ -377,6 +409,7 @@ impl MountedUiInstance {
         let was_empty = self.view().direct_text_content(element).unwrap_or_default().is_empty();
         let target = slot.text.unwrap_or(element);
         self.nodes[target as usize].text = Some(value.to_owned());
+        self.text_changed(element);
         self.mark_dirty_slot(target, DirtyFlags::LAYOUT_DIRTY | DirtyFlags::PAINT_DIRTY);
         self.nodes[element as usize].mark(DirtyFlags::PAINT_DIRTY);
         // A field that stopped being empty stopped showing its placeholder, and
