@@ -2,7 +2,7 @@ use acacia_window::WindowDoubleClickConfig;
 
 #[cfg(any(target_os = "macos", target_os = "windows"))]
 use crate::event_loop::pointer_conventions::native_double_click;
-use crate::event_loop::pointer_conventions::{DoubleClickSetting, PointerConventions};
+use crate::event_loop::pointer_conventions::{DoubleClickSetting, PointerConventions, android_double_click};
 
 #[cfg(target_os = "linux")]
 mod linux;
@@ -54,4 +54,24 @@ fn a_physical_drift_limit_counts_fewer_logical_pixels_at_a_larger_scale() {
             }
         );
     }
+}
+
+#[test]
+fn android_counts_its_double_tap_slop_in_physical_pixels() {
+    assert_eq!(
+        android_double_click(300, 100).at(2.0),
+        WindowDoubleClickConfig {
+            interval_secs: 0.3,
+            slop_logical: 50.0,
+        }
+    );
+    // Values that are no limits keep the common ones.
+    assert_eq!(android_double_click(0, -1), DoubleClickSetting::default());
+    assert_eq!(
+        android_double_click(-5, 24).at(1.0),
+        WindowDoubleClickConfig {
+            slop_logical: 24.0,
+            ..WindowDoubleClickConfig::default()
+        }
+    );
 }

@@ -41,6 +41,7 @@ pollster = { workspace = true, optional = true }
 
 [target.'cfg(target_os = "android")'.dependencies]
 winit = { workspace = true, default-features = false, features = ["android-native-activity", "rwh_06"] }
+jni = "=0.22.4"
 
 [target.'cfg(any(target_os = "ios", target_os = "macos"))'.dependencies]
 objc2 = "=0.6.5"

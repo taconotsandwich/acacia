@@ -4,13 +4,16 @@
 //! between them, are user settings. They change only in another app, so
 //! they are read when the app starts or resumes and whenever one of its
 //! windows gains focus: macOS and Windows state them, an X11 desktop serves
-//! them as XSETTINGS, and KDE keeps them in its own file. Where none is
-//! set, and on Android and the web, which keep theirs where this crate does
-//! not reach, the common default stands.
+//! them as XSETTINGS, KDE keeps them in its own file, and Android's
+//! `ViewConfiguration` answers them. Where none is set, and on the web,
+//! which keeps its own where this crate does not reach, the common default
+//! stands.
 
 use acacia_window::WindowDoubleClickConfig;
 use winit::event_loop::ActiveEventLoop;
 
+#[cfg(target_os = "android")]
+mod android;
 #[cfg(target_os = "linux")]
 pub(super) mod linux;
 
@@ -89,12 +92,24 @@ impl PointerConventions {
     /// Reads the platform's limits again: the app started or resumed, or
     /// one of its windows gained focus.
     pub(super) fn refresh(&mut self, event_loop: &ActiveEventLoop) {
+        #[cfg(not(target_os = "android"))]
         let _ = event_loop;
         #[cfg(any(target_os = "macos", target_os = "windows", target_os = "ios"))]
         let setting = native_double_click();
         #[cfg(target_os = "linux")]
         let setting = self.linux_double_click().unwrap_or_default();
-        #[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "ios", target_os = "linux")))]
+        #[cfg(target_os = "android")]
+        let setting = {
+            use winit::platform::android::ActiveEventLoopExtAndroid;
+            android::double_click(event_loop.android_app()).unwrap_or_default()
+        };
+        #[cfg(not(any(
+            target_os = "macos",
+            target_os = "windows",
+            target_os = "ios",
+            target_os = "linux",
+            target_os = "android"
+        )))]
         let setting = DoubleClickSetting::default();
         self.setting = setting;
     }
@@ -154,6 +169,30 @@ pub(super) fn native_double_click() -> DoubleClickSetting {
     DoubleClickSetting {
         interval_secs: f64::from(millis) / 1000.0,
         slop: f64::from(width.max(height)) * 0.5,
+        physical: true,
+    }
+}
+
+/// Android's double-tap timeout, in milliseconds, and its scaled double-tap
+/// slop, in physical pixels. A value that is no positive number keeps the
+/// common one.
+#[cfg(any(target_os = "android", test))]
+pub(super) fn android_double_click(timeout_millis: i32, slop_pixels: i32) -> DoubleClickSetting {
+    let default = DoubleClickSetting::default();
+    let interval_secs = if timeout_millis > 0 {
+        f64::from(timeout_millis) / 1000.0
+    } else {
+        default.interval_secs
+    };
+    if slop_pixels < 0 {
+        return DoubleClickSetting {
+            interval_secs,
+            ..default
+        };
+    }
+    DoubleClickSetting {
+        interval_secs,
+        slop: f64::from(slop_pixels),
         physical: true,
     }
 }

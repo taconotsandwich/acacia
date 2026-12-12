@@ -31,7 +31,7 @@ Package: `acacia-window`. Zone: runtime.
 | `src/event_loop/input.rs` | `WinitInputProvider`, `WinitInputQueue`, `KEY_CODES`, touch slots |
 | `pointer`, `src/event_loop/pointer.rs` | `pointer_capabilities` of the target platform; cursor grab, icon and image |
 | `key_labels` | Key labels from the platform layout (macOS; Linux X11, Wayland, xkb) |
-| `menu`, `clipboard`, `monitor`, `pointer_conventions` | Native menus and context menus; `DesktopClipboard`; monitor pixels per inch; the user's double-click limits (macOS, Windows, X11 XSETTINGS, KDE `kdeglobals`), read at start, on resume and when a window gains focus |
+| `menu`, `clipboard`, `monitor`, `pointer_conventions` | Native menus and context menus; `DesktopClipboard`; monitor pixels per inch; the user's double-click limits (macOS, Windows, X11 XSETTINGS, KDE `kdeglobals`, Android `ViewConfiguration`), read at start, on resume and when a window gains focus |
 | `accessibility` | AccessKit tree updates (including modality, text runs, text selection and table indices, counts and spans) and action requests (feature `accessibility`) |
 | `ios_scene`, `web` | UIKit scene lifecycle; canvas, frame pump and web input bridge |
 | `capture` | PNG capture of one presented frame (feature `frame-capture`) |
@@ -97,7 +97,7 @@ event loop or window.
   `acacia-gpu` (no default features), `acacia-rhi`, `acacia-render`,
   `acacia-input-core` (no default features), `winit`, `thiserror`,
   `tracing`; AccessKit, muda, copypasta, objc2, objc2-app-kit, windows-sys,
-  x11-dl, xkbcommon-dl, wayland and web-sys crates per platform.
+  x11-dl, xkbcommon-dl, wayland, jni and web-sys crates per platform.
 - Must not depend on `acacia-runtime` or `acacia` (cycle).
   `dependency_contract`'s `editor_host_is_frontend_neutral` forbids
   `acacia-editor-host` from depending on this crate.
