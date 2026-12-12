@@ -112,7 +112,7 @@ fn hit_test_placement(
             .contains(point)
         })
     };
-    if !contains_point {
+    if !contains_point && !on_inline_generated_box(context, idx, layout, point) {
         return;
     }
     let node_clip = push_clip_shapes(clips, sc_clip, &placement.local_clips);
@@ -120,6 +120,31 @@ fn hit_test_placement(
         let style = context.tree.style(idx);
         hit(idx, placement.reachable && style.visibility == Visibility::Visible);
     }
+}
+
+/// Whether `point` is on an inline box the generated content of `idx` forms
+/// in its lines, which hits `idx` as the rest of its content does; `layout`
+/// is the box the fragments of those boxes are relative to.
+fn on_inline_generated_box(context: &HitTestContext<'_>, idx: u32, layout: acacia_core::Rect, point: [f32; 2]) -> bool {
+    PseudoElement::BOXES.into_iter().any(|slot| {
+        context
+            .inline_layout
+            .inline_pseudo_style(idx, slot)
+            .is_some_and(|style| style.pointer_events != PointerEvents::None && style.visibility == Visibility::Visible)
+            && context
+                .inline_layout
+                .generated_fragments(idx, slot)
+                .iter()
+                .any(|fragment| {
+                    HitTestRect::of([
+                        layout.x + fragment.x,
+                        layout.y + fragment.y,
+                        fragment.width,
+                        fragment.height,
+                    ])
+                    .contains(point)
+                })
+    })
 }
 
 fn hit_test_generated(

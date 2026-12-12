@@ -8,9 +8,11 @@ use acacia_ui_text::{
 };
 
 use crate::mounted::MountedUiInstance;
+use crate::systems::geometry::stacking::BoxKey;
 
 use super::edges::{box_metrics, effective_owners, item_style};
 use super::format::{Formatter, InlineItem, shaped_line_width};
+use super::pieces::piece_end;
 
 /// Deepest inline ancestor shared by `owners_a` and `owners_b`, falling back
 /// to the IFC `root`.
@@ -304,7 +306,7 @@ impl Formatter<'_> {
 
     fn measure_cluster_width(&self, cluster: &[InlineItem], global_start: usize, font_system: &mut FontSystem) -> f32 {
         let mut total = 0.0;
-        let mut sim_opened: HashSet<u32> = HashSet::new();
+        let mut sim_opened: HashSet<BoxKey> = HashSet::new();
         let mut idx = 0;
         while idx < cluster.len() {
             match &cluster[idx] {
@@ -315,7 +317,7 @@ impl Formatter<'_> {
                     baseline,
                 } => {
                     let g_idx = global_start + idx;
-                    let eff_owners = effective_owners(self.state, self.root, self.root, owners);
+                    let eff_owners = effective_owners(self.state, self.root, self.root, owners, None);
                     let metrics = box_metrics(self.state, *node, *size, *baseline, self.width);
                     total += self.sim_edge_width(&eff_owners, g_idx, g_idx, &mut sim_opened);
                     total += metrics.margin_left + size[0] + metrics.margin_right;
@@ -338,15 +340,11 @@ impl Formatter<'_> {
                             preserve_trailing_space: followed_by_box,
                         },
                     );
+                    let runs = self.shaping_runs(&probe);
                     let mut slice_idx = 0;
                     while slice_idx < probe.len() {
-                        let owners = probe[slice_idx].effective_owners(self.state, self.root);
-                        let mut slice_end = slice_idx + 1;
-                        while slice_end < probe.len()
-                            && probe[slice_end].effective_owners(self.state, self.root) == owners
-                        {
-                            slice_end += 1;
-                        }
+                        let slice_end = piece_end(&runs, slice_idx);
+                        let owners = self.piece_owners(&probe[slice_idx..slice_end]);
                         let g_start = global_start + run_start + slice_idx;
                         let g_end = global_start + run_start + slice_end - 1;
                         let shape = self.shape_items(&probe[slice_idx..slice_end], f32::INFINITY, font_system);
@@ -366,7 +364,13 @@ impl Formatter<'_> {
         total
     }
 
-    fn sim_edge_width(&self, owners: &[u32], start_idx: usize, end_idx: usize, sim_opened: &mut HashSet<u32>) -> f32 {
+    fn sim_edge_width(
+        &self,
+        owners: &[BoxKey],
+        start_idx: usize,
+        end_idx: usize,
+        sim_opened: &mut HashSet<BoxKey>,
+    ) -> f32 {
         let mut extra = 0.0;
         for &owner in owners {
             let edge = self.owner_edge(owner);

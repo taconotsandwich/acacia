@@ -13,6 +13,7 @@ mod geometry;
 mod inputs;
 mod install;
 mod lines;
+mod pieces;
 pub(crate) mod structure;
 mod whitespace;
 mod wrapping;
@@ -121,6 +122,7 @@ pub(crate) fn build_inline_layout_state(view: MountedDom<'_>, layout_tree: &mut 
         box_owner: discovery.box_owner,
         node_boxes: HashMap::new(),
         fragments: HashMap::new(),
+        generated_fragments: HashMap::new(),
         formatted: FormatCache::default(),
         installed: HashMap::new(),
         relayout: HashSet::new(),

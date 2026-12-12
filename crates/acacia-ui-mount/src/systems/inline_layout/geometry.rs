@@ -4,6 +4,7 @@ use acacia_ui_text::ShapedText;
 use std::collections::HashMap;
 
 use crate::mounted::MountedUiInstance;
+use crate::systems::geometry::stacking::BoxKey;
 
 pub(super) fn resolve_dimension(value: LengthPercentageAuto, basis: f32) -> Option<f32> {
     match value {
@@ -48,7 +49,7 @@ pub(super) fn expand_inline_edges(rect: Rect, style: &ComputedStyle, basis: f32,
     }
 }
 
-pub(super) fn extend_bound(bounds: &mut HashMap<(u32, usize), Rect>, key: (u32, usize), rect: Rect) {
+pub(super) fn extend_bound(bounds: &mut HashMap<(BoxKey, usize), Rect>, key: (BoxKey, usize), rect: Rect) {
     bounds
         .entry(key)
         .and_modify(|bound| *bound = union(*bound, rect))

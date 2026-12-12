@@ -90,6 +90,9 @@ impl MountedUiInstance {
             .retain(|&node, &mut owner| !holds(node) && !holds(owner));
         self.inline_layout.node_boxes.retain(|&node, _| !holds(node));
         self.inline_layout.fragments.retain(|&node, _| !holds(node));
+        self.inline_layout
+            .generated_fragments
+            .retain(|&(owner, _), _| !holds(owner));
         self.inline_layout.formatted.remove_roots(&holds);
     }
 

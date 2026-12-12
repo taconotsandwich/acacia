@@ -15,6 +15,7 @@ mod stacking_tests;
 mod canvas_mount;
 mod colors;
 pub(crate) mod draw_list;
+mod inline_generated;
 mod inline_spans;
 pub(crate) mod retained_collections;
 pub(crate) mod vector_image;

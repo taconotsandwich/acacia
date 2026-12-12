@@ -5,6 +5,7 @@ use acacia_ui_style::{
 };
 
 use crate::mounted::MountedUiInstance;
+use crate::systems::geometry::stacking::BoxKey;
 
 use super::geometry::{resolve_dimension, resolve_length, resolve_margin};
 
@@ -60,20 +61,41 @@ pub(super) fn parent_style<'a>(
     state.style(root)
 }
 
-pub(super) fn effective_owners(state: &MountedUiInstance, root: u32, node: u32, owners: &[u32]) -> Vec<u32> {
-    let mut list: Vec<u32> = owners
+/// The inline boxes an item of `node` inside `owners` sits in, outermost
+/// first: the elements that form a box, then, for generated content, the
+/// `pseudo` box of `node` that holds it.
+pub(super) fn effective_owners(
+    state: &MountedUiInstance,
+    root: u32,
+    node: u32,
+    owners: &[u32],
+    pseudo: Option<PseudoElement>,
+) -> Vec<BoxKey> {
+    let mut list: Vec<BoxKey> = owners
         .iter()
         .copied()
         .filter(|&owner| state.style(owner).display != Display::Contents)
+        .map(BoxKey::Element)
         .collect();
     if node != root
         && state.dom().node(node).is_element()
         && state.style(node).display != Display::Contents
-        && !list.contains(&node)
+        && !list.contains(&BoxKey::Element(node))
     {
-        list.push(node);
+        list.push(BoxKey::Element(node));
+    }
+    if let Some(slot) = pseudo {
+        list.push(BoxKey::Generated { owner: node, slot });
     }
     list
+}
+
+/// The computed style of the inline box `key`.
+pub(super) fn box_style(state: &MountedUiInstance, key: BoxKey) -> &ComputedStyle {
+    match key {
+        BoxKey::Element(node) => state.style(node),
+        BoxKey::Generated { owner, slot } => item_style(state, owner, Some(slot)),
+    }
 }
 
 #[derive(Clone, Copy)]

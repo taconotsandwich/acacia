@@ -7,6 +7,8 @@ mod bind_style;
 mod document_change;
 pub(super) mod draw_list;
 mod inert;
+mod inline_generated;
+mod inline_shaping;
 mod inline_spans;
 pub(super) mod keyed;
 mod pooled_copies;

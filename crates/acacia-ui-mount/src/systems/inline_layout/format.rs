@@ -9,15 +9,17 @@ use std::collections::{HashMap, HashSet};
 use crate::mounted::MountedUiInstance;
 
 use super::edges::{
-    OwnerEdgeInsets, baseline_relative_top, chain_baseline_shift, effective_owners, font_box, item_style, owner_edges,
-    parent_style,
+    OwnerEdgeInsets, baseline_relative_top, box_style, chain_baseline_shift, effective_owners, font_box, item_style,
+    owner_edges, parent_style,
 };
 use super::lines::{LineBox, LineResolver, PlacedBox, PlacedGlyph};
+use super::pieces::{ShapingRun, piece_end};
 use super::wrapping::{
     can_wrap_between, find_glued_cluster_end, find_glued_tail_start, is_inline_word_separator, item_owners,
     item_wraps_internally, max_item_line_height, prepare_text_items, prepared_of, split_items_after_line,
     trim_leading_space, wrapped,
 };
+use crate::systems::geometry::stacking::BoxKey;
 use crate::systems::layout::font_style;
 
 #[derive(Clone, Default)]
@@ -28,6 +30,9 @@ pub struct FormattedContext {
     pub(super) node_boxes: HashMap<u32, Rect>,
     pub fragments: HashMap<u32, Vec<Rect>>,
     pub shapes: HashMap<u32, ShapedText>,
+    /// The per-line border boxes of the inline box each `::before` or
+    /// `::after` of an element forms in these lines, in line order.
+    pub(super) generated_fragments: HashMap<(u32, PseudoElement), Vec<Rect>>,
 }
 
 #[derive(Clone)]
@@ -57,22 +62,25 @@ pub(super) enum InlineItem {
 }
 
 impl InlineItem {
-    pub(super) fn effective_owners(&self, state: &MountedUiInstance, root: u32) -> Vec<u32> {
+    pub(super) fn effective_owners(&self, state: &MountedUiInstance, root: u32) -> Vec<BoxKey> {
         match self {
-            Self::Text { node, owners, .. } | Self::Break { node, owners } | Self::Wbr { node, owners } => {
-                effective_owners(state, root, *node, owners)
+            Self::Text {
+                node, owners, pseudo, ..
+            } => effective_owners(state, root, *node, owners, *pseudo),
+            Self::Break { node, owners } | Self::Wbr { node, owners } => {
+                effective_owners(state, root, *node, owners, None)
             }
-            Self::Box { owners, .. } => effective_owners(state, root, root, owners),
+            Self::Box { owners, .. } => effective_owners(state, root, root, owners, None),
         }
     }
 }
 
-struct LineEdgeSpan {
-    start_idx: usize,
-    end_idx: usize,
-    is_first_line: bool,
-    is_last_line: bool,
-    mark_opening: bool,
+pub(super) struct LineEdgeSpan {
+    pub(super) start_idx: usize,
+    pub(super) end_idx: usize,
+    pub(super) is_first_line: bool,
+    pub(super) is_last_line: bool,
+    pub(super) mark_opening: bool,
 }
 
 pub(super) struct Formatter<'a> {
@@ -89,10 +97,10 @@ pub(super) struct Formatter<'a> {
     pub(super) lines: Vec<LineBox>,
     pub(super) glyphs: Vec<PlacedGlyph>,
     pub(super) boxes: Vec<PlacedBox>,
-    pub(super) owner_spans: HashMap<u32, (usize, usize)>,
-    pub(super) opened_owners: HashSet<u32>,
-    pub(super) applied_edges: HashMap<(u32, usize), (f32, f32)>,
-    pub(super) empty_fragments: Vec<(u32, usize, Rect)>,
+    pub(super) owner_spans: HashMap<BoxKey, (usize, usize)>,
+    pub(super) opened_owners: HashSet<BoxKey>,
+    pub(super) applied_edges: HashMap<(BoxKey, usize), (f32, f32)>,
+    pub(super) empty_fragments: Vec<(BoxKey, usize, Rect)>,
     /// The floats the lines are shortened beside, until a line is below
     /// every one of them.
     floats: Option<FloatBands<'a>>,
@@ -139,8 +147,8 @@ pub(super) fn format_context(
     format_scaled(state, root, space, items, size / font_size, true, font_system)
 }
 
-fn compute_owner_spans(state: &MountedUiInstance, root: u32, items: &[InlineItem]) -> HashMap<u32, (usize, usize)> {
-    let mut spans: HashMap<u32, (usize, usize)> = HashMap::new();
+fn compute_owner_spans(state: &MountedUiInstance, root: u32, items: &[InlineItem]) -> HashMap<BoxKey, (usize, usize)> {
+    let mut spans: HashMap<BoxKey, (usize, usize)> = HashMap::new();
     for (idx, item) in items.iter().enumerate() {
         if !matches!(item, InlineItem::Text { .. } | InlineItem::Box { .. }) {
             continue;
@@ -282,11 +290,11 @@ fn format_scaled(
 }
 
 impl Formatter<'_> {
-    pub(super) fn owner_edge(&self, owner: u32) -> OwnerEdgeInsets {
-        owner_edges(self.state.style(owner), self.width)
+    pub(super) fn owner_edge(&self, owner: BoxKey) -> OwnerEdgeInsets {
+        owner_edges(box_style(self.state, owner), self.width)
     }
 
-    fn record_applied_edge(&mut self, owner: u32, line: usize, left_bp: f32, right_bp: f32) {
+    fn record_applied_edge(&mut self, owner: BoxKey, line: usize, left_bp: f32, right_bp: f32) {
         self.applied_edges
             .entry((owner, line))
             .and_modify(|(l, r)| {
@@ -296,9 +304,9 @@ impl Formatter<'_> {
             .or_insert((left_bp, right_bp));
     }
 
-    fn edge_run_summary(
+    pub(super) fn edge_run_summary(
         &self,
-        owners: &[u32],
+        owners: &[BoxKey],
         start_idx: usize,
         end_idx: usize,
         mark_opening: bool,
@@ -330,7 +338,12 @@ impl Formatter<'_> {
         (lead_margin, lead_bp, tail_bp, tail_margin, clone_left, clone_right)
     }
 
-    fn record_line_owner_edges(&mut self, owners: &[u32], line: usize, span: LineEdgeSpan) -> (f32, f32, f32, f32) {
+    pub(super) fn record_line_owner_edges(
+        &mut self,
+        owners: &[BoxKey],
+        line: usize,
+        span: LineEdgeSpan,
+    ) -> (f32, f32, f32, f32) {
         let (mut left_margin, mut left_bp, mut right_bp, mut right_margin) = (0.0, 0.0, 0.0, 0.0);
         for &owner in owners {
             let edge = self.owner_edge(owner);
@@ -393,7 +406,7 @@ impl Formatter<'_> {
         baseline: Option<f32>,
         allow_leading_break: bool,
     ) {
-        let eff_owners = effective_owners(self.state, self.root, self.root, owners);
+        let eff_owners = effective_owners(self.state, self.root, self.root, owners, None);
         let metrics = super::edges::box_metrics(self.state, node, [width, height], baseline, self.width);
         let (lead_m, lead_bp, tail_bp, tail_m, _, _) = self.edge_run_summary(&eff_owners, global_idx, global_idx, true);
         let total_w = lead_m + lead_bp + metrics.margin_left + width + metrics.margin_right + tail_bp + tail_m;
@@ -465,42 +478,12 @@ impl Formatter<'_> {
                 preserve_trailing_space: followed_by_box,
             },
         );
-        let has_edges = items.iter().any(|item| {
-            item.effective_owners(self.state, self.root)
-                .into_iter()
-                .any(|owner| self.owner_edge(owner).has_horizontal())
-        });
-        if !has_edges {
+        let runs = self.shaping_runs(items);
+        if piece_end(&runs, 0) == runs.len() && runs.first().is_none_or(ShapingRun::unedged) {
             self.place_unified_text_group(items, allow_leading_break, font_system);
             return;
         }
-        let mut idx = 0;
-        while idx < items.len() {
-            let owners = items[idx].effective_owners(self.state, self.root);
-            let mut end = idx + 1;
-            while end < items.len() && items[end].effective_owners(self.state, self.root) == owners {
-                end += 1;
-            }
-            let slice_allow_break = if idx == 0 {
-                allow_leading_break
-            } else {
-                can_wrap_between(
-                    self.state,
-                    self.root,
-                    item_owners(&items[idx - 1]),
-                    item_owners(&items[idx]),
-                )
-            };
-            self.place_edged_slice(
-                &mut items[idx..end],
-                &owners,
-                global_start + idx,
-                global_start + end - 1,
-                slice_allow_break,
-                font_system,
-            );
-            idx = end;
-        }
+        self.place_pieces(items, &runs, global_start, allow_leading_break, font_system);
     }
 
     fn push_shaped_lines(&mut self, items: &[InlineItem], lines: Vec<ShapedLine>) {
@@ -568,174 +551,13 @@ impl Formatter<'_> {
         self.push_shaped_lines(&items, shape.lines);
     }
 
-    fn place_edged_slice(
+    pub(super) fn push_shaped_line(
         &mut self,
-        slice: &mut [InlineItem],
-        owners: &[u32],
-        global_start: usize,
-        global_end: usize,
-        allow_leading_break: bool,
-        font_system: &mut FontSystem,
+        items: &[InlineItem],
+        shaped_line: ShapedLine,
+        shift_x: f32,
+        extra_after: f32,
     ) {
-        let any_text = slice
-            .iter()
-            .any(|item| prepared_of(item).is_some_and(|text| !text.is_empty()));
-        if !any_text {
-            let (lm, lbp, rbp, rm, _, _) = self.edge_run_summary(owners, global_start, global_end, true);
-            if lm + lbp + rbp + rm > 0.0 {
-                let total = lm + lbp + rbp + rm;
-                if allow_leading_break && self.current_line().has_content && total > self.remaining_width() {
-                    self.start_line();
-                }
-                let line = self.lines.len() - 1;
-                let (m_l, b_l, b_r, m_r) = self.record_line_owner_edges(
-                    owners,
-                    line,
-                    LineEdgeSpan {
-                        start_idx: global_start,
-                        end_idx: global_end,
-                        is_first_line: true,
-                        is_last_line: true,
-                        mark_opening: true,
-                    },
-                );
-                let x = self.current_line().width + m_l;
-                self.current_line_mut().width = x + b_l + b_r + m_r;
-                self.current_line_mut().has_content = true;
-                self.current_line_mut().min_height = self.current_line().min_height.max(self.default_line_height);
-                for &owner in owners {
-                    self.empty_fragments.push((
-                        owner,
-                        line,
-                        Rect {
-                            x: x + b_l,
-                            y: 0.0,
-                            width: 0.0,
-                            height: self.default_line_height,
-                        },
-                    ));
-                }
-            }
-            return;
-        }
-
-        let mut remaining_owned: Vec<InlineItem> = slice.to_vec();
-        let mut is_first_piece = true;
-        loop {
-            let (lead_m, lead_bp, tail_bp, tail_m, clone_l, clone_r) =
-                self.edge_run_summary(owners, global_start, global_end, is_first_piece);
-            if self.current_line().has_content {
-                let first_lead = if is_first_piece { lead_m + lead_bp } else { clone_l };
-                let avail_no_close = (self.remaining_width() - first_lead - clone_r).max(0.0);
-                let probe = self.shape_items(&remaining_owned, avail_no_close, font_system);
-                let can_break = allow_leading_break || !is_first_piece;
-                if probe.lines.len() == 1 {
-                    let w0 = shaped_line_width(&probe.lines[0]);
-                    if !can_break || first_lead + w0 + tail_bp + tail_m <= self.remaining_width() {
-                        let line = self.lines.len() - 1;
-                        let (m_l, b_l, b_r, m_r) = self.record_line_owner_edges(
-                            owners,
-                            line,
-                            LineEdgeSpan {
-                                start_idx: global_start,
-                                end_idx: global_end,
-                                is_first_line: is_first_piece,
-                                is_last_line: true,
-                                mark_opening: is_first_piece,
-                            },
-                        );
-                        let line = probe.lines.into_iter().next().unwrap();
-                        self.push_shaped_line(&remaining_owned, line, m_l + b_l, b_r + m_r);
-                        break;
-                    }
-                    self.start_line();
-                    trim_leading_space(&mut remaining_owned);
-                } else if probe.lines.first().is_some_and(|l| {
-                    !can_break || (!l.glyphs.is_empty() && shaped_line_width(l) <= avail_no_close + 0.01)
-                }) {
-                    let first_line = probe.lines.into_iter().next().unwrap();
-                    if let Some((head, mut tail)) = split_items_after_line(&remaining_owned, &first_line) {
-                        let line = self.lines.len() - 1;
-                        let (m_l, b_l, b_r, m_r) = self.record_line_owner_edges(
-                            owners,
-                            line,
-                            LineEdgeSpan {
-                                start_idx: global_start,
-                                end_idx: global_end,
-                                is_first_line: is_first_piece,
-                                is_last_line: false,
-                                mark_opening: is_first_piece,
-                            },
-                        );
-                        self.push_shaped_line(&head, first_line, m_l + b_l, b_r + m_r);
-                        self.start_line();
-                        trim_leading_space(&mut tail);
-                        remaining_owned = tail;
-                        is_first_piece = false;
-                        if remaining_owned
-                            .iter()
-                            .all(|item| prepared_of(item).is_none_or(PreparedText::is_empty))
-                        {
-                            let close_line = self.lines.len() - 1;
-                            self.record_line_owner_edges(
-                                owners,
-                                close_line,
-                                LineEdgeSpan {
-                                    start_idx: global_start,
-                                    end_idx: global_end,
-                                    is_first_line: false,
-                                    is_last_line: true,
-                                    mark_opening: false,
-                                },
-                            );
-                            break;
-                        }
-                        continue;
-                    }
-                    if can_break {
-                        self.start_line();
-                        trim_leading_space(&mut remaining_owned);
-                    }
-                } else if can_break {
-                    self.start_line();
-                    trim_leading_space(&mut remaining_owned);
-                }
-            }
-
-            let max_clone_w = (self.line_width() - clone_l - clone_r).max(0.0);
-            let shape = self.shape_items(&remaining_owned, max_clone_w, font_system);
-            let num_lines = shape.lines.len();
-            if num_lines == 0 {
-                break;
-            }
-            let mut prev_source_line = None;
-            for (line_offset, shaped_line) in shape.lines.into_iter().enumerate() {
-                if line_offset > 0 {
-                    if prev_source_line.is_some_and(|prev| prev != shaped_line.source_line) {
-                        self.current_line_mut().forced_break = true;
-                    }
-                    self.start_line();
-                }
-                prev_source_line = Some(shaped_line.source_line);
-                let line = self.lines.len() - 1;
-                let (m_l, b_l, b_r, m_r) = self.record_line_owner_edges(
-                    owners,
-                    line,
-                    LineEdgeSpan {
-                        start_idx: global_start,
-                        end_idx: global_end,
-                        is_first_line: is_first_piece && line_offset == 0,
-                        is_last_line: line_offset + 1 == num_lines,
-                        mark_opening: is_first_piece,
-                    },
-                );
-                self.push_shaped_line(&remaining_owned, shaped_line, m_l + b_l, b_r + m_r);
-            }
-            break;
-        }
-    }
-
-    fn push_shaped_line(&mut self, items: &[InlineItem], shaped_line: ShapedLine, shift_x: f32, extra_after: f32) {
         let line = self.lines.len() - 1;
         let base_x = self.current_line().width + shift_x;
         let line_width = shaped_line_width(&shaped_line);
@@ -760,7 +582,7 @@ impl Formatter<'_> {
                     owners,
                     pseudo,
                     text,
-                }) => (*node, owners.clone(), *pseudo, Some(text.source())),
+                }) => (*node, owners.as_slice(), *pseudo, Some(text.source())),
                 _ => continue,
             };
             let is_word_separator = item_text
@@ -775,7 +597,7 @@ impl Formatter<'_> {
                     let shift = chain_baseline_shift(
                         self.state,
                         self.root,
-                        &raw_owners,
+                        raw_owners,
                         pseudo.map(|slot| (node, slot)),
                         self.scale,
                     );
@@ -793,7 +615,12 @@ impl Formatter<'_> {
             glyph.x += base_x;
             self.glyphs.push(PlacedGlyph {
                 node,
-                owners: raw_owners,
+                owners: raw_owners
+                    .iter()
+                    .copied()
+                    .map(BoxKey::Element)
+                    .chain(pseudo.map(|slot| BoxKey::Generated { owner: node, slot }))
+                    .collect(),
                 line,
                 source_line,
                 line_rtl,
@@ -990,7 +817,7 @@ impl Formatter<'_> {
         self.lines.last().expect("formatter always owns one line")
     }
 
-    fn current_line_mut(&mut self) -> &mut LineBox {
+    pub(super) fn current_line_mut(&mut self) -> &mut LineBox {
         self.lines.last_mut().expect("formatter always owns one line")
     }
 }
