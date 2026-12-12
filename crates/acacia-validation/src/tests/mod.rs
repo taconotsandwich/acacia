@@ -578,8 +578,8 @@ fn mutation_id(value: &str) -> MutationId {
 #[test]
 fn assessment_error_source_named_digest_and_target_runtime_validation() {
     use crate::target_runtime::{
-        CONTROLLED_FRAME_COUNT, PROTOCOL_VERSION, REQUEST_SCHEMA, TargetRuntimeFileIdentity,
-        TargetRuntimeInputArtifact, TargetRuntimeRequest,
+        CONTROLLED_FRAME_COUNT, PROTOCOL_VERSION, REQUEST_SCHEMA, RESULT_SCHEMA, TargetRuntimeFileIdentity,
+        TargetRuntimeInputArtifact, TargetRuntimeRequest, TargetRuntimeResult, TargetRuntimeWorldProjection,
     };
     use crate::{AssessmentError, NamedDigest};
     use std::error::Error;
@@ -633,6 +633,41 @@ fn assessment_error_source_named_digest_and_target_runtime_validation() {
         },
     };
     request.validate().unwrap();
+    request.version = PROTOCOL_VERSION + 1;
+    assert_eq!(
+        request.validate().unwrap_err(),
+        format!(
+            "target-runtime request version {} is not {PROTOCOL_VERSION}",
+            request.version
+        )
+    );
+    request.version = PROTOCOL_VERSION;
     request.package.path = "relative/pkg.tar".to_owned();
     assert!(request.validate().is_err());
+
+    let mut result = TargetRuntimeResult {
+        schema: RESULT_SCHEMA.to_owned(),
+        version: PROTOCOL_VERSION,
+        target: request.target,
+        probe_id: request.probe_id,
+        device_id: request.device_id,
+        timestep_seconds_bits: request.timestep_seconds_bits,
+        launch_error: None,
+        frame_count: CONTROLLED_FRAME_COUNT,
+        world: TargetRuntimeWorldProjection {
+            world_name: "probe".to_owned(),
+            roots: Vec::new(),
+        },
+        launched_package: request.package.identity,
+        launched_executable: request.executable.identity,
+    };
+    result.validate_protocol().unwrap();
+    result.version = PROTOCOL_VERSION + 1;
+    assert_eq!(
+        result.validate_protocol().unwrap_err(),
+        format!(
+            "target-runtime result version {} is not {PROTOCOL_VERSION}",
+            result.version
+        )
+    );
 }

@@ -61,7 +61,8 @@ is a pass or a report-only run, 1 a failed gate, 2 an input error.
 ## Invariants and decisions
 
 1. Catalogs, requirements and target-runtime files are strict: unknown
-   JSON fields are errors, and a catalog parses only from its canonical
+   JSON fields are errors, and target-runtime requests and results both
+   check `PROTOCOL_VERSION`. A catalog parses only from its canonical
    encoding, so its SHA-256 digest is the identity evidence binds to.
 2. Evidence for another catalog digest is refused, not judged.
 3. A requirement passes only on digest-validated evidence for every
