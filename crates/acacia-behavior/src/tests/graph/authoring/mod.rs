@@ -22,7 +22,7 @@ use super::{
 };
 
 const MANIFEST: &str = r#"{
-  "schemaVersion": 1,
+  "schemaVersion": 0,
   "tasks": [{
     "id": "game.strike", "fullName": "Game.Strike", "name": "Strike",
     "category": "Combat", "tooltip": "Swings",

@@ -18,7 +18,7 @@ fn task_with_field(field: &str) -> String {
 
 fn task_with_fields(fields: &str) -> String {
     format!(
-        r#"{{"schemaVersion":1,"leaves":[],"tasks":[{{"id":"a","fullName":"A","name":"A",
+        r#"{{"schemaVersion":0,"leaves":[],"tasks":[{{"id":"a","fullName":"A","name":"A",
         "category":null,"tooltip":null,"fields":[{fields}]}}]}}"#
     )
 }
@@ -59,15 +59,15 @@ fn no_manifest_is_absent_rather_than_broken() {
 #[test]
 fn a_manifest_that_cannot_be_used_is_broken_with_its_reason() {
     assert!(!broken_reason("{ not json").is_empty());
-    assert!(broken_reason(r#"{"schemaVersion":2,"tasks":[],"leaves":[]}"#).contains("schema version"));
+    assert!(broken_reason(r#"{"schemaVersion":1,"tasks":[],"leaves":[]}"#).contains("schema version"));
     let task = r#"{"id":"a","fullName":"A","name":"A","category":null,"tooltip":null,"fields":[]}"#;
     assert!(
-        broken_reason(&format!(r#"{{"schemaVersion":1,"leaves":[],"tasks":[{task},{task}]}}"#))
+        broken_reason(&format!(r#"{{"schemaVersion":0,"leaves":[],"tasks":[{task},{task}]}}"#))
             .contains("declared twice")
     );
     assert!(
         broken_reason(
-            r#"{"schemaVersion":1,"leaves":[],"tasks":[{"id":"badé","fullName":"A","name":"A",
+            r#"{"schemaVersion":0,"leaves":[],"tasks":[{"id":"badé","fullName":"A","name":"A",
         "category":null,"tooltip":null,"fields":[]}]}"#
         )
         .contains("node kind")

@@ -148,7 +148,7 @@ fn method_leaves_become_presets_of_plain_nodes_and_actions_do_not() {
 #[test]
 fn a_duplicate_or_unspellable_leaf_does_not_cost_the_whole_schema() {
     let catalog = load_manifest(
-        r#"{"schemaVersion":1,"tasks":[],"leaves":[
+        r#"{"schemaVersion":0,"tasks":[],"leaves":[
         {"owner":"B","name":"Go","kind":"task","signature":"","category":null,"tooltip":null},
         {"owner":"B","name":"Go","kind":"task","signature":"","category":null,"tooltip":null},
         {"owner":"B","name":"é","kind":"task","signature":"","category":null,"tooltip":null}
@@ -221,7 +221,7 @@ fn a_transition_may_return_to_its_state_but_not_cross_state_machines() {
 #[test]
 fn a_graph_naming_an_absent_task_keeps_the_node_and_says_why() {
     let (author, task) = typed_graph();
-    let without = load_manifest(r#"{"schemaVersion":1,"tasks":[],"leaves":[]}"#);
+    let without = load_manifest(r#"{"schemaVersion":0,"tasks":[],"leaves":[]}"#);
 
     let diagnostics = validate(without, &author.document);
 
@@ -288,7 +288,7 @@ fn validation_reports_what_the_compiler_would() {
 
 #[test]
 fn a_sourced_field_declares_its_source_on_its_row() {
-    let manifest = r#"{"schemaVersion":1,"leaves":[],"tasks":[{"id":"a","fullName":"A","name":"A",
+    let manifest = r#"{"schemaVersion":0,"leaves":[],"tasks":[{"id":"a","fullName":"A","name":"A",
         "category":null,"tooltip":null,"fields":[
         {"name":"Source","kind":"assetRef","assetType":"game.source","required":false},
         {"name":"Channel","kind":"identifier","identifierType":"C","required":false,"default":0},

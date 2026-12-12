@@ -38,7 +38,7 @@ pub(super) const IMMEDIATELY: &str = "acacia.behavior.task_enum.Game.Completion.
 pub(super) const CONFLICT: &str = "behavior.task_claim_conflict";
 pub(super) const DEPENDENCIES: &str = "Acacia.Editor.Assets.EditorAssets.GetDependencies";
 const MANIFEST: &str = r#"{
-  "schemaVersion": 1,
+  "schemaVersion": 0,
   "leaves": [],
   "tasks": [{
     "id": "game.set-float", "fullName": "Game.SetFloat", "name": "Set Float",

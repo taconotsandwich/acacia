@@ -41,7 +41,7 @@ public sealed partial class ShippedMetadataTests
     private static string TaskManifest(JsonObject[]? tasks = null, JsonObject[]? leaves = null) =>
         new JsonObject
         {
-            ["schemaVersion"] = 1,
+            ["schemaVersion"] = ShippedMetadataCompiler.BehaviorTaskManifestSchemaVersion,
             ["tasks"] = new JsonArray((tasks ?? []).Select(JsonNode? (row) => row).ToArray()),
             ["leaves"] = new JsonArray((leaves ?? []).Select(JsonNode? (row) => row).ToArray()),
         }.ToJsonString();
@@ -80,7 +80,9 @@ public sealed partial class ShippedMetadataTests
             ShippedMetadataCompiler.Merge([first, second]).BehaviorTaskManifest);
 
         JsonElement root = merged.RootElement;
-        Assert.Equal(1, root.GetProperty("schemaVersion").GetInt32());
+        Assert.Equal(
+            ShippedMetadataCompiler.BehaviorTaskManifestSchemaVersion,
+            root.GetProperty("schemaVersion").GetInt32());
         Assert.Equal(
             new[] { "alpha.task", "zeta.task" },
             root.GetProperty("tasks").EnumerateArray().Select(row => row.GetProperty("id").GetString()));
@@ -213,7 +215,7 @@ public sealed partial class ShippedMetadataTests
     public void Merge_rejects_an_unknown_schema_version()
     {
         JsonObject root = JsonNode.Parse(TaskManifest())!.AsObject();
-        root["schemaVersion"] = 2;
+        root["schemaVersion"] = ShippedMetadataCompiler.BehaviorTaskManifestSchemaVersion + 1;
 
         AssertTaskManifestRejected(root.ToJsonString(), "invalid behavior task manifest");
     }

@@ -43,7 +43,7 @@ const PLAY_SPRITE_CLIP_NODE: &str = "acacia.behavior.task.acacia.animation2d.pla
 const SPRITE_KIND: &str = "acacia.render2d.sprite";
 const CLIP_PATH: &str = "assets/animations/SpriteClip.acaciadata";
 const MANIFEST: &str = r#"{
-  "schemaVersion": 1,
+  "schemaVersion": 0,
   "tasks": [{
     "id": "acacia.animation2d.play-sprite-clip",
     "fullName": "Acacia.Engine.Animation2D.PlaySpriteClipTask",

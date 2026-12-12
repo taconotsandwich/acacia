@@ -240,7 +240,8 @@ public sealed partial class ImportFacadePass
             "Acacia.Generated",
             "BehaviorTaskManifest",
             "Json",
-            $"{{\"schemaVersion\":{ImportedManifestSchemaV1},\"tasks\":[],\"leaves\":[]}}");
+            $"{{\"schemaVersion\":{ShippedMetadataCompiler.BehaviorTaskManifestSchemaVersion}," +
+            "\"tasks\":[],\"leaves\":[]}");
         AddLiteralManifest(
             module,
             "Acacia.Generated",

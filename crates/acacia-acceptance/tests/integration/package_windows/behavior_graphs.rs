@@ -28,7 +28,7 @@ const PACKAGES: [&str; 2] = ["acacia-graph", "acacia-behavior"];
 const STRIKE: &str = "acacia.behavior.task.game.strike";
 const PATROL: &str = "acacia.behavior.leaf.Game.Brain.Patrol";
 const MANIFEST: &str = r#"{
-  "schemaVersion": 1,
+  "schemaVersion": 0,
   "tasks": [{
     "id": "game.strike", "fullName": "Game.Strike", "name": "Strike",
     "category": "Combat", "tooltip": "Swings",
@@ -465,7 +465,7 @@ fn a_graph_keeps_and_names_a_task_the_manifest_does_not_declare() {
     };
 
     // The manifest the next build wrote no longer lists the task.
-    write_manifest(&project, r#"{"schemaVersion":1,"tasks":[],"leaves":[]}"#);
+    write_manifest(&project, r#"{"schemaVersion":0,"tasks":[],"leaves":[]}"#);
     install_linked_editors(&services, &project, &[GRAPH_EDITOR]);
     let dropped = reason(&services);
     assert!(dropped.contains("game.strike"), "{dropped}");

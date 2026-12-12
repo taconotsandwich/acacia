@@ -9,7 +9,7 @@ use super::super::{BehaviorGraphDescriptorKeys as Keys, BehaviorGraphSchema};
 use super::{Author, choice, field, load_manifest};
 
 const MANIFEST: &str = r#"{
-  "schemaVersion": 1,
+  "schemaVersion": 0,
   "leaves": [],
   "tasks": [{
     "id": "game.play", "fullName": "Game.Play", "name": "Play",

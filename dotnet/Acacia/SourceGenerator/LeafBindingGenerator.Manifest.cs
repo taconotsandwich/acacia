@@ -11,7 +11,7 @@ namespace Acacia.SourceGenerator
 {
     public partial class LeafBindingGenerator
     {
-        private const int TaskManifestSchemaVersion = 1;
+        private const int TaskManifestSchemaVersion = 0;
 
         private static string BuildTaskManifest(
             IReadOnlyList<TaskTypeInfo> tasks,

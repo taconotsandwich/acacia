@@ -13,7 +13,7 @@ use super::keys::{BehaviorGraphDescriptorKeys as Keys, key_ref};
 
 pub const BEHAVIOR_TASK_MANIFEST_FILE: &str = "behavior_task_manifest.json";
 
-const MANIFEST_SCHEMA_VERSION: u32 = 1;
+const MANIFEST_SCHEMA_VERSION: u32 = 0;
 
 /// How the manifest load went.
 #[derive(Debug, Clone, PartialEq, Eq)]
