@@ -8,6 +8,11 @@ internal static partial class ScriptDispatchPacket
     internal static Action? OverlayBeginForTests;
     [ThreadStatic]
     internal static Action? OverlayEndForTests;
+    // The shared pool hands its arrays back to the runtime when a garbage collection finds memory
+    // under pressure, so the next phase would allocate one sized by its script count. This pool
+    // keeps what it has handed out for as long as the process runs.
+    private static readonly ArrayPool<ScriptDispatchPhaseEntry> PhaseEntryPool =
+        ArrayPool<ScriptDispatchPhaseEntry>.Create();
     private static readonly Action SwapEventsCallback = ScriptBridge.InvokeSwapEvents;
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_INPUT
     private static readonly Action InputProvidersCallback = ScriptBridge.InvokeInputProviders;
@@ -156,14 +161,14 @@ internal static partial class ScriptDispatchPacket
         ScriptDispatchPhaseRecord phase = ScriptPacketWire.ReadDispatchPhase(
             packet[ScriptPacketWire.HeaderSize..]);
         int entryCount = checked((int)phase.EntryCount);
-        ScriptDispatchPhaseEntry[] rented = ArrayPool<ScriptDispatchPhaseEntry>.Shared.Rent(entryCount);
+        ScriptDispatchPhaseEntry[] rented = PhaseEntryPool.Rent(entryCount);
         try
         {
             return DispatchPhaseEntries(header, packet, phase, rented.AsSpan(0, entryCount));
         }
         finally
         {
-            ArrayPool<ScriptDispatchPhaseEntry>.Shared.Return(rented);
+            PhaseEntryPool.Return(rented);
         }
     }
 
