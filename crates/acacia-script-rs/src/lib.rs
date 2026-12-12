@@ -92,6 +92,8 @@ pub mod parallel;
 pub mod profiler;
 pub mod reference;
 pub mod registry;
+#[cfg(feature = "ui")]
+pub mod ui;
 #[cfg(feature = "std")]
 #[doc(hidden)]
 pub use inspector_keys::inspector_attribute_key;

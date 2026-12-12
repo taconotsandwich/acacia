@@ -10,7 +10,10 @@
 //! the box this frame lays out even on the frame a document mounts.
 
 use acacia_ecs::World;
-use acacia_ui_api::{UiActionCursor, UiActionCursorOverrun, UiCommandResult, UiPresentationCommand};
+use acacia_ui_api::{
+    UiActionCursor, UiActionCursorOverrun, UiCommandResult, UiCommandResultValueData, UiListenerHosts,
+    UiPresentationCommand, UiPresentationCommandData,
+};
 
 use super::action::{UiActionEvent, UiScriptActionCursor};
 use super::apply::{apply_commands, reads_layout};
@@ -88,9 +91,12 @@ pub fn ui_script_command_system(world: &mut World) {
         return;
     };
     let (now, reads) = defer_reads(commands);
-    let mut out = UiMessageArena::new();
+    let (mut results, mut out, mut held_reads) = world
+        .get_resource_mut::<UiScriptCommandResults>()
+        .map(UiScriptCommandResults::take)
+        .unwrap_or_default();
     let order = routing_order(world);
-    let results = {
+    let applied = {
         let resources = world.resources();
         let Some(mut store) = resources.borrow_mut::<UiDocumentStore>() else {
             return;
@@ -107,8 +113,28 @@ pub fn ui_script_command_system(world: &mut World) {
             &mut out,
         )
     };
+    for (command, result) in now.iter().zip(&applied) {
+        let Ok(UiPresentationCommandData::RemoveEventListener(args)) = command.data() else {
+            continue;
+        };
+        if !matches!(result.value.data(), Ok(UiCommandResultValueData::Boolean(value)) if value.get()) {
+            continue;
+        }
+        if let Some(host) = world
+            .get_resource::<UiListenerHosts>()
+            .and_then(|hosts| hosts.get(args.host))
+        {
+            host.remove(world, args.listener);
+        }
+    }
+    held_reads.extend(
+        reads
+            .into_iter()
+            .map(|(position, read)| (results.len() + position, read)),
+    );
+    results.extend(applied);
     if let Some(mut pending) = world.resources().borrow_mut::<UiScriptCommandResults>() {
-        pending.hold(results, out, reads);
+        pending.hold(results, out, held_reads);
     }
 }
 

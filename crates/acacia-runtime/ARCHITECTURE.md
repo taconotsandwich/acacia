@@ -105,8 +105,8 @@ an app that recorded a `StartupFailure` and returns the error.
   `--no-default-features` and the project's selection.
 - `server`: `ServerPlugins`, `run_server`, ctrlc. `internal-window`:
   `run_native`, `android_main`, the web entry.
-- `scripting` (C#), `scripting-rs` (Rust); `native-plugin-dylib` (with
-  `hot-reload`) or `native-plugin-embedded`.
+- `scripting` (C#), `scripting-rs` (Rust, with UI listeners under `acacia-ui`);
+  `native-plugin-dylib` (with `hot-reload`) or `native-plugin-embedded`.
 - `application`: `APPLICATION_PLUGINS`, `acacia-console`. `profiler`:
   `ProfilerInspectionPlugin`. `remote-inspection`: `RemoteInspectionPlugin`.
   `project-tests`: `build_test_app`, `TestAppOptions`. `editor-host`:

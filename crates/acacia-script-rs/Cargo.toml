@@ -39,6 +39,7 @@ std = [
     "uuid/js",
 ]
 plugin = ["dep:acacia-dylib", "dep:acacia-script-rs-derive", "dep:linkme"]
+ui = ["std", "dep:acacia-ui-api", "dep:acacia-ui-script"]
 profiler = ["std", "dep:acacia-profiler"]
 replication = ["std", "acacia-scripting-core/managed-data", "acacia-script-fields/managed-data"]
 # The asset seam's local arm. With this on, `AssetSeam::local` points its
@@ -98,6 +99,8 @@ acacia-script-manifest = { path = "../acacia-script-manifest", default-features 
 acacia-script-rs-derive = { path = "../acacia-script-rs-derive", optional = true }
 acacia-storage = { path = "../acacia-storage", optional = true }
 acacia-tree = { path = "../acacia-tree", default-features = false }
+acacia-ui-api = { path = "../acacia-ui-api", features = ["ecs"], optional = true }
+acacia-ui-script = { path = "../acacia-ui-script", optional = true }
 linkme = { workspace = true, optional = true }
 serde_json = { workspace = true, optional = true }
 uuid = { version = "=1.29.0", default-features = false }

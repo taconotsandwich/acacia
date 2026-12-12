@@ -30,6 +30,7 @@ Package: `acacia-ui`. Zone: runtime.
 | `value`, `arena` | Wire values to mounted values and back; `UiMessageArena`, `arena_str`, `arena_slice` |
 | `project`, `snapshot` | Projecting declared elements via `LiveNode` into `UiDocumentSnapshot`s; `UiPresentationSnapshot`; `UiScriptCommandResults` between passes |
 | `action` | `UiActionEvent` with its own arena; `UiScriptActionCursor` |
+| `event` | `UiEvent` wraps the decoded delivery and updates its dispatch outcome |
 | `systems` | `ui_script_action_publish_system`, `ui_script_command_system`, `ui_script_snapshot_system` |
 | `direct` | `execute_presentation_message`, `apply_presentation_messages` |
 | `proxy` | `UiPresentationProxy`, `UiPresentationProxyBinding`, `UiProxyError`; `src/proxy/forward.rs` holds `UiPresentationForwarder` and `UiPresentationForward` |
@@ -98,6 +99,8 @@ Package: `acacia-ui`. Zone: runtime.
    cancelable, not listened to, or already run) cancels nothing. The
    proxy records it like any write, so it lands with its batch.
 8. Listener registration requires a world and is refused by the proxy.
+   The queue carries the listener id and options. The Rust callback table
+   and invocation live in `acacia-script-rs`; this crate owns no callables.
 9. The crate forbids `unsafe` code.
 
 ## Dependencies

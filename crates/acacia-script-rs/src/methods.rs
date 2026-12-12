@@ -35,7 +35,6 @@ pub fn invoke_native_method(
     script_type: ScriptTypeId,
     method: &str,
 ) -> Result<(), NativeMethodFailure> {
-    use acacia_scripting_core::script_commands;
     let entry = registry.get(script_type).ok_or(NativeMethodFailure::UnknownScript)?;
     if !entry.has_method(method) {
         return Err(NativeMethodFailure::UnknownMethod);
@@ -46,6 +45,31 @@ pub fn invoke_native_method(
     if !world.has_component_by_id(entity, cid) {
         return Err(NativeMethodFailure::MissingScript);
     }
+    if invoke_instance_callback(
+        world,
+        registry,
+        entity,
+        cid,
+        entry.name().as_str(),
+        "method",
+        |instance, ctx| thunk(instance, ctx, method),
+    ) {
+        Ok(())
+    } else {
+        Err(NativeMethodFailure::Faulted)
+    }
+}
+
+pub(crate) fn invoke_instance_callback(
+    world: &mut World,
+    registry: &NativeScriptRegistry,
+    entity: Entity,
+    cid: acacia_ecs::ComponentTypeId,
+    script_name: &str,
+    operation: &str,
+    invoke: impl FnOnce(&mut dyn Any, &mut ScriptCtx<'_>) -> CallbackStatus,
+) -> bool {
+    use acacia_scripting_core::script_commands;
     let timing = crate::invoke::FrameTiming::read(world);
     let seams = registry.seams();
     let owns_scope = !script_commands::is_deferred_for(world);
@@ -56,9 +80,9 @@ pub fn invoke_native_method(
         entity,
         cid,
         timing,
-        entry.name().as_str(),
-        "method",
-        |instance, ctx| thunk(instance, ctx, method),
+        script_name,
+        operation,
+        invoke,
     );
     if completed {
         scope.commit();
@@ -68,11 +92,7 @@ pub fn invoke_native_method(
     if owns_scope {
         script_commands::flush_core_commands(world);
     }
-    if completed {
-        Ok(())
-    } else {
-        Err(NativeMethodFailure::Faulted)
-    }
+    completed
 }
 
 /// Publish every registered script type's method table, and an invoke function
