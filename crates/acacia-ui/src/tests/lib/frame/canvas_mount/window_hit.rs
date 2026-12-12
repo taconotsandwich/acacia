@@ -1,11 +1,14 @@
 // The window hit test and input read one rule, so what the hit test names at
 // a point is what a press there binds to: the element it captures, the
-// scrollbar it takes hold of, or nothing at all.
+// scrollbar it takes hold of, or nothing at all. A press stops on the canvas
+// where it lands, so one on a disabled control binds nothing, and no canvas
+// behind a bar or a control is offered it.
 
 use super::input::{
     ON_COVER, ON_FIELD, ON_PADDING, ON_TARGET, PAST_PANEL, input_world, mount_controls, pointer, settle,
 };
 use super::*;
+use acacia_ui_mount::systems::controls::is_within_disabled_control;
 use acacia_ui_mount::systems::window_hit::{UiCanvasTarget, hit_test_window};
 
 /// Below `#cover`, where the host's menu opens over the mounted canvas.
@@ -24,6 +27,12 @@ enum Binding {
     Scrollbar(acacia_core::Entity, u32),
     Nothing,
 }
+
+/// A canvas with a box filling it, to draw under a host.
+const BACK_DOC: &str = r#"<html><head><style>
+html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
+#back { width: 100%; height: 100%; }
+</style></head><body><div id="back"></div></body></html>"#;
 
 /// A host of [`HOST_DOC`] set up one way, and the points to press on it.
 type Scene = (fn(&mut World, acacia_core::Entity), &'static [[f32; 2]]);
@@ -48,6 +57,29 @@ fn menu_over_mount(world: &mut World, host: acacia_core::Entity) {
 /// [`menu_over_mount`] with the menu modal.
 fn modal_menu_over_mount(world: &mut World, host: acacia_core::Entity) {
     open_menu(world, host, true);
+}
+
+/// Controls mounted at `#panel` with their field disabled, and a canvas of
+/// [`BACK_DOC`] drawn under the host over the whole window: the host sees
+/// nothing of a point its mount takes, the canvas under it sees every point.
+fn over_a_back_canvas(world: &mut World, host: acacia_core::Entity) {
+    let back = world.spawn();
+    world.add_component(
+        back,
+        UICanvas {
+            sort_order: -1,
+            ..overlay(loaded(BACK_DOC), PRIMARY_WINDOW_ID)
+        },
+    );
+    let panel = element(world, host, "panel");
+    let child = mount_controls(world, host, panel);
+    let field = element(world, child, "field");
+    {
+        let store = world.resource_mut::<UiDocumentStore>();
+        let state = store.get_mut(child).expect("the controls are mounted");
+        assert_eq!(acacia_ui_mount::set_presentation_enabled(state, field, false), Ok(true));
+    }
+    settle(world);
 }
 
 fn open_menu(world: &mut World, host: acacia_core::Entity, modal: bool) {
@@ -76,18 +108,27 @@ const SCENES: &[Scene] = &[
     (mounted_in_scroller, &[ON_INNER_FIELD, PAST_INNER, ON_HOST_BAR]),
     (menu_over_mount, &[ON_MENU, ON_TARGET]),
     (modal_menu_over_mount, &[ON_MENU, ON_TARGET]),
+    (over_a_back_canvas, &[ON_FIELD, ON_TARGET, ON_HOST_BAR, PAST_PANEL]),
 ];
 
-/// What the window hit test says a press at `at` binds to.
-fn named(world: &World, at: [f32; 2]) -> Binding {
+/// What the window hit test says a press at `at` lands on, and so binds to.
+fn named(world: &World, at: [f32; 2]) -> (Option<UiCanvasTarget>, Binding) {
     let store = world.resource::<UiDocumentStore>();
-    match hit_test_window(world, &store, PRIMARY_WINDOW_ID, at) {
-        Some(hit) => match hit.target {
-            UiCanvasTarget::Element(node) => Binding::Element(hit.canvas, node),
-            UiCanvasTarget::Scrollbar(bar) => Binding::Scrollbar(hit.canvas, bar.node),
-        },
-        None => Binding::Nothing,
-    }
+    let Some(hit) = hit_test_window(world, &store, PRIMARY_WINDOW_ID, at) else {
+        return (None, Binding::Nothing);
+    };
+    let binding = match &hit.target {
+        UiCanvasTarget::Element(node) => {
+            let state = store.get(hit.canvas).expect("the hit canvas is mounted");
+            if is_within_disabled_control(state.view(), *node) {
+                Binding::Nothing
+            } else {
+                Binding::Element(hit.canvas, *node)
+            }
+        }
+        UiCanvasTarget::Scrollbar(bar) => Binding::Scrollbar(hit.canvas, bar.node),
+    };
+    (Some(hit.target), binding)
 }
 
 /// Every box's scroll offset on every canvas.
@@ -140,19 +181,23 @@ fn bound(world: &mut World, at: [f32; 2]) -> Binding {
 
 #[test]
 fn the_window_hit_test_names_what_a_press_binds_to() {
-    let mut seen = [false; 3];
+    let mut seen = [false; 4];
     for (scene, points) in SCENES {
         for &at in *points {
             let (mut world, host) = input_world();
             scene(&mut world, host);
-            let named = named(&world, at);
-            seen[match named {
-                Binding::Element(..) => 0,
-                Binding::Scrollbar(..) => 1,
-                Binding::Nothing => 2,
+            let (target, named) = named(&world, at);
+            seen[match (&target, &named) {
+                (Some(UiCanvasTarget::Element(_)), Binding::Nothing) => 3,
+                (Some(UiCanvasTarget::Element(_)), _) => 0,
+                (Some(UiCanvasTarget::Scrollbar(_)), _) => 1,
+                (None, _) => 2,
             }] = true;
             assert_eq!(bound(&mut world, at), named, "a press at {at:?}");
         }
     }
-    assert_eq!(seen, [true; 3], "the points land on an element, a bar and nothing");
+    assert_eq!(
+        seen, [true; 4],
+        "the points land on an element, a bar, nothing and a disabled control"
+    );
 }
