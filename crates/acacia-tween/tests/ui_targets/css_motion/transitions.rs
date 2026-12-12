@@ -264,6 +264,7 @@ fn expanded_css_properties_and_percent_lengths_transition_smoothly() {
             font-weight: 400;
             line-height: 20px;
             letter-spacing: 0px;
+            outline-style: solid;
             outline-width: 0px;
             outline-offset: -4px;
             outline-color: rgb(0, 0, 0);
@@ -349,7 +350,7 @@ fn expanded_css_properties_and_percent_lengths_transition_smoothly() {
     assert_eq!(s.box_shadow.len(), 1);
     assert_close(s.box_shadow[0].offset_x, 5.0);
     assert_close(s.box_shadow[0].blur_radius, 4.0);
-    assert_close(s.box_shadow[0].color.g, 0.5);
+    assert_close(s.box_shadow[0].color.resolve(s.color).g, 0.5);
     assert_eq!(s.filter.ops(), &[acacia_ui_style::FilterOp::Blur(4.0)]);
     assert_eq!(s.backdrop_filter.ops(), &[acacia_ui_style::FilterOp::Brightness(1.5)]);
 }
