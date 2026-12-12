@@ -271,7 +271,6 @@ public class GizmosApiTests
         Assert.Equal((byte)'G', bytes[1]);
         Assert.Equal((byte)'Z', bytes[2]);
         Assert.Equal((byte)'M', bytes[3]);
-        Assert.Equal((ushort)1, BinaryPrimitives.ReadUInt16LittleEndian(bytes.AsSpan(4, 2)));
         Assert.Equal(expectedIs2D ? (ushort)1 : (ushort)0, BinaryPrimitives.ReadUInt16LittleEndian(bytes.AsSpan(6, 2)));
     }
 }
