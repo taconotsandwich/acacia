@@ -2,6 +2,7 @@ mod calc_style;
 pub mod convert;
 pub mod dirty;
 pub mod order;
+pub mod table;
 pub mod tree;
 
 pub use calc_style::LayoutStyle;
@@ -11,6 +12,10 @@ pub use convert::{
 };
 pub use dirty::DirtyFlags;
 pub use order::{VisualOrder, orders_children};
+pub use table::{
+    CellAlign, CollapsedBorders, RowGroupKind, TableBox, TableCellSlot, TableCellSpec, TableEdge, TableFormat,
+    TableGeometry, TableRole, TableSpans, table_box,
+};
 pub use tree::{LayoutError, LayoutTree, UiNodeData};
 
 #[cfg(test)]

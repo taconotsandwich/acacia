@@ -479,6 +479,9 @@ pub fn computed_to_taffy_with_scrollbar(
 
     let taffy_style = taffy::Style {
         display: convert_display(&style.display, is_replaced),
+        // A table sizes itself from its columns rather than stretching to
+        // its containing block (CSS 2.1 §17.5.2).
+        item_is_table: matches!(style.display, Display::Table | Display::InlineTable),
         item_is_replaced: is_replaced,
         direction: convert_direction(style.direction),
         overflow: convert_overflow(overflow),

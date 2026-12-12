@@ -20,6 +20,9 @@ Package: `acacia-ui`. Zone: runtime.
   formatting context, and which boxes contain `position: fixed`
   descendants.
 - Owns the visual child order CSS `order` produces (`VisualOrder`).
+- Owns CSS 2.1 §17 table layout: the grid a table's boxes form, column
+  and row sizing, the collapsing border model and the placement of
+  captions, row groups, rows, columns and cells.
 - Holds no document, no ECS, no text shaping and no painting. Leaf sizes
   come from the caller's measure closure; `acacia-ui-mount` drives the
   tree from its mounted document.
@@ -29,7 +32,9 @@ Package: `acacia-ui`. Zone: runtime.
 | Module | Responsibility |
 |---|---|
 | `tree` | `LayoutTree`, `UiNodeData`, `LayoutError`; `compute_with_measure`, rounding in root space, containing blocks and hoisted out-of-flow children |
-| `src/tree/taffy_view.rs` | `LayoutTreeView`, the `taffy` trait implementations over the tree: dispatch to block, flex and grid layout, caching, `calc()` resolution and top-layer deferral |
+| `src/tree/taffy_view.rs` | `LayoutTreeView`, the `taffy` trait implementations over the tree: dispatch to block, flex, grid and table layout, caching, `calc()` resolution and top-layer deferral |
+| `src/tree/table.rs`, `src/tree/table/` | table layout: `grid` (captions, columns, row groups in display order, rows, cell slots), `sizing` (cell width bounds, automatic and fixed column widths), row heights, collapsed borders and placement |
+| `table` | `TableBox`, `TableRole`, `TableFormat`, `TableCellSpec`, `CellAlign`, `TableEdge`, `TableSpans`, `table_box`, and the `TableGeometry` a laid-out table reports |
 | `convert` | `computed_to_taffy`, `computed_to_taffy_for_element`, `computed_to_taffy_with_scrollbar`, `scrollbar_bar_thickness`, `establishes_fixed_containing_block` |
 | `calc_style` | `LayoutStyle`: a `taffy::Style` with the mixed `calc()` lengths it defers (`NodeCalc`) |
 | `order` | `VisualOrder` and `orders_children` |
@@ -47,6 +52,12 @@ Package: `acacia-ui`. Zone: runtime.
 - `UiNodeData`: the per-node context the measure closure sees: the DOM
   index, `DirtyFlags`, and the explicit, measured and resolved first
   baselines with revision counters for size and baseline.
+- `TableBox`: the part a node plays in a table, which the caller marks
+  with `LayoutTree::set_table_box` (from `table_box` over its computed
+  style and its `colspan`, `rowspan` or `span`); a node marked
+  `TableRole::Table` lays out its subtree by table layout and keeps a
+  `TableGeometry` (grid box, column and row tracks, cell slots, collapsed
+  border segments) for paint and accessibility.
 - `VisualOrder`: the children of boxes whose visual order differs from
   source order (`order` on flex/grid containers, or explicit overrides
   such as `<details>` placing its first `<summary>` first); a box in
@@ -96,7 +107,19 @@ Package: `acacia-ui`. Zone: runtime.
    or `backdrop-filter` makes a box the containing block of its fixed
    descendants. A top-layer box (`set_top_layer`) is passed over every
    such ancestor and is contained by the root.
-7. `DirtyFlags` has no compositing flag: `UiDamage::LAYOUT` and
+7. Table layout writes each part's box relative to its own layout parent:
+   a row group to the table, a row to its group, a cell to its row, a
+   column to its column group. Boxes that are no table part stand in
+   anonymous rows and cells, a table's first header group leads and its
+   first footer group trails, and `rowspan` 0 reaches the end of its
+   group. A cell's `vertical-align` grows its top padding, and the
+   collapsing border model gives each cell half of each resolved border;
+   both overwrite only the node's style, which `set_style` and
+   `set_table_box` put back, and clear the cell's cache only when the
+   value changes, so a stable table stays cached.
+8. A collapsed (`visibility: collapse`) row or column is sized with the
+   others and then takes no space; a cell that starts in one is hidden.
+9. `DirtyFlags` has no compositing flag: `UiDamage::LAYOUT` and
    `UiDamage::PAINT` map to `LAYOUT_DIRTY` and `PAINT_DIRTY`, and a
    composited change goes to the compositor through the transition
    runtime.
@@ -113,9 +136,10 @@ Package: `acacia-ui`. Zone: runtime.
 
 - Unit tests in `src/tests/`: `src/tests/lib/` covers flex, grid, block
   flow, box sizing, gaps, implicit and named tracks, overflow and
-  scrollbar gutters, containing blocks, rounding, `calc()`, and the
+  scrollbar gutters, containing blocks, rounding, `calc()`, the
   edges, parent and baseline revisions a laid-out box reports
-  (`src/tests/lib/edges.rs`); `src/tests/order/` covers
+  (`src/tests/lib/edges.rs`), and table layout
+  (`src/tests/lib/tables.rs`); `src/tests/order/` covers
   `VisualOrder`; `src/tests/convert.rs` covers the style conversion.
 - Step: `breadth.acacia-ui-layout`.
 

@@ -9,6 +9,7 @@ use taffy::{
 };
 
 use super::{LayoutNode, LayoutTree, UiNodeData};
+use crate::table::TableRole;
 
 #[derive(Clone, Copy)]
 pub(super) struct LayoutNodeStyle<'a>(pub(super) &'a LayoutNode);
@@ -297,20 +298,35 @@ where
                 view.resolve_container_and_children(node_id, inputs);
             }
 
-            let mut output = match (display_mode, has_children) {
-                (taffy::Display::None, _) => {
-                    view.clear_hoisted_children(node_id);
-                    view.tree.node_mut(node_id).final_layout = Layout::with_order(0);
-                    compute_hidden_layout(view, node_id)
-                }
-                (taffy::Display::Block, true) => compute_block_layout(view, node_id, inputs, block_ctx),
-                (taffy::Display::FlowRoot, true) => compute_block_layout(view, node_id, inputs, None),
-                (taffy::Display::Flex, true) => compute_flexbox_layout(view, node_id, inputs),
-                (taffy::Display::Grid, true) => compute_grid_layout(view, node_id, inputs),
-                (_, false) => {
-                    view.clear_hoisted_children(node_id);
-                    let node = view.tree.node_mut(node_id);
-                    (view.measure_function)(inputs, node_id, Some(&mut node.data), &node.style)
+            let table = view
+                .tree
+                .node(node_id)
+                .table
+                .as_deref()
+                .and_then(|slot| match slot.part.role {
+                    TableRole::Table(format) => Some(format),
+                    _ => None,
+                });
+            let mut output = if display_mode != taffy::Display::None
+                && let Some(format) = table
+            {
+                super::table::compute_table_layout(view, node_id, inputs, format)
+            } else {
+                match (display_mode, has_children) {
+                    (taffy::Display::None, _) => {
+                        view.clear_hoisted_children(node_id);
+                        view.tree.node_mut(node_id).final_layout = Layout::with_order(0);
+                        compute_hidden_layout(view, node_id)
+                    }
+                    (taffy::Display::Block, true) => compute_block_layout(view, node_id, inputs, block_ctx),
+                    (taffy::Display::FlowRoot, true) => compute_block_layout(view, node_id, inputs, None),
+                    (taffy::Display::Flex, true) => compute_flexbox_layout(view, node_id, inputs),
+                    (taffy::Display::Grid, true) => compute_grid_layout(view, node_id, inputs),
+                    (_, false) => {
+                        view.clear_hoisted_children(node_id);
+                        let node = view.tree.node_mut(node_id);
+                        (view.measure_function)(inputs, node_id, Some(&mut node.data), &node.style)
+                    }
                 }
             };
 
