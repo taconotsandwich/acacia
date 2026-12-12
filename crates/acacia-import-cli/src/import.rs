@@ -6,7 +6,10 @@
 use std::path::Path;
 
 use acacia_asset::{ImportRole, ImportTarget, ProjectImportStore};
-use acacia_import::{HostPluginRole, ImportReport, ProjectImportService};
+use acacia_import::{
+    HostPluginRole, ImportPreparationControl, ImportReport, ProjectImportService, RegistryValidationMode,
+};
+use acacia_project::manifest::ImportCacheRetry;
 
 use crate::error::ImportCliError as CliError;
 
@@ -20,8 +23,9 @@ pub fn cmd_import(
     target_platform: &str,
     role: ImportRole,
     publish_baseline: bool,
+    cache_retry: Option<ImportCacheRetry>,
 ) -> Result<(), CliError> {
-    let report = cmd_import_report(project, target_platform, role, publish_baseline)?;
+    let report = cmd_import_report(project, target_platform, role, publish_baseline, cache_retry)?;
     eprintln!(
         "imported {} assets ({} target)",
         report.executed_count + report.skipped_count,
@@ -32,11 +36,16 @@ pub fn cmd_import(
 
 /// Import every asset under `<project>/assets/` and return structured timing and
 /// cache telemetry in an [`ImportReport`].
+///
+/// `cache_retry` says whether a failed step that read an import cache entry
+/// clears it and imports its source again; `None` reads `[assets]
+/// import_cache_retry` from the project manifest.
 pub fn cmd_import_report(
     project: &Path,
     target_platform: &str,
     role: ImportRole,
     publish_baseline: bool,
+    cache_retry: Option<ImportCacheRetry>,
 ) -> Result<ImportReport, CliError> {
     let _span = tracing::info_span!(
         target: "acacia::import_cli",
@@ -53,8 +62,23 @@ pub fn cmd_import_report(
         )));
     }
     let target = ImportTarget::for_role(target_platform, role).map_err(|error| CliError::Other(error.to_string()))?;
-    let import_service = ProjectImportService::open(project, host_plugin_role(role), &target)?;
+    let import_service = ProjectImportService::open_with_registry_validation_mode(
+        project,
+        host_plugin_role(role),
+        &target,
+        RegistryValidationMode::Strict,
+        ImportPreparationControl {
+            cache_retry,
+            ..ImportPreparationControl::default()
+        },
+    )?;
     let (_, report) = import_service.import_all_report()?;
+    for retried in &report.retried {
+        eprintln!(
+            "cleared the import cache of {} and imported it again from source after: {}",
+            retried.source_path, retried.first_attempt
+        );
+    }
     if publish_baseline {
         let published = ProjectImportStore::publish_baseline(project)?;
         eprintln!(

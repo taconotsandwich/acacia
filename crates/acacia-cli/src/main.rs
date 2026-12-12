@@ -21,6 +21,8 @@ use acacia_cli::pkg;
 use acacia_editor_cli::{EditorAction, cmd_editor};
 #[cfg(feature = "import")]
 use acacia_import_cli::{cmd_import, cmd_import_report, cmd_import_source};
+#[cfg(any(feature = "build", feature = "import"))]
+use acacia_project::manifest::ImportCacheRetry;
 #[cfg(feature = "run")]
 use acacia_run::{cmd_run, cmd_run_server};
 
@@ -107,6 +109,12 @@ enum Commands {
         /// Requested AOT state; must match targets whose runtime is fixed.
         #[arg(long, num_args = 1, conflicts_with = "managed_mode")]
         aot: Option<bool>,
+
+        /// Whether an import step that fails after reading an import cache
+        /// entry clears it and imports its source again: once or off.
+        /// Defaults to `[assets] import_cache_retry` in acacia.toml.
+        #[arg(long, value_parser = parse_import_cache_retry)]
+        import_cache_retry: Option<ImportCacheRetry>,
 
         /// Emit structured build telemetry JSON on stdout.
         #[arg(long)]
@@ -214,6 +222,12 @@ enum Commands {
         /// Emit structured import telemetry JSON on stdout.
         #[arg(long)]
         json: bool,
+
+        /// Whether an import step that fails after reading an import cache
+        /// entry clears it and imports its source again: once or off.
+        /// Defaults to `[assets] import_cache_retry` in acacia.toml.
+        #[arg(long, value_parser = parse_import_cache_retry, conflicts_with = "source")]
+        import_cache_retry: Option<ImportCacheRetry>,
     },
 
     /// Manage package dependencies.
@@ -297,6 +311,15 @@ fn template_help() -> String {
 #[cfg(feature = "import")]
 fn default_import_target() -> String {
     acacia_asset::ImportTarget::editor().platform().to_string()
+}
+
+#[cfg(any(feature = "build", feature = "import"))]
+fn parse_import_cache_retry(value: &str) -> Result<ImportCacheRetry, String> {
+    match value {
+        "once" => Ok(ImportCacheRetry::Once),
+        "off" => Ok(ImportCacheRetry::Off),
+        _ => Err(format!("unknown import cache retry '{value}'; expected once or off")),
+    }
 }
 
 #[cfg(feature = "import")]
@@ -472,6 +495,7 @@ fn run_cli(command: Commands) -> Result<(), CliError> {
             output_path,
             startup_node_asset,
             aot,
+            import_cache_retry,
             json,
         } => {
             let profile = profile.parse().map_err(|error| CliError::Other(format!("{error}")))?;
@@ -497,6 +521,7 @@ fn run_cli(command: Commands) -> Result<(), CliError> {
                 startup_node_asset,
                 aot,
                 host,
+                import_cache_retry,
                 overrides: acacia_build::EnvOverrides::read(|name| std::env::var_os(name)),
                 ..Default::default()
             };
@@ -635,6 +660,7 @@ fn run_cli(command: Commands) -> Result<(), CliError> {
             role,
             publish_baseline,
             json,
+            import_cache_retry,
         } => {
             if let Some(path) = source {
                 let report = cmd_import_source(&project, &path, &target, role, publish_baseline)?;
@@ -654,13 +680,13 @@ fn run_cli(command: Commands) -> Result<(), CliError> {
                 }
                 Ok(())
             } else if json {
-                let report = cmd_import_report(&project, &target, role, publish_baseline)?;
+                let report = cmd_import_report(&project, &target, role, publish_baseline, import_cache_retry)?;
                 let rendered =
                     serde_json::to_string_pretty(&report).map_err(|error| CliError::Other(error.to_string()))?;
                 println!("{rendered}");
                 Ok(())
             } else {
-                cmd_import(&project, &target, role, publish_baseline).map_err(Into::into)
+                cmd_import(&project, &target, role, publish_baseline, import_cache_retry).map_err(Into::into)
             }
         }
 

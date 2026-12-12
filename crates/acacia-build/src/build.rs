@@ -194,6 +194,10 @@ pub struct BuildOptions {
     /// Import worker for the project's assets. A product bundler that builds
     /// its own worker names it; `None` uses the one beside the running host.
     pub import_worker: Option<PathBuf>,
+    /// `--import-cache-retry`: whether a failed import step that read an
+    /// import cache entry clears it and imports its source again; `None`
+    /// reads `[assets] import_cache_retry`.
+    pub import_cache_retry: Option<acacia_project::manifest::ImportCacheRetry>,
     /// Where the finished bundle goes in place of the build directory's
     /// `bundle/`, for a product bundler that keeps app bundles out of the
     /// source tree.

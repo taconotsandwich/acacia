@@ -69,3 +69,20 @@ fn required_aot_cannot_be_disabled_and_explains_why() {
         assert!(error.contains(target.package_token()), "{error}");
     }
 }
+
+#[test]
+fn import_cache_retry_reaches_the_build_import() {
+    use acacia_project::manifest::ImportCacheRetry;
+
+    let root = tempfile::tempdir().unwrap();
+    let manifest = "[project]\nname = \"retry\"\n[engine.packages]\nenabled = []\n";
+    std::fs::write(root.path().join("acacia.toml"), manifest).unwrap();
+    let mut ctx = BuildContext::new(root.path(), BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    assert_eq!(ctx.import_cache_retry, None, "the project manifest decides");
+    let options = BuildOptions {
+        import_cache_retry: Some(ImportCacheRetry::Off),
+        ..Default::default()
+    };
+    apply(&mut ctx, &options).unwrap();
+    assert_eq!(ctx.import_cache_retry, Some(ImportCacheRetry::Off));
+}

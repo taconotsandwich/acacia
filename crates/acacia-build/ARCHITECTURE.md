@@ -50,7 +50,7 @@ Package: none. Zone: tooling.
   (by host profile for `bare`); a server build adds a `server` level.
 - `BuildOptions`: what a caller may change without editing the project:
   host profile, managed mode, AOT, startup node, bundle directory, import
-  worker, size report, runtime-only plugin features.
+  worker and cache retry, size report, runtime-only plugin features.
 - `TargetPlatform`: the build targets, from `windows` to `bare`, with
   each target's Rust triple, package token and server support.
 

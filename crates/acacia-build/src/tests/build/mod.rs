@@ -28,6 +28,7 @@ mod dotnet_output;
 mod editor_folder_documents;
 mod engine_paths_tests;
 mod host_config_tests;
+mod import_cache_retry;
 mod import_handoff;
 #[cfg(all(feature = "acacia-audio", feature = "acacia-tweening"))]
 mod managed_engine_output;

@@ -72,7 +72,7 @@ pub(super) fn project_import_service_with_worker(
             deadline: ctx.process_deadline,
             canceled: ctx.process_cancellation.clone().unwrap_or_default(),
             worker,
-            cache_retry: None,
+            cache_retry: ctx.import_cache_retry,
         },
     )?)
 }

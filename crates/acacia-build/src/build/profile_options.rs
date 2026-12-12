@@ -6,6 +6,7 @@ pub(super) fn apply(ctx: &mut BuildContext, options: &BuildOptions) -> Result<Op
         super::runtime_manifest::validated_startup_world_path(startup)?;
         ctx.manifest.build.startup_world = Some(startup.clone());
     }
+    ctx.import_cache_retry = options.import_cache_retry;
     ctx.bundle_dir = options.bundle_dir.as_ref().map(|path| {
         if path.is_absolute() {
             path.clone()
