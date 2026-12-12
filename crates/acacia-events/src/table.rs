@@ -9,7 +9,7 @@ use crate::ids::{EventBlock, EventId, EventPhase};
 #[repr(u16)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum EventPayloadKind {
-    // Shared / UI action schemas (matching `UiActionPayloadKind` `0..=9`).
+    // Shared / UI action schemas.
     None = 0,
     UiMount = 1,
     UiPointer = 2,
@@ -20,6 +20,7 @@ pub enum EventPayloadKind {
     UiCommand = 7,
     UiDrag = 8,
     UiPopup = 9,
+    UiWheel = 11,
 
     // Core (`0x0000`)
     CoreLifecycle = 10,
@@ -160,7 +161,7 @@ pub const ENGINE_EVENT_TABLE: &[EventTableRow] = {
         row(Id::TWEEN_RELEASE, End, S::Id, Kind::TweenRelease),
         row(Id::TWEEN_OBSERVER, End, S::List, Kind::TweenObserver),
         row(Id::TWEEN_OBSERVER, Cancel, S::List, Kind::TweenObserver),
-        // 0x0500..=0x05FF: UI (44 rows; Load = 0x0512 reserved)
+        // 0x0500..=0x05FF: UI (52 rows; Load = 0x0512 reserved)
         row(Id::UI_MOUNT, Start, S::Int, Kind::UiMount),
         row(Id::UI_MOUNT, End, S::Int, Kind::UiMount),
         row(Id::UI_HOVER, Start, S::List, Kind::UiPointer),
@@ -191,6 +192,7 @@ pub const ENGINE_EVENT_TABLE: &[EventTableRow] = {
         row(Id::UI_DRAG, End, S::List, Kind::UiDrag),
         row(Id::UI_DRAG, Cancel, S::List, Kind::UiDrag),
         row(Id::UI_DRAG_OVER, Start, S::List, Kind::UiDrag),
+        row(Id::UI_DRAG_OVER, Update, S::List, Kind::UiDrag),
         row(Id::UI_DRAG_OVER, End, S::List, Kind::UiDrag),
         row(Id::UI_DRAG_OVER, Cancel, S::List, Kind::UiDrag),
         row(Id::UI_POPUP, Start, S::List, Kind::UiPopup),
@@ -206,6 +208,12 @@ pub const ENGINE_EVENT_TABLE: &[EventTableRow] = {
         row(Id::UI_ANIMATION, End, S::Bool, Kind::None),
         row(Id::UI_ANIMATION, Cancel, S::Bool, Kind::None),
         row(Id::UI_LAYOUT, End, S::Bool, Kind::None),
+        row(Id::UI_INPUT, End, S::List, Kind::UiValue),
+        row(Id::UI_DOUBLE_CLICK, End, S::List, Kind::UiPointer),
+        row(Id::UI_CONTEXT_MENU, End, S::List, Kind::UiPointer),
+        row(Id::UI_WHEEL, End, S::List, Kind::UiWheel),
+        row(Id::UI_FOCUS_IN, End, S::Id, Kind::UiFocus),
+        row(Id::UI_FOCUS_OUT, End, S::Id, Kind::UiFocus),
         // 0x0600..=0x06FF: Animation & Timeline
         row(Id::ANIMATION_TAG, Start, S::List, Kind::AnimationTag),
         row(Id::ANIMATION_TAG, End, S::List, Kind::AnimationTag),

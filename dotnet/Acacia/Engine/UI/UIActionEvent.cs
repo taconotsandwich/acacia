@@ -72,6 +72,7 @@ public enum UiActionPayloadKind : uint
     Command = 7,
     Drag = 8,
     Popup = 9,
+    Wheel = 10,
 }
 
 /// <summary>
@@ -291,6 +292,13 @@ public abstract record UiActionPayload
         public override UiActionPayloadKind Kind => UiActionPayloadKind.Scroll;
     }
 
+    /// <summary>Wheel deltas and the pointer at which they occurred.</summary>
+    public sealed record Wheel(UiPointerFacts Facts, Vector2 Delta, UiWheelDeltaMode DeltaMode) : UiActionPayload
+    {
+        /// <inheritdoc />
+        public override UiActionPayloadKind Kind => UiActionPayloadKind.Wheel;
+    }
+
     /// <summary>A pinch gesture, relative to where the gesture started.</summary>
     public sealed record Pinch(Vector2 Center, float Scale, float RotationRadians) : UiActionPayload
     {
@@ -371,6 +379,12 @@ public sealed record UiActionEvent(
     /// every event that names nothing.
     /// </summary>
     public uint Subject { get; init; }
+
+    /// <summary>How the action reached its source during dispatch.</summary>
+    public UiDispatchPhase DispatchPhase { get; init; } = UiDispatchPhase.Target;
+
+    /// <summary>The property edited by an input or a change action.</summary>
+    public UiPropertyId? Edited => Event is UiEventId.Input or UiEventId.Change ? (UiPropertyId)Subject : null;
 
     /// <summary>
     /// Whether this record reports <paramref name="phase"/> of

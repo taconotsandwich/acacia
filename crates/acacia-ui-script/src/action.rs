@@ -68,6 +68,16 @@ impl UiActionEvent {
         self.action.what()
     }
 
+    /// How the action reached its source during dispatch.
+    pub fn dispatch_phase(&self) -> acacia_ui_api::UiDispatchPhase {
+        self.action.dispatch_phase
+    }
+
+    /// The property edited by an input or a change action.
+    pub fn edited(&self) -> Option<UiPropertyId> {
+        self.action.edited()
+    }
+
     /// The property that changed, when the action reports a change.
     pub fn changed(&self) -> Option<UiPropertyId> {
         self.action.changed()

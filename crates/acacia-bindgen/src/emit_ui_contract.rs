@@ -63,6 +63,16 @@ pub fn emit() -> String {
     for (visibility, name, summary) in [
         ("public", "UiEventId", "What a semantic UI action is about."),
         ("public", "UiEventPhase", "Which stage of an event an action reports."),
+        (
+            "public",
+            "UiDispatchPhase",
+            "Which part of DOM dispatch delivered an action.",
+        ),
+        (
+            "public",
+            "UiWheelDeltaMode",
+            "Unit of the horizontal and vertical wheel deltas.",
+        ),
         ("public", "UiCommandError", "Why the UI refused a command."),
         (
             "internal",

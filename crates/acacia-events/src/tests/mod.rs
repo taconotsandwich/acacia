@@ -61,6 +61,50 @@ fn ui_block_preserves_ids_zero_through_eighteen_and_reserved_entries() {
 }
 
 #[test]
+fn ui_edits_and_wheels_are_discrete_while_dragover_coalesces() {
+    use crate::EventPayloadKind as Kind;
+    use EventId as Id;
+    use EventPhase::{End, Update};
+    let entries = [
+        (Id::UI_INPUT, Kind::UiValue),
+        (Id::UI_DOUBLE_CLICK, Kind::UiPointer),
+        (Id::UI_CONTEXT_MENU, Kind::UiPointer),
+        (Id::UI_WHEEL, Kind::UiWheel),
+        (Id::UI_FOCUS_IN, Kind::UiFocus),
+        (Id::UI_FOCUS_OUT, Kind::UiFocus),
+    ];
+    for (offset, (id, kind)) in (19..).zip(entries) {
+        assert_eq!(EventBlock::offset(id), offset);
+        assert_eq!(lookup_event_row(id, End).unwrap().payload, kind);
+    }
+    assert_eq!(
+        lookup_event_row(Id::UI_DRAG_OVER, Update).unwrap().payload,
+        Kind::UiDrag
+    );
+
+    let mut queue = EngineEventQueue::new();
+    for value in [1.0, 2.0] {
+        for (id, phase) in [(Id::UI_INPUT, End), (Id::UI_WHEEL, End), (Id::UI_DRAG_OVER, Update)] {
+            let mut draft = EventDraft::new(id, phase);
+            draft.f32_0 = value;
+            queue.push(draft).unwrap();
+        }
+    }
+
+    let mut records = [FfiEngineEvent::default(); 6];
+    let info = queue.read_batch(
+        EventDrainQuery {
+            domain_mask: EventBlock::mask_for(Id::UI_INPUT),
+            ..Default::default()
+        },
+        &mut records,
+        &mut [],
+    );
+    assert_eq!(info.read_count, 5);
+    assert_eq!(records.map(|record| record.f32_0)[..5], [1.0, 1.0, 2.0, 2.0, 2.0]);
+}
+
+#[test]
 fn update_coalesces_per_source_and_id_while_preserving_discrete_order() {
     let mut queue = EngineEventQueue::new();
     let entity_a = Entity::new(10, 1);

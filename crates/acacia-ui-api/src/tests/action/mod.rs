@@ -11,7 +11,8 @@ use crate::value::UiValue;
 use crate::action::{
     UI_EVENT_NAMES, UI_EVENT_TABLE, UiActionBatch, UiActionCommand, UiActionCursorOverrun, UiActionDrag, UiActionEvent,
     UiActionMount, UiActionPayload, UiActionPayloadData, UiActionPayloadKind, UiActionPinch, UiActionPopup,
-    UiActionReadError, UiActionReadErrorData, UiActionScroll, UiEventId, UiEventKey, UiEventPhase, UiEventSet,
+    UiActionReadError, UiActionReadErrorData, UiActionScroll, UiActionWheel, UiDispatchPhase, UiEventId, UiEventKey,
+    UiEventPhase, UiEventSet,
 };
 
 fn facts(delta_x: f32, delta_y: f32) -> UiPointerFacts {
@@ -101,8 +102,9 @@ fn an_action_round_trips_with_its_declared_payload() {
     let bytes = encoded(&action);
     assert_eq!(UiActionEvent::abi_read(&bytes), Ok(action));
     assert_eq!(action.origin, action.source);
+    assert_eq!(action.dispatch_phase, UiDispatchPhase::Target);
     assert_eq!((action.event, action.phase), (UiEventId::Click, UiEventPhase::End));
-    assert_eq!(<UiActionEvent as AbiType>::ABI_SIZE, 264);
+    assert_eq!(<UiActionEvent as AbiType>::ABI_SIZE, 272);
 }
 
 #[test]
@@ -197,6 +199,13 @@ fn every_payload_variant_round_trips() {
             facts: facts(0.5, 0.5),
             value: UiValue::none(),
         }),
+        UiActionPayloadData::Wheel(UiActionWheel {
+            facts: facts(0.0, 0.0),
+            delta_x: 2.0,
+            delta_y: -3.0,
+            delta_mode: crate::UiWheelDeltaMode::Line,
+            reserved: crate::UiReserved32::ZERO,
+        }),
         UiActionPayloadData::Popup(UiActionPopup {
             popup: UiElementId::new(5, 1),
             reason: UiPopupReason::Escape,
@@ -208,6 +217,73 @@ fn every_payload_variant_round_trips() {
         assert_eq!(payload.data(), Ok(data));
         assert_eq!(UiActionPayload::abi_read(&encoded(&payload)), Ok(payload));
     }
+}
+
+#[test]
+fn wheel_rejects_invalid_units_deltas_and_reserved_bytes() {
+    let wheel = UiActionWheel {
+        facts: facts(0.0, 0.0),
+        delta_x: 1.0,
+        delta_y: -2.0,
+        delta_mode: crate::UiWheelDeltaMode::Line,
+        reserved: crate::UiReserved32::ZERO,
+    };
+    assert_eq!(<UiActionWheel as AbiType>::ABI_SIZE, 64);
+    for (offset, value) in [(48, f32::INFINITY.to_bits()), (56, 3), (60, 1)] {
+        let mut bytes = encoded(&wheel);
+        bytes[offset..offset + 4].copy_from_slice(&value.to_le_bytes());
+        assert!(UiActionWheel::abi_read(&bytes).is_err());
+    }
+
+    let payload = UiActionPayload::new(UiActionPayloadData::Wheel(wheel));
+    let mut action = event(UiEventId::Wheel.at(UiEventPhase::End), payload).unwrap();
+    for phase in UiDispatchPhase::ALL {
+        action.dispatch_phase = *phase;
+        assert_eq!(UiActionEvent::abi_read(&encoded(&action)), Ok(action));
+    }
+    let mut bytes = encoded(&action);
+    bytes[264] = 3;
+    assert!(UiActionEvent::abi_read(&bytes).is_err());
+}
+
+#[test]
+fn dom_event_flags_follow_the_web_event_types() {
+    let non_bubbling = [
+        "mount",
+        "pointerenter",
+        "pointerleave",
+        "scroll",
+        "scrollend",
+        "focus",
+        "blur",
+        "cancel",
+        "toggle",
+        "layout",
+    ];
+    let non_composed = [
+        "mount",
+        "pointerenter",
+        "pointerleave",
+        "scroll",
+        "scrollend",
+        "change",
+        "submit",
+        "cancel",
+        "toggle",
+        "layout",
+    ];
+    for named in UI_EVENT_NAMES {
+        let row = UI_EVENT_TABLE
+            .iter()
+            .find(|row| (row.id, row.phase) == (named.id, named.phase))
+            .unwrap();
+        assert_eq!(row.bubbles, !non_bubbling.contains(&named.name), "{}", named.name);
+        assert_eq!(row.composed, !non_composed.contains(&named.name), "{}", named.name);
+        assert_eq!(named.id.bubbles(named.phase), row.bubbles);
+        assert_eq!(named.id.composed(named.phase), row.composed);
+    }
+    assert!(!UiEventId::Load.bubbles(UiEventPhase::End));
+    assert!(!UiEventId::Load.composed(UiEventPhase::End));
 }
 
 #[test]
@@ -246,6 +322,10 @@ fn only_a_change_names_the_property_it_changed() {
     let value = UiActionPayload::new(UiActionPayloadData::Value(UiValue::boolean(true)));
     let change = event(UiEventKey::change(checked), value).expect("a change carries a value");
     assert_eq!(change.changed(), Some(checked));
+    assert_eq!(change.edited(), Some(checked));
+    let input = event(UiEventKey::input(checked), value).expect("an input carries a value");
+    assert_eq!(input.changed(), None);
+    assert_eq!(input.edited(), Some(checked));
 
     let pointer = UiActionPayload::new(UiActionPayloadData::Pointer(facts(0.0, 0.0)));
     let click = event(UiEventId::Click.at(UiEventPhase::End), pointer).expect("a click carries a pointer");

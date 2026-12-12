@@ -35,6 +35,8 @@ Package: `acacia-ui`. Zone: runtime.
 
 ## Key types
 
+- `UiActionSink` publishes canonical action records, carrying wheel
+  facts inline through the same envelope as other events.
 - `MountedUiInstance`: computed styles, `PartStyles` (no taffy nodes), dirty
   flags, layout, control, text and binding state, inline custom-property
   copies, and per-view `selection_anchor` / `set_selection_anchor`.

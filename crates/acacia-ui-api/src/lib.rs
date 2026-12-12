@@ -51,8 +51,8 @@ pub use abi::{
 pub use action::{
     UI_EVENT_NAMES, UI_EVENT_TABLE, UiActionBatch, UiActionCommand, UiActionCursorOverrun, UiActionDrag, UiActionEvent,
     UiActionMount, UiActionPayload, UiActionPayloadData, UiActionPayloadKind, UiActionPinch, UiActionPopup,
-    UiActionReadError, UiActionReadErrorData, UiActionReadErrorKind, UiActionScroll, UiEventId, UiEventKey,
-    UiEventNameRow, UiEventPhase, UiEventRow, UiEventSet,
+    UiActionReadError, UiActionReadErrorData, UiActionReadErrorKind, UiActionScroll, UiActionWheel, UiDispatchPhase,
+    UiEventId, UiEventKey, UiEventNameRow, UiEventPhase, UiEventRow, UiEventSet,
 };
 pub use arena::{UiSliceRef, UiStringRef};
 pub use authoring::{
@@ -79,7 +79,9 @@ pub use ids::{
     UiActionCursor, UiActionId, UiBindingId, UiCollectionFieldId, UiCollectionId, UiCommandId, UiDocumentInstanceId,
     UiElementId, UiKeywordId, UiPointerId, UiPropertyId, UiStateId,
 };
-pub use input::{UiActionModifiers, UiCursorIcon, UiPointerButton, UiPointerButtons, UiPointerFacts, UiPointerType};
+pub use input::{
+    UiActionModifiers, UiCursorIcon, UiPointerButton, UiPointerButtons, UiPointerFacts, UiPointerType, UiWheelDeltaMode,
+};
 pub use message::{
     UI_ABI_MAX_ACTION_COUNT, UI_ABI_MAX_ARENA_BYTES, UI_ABI_MAX_COMMAND_COUNT, UI_ABI_MAX_LIST_COUNT,
     UI_ABI_MAX_MESSAGE_BYTES, UI_ABI_MESSAGE_ALIGN, UiAbiMessageHeader, UiMessage, UiMessageRootKind, UiMessageWriter,

@@ -85,8 +85,10 @@ output names. It never writes. `--plugin-api` writes one plugin's
    stem (`DuplicateDescriptor`).
 2. `API_SOURCE_DIRS` is the only list of descriptor locations; its
    subdirectories, such as the timeline schema, are not descriptors.
-3. Generated files are committed and never edited by hand; `--check`
-   fails on any byte of drift or a stray generated `.g.cs`.
+3. The generated UI contract takes its event and dispatch phases, wheel
+   units and record offsets from the Rust manifest. Generated files are
+   committed and never edited by hand; `--check` fails on any byte of
+   drift or a stray generated `.g.cs`.
 4. `ffi_retain.rs` names every export by its C symbol rather than a Rust
    path, so it cannot drift from the module tree. Managed imports resolve
    `acacia_ffi` against the host program image, so every export must

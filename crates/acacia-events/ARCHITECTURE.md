@@ -79,7 +79,9 @@ Package: `acacia-core`. Zone: runtime.
    one domain never moves another domain's cursor.
 4. The UI block repeats `UI_EVENT_TABLE` of `acacia-ui-api` at `0x0500`
    plus the UI id; that crate depends on this one, so the table is
-   copied, and a test pins the ids. A reserved id has no row.
+   projected into the UI API. The block includes discrete input and
+   wheel records and continuous dragover updates. A reserved id has
+   no row.
 5. `FfiEngineEvent` and `FfiEngineEventBatchInfo` are `#[repr(C)]`; their
    managed twins in `dotnet/Acacia/Engine/FfiTypes.g.cs` are generated
    from `crates/acacia-bindgen/api/events.toml`, so a field changes in

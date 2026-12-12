@@ -1,7 +1,7 @@
 //! Unified UI semantic action codec and helpers over [`EngineEventQueue`].
 //!
 //! UI actions are stored directly inside [`EngineEventQueue`] under the `0x0500`
-//! UI domain block (`0x0500..=0x0512`). This module provides zero-retention
+//! UI domain block (`0x0500..=0x05FF`). This module provides zero-retention
 //! staging helpers (`UiActionSink`) and non-draining cursor/codec helpers
 //! (`UiActionQueueExt`, `action_batch`) without maintaining any secondary
 //! stream resource in the ECS world.
@@ -576,7 +576,8 @@ fn copy_payload(payload: UiActionPayload, source: &[u8], out: &mut LocalArena) -
         | UiActionPayloadData::Scroll(_)
         | UiActionPayloadData::Pinch(_)
         | UiActionPayloadData::Focus(_)
-        | UiActionPayloadData::Popup(_) => return Some(payload),
+        | UiActionPayloadData::Popup(_)
+        | UiActionPayloadData::Wheel(_) => return Some(payload),
     };
     Some(UiActionPayload::new(data))
 }
@@ -661,7 +662,8 @@ fn rewrite_payload(
         | UiActionPayloadData::Scroll(_)
         | UiActionPayloadData::Pinch(_)
         | UiActionPayloadData::Focus(_)
-        | UiActionPayloadData::Popup(_) => return Ok(payload),
+        | UiActionPayloadData::Popup(_)
+        | UiActionPayloadData::Wheel(_) => return Ok(payload),
     };
     Ok(UiActionPayload::new(data))
 }
