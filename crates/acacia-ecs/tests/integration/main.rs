@@ -1,6 +1,7 @@
 //! The crate's one integration test binary.
 
 mod change_detection;
+mod component_diagnostics;
 mod phase_gate;
 #[cfg(feature = "dimension-2d")]
 mod transform_2d;

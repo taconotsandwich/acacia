@@ -135,9 +135,9 @@ each barrier; otherwise systems run in order on the calling thread.
 
 - `src/tests/`: per-module suites, with `ThreadCountingAllocator` from
   `acacia-benchmark-support`; `formal_safety_tests` with `parallel`.
-- `tests/integration/main.rs`: change detection, phase gating (`insta`),
-  and 2D transforms (`dimension-2d`).
-- `tests/component_diagnostics.rs`: trybuild clone-diagnostic cases.
+- `tests/integration/main.rs` is the single libtest integration binary.
+  It covers change detection, phase gating (`insta`), 2D transforms
+  (`dimension-2d`), and trybuild clone diagnostics (`component_diagnostics`).
 - `fast.ecs-tests` runs with `dimension-2d` (`NAMED_STEP_PACKAGES`).
 - `formal.reachability.ecs-schedule`,
   `formal.reachability.ecs-transform-scale` and
