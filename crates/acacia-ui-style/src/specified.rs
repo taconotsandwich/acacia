@@ -265,6 +265,16 @@ impl SpecifiedValue {
         }
     }
 
+    /// If this deferred declaration uses `var()` and substitutes to a single
+    /// CSS-wide keyword (CSS Variables 1 § 3), return that keyword.
+    pub(crate) fn substituted_wide_keyword(&self, environment: &CustomProperties) -> Option<CssWideKeyword> {
+        if !matches!(self.reading, Reading::Deferred) || self.references.is_empty() {
+            return None;
+        }
+        let substituted = self.substituted(environment).ok()?;
+        parse_css_wide_keyword(&substituted)
+    }
+
     /// The longhand this value sets, or `None` when it declares a custom
     /// or material property.
     pub fn longhand(&self) -> Option<UiPropertyId> {
@@ -395,6 +405,22 @@ impl SpecifiedValue {
                 dependencies: units::Dependencies::default(),
             }),
             Reading::Deferred => {
+                if !self.references.is_empty()
+                    && let Ok(substituted) = self.substituted(environment)
+                    && let Some(keyword) = parse_css_wide_keyword(&substituted)
+                {
+                    if keyword == CssWideKeyword::Initial {
+                        let property = self
+                            .longhand()
+                            .and_then(registry::descriptor)
+                            .ok_or_else(|| self.refused(StyleRefusal::UnsupportedValue))?;
+                        return Ok(ComputedValue {
+                            value: Cow::Owned(property.initial_property()),
+                            dependencies: units::Dependencies::default(),
+                        });
+                    }
+                    return Err(self.refused(StyleRefusal::UnsupportedValue));
+                }
                 let (css, dependencies) = self.resolve_deferred(environment, context)?;
                 let parsed = self
                     .read(&css)
@@ -494,6 +520,13 @@ impl SpecifiedValue {
         if let Reading::WideKeyword(keyword) = &self.reading {
             self.apply_wide_keyword(*keyword, style, parent_style);
             return Ok(units::Dependencies::default());
+        }
+        if matches!(self.reading, Reading::Deferred) && !self.references.is_empty() {
+            let substituted = self.substituted(environment)?;
+            if let Some(keyword) = parse_css_wide_keyword(&substituted) {
+                self.apply_wide_keyword(keyword, style, parent_style);
+                return Ok(units::Dependencies::default());
+            }
         }
         match &self.target {
             DeclarationTarget::Longhand(_) => {

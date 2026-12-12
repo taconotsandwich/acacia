@@ -611,9 +611,11 @@ fn cascade_with_container(
 
     let mut style = parent_style.map(ComputedStyle::inherited_from).unwrap_or_default();
     let mut diagnostics = Vec::new();
-    let mut winners = winning_declarations(&matched, Direction::Ltr);
+    let initial_winners = winning_declarations(&matched, Direction::Ltr, None, None);
 
-    let (mut environment, mut reads, mut declares) = custom_environment(&style.custom_properties, &matched, &winners);
+    let (mut environment, mut reads, mut declares) =
+        custom_environment(&style.custom_properties, &matched, &initial_winners);
+    let mut winners = winning_declarations(&matched, Direction::Ltr, Some(&environment), Some(&mut reads));
 
     let mut context = units::Context {
         font_size: style.font_size,
@@ -644,8 +646,9 @@ fn cascade_with_container(
         );
         if style.appearance == Appearance::None {
             matched.retain(|declaration| !declaration.replaceable_ua_control);
-            winners = winning_declarations(&matched, Direction::Ltr);
-            (environment, reads, declares) = custom_environment(&style.custom_properties, &matched, &winners);
+            let stripped_winners = winning_declarations(&matched, Direction::Ltr, None, None);
+            (environment, reads, declares) = custom_environment(&style.custom_properties, &matched, &stripped_winners);
+            winners = winning_declarations(&matched, Direction::Ltr, Some(&environment), Some(&mut reads));
         }
     }
 
@@ -665,7 +668,7 @@ fn cascade_with_container(
         );
     }
     if style.direction == Direction::Rtl {
-        winners = winning_declarations(&matched, Direction::Rtl);
+        winners = winning_declarations(&matched, Direction::Rtl, Some(&environment), Some(&mut reads));
     }
 
     // `em` is the element's own font size, so the winning `font-size` is
@@ -933,7 +936,12 @@ pub fn container_flip_readers(
 /// A declaration a weightier one beats gives its longhand nothing, so the
 /// cascade never reads its value: only the declaration an element actually
 /// takes is turned into a computed value.
-fn winning_declarations(matched: &[MatchedDeclaration<'_>], direction: Direction) -> Vec<usize> {
+fn winning_declarations(
+    matched: &[MatchedDeclaration<'_>],
+    direction: Direction,
+    environment: Option<&CustomProperties>,
+    mut extra_reads: Option<&mut BTreeSet<String>>,
+) -> Vec<usize> {
     let mut won: HashSet<Cow<'_, DeclarationTarget>> = HashSet::with_capacity(matched.len());
     let mut reverted_below: HashMap<Cow<'_, DeclarationTarget>, CascadeOrigin> = HashMap::new();
     let mut winners = Vec::new();
@@ -947,7 +955,15 @@ fn winning_declarations(matched: &[MatchedDeclaration<'_>], direction: Direction
         {
             continue;
         }
-        if declaration.value.wide_keyword_kind() == Some(CssWideKeyword::Revert) {
+        let is_revert = declaration.value.wide_keyword_kind() == Some(CssWideKeyword::Revert)
+            || (declaration.value.custom_property().is_none()
+                && environment.is_some_and(|env| {
+                    declaration.value.substituted_wide_keyword(env) == Some(CssWideKeyword::Revert)
+                }));
+        if is_revert {
+            if let Some(reads) = extra_reads.as_deref_mut() {
+                reads.extend(declaration.value.references().iter().cloned());
+            }
             reverted_below.insert(target, declaration.origin);
             continue;
         }

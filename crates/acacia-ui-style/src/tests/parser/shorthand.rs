@@ -453,12 +453,18 @@ fn parse_overflow_rejects_a_keyword_no_axis_accepts() {
 }
 
 #[test]
-fn all_shorthand_accepts_only_css_wide_keywords_and_excludes_direction() {
+fn all_shorthand_accepts_only_css_wide_keywords_and_excludes_direction_and_unicode_bidi() {
+    let direction = crate::property::registry::longhand_id("direction").unwrap();
+    let unicode_bidi = crate::property::registry::longhand_id("unicode-bidi").unwrap();
     for kw in ["initial", "inherit", "unset", "revert"] {
         let decls = parse_decl_list("all", kw).expect("`all` accepts CSS-wide keywords");
-        let direction = crate::property::registry::longhand_id("direction").unwrap();
         assert!(decls.iter().all(|d| d.longhand() != Some(direction)));
+        assert!(decls.iter().all(|d| d.longhand() != Some(unicode_bidi)));
     }
+    let expanded = crate::parser::parse_property_value("all", "initial")
+        .ok()
+        .expect("`all: initial` expands");
+    assert!(expanded.iter().all(|p| p.id() != direction && p.id() != unicode_bidi));
     for invalid in ["10px", "auto", "none", "ltr"] {
         let (decls, diagnostics) = parse_inline_style_with_diagnostics(&format!("all: {invalid}"));
         assert!(decls.is_empty(), "`all: {invalid}` must be refused");
