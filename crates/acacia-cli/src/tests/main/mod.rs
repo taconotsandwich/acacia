@@ -348,3 +348,38 @@ fn import_accepts_json_flag() {
     let cli = Cli::try_parse_from(["acacia", "import", "--json"]).unwrap();
     assert!(matches!(cli.command, Commands::Import { json: true, .. }));
 }
+
+#[cfg(feature = "import")]
+#[test]
+fn import_takes_an_import_cache_retry_for_the_assets_folder() {
+    let cli =
+        Cli::try_parse_from(["acacia", "import", "--import-cache-retry", "off"]).expect("import parses the retry");
+    let Commands::Import { import_cache_retry, .. } = cli.command else {
+        panic!("expected import");
+    };
+    assert_eq!(import_cache_retry, Some(ImportCacheRetry::Off));
+
+    let cli = Cli::try_parse_from(["acacia", "import"]).expect("import parses without the retry");
+    let Commands::Import { import_cache_retry, .. } = cli.command else {
+        panic!("expected import");
+    };
+    assert_eq!(import_cache_retry, None, "the project manifest decides");
+
+    for refused in [
+        &["acacia", "import", "--import-cache-retry", "twice"][..],
+        &["acacia", "import", "model.glb", "--import-cache-retry", "once"],
+    ] {
+        assert!(Cli::try_parse_from(refused).is_err(), "{refused:?}");
+    }
+}
+
+#[cfg(feature = "build")]
+#[test]
+fn build_takes_an_import_cache_retry() {
+    let cli = Cli::try_parse_from(["acacia", "build", "--import-cache-retry", "once"]).expect("build parses the retry");
+    let Commands::Build { import_cache_retry, .. } = cli.command else {
+        panic!("expected build");
+    };
+    assert_eq!(import_cache_retry, Some(ImportCacheRetry::Once));
+    assert!(Cli::try_parse_from(["acacia", "build", "--import-cache-retry", "always"]).is_err());
+}

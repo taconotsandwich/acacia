@@ -25,9 +25,9 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    FrameDescriptor, LiveNodeEdit, NavBakeParams, NavBakeReport, PlayError, PlayInput, PlayInputState, PlayProgress,
-    PlayRunMode, PlayStepResult, PlayUiCanvasSnapshot, PlayViewport, PlayWorldDiff, PlayWorldQuery, PresentTarget,
-    RenderedFrame, ScriptReloadResult,
+    FrameDescriptor, LiveNodeEdit, NavBakeParams, NavBakeReport, PlayError, PlayFailedLoad, PlayInput, PlayInputState,
+    PlayProgress, PlayRunMode, PlayStepResult, PlayUiCanvasSnapshot, PlayViewport, PlayWorldDiff, PlayWorldQuery,
+    PresentTarget, RenderedFrame, ScriptReloadResult,
 };
 
 /// A request paired with the id its answer must echo, or with no id when the
@@ -140,6 +140,7 @@ pub enum Request {
         project_root: PathBuf,
     },
     RefreshImports,
+    TakeFailedLoads,
     SetPresent {
         present: PresentTarget,
     },
@@ -194,6 +195,7 @@ pub enum Response {
     RenderFrame(Result<RenderedFrame, PlayError>),
     BakeNavmesh(Result<NavBakeReport, PlayError>),
     ReloadScripts(Result<ScriptReloadResult, PlayError>),
+    FailedLoads(Result<Vec<PlayFailedLoad>, PlayError>),
     Progress(Result<PlayProgress, PlayError>),
     FrameRate(Option<u32>),
     InspectionSession(Option<PlaySessionId>),

@@ -1,6 +1,6 @@
 use std::collections::{HashMap, HashSet};
 
-use acacia_asset::{ImportRecord, ManifestOutput, ProjectImportWrite};
+use acacia_asset::{ImportManifest, ImportRecord, ManifestOutput, ProjectImportWrite};
 use acacia_core::AssetId;
 use acacia_import_protocol::{ImportFailure, ImportFailureKind, ImportFailurePhase};
 
@@ -18,6 +18,24 @@ impl ImportPipeline {
             self.manifest = before_manifest;
         }
         result
+    }
+
+    /// The changes the published record holding `asset_id` makes to the
+    /// record `baseline` holds for its source.
+    pub(super) fn artifacts_since(&self, baseline: &ImportManifest, asset_id: AssetId) -> Vec<ArtifactChange> {
+        let write = self
+            .write
+            .as_ref()
+            .expect("ensure_write installed a project import transaction");
+        let record = self
+            .manifest
+            .record_for_output(asset_id)
+            .expect("a completed import action has a published record");
+        compare_artifacts(
+            baseline.get(record.action.primary().source_key()),
+            &record.outputs,
+            write,
+        )
     }
 
     fn publish_resolved_import_inner(&mut self, resolved: ResolvedImport) -> Result<ImportOutcome, ImportFailure> {

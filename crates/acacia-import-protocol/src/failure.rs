@@ -108,7 +108,11 @@ impl ImportFailureContext {
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, thiserror::Error)]
-#[error("import {phase} failed for '{}': {message}", .context.label())]
+#[error(
+    "import {phase} failed for '{}': {message}{}",
+    .context.label(),
+    FirstAttemptNote(.first_attempt.as_deref())
+)]
 #[serde(try_from = "ImportFailureFields", into = "ImportFailureFields")]
 pub struct ImportFailure {
     phase: ImportFailurePhase,
@@ -117,11 +121,32 @@ pub struct ImportFailure {
     // Boxed: failures travel as the `Err` half of most import results, so the
     // context stays behind a pointer to keep those results small.
     context: Box<ImportFailureContext>,
-    message: String,
+    // Boxed text rather than a `String`, for the same reason.
+    message: Box<str>,
     /// The source field the importer refused, by its path in the source
     /// document.
     field: Option<Box<str>>,
     process: Option<Box<ProcessRunError>>,
+    /// The failure that made the import clear a stale cache entry and import
+    /// its source again, when this failure is that second import's.
+    first_attempt: Option<Box<ImportFailure>>,
+}
+
+/// The note a failure's message ends with when it comes from the import that
+/// ran again after its cache entry was cleared.
+struct FirstAttemptNote<'a>(Option<&'a ImportFailure>);
+
+impl fmt::Display for FirstAttemptNote<'_> {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self.0 {
+            Some(first) => write!(
+                formatter,
+                "; its import cache was cleared and it was imported again from source, which failed too; \
+                 first attempt: {first}"
+            ),
+            None => Ok(()),
+        }
+    }
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -136,6 +161,8 @@ struct ImportFailureFields {
     field: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     process: Option<Box<ProcessRunError>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    first_attempt: Option<Box<ImportFailure>>,
 }
 
 impl ImportFailure {
@@ -161,9 +188,10 @@ impl ImportFailure {
             kind,
             target,
             context: Box::new(context),
-            message,
+            message: message.into_boxed_str(),
             field: None,
             process: None,
+            first_attempt: None,
         })
     }
 
@@ -208,6 +236,22 @@ impl ImportFailure {
         self.process.as_deref()
     }
 
+    /// This failure, from the import that ran again after a stale cache entry
+    /// was cleared, carrying the failure of the attempt before it. The earliest
+    /// failure is kept: when `first` already carries a first attempt, that one
+    /// is it.
+    pub fn with_first_attempt(mut self, mut first: ImportFailure) -> Self {
+        let earliest = first.first_attempt.take().map_or(first, |earliest| *earliest);
+        self.first_attempt = Some(Box::new(earliest));
+        self
+    }
+
+    /// The failure of the attempt before the stale cache entry was cleared,
+    /// when this failure is from the import that ran again.
+    pub fn first_attempt(&self) -> Option<&ImportFailure> {
+        self.first_attempt.as_deref()
+    }
+
     pub fn into_process(mut self) -> Result<ProcessRunError, Self> {
         match self.process.take() {
             Some(error) => Ok(*error),
@@ -232,6 +276,12 @@ impl TryFrom<ImportFailureFields> for ImportFailure {
         if let Some(field) = fields.field {
             failure = failure.with_field(field);
         }
+        if let Some(first) = fields.first_attempt {
+            if first.first_attempt.is_some() {
+                return Err(ImportFailureContractError::NestedFirstAttempt);
+            }
+            failure.first_attempt = Some(first);
+        }
         match fields.process {
             Some(error) if failure.kind == process_failure_kind(error.kind) => Ok(failure.with_process(*error)),
             Some(_) => Err(ImportFailureContractError::ProcessKindMismatch),
@@ -247,9 +297,10 @@ impl From<ImportFailure> for ImportFailureFields {
             kind: failure.kind,
             target: failure.target,
             context: *failure.context,
-            message: failure.message,
+            message: failure.message.into(),
             field: failure.field.map(String::from),
             process: failure.process,
+            first_attempt: failure.first_attempt,
         }
     }
 }
@@ -263,6 +314,7 @@ impl PartialEq for ImportFailure {
             && self.message == other.message
             && self.field == other.field
             && self.process == other.process
+            && self.first_attempt == other.first_attempt
     }
 }
 
@@ -276,6 +328,11 @@ pub fn validate_failure_match(
 ) -> Result<(), ImportFailureMatchError> {
     if failure.target() != target {
         return Err(ImportFailureMatchError::Target);
+    }
+    // Only the coordinator retries an import, so a worker failure never
+    // carries a first attempt.
+    if failure.first_attempt().is_some() {
+        return Err(ImportFailureMatchError::Context);
     }
     let expected_phase = match request {
         ImporterRequest::ValidateSettings(_) | ImporterRequest::Analyze(_) => ImportFailurePhase::Analysis,
@@ -355,6 +412,8 @@ pub enum ImportFailureContractError {
     InvalidSourceKey,
     #[error("import failure target does not match its action target")]
     ActionTargetMismatch,
+    #[error("import failure first attempt must not carry a first attempt of its own")]
+    NestedFirstAttempt,
 }
 
 fn validate_context(context: &ImportFailureContext) -> Result<(), ImportFailureContractError> {

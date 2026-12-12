@@ -34,6 +34,9 @@ pub struct PlaySession {
     /// What the editor was last sent of the running world.
     pub(super) sent_world: PlayWorldTracker,
     pub(super) sent_input: acacia_editor_play::PlayInputTracker,
+    /// Served assets whose load failed to decode, for the editor to import
+    /// again from source.
+    pub(super) failed_loads: super::failed_loads::FailedLoads,
     /// Held only for its `Drop`: the staged native-payload directory stays
     /// published in process state for exactly as long as this session runs.
     /// It is declared after `app` so managed teardown still sees the paths.

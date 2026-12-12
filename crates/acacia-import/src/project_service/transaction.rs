@@ -1,9 +1,10 @@
 use std::path::{Path, PathBuf};
 use std::sync::MutexGuard;
 
-use acacia_asset::{AssetRegistry, AssetRegistryError, ImportManifest, ImporterSettings, Sha256Digest};
+use acacia_asset::{AssetKey, AssetRegistry, AssetRegistryError, ImportManifest, ImporterSettings, Sha256Digest};
 use acacia_core::AssetId;
 use acacia_import_protocol::ImportFailure;
+use acacia_project::manifest::ImportCacheRetry;
 
 use crate::pipeline::{
     ImportBatchProgressReporter, ImportBatchRun, ImportOptions, ImportOutcome, ImportPipeline, ImportReport,
@@ -59,6 +60,18 @@ impl ProjectImportTransaction<'_> {
 
     pub fn stale_assets(&mut self) -> Result<Vec<AssetId>, ImportFailure> {
         self.coordinator_mut().stale_assets()
+    }
+
+    pub(super) fn cache_retry(&self) -> ImportCacheRetry {
+        self.coordinator().cache_retry()
+    }
+
+    pub(super) fn reimport_failed_load(
+        &mut self,
+        source: AssetKey,
+        failure: ImportFailure,
+    ) -> Result<Vec<ImportOutcome>, ImportFailure> {
+        self.coordinator_mut().reimport_failed_load(source, failure)
     }
 
     pub(super) fn has_pending_changes(&mut self) -> Result<bool, ImportFailure> {

@@ -3,6 +3,7 @@ use std::path::Path;
 
 use acacia_editor::file_stamp::FileStamp;
 use acacia_editor::session::EditorJobId;
+use acacia_editor::state::ConsoleEntry;
 use acacia_import::{ImportBatchCompletion, ImportBatchProgress, ImportFailure, ImportOutcome, ProjectImportService};
 
 use super::pending::ImportDependencyIndex;
@@ -117,6 +118,12 @@ pub(super) enum ImportWorkerMessage {
     ImportFailed {
         job_id: EditorJobId,
         failure: ImportFailure,
+    },
+    /// The import service imported nothing for a failed load; `entry` says
+    /// why.
+    FailedLoadSettled {
+        job_id: EditorJobId,
+        entry: ConsoleEntry,
     },
     WorkerFailed {
         job_id: EditorJobId,

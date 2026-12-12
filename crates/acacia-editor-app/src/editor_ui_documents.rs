@@ -10,7 +10,39 @@ use std::path::Path;
 
 use acacia_asset::{AssetRegistry, ImportTarget, ProjectImportStore};
 use acacia_core::{Asset, AssetId};
+use acacia_editor_host::editor_services::EditorServices;
+use acacia_import::FailedLoad;
 use acacia_ui_core::CompiledUiDocument;
+
+/// Why an editor UI document did not load: the message a window shows and,
+/// when the document's imported output does not decode, the load the import
+/// service can import again from source.
+#[derive(Debug)]
+pub(crate) struct LoadFailure {
+    message: String,
+    undecodable: Option<FailedLoad>,
+}
+
+impl From<String> for LoadFailure {
+    fn from(message: String) -> Self {
+        Self {
+            message,
+            undecodable: None,
+        }
+    }
+}
+
+impl LoadFailure {
+    /// The message a window shows, once an output that does not decode is
+    /// queued to be imported again from source. The reimport moves the
+    /// document's revision on, so the window loads it again.
+    fn report(self, services: &EditorServices) -> String {
+        if let Some(failed) = self.undecodable {
+            services.request_failed_load_retry(failed);
+        }
+        self.message
+    }
+}
 
 /// The document `id` names, the stylesheet each of its links names, and,
 /// when asked for, each linked sheet, `None` where a link names none or its
@@ -19,7 +51,7 @@ fn read_editor_ui_document(
     project_root: &Path,
     id: AssetId,
     load_stylesheets: bool,
-) -> Result<LinkedEditorUiDocument, String> {
+) -> Result<LinkedEditorUiDocument, LoadFailure> {
     let store = ProjectImportStore::open(project_root)
         .map_err(|error| format!("cannot open the project's imports: {error}"))?;
     let entry = store
@@ -27,18 +59,26 @@ fn read_editor_ui_document(
         .lookup(id)
         .ok_or_else(|| format!("asset {id} is not in the project"))?;
     if entry.type_name() != CompiledUiDocument::TYPE_NAME {
-        return Err(format!(
-            "'{}' is a {}, not a UI document",
-            entry.path(),
-            entry.type_name()
-        ));
+        return Err(format!("'{}' is a {}, not a UI document", entry.path(), entry.type_name()).into());
     }
     let bytes = store
         .read_output(&ImportTarget::editor(), id)
         .map_err(|error| format!("cannot read UI document '{}': {error}", entry.path()))?
         .ok_or_else(|| format!("UI document '{}' has not been imported", entry.path()))?;
-    let document = CompiledUiDocument::from_bytes(&bytes)
-        .map_err(|error| format!("UI document '{}' does not decode: {error}", entry.path()))?;
+    let document = CompiledUiDocument::from_bytes(&bytes).map_err(|error| {
+        let message = format!("UI document '{}' does not decode: {error}", entry.path());
+        LoadFailure {
+            undecodable: store
+                .manifest(&ImportTarget::editor())
+                .and_then(|manifest| manifest.output(id))
+                .map(|output| FailedLoad {
+                    asset_id: id,
+                    object_sha256: output.object_sha256.clone(),
+                    message: message.clone(),
+                }),
+            message,
+        }
+    })?;
     let stylesheets = linked_stylesheets(store.registry(), entry.path(), &document);
     let parsed_stylesheets = if load_stylesheets {
         load_linked_stylesheets(&store, &stylesheets)?
@@ -148,7 +188,7 @@ impl EditorUiDocuments {
     /// Load the document `id` names from the editor's import of the project, and
     /// follow its changes from now on. A document that fails to load is
     /// followed too, so a window showing the error learns when to try again.
-    pub fn load(&mut self, project_root: &Path, id: AssetId) -> Result<EditorUiDocument, String> {
+    pub fn load(&mut self, project_root: &Path, id: AssetId) -> Result<EditorUiDocument, LoadFailure> {
         let followed = self.followed.entry(id).or_default();
         let (document, stylesheets, _) = read_editor_ui_document(project_root, id, false)?;
         followed.stylesheets = stylesheets.into_iter().flatten().collect();
@@ -162,7 +202,7 @@ impl EditorUiDocuments {
         &mut self,
         project_root: &Path,
         id: AssetId,
-    ) -> Result<(EditorUiDocument, Vec<Option<acacia_ui_style::Stylesheet>>), String> {
+    ) -> Result<(EditorUiDocument, Vec<Option<acacia_ui_style::Stylesheet>>), LoadFailure> {
         let followed = self.followed.entry(id).or_default();
         let (document, stylesheets, parsed) = read_editor_ui_document(project_root, id, true)?;
         followed.stylesheets = stylesheets.into_iter().flatten().collect();
@@ -241,7 +281,10 @@ pub fn load_window_document(
     if previous.is_some_and(|(old_id, revision)| old_id == id && documents.revision(id) == Some(revision)) {
         return Ok(None);
     }
-    documents.load(&root, id).map(|document| Some((id, document)))
+    documents
+        .load(&root, id)
+        .map(|document| Some((id, document)))
+        .map_err(|failure| failure.report(services))
 }
 
 /// A document a preview shows and, for each of its stylesheet links in tree
@@ -272,6 +315,7 @@ pub fn load_preview_document(
     documents
         .load_with_stylesheets(&root, id)
         .map(|(document, stylesheets)| Some((id, document, stylesheets)))
+        .map_err(|failure| failure.report(services))
 }
 
 fn lookup_project_document(

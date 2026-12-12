@@ -306,6 +306,13 @@ impl PlayDomain {
         if let Some(frames) = &mut self.frames {
             frames.settle();
         }
+        // The game's failed loads are taken after each step, so the editor
+        // imports them again from source while Play runs.
+        let outcome = outcome.and_then(|()| {
+            let backend = self.backend.as_mut().expect("backend checked above");
+            self.failed_loads.extend(backend.take_failed_loads()?);
+            Ok(())
+        });
         let outcome = self
             .finish_step(outcome, resume_state)
             .map_err(|error| format!("Play failed: {error}"));
@@ -493,6 +500,10 @@ impl PlayDomain {
                 .map_err(|error| error.to_string())?;
         }
         result
+    }
+
+    pub(super) fn take_failed_loads(&mut self) -> Vec<crate::play::PlayFailedLoad> {
+        std::mem::take(&mut self.failed_loads)
     }
 
     pub(super) fn refresh_imports(&mut self) -> Result<(), String> {

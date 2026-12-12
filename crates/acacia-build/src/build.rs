@@ -108,6 +108,8 @@ pub use sdk_prepare::{SdkPrepareOptions, SdkPrepareOutput, prepare_sdk};
 mod shader_validation;
 #[path = "build/size_report.rs"]
 mod size_report;
+#[path = "build/stale_outputs.rs"]
+mod stale_outputs;
 #[path = "build/wasm.rs"]
 mod wasm;
 #[path = "build/web_boot.rs"]
@@ -194,6 +196,10 @@ pub struct BuildOptions {
     /// Import worker for the project's assets. A product bundler that builds
     /// its own worker names it; `None` uses the one beside the running host.
     pub import_worker: Option<PathBuf>,
+    /// `--import-cache-retry`: whether a failed import step that read an
+    /// import cache entry clears it and imports its source again; `None`
+    /// reads `[assets] import_cache_retry`.
+    pub import_cache_retry: Option<acacia_project::manifest::ImportCacheRetry>,
     /// Where the finished bundle goes in place of the build directory's
     /// `bundle/`, for a product bundler that keeps app bundles out of the
     /// source tree.
@@ -444,7 +450,9 @@ fn build_context_outcome(mut ctx: BuildContext, options: BuildOptions) -> BuildE
         let import_service = progress.run(BuildStage::ImportAssets, || {
             reset_build_data_dir(&ctx)?;
             let import_service = project_import_service_for_build(&ctx)?;
-            if let Err(error) = step_import(&ctx, &import_service) {
+            let imported = step_import(&ctx, &import_service)
+                .and_then(|()| stale_outputs::step_reimport_undecodable_outputs(&ctx, &import_service));
+            if let Err(error) = imported {
                 return finish_import_service(&import_service, Err(error));
             }
             Ok(import_service)

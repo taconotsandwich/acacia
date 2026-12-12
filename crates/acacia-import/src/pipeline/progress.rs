@@ -77,6 +77,12 @@ pub enum ImportBatchProgress {
         total: usize,
         completion: ImportBatchActionCompletion,
     },
+    /// Reports that steps reading the import cache entries of these sources
+    /// failed: the entries are cleared and the batch is planned again, with
+    /// these sources imported from source.
+    Retrying {
+        source_paths: Vec<String>,
+    },
     Publishing {
         completed: usize,
         total: usize,

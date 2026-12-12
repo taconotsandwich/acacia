@@ -5,7 +5,7 @@ use acacia_engine_packages::{
     PLATFORM_BUILD_PACKAGE, ResolvedEnginePackages, host_platform_package_id, platform_build_target,
     platform_build_targets, resolve_engine_packages,
 };
-use acacia_project::manifest::{BuildHostKind, BuildHostProfile, HostSelection, ProjectManifest};
+use acacia_project::manifest::{BuildHostKind, BuildHostProfile, HostSelection, ImportCacheRetry, ProjectManifest};
 
 use crate::error::BuildError as CliError;
 use crate::platform::{BuildProfile, ManagedHostMode, ResolvedBuildTarget, TargetPlatform};
@@ -24,6 +24,10 @@ pub struct BuildContext {
     pub process_deadline: Option<std::time::Instant>,
     pub process_cancellation: Option<std::sync::Arc<std::sync::atomic::AtomicBool>>,
     pub import_worker: Option<PathBuf>,
+    /// Whether a failed import step that read an import cache entry clears
+    /// it and imports its source again; `None` reads `[assets]
+    /// import_cache_retry`.
+    pub import_cache_retry: Option<ImportCacheRetry>,
     /// The identity macOS bundles are signed with; `None` looks one up.
     pub codesign_identity: Option<String>,
     pub engine_identity: acacia_engine_identity::EngineBuildIdentity,
@@ -213,6 +217,7 @@ impl BuildContext {
             process_deadline: None,
             process_cancellation: None,
             import_worker: None,
+            import_cache_retry: None,
             codesign_identity: None,
             engine_identity: acacia_engine_identity::capture::from_source(&super::workspace_root())
                 .map_err(CliError::Other)?,

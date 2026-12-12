@@ -49,6 +49,7 @@ fn build_control_interrupts_a_worker_that_never_sends_hello() {
             deadline: Some(deadline),
             canceled,
             worker: None,
+            cache_retry: None,
         };
         let initialization = initialization();
         let result = WorkerSupervisor::start(
@@ -91,6 +92,7 @@ fn build_cancellation_interrupts_an_importer_ignoring_cooperative_cancel() {
         deadline: Some(Instant::now() + Duration::from_secs(30)),
         canceled: Arc::clone(&canceled),
         worker: None,
+        cache_retry: None,
     };
     let registry = Arc::new(
         ImporterRegistry::start_worker_with_config(
@@ -127,6 +129,7 @@ fn importer_requests_share_the_original_build_deadline() {
             deadline: Some(deadline),
             canceled: Arc::new(AtomicBool::new(false)),
             worker: None,
+            cache_retry: None,
         },
     )
     .unwrap();
@@ -160,6 +163,7 @@ fn cancellation_before_checkout_retires_the_already_started_worker() {
             deadline: None,
             canceled: Arc::clone(&canceled),
             worker: None,
+            cache_retry: None,
         },
     )
     .unwrap();

@@ -18,6 +18,7 @@ mod cleanup;
 mod configuration;
 mod enter_hooks;
 mod enter_hydration;
+mod failed_loads;
 mod import_refresh;
 mod inspection;
 mod logs;

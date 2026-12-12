@@ -41,8 +41,8 @@ impl ProjectImportService {
             ImportFailureKind::ImporterUnavailable,
             "project importer catalog is reloading",
         ));
-        let action_cache = match factory.action_cache(&self.inner.project_root, &self.inner.target) {
-            Ok(action_cache) => action_cache,
+        let cache_settings = match factory.cache_settings(&self.inner.project_root, &self.inner.target) {
+            Ok(cache_settings) => cache_settings,
             Err(error) => {
                 self.make_unavailable(error.clone());
                 return Err(error);
@@ -82,9 +82,10 @@ impl ProjectImportService {
         let pipeline = ImportPipeline::with_importer_registry_and_validation_mode(
             &self.inner.project_root,
             registry,
-            action_cache,
+            cache_settings.action_cache,
             self.inner.registry_validation_mode,
-        );
+        )
+        .with_cache_retry(cache_settings.retry);
         let mut coordinator = self.recover_pipeline_for_reload();
         let mut state = self.recover_catalog_for_reload();
         *coordinator = Some(pipeline);

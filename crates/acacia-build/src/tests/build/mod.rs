@@ -28,6 +28,7 @@ mod dotnet_output;
 mod editor_folder_documents;
 mod engine_paths_tests;
 mod host_config_tests;
+mod import_cache_retry;
 mod import_handoff;
 #[cfg(all(feature = "acacia-audio", feature = "acacia-tweening"))]
 mod managed_engine_output;
@@ -36,6 +37,8 @@ mod native_build;
 mod native_plugin_control;
 mod native_plugin_prebuilt;
 mod native_plugin_staging;
+#[cfg(feature = "acacia-ui")]
+mod stale_outputs;
 
 fn fixture_import_worker_path() -> PathBuf {
     use acacia_paths::install::{InstallLayout, Tool};

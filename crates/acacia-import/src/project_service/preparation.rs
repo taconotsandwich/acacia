@@ -7,6 +7,10 @@ pub struct ImportPreparationControl {
     /// The import worker to start; `None` finds the one beside the running
     /// host.
     pub worker: Option<PathBuf>,
+    /// What an import does when a step that read an import cache entry
+    /// fails; `None` reads `[assets] import_cache_retry` from the project
+    /// manifest.
+    pub cache_retry: Option<acacia_project::manifest::ImportCacheRetry>,
 }
 
 impl ImportPreparationControl {

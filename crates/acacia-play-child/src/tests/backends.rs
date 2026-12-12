@@ -203,6 +203,15 @@ impl PlayModeBackend for RecordingBackend {
         Ok(())
     }
 
+    fn take_failed_loads(&mut self) -> Result<Vec<acacia_editor_play::PlayFailedLoad>, PlayError> {
+        self.record("take_failed_loads()");
+        Ok(vec![acacia_editor_play::PlayFailedLoad {
+            asset_id: acacia_core::AssetId::from_stable_name("assets/ui/hud.html"),
+            object_sha256: "ab".repeat(32),
+            message: "the document does not decode".to_owned(),
+        }])
+    }
+
     fn set_present(&mut self, present: PresentTarget) -> Result<(), PlayError> {
         let PresentTarget {
             ring_path,

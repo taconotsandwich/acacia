@@ -38,9 +38,9 @@ use acacia_process_supervisor::LineChannel;
 use crate::frame_handles::FrameHandleSender;
 use crate::ipc::{Request, Response};
 use crate::{
-    LiveNodeEdit, NavBakeParams, NavBakeReport, PlayError, PlayInput, PlayInputState, PlayModeBackend, PlayProgress,
-    PlayRunMode, PlayStepResult, PlayUiCanvasSnapshot, PlayViewport, PlayWorldDiff, PlayWorldQuery, PresentTarget,
-    RenderedFrame, ScriptReloadResult, SharedFrameSlots,
+    LiveNodeEdit, NavBakeParams, NavBakeReport, PlayError, PlayFailedLoad, PlayInput, PlayInputState, PlayModeBackend,
+    PlayProgress, PlayRunMode, PlayStepResult, PlayUiCanvasSnapshot, PlayViewport, PlayWorldDiff, PlayWorldQuery,
+    PresentTarget, RenderedFrame, ScriptReloadResult, SharedFrameSlots,
 };
 
 use channel::Channel;
@@ -386,6 +386,13 @@ impl PlayModeBackend for IpcPlayBackend {
         self.ack(Request::RefreshImports)
     }
 
+    fn take_failed_loads(&mut self) -> Result<Vec<PlayFailedLoad>, PlayError> {
+        match self.call(Request::TakeFailedLoads)? {
+            Response::FailedLoads(result) => result,
+            other => Err(mismatch("TakeFailedLoads", &other)),
+        }
+    }
+
     fn set_present(&mut self, present: PresentTarget) -> Result<(), PlayError> {
         self.ack(Request::SetPresent { present })
     }
@@ -504,6 +511,7 @@ fn variant_name(response: &Response) -> &'static str {
         Response::RenderFrame(_) => "RenderFrame",
         Response::BakeNavmesh(_) => "BakeNavmesh",
         Response::ReloadScripts(_) => "ReloadScripts",
+        Response::FailedLoads(_) => "FailedLoads",
         Response::Progress(_) => "Progress",
         Response::FrameRate(_) => "FrameRate",
         Response::InspectionSession(_) => "InspectionSession",

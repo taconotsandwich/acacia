@@ -563,6 +563,12 @@ fn failed_response_must_match_the_active_request() {
         validate_failure_match("fbx", &request, &target, &wrong_importer).unwrap_err(),
         ImportFailureMatchError::Context
     );
+
+    let retried = matching.with_first_attempt(wrong_importer);
+    assert_eq!(
+        validate_failure_match("fbx", &request, &target, &retried).unwrap_err(),
+        ImportFailureMatchError::Context
+    );
 }
 
 #[test]

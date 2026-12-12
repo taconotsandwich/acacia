@@ -1,5 +1,11 @@
 use super::build_imports::Fixture;
+use acacia_asset::{ImportTarget, ProjectImportStore, Sha256Digest};
+use acacia_core::AssetId;
+use acacia_editor::play::{PlayError, PlayFailedLoad, PlayModeBackend, PlayStepResult, PlayViewport};
 use acacia_editor::session::{EditorJobId, EditorJobSnapshot, EditorJobStatus};
+use acacia_import::FailedLoad;
+use acacia_node::NodeFile;
+use std::path::Path;
 
 impl Fixture {
     fn request_import(&self, source: &str) -> EditorJobId {
@@ -16,6 +22,54 @@ impl Fixture {
     fn finished(&self, id: EditorJobId) -> EditorJobSnapshot {
         self.until(|| !matches!(self.job(id).status, EditorJobStatus::Queued | EditorJobStatus::Running));
         self.job(id)
+    }
+
+    fn request_failed_load_retry(&self, asset_id: AssetId, object_sha256: Sha256Digest) -> Option<EditorJobId> {
+        self.background.request_failed_load_retry(
+            &mut self.session.borrow_mut(),
+            FailedLoad {
+                asset_id,
+                object_sha256,
+                message: "the output does not decode".into(),
+            },
+        )
+    }
+
+    /// Publish `bytes` as the editor's output of `source` under the same
+    /// import, as an engine that wrote another shape would have left it, and
+    /// answer the asset and the digest of the bytes.
+    fn make_output_stale(&self, source: &str, bytes: &[u8]) -> (AssetId, Sha256Digest) {
+        let root = self.temp.path();
+        let target = ImportTarget::editor();
+        let store = ProjectImportStore::open(root).unwrap();
+        let id = store.registry().lookup_by_path(source).unwrap().id();
+        let mut record = store
+            .manifest(&target)
+            .and_then(|manifest| manifest.record_for_output(id))
+            .unwrap()
+            .clone();
+        drop(store);
+        let mut write = ProjectImportStore::begin_write(root).unwrap();
+        let savepoint = write.begin_savepoint().unwrap();
+        let staged = savepoint.output_dir().join("stale.bin");
+        std::fs::write(&staged, bytes).unwrap();
+        let prepared = savepoint.prepare(&[staged]).unwrap();
+        let stale = prepared.outputs().next().unwrap().object_sha256().clone();
+        record.outputs[0].object_sha256 = stale.clone();
+        write.manifest_mut(&target).upsert(record).unwrap();
+        write.publish_savepoint(prepared).unwrap();
+        write.commit().unwrap();
+        (id, stale)
+    }
+
+    fn published_digest(&self, id: AssetId) -> Sha256Digest {
+        ProjectImportStore::open(self.temp.path())
+            .unwrap()
+            .manifest(&ImportTarget::editor())
+            .and_then(|manifest| manifest.output(id))
+            .unwrap()
+            .object_sha256
+            .clone()
     }
 }
 
@@ -63,5 +117,126 @@ fn requested_imports_wait_for_the_slot_and_cancel_while_they_wait() {
     let job = fixture.finished(waiting);
     assert_eq!(job.status, EditorJobStatus::Succeeded, "{}", job.message);
     assert_eq!(fixture.job(cancelled).status, EditorJobStatus::Cancelled);
+    fixture.background.shutdown();
+}
+
+#[test]
+fn a_failed_load_is_imported_again_from_source_once_per_object() {
+    let fixture = Fixture::new();
+    let imported = fixture.finished(fixture.request_import("assets/hero.txt"));
+    assert_eq!(imported.status, EditorJobStatus::Succeeded, "{}", imported.message);
+    let (id, stale) = fixture.make_output_stale("assets/hero.txt", b"written by an older engine");
+
+    let job = fixture.request_failed_load_retry(id, stale.clone()).unwrap();
+    let job = fixture.finished(job);
+    assert_eq!(job.status, EditorJobStatus::Succeeded, "{}", job.message);
+    let fresh = fixture.published_digest(id);
+    assert_ne!(fresh, stale, "the source was imported again");
+    assert_eq!(
+        fixture.request_failed_load_retry(id, stale),
+        None,
+        "a consumer that fails to load an object again asks once"
+    );
+
+    let job = fixture.request_failed_load_retry(id, fresh.clone()).unwrap();
+    let job = fixture.finished(job);
+    assert_eq!(job.status, EditorJobStatus::Failed, "{}", job.message);
+    assert!(
+        job.message.contains("imported again from source, which failed too"),
+        "{}",
+        job.message
+    );
+    assert_eq!(
+        fixture.published_digest(id),
+        fresh,
+        "a fresh object is not imported again"
+    );
+    fixture.background.shutdown();
+}
+
+/// A running game that failed to decode the loads it hands over.
+#[derive(Debug, Default)]
+struct FailingGame {
+    active: bool,
+    world: Option<NodeFile>,
+    failed: Vec<PlayFailedLoad>,
+}
+
+impl PlayModeBackend for FailingGame {
+    fn set_viewport(&mut self, _viewport: PlayViewport) -> Result<(), PlayError> {
+        Ok(())
+    }
+
+    fn enter(&mut self, world: &NodeFile, _project_root: &Path) -> Result<PlayStepResult, PlayError> {
+        self.active = true;
+        self.world = Some(world.clone());
+        Ok(PlayStepResult::default())
+    }
+
+    fn step(&mut self, frames: u32) -> Result<PlayStepResult, PlayError> {
+        Ok(PlayStepResult {
+            frame: u64::from(frames),
+            logs: Vec::new(),
+        })
+    }
+
+    fn exit(&mut self) -> Result<(), PlayError> {
+        self.active = false;
+        Ok(())
+    }
+
+    fn snapshot(&self) -> Result<NodeFile, PlayError> {
+        self.world.clone().ok_or(PlayError::NotActive)
+    }
+
+    fn take_failed_loads(&mut self) -> Result<Vec<PlayFailedLoad>, PlayError> {
+        Ok(std::mem::take(&mut self.failed))
+    }
+
+    fn is_active(&self) -> bool {
+        self.active
+    }
+
+    fn scripts_loaded(&self) -> bool {
+        false
+    }
+}
+
+#[test]
+fn a_load_a_running_game_failed_to_decode_is_imported_again_from_source() {
+    let fixture = Fixture::new();
+    let imported = fixture.finished(fixture.request_import("assets/hero.txt"));
+    assert_eq!(imported.status, EditorJobStatus::Succeeded, "{}", imported.message);
+    let (id, stale) = fixture.make_output_stale("assets/hero.txt", b"written by an older engine");
+    {
+        let mut session = fixture.session.borrow_mut();
+        session.new_world(Some("assets/worlds/play.acacia".to_string()));
+        session
+            .install_play_backend(FailingGame {
+                failed: vec![PlayFailedLoad {
+                    asset_id: id,
+                    object_sha256: stale.to_string(),
+                    message: "deserialization error: bad header".to_owned(),
+                }],
+                ..FailingGame::default()
+            })
+            .unwrap();
+        session.enter_play_mode().unwrap();
+        session.step_play_mode(1).unwrap();
+    }
+
+    fixture.tick();
+
+    let label = format!("Import asset {id} again from source");
+    let retry = fixture
+        .session
+        .borrow()
+        .jobs()
+        .into_iter()
+        .find(|job| job.label == label)
+        .expect("the game's failed load asks for an import from source");
+    let retry = fixture.finished(retry.id);
+    assert_eq!(retry.status, EditorJobStatus::Succeeded, "{}", retry.message);
+    assert_ne!(fixture.published_digest(id), stale, "the source was imported again");
     fixture.background.shutdown();
 }

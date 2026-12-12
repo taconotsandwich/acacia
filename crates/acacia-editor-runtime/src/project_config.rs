@@ -10,6 +10,7 @@ use acacia_project::native_plugins::{
 };
 use acacia_runtime::{OffscreenScreen, PlayerComposition, PlayerGraphics, PlayerOutput};
 
+use super::failed_loads::ServedImports;
 use super::presenter::{self, PlayAdapter};
 use acacia_scripting_ffi::ffi::application::editor_play_native_payload_dir;
 
@@ -60,17 +61,21 @@ pub(super) fn configure_fixed_timestep(app: &mut App, project_root: &Path) -> Re
 }
 
 /// Serve the project's imported assets to `app`, which already carries an
-/// asset server, from the import store the editor writes.
+/// asset server, from the import store the editor writes, and keep the
+/// generation served as the world's [`ServedImports`].
 pub(super) fn mount_project_imports(app: &mut App, project_root: &Path) -> Result<(), PlayError> {
+    let store = std::sync::Arc::new(
+        acacia_asset::ProjectImportStore::open(project_root)
+            .map_err(|error| PlayError::backend(format!("failed to open Play imports: {error}")))?,
+    );
     acacia_loader::development::mount_project_imports(
         app.world.resource_mut::<acacia_loader::AssetServer>(),
-        std::sync::Arc::new(
-            acacia_asset::ProjectImportStore::open(project_root)
-                .map_err(|error| PlayError::backend(format!("failed to open Play imports: {error}")))?,
-        ),
+        store.clone(),
         acacia_asset::ImportTarget::editor(),
     )
-    .map_err(|error| PlayError::backend(format!("failed to mount imported Play assets: {error}")))
+    .map_err(|error| PlayError::backend(format!("failed to mount imported Play assets: {error}")))?;
+    app.world.insert_resource(ServedImports(store));
+    Ok(())
 }
 
 /// Mirror the project's `[bundle]` declarations into the editor-play native

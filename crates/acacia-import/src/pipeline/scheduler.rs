@@ -4,22 +4,43 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::mpsc;
 use std::time::Instant;
 
-use acacia_asset::{ImportProgressSink, ImportProgressUpdate};
+use acacia_asset::{AssetKey, ImportProgressSink, ImportProgressUpdate};
 use acacia_core::DependencyGraph;
 use acacia_import_protocol::ImportFailure;
 
 use super::operations::PlannedImportReadiness;
 use super::planning::ImportBatchPlan;
 use super::resolution::ResolvedImport;
+use super::retry::{CacheRetry, RetriedImport, RunFailure, StaleFailure};
 use super::{
     ImportActionTiming, ImportBatchAction, ImportBatchActionCompletion, ImportBatchProgress,
-    ImportBatchProgressReporter, ImportBatchRun, ImportOptions, ImportOutcome, ImportPipeline, ImportReport,
+    ImportBatchProgressReporter, ImportOptions, ImportOutcome, ImportPipeline, ImportReport,
 };
 
 struct ExecutionCompletion {
     node: usize,
     action: ImportBatchAction,
-    result: Result<ResolvedImport, ImportFailure>,
+    result: Result<ResolvedImport, RunFailure>,
+}
+
+/// One finished action of an attempt: its outcome and how long it took.
+pub(super) struct CompletedImport {
+    pub(super) outcome: ImportOutcome,
+    pub(super) timing: ImportActionTiming,
+}
+
+/// How one attempt at a batch ended.
+pub(super) enum BatchAttempt {
+    /// Every action finished, in dependency order.
+    Completed(Vec<CompletedImport>),
+    /// Actions failed after reading cache entries the next attempt clears;
+    /// their dependents did not run, and the actions that finished are
+    /// published.
+    Stale {
+        completed: Vec<CompletedImport>,
+        stale: Vec<StaleFailure>,
+    },
+    Cancelled,
 }
 
 enum ExecutionEvent {
@@ -119,16 +140,29 @@ impl<'a> ScheduleState<'a> {
 }
 
 impl ImportPipeline {
+    /// Runs one attempt at a batch. A failure the retry state classifies as
+    /// stale holds back its dependents while independent actions go on; any
+    /// other failure stops admitting actions, as does cancellation.
     pub(super) fn execute_import_batch(
         &mut self,
         plan: ImportBatchPlan,
         options: ImportOptions,
+        retry: &mut CacheRetry,
         reporter: &mut ImportBatchProgressReporter<'_>,
-    ) -> Result<ImportBatchRun, ImportFailure> {
+    ) -> Result<BatchAttempt, ImportFailure> {
         let (mut actions, graph) = plan.into_schedule_parts();
         let order = graph
             .topological_order()
             .expect("validated import batch graph must remain acyclic");
+        let sources = actions
+            .iter()
+            .map(|action| action.as_ref().map(|planned| planned.source_key().clone()))
+            .collect::<Vec<Option<AssetKey>>>();
+        let source = |node: usize| {
+            sources[node]
+                .as_ref()
+                .expect("every scheduled node has a planned source")
+        };
 
         let mut state = ScheduleState::new(&graph);
         let mut node_started_at = vec![None; graph.len()];
@@ -136,6 +170,7 @@ impl ImportPipeline {
         let capacity = self.importer_registry.worker_capacity();
         let (sender, receiver) = mpsc::channel::<ExecutionEvent>();
         let mut failures = Vec::<(usize, ImportFailure)>::new();
+        let mut stale = Vec::<StaleFailure>::new();
         let mut cancelled = false;
 
         std::thread::scope(|scope| {
@@ -155,7 +190,8 @@ impl ImportPipeline {
                         continue;
                     }
                     let node_started = Instant::now();
-                    match self.prepare_planned_import(planned, options.clone()) {
+                    let cleared = retry.is_cleared(source(node));
+                    match self.prepare_planned_import(planned, options.clone(), cleared) {
                         Ok(PlannedImportReadiness::Complete { outcome, output_bytes }) => {
                             if reporter.is_cancelled() {
                                 cancelled = true;
@@ -188,7 +224,7 @@ impl ImportPipeline {
                                 };
                                 let result =
                                     catch_unwind(AssertUnwindSafe(|| pending.run(&importer_registry, &mut progress)))
-                                        .unwrap_or(Err(panic_failure));
+                                        .unwrap_or(Err(panic_failure.into()));
                                 let _ = progress
                                     .sender
                                     .send(ExecutionEvent::Finished(Box::new(ExecutionCompletion {
@@ -200,7 +236,7 @@ impl ImportPipeline {
                             active += 1;
                         }
                         Err(error) => {
-                            failures.push((node, error));
+                            failures.push((node, retry.final_failure(source(node), error)));
                         }
                     }
                 }
@@ -208,7 +244,13 @@ impl ImportPipeline {
                 if state.is_finished() || ((!failures.is_empty() || cancelled) && active == 0) {
                     break;
                 }
-                assert!(active != 0, "validated import batch graph must expose a ready action");
+                if active == 0 {
+                    assert!(
+                        !stale.is_empty(),
+                        "validated import batch graph must expose a ready action"
+                    );
+                    break;
+                }
 
                 let event = receiver
                     .recv()
@@ -226,11 +268,13 @@ impl ImportPipeline {
                 if failures.is_empty() && !cancelled && reporter.is_cancelled() {
                     cancelled = true;
                 }
+                let node = completion.node;
                 if failures.is_empty() && !cancelled {
                     match completion.result {
                         Ok(resolved) => {
                             let output_bytes = resolved.output_bytes;
                             let cache_hit = resolved.cache_hit;
+                            let executed = resolved.executed;
                             let pub_started = Instant::now();
                             let publish_result = self.publish_resolved_import(resolved);
                             self.active_batch.publish_ns = self
@@ -239,7 +283,10 @@ impl ImportPipeline {
                                 .saturating_add(pub_started.elapsed().as_nanos() as u64);
                             match publish_result {
                                 Ok(outcome) => {
-                                    let duration_ms = node_started_at[completion.node]
+                                    if executed {
+                                        retry.record_produced(source(node).clone());
+                                    }
+                                    let duration_ms = node_started_at[node]
                                         .map_or(0.0, |started| started.elapsed().as_secs_f64() * 1000.0);
                                     let timing = ImportActionTiming {
                                         source_path: outcome.source_path.clone(),
@@ -248,46 +295,56 @@ impl ImportPipeline {
                                         output_bytes,
                                         cache_hit,
                                     };
-                                    state.mark_completed(completion.node, completion.action, outcome, timing, reporter);
+                                    state.mark_completed(node, completion.action, outcome, timing, reporter);
                                 }
-                                Err(error) => failures.push((completion.node, error)),
+                                Err(error) => failures.push((node, retry.final_failure(source(node), error))),
                             }
                         }
-                        Err(error) => failures.push((completion.node, error)),
+                        Err(failure) => match retry.classify(source(node), failure) {
+                            Ok(failure) => stale.push(failure),
+                            Err(failure) => failures.push((node, failure)),
+                        },
                     }
-                } else if !cancelled && let Err(error) = completion.result {
-                    failures.push((completion.node, error));
+                } else if !cancelled && let Err(failure) = completion.result {
+                    failures.push((node, retry.final_failure(source(node), *failure.failure)));
                 }
             }
         });
 
-        if !failures.is_empty() {
-            return Err(failures
-                .into_iter()
-                .next()
-                .expect("nonempty failures have a first entry")
-                .1);
+        if let Some((_, failure)) = failures.into_iter().next() {
+            return Err(failure);
         }
         if cancelled {
-            return Ok(ImportBatchRun::Cancelled);
+            return Ok(BatchAttempt::Cancelled);
         }
 
-        let mut outcomes = Vec::with_capacity(order.len());
-        let mut action_timings = Vec::with_capacity(order.len());
-        for node in order {
-            outcomes.push(
-                state.outcomes[node]
+        let completed = order
+            .into_iter()
+            .filter_map(|node| {
+                let outcome = state.outcomes[node].take()?;
+                let timing = state.timings[node]
                     .take()
-                    .expect("every scheduled import produces one outcome"),
+                    .expect("every completed import has one timing");
+                Some(CompletedImport { outcome, timing })
+            })
+            .collect::<Vec<_>>();
+        if stale.is_empty() {
+            assert_eq!(
+                completed.len(),
+                graph.len(),
+                "every scheduled import produces one outcome"
             );
-            action_timings.push(
-                state.timings[node]
-                    .take()
-                    .expect("every scheduled import produces one timing"),
-            );
+            Ok(BatchAttempt::Completed(completed))
+        } else {
+            Ok(BatchAttempt::Stale { completed, stale })
         }
-        let executed_count = outcomes.iter().filter(|outcome| outcome.executed).count();
-        let skipped_count = outcomes.len() - executed_count;
+    }
+
+    /// Records the report of a batch whose last attempt completed every
+    /// action in `completed`.
+    pub(super) fn record_batch_report(&mut self, completed: &[CompletedImport], retried: Vec<RetriedImport>) {
+        let executed_count = completed.iter().filter(|action| action.outcome.executed).count();
+        let skipped_count = completed.len() - executed_count;
         let total_spawns = self.importer_registry.worker_spawn_count();
         let worker_spawns = total_spawns.saturating_sub(self.reported_worker_spawns);
         self.reported_worker_spawns = total_spawns;
@@ -309,9 +366,8 @@ impl ImportPipeline {
             skipped_count,
             worker_spawns,
             action_cache,
-            actions: action_timings,
+            actions: completed.iter().map(|action| action.timing.clone()).collect(),
+            retried,
         };
-
-        Ok(ImportBatchRun::Completed(outcomes))
     }
 }

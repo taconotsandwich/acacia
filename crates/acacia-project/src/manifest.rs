@@ -408,6 +408,9 @@ pub struct AssetSection {
     pub action_cache: Option<ActionCacheConfig>,
 
     #[serde(default)]
+    pub import_cache_retry: ImportCacheRetry,
+
+    #[serde(default)]
     pub keys: HashMap<String, AssetId>,
 
     #[serde(default)]
@@ -415,6 +418,23 @@ pub struct AssetSection {
 
     #[serde(default)]
     pub content_groups: HashMap<String, ContentGroupConfig>,
+}
+
+/// `[assets] import_cache_retry`: what an import does when a step that read
+/// an asset's import cache fails, or a cached output fails to load.
+///
+/// Until release the engine does not raise format numbers when compiled
+/// data changes shape, so a cache entry can hold bytes an older engine
+/// wrote under the same action identity.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ImportCacheRetry {
+    /// Clear the cache entries the failed step read and import their
+    /// sources again, at most once per source.
+    #[default]
+    Once,
+    /// Report the failure as it is, clearing nothing.
+    Off,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]

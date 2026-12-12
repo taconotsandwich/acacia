@@ -171,6 +171,7 @@ fn prepare_editor_imports(
         deadline: Some(deadline),
         canceled: Arc::clone(canceled),
         worker: None,
+        cache_retry: None,
     };
     let service = acacia_import::ProjectImportService::open_editor(
         project,

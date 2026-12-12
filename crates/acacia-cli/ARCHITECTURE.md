@@ -50,7 +50,8 @@ Package: none. Zone: tooling.
    to the host (`default_native_target` for `--server` and `run`), read
    `acacia_build::EnvOverrides` from the environment, and call
    `cmd_build_with_options`, `build_project_report_outcome`, `cmd_run` or
-   `cmd_run_server`.
+   `cmd_run_server`. `build` and `import` pass `--import-cache-retry` on;
+   without it the project's `[assets] import_cache_retry` decides.
 3. `pkg install` reads `packages.lock`, or resolves `[packages]` against
    `DEFAULT_REGISTRY_URL` and writes it, then checks out each entry not
    under a local override. `add`, `remove` and `update` edit `acacia.toml`

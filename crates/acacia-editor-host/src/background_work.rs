@@ -132,6 +132,19 @@ impl BackgroundWorkCoordinator {
         Some(watcher.request_import(session, source, force))
     }
 
+    /// Ask the import watcher to import again from source the published
+    /// output `failed` names. `None` when this session imports nothing in
+    /// the background or the object was asked for before.
+    pub(crate) fn request_failed_load_retry(
+        &self,
+        session: &mut EditorSession,
+        failed: acacia_import::FailedLoad,
+    ) -> Option<EditorJobId> {
+        let mut owner = self.state.borrow_mut();
+        let watcher = owner.as_mut()?.import_watcher.as_mut()?;
+        watcher.request_failed_load_retry(session, failed)
+    }
+
     pub fn start_script_build(&self, session: &mut EditorSession, defer_play: bool) -> ScriptBuildStart {
         self.state.borrow_mut().as_mut().map_or_else(shut_down, |state| {
             let native_changed = if state.builds.is_building() {
@@ -362,6 +375,14 @@ impl BackgroundWorkCoordinator {
         update.is_building = state.builds.is_building();
         state.script_refresh.observe(session, now);
         update.auto_script_build_due = state.script_refresh.ready(now);
+        // An imported asset the running game failed to decode is imported
+        // again from source; the game takes the new import as it takes any.
+        let failed_loads = session.take_play_failed_loads();
+        if let Some(watcher) = state.import_watcher.as_mut() {
+            for failed in failed_loads {
+                watcher.request_failed_load_retry(session, failed);
+            }
+        }
         let imports = state
             .import_watcher
             .as_mut()

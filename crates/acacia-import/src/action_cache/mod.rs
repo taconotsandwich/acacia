@@ -115,6 +115,19 @@ pub(crate) enum ActionCacheError {
     },
 }
 
+impl ActionCacheError {
+    /// Whether the cache answered with content this engine cannot read: a
+    /// descriptor, record or object set an older engine may have written
+    /// under the same action identity. Transport, limit and integrity
+    /// failures are not.
+    pub(crate) fn is_stale_content(&self) -> bool {
+        matches!(
+            self,
+            Self::InvalidDescriptor(_) | Self::InvalidRecord(_) | Self::ObjectSetMismatch
+        )
+    }
+}
+
 #[cfg(test)]
 #[path = "../tests/action_cache/mod.rs"]
 mod tests;

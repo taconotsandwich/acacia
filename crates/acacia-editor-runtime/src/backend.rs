@@ -1,8 +1,8 @@
 use std::path::Path;
 
 use acacia_editor_play::{
-    LiveNodeEdit, NavBakeParams, NavBakeReport, PlayError, PlayInput, PlayInputState, PlayModeBackend, PlayStepResult,
-    PlayUiCanvasSnapshot, PlayViewport, PlayWorldDiff, PlayWorldQuery, PresentTarget, RenderedFrame,
+    LiveNodeEdit, NavBakeParams, NavBakeReport, PlayError, PlayFailedLoad, PlayInput, PlayInputState, PlayModeBackend,
+    PlayStepResult, PlayUiCanvasSnapshot, PlayViewport, PlayWorldDiff, PlayWorldQuery, PresentTarget, RenderedFrame,
     ScriptReloadResult, SharedFrameSlots,
 };
 use acacia_inspection::{
@@ -12,7 +12,7 @@ use acacia_node::{NodeData, NodeFile};
 use acacia_scripting_ffi::ffi::debug::set_current_frame;
 
 use super::{
-    RuntimePlayBackend, live_world, logs, navmesh, node_hierarchy, offscreen_render, play_ui, presenter,
+    RuntimePlayBackend, failed_loads, live_world, logs, navmesh, node_hierarchy, offscreen_render, play_ui, presenter,
     project_config, script_command, script_reload, session_extension, world_node,
 };
 
@@ -77,6 +77,7 @@ impl PlayModeBackend for RuntimePlayBackend {
                 return Err(self.end_panicked_session(format!("script panic on frame {frame_no}: {}", panic.message)));
             }
             session.frame += 1;
+            failed_loads::collect(session);
         }
         let session = self.session.as_mut().ok_or(PlayError::NotActive)?;
         // The editor shows the frame the last tick drew.
@@ -223,6 +224,11 @@ impl PlayModeBackend for RuntimePlayBackend {
         self.ensure_drivable()?;
         let session = self.session.as_mut().ok_or(PlayError::NotActive)?;
         project_config::mount_project_imports(&mut session.app, &session.project_root)
+    }
+
+    fn take_failed_loads(&mut self) -> Result<Vec<PlayFailedLoad>, PlayError> {
+        let session = self.session.as_mut().ok_or(PlayError::NotActive)?;
+        Ok(session.failed_loads.take())
     }
 
     fn send_command(&mut self, script: &str, field: &str, value: &str) -> Result<(), PlayError> {

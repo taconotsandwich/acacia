@@ -164,6 +164,7 @@ fn label(request: &Request) -> String {
             format!("ReloadScripts {}", project_root.display())
         }
         Request::RefreshImports => "RefreshImports".to_owned(),
+        Request::TakeFailedLoads => "TakeFailedLoads".to_owned(),
         Request::SetPresent { present } => format!(
             "SetPresent {}x{} @ {} generation {} at {}",
             present.descriptor.width(),
@@ -266,6 +267,11 @@ fn answer_well(id: u64, request: &Request) -> Option<ResponseEnvelope> {
             frame: 30,
             records: Vec::new(),
         })),
+        Request::TakeFailedLoads => Response::FailedLoads(Ok(vec![crate::PlayFailedLoad {
+            asset_id: acacia_core::AssetId::from_stable_name("assets/ui/hud.html"),
+            object_sha256: "ab".repeat(32),
+            message: "the document does not decode".to_owned(),
+        }])),
         Request::IsActive => Response::Flag(true),
         Request::ScriptsLoaded => Response::Flag(false),
         Request::Shutdown => Response::ShutdownAck,
@@ -417,6 +423,9 @@ fn every_trait_method_forwards_one_request_and_reads_its_answer() {
             .expect("a forwarded duplication must answer"),
         ids
     );
+    let failed = backend.take_failed_loads().expect("forwarded failed loads must answer");
+    assert_eq!(failed.len(), 1, "the child's failed loads must come back");
+    assert_eq!(failed[0].object_sha256, "ab".repeat(32));
     backend.exit().expect("a forwarded exit must be accepted");
 
     drop(backend);
@@ -450,8 +459,9 @@ fn every_trait_method_forwards_one_request_and_reads_its_answer() {
             "20 ScriptsLoaded",
             "21 DeleteNodes [00000000-0000-0000-00c0-ffee00000002]",
             "22 DuplicateNodes [00000000-0000-0000-00c0-ffee00000002]",
-            "23 Exit",
-            "24 Shutdown",
+            "23 TakeFailedLoads",
+            "24 Exit",
+            "25 Shutdown",
         ],
         "each call must send exactly one request, in order, with a fresh id"
     );

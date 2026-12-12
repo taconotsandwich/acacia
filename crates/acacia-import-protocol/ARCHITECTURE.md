@@ -27,7 +27,7 @@ Package: none. Zone: runtime.
 | `native` | `NativeImporterArtifact` and `NativeImporterHostRole`: a native importer library, its package, host role, absolute path and digest |
 | `managed` | `ManagedImporterRuntime` and `ManagedImporterAssembly`: the .NET host and the digest-pinned assemblies a worker loads managed importers from |
 | `provenance` | `WorkerReady::validate_catalog_provenance` and `WorkerCatalogProvenanceError` |
-| `failure` | `ImportFailure` with its phase, kind, context and optional `ProcessRunError`; `validate_failure_match` |
+| `failure` | `ImportFailure` with its phase, kind, context, optional `ProcessRunError` and optional first attempt; `validate_failure_match` |
 
 ## Key types
 
@@ -40,7 +40,10 @@ Package: none. Zone: runtime.
 - `ImportFailure`: a failure with an `ImportFailurePhase`, an
   `ImportFailureKind`, an `ImportFailureContext` scoped to a project,
   importer, source or action, and the process error when a subprocess
-  failed.
+  failed. When the coordinator cleared a stale import cache entry and
+  imported its source again, the second import's failure carries the
+  first one (`first_attempt`), and its message ends with a note saying
+  so.
 
 ## Flow
 
@@ -76,6 +79,9 @@ worker that cannot go on.
    carry the request's target, phase and context. A `Cancel` that names
    the request that just completed is ignored, because completion and
    cancellation can cross on the two pipes.
+7. A failure carries at most one first attempt, which carries none of
+   its own; a worker failure carries none, because only the coordinator
+   imports again.
 
 ## Dependencies
 

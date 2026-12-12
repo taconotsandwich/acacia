@@ -3,15 +3,26 @@ use std::sync::Arc;
 
 use acacia_asset::ImportTarget;
 use acacia_import_protocol::{ImportFailure, ImportFailureKind, ImportFailurePhase};
-use acacia_project::manifest::ProjectManifest;
+use acacia_project::manifest::{ImportCacheRetry, ProjectManifest};
 
 use crate::action_cache::{ActionCacheTransport, HttpActionCacheTransport};
 use crate::pipeline::failure::project_failure;
 
-pub(super) fn resolve_project_action_cache(
+/// How a service's pipeline uses import caches: the shared action cache, if
+/// one is configured, and what it does when a step that read a cache entry
+/// fails.
+pub(super) struct CacheSettings {
+    pub(super) action_cache: Option<Arc<dyn ActionCacheTransport>>,
+    pub(super) retry: ImportCacheRetry,
+}
+
+/// The project's cache settings from its manifest, with `retry` in place of
+/// `[assets] import_cache_retry` when given.
+pub(super) fn resolve_project_cache_settings(
     project_root: &Path,
     target: &ImportTarget,
-) -> Result<Option<Arc<dyn ActionCacheTransport>>, ImportFailure> {
+    retry: Option<ImportCacheRetry>,
+) -> Result<CacheSettings, ImportFailure> {
     let manifest = ProjectManifest::load(project_root).map_err(|error| {
         project_failure(
             project_root,
@@ -21,8 +32,12 @@ pub(super) fn resolve_project_action_cache(
             error,
         )
     })?;
+    let retry = retry.unwrap_or(manifest.assets.import_cache_retry);
     let Some(config) = manifest.assets.action_cache else {
-        return Ok(None);
+        return Ok(CacheSettings {
+            action_cache: None,
+            retry,
+        });
     };
     let bearer_token = config
         .bearer_token_env
@@ -47,7 +62,10 @@ pub(super) fn resolve_project_action_cache(
             error,
         )
     })?;
-    Ok(Some(Arc::new(transport)))
+    Ok(CacheSettings {
+        action_cache: Some(Arc::new(transport)),
+        retry,
+    })
 }
 
 fn validate_bearer_token_environment(name: &str) -> Result<String, String> {

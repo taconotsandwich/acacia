@@ -118,6 +118,7 @@ fn project_preparation_retains_cancellation_before_loading_the_manifest() {
             deadline,
             canceled: Arc::new(AtomicBool::new(canceled)),
             worker: None,
+            cache_retry: None,
         };
         let failure = crate::ProjectImportService::open_with_registry_validation_mode(
             project.path(),
