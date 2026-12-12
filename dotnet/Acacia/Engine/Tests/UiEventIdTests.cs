@@ -18,6 +18,7 @@ public class UiEventIdTests
     [InlineData(UiEventId.Change, UiEventPhase.End, true, false)]
     [InlineData(UiEventId.Submit, UiEventPhase.End, true, false)]
     [InlineData(UiEventId.Submit, UiEventPhase.Cancel, false, false)]
+    [InlineData(UiEventId.Reset, UiEventPhase.End, true, false)]
     [InlineData(UiEventId.Scroll, UiEventPhase.Update, false, false)]
     [InlineData(UiEventId.Mount, UiEventPhase.Start, false, false)]
     public void APublishedEventBubblesAndComposesAsItsDomEventDoes(

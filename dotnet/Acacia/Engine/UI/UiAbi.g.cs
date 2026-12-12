@@ -982,6 +982,7 @@ internal static class UiAbi
         internal const uint Wheel = 22;
         internal const uint FocusIn = 23;
         internal const uint FocusOut = 24;
+        internal const uint Reset = 25;
     }
     internal static class UiEventPhase
     {
@@ -1540,6 +1541,7 @@ internal static class UiAbi
             case (22, 2): payload = 10; return true;
             case (23, 2): payload = 5; return true;
             case (24, 2): payload = 5; return true;
+            case (25, 2): payload = 0; return true;
             default: payload = 0; return false;
         }
     }
@@ -1573,6 +1575,7 @@ public enum UiEventId : uint
     Wheel = 22,
     FocusIn = 23,
     FocusOut = 24,
+    Reset = 25,
 }
 
 /// <summary>Which stage of an event an action reports.</summary>
@@ -1760,6 +1763,7 @@ public static class UiEventIdExtensions
         (UiEventId.Wheel, UiEventPhase.End) => true,
         (UiEventId.FocusIn, UiEventPhase.End) => true,
         (UiEventId.FocusOut, UiEventPhase.End) => true,
+        (UiEventId.Reset, UiEventPhase.End) => true,
         _ => false,
     };
 

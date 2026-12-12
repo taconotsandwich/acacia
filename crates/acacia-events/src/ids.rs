@@ -188,6 +188,7 @@ impl EventId {
     pub const UI_WHEEL: Self = Self(EventBlock::UI + 22);
     pub const UI_FOCUS_IN: Self = Self(EventBlock::UI + 23);
     pub const UI_FOCUS_OUT: Self = Self(EventBlock::UI + 24);
+    pub const UI_RESET: Self = Self(EventBlock::UI + 25);
 
     // ------------------------------------------------------------------
     // 0x0600..=0x06FF: Animation & Timeline

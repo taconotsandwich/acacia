@@ -161,7 +161,7 @@ pub const ENGINE_EVENT_TABLE: &[EventTableRow] = {
         row(Id::TWEEN_RELEASE, End, S::Id, Kind::TweenRelease),
         row(Id::TWEEN_OBSERVER, End, S::List, Kind::TweenObserver),
         row(Id::TWEEN_OBSERVER, Cancel, S::List, Kind::TweenObserver),
-        // 0x0500..=0x05FF: UI (52 rows; Load = 0x0512 reserved)
+        // 0x0500..=0x05FF: UI (53 rows; Load = 0x0512 reserved)
         row(Id::UI_MOUNT, Start, S::Int, Kind::UiMount),
         row(Id::UI_MOUNT, End, S::Int, Kind::UiMount),
         row(Id::UI_HOVER, Start, S::List, Kind::UiPointer),
@@ -214,6 +214,7 @@ pub const ENGINE_EVENT_TABLE: &[EventTableRow] = {
         row(Id::UI_WHEEL, End, S::List, Kind::UiWheel),
         row(Id::UI_FOCUS_IN, End, S::Id, Kind::UiFocus),
         row(Id::UI_FOCUS_OUT, End, S::Id, Kind::UiFocus),
+        row(Id::UI_RESET, End, S::Bool, Kind::None),
         // 0x0600..=0x06FF: Animation & Timeline
         row(Id::ANIMATION_TAG, Start, S::List, Kind::AnimationTag),
         row(Id::ANIMATION_TAG, End, S::List, Kind::AnimationTag),

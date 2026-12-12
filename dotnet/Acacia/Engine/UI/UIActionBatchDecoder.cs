@@ -167,7 +167,7 @@ internal static partial class UiWire
         ReadOnlySpan<byte> record)
     {
         UiEventId @event = (UiEventId)ReadEnum(
-            record, UiAbi.UiActionEvent.@event, (uint)UiEventId.FocusOut, "action event");
+            record, UiAbi.UiActionEvent.@event, (uint)UiEventId.Reset, "action event");
         UiEventPhase phase = (UiEventPhase)ReadEnum(
             record, UiAbi.UiActionEvent.phase, (uint)UiEventPhase.Cancel, "action phase");
         var dispatchPhase = (UiDispatchPhase)ReadEnum(

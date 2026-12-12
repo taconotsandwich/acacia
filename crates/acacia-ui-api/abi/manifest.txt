@@ -9,7 +9,7 @@
 
 schema_version 1
 types 163
-events 52
+events 53
 
 primitive u8 size=1 align=1 lifetime=inline
 
@@ -694,6 +694,7 @@ enum UiEventId size=4 align=4 repr=u32 lifetime=inline
   variant Wheel = 22
   variant FocusIn = 23
   variant FocusOut = 24
+  variant Reset = 25
 
 enum UiEventPhase size=4 align=4 repr=u32 lifetime=inline
   variant Start = 0
@@ -1100,3 +1101,4 @@ event ContextMenu End payload=Pointer
 event Wheel End payload=Wheel
 event FocusIn End payload=Focus
 event FocusOut End payload=Focus
+event Reset End payload=None

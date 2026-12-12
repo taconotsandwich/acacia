@@ -268,6 +268,7 @@ fn dom_event_flags_follow_the_web_event_types() {
         "scrollend",
         "change",
         "submit",
+        "reset",
         "cancel",
         "toggle",
         "layout",

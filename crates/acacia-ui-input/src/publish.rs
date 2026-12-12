@@ -118,6 +118,7 @@ fn submit_or_reset_form(
         return false;
     };
     if controls::form::is_reset_button(view, button) {
+        push_form_reset(state, stream, canvas, window, modifiers, form);
         controls::form::reset(state, form);
         return true;
     }
@@ -151,6 +152,26 @@ pub(super) fn push_form_submit(
             action,
             argument: UiOptionValue::none(),
         }),
+    );
+}
+
+/// Report `reset` at `form` as it is reset (HTML §4.10.21.4).
+fn push_form_reset(
+    state: &MountedUiInstance,
+    stream: Option<&mut UiActionSink<'_>>,
+    canvas: acacia_core::Entity,
+    window: acacia_window::WindowId,
+    modifiers: UiActionModifiers,
+    form: u32,
+) {
+    push_ui_event(
+        stream,
+        canvas,
+        UiActionSource::new(state, form),
+        window,
+        UiEventId::Reset.at(UiEventPhase::End),
+        modifiers,
+        UiActionPayloadData::None,
     );
 }
 
