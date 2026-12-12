@@ -12,7 +12,7 @@ use acacia_graph::{
 use super::{AudioGraphSchema, Keys};
 use crate::SourceGraphOptions;
 use crate::authoring::AudioGraphCompiler;
-use crate::authoring::keys::audio_graph_domain;
+use crate::authoring::keys::{AUDIO_GRAPH_DOMAIN_VERSION, audio_graph_domain};
 use crate::authoring::lower::{edge_kind_for, lower_node, signal_type};
 use crate::{GraphPin, ModalOptions, SourceGraphDefinition, SourceGraphNodeKind};
 use acacia_audio_core::AudioMemory;
@@ -62,7 +62,7 @@ fn set(node: &mut GraphNode, field: &str, value: GraphValue) {
 }
 
 fn graph_of(nodes: Vec<GraphNode>) -> GraphDocument {
-    let mut graph = GraphDocument::new(GraphId::new(), audio_graph_domain(), 1);
+    let mut graph = GraphDocument::new(GraphId::new(), audio_graph_domain(), AUDIO_GRAPH_DOMAIN_VERSION);
     graph.nodes = nodes;
     graph
 }
