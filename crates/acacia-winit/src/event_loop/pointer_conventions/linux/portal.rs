@@ -20,14 +20,14 @@ const KEY: &str = "double-click";
 
 /// Reads the interval once on a thread of its own, then follows each
 /// change, handing every value to the event loop through `proxy`. The
-/// thread ends when the session bus or the portal is missing, or once the
-/// event loop has closed.
+/// thread ends when the portal does not hold the setting, when the session
+/// bus or the portal is missing, or once the event loop has closed.
 pub(in crate::event_loop) fn watch(proxy: EventLoopProxy<AcaciaEvent>) {
     let spawned = std::thread::Builder::new()
         .name("acacia-desktop-settings".to_string())
         .spawn(move || {
             if let Err(error) = block_on(follow(&proxy)) {
-                tracing::debug!(%error, "no desktop settings portal to read the double-click interval from");
+                tracing::debug!(%error, "no double-click interval to follow in the desktop settings portal");
             }
         });
     if let Err(error) = spawned {
@@ -47,16 +47,16 @@ async fn follow(proxy: &EventLoopProxy<AcaciaEvent>) -> zbus::Result<()> {
         .arg(0, NAMESPACE)?
         .build();
     let changes = MessageStream::for_match_rule(rule, &connection, None).await?;
-    // A portal that does not hold the setting answers an error; a change
-    // may still bring it.
-    if let Ok(reply) = connection
+    let read = connection
         .call_method(Some(PORTAL), PATH, Some(SETTINGS), "ReadOne", &(NAMESPACE, KEY))
         .await
-    {
-        let value: OwnedValue = reply.body().deserialize()?;
-        if !send(proxy, interval(&value)) {
-            return Ok(());
-        }
+        .and_then(|reply| reply.body().deserialize::<OwnedValue>());
+    let AfterRead::Follow(first) = after_read(&read) else {
+        // Returning drops the stream, and the subscription with it.
+        return read.map(|_| ());
+    };
+    if !send(proxy, first) {
+        return Ok(());
     }
     let mut changes = std::pin::pin!(changes);
     while let Some(message) = std::future::poll_fn(|context| changes.as_mut().poll_next(context)).await {
@@ -66,6 +66,26 @@ async fn follow(proxy: &EventLoopProxy<AcaciaEvent>) -> zbus::Result<()> {
         }
     }
     Ok(())
+}
+
+/// What the thread does once `ReadOne` has answered.
+#[derive(Debug, PartialEq)]
+pub(in crate::event_loop) enum AfterRead {
+    /// The portal holds the setting: hand the loop this interval, then
+    /// follow the setting's changes.
+    Follow(Option<f64>),
+    /// The portal lacks the namespace or the key, so no change of it will
+    /// come, or it predates `ReadOne`, or there is no portal: the thread
+    /// ends and the common interval stands.
+    End,
+}
+
+/// What the thread does after `ReadOne` answered `read`.
+pub(in crate::event_loop) fn after_read(read: &zbus::Result<OwnedValue>) -> AfterRead {
+    match read {
+        Ok(value) => AfterRead::Follow(interval(value)),
+        Err(_) => AfterRead::End,
+    }
 }
 
 /// The interval a portal `double-click` value states: an `int32` number of

@@ -1,8 +1,9 @@
 use acacia_window::WindowDoubleClickConfig;
 
+use zbus::names::OwnedErrorName;
 use zbus::zvariant::Value;
 
-use crate::event_loop::pointer_conventions::linux::portal::interval;
+use crate::event_loop::pointer_conventions::linux::portal::{AfterRead, after_read, interval};
 use crate::event_loop::pointer_conventions::linux::{kdeglobals_double_click, xsettings_double_click};
 
 /// One XSETTINGS setting in `big_endian` order, as a manager writes it.
@@ -150,5 +151,33 @@ fn the_portal_states_the_interval_as_milliseconds_in_an_int32() {
     assert_eq!(interval(&Value::I32(400)), Some(0.4));
     for value in [Value::I32(0), Value::I32(-1), Value::U32(400), Value::from("400")] {
         assert_eq!(interval(&value), None, "{value:?}");
+    }
+}
+
+/// The error a portal answers `ReadOne` with when it names the error `name`.
+fn method_error(name: &str) -> zbus::Error {
+    let call = zbus::Message::method_call("/org/freedesktop/portal/desktop", "ReadOne")
+        .and_then(|builder| builder.build(&()))
+        .expect("method call");
+    zbus::Error::MethodError(OwnedErrorName::try_from(name).expect("error name"), None, call)
+}
+
+#[test]
+fn the_thread_follows_only_a_setting_the_portal_holds() {
+    let held = |value: Value<'_>| Ok(value.try_into_owned().expect("owned value"));
+    assert_eq!(after_read(&held(Value::I32(400))), AfterRead::Follow(Some(0.4)));
+    // The setting exists but states no interval yet; a change may.
+    assert_eq!(after_read(&held(Value::U32(400))), AfterRead::Follow(None));
+
+    // KDE's portal on Wayland, or any without the GNOME schema; a portal
+    // older than ReadOne; no portal on the bus.
+    for missing in [
+        method_error("org.freedesktop.portal.Error.NotFound"),
+        method_error("org.freedesktop.DBus.Error.UnknownMethod"),
+        zbus::Error::FDO(Box::new(zbus::fdo::Error::ServiceUnknown(
+            "org.freedesktop.portal.Desktop".to_string(),
+        ))),
+    ] {
+        assert_eq!(after_read(&Err(missing)), AfterRead::End);
     }
 }
