@@ -241,9 +241,10 @@ pub struct ComputedStyle {
     /// CSS `appearance`: whether native controls paint their default parts.
     /// Not inherited, so an authored container does not restyle nested controls.
     pub appearance: Appearance,
-    /// CSS `user-select`. Inherited, so refusing selection over a panel
-    /// refuses it over everything the panel holds, and the element the pointer
-    /// pressed states the whole answer.
+    /// CSS `user-select`. Not inherited (CSS Basic UI 4 § 5.1): the element
+    /// the pointer pressed states the whole answer, and `auto` on a field,
+    /// which is editable, selects its text even inside a panel that refuses
+    /// selection.
     pub user_select: UserSelect,
     /// CSS `visibility`. Inherited: a `Hidden` element occupies layout space
     /// but paints nothing and is not hit-testable, while a `Visible` descendant

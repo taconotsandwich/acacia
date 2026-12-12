@@ -250,23 +250,9 @@ pub(super) fn hold(
         && let (Some(input), Some(ControlKind::TextInput), Some(position)) = (control, kind, primary.position)
     {
         let extend = pointer.down.is_none() || extend;
-        let select = used_user_select(state.view(), pressed);
+        let select = state.style(pressed).user_select;
         text_edit::place_caret(state, input, position, extend, select);
     }
-}
-
-/// Used `user-select` value for `node` (CSS Basic UI 4 § 5.1): `user-select`
-/// is not inherited, and `auto` resolves to the nearest ancestor's non-`auto`
-/// value (`none`, `all`, or `text`), defaulting to `text`.
-fn used_user_select(view: acacia_ui_mount::MountedDom<'_>, node: u32) -> UserSelect {
-    let mut cursor = Some(node);
-    while let Some(idx) = cursor {
-        match view.style(idx).user_select {
-            UserSelect::Auto => cursor = view.parent(idx),
-            explicit => return explicit,
-        }
-    }
-    UserSelect::Text
 }
 
 /// Report the release, and the click it completes.
