@@ -93,7 +93,7 @@ pub(super) fn managed_importer_runtime(
     let hostfxr = sdk
         .hostfxr_path()
         .map_err(|error| EditorProjectError::ManagedImporters(error.to_string()))?;
-    let assembly_list = acacia_paths::project_cache_dir(project_dir).join("script-metadata/editor-assemblies.txt");
+    let assembly_list = acacia_paths::editor_script_metadata_assembly_list(project_dir);
     let paths = super::build::load_metadata_assemblies(&assembly_list)?;
     let mut assemblies = paths
         .into_iter()

@@ -279,8 +279,7 @@ pub fn run_build_scripts_blocking(
     };
     let output_dir = acacia_paths::editor_scripts_native_dir(project_dir);
     std::fs::create_dir_all(&output_dir)?;
-    let metadata_assembly_list =
-        acacia_paths::project_cache_dir(project_dir).join("script-metadata/editor-assemblies.txt");
+    let metadata_assembly_list = acacia_paths::editor_script_metadata_assembly_list(project_dir);
     reset_metadata_assembly_list(&metadata_assembly_list)?;
 
     let dotnet = prepare_sdk_dotnet(cancel, &dotnet_sdk()?)?;
@@ -324,9 +323,8 @@ pub fn run_build_scripts_blocking(
     script_build_outcome(project_dir, output_dir, Some(script_assembly_path), "C# scripts")
 }
 
-/// The `dotnet` arguments of the editor's own script build. Only this build
-/// sets `AcaciaEditor=true`, which defines `ACACIA_EDITOR` and references
-/// `Acacia.Editor`; player, package and test builds leave it unset.
+/// The `dotnet` arguments for building scripts in the editor, including
+/// `AcaciaEditor=true` to define `ACACIA_EDITOR` and reference `Acacia.Editor`.
 pub(super) fn editor_script_build_args(
     csproj: &Path,
     output_dir: &Path,

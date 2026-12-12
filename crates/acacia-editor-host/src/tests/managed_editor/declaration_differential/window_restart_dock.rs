@@ -44,11 +44,11 @@ public sealed class Palette : EditorWindow {
     let scripts = project.path().join("assets/scripts/csharp");
     std::fs::create_dir_all(&scripts).unwrap();
     write(&scripts.join("fixture.csproj"), &fixture_project(&dotnet));
-    let published = project.path().join("builds/editor/debug/scripts-native");
+    let published = acacia_paths::editor_scripts_native_dir(project.path());
     std::fs::create_dir_all(&published).unwrap();
     let published = published.join(format!("{FIXTURE_ASSEMBLY}.dll"));
     std::fs::copy(&assembly, &published).unwrap();
-    let assembly_list = acacia_paths::project_cache_dir(project.path()).join("script-metadata/editor-assemblies.txt");
+    let assembly_list = acacia_paths::editor_script_metadata_assembly_list(project.path());
     std::fs::create_dir_all(assembly_list.parent().unwrap()).unwrap();
     write(&assembly_list, &format!("{}\n", published.display()));
 

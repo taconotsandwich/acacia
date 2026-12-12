@@ -38,6 +38,11 @@ pub fn project_cache_dir(project_root: &Path) -> PathBuf {
     project_root.join(PROJECT_MACHINE_LOCAL_DIR).join(PROJECT_CACHE_DIR)
 }
 
+/// Assembly list written by editor script builds and read by managed importers.
+pub fn editor_script_metadata_assembly_list(project_root: &Path) -> PathBuf {
+    project_cache_dir(project_root).join("script-metadata/editor-assemblies.txt")
+}
+
 /// Name of the package checkout root inside [`PROJECT_MACHINE_LOCAL_DIR`].
 pub const PROJECT_PACKAGES_DIR: &str = "packages";
 

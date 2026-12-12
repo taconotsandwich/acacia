@@ -94,6 +94,9 @@ Package: `acacia-editor`. Zone: tooling.
    generator and weaver into the roots `acacia-scripting-build` names for
    their settings (holding each root's lock; a canceled build stops
    waiting for it).
+   The script build and managed importer loader use the assembly list path
+   from `acacia-paths`. The weaver writes both kinds of metadata to
+   `editor_scripts_native_dir`, which App-host project test builds share.
 10. Multi-node inspection (`InspectorPanel` and `Inspect(nodes)`)
     intersects shared components and scripts by descriptor identity,
     collapses differing field values to `"-"`, commits multi-target

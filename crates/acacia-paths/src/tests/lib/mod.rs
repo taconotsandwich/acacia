@@ -187,3 +187,11 @@ fn machine_local_roots_are_distinct_siblings() {
     );
     assert_ne!(project_bindings_dir(project_root), project_cache_dir(project_root));
 }
+
+#[test]
+fn editor_script_metadata_assembly_list_is_in_the_build_cache() {
+    assert_eq!(
+        editor_script_metadata_assembly_list(Path::new("/projects/hero")),
+        Path::new("/projects/hero/caches/builds/script-metadata/editor-assemblies.txt")
+    );
+}
