@@ -12,9 +12,15 @@ Package: `acacia-ui`. Zone: runtime.
   node storage, per-node dirty flags, baselines and rounded geometry.
 - Owns the conversion from `ComputedStyle` to `taffy::Style`
   (`computed_to_taffy`), including the CSS rules `taffy` does not model:
-  `content-box` sizing, scrollbar gutters, `auto` overflow, and which
-  boxes contain `position: fixed` descendants.
+  `content-box` sizing, scrollbar gutters, `auto` overflow, inline
+  replaced boxes (`FlowRoot`), non-replaced `display: inline` ignoring
+  sizing, aspect ratio, vertical margins, overflow and align-content,
+  table columns making no box, captions as flow roots, and which boxes
+  contain `position: fixed` descendants.
 - Owns the visual child order CSS `order` produces (`VisualOrder`).
+- Owns CSS 2.1 §17 table layout: the grid a table's boxes form, column
+  and row sizing, the collapsing border model and the placement of
+  captions, row groups, rows, columns and cells.
 - Holds no document, no ECS, no text shaping and no painting. Leaf sizes
   come from the caller's measure closure; `acacia-ui-mount` drives the
   tree from its mounted document.
@@ -24,7 +30,9 @@ Package: `acacia-ui`. Zone: runtime.
 | Module | Responsibility |
 |---|---|
 | `tree` | `LayoutTree`, `UiNodeData`, `LayoutError`; `compute_with_measure`, rounding in root space, containing blocks and hoisted out-of-flow children |
-| `src/tree/taffy_view.rs` | `LayoutTreeView`, the `taffy` trait implementations over the tree: dispatch to block, flex and grid layout, caching, `calc()` resolution and top-layer deferral |
+| `src/tree/taffy_view.rs` | `LayoutTreeView`, the `taffy` trait implementations over the tree: dispatch to block, flex, grid and table layout, caching, `calc()` resolution and top-layer deferral |
+| `src/tree/table.rs`, `src/tree/table/` | table layout: `grid` (captions, columns, row groups in display order, rows, cell slots), `sizing` (cell width bounds, automatic and fixed column widths), row heights, collapsed borders and placement |
+| `table` | `TableBox`, `TableRole`, `TableFormat`, `TableCellSpec`, `CellAlign`, `TableSpans`, `table_box`, and the `TableGeometry` (with `CollapsedBorders` and `CollapsedSegment`) a laid-out table reports |
 | `convert` | `computed_to_taffy`, `computed_to_taffy_for_element`, `computed_to_taffy_with_scrollbar`, `scrollbar_bar_thickness`, `establishes_fixed_containing_block` |
 | `calc_style` | `LayoutStyle`: a `taffy::Style` with the mixed `calc()` lengths it defers (`NodeCalc`) |
 | `order` | `VisualOrder` and `orders_children` |
@@ -42,6 +50,12 @@ Package: `acacia-ui`. Zone: runtime.
 - `UiNodeData`: the per-node context the measure closure sees: the DOM
   index, `DirtyFlags`, and the explicit, measured and resolved first
   baselines with revision counters for size and baseline.
+- `TableBox`: the part a node plays in a table, set with
+  `LayoutTree::set_table_box` (from `table_box` and the node's spans); a
+  `TableRole::Table` node lays out its subtree by table layout and keeps
+  a `TableGeometry` (grid box, tracks, row nodes, cell slots, collapsed
+  border segments with their winning side) for paint and accessibility,
+  which `enclosing_table` finds from any part.
 - `VisualOrder`: the children of boxes whose visual order differs from
   source order (`order` on flex/grid containers, or explicit overrides
   such as `<details>` placing its first `<summary>` first); a box in
@@ -82,18 +96,35 @@ Package: `acacia-ui`. Zone: runtime.
 4. Rounding works in the root's space, not per parent: each edge is
    rounded where it lies, and a size is the distance between rounded
    edges, so boxes that meet in exact layout still meet after rounding.
-5. `VisualOrder` sorts by `(order, source index)` on flex and grid boxes
-   and accepts explicit per-parent traversals (`record_explicit`). Layout,
-   paint and hit testing walk the derived list; the document keeps its
-   authored order for queries, selectors, accessibility and serialization.
+5. `VisualOrder` sorts by `(order, source index)` on flex, inline-flex,
+   grid and inline-grid boxes and accepts explicit per-parent traversals
+   (`record_explicit`). Layout, paint and hit testing walk the derived
+   list; the document keeps its authored order for queries, selectors,
+   accessibility and serialization.
 6. A transform, `translate`, `scale`, `rotate`, `perspective`, `filter`
    or `backdrop-filter` makes a box the containing block of its fixed
    descendants. A top-layer box (`set_top_layer`) is passed over every
    such ancestor and is contained by the root.
-7. `DirtyFlags` has no compositing flag: `UiDamage::LAYOUT` and
-   `UiDamage::PAINT` map to `LAYOUT_DIRTY` and `PAINT_DIRTY`, and a
-   composited change goes to the compositor through the transition
-   runtime.
+7. Table layout writes each part's box relative to its own layout parent:
+   a row group to the table, a row to its group, a cell to its row, a
+   column to its column group. Boxes that are no table part stand in
+   anonymous rows and cells, a table's first header group leads and its
+   first footer group trails, and `rowspan` 0 reaches the end of its
+   group. A cell's `vertical-align` grows its top padding, and the
+   collapsing border model gives each cell half of each resolved border;
+   both overwrite only the node's style, which `set_style` and
+   `set_table_box` put back, and clear the cell's cache only when the
+   value changes, so a stable table stays cached.
+8. A collapsed (`visibility: collapse`) row or column is sized with the
+   others and then takes no space; a cell that starts in one is hidden.
+9. Block flow collapses margins by CSS 2.1 §8.3.1; the root, padding,
+   borders, a definite or `min-height`-set height and formatting context
+   roots (`overflow` other than `visible` or `clip`, floats, positioned,
+   flow-root, inline-level and table boxes) keep a child's margins in.
+10. `DirtyFlags` has no compositing flag: `UiDamage::LAYOUT` and
+    `UiDamage::PAINT` map to `LAYOUT_DIRTY` and `PAINT_DIRTY`, and a
+    composited change goes to the compositor through the transition
+    runtime.
 
 ## Dependencies
 
@@ -107,9 +138,10 @@ Package: `acacia-ui`. Zone: runtime.
 
 - Unit tests in `src/tests/`: `src/tests/lib/` covers flex, grid, block
   flow, box sizing, gaps, implicit and named tracks, overflow and
-  scrollbar gutters, containing blocks, rounding, `calc()`, and the
+  scrollbar gutters, containing blocks, rounding, `calc()`, the
   edges, parent and baseline revisions a laid-out box reports
-  (`src/tests/lib/edges.rs`); `src/tests/order/` covers
+  (`src/tests/lib/edges.rs`), table layout (`src/tests/lib/tables.rs`)
+  and margin collapsing (`src/tests/lib/margins.rs`); `src/tests/order/` covers
   `VisualOrder`; `src/tests/convert.rs` covers the style conversion.
 - Step: `breadth.acacia-ui-layout`.
 

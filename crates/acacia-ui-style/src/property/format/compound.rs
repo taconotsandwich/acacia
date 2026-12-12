@@ -1,16 +1,50 @@
+use crate::property::declaration::CssProperty;
 use crate::property::{
     BackgroundBox, BackgroundImage, BackgroundPosition, BackgroundPositionAxis, BackgroundRepeat, BackgroundSize,
-    BackgroundSizeValue, BorderImageSliceValue, BorderImageWidthValue, BorderStyle, BoxShadow, Clear, ClipPath,
-    FilterList, FilterOp, Float, GradientColorSpace, GradientGeometry, HueInterpolation, InterestDelay,
-    LinearDirection, ListStyleType, MaskClip, PositionAlignment, PositionArea, PositionSide, PositionTryFallbacks,
-    ScrollSnapAlign, ScrollSnapAlignValue, ScrollSnapAxis, ScrollSnapStrictness, ScrollSnapType, ShapeRadius, Sides,
-    TrackBreadth, TrackComponent, TrackRepeat, TrackSize, VerticalAlign,
+    BackgroundSizeValue, BorderCollapse, BorderImageSliceValue, BorderImageWidthValue, BorderStyle, BoxShadow,
+    CaptionSide, Clear, ClipPath, EmptyCells, FilterList, FilterOp, Float, GradientColorSpace, GradientGeometry,
+    HueInterpolation, InterestDelay, LinearDirection, ListStyleType, MaskClip, PositionAlignment, PositionArea,
+    PositionSide, PositionTryFallbacks, ScrollSnapAlign, ScrollSnapAlignValue, ScrollSnapAxis, ScrollSnapStop,
+    ScrollSnapStrictness, ScrollSnapType, ShapeRadius, Sides, TableLayout, TrackBreadth, TrackComponent, TrackRepeat,
+    TrackSize, VerticalAlign, Visibility,
 };
 use acacia_ui_api::{UiBackgroundRepeatStyle, UiFillRule, UiRadialGradientShape};
 
 use crate::transform::{TransformList, TransformOp};
 
-use super::{fmt_color, fmt_color_or_current, fmt_len, fmt_num, fmt_quoted_string};
+use super::{fmt_color, fmt_color_or_current, fmt_len, fmt_len_auto, fmt_num, fmt_quoted_string};
+
+pub(super) fn fmt_scroll_and_table_property(property: &CssProperty) -> Option<String> {
+    let out = match property {
+        CssProperty::ScrollSnapStop(ScrollSnapStop::Normal) => "normal".to_string(),
+        CssProperty::ScrollSnapStop(ScrollSnapStop::Always) => "always".to_string(),
+        CssProperty::ScrollPaddingTop(value)
+        | CssProperty::ScrollPaddingRight(value)
+        | CssProperty::ScrollPaddingBottom(value)
+        | CssProperty::ScrollPaddingLeft(value) => fmt_len_auto(*value),
+        CssProperty::ScrollMarginTop(px)
+        | CssProperty::ScrollMarginRight(px)
+        | CssProperty::ScrollMarginBottom(px)
+        | CssProperty::ScrollMarginLeft(px) => format!("{}px", fmt_num(*px)),
+        CssProperty::Visibility(Visibility::Collapse) => "collapse".to_string(),
+        CssProperty::TableLayout(TableLayout::Auto) => "auto".to_string(),
+        CssProperty::TableLayout(TableLayout::Fixed) => "fixed".to_string(),
+        CssProperty::BorderCollapse(BorderCollapse::Separate) => "separate".to_string(),
+        CssProperty::BorderCollapse(BorderCollapse::Collapse) => "collapse".to_string(),
+        CssProperty::BorderSpacing([horizontal, vertical]) if horizontal == vertical => {
+            format!("{}px", fmt_num(*horizontal))
+        }
+        CssProperty::BorderSpacing([horizontal, vertical]) => {
+            format!("{}px {}px", fmt_num(*horizontal), fmt_num(*vertical))
+        }
+        CssProperty::CaptionSide(CaptionSide::Top) => "top".to_string(),
+        CssProperty::CaptionSide(CaptionSide::Bottom) => "bottom".to_string(),
+        CssProperty::EmptyCells(EmptyCells::Show) => "show".to_string(),
+        CssProperty::EmptyCells(EmptyCells::Hide) => "hide".to_string(),
+        _ => return None,
+    };
+    Some(out)
+}
 
 pub(super) fn fmt_track_components(components: &[TrackComponent]) -> String {
     if components.is_empty() {

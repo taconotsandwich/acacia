@@ -97,6 +97,10 @@ mod border_style;
 mod typography;
 #[macro_use]
 mod decoration;
+#[macro_use]
+mod scroll_snap_insets;
+#[macro_use]
+mod table_layout;
 use audio_cues::{cue_changed, read_cue};
 use web_css::apply_grid_edge;
 
@@ -137,5 +141,7 @@ properties! {
         rows_border_style,
         rows_typography,
         rows_decoration,
+        rows_scroll_snap_insets,
+        rows_table_layout,
     ]
 }

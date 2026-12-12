@@ -2,8 +2,10 @@ use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::sync::{Arc, LazyLock};
 
+mod blockify;
 mod structure;
 mod user_agent;
+pub use blockify::blockify_display;
 pub use structure::{StructuralMatches, structural_matches};
 use user_agent::{UA_CONTROL_DEFAULTS_STYLESHEET, UA_STYLESHEET, UA_TOOLTIP_STYLESHEET, ua_stylesheets};
 
@@ -244,11 +246,14 @@ impl StyleResolver {
 
         let container = scope.containers.query_container(node_index, None);
         let (mut style, diagnostics) = cascade_with_container(matched, parent_style, scope, container);
+        let parent_display = blockify::layout_parent_display(dom, node_index, parent_style);
+        blockify::apply_blockification(&mut style, parent_display, parent_style.is_none());
         if let Some(lang) = dom.attribute(node_index, LANG_ATTRIBUTE) {
             style.language = content_language(lang);
         }
+        let is_replaced = matches!(dom.tag(node_index), "img" | "video" | "svg" | "canvas");
         if let Some(parent) = parent_style
-            && !stops_text_decoration_propagation(&style)
+            && !stops_text_decoration_propagation(&style, is_replaced)
         {
             let has_own_line = !style.text_decoration_line.is_none();
             style.propagate_text_decoration_from(parent, has_own_line);
@@ -302,9 +307,13 @@ impl StyleResolver {
         }
         let container = scope.containers.query_container(node_index, None);
         let mut style = cascade_with_container(matched, Some(element_style), scope, container).0;
-        if matches!(slot, PseudoElement::Before | PseudoElement::After) && !stops_text_decoration_propagation(&style) {
-            let has_own_line = !style.text_decoration_line.is_none();
-            style.propagate_text_decoration_from(element_style, has_own_line);
+        if matches!(slot, PseudoElement::Before | PseudoElement::After) {
+            let parent_display = blockify::pseudo_layout_parent_display(dom, node_index, element_style);
+            blockify::apply_blockification(&mut style, parent_display, false);
+            if !stops_text_decoration_propagation(&style, false) {
+                let has_own_line = !style.text_decoration_line.is_none();
+                style.propagate_text_decoration_from(element_style, has_own_line);
+            }
         }
         // An authored `attr(name)` is read once, here, against the element the
         // rule was written on: the parser had no element and everything
@@ -659,11 +668,13 @@ fn font_unit_metrics(fonts: &dyn units::FontMetrics, style: &ComputedStyle) -> u
     fonts.unit_metrics(&style.font_family, style.font_weight, style.font_style)
 }
 
-fn stops_text_decoration_propagation(style: &ComputedStyle) -> bool {
-    matches!(
-        style.display,
-        Display::InlineBlock | Display::InlineFlex | Display::InlineGrid | Display::InlineTable
-    ) || style.float != Float::None
+fn stops_text_decoration_propagation(style: &ComputedStyle, is_replaced: bool) -> bool {
+    is_replaced
+        || matches!(
+            style.display,
+            Display::InlineBlock | Display::InlineFlex | Display::InlineGrid | Display::InlineTable
+        )
+        || style.float != Float::None
         || matches!(style.position, Position::Absolute | Position::Fixed)
 }
 

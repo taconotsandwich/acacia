@@ -5,6 +5,7 @@
 /// A style that derives a solid `size`-square box of `color`.
 fn derived_box_style(color: [f32; 3], size: f32) -> acacia_ui_style::ComputedStyle {
     acacia_ui_style::ComputedStyle {
+        display: acacia_ui_style::Display::Block,
         content: acacia_ui_style::GeneratedContent::Text(String::from("x")),
         width: acacia_ui_style::LengthPercentageAuto::Px(size),
         height: acacia_ui_style::LengthPercentageAuto::Px(size),
@@ -84,5 +85,57 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
     assert!(
         before_layout.x < after_layout.x,
         "`::before` is laid out ahead of `::after`"
+    );
+}
+
+#[test]
+fn pseudo_elements_paint_in_z_index_order_with_oof_hoisting_and_opacity() {
+    let doc = r#"<html><head><style>
+        html, body { margin: 0; padding: 0; width: 200px; height: 200px; }
+        #stage { position: relative; width: 200px; height: 200px; }
+        #owner { width: 40px; height: 40px; margin-left: 50px; background-color: rgb(0, 0, 255); }
+        #owner::before {
+            content: "";
+            position: absolute;
+            left: 10px; top: 10px; width: 40px; height: 40px;
+            z-index: -1;
+            background-color: rgb(255, 0, 0);
+        }
+        #owner::after {
+            content: "hi";
+            position: absolute;
+            left: 10px; top: 10px; width: 40px; height: 40px;
+            z-index: 5;
+            opacity: 0.5;
+            background-color: rgb(0, 255, 0);
+        }
+        #middle {
+            position: absolute;
+            left: 10px; top: 10px; width: 40px; height: 40px;
+            z-index: 1;
+            background-color: rgb(255, 255, 0);
+        }
+    </style></head><body><div id="stage"><div id="owner"></div><div id="middle"></div></div></body></html>"#;
+    let (mut world, _entity) = input_canvas(doc, 200, 200);
+    ui_paint_system(&mut world);
+
+    let draw_list = world.resource::<acacia_ui_paint::UiDrawList>();
+    let rects = &draw_list.rect_instances;
+    let neg_before = rect_position(rects, [1.0, 0.0, 0.0]);
+    let owner_bg = rect_position(rects, [0.0, 0.0, 1.0]);
+    let middle = rect_position(rects, [1.0, 1.0, 0.0]);
+    let pos_after = rect_position(rects, [0.0, 1.0, 0.0]);
+
+    // CSS 2.1 Appendix E order: Step 2 (z -1 ::before) < Step 3 (owner) < Step 7 (z 1 middle < z 5 ::after).
+    assert!(
+        neg_before < owner_bg && owner_bg < middle && middle < pos_after,
+        "z-index order: before={neg_before} < owner={owner_bg} < middle={middle} < after={pos_after}"
+    );
+    // Hoisted `::before` sits at stage-relative (10, 10), not owner-relative (60, 10).
+    assert_eq!(rects[neg_before].position, [10.0, 10.0]);
+    // Translucent `::after` with both background and text isolates into a layer.
+    assert!(
+        !draw_list.layers.is_empty(),
+        "translucent generated box with text + background isolates into a group layer"
     );
 }

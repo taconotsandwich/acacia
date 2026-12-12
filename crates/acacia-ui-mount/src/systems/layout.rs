@@ -18,7 +18,7 @@ mod text;
 pub(in crate::systems) use text::{font_style, line_overflow, resolve_text_indent, resolve_underline_offset};
 use text::{measure_text_node, reshape_control_display_text, reshape_generated_content, reshape_text_at_final_widths};
 pub use text::{text_direction, text_measure_key, width_bucket};
-mod static_tables;
+mod table_boxes;
 mod tables;
 mod viewport;
 mod visual_order;
@@ -157,7 +157,6 @@ pub fn ui_layout_system(world: &mut World) {
             // content above it changed size.
             super::scroll::anchor::restore(state, stream.as_mut(), entity, &anchors);
 
-            tables::sync_wrappers(state);
             geometry::settle(state);
             // When the font system was unavailable, text leaves only got a
             // fallback size and controls derived no display shape at all. Keep

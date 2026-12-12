@@ -286,3 +286,54 @@ fn inline_relative_position_and_definite_percentage_height() {
         "relative inline-block kept static flow slot and applied left/top: btn={btn_rect:?}"
     );
 }
+
+#[test]
+fn inline_spans_ignore_width_height_in_block_but_blockify_in_flex_float_and_abspos() {
+    let html = r#"
+        <style>
+            html, body { margin: 0; width: 400px; }
+            #block { width: 300px; font-size: 16px; line-height: 20px; }
+            #in-block { width: 200px; height: 90px; margin-top: 30px; margin-bottom: 30px; }
+            #flex { display: flex; width: 300px; }
+            #in-flex { width: 120px; height: 40px; }
+            #abs-span { position: absolute; left: 0; top: 0; width: 75px; height: 25px; }
+            #float-span { float: left; width: 65px; height: 35px; }
+        </style>
+        <body>
+            <div id="block"><span id="in-block">Hi</span></div>
+            <div id="flex"><span id="in-flex">Flex</span></div>
+            <span id="abs-span">Abs</span>
+            <span id="float-span">Float</span>
+        </body>
+    "#;
+    let (world, entity) = input_canvas(html, 400, 300);
+    let state = canvas(&world, entity);
+
+    let in_block = node_index(&world, entity, "#in-block");
+    assert_eq!(state.style(in_block).display, Display::Inline);
+    let r_block = state.layout_rect(in_block).unwrap();
+    assert!(
+        r_block.width < 100.0 && r_block.height < 30.0,
+        "in-flow inline span ignores width/height: {r_block:?}"
+    );
+    let block_rect = state.layout_rect(node_index(&world, entity, "#block")).unwrap();
+    assert!(
+        block_rect.height < 30.0,
+        "in-flow inline span ignores vertical margins: {block_rect:?}"
+    );
+
+    let in_flex = node_index(&world, entity, "#in-flex");
+    assert_eq!(state.style(in_flex).display, Display::Block);
+    let r_flex = state.layout_rect(in_flex).unwrap();
+    assert!((r_flex.width - 120.0).abs() < 0.5 && (r_flex.height - 40.0).abs() < 0.5, "{r_flex:?}");
+
+    let abs = node_index(&world, entity, "#abs-span");
+    assert_eq!(state.style(abs).display, Display::Block);
+    let r_abs = state.layout_rect(abs).unwrap();
+    assert!((r_abs.width - 75.0).abs() < 0.5 && (r_abs.height - 25.0).abs() < 0.5, "{r_abs:?}");
+
+    let flt = node_index(&world, entity, "#float-span");
+    assert_eq!(state.style(flt).display, Display::Block);
+    let r_flt = state.layout_rect(flt).unwrap();
+    assert!((r_flt.width - 65.0).abs() < 0.5 && (r_flt.height - 35.0).abs() < 0.5, "{r_flt:?}");
+}

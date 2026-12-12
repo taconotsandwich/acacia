@@ -211,9 +211,11 @@ fn intrinsic_inline_text_keeps_explicit_column_item_alignment() {
         let text = state.dom().node(owner).children[0];
         let owner_rect = state.layout_rect(owner).unwrap();
         let text_rect = state.layout_rect(text).unwrap();
-        let context = state.inline_layout.contexts.get(&owner).unwrap();
-        let context_rect = state.layout_tree.layout(context.taffy_node);
-        assert!(context_rect.width < owner_rect.width * 0.75);
+        assert!(
+            !state.inline_layout.contexts.contains_key(&owner),
+            "flex container must not establish an inline formatting context"
+        );
+        assert!(text_rect.width < owner_rect.width * 0.75);
         // The intrinsic box rounds outward, so alignment inside it can move
         // the glyph edge by less than one pixel.
         let actual = text_rect.x + text_rect.width * fraction;

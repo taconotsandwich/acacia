@@ -128,7 +128,7 @@ pub(crate) fn slider_track_rect(view: MountedDom<'_>, idx: u32, content: &Rect) 
 fn slider_thumb_rect_in(view: MountedDom<'_>, idx: u32, content: &Rect, track: &Rect) -> Option<Rect> {
     let owner = view.style(idx);
     let thumb = view.parts.get(idx, PseudoElement::SliderThumb);
-    if thumb.is_some_and(|p| p.display == Display::None || p.visibility == Visibility::Hidden) {
+    if thumb.is_some_and(|p| p.display == Display::None || p.visibility != Visibility::Visible) {
         return None;
     }
     if owner.appearance == Appearance::None && thumb.is_none() {
@@ -197,7 +197,7 @@ pub(crate) fn slider_parts(view: MountedDom<'_>, idx: u32, content: &Rect, opaci
     let rtl = owner.direction == Direction::Rtl;
 
     // 1. Track
-    let track_hidden = track_part.is_some_and(|p| p.display == Display::None || p.visibility == Visibility::Hidden);
+    let track_hidden = track_part.is_some_and(|p| p.display == Display::None || p.visibility != Visibility::Visible);
     if !track_hidden && track.width > 0.0 && track.height > 0.0 {
         let mut style = track_part.cloned().unwrap_or_default();
         if !has_part_visuals(&style) && appearance == Appearance::Base {
@@ -218,7 +218,7 @@ pub(crate) fn slider_parts(view: MountedDom<'_>, idx: u32, content: &Rect, opaci
     }
 
     // 2. Fill
-    let fill_hidden = fill_part.is_some_and(|p| p.display == Display::None || p.visibility == Visibility::Hidden);
+    let fill_hidden = fill_part.is_some_and(|p| p.display == Display::None || p.visibility != Visibility::Visible);
     if !fill_hidden && (appearance != Appearance::None || fill_part.is_some()) && fill_width > 0.0 {
         let fill_height = fill_part.map_or(track.height, |p| {
             resolve_part_length(p.height, track.height, track.height)
@@ -278,7 +278,7 @@ pub(crate) fn slider_parts(view: MountedDom<'_>, idx: u32, content: &Rect, opaci
 
 fn checkmark_hidden(part: Option<&ComputedStyle>) -> bool {
     part.is_some_and(|p| {
-        p.display == Display::None || p.visibility == Visibility::Hidden || matches!(p.content, GeneratedContent::None)
+        p.display == Display::None || p.visibility != Visibility::Visible || matches!(p.content, GeneratedContent::None)
     })
 }
 
@@ -479,7 +479,7 @@ fn progress_parts(view: MountedDom<'_>, idx: u32, content: &Rect, opacity: f32) 
     };
 
     // 1. Track
-    let track_hidden = track_part.is_some_and(|p| p.display == Display::None || p.visibility == Visibility::Hidden);
+    let track_hidden = track_part.is_some_and(|p| p.display == Display::None || p.visibility != Visibility::Visible);
     if !track_hidden && track.width > 0.0 && track.height > 0.0 {
         let mut style = track_part.cloned().unwrap_or_default();
         if !has_part_visuals(&style) && appearance == Appearance::Base {
@@ -500,7 +500,7 @@ fn progress_parts(view: MountedDom<'_>, idx: u32, content: &Rect, opacity: f32) 
     }
 
     // 2. Fill
-    let fill_hidden = fill_part.is_some_and(|p| p.display == Display::None || p.visibility == Visibility::Hidden);
+    let fill_hidden = fill_part.is_some_and(|p| p.display == Display::None || p.visibility != Visibility::Visible);
     if !fill_hidden && (appearance != Appearance::None || fill_part.is_some()) {
         let (fill_width, weight) = match display {
             ProgressDisplay::Determinate(fraction) => (track.width * fraction, 1.0),

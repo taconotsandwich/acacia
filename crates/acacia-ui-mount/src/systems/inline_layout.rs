@@ -14,6 +14,7 @@ mod inputs;
 mod install;
 mod lines;
 pub(crate) mod structure;
+mod wrapping;
 
 pub(crate) use cache::FormatCache;
 pub(crate) use inputs::style_changed;
@@ -306,7 +307,8 @@ fn inline_context_fills_width(style: &acacia_ui_style::ComputedStyle) -> bool {
         | Display::TableRowGroup
         | Display::TableFooterGroup
         | Display::TableRow
-        | Display::TableCell => true,
+        | Display::TableCell
+        | Display::TableCaption => true,
         Display::Flex => {
             matches!(
                 style.flex_direction,
@@ -319,6 +321,8 @@ fn inline_context_fills_width(style: &acacia_ui_style::ComputedStyle) -> bool {
         | Display::InlineGrid
         | Display::InlineTable
         | Display::Contents
+        | Display::TableColumn
+        | Display::TableColumnGroup
         | Display::None => false,
     }
 }
@@ -400,9 +404,14 @@ struct Discovery {
 fn discovery_for(state: &MountedUiInstance, nodes: impl IntoIterator<Item = u32>) -> Discovery {
     let mut discovery = Discovery::default();
     for node in nodes {
+        let owner_in_flex_grid =
+            crate::systems::geometry::stacking::owner_makes_pseudo_flex_or_grid_item(state.view(), node);
         if acacia_ui_style::PseudoElement::BOXES.into_iter().any(|slot| {
             state.generated.get(node, slot).is_some_and(|generated| {
-                generated.computed_style.display != Display::Inline || !text_sized(&generated.computed_style)
+                !crate::systems::geometry::stacking::pseudo_fits_inline_text_only(
+                    &generated.computed_style,
+                    owner_in_flex_grid,
+                )
             })
         }) {
             discovery.boxed_generated.insert(node);
@@ -575,6 +584,7 @@ fn is_block_container_for_split(display: Display) -> bool {
             | Display::ListItem
             | Display::Table
             | Display::TableCell
+            | Display::TableCaption
             | Display::TableHeaderGroup
             | Display::TableRowGroup
             | Display::TableFooterGroup
@@ -603,7 +613,8 @@ fn child_is_block_or_float(view: MountedDom<'_>, child: u32) -> bool {
         | Display::TableRowGroup
         | Display::TableFooterGroup
         | Display::TableRow
-        | Display::TableCell => true,
+        | Display::TableCell
+        | Display::TableCaption => true,
         Display::Contents => view
             .children(child)
             .iter()
@@ -613,6 +624,8 @@ fn child_is_block_or_float(view: MountedDom<'_>, child: u32) -> bool {
         | Display::InlineFlex
         | Display::InlineGrid
         | Display::InlineTable
+        | Display::TableColumn
+        | Display::TableColumnGroup
         | Display::None => false,
     }
 }
@@ -702,6 +715,12 @@ fn establishes_inline_context(view: MountedDom<'_>, node: u32, discovery: &Disco
     {
         return true;
     }
+    if matches!(
+        view.style(node).display,
+        Display::Flex | Display::InlineFlex | Display::Grid | Display::InlineGrid
+    ) {
+        return false;
+    }
     if view
         .direct_text_nodes(node)
         .any(|text| view.text(text).is_some_and(|text| !text.trim().is_empty()))
@@ -773,24 +792,10 @@ fn child_fits_inline_context(view: MountedDom<'_>, child: u32) -> bool {
                 in_flow_element(view, grand)
             })
             .all(|&grand| view.node(grand).is_text() || child_fits_inline_context(view, grand)),
-        Display::Inline => text_sized(style),
+        Display::Inline => true,
         Display::InlineBlock | Display::InlineFlex | Display::InlineGrid | Display::InlineTable => true,
         _ => false,
     }
-}
-
-pub(crate) fn text_sized(style: &acacia_ui_style::ComputedStyle) -> bool {
-    use acacia_ui_style::LengthPercentageAuto::{Auto, None};
-    [
-        style.width,
-        style.height,
-        style.min_width,
-        style.min_height,
-        style.max_width,
-        style.max_height,
-    ]
-    .into_iter()
-    .all(|size| matches!(size, Auto | None))
 }
 
 fn node_depth(view: MountedDom<'_>, mut node: u32) -> usize {

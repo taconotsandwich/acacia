@@ -24,6 +24,7 @@ fn wrapped_flex_rows(align_content: AlignContent) -> Vec<Rect> {
     let container = tree.add_node(computed_to_taffy(&container_style), 0);
 
     let item_style = ComputedStyle {
+        display: Display::Block,
         width: LengthPercentageAuto::Px(80.0),
         height: LengthPercentageAuto::Px(40.0),
         ..Default::default()

@@ -58,7 +58,7 @@ fn visit(instance: &MountedUiInstance, index: u32, parent: Option<usize>, out: &
         // Out of layout, paint, hit testing, or explicitly aria-hidden.
         return;
     }
-    let included = if style.visibility == Visibility::Hidden {
+    let included = if style.visibility != Visibility::Visible {
         parent
     } else {
         let position = out.len();
@@ -272,8 +272,9 @@ fn aria_bool(view: MountedDom<'_>, index: u32, name: &str) -> Option<bool> {
 /// What the element is called.
 ///
 /// An authored `aria-label` always wins, followed by associated `<label>`
-/// text for labelable controls. An image falls back to its `alt` text, and
-/// roles that support naming from content gather subtree text (never exposing a
+/// text for labelable controls. An image falls back to its `alt` text, a
+/// table to its first `<caption>`'s text (HTML-AAM), and roles that support
+/// naming from content gather subtree text (never exposing a
 /// text input's or password's typed value as its name).
 fn name_of(view: MountedDom<'_>, index: u32, role: UiSemanticRole) -> Option<String> {
     if let Some(label) = authored(view, index, LABEL_ATTRIBUTE) {
@@ -296,6 +297,14 @@ fn name_of(view: MountedDom<'_>, index: u32, role: UiSemanticRole) -> Option<Str
     }
     if role == UiSemanticRole::Image {
         return authored(view, index, "alt");
+    }
+    if role == UiSemanticRole::Table
+        && let Some(&caption) = view
+            .children(index)
+            .iter()
+            .find(|&&child| view.node(child).tag == "caption")
+    {
+        return accessible_subtree_text(view, caption, None);
     }
     if matches!(view.node(index).tag.as_str(), "optgroup" | "option")
         && let Some(label) = authored(view, index, "label")
@@ -344,7 +353,7 @@ fn collect_accessible_text(
     {
         return;
     }
-    let visible = style.visibility != Visibility::Hidden;
+    let visible = style.visibility == Visibility::Visible;
     if visible {
         if is_descendant && let Some(label) = authored(view, node, LABEL_ATTRIBUTE) {
             push_atomic_text(out, &label, need_space);

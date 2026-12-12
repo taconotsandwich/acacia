@@ -67,6 +67,8 @@ pub(super) const SCENARIOS: &[Scenario] = &[
             (Attribute, "acacia-sortable"),
             (Attribute, "colspan"),
             (Attribute, "rowspan"),
+            (Attribute, "span"),
+            (Element, "caption"),
             (Element, "col"),
             (Element, "colgroup"),
             (Element, "acacia-list-view"),

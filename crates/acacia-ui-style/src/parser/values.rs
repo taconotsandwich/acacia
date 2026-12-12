@@ -524,6 +524,39 @@ pub(crate) fn parse_scroll_snap_align<'i>(input: &mut Parser<'i>) -> Result<Scro
     Ok(ScrollSnapAlign { block, inline })
 }
 
+/// CSS `scroll-padding-*`: `auto | <length-percentage [0,inf]>`.
+pub(crate) fn parse_scroll_padding<'i>(input: &mut Parser<'i>) -> Result<LengthPercentageAuto, ()> {
+    if input.try_parse(|i| i.expect_ident_matching("auto")).is_ok() {
+        return Ok(LengthPercentageAuto::Auto);
+    }
+    match parse_length_percentage(input)? {
+        LengthPercentage::Px(v) if v.is_finite() && v >= 0.0 => Ok(LengthPercentageAuto::Px(v)),
+        LengthPercentage::Percent(v) if v.is_finite() && v >= 0.0 => Ok(LengthPercentageAuto::Percent(v)),
+        LengthPercentage::Calc(id) => Ok(LengthPercentageAuto::Calc(id)),
+        _ => Err(()),
+    }
+}
+
+/// CSS `border-spacing`: `<length [0,inf]>{1,2}`, horizontal then vertical;
+/// one length stands for both (CSS 2.1 §17.6.1).
+pub(crate) fn parse_border_spacing<'i>(input: &mut Parser<'i>) -> Result<[f32; 2], ()> {
+    let length = |input: &mut Parser<'i>| match parse_length_percentage(input)? {
+        LengthPercentage::Px(px) if px.is_finite() && px >= 0.0 => Ok(px),
+        _ => Err(()),
+    };
+    let horizontal = length(input)?;
+    let vertical = input.try_parse(length).unwrap_or(horizontal);
+    Ok([horizontal, vertical])
+}
+
+/// CSS `scroll-margin-*`: `<length>` (signed, percentages rejected).
+pub(crate) fn parse_scroll_margin<'i>(input: &mut Parser<'i>) -> Result<f32, ()> {
+    match parse_length_percentage(input)? {
+        LengthPercentage::Px(px) if px.is_finite() => Ok(px),
+        _ => Err(()),
+    }
+}
+
 pub(crate) fn parse_flex_direction<'i>(input: &mut Parser<'i>) -> Result<FlexDirection, ()> {
     let ident = input.expect_ident_cloned().map_err(|_| ())?;
     match ident.to_ascii_lowercase().as_str() {

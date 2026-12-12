@@ -733,7 +733,7 @@ fn aim1_new_properties_and_enums_cascade_and_inherit() {
          overflow-anchor: none;",
     );
     let parent_style = resolve_style(&parent_dom, 0, None, &[]);
-    assert_eq!(parent_style.display, Display::InlineBlock);
+    assert_eq!(parent_style.display, Display::Block);
     assert_eq!(parent_style.position, Position::Sticky);
     assert_eq!(parent_style.float, Float::Left);
     assert_eq!(parent_style.clear, Clear::Both);
@@ -925,8 +925,15 @@ fn display_initial_is_inline_and_ua_sets_browser_defaults() {
         WhiteSpace::Pre
     );
 
-    let link_dom = TestDom::single("a").with_attribute("href", "https://example.com");
-    let link_style = resolve_style(&link_dom, 0, None, &[]);
+    let mut link_builder = TestDom::multi();
+    let link_body = link_builder.add_node("body", None, &[], None);
+    let link_node = link_builder.add_node("a", None, &[], Some(link_body));
+    let mut link_dom = link_builder.build();
+    link_dom.nodes[link_node as usize]
+        .attributes
+        .push(("href".into(), "https://example.com".into()));
+    let link_body_style = resolve_style(&link_dom, link_body, None, &[]);
+    let link_style = resolve_style(&link_dom, link_node, Some(&link_body_style), &[]);
     assert_eq!(link_style.display, Display::Inline);
     assert_eq!(link_style.cursor, Cursor::Pointer);
     assert!(link_style.text_decoration_line.underline);

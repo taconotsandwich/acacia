@@ -71,6 +71,8 @@ pub const UI_PROPERTY_BLOCKS: &[UiPropertyBlock] = &[
     block(500, 509, "border style"),
     block(510, 529, "typography and inline layout"),
     block(530, 549, "box decoration and accent"),
+    block(550, 569, "scroll padding and scroll margin"),
+    block(570, 589, "table layout and borders"),
     block(1000, 1029, "element state"),
     block(1030, 1039, "layer effect state"),
     block(1040, 1049, "paint source state"),

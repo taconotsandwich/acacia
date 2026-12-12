@@ -491,7 +491,7 @@ fn tooltip_for(state: &MountedUiInstance, hovered: u32) -> Option<(u32, u32)> {
             authored::invoker_target(state, invoker, authored::INTEREST_FOR).or_else(|| state.tooltip_node(invoker))
             && authored::tag(view, tooltip) == Some(UiPopupTag::Tooltip)
             && view.is_visible(tooltip)
-            && view.style(tooltip).visibility != Visibility::Hidden
+            && view.style(tooltip).visibility == Visibility::Visible
             && says_something(view, tooltip)
         {
             return Some((invoker, tooltip));

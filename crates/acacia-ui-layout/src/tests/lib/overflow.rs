@@ -5,6 +5,7 @@
 
 fn taffy_overflow(x: Overflow, y: Overflow) -> taffy::Point<taffy::Overflow> {
     computed_to_taffy(&ComputedStyle {
+        display: Display::Block,
         overflow_x: x,
         overflow_y: y,
         ..Default::default()
@@ -188,6 +189,7 @@ fn scrollbar_gutter_and_width_reserve_space_only_when_requested() {
 fn a_both_edges_gutter_mirrors_onto_the_inline_start_padding() {
     let padding = |direction| {
         computed_to_taffy(&ComputedStyle {
+            display: Display::Block,
             direction,
             overflow_y: Overflow::Scroll,
             scrollbar_gutter: acacia_ui_style::ScrollbarGutter::StableBothEdges,
@@ -272,6 +274,7 @@ fn a_calc_row_gap_resolves_inside_the_horizontal_scrollbar_gutter() {
     let mut tree = LayoutTree::new();
     let grid = tree.add_node(computed_to_taffy(&grid_style), 0);
     let row_style = ComputedStyle {
+        display: Display::Block,
         height: LengthPercentageAuto::Px(20.0),
         ..Default::default()
     };

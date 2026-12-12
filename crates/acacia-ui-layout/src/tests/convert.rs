@@ -1,4 +1,4 @@
-use super::computed_to_taffy;
+use super::{computed_to_taffy, computed_to_taffy_for_element};
 use acacia_ui_style::{
     AlignContent, AlignItems, ComputedStyle, GridEdge, GridPlacementSpec, GridTemplateAreas, JustifyContent,
     LengthPercentageAuto, TrackBreadth, TrackComponent, TrackSize,
@@ -8,6 +8,7 @@ use taffy::prelude::TaffyMaxContent;
 #[test]
 fn converts_grid_areas_spans_named_lines_and_alignment() {
     let mut style = ComputedStyle {
+        display: acacia_ui_style::Display::Grid,
         justify_content: JustifyContent::Start,
         justify_items: AlignItems::SelfEnd,
         justify_self: Some(AlignItems::SelfStart),
@@ -108,5 +109,81 @@ fn direction_rtl_maps_to_taffy_rtl_and_reverses_flex_row_order() {
         (l2.location.x - 80.0).abs() < 0.01,
         "expected c2 at x=80 in RTL, got {}",
         l2.location.x
+    );
+}
+
+#[test]
+fn replaced_inline_maps_to_flow_root_and_preserves_dimensions() {
+    let style = ComputedStyle {
+        display: acacia_ui_style::Display::Inline,
+        width: LengthPercentageAuto::Px(64.0),
+        height: LengthPercentageAuto::Px(32.0),
+        ..ComputedStyle::default()
+    };
+    let converted = computed_to_taffy_for_element(&style, true);
+    assert_eq!(converted.display, taffy::Display::FlowRoot);
+    assert!(converted.item_is_replaced);
+    assert_eq!(converted.size.width, taffy::Dimension::length(64.0));
+    assert_eq!(converted.size.height, taffy::Dimension::length(32.0));
+}
+
+#[test]
+fn non_replaced_inline_ignores_dimensions_vertical_margins_overflow_and_align_content() {
+    let style = ComputedStyle {
+        display: acacia_ui_style::Display::Inline,
+        width: LengthPercentageAuto::Px(120.0),
+        height: LengthPercentageAuto::Px(40.0),
+        min_width: LengthPercentageAuto::Px(50.0),
+        min_height: LengthPercentageAuto::Px(20.0),
+        max_width: LengthPercentageAuto::Px(200.0),
+        max_height: LengthPercentageAuto::Px(80.0),
+        aspect_ratio: Some(2.0),
+        margin: acacia_ui_style::Sides {
+            top: LengthPercentageAuto::Px(12.0),
+            right: LengthPercentageAuto::Px(8.0),
+            bottom: LengthPercentageAuto::Px(14.0),
+            left: LengthPercentageAuto::Px(6.0),
+        },
+        overflow_x: acacia_ui_style::Overflow::Hidden,
+        overflow_y: acacia_ui_style::Overflow::Scroll,
+        align_content: AlignContent::Center,
+        ..ComputedStyle::default()
+    };
+    let converted = computed_to_taffy_for_element(&style, false);
+    assert_eq!(converted.size.width, taffy::Dimension::auto());
+    assert_eq!(converted.size.height, taffy::Dimension::auto());
+    assert_eq!(converted.min_size.width, taffy::LengthPercentageAuto::auto());
+    assert_eq!(converted.min_size.height, taffy::LengthPercentageAuto::auto());
+    assert_eq!(converted.max_size.width, taffy::LengthPercentageAuto::auto());
+    assert_eq!(converted.max_size.height, taffy::LengthPercentageAuto::auto());
+    assert_eq!(converted.aspect_ratio, None);
+    assert_eq!(converted.margin.top, taffy::LengthPercentageAuto::length(0.0));
+    assert_eq!(converted.margin.bottom, taffy::LengthPercentageAuto::length(0.0));
+    assert_eq!(converted.margin.left, taffy::LengthPercentageAuto::length(6.0));
+    assert_eq!(converted.margin.right, taffy::LengthPercentageAuto::length(8.0));
+    assert_eq!(converted.overflow.x, taffy::Overflow::Visible);
+    assert_eq!(converted.overflow.y, taffy::Overflow::Visible);
+    assert_eq!(converted.align_content, taffy::AlignContent::NORMAL);
+}
+
+#[test]
+fn table_columns_make_no_box_and_captions_establish_a_formatting_context() {
+    let with = |display| ComputedStyle {
+        display,
+        ..Default::default()
+    };
+    for display in [
+        acacia_ui_style::Display::TableColumn,
+        acacia_ui_style::Display::TableColumnGroup,
+    ] {
+        assert_eq!(
+            computed_to_taffy(&with(display)).display,
+            taffy::Display::None,
+            "{display:?}"
+        );
+    }
+    assert_eq!(
+        computed_to_taffy(&with(acacia_ui_style::Display::TableCaption)).display,
+        taffy::Display::FlowRoot
     );
 }

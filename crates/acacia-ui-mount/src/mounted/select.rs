@@ -241,4 +241,8 @@ impl DomAccess for MountedDom<'_> {
         // committed text and the preedit -- is what the view already carries.
         crate::systems::controls::placeholder_display_text(*self, idx).is_some()
     }
+
+    fn computed_display(&self, idx: u32) -> Option<acacia_ui_style::Display> {
+        Some(self.style(idx).display)
+    }
 }

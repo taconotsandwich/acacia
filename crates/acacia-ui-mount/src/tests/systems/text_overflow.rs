@@ -46,7 +46,7 @@ fn the_measure_key_records_the_elision() {
         "<style>",
         "html, body { display: flex; width: 100%; height: 100%; margin: 0; }",
         "body { flex-direction: column; }",
-        "div { display: flex; width: 60px; font-size: 16px; line-height: 20px; ",
+        "div { display: block; width: 60px; font-size: 16px; line-height: 20px; ",
         "overflow: hidden; white-space: nowrap; }",
         "#b { text-overflow: ellipsis; }",
         "</style>",
@@ -82,7 +82,7 @@ fn an_inline_span_is_cut_with_the_box_it_flows_in() {
         "<style>",
         "html, body { display: flex; width: 100%; height: 100%; margin: 0; }",
         "body { flex-direction: column; }",
-        "div { display: flex; width: 60px; font-size: 16px; line-height: 20px; ",
+        "div { display: block; width: 60px; font-size: 16px; line-height: 20px; ",
         "overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }",
         "</style>",
         "<div id=\"t\">aa<span id=\"s\">bbbbbbbbbbbbbbbb</span></div>"
@@ -122,7 +122,7 @@ fn text_overflow_ellipsis_does_not_elide_when_overflow_is_visible() {
         "<style>",
         "html, body { display: flex; width: 100%; height: 100%; margin: 0; }",
         "body { flex-direction: column; }",
-        "div { display: flex; width: 60px; font-size: 16px; line-height: 20px; ",
+        "div { display: block; width: 60px; font-size: 16px; line-height: 20px; ",
         "white-space: nowrap; text-overflow: ellipsis; overflow: visible; }",
         "</style>",
         "<div id=\"t\">aaaaaaaaaaaaaaaaaaaa</div><div id=\"e\">\u{2026}</div>"

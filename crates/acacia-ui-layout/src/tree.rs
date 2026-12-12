@@ -1,3 +1,4 @@
+mod table;
 mod taffy_view;
 
 use acacia_core::Rect;
@@ -5,6 +6,8 @@ use std::collections::{HashMap, HashSet};
 
 use crate::calc_style::{LayoutStyle, NodeCalc};
 use crate::dirty::DirtyFlags;
+use crate::table::{TableBox, TableGeometry};
+use table::TableSlot;
 use taffy_view::LayoutTreeView;
 
 #[derive(Debug)]
@@ -47,6 +50,8 @@ struct LayoutNode {
     unrounded_layout: taffy::Layout,
     final_layout: taffy::Layout,
     detailed_layout_info: taffy::DetailedLayoutInfo,
+    /// The part the node plays in a table, when it plays one.
+    table: Option<Box<TableSlot>>,
 }
 
 pub struct LayoutTree {
@@ -143,6 +148,7 @@ impl LayoutTree {
             unrounded_layout: taffy::Layout::new(),
             final_layout: taffy::Layout::new(),
             detailed_layout_info: taffy::DetailedLayoutInfo::None,
+            table: None,
         };
         let node = if let Some(index) = self.free.pop() {
             let slot = &mut self.slots[index];
@@ -264,10 +270,69 @@ impl LayoutTree {
         let (style, calc) = style.into().into_parts();
         let entry = self.node_mut(node);
         if entry.style != style || entry.calc != calc {
+            if let Some(slot) = entry.table.as_deref_mut() {
+                slot.restyle(&style);
+            }
             entry.style = style;
             entry.calc = calc;
             self.mark_taffy_dirty(node);
         }
+    }
+
+    /// Marks the part `node` plays in a table, or `None` for no part
+    /// (CSS 2.1 §17.2). A node marked [`TableRole::Table`] lays its
+    /// children out by table layout.
+    ///
+    /// [`TableRole::Table`]: crate::table::TableRole::Table
+    pub fn set_table_box(&mut self, node: taffy::NodeId, part: Option<TableBox>) {
+        let entry = self.node_mut(node);
+        if entry.table.as_deref().map(|slot| slot.part) == part {
+            return;
+        }
+        if let Some(slot) = entry.table.as_deref_mut() {
+            slot.restore(&mut entry.style);
+        }
+        match part {
+            Some(part) => match entry.table.as_deref_mut() {
+                Some(slot) => {
+                    slot.part = part;
+                    slot.geometry = None;
+                }
+                None => entry.table = Some(Box::new(TableSlot::new(part, &entry.style))),
+            },
+            None => entry.table = None,
+        }
+        entry.cache.clear();
+        self.mark_taffy_dirty(node);
+    }
+
+    /// The table `node` is a part of: the nearest layout ancestor marked
+    /// as a table.
+    pub fn enclosing_table(&self, node: taffy::NodeId) -> Option<taffy::NodeId> {
+        let mut cursor = self.node(node).parent;
+        while let Some(parent) = cursor {
+            let entry = self.node(parent);
+            if entry
+                .table
+                .as_deref()
+                .is_some_and(|slot| matches!(slot.part.role, crate::table::TableRole::Table(_)))
+            {
+                return Some(parent);
+            }
+            cursor = entry.parent;
+        }
+        None
+    }
+
+    /// The part `node` plays in a table.
+    pub fn table_box(&self, node: taffy::NodeId) -> Option<TableBox> {
+        self.node(node).table.as_deref().map(|slot| slot.part)
+    }
+
+    /// Where the last layout put the grid, columns, rows and cells of the
+    /// table `node`.
+    pub fn table_geometry(&self, node: taffy::NodeId) -> Option<&TableGeometry> {
+        self.node(node).table.as_deref()?.geometry.as_deref()
     }
 
     pub fn set_establishes_fixed_containing_block(&mut self, node: taffy::NodeId, claims: bool) {
@@ -434,30 +499,6 @@ impl LayoutTree {
     /// The direct layout parent of `node`, when attached to one.
     pub fn parent(&self, node: taffy::NodeId) -> Option<taffy::NodeId> {
         self.node(node).parent
-    }
-
-    /// Record derived border-box bounds for a structural wrapper (such as `<tr>`
-    /// or `<tbody>`) whose cells are laid out directly under an ancestor grid.
-    pub fn set_wrapper_layout(&mut self, node: taffy::NodeId, rect: Rect) {
-        let layout = taffy::Layout {
-            order: 0,
-            location: taffy::Point { x: rect.x, y: rect.y },
-            size: taffy::Size {
-                width: rect.width,
-                height: rect.height,
-            },
-            ..Default::default()
-        };
-        let previous = self.final_layout(node);
-        let differed = previous.location != layout.location
-            || previous.size != layout.size
-            || previous.border != layout.border
-            || previous.padding != layout.padding;
-        self.rounded.insert(node, layout);
-        self.node_mut(node).final_layout = layout;
-        if differed {
-            self.changed.insert(node);
-        }
     }
 
     /// The children of `node`, in layout order.

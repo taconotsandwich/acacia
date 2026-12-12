@@ -17,7 +17,14 @@ use super::clip_path::{clip_path_shape, transform_clip_shape};
 use crate::canvas_state::InlineLayoutState;
 use crate::mounted::MountedDom;
 use crate::mounted::generated::GeneratedBoxes;
-use crate::systems::coordinates::{ChildSpace, NodeCoordinates, node_coordinates};
+use crate::systems::coordinates::{ChildSpace, NodeCoordinates, generated_box_coordinates, node_coordinates};
+
+/// Identity of a box participating in CSS Appendix E stacking and hit-testing.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum BoxKey {
+    Element(u32),
+    Generated { owner: u32, slot: PseudoElement },
+}
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct ActiveClip {
@@ -38,13 +45,21 @@ pub struct NodePlacement {
 pub struct GeneratedBoxPlacement {
     pub owner: u32,
     pub slot: PseudoElement,
-    pub owner_coordinates: NodeCoordinates,
+    pub coordinates: NodeCoordinates,
     pub clips: Vec<ClipShape>,
+    pub clip_path: Option<ClipShape>,
+    pub reachable: bool,
 }
 
 #[derive(Debug, Clone)]
 pub enum BlockEntry {
     Element(NodePlacement),
+    Generated(GeneratedBoxPlacement),
+}
+
+#[derive(Debug, Clone)]
+pub enum FloatEntry {
+    Element(PaintScope),
     Generated(GeneratedBoxPlacement),
 }
 
@@ -64,6 +79,7 @@ pub enum InlineEntry {
 pub enum Step6Entry {
     Positioned(Box<PaintScope>),
     StackingContext(Box<StackingContextPlan>),
+    Generated(Box<GeneratedBoxPlacement>),
 }
 
 /// Borrowed per-canvas inputs required to build an Appendix E stacking-context plan.
@@ -76,17 +92,23 @@ pub struct StackingSources<'a> {
 }
 
 #[derive(Debug, Clone)]
+pub enum StackingChildContent {
+    Element(StackingContextPlan),
+    Generated(GeneratedBoxPlacement),
+}
+
+#[derive(Debug, Clone)]
 pub struct StackingChild {
     pub z_index: i32,
     pub seq: usize,
-    pub plan: StackingContextPlan,
+    pub content: StackingChildContent,
 }
 
 #[derive(Debug, Clone)]
 pub struct PaintScope {
     pub root: NodePlacement,
     pub blocks: Vec<BlockEntry>,
-    pub floats: Vec<PaintScope>,
+    pub floats: Vec<FloatEntry>,
     pub inlines: Vec<InlineEntry>,
     pub step6: Vec<Step6Entry>,
 }
@@ -195,6 +217,48 @@ pub fn forms_stacking_context(
     is_flex_or_grid_item(tree, idx) && style.z_index != ZIndex::Auto
 }
 
+/// Whether `owner`'s generated `::before`/`::after` child is a flex or grid item
+/// (walking past `display: contents` when `owner` itself is `display: contents`).
+pub fn owner_makes_pseudo_flex_or_grid_item(tree: MountedDom<'_>, owner: u32) -> bool {
+    let mut current = Some(owner);
+    while let Some(idx) = current {
+        let style = tree.style(idx);
+        if style.display == Display::Contents {
+            current = tree.parent(idx);
+            continue;
+        }
+        return matches!(
+            style.display,
+            Display::Flex | Display::InlineFlex | Display::Grid | Display::InlineGrid
+        );
+    }
+    false
+}
+
+/// Whether a generated `::before`/`::after` box establishes a stacking context.
+pub fn generated_forms_stacking_context(style: &ComputedStyle, in_flex_or_grid: bool) -> bool {
+    if is_backdrop_root(style, style.opacity, false) {
+        return true;
+    }
+    if matches!(style.position, Position::Fixed | Position::Sticky) {
+        return true;
+    }
+    if matches!(style.position, Position::Relative | Position::Absolute) && style.z_index != ZIndex::Auto {
+        return true;
+    }
+    in_flex_or_grid && style.z_index != ZIndex::Auto
+}
+
+/// Whether a `::before`/`::after` pseudo can collapse into an inline-text run
+/// inside an IFC instead of retaining its own `GeneratedBox` taffy node.
+pub(crate) fn pseudo_fits_inline_text_only(style: &ComputedStyle, in_flex_or_grid: bool) -> bool {
+    style.display == Display::Inline
+        && style.position == Position::Static
+        && style.float == Float::None
+        && !generated_forms_stacking_context(style, in_flex_or_grid)
+        && style.content.text().is_some()
+}
+
 /// Whether any descendant of `root` before an inner backdrop-root barrier reads
 /// the backdrop (via `backdrop-filter` or `mix-blend-mode`).
 pub fn subtree_reads_backdrop(tree: MountedDom<'_>, root: u32, compositor_opacity: Option<&HashMap<u32, f32>>) -> bool {
@@ -275,13 +339,6 @@ fn is_inline_display(display: Display) -> bool {
     matches!(
         display,
         Display::Inline | Display::InlineBlock | Display::InlineFlex | Display::InlineGrid | Display::InlineTable
-    )
-}
-
-fn is_atomic_inline_display(display: Display) -> bool {
-    matches!(
-        display,
-        Display::InlineBlock | Display::InlineFlex | Display::InlineGrid | Display::InlineTable
     )
 }
 
@@ -377,9 +434,15 @@ impl<'a> CollectorContext<'a> {
         self.push_pseudo(
             idx,
             PseudoElement::Before,
-            coordinates,
-            placement.content_clips.clone(),
+            child_space,
+            &descendant_clips,
+            next_cb,
+            child_reachable,
+            content_min_depth,
             &mut scope,
+            None,
+            &mut neg_stacking,
+            &mut pos_stacking,
         );
 
         if self.tree.node(idx).is_element() {
@@ -401,9 +464,15 @@ impl<'a> CollectorContext<'a> {
         self.push_pseudo(
             idx,
             PseudoElement::After,
-            coordinates,
-            placement.content_clips.clone(),
+            child_space,
+            &descendant_clips,
+            next_cb,
+            child_reachable,
+            content_min_depth,
             &mut scope,
+            None,
+            &mut neg_stacking,
+            &mut pos_stacking,
         );
 
         neg_stacking.sort_by_key(|child| (child.z_index, child.seq));
@@ -480,9 +549,15 @@ impl<'a> CollectorContext<'a> {
         self.push_pseudo(
             idx,
             PseudoElement::Before,
-            coordinates,
-            content_clips.clone(),
+            child_space,
+            &descendant_clips,
+            next_cb,
+            child_reachable,
+            sc_content_min_depth,
             &mut scope,
+            None,
+            neg_stacking,
+            pos_stacking,
         );
 
         if self.tree.node(idx).is_element() {
@@ -501,7 +576,19 @@ impl<'a> CollectorContext<'a> {
             pos_stacking,
         );
 
-        self.push_pseudo(idx, PseudoElement::After, coordinates, content_clips, &mut scope);
+        self.push_pseudo(
+            idx,
+            PseudoElement::After,
+            child_space,
+            &descendant_clips,
+            next_cb,
+            child_reachable,
+            sc_content_min_depth,
+            &mut scope,
+            None,
+            neg_stacking,
+            pos_stacking,
+        );
 
         scope
     }
@@ -568,8 +655,16 @@ impl<'a> CollectorContext<'a> {
             let seq = self.next_seq();
             if let Some(plan) = self.collect_stacking_context(idx, parent_space, &outer_prefix_clips, cb, reachable) {
                 match z {
-                    Some(v) if v < 0 => neg_stacking.push(StackingChild { z_index: v, seq, plan }),
-                    Some(v) if v > 0 => pos_stacking.push(StackingChild { z_index: v, seq, plan }),
+                    Some(v) if v < 0 => neg_stacking.push(StackingChild {
+                        z_index: v,
+                        seq,
+                        content: StackingChildContent::Element(plan),
+                    }),
+                    Some(v) if v > 0 => pos_stacking.push(StackingChild {
+                        z_index: v,
+                        seq,
+                        content: StackingChildContent::Element(plan),
+                    }),
                     _ => scope.step6.push(Step6Entry::StackingContext(Box::new(plan))),
                 }
             }
@@ -609,13 +704,17 @@ impl<'a> CollectorContext<'a> {
                 neg_stacking,
                 pos_stacking,
             );
-            scope.floats.push(sub);
+            scope.floats.push(FloatEntry::Element(sub));
             return;
         }
 
-        // Atomic inline-level containers (`inline-block`, `inline-flex`, `inline-grid`,
-        // `inline-table`) paint atomically in Step 5 unless blockified by flex/grid.
-        if !in_flex_grid && self.tree.node(idx).is_element() && is_atomic_inline_display(style.display) {
+        // Atomic inline-level boxes (`inline-block`, `inline-flex`, `inline-grid`,
+        // `inline-table`, and inline replaced elements) paint atomically in Step 5
+        // unless blockified by flex/grid.
+        if !in_flex_grid
+            && self.tree.node(idx).is_element()
+            && crate::systems::layout::replaced::is_atomic_inline(self.tree, idx)
+        {
             let sub = self.collect_pseudo_scope(
                 idx,
                 coordinates,
@@ -685,13 +784,18 @@ impl<'a> CollectorContext<'a> {
 
         if !in_flex_grid && style.display == Display::Inline {
             let mut inline_children = Vec::new();
-            self.push_inline_pseudo(
+            self.push_pseudo(
                 idx,
                 PseudoElement::Before,
-                coordinates,
-                content_clips.clone(),
-                &mut inline_children,
+                child_space,
+                &descendant_clips,
+                next_cb,
+                child_reachable,
+                sc_content_min_depth,
                 scope,
+                Some(&mut inline_children),
+                neg_stacking,
+                pos_stacking,
             );
             for &child in self.tree.visual_children(idx) {
                 if self.tree.is_open_popup(child) {
@@ -710,13 +814,18 @@ impl<'a> CollectorContext<'a> {
                     pos_stacking,
                 );
             }
-            self.push_inline_pseudo(
+            self.push_pseudo(
                 idx,
                 PseudoElement::After,
-                coordinates,
-                content_clips,
-                &mut inline_children,
+                child_space,
+                &descendant_clips,
+                next_cb,
+                child_reachable,
+                sc_content_min_depth,
                 scope,
+                Some(&mut inline_children),
+                neg_stacking,
+                pos_stacking,
             );
             let entry = InlineEntry::InlineElement {
                 node: placement,
@@ -732,7 +841,19 @@ impl<'a> CollectorContext<'a> {
 
         // In-flow non-positioned block-level box -> Step 3 background/borders, Step 5 direct text.
         scope.blocks.push(BlockEntry::Element(placement.clone()));
-        self.push_pseudo(idx, PseudoElement::Before, coordinates, content_clips.clone(), scope);
+        self.push_pseudo(
+            idx,
+            PseudoElement::Before,
+            child_space,
+            &descendant_clips,
+            next_cb,
+            child_reachable,
+            sc_content_min_depth,
+            scope,
+            None,
+            neg_stacking,
+            pos_stacking,
+        );
         scope.inlines.push(InlineEntry::OwnerDirectText(placement));
         self.collect_children_into(
             idx,
@@ -745,66 +866,104 @@ impl<'a> CollectorContext<'a> {
             neg_stacking,
             pos_stacking,
         );
-        self.push_pseudo(idx, PseudoElement::After, coordinates, content_clips, scope);
-    }
-
-    fn push_pseudo(
-        &self,
-        owner: u32,
-        slot: PseudoElement,
-        owner_coordinates: NodeCoordinates,
-        clips: Vec<ClipShape>,
-        scope: &mut PaintScope,
-    ) {
-        let Some(generated) = self.generated else { return };
-        let Some(box_) = generated.get(owner, slot) else { return };
-        let blockified = matches!(
-            self.tree.style(owner).display,
-            Display::Flex | Display::InlineFlex | Display::Grid | Display::InlineGrid
-        );
-        push_generated_entry(
-            &box_.computed_style,
-            blockified,
-            GeneratedBoxPlacement {
-                owner,
-                slot,
-                owner_coordinates,
-                clips,
-            },
+        self.push_pseudo(
+            idx,
+            PseudoElement::After,
+            child_space,
+            &descendant_clips,
+            next_cb,
+            child_reachable,
+            sc_content_min_depth,
             scope,
+            None,
+            neg_stacking,
+            pos_stacking,
         );
     }
 
-    fn push_inline_pseudo(
-        &self,
+    #[allow(clippy::too_many_arguments)]
+    fn push_pseudo(
+        &mut self,
         owner: u32,
         slot: PseudoElement,
-        owner_coordinates: NodeCoordinates,
-        clips: Vec<ClipShape>,
-        inline_children: &mut Vec<InlineEntry>,
+        owner_space: ChildSpace,
+        parent_clips: &[ActiveClip],
+        cb: TraversalCb,
+        reachable: bool,
+        sc_content_min_depth: usize,
         scope: &mut PaintScope,
+        inline_sink: Option<&mut Vec<InlineEntry>>,
+        neg_stacking: &mut Vec<StackingChild>,
+        pos_stacking: &mut Vec<StackingChild>,
     ) {
         let Some(generated) = self.generated else { return };
         let Some(box_) = generated.get(owner, slot) else { return };
-        let item = GeneratedBoxPlacement {
+        let style = &box_.computed_style;
+        if style.display == Display::None {
+            return;
+        }
+        let in_flex_grid = owner_makes_pseudo_flex_or_grid_item(self.tree, owner);
+        let coordinates = generated_box_coordinates(
+            self.tree,
+            self.layout_tree,
+            self.inline_layout,
+            owner,
+            box_,
+            owner_space,
+        );
+        let filtered = filter_clips(parent_clips, style.position, cb);
+        let clips = clips_since(&filtered, sc_content_min_depth);
+        let border = coordinates.border_box;
+        let clip_path = clip_path_shape(style, [border.x, border.y, border.width, border.height])
+            .map(|shape| transform_clip_shape(shape, coordinates.transform));
+        let placed = GeneratedBoxPlacement {
             owner,
             slot,
-            owner_coordinates,
+            coordinates,
             clips,
+            clip_path,
+            reachable: reachable && style.pointer_events != PointerEvents::None,
         };
-        if is_inline_display(box_.computed_style.display) {
-            inline_children.push(InlineEntry::Generated(item));
-        } else {
-            scope.blocks.push(BlockEntry::Generated(item));
-        }
-    }
-}
 
-fn push_generated_entry(style: &ComputedStyle, blockified: bool, entry: GeneratedBoxPlacement, scope: &mut PaintScope) {
-    if !blockified && is_inline_display(style.display) {
-        scope.inlines.push(InlineEntry::Generated(entry));
-    } else {
-        scope.blocks.push(BlockEntry::Generated(entry));
+        if generated_forms_stacking_context(style, in_flex_grid) {
+            let z = effective_z_index(style, in_flex_grid);
+            let seq = self.next_seq();
+            match z {
+                Some(v) if v < 0 => neg_stacking.push(StackingChild {
+                    z_index: v,
+                    seq,
+                    content: StackingChildContent::Generated(placed),
+                }),
+                Some(v) if v > 0 => pos_stacking.push(StackingChild {
+                    z_index: v,
+                    seq,
+                    content: StackingChildContent::Generated(placed),
+                }),
+                _ => scope.step6.push(Step6Entry::Generated(Box::new(placed))),
+            }
+            return;
+        }
+
+        if matches!(style.position, Position::Relative | Position::Absolute) {
+            scope.step6.push(Step6Entry::Generated(Box::new(placed)));
+            return;
+        }
+
+        if style.float != Float::None {
+            scope.floats.push(FloatEntry::Generated(placed));
+            return;
+        }
+
+        if !in_flex_grid && is_inline_display(style.display) {
+            let entry = InlineEntry::Generated(placed);
+            if let Some(sink) = inline_sink {
+                sink.push(entry);
+            } else {
+                scope.inlines.push(entry);
+            }
+        } else {
+            scope.blocks.push(BlockEntry::Generated(placed));
+        }
     }
 }
 

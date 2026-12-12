@@ -191,4 +191,7 @@ impl DomAccess for TrackedDom<'_> {
         self.note(Read::Input(idx));
         self.view.is_placeholder_shown(idx)
     }
+    fn computed_display(&self, idx: u32) -> Option<acacia_ui_style::Display> {
+        self.view.computed_display(idx)
+    }
 }

@@ -2,7 +2,7 @@
 
 use acacia_ui_style::DomAccess;
 
-use crate::dom::{DomNodeKind, DomTree, content_matches};
+use crate::dom::{DomNodeKind, DomTree, content_matches, is_inline_level_element, is_inline_text_element};
 
 /// `<html><label>score</label></html>`.
 fn labelled() -> DomTree {
@@ -60,4 +60,19 @@ fn an_element_has_content_when_it_holds_an_element_or_some_text() {
     assert!(tree.has_content(worded));
     assert!(!tree.has_content(blank));
     assert!(!tree.has_content(bare));
+}
+
+#[test]
+fn inline_level_elements_include_replaced_media_and_controls() {
+    for tag in [
+        "span", "a", "img", "video", "svg", "canvas", "button", "input", "select", "textarea", "progress",
+    ] {
+        assert!(is_inline_level_element(tag), "{tag} is inline-level");
+    }
+    for tag in ["img", "video", "svg", "canvas"] {
+        assert!(!is_inline_text_element(tag), "{tag} is replaced, not phrasing text");
+    }
+    for tag in ["div", "p", "section", "table", "ul", "li"] {
+        assert!(!is_inline_level_element(tag), "{tag} is not inline-level");
+    }
 }

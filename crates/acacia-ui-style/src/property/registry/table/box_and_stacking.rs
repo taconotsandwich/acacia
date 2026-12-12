@@ -25,6 +25,9 @@ macro_rules! rows_box_and_stacking {
                 "table-footer-group" => Display::TableFooterGroup,
                 "table-row" => Display::TableRow,
                 "table-cell" => Display::TableCell,
+                "table-caption" => Display::TableCaption,
+                "table-column" => Display::TableColumn,
+                "table-column-group" => Display::TableColumnGroup,
                 "none" => Display::None,
             }),
             initial "inline",
@@ -51,6 +54,7 @@ macro_rules! rows_box_and_stacking {
             grammar keywords!(CssProperty::Visibility {
                 "visible" => Visibility::Visible,
                 "hidden" => Visibility::Hidden,
+                "collapse" => Visibility::Collapse,
             }),
             initial "visible",
             inherit yes,

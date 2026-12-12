@@ -23,6 +23,7 @@ use acacia_ui_api::UiScrollAlignment;
 
 use crate::mounted::MountedUiInstance;
 
+use super::snap::{SnapIntent, resolved_snapport, snap_area_rect};
 use super::{AXES, ScrollAdvance, ScrollArea, area, navigate_scroll, rect_within};
 
 /// Scroll every box between `node` and the root until `node` is shown, and
@@ -52,9 +53,19 @@ pub(crate) fn into_view(
             let (Some(area), Some(rect)) = (area(view, container), rect_within(view, container, target)) else {
                 continue;
             };
-            AXES.map(|axis| align(&area, axis, [rect[axis], rect[2 + axis]], alignment[axis]))
+            let snapport = resolved_snapport(view.dom.style(container), area.viewport);
+            let snap_area = snap_area_rect(rect, view.dom.style(target));
+            AXES.map(|axis| {
+                align(
+                    &area,
+                    axis,
+                    [snapport[axis], snapport[2 + axis]],
+                    [snap_area[axis], snap_area[2 + axis]],
+                    alignment[axis],
+                )
+            })
         };
-        match navigate_scroll(state, container, wanted) {
+        match navigate_scroll(state, container, wanted, SnapIntent::ReSnap) {
             Some(ScrollAdvance::Moved(took)) => {
                 moved.push((container, took));
                 changed = true;
@@ -70,25 +81,25 @@ pub(crate) fn into_view(
     (moved, changed)
 }
 
-/// The offset `area` must hold along `axis` for the run `[start, length]` of
-/// its content to sit where `alignment` asks.
-fn align(area: &ScrollArea, axis: usize, run: [f32; 2], alignment: UiScrollAlignment) -> f32 {
+/// The offset `area` must hold along `axis` for the snap-area run `[start, length]`
+/// of its content to sit where `alignment` asks inside the container's `snapport`.
+fn align(area: &ScrollArea, axis: usize, snapport: [f32; 2], run: [f32; 2], alignment: UiScrollAlignment) -> f32 {
+    let [port_start, port_len] = snapport;
     let [start, length] = run;
-    let viewport = area.viewport[axis];
     let offset = area.offset[axis];
     match alignment {
-        UiScrollAlignment::Start => start,
-        UiScrollAlignment::Center => start + (length - viewport) / 2.0,
-        UiScrollAlignment::End => start + length - viewport,
-        // As little as it takes: to the near edge when the run is before what
-        // is shown, to the far edge when it is after it, and nowhere when it is
-        // already between the two. A run longer than the viewport is before it
-        // whichever way it overruns, so it comes to rest against the start.
+        UiScrollAlignment::Start => start - port_start,
+        UiScrollAlignment::Center => start - port_start + (length - port_len) / 2.0,
+        UiScrollAlignment::End => start + length - (port_start + port_len),
+        // As little as it takes: to the near edge when the run is before the
+        // snapport, to the far edge when it is after it, and nowhere when it is
+        // already inside. A run longer than the snapport comes to rest against
+        // the start edge.
         UiScrollAlignment::Nearest => {
-            if start < offset {
-                start
-            } else if start + length > offset + viewport {
-                start + length - viewport
+            if start < offset + port_start {
+                start - port_start
+            } else if start + length > offset + port_start + port_len {
+                start + length - (port_start + port_len)
             } else {
                 offset
             }

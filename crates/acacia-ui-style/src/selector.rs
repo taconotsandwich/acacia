@@ -164,6 +164,12 @@ pub trait DomAccess {
     fn is_placeholder_shown(&self, _idx: u32) -> bool {
         false
     }
+
+    /// The resolved `display` of an ancestor when available, used to skip
+    /// `display: contents` wrappers during CSS Display 3 §2.7 blockification.
+    fn computed_display(&self, _idx: u32) -> Option<crate::property::Display> {
+        None
+    }
 }
 
 /// Whether `tag` names an element that participates in `:enabled` / `:disabled`.

@@ -114,20 +114,26 @@ fn convert_clear(clear: Clear) -> taffy::Clear {
     }
 }
 
-fn convert_display(display: &Display) -> taffy::Display {
+fn convert_display(display: &Display, is_replaced: bool) -> taffy::Display {
     match display {
         Display::Flex | Display::InlineFlex | Display::TableRow => taffy::Display::Flex,
         Display::Grid | Display::InlineGrid => taffy::Display::Grid,
-        Display::FlowRoot | Display::InlineBlock | Display::Table | Display::InlineTable | Display::TableCell => {
-            taffy::Display::FlowRoot
-        }
+        Display::FlowRoot
+        | Display::InlineBlock
+        | Display::Table
+        | Display::InlineTable
+        | Display::TableCell
+        | Display::TableCaption => taffy::Display::FlowRoot,
+        Display::Inline if is_replaced => taffy::Display::FlowRoot,
         Display::Block
         | Display::Inline
         | Display::ListItem
         | Display::TableHeaderGroup
         | Display::TableRowGroup
         | Display::TableFooterGroup => taffy::Display::Block,
-        Display::None | Display::Contents => taffy::Display::None,
+        // Columns and column groups give a table its columns; they make no
+        // box of their own (CSS 2.1 §17.2).
+        Display::None | Display::Contents | Display::TableColumn | Display::TableColumnGroup => taffy::Display::None,
     }
 }
 
@@ -360,13 +366,25 @@ pub fn computed_to_taffy_with_scrollbar(
     is_replaced: bool,
     scrollbar_style: Option<&ComputedStyle>,
 ) -> LayoutStyle {
+    let non_replaced_inline = style.display == Display::Inline
+        && !is_replaced
+        && style.float == Float::None
+        && !matches!(style.position, Position::Absolute | Position::Fixed);
     let (grid_template_columns, grid_template_column_names) = convert_track_list(&style.grid_template_columns);
     let (grid_template_rows, grid_template_row_names) = convert_track_list(&style.grid_template_rows);
-    let overflow = style.overflow();
+    let overflow = if non_replaced_inline {
+        OverflowAxes::used(Overflow::Visible, Overflow::Visible)
+    } else {
+        style.overflow()
+    };
     let bar_thickness = scrollbar_bar_thickness(style, scrollbar_style, 1);
-    let scrollbar_width = match style.scrollbar_gutter {
-        ScrollbarGutter::Auto => 0.0,
-        ScrollbarGutter::Stable | ScrollbarGutter::StableBothEdges => bar_thickness,
+    let scrollbar_width = if non_replaced_inline {
+        0.0
+    } else {
+        match style.scrollbar_gutter {
+            ScrollbarGutter::Auto => 0.0,
+            ScrollbarGutter::Stable | ScrollbarGutter::StableBothEdges => bar_thickness,
+        }
     };
     let mut padding = style.padding.clone();
     let mut width = style.width;
@@ -397,13 +415,44 @@ pub fn computed_to_taffy_with_scrollbar(
     }
 
     let (flex_basis, calc_flex_basis) = convert_dimension_slot(&style.flex_basis);
-    let (taffy_width, calc_width) = convert_dimension_slot(&width);
-    let (taffy_height, calc_height) = convert_dimension_slot(&style.height);
-    let (min_width, calc_min_width) = convert_lpa_slot(&style.min_width, taffy::LengthPercentageAuto::auto());
-    let (min_height, calc_min_height) = convert_lpa_slot(&style.min_height, taffy::LengthPercentageAuto::auto());
-    let (max_width, calc_max_width) = convert_lpa_slot(&style.max_width, taffy::LengthPercentageAuto::auto());
-    let (max_height, calc_max_height) = convert_lpa_slot(&style.max_height, taffy::LengthPercentageAuto::auto());
-    let (taffy_margin, calc_margin) = convert_sides_lpa_slots(&style.margin, taffy::LengthPercentageAuto::length(0.0));
+    let (taffy_width, calc_width) = if non_replaced_inline {
+        (taffy::Dimension::auto(), None)
+    } else {
+        convert_dimension_slot(&width)
+    };
+    let (taffy_height, calc_height) = if non_replaced_inline {
+        (taffy::Dimension::auto(), None)
+    } else {
+        convert_dimension_slot(&style.height)
+    };
+    let (min_width, calc_min_width) = if non_replaced_inline {
+        (taffy::LengthPercentageAuto::auto(), None)
+    } else {
+        convert_lpa_slot(&style.min_width, taffy::LengthPercentageAuto::auto())
+    };
+    let (min_height, calc_min_height) = if non_replaced_inline {
+        (taffy::LengthPercentageAuto::auto(), None)
+    } else {
+        convert_lpa_slot(&style.min_height, taffy::LengthPercentageAuto::auto())
+    };
+    let (max_width, calc_max_width) = if non_replaced_inline {
+        (taffy::LengthPercentageAuto::auto(), None)
+    } else {
+        convert_lpa_slot(&style.max_width, taffy::LengthPercentageAuto::auto())
+    };
+    let (max_height, calc_max_height) = if non_replaced_inline {
+        (taffy::LengthPercentageAuto::auto(), None)
+    } else {
+        convert_lpa_slot(&style.max_height, taffy::LengthPercentageAuto::auto())
+    };
+    let (mut taffy_margin, mut calc_margin) =
+        convert_sides_lpa_slots(&style.margin, taffy::LengthPercentageAuto::length(0.0));
+    if non_replaced_inline {
+        taffy_margin.top = taffy::LengthPercentageAuto::length(0.0);
+        taffy_margin.bottom = taffy::LengthPercentageAuto::length(0.0);
+        calc_margin.top = None;
+        calc_margin.bottom = None;
+    }
     let (mut taffy_padding, calc_padding_ids) = convert_sides_lp_slots(&padding);
     let effective_border = Sides {
         top: if style.border_style.top.draws() {
@@ -451,7 +500,10 @@ pub fn computed_to_taffy_with_scrollbar(
     };
 
     let taffy_style = taffy::Style {
-        display: convert_display(&style.display),
+        display: convert_display(&style.display, is_replaced),
+        // A table sizes itself from its columns rather than stretching to
+        // its containing block (CSS 2.1 §17.5.2).
+        item_is_table: matches!(style.display, Display::Table | Display::InlineTable),
         item_is_replaced: is_replaced,
         direction: convert_direction(style.direction),
         overflow: convert_overflow(overflow),
@@ -468,7 +520,11 @@ pub fn computed_to_taffy_with_scrollbar(
         justify_self: style.justify_self.as_ref().map(convert_align_items),
         align_items: convert_align_items(&style.align_items),
         align_self: style.align_self.as_ref().map(convert_align_items),
-        align_content: convert_align_content(&style.align_content),
+        align_content: if non_replaced_inline {
+            taffy::AlignContent::NORMAL
+        } else {
+            convert_align_content(&style.align_content)
+        },
 
         flex_grow: style.flex_grow,
         flex_shrink: style.flex_shrink,
@@ -491,7 +547,7 @@ pub fn computed_to_taffy_with_scrollbar(
         box_sizing: convert_box_sizing(&style.box_sizing),
         // Already reduced to one width-to-height number by the grammar, and
         // `auto` is the same absence of a ratio taffy spells `None`.
-        aspect_ratio: style.aspect_ratio,
+        aspect_ratio: if non_replaced_inline { None } else { style.aspect_ratio },
 
         margin: taffy_margin,
         padding: taffy_padding,

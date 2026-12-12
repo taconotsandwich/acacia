@@ -5,18 +5,31 @@ use acacia_rhi::Handle;
 use acacia_ui_core::UiVectorImage;
 use acacia_ui_layout::{DirtyFlags, computed_to_taffy_with_scrollbar, establishes_fixed_containing_block};
 use acacia_ui_paint::{UiImageMetrics, UiImageSource};
-use acacia_ui_style::{ComputedStyle, LengthPercentageAuto, PseudoElement, PseudoState};
+use acacia_ui_style::{ComputedStyle, Display, LengthPercentageAuto, PseudoElement, PseudoState};
 
 use crate::element_image::{UiElementImage, UiElementImages};
 use crate::mounted::{MountedDom, MountedUiInstance};
+
+const DEFAULT_CANVAS_WIDTH: f32 = 300.0;
+const DEFAULT_CANVAS_HEIGHT: f32 = 150.0;
 
 pub(crate) fn is_replaced_node(view: MountedDom<'_>, idx: u32) -> bool {
     let Some(live) = view.live_node(idx) else {
         return false;
     };
-    matches!(live.node().tag.as_str(), "img" | "video" | "svg")
+    matches!(live.node().tag.as_str(), "img" | "video" | "svg" | "canvas")
         || live.state().image_source.is_some()
         || live.state().vector_image.is_some()
+}
+
+pub(crate) fn is_atomic_inline(view: MountedDom<'_>, idx: u32) -> bool {
+    let Some(live) = view.live_node(idx) else {
+        return false;
+    };
+    matches!(
+        live.style().display,
+        Display::InlineBlock | Display::InlineFlex | Display::InlineGrid | Display::InlineTable
+    ) || (live.style().display == Display::Inline && is_replaced_node(view, idx))
 }
 
 pub(crate) fn sync_node_taffy_style(state: &mut MountedUiInstance, idx: u32) {
@@ -178,10 +191,35 @@ fn resolve_replaced_size(
                         .and_then(|key| vector_size_by_key(asset_server, key))
                 })
                 .or_else(|| crate::mounted::svg_shape::svg_intrinsic_size(view, idx)),
+            "canvas" => Some(canvas_intrinsic_size(view, idx)),
             _ => None,
         }
     }?;
     (size[0].is_finite() && size[0] > 0.0 && size[1].is_finite() && size[1] > 0.0).then_some(size)
+}
+
+/// HTML Living Standard §4.12.5: `<canvas>` intrinsic width/height default to
+/// 300×150 and parse HTML `width`/`height` as non-negative integers.
+fn canvas_intrinsic_size(view: MountedDom<'_>, idx: u32) -> [f32; 2] {
+    let w = view
+        .value(idx, "width")
+        .and_then(parse_html_non_negative_int)
+        .unwrap_or(DEFAULT_CANVAS_WIDTH);
+    let h = view
+        .value(idx, "height")
+        .and_then(parse_html_non_negative_int)
+        .unwrap_or(DEFAULT_CANVAS_HEIGHT);
+    [w, h]
+}
+
+fn parse_html_non_negative_int(raw: &str) -> Option<f32> {
+    let trimmed = raw.trim_start_matches(['\t', '\n', '\x0C', '\r', ' ']);
+    let digits_start = trimmed.strip_prefix('+').unwrap_or(trimmed);
+    let digit_count = digits_start.bytes().take_while(|b| b.is_ascii_digit()).count();
+    if digit_count == 0 {
+        return None;
+    }
+    digits_start[..digit_count].parse::<u32>().ok().map(|v| v as f32)
 }
 
 fn vector_size_by_key(asset_server: Option<&AssetServer>, key: &str) -> Option<[f32; 2]> {

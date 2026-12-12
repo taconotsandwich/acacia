@@ -122,3 +122,77 @@ fn a_derived_box_has_its_glyphs_placed_in_the_atlas() {
         "the box remembers the shape it placed, so it is placed once"
     );
 }
+
+#[test]
+fn pseudo_elements_participate_in_z_index_stacking_oof_hoisting_and_hit_testing() {
+    let html = r#"
+        <style>
+            html, body { margin: 0; padding: 0; width: 300px; height: 200px; }
+            #stage { position: relative; display: flow-root; width: 300px; height: 200px; }
+            #owner {
+                width: 40px; height: 40px; margin-left: 50px; margin-top: 50px;
+                background-color: #333333;
+            }
+            #owner::before {
+                content: "";
+                position: absolute;
+                left: 10px; top: 10px; width: 80px; height: 80px;
+                z-index: 10;
+                background-color: #ff0000;
+            }
+            #owner::after {
+                content: "";
+                position: absolute;
+                left: 100px; top: 10px; width: 80px; height: 80px;
+                z-index: -1;
+                background-color: #0000ff;
+            }
+            #mid {
+                position: absolute;
+                left: 0; top: 0; width: 200px; height: 100px;
+                z-index: 1;
+                background-color: #00ff00;
+            }
+            #flex-host { display: flex; width: 100px; height: 40px; }
+            #flex-host::before { content: ""; width: 20px; height: 20px; z-index: 5; }
+        </style>
+        <body>
+            <div id="stage">
+                <div id="owner"></div>
+                <div id="mid"></div>
+                <div id="flex-host"></div>
+            </div>
+        </body>
+    "#;
+    let (world, entity) = input_canvas(html, 300, 200);
+    let state = canvas(&world, entity);
+    let owner = node_index(&world, entity, "#owner");
+    let mid = node_index(&world, entity, "#mid");
+    let flex_host = node_index(&world, entity, "#flex-host");
+
+    // `#owner::before` is hoisted to `#stage` (left:10, top:10, 80x80) with z-index 10 > `#mid` (z-index 1),
+    // so clicking at (20, 20) hits `#owner::before` and attributes the hit to `#owner`.
+    assert_eq!(
+        crate::systems::hit_test::hit_test_canvas_at(&state, [20.0, 20.0]),
+        Some(owner),
+        "positive z-index ::before wins over lower z-index sibling and attributes hit to owner"
+    );
+
+    // `#owner::after` is at (100, 10, 80x80) with z-index -1 < `#mid` (z-index 1),
+    // so `#mid` wins at (120, 20).
+    assert_eq!(
+        crate::systems::hit_test::hit_test_canvas_at(&state, [120.0, 20.0]),
+        Some(mid),
+        "negative z-index ::after sits behind sibling"
+    );
+
+    // Flex child `::before` with static position and z-index: 5 forms a stacking context.
+    let flex_before = state
+        .generated
+        .get(flex_host, acacia_ui_style::PseudoElement::Before)
+        .expect("flex ::before");
+    assert!(crate::systems::geometry::stacking::generated_forms_stacking_context(
+        &flex_before.computed_style,
+        true
+    ));
+}

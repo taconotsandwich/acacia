@@ -33,10 +33,9 @@ dialog:modal {
 li { display: list-item; }
 details > summary:first-of-type { display: list-item; list-style: disclosure-closed inside; padding-left: 1.25em; }
 details:open > summary:first-of-type { list-style-type: disclosure-open; }
-img, video, svg, canvas,
 progress, button, input, select, textarea { display: inline-block; }
 kbd[acacia-input-action] { display: inline-block; }
-head, style, script, link, meta, title, template, colgroup, col { display: none; }
+head, style, script, link, meta, title, template { display: none; }
 [hidden] { display: none; }
 
 body { margin: 8px; }
@@ -74,12 +73,16 @@ pre { white-space: pre; }
 a[href] { color: #0000ee; text-decoration-line: underline; cursor: pointer; }
 hr { border-style: solid; border-width: 1px; margin: 0.5em 0; }
 table { display: table; }
-colgroup, col { display: none; }
+caption { display: table-caption; text-align: center; }
+colgroup { display: table-column-group; }
+col { display: table-column; }
 thead { display: table-header-group; }
 tbody { display: table-row-group; }
 tfoot { display: table-footer-group; }
 tr { display: table-row; }
-th, td { display: table-cell; vertical-align: middle; }
+th, td { display: table-cell; }
+thead, tbody, tfoot, table > tr { vertical-align: middle; }
+tr, td, th { vertical-align: inherit; }
 th { font-weight: 700; text-align: center; }
 
 input { touch-action: none; }

@@ -29,6 +29,7 @@ fn grid_tree(
 /// second column of the first row.
 fn at(column: i16, row: i16) -> ComputedStyle {
     ComputedStyle {
+        display: Display::Block,
         grid_column: GridLine {
             start: Some(column),
             end: Some(column + 1),

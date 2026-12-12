@@ -1,9 +1,8 @@
 use acacia_core::Rect;
 use acacia_ui_style::{Direction, PseudoElement, TextAlign, TextOverflow};
 use acacia_ui_text::{
-    BreakPolicy, FontSystem, InlineFragment, InlinePreparation, LineBreaks, LineOverflow, PreparedText,
-    RichShapingOptions, RichSpan, ShapedLine, ShapedText, ShapingSpan, TextShaper, fitted_size,
-    prepare_inline_fragments,
+    BreakPolicy, FontSystem, InlinePreparation, LineBreaks, LineOverflow, PreparedText, RichShapingOptions, RichSpan,
+    ShapedLine, ShapedText, ShapingSpan, TextShaper, fitted_size,
 };
 use std::collections::{HashMap, HashSet};
 
@@ -14,6 +13,11 @@ use super::edges::{
     text_baseline_delta,
 };
 use super::lines::{LineBox, LineResolver, PlacedBox, PlacedGlyph};
+use super::wrapping::{
+    can_wrap_between, find_glued_cluster_end, find_glued_tail_start, is_inline_word_separator, item_owners,
+    item_wraps_internally, max_item_line_height, prepare_text_items, prepared_of, split_items_after_line,
+    trim_leading_space, wrapped,
+};
 use crate::systems::layout::font_style;
 
 #[derive(Clone, Default)]
@@ -51,7 +55,7 @@ pub(super) enum InlineItem {
 }
 
 impl InlineItem {
-    fn effective_owners(&self, state: &MountedUiInstance, root: u32) -> Vec<u32> {
+    pub(super) fn effective_owners(&self, state: &MountedUiInstance, root: u32) -> Vec<u32> {
         match self {
             Self::Text { node, owners, .. } | Self::Break { node, owners } | Self::Wbr { node, owners } => {
                 effective_owners(state, root, *node, owners)
@@ -69,21 +73,21 @@ struct LineEdgeSpan {
     mark_opening: bool,
 }
 
-struct Formatter<'a> {
-    state: &'a MountedUiInstance,
-    root: u32,
-    width: f32,
-    breaks: BreakPolicy,
-    default_line_height: f32,
-    scale: f32,
-    elide: bool,
-    lines: Vec<LineBox>,
-    glyphs: Vec<PlacedGlyph>,
-    boxes: Vec<PlacedBox>,
-    owner_spans: HashMap<u32, (usize, usize)>,
-    opened_owners: HashSet<u32>,
-    applied_edges: HashMap<(u32, usize), (f32, f32)>,
-    empty_fragments: Vec<(u32, usize, Rect)>,
+pub(super) struct Formatter<'a> {
+    pub(super) state: &'a MountedUiInstance,
+    pub(super) root: u32,
+    pub(super) width: f32,
+    pub(super) breaks: BreakPolicy,
+    pub(super) default_line_height: f32,
+    pub(super) scale: f32,
+    pub(super) elide: bool,
+    pub(super) lines: Vec<LineBox>,
+    pub(super) glyphs: Vec<PlacedGlyph>,
+    pub(super) boxes: Vec<PlacedBox>,
+    pub(super) owner_spans: HashMap<u32, (usize, usize)>,
+    pub(super) opened_owners: HashSet<u32>,
+    pub(super) applied_edges: HashMap<(u32, usize), (f32, f32)>,
+    pub(super) empty_fragments: Vec<(u32, usize, Rect)>,
 }
 
 pub(super) fn format_context(
@@ -168,15 +172,22 @@ fn format_scaled(
     };
 
     let mut cursor = 0;
+    let mut prev_owners: Option<Vec<u32>> = None;
     while cursor < items.len() {
         match &items[cursor] {
-            InlineItem::Box { node, owners, size } => {
-                formatter.place_box(cursor, *node, owners, *size);
-                cursor += 1;
-            }
             InlineItem::Break { node, owners } => {
                 formatter.place_break(*node, owners);
+                prev_owners = None;
                 cursor += 1;
+            }
+            InlineItem::Box { .. } => {
+                let cluster_end = find_glued_cluster_end(state, root, &items, cursor);
+                let allow_before = prev_owners
+                    .as_deref()
+                    .is_none_or(|prev| can_wrap_between(state, root, prev, item_owners(&items[cursor])));
+                formatter.place_glued_cluster(&mut items, cursor, cluster_end, allow_before, font_system);
+                prev_owners = Some(item_owners(&items[cluster_end - 1]).to_vec());
+                cursor = cluster_end;
             }
             InlineItem::Text { .. } | InlineItem::Wbr { .. } => {
                 let start = cursor;
@@ -184,8 +195,41 @@ fn format_scaled(
                 {
                     cursor += 1;
                 }
-                let followed_by_box = matches!(items.get(cursor), Some(InlineItem::Box { .. }));
-                formatter.place_text_group(&mut items[start..cursor], start, followed_by_box, font_system);
+                if let Some(glued_start) = find_glued_tail_start(state, root, &items, start, cursor) {
+                    if glued_start > start {
+                        let allow_before = prev_owners
+                            .as_deref()
+                            .is_none_or(|prev| can_wrap_between(state, root, prev, item_owners(&items[start])));
+                        formatter.place_text_group(
+                            &mut items[start..glued_start],
+                            start,
+                            true,
+                            allow_before,
+                            font_system,
+                        );
+                        prev_owners = Some(item_owners(&items[glued_start - 1]).to_vec());
+                    }
+                    let cluster_end = find_glued_cluster_end(state, root, &items, glued_start);
+                    let allow_before = prev_owners
+                        .as_deref()
+                        .is_none_or(|prev| can_wrap_between(state, root, prev, item_owners(&items[glued_start])));
+                    formatter.place_glued_cluster(&mut items, glued_start, cluster_end, allow_before, font_system);
+                    prev_owners = Some(item_owners(&items[cluster_end - 1]).to_vec());
+                    cursor = cluster_end;
+                } else {
+                    let followed_by_box = matches!(items.get(cursor), Some(InlineItem::Box { .. }));
+                    let allow_before = prev_owners
+                        .as_deref()
+                        .is_none_or(|prev| can_wrap_between(state, root, prev, item_owners(&items[start])));
+                    formatter.place_text_group(
+                        &mut items[start..cursor],
+                        start,
+                        followed_by_box,
+                        allow_before,
+                        font_system,
+                    );
+                    prev_owners = Some(item_owners(&items[cursor - 1]).to_vec());
+                }
             }
         }
     }
@@ -206,7 +250,7 @@ fn format_scaled(
 }
 
 impl Formatter<'_> {
-    fn owner_edge(&self, owner: u32) -> OwnerEdgeInsets {
+    pub(super) fn owner_edge(&self, owner: u32) -> OwnerEdgeInsets {
         owner_edges(self.state.style(owner), self.width)
     }
 
@@ -294,7 +338,7 @@ impl Formatter<'_> {
         (left_margin, left_bp, right_bp, right_margin)
     }
 
-    fn place_break(&mut self, node: u32, owners: &[u32]) {
+    pub(super) fn place_break(&mut self, node: u32, owners: &[u32]) {
         let p_style = parent_style(self.state, self.root, owners, node, None);
         let style = self.state.style(node);
         let br_lh = style
@@ -308,12 +352,19 @@ impl Formatter<'_> {
         self.start_line();
     }
 
-    fn place_box(&mut self, global_idx: usize, node: u32, owners: &[u32], [width, height]: [f32; 2]) {
+    pub(super) fn place_box(
+        &mut self,
+        global_idx: usize,
+        node: u32,
+        owners: &[u32],
+        [width, height]: [f32; 2],
+        allow_leading_break: bool,
+    ) {
         let eff_owners = effective_owners(self.state, self.root, self.root, owners);
         let metrics = super::edges::box_metrics(self.state, node, [width, height], self.width);
         let (lead_m, lead_bp, tail_bp, tail_m, _, _) = self.edge_run_summary(&eff_owners, global_idx, global_idx, true);
         let total_w = lead_m + lead_bp + metrics.margin_left + width + metrics.margin_right + tail_bp + tail_m;
-        if self.current_line().has_content && total_w > self.remaining_width() {
+        if allow_leading_break && self.current_line().has_content && total_w > self.remaining_width() {
             self.start_line();
         }
         let line = self.lines.len() - 1;
@@ -359,11 +410,12 @@ impl Formatter<'_> {
         });
     }
 
-    fn place_text_group(
+    pub(super) fn place_text_group(
         &mut self,
         items: &mut [InlineItem],
         global_start: usize,
         followed_by_box: bool,
+        allow_leading_break: bool,
         font_system: &mut FontSystem,
     ) {
         prepare_text_items(
@@ -380,7 +432,7 @@ impl Formatter<'_> {
                 .any(|owner| self.owner_edge(owner).has_horizontal())
         });
         if !has_edges {
-            self.place_unified_text_group(items, font_system);
+            self.place_unified_text_group(items, allow_leading_break, font_system);
             return;
         }
         let mut idx = 0;
@@ -390,11 +442,22 @@ impl Formatter<'_> {
             while end < items.len() && items[end].effective_owners(self.state, self.root) == owners {
                 end += 1;
             }
+            let slice_allow_break = if idx == 0 {
+                allow_leading_break
+            } else {
+                can_wrap_between(
+                    self.state,
+                    self.root,
+                    item_owners(&items[idx - 1]),
+                    item_owners(&items[idx]),
+                )
+            };
             self.place_edged_slice(
                 &mut items[idx..end],
                 &owners,
                 global_start + idx,
                 global_start + end - 1,
+                slice_allow_break,
                 font_system,
             );
             idx = end;
@@ -415,9 +478,16 @@ impl Formatter<'_> {
         }
     }
 
-    fn place_unified_text_group(&mut self, items: &[InlineItem], font_system: &mut FontSystem) {
+    fn place_unified_text_group(
+        &mut self,
+        items: &[InlineItem],
+        allow_leading_break: bool,
+        font_system: &mut FontSystem,
+    ) {
         let mut shape = self.shape_items(items, self.remaining_width(), font_system);
-        if wrapped(&shape) && self.current_line().has_content {
+        let overflows_single =
+            shape.lines.len() == 1 && shaped_line_width(&shape.lines[0]) > self.remaining_width() + 0.01;
+        if allow_leading_break && self.current_line().has_content && (wrapped(&shape) || overflows_single) {
             self.start_line();
             shape = self.shape_items(items, self.width, font_system);
         }
@@ -462,6 +532,7 @@ impl Formatter<'_> {
         owners: &[u32],
         global_start: usize,
         global_end: usize,
+        allow_leading_break: bool,
         font_system: &mut FontSystem,
     ) {
         let any_text = slice
@@ -471,7 +542,7 @@ impl Formatter<'_> {
             let (lm, lbp, rbp, rm, _, _) = self.edge_run_summary(owners, global_start, global_end, true);
             if lm + lbp + rbp + rm > 0.0 {
                 let total = lm + lbp + rbp + rm;
-                if self.current_line().has_content && total > self.remaining_width() {
+                if allow_leading_break && self.current_line().has_content && total > self.remaining_width() {
                     self.start_line();
                 }
                 let line = self.lines.len() - 1;
@@ -515,9 +586,10 @@ impl Formatter<'_> {
                 let first_lead = if is_first_piece { lead_m + lead_bp } else { clone_l };
                 let avail_no_close = (self.remaining_width() - first_lead - clone_r).max(0.0);
                 let probe = self.shape_items(&remaining_owned, avail_no_close, font_system);
+                let can_break = allow_leading_break || !is_first_piece;
                 if probe.lines.len() == 1 {
                     let w0 = shaped_line_width(&probe.lines[0]);
-                    if first_lead + w0 + tail_bp + tail_m <= self.remaining_width() {
+                    if !can_break || first_lead + w0 + tail_bp + tail_m <= self.remaining_width() {
                         let line = self.lines.len() - 1;
                         let (m_l, b_l, b_r, m_r) = self.record_line_owner_edges(
                             owners,
@@ -536,11 +608,9 @@ impl Formatter<'_> {
                     }
                     self.start_line();
                     trim_leading_space(&mut remaining_owned);
-                } else if probe
-                    .lines
-                    .first()
-                    .is_some_and(|l| !l.glyphs.is_empty() && shaped_line_width(l) <= avail_no_close + 0.01)
-                {
+                } else if probe.lines.first().is_some_and(|l| {
+                    !can_break || (!l.glyphs.is_empty() && shaped_line_width(l) <= avail_no_close + 0.01)
+                }) {
                     let first_line = probe.lines.into_iter().next().unwrap();
                     if let Some((head, mut tail)) = split_items_after_line(&remaining_owned, &first_line) {
                         let line = self.lines.len() - 1;
@@ -580,9 +650,11 @@ impl Formatter<'_> {
                         }
                         continue;
                     }
-                    self.start_line();
-                    trim_leading_space(&mut remaining_owned);
-                } else {
+                    if can_break {
+                        self.start_line();
+                        trim_leading_space(&mut remaining_owned);
+                    }
+                } else if can_break {
                     self.start_line();
                     trim_leading_space(&mut remaining_owned);
                 }
@@ -690,7 +762,7 @@ impl Formatter<'_> {
         }
     }
 
-    fn shape_items(&self, items: &[InlineItem], width: f32, font_system: &mut FontSystem) -> ShapedText {
+    pub(super) fn shape_items(&self, items: &[InlineItem], width: f32, font_system: &mut FontSystem) -> ShapedText {
         #[cfg(any(test, feature = "test-support"))]
         for item in items {
             if let InlineItem::Text { node, .. } = item {
@@ -771,11 +843,11 @@ impl Formatter<'_> {
         let root_size = root_style.font_size * self.scale;
         let mut shaper = TextShaper::new(font_system, root_size, root_style.line_height.resolve(root_size));
         let overflow = self.line_overflow(width);
-        let width = if self.breaks.breaks == LineBreaks::None {
-            f32::INFINITY
-        } else {
-            width.max(0.0)
-        };
+        let all_no_wrap = self.breaks.breaks == LineBreaks::None
+            || items
+                .iter()
+                .all(|item| !item_wraps_internally(self.state, self.root, item));
+        let width = if all_no_wrap { f32::INFINITY } else { width.max(0.0) };
         let mut shaped = shaper.shape_rich_styled(
             font_system,
             &spans,
@@ -813,16 +885,16 @@ impl Formatter<'_> {
         super::super::layout::line_overflow(style.text_overflow, style.overflow().x, width)
     }
 
-    fn start_line(&mut self) {
+    pub(super) fn start_line(&mut self) {
         self.lines.push(LineBox::empty());
     }
 
-    fn remaining_width(&self) -> f32 {
+    pub(super) fn remaining_width(&self) -> f32 {
         let cur = self.current_line();
         (self.width - cur.rtl_indent - cur.width).max(0.0)
     }
 
-    fn current_line(&self) -> &LineBox {
+    pub(super) fn current_line(&self) -> &LineBox {
         self.lines.last().expect("formatter always owns one line")
     }
 
@@ -831,132 +903,9 @@ impl Formatter<'_> {
     }
 }
 
-fn split_items_after_line(items: &[InlineItem], line: &ShapedLine) -> Option<(Vec<InlineItem>, Vec<InlineItem>)> {
-    let last_glyph = line.glyphs.last()?;
-    let split_item = last_glyph.metadata;
-    let mut head = items[..split_item].to_vec();
-    let mut tail = Vec::new();
-    if let Some(InlineItem::Text {
-        node,
-        owners,
-        pseudo,
-        text,
-    }) = items.get(split_item)
-    {
-        let prep_split = text.prepared_offset(last_glyph.source_end);
-        if prep_split > 0 {
-            head.push(InlineItem::Text {
-                node: *node,
-                owners: owners.clone(),
-                pseudo: *pseudo,
-                text: text.slice_prepared(0..prep_split),
-            });
-        }
-        if prep_split < text.as_str().len() {
-            tail.push(InlineItem::Text {
-                node: *node,
-                owners: owners.clone(),
-                pseudo: *pseudo,
-                text: text.slice_prepared(prep_split..text.as_str().len()),
-            });
-        }
-    }
-    tail.extend(items[split_item + 1..].iter().cloned());
-    Some((head, tail))
-}
-
-fn trim_leading_space(items: &mut Vec<InlineItem>) {
-    while let Some(first) = items.first_mut() {
-        match first {
-            InlineItem::Text { text, .. } => {
-                let s = text.as_str();
-                let trimmed = s.trim_start_matches(' ');
-                if trimmed.len() == s.len() {
-                    break;
-                }
-                let start = s.len() - trimmed.len();
-                *text = text.slice_prepared(start..s.len());
-                if !text.is_empty() {
-                    break;
-                }
-                items.remove(0);
-            }
-            InlineItem::Wbr { .. } => {
-                items.remove(0);
-            }
-            _ => break,
-        }
-    }
-}
-
-fn prepare_text_items(state: &MountedUiInstance, items: &mut [InlineItem], options: InlinePreparation) {
-    let prepared = {
-        let fragments: Vec<InlineFragment<'_>> = items
-            .iter()
-            .filter_map(|item| {
-                let InlineItem::Text { node, pseudo, text, .. } = item else {
-                    return None;
-                };
-                let style = item_style(state, *node, *pseudo);
-                Some(InlineFragment {
-                    text: text.source(),
-                    white_space: style.white_space,
-                    text_transform: style.text_transform,
-                    language: style.language.as_deref(),
-                })
-            })
-            .collect();
-        prepare_inline_fragments(&fragments, options)
-    };
-    let mut prepared = prepared.into_iter();
-    for item in items.iter_mut() {
-        let InlineItem::Text { text, .. } = item else {
-            continue;
-        };
-        let Some(next) = prepared.next() else {
-            break;
-        };
-        *text = next;
-    }
-}
-
-fn wrapped(shape: &ShapedText) -> bool {
-    shape
-        .lines
-        .windows(2)
-        .any(|pair| pair[0].source_line == pair[1].source_line)
-}
-
-fn prepared_of(item: &InlineItem) -> Option<&PreparedText> {
-    match item {
-        InlineItem::Text { text, .. } => Some(text),
-        _ => None,
-    }
-}
-
-fn max_item_line_height(state: &MountedUiInstance, items: &[InlineItem], scale: f32) -> f32 {
-    items
-        .iter()
-        .filter_map(|item| match item {
-            InlineItem::Text { node, pseudo, .. } => {
-                let style = item_style(state, *node, *pseudo);
-                Some(style.line_height.resolve(style.font_size * scale))
-            }
-            _ => None,
-        })
-        .fold(0.0, f32::max)
-}
-
 pub(super) fn shaped_line_width(line: &ShapedLine) -> f32 {
     line.glyphs
         .iter()
         .map(|glyph| glyph.layout_x + glyph.advance_width)
         .fold(0.0, f32::max)
-}
-
-fn is_inline_word_separator(ch: char) -> bool {
-    matches!(
-        ch,
-        '\u{0020}' | '\u{00a0}' | '\u{1361}' | '\u{10100}' | '\u{10101}' | '\u{1039f}' | '\u{1091f}'
-    )
 }

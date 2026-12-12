@@ -121,10 +121,12 @@ fn a_root_resolves_its_explicit_baseline_and_counts_each_change() {
 #[test]
 fn layout_styles_compare_by_what_they_lay_out() {
     let narrow = ComputedStyle {
+        display: Display::Block,
         width: LengthPercentageAuto::Px(10.0),
         ..Default::default()
     };
     let wide = ComputedStyle {
+        display: Display::Block,
         width: LengthPercentageAuto::Px(20.0),
         ..Default::default()
     };

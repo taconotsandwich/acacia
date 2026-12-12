@@ -9,7 +9,7 @@ fn painted_decoration(css: &str, text: &str) -> (World, acacia_core::Entity) {
             "<style>",
             "html, body {{ display: flex; width: 100%; height: 100%; margin: 0; }}",
             "body {{ flex-direction: column; }}",
-            "div {{ display: flex; color: #ff0000; font-size: 16px; line-height: 20px; {} }}",
+            "div {{ display: block; color: #ff0000; font-size: 16px; line-height: 20px; {} }}",
             "</style>",
             "<div id=\"t\">{}</div>"
         ),

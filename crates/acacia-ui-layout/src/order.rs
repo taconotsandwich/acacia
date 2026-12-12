@@ -14,7 +14,10 @@ use acacia_ui_style::{ComputedStyle, Display};
 /// gives their `order` a meaning. A child of any other box keeps its source
 /// position, exactly as CSS defines the property.
 pub fn orders_children(style: &ComputedStyle) -> bool {
-    matches!(style.display, Display::Flex | Display::Grid)
+    matches!(
+        style.display,
+        Display::Flex | Display::InlineFlex | Display::Grid | Display::InlineGrid
+    )
 }
 
 /// Every box whose visual child order differs from its source order.

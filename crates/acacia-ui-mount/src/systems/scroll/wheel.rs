@@ -340,7 +340,13 @@ pub(crate) fn snap_idle(state: &mut MountedUiInstance) -> Vec<(u32, [f32; 2])> {
         let Some(area) = area(state.scroll_view(), node) else {
             continue;
         };
-        let snapped = super::snap::snap_offset(state.scroll_view(), node, &area, area.offset);
+        let snapped = super::snap::snap_offset(
+            state.scroll_view(),
+            node,
+            &area,
+            area.offset,
+            super::snap::SnapIntent::ReSnap,
+        );
         if snapped != area.offset {
             if state.view().style(node).scroll_behavior == acacia_ui_style::ScrollBehavior::Smooth {
                 start_smooth(state, node, area.offset, snapped);
@@ -603,7 +609,13 @@ fn offer(
     }
     match phase {
         WindowWheelPhase::Cancelled => {
-            let snapped = super::snap::snap_offset(state.scroll_view(), node, area, wanted);
+            let snapped = super::snap::snap_offset(
+                state.scroll_view(),
+                node,
+                area,
+                wanted,
+                super::snap::SnapIntent::Directional { origin: current },
+            );
             held.needs_snap = false;
             put(state, node, snapped, moved);
         }
@@ -618,7 +630,13 @@ fn offer(
             put(state, node, wanted, moved);
         }
         WindowWheelPhase::Moved => {
-            let snapped = super::snap::snap_offset(state.scroll_view(), node, area, wanted);
+            let snapped = super::snap::snap_offset(
+                state.scroll_view(),
+                node,
+                area,
+                wanted,
+                super::snap::SnapIntent::Directional { origin: current },
+            );
             let glide_delta = [snapped[0] - current[0], snapped[1] - current[1]];
             let curves = glide_delta.map(|distance| (distance != 0.0).then_some(AxisMotion::glide(distance)));
             held.motion = Motion::new(now, current, curves, true, false);
@@ -631,7 +649,13 @@ fn offer(
             held.captured = false;
             if held.motion.is_none() && held.needs_snap {
                 held.needs_snap = false;
-                let snapped = super::snap::snap_offset(state.scroll_view(), node, area, current);
+                let snapped = super::snap::snap_offset(
+                    state.scroll_view(),
+                    node,
+                    area,
+                    current,
+                    super::snap::SnapIntent::ReSnap,
+                );
                 if snapped != current {
                     put(state, node, snapped, moved);
                 }
@@ -663,7 +687,13 @@ fn fling(state: &MountedUiInstance, node: u32, area: &ScrollArea, held: &mut Whe
     let mut curves = velocity.map(|speed| (speed != 0.0).then_some(AxisMotion::fling(speed)));
     if super::snap::snap_axes(state.view().style(node)).is_some() {
         let projected = AXES.map(|axis| from[axis] + curves[axis].map_or(0.0, |c| c.distance));
-        let snapped = super::snap::snap_offset(state.scroll_view(), node, area, projected);
+        let snapped = super::snap::snap_offset(
+            state.scroll_view(),
+            node,
+            area,
+            projected,
+            super::snap::SnapIntent::Directional { origin: from },
+        );
         for axis in AXES {
             let delta = snapped[axis] - from[axis];
             curves[axis] = if delta.abs() > 0.01 {
@@ -700,7 +730,13 @@ fn jump(state: &mut MountedUiInstance, node: u32, axis: usize, travel: f32, move
     }
     let mut wanted = area.offset;
     wanted[axis] -= travel;
-    let snapped = super::snap::snap_offset(state.scroll_view(), node, &area, wanted);
+    let snapped = super::snap::snap_offset(
+        state.scroll_view(),
+        node,
+        &area,
+        wanted,
+        super::snap::SnapIntent::Directional { origin: area.offset },
+    );
     put(state, node, snapped, moved);
 }
 

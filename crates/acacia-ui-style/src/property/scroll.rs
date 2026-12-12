@@ -150,6 +150,14 @@ pub struct ScrollSnapAlign {
     pub inline: ScrollSnapAlignValue,
 }
 
+/// CSS `scroll-snap-stop`: `normal | always`.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum ScrollSnapStop {
+    #[default]
+    Normal,
+    Always,
+}
+
 /// CSS `overflow-anchor`: `auto | none`.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum OverflowAnchor {

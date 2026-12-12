@@ -6,7 +6,6 @@ use {acacia_ui_input::test_support::keyed, acacia_ui_input::test_support::tree};
 pub(super) fn document_structure() {
     for tag in [
         "div",
-        "span",
         "section",
         "header",
         "footer",
@@ -41,6 +40,23 @@ pub(super) fn document_structure() {
         let layout = state.layout_rect(node).unwrap();
         assert_eq!([layout.width, layout.height], [81.0, 32.0], "{tag}");
         assert_eq!(state.element_handle("identity"), state.element_handle("box"));
+    }
+    {
+        // A span is inline: CSS 2.1 §10.3.1 and §10.6.1 leave width and height
+        // without effect on it, and an inline-block span takes both.
+        let markup = concat!(
+            r#"<html><head><style>.box { width: 81px; height: 32px; }</style></head><body>"#,
+            r#"<span id="inline" class="box"></span>"#,
+            r#"<span id="atomic" class="box" style="display: inline-block"></span>"#,
+            r#"</body></html>"#,
+        );
+        let (world, entity) = input_canvas(markup, 200, 100);
+        let state = canvas(&world, entity);
+        let inline = node_index(&world, entity, "#inline");
+        assert_eq!(state.style(inline).display, acacia_ui_style::Display::Inline);
+        assert_eq!(state.layout_rect(inline).unwrap().width, 0.0, "span");
+        let atomic = state.layout_rect(node_index(&world, entity, "#atomic")).unwrap();
+        assert_eq!([atomic.width, atomic.height], [81.0, 32.0], "inline-block span");
     }
     {
         let markup = concat!(
@@ -326,12 +342,14 @@ pub(super) fn draw_lists() {
     acacia_ui_draw::test_support::draw_list::draw_list_text_follows_the_element_font();
     acacia_ui_draw::test_support::draw_list::an_empty_list_clears_what_the_element_drew();
     acacia_ui_mount::test_support::systems::draw_list::only_a_canvas_element_takes_a_list_it_can_draw();
-    let (world, entity) = input_canvas(r#"<html><body><canvas id="c"></canvas></body></html>"#, 100, 100);
+    let (world, entity) = input_canvas(r#"<html><body><canvas id="c"></canvas></body></html>"#, 400, 200);
     let node = node_index(&world, entity, "#c");
-    assert_eq!(
-        canvas(&world, entity).style(node).display,
-        acacia_ui_style::Display::InlineBlock
-    );
+    let state = canvas(&world, entity);
+    // HTML §15.4.1 leaves a canvas at the initial `display: inline`, and an
+    // unsized one is 300 by 150 (HTML §4.12.5).
+    assert_eq!(state.style(node).display, acacia_ui_style::Display::Inline);
+    let layout = state.layout_rect(node).unwrap();
+    assert_eq!([layout.width, layout.height], [300.0, 150.0]);
 }
 
 pub(super) fn accessibility() {
@@ -439,7 +457,8 @@ pub(super) fn collections() {
         let (world, entity) = input_canvas(
             concat!(
                 r#"<html><body><table id="t">"#,
-                r#"<colgroup id="cg"><col id="col"></colgroup>"#,
+                r#"<caption id="cap">C</caption>"#,
+                r#"<colgroup id="cg" span="2"><col id="col" span="3"></colgroup>"#,
                 r#"<thead id="thg"><tr id="hr"><th id="hc">H</th></tr></thead>"#,
                 r#"<tbody id="tbg"><tr id="dr"><td id="dc" colspan="1" rowspan="1">D</td></tr></tbody>"#,
                 r#"<tfoot id="tfg"><tr><td>F</td></tr></tfoot>"#,
@@ -454,13 +473,18 @@ pub(super) fn collections() {
             acacia_ui_style::Display::Table
         );
         assert_eq!(
+            state.style(node_index(&world, entity, "#cap")).display,
+            acacia_ui_style::Display::TableCaption
+        );
+        assert_eq!(
             state.style(node_index(&world, entity, "#cg")).display,
-            acacia_ui_style::Display::None
+            acacia_ui_style::Display::TableColumnGroup
         );
         assert_eq!(
             state.style(node_index(&world, entity, "#col")).display,
-            acacia_ui_style::Display::None
+            acacia_ui_style::Display::TableColumn
         );
+        assert_eq!(state.value_at(node_index(&world, entity, "#col"), "span"), Some("3"));
         assert_eq!(
             state.style(node_index(&world, entity, "#thg")).display,
             acacia_ui_style::Display::TableHeaderGroup

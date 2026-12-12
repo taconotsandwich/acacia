@@ -314,10 +314,14 @@ impl MountedUiInstance {
         }
         for &node in &nodes {
             if self.inline_layout.formats(node) {
+                let owner_in_flex_grid =
+                    crate::systems::geometry::stacking::owner_makes_pseudo_flex_or_grid_item(self.view(), node);
                 for slot in acacia_ui_style::PseudoElement::BOXES {
                     let migrate = self.generated.get(node, slot).and_then(|boxed| {
-                        (boxed.computed_style.display == acacia_ui_style::Display::Inline
-                            && boxed.computed_style.content.text().is_some())
+                        crate::systems::geometry::stacking::pseudo_fits_inline_text_only(
+                            &boxed.computed_style,
+                            owner_in_flex_grid,
+                        )
                         .then(|| boxed.computed_style.clone())
                     });
                     if let Some(style) = migrate {

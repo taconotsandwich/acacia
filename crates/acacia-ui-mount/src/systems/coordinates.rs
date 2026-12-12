@@ -158,16 +158,6 @@ pub(super) fn placed_coordinates(
             parent.origin,
             sticky_offset(view, layout_tree, inline_layout, idx, layout, style),
         )
-    } else if style.display == Display::TableCell
-        && let Some(taffy_parent) = node
-            .taffy_node
-            .and_then(|id| layout_tree.parent(id))
-            .map(|parent| layout_tree.node_data(parent).dom_index)
-        && view.parent(idx) != Some(taffy_parent)
-    {
-        let origin = absolute_node_coordinates(view, layout_tree, inline_layout, taffy_parent)
-            .map_or(parent.origin, |coords| coords.child_origin);
-        (origin, [0.0, 0.0])
     } else {
         (parent.origin, [0.0, 0.0])
     };
@@ -185,30 +175,7 @@ pub(super) fn placed_coordinates(
     // remember to resolve anything.
     // What is reported is a box in canvas space, so the matrix stops at the
     // canvas root and any ancestor perspective is folded in below.
-    let local = style.resolved_transform([border_box.width, border_box.height]);
-    // A box turns about a point of its own, stated as a fraction of the box it
-    // has just been measured into. Conjugating by that point is what lets the
-    // subtree below keep accumulating untransformed positions: the whole
-    // chain stays one matrix instead of one coordinate space per transform.
-    let transform = if local.is_identity() {
-        parent.transform
-    } else {
-        let size = [border_box.width, border_box.height];
-        let origin = style.transform_origin.resolve(size);
-        let plane = local
-            .about([border_box.x + origin[0], border_box.y + origin[1]])
-            .then(parent.perspective);
-        if style.backface_visibility == BackfaceVisibility::Hidden && plane.is_back_facing() {
-            // A box showing its back covers nothing, and neither does
-            // anything drawn into it: collapsed onto its centre, it is drawn
-            // nowhere, bounds nothing and has no inverse to point through.
-            Transform::scaling(0.0, 0.0)
-                .about([border_box.x + size[0] / 2.0, border_box.y + size[1] / 2.0])
-                .then(parent.transform)
-        } else {
-            plane.flattened().then(parent.transform)
-        }
-    };
+    let transform = compose_local_transform(style, border_box, parent);
     NodeCoordinates {
         child_origin: [
             border_box.x - node.scroll_offset[0],
@@ -217,6 +184,67 @@ pub(super) fn placed_coordinates(
         border_box,
         transform,
         perspective: child_perspective(style, border_box),
+    }
+}
+
+/// Resolve coordinates and transform for a `::before`/`::after` generated box,
+/// accounting for out-of-flow containing-block hoisting when `position` is
+/// `absolute` or `fixed`.
+pub fn generated_box_coordinates(
+    view: MountedDom<'_>,
+    layout_tree: &LayoutTree,
+    inline_layout: &InlineLayoutState,
+    owner: u32,
+    box_: &crate::mounted::generated::GeneratedBox,
+    owner_space: ChildSpace,
+) -> NodeCoordinates {
+    let style = &box_.computed_style;
+    let layout = layout_tree.layout(box_.taffy_node);
+    let origin = if matches!(style.position, Position::Absolute | Position::Fixed) {
+        oof_containing_origin_for_taffy(
+            view,
+            layout_tree,
+            inline_layout,
+            box_.taffy_node,
+            Some(owner),
+            style.position,
+            owner_space.origin,
+        )
+    } else {
+        owner_space.origin
+    };
+    let border_box = Rect {
+        x: origin[0] + layout.x,
+        y: origin[1] + layout.y,
+        width: layout.width,
+        height: layout.height,
+    };
+    let transform = compose_local_transform(style, border_box, owner_space);
+    NodeCoordinates {
+        child_origin: [border_box.x, border_box.y],
+        border_box,
+        transform,
+        perspective: child_perspective(style, border_box),
+    }
+}
+
+fn compose_local_transform(style: &ComputedStyle, border_box: Rect, parent: ChildSpace) -> Transform {
+    let local = style.resolved_transform([border_box.width, border_box.height]);
+    if local.is_identity() {
+        parent.transform
+    } else {
+        let size = [border_box.width, border_box.height];
+        let origin = style.transform_origin.resolve(size);
+        let plane = local
+            .about([border_box.x + origin[0], border_box.y + origin[1]])
+            .then(parent.perspective);
+        if style.backface_visibility == BackfaceVisibility::Hidden && plane.is_back_facing() {
+            Transform::scaling(0.0, 0.0)
+                .about([border_box.x + size[0] / 2.0, border_box.y + size[1] / 2.0])
+                .then(parent.transform)
+        } else {
+            plane.flattened().then(parent.transform)
+        }
     }
 }
 
@@ -299,15 +327,36 @@ fn oof_containing_origin(
     position: Position,
     dom_parent_origin: [f32; 2],
 ) -> [f32; 2] {
-    let cb_dom = view
-        .live_node(idx)
-        .and_then(|live| live.state().taffy_node)
-        .and_then(|id| layout_tree.containing_block(id))
+    let Some(taffy_id) = view.live_node(idx).and_then(|live| live.state().taffy_node) else {
+        return [0.0, 0.0];
+    };
+    oof_containing_origin_for_taffy(
+        view,
+        layout_tree,
+        inline_layout,
+        taffy_id,
+        view.parent(idx),
+        position,
+        dom_parent_origin,
+    )
+}
+
+fn oof_containing_origin_for_taffy(
+    view: MountedDom<'_>,
+    layout_tree: &LayoutTree,
+    inline_layout: &InlineLayoutState,
+    taffy_id: taffy::NodeId,
+    dom_parent: Option<u32>,
+    position: Position,
+    dom_parent_origin: [f32; 2],
+) -> [f32; 2] {
+    let cb_dom = layout_tree
+        .containing_block(taffy_id)
         .map(|cb| layout_tree.node_data(cb).dom_index);
     let Some(cb) = cb_dom else {
         return [0.0, 0.0];
     };
-    if view.parent(idx) == Some(cb) {
+    if dom_parent == Some(cb) {
         return match position {
             Position::Fixed => {
                 let scroll = view.live_node(cb).map_or([0.0, 0.0], |live| live.state().scroll_offset);

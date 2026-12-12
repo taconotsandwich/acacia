@@ -258,6 +258,7 @@ fn damage_classes_match_documented_css_behavior() {
             "nav-right",
             "nav-down",
             "nav-left",
+            "scroll-snap-stop",
             "-acacia-scrollbar-step",
             "-acacia-scrollbar-track-press",
             "-acacia-hit-test-alpha",
@@ -289,7 +290,15 @@ fn damage_classes_match_documented_css_behavior() {
             "-acacia-audio-cue-animationstart",
             "-acacia-audio-cue-animationend",
             "-acacia-audio-cue-animationcancel",
-            "-acacia-audio-cue-volume"
+            "-acacia-audio-cue-volume",
+            "scroll-padding-top",
+            "scroll-padding-right",
+            "scroll-padding-bottom",
+            "scroll-padding-left",
+            "scroll-margin-top",
+            "scroll-margin-right",
+            "scroll-margin-bottom",
+            "scroll-margin-left"
         ],
         "a property that rebuilds nothing must be deliberate"
     );
@@ -311,6 +320,10 @@ fn damage_classes_match_documented_css_behavior() {
 /// The engine's `-acacia-scrollbar-*` properties inherit so an author decides
 /// once, at the top of a screen, how every list under it configures scrollbar
 /// behaviour.
+///
+/// The table properties CSS 2.1 §17 marks inherited do so: every cell of a
+/// table takes the table's `border-collapse`, `border-spacing`,
+/// `caption-side` and `empty-cells`.
 #[test]
 fn inheritance_matches_documented_css_behavior() {
     let inherited: Vec<&str> = longhands()
@@ -363,6 +376,10 @@ fn inheritance_matches_documented_css_behavior() {
             "list-style-type",
             "list-style-position",
             "accent-color",
+            "border-collapse",
+            "border-spacing",
+            "caption-side",
+            "empty-cells",
         ]
     );
 }

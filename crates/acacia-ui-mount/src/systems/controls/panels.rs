@@ -402,7 +402,7 @@ pub(crate) fn append_marker(geo: &mut NodeGeometry, view: MountedDom<'_>, summar
     let style = view.parts.get(summary, PseudoElement::Marker).unwrap_or(own);
     if matches!(style.content, GeneratedContent::None)
         || style.display == Display::None
-        || style.visibility == Visibility::Hidden
+        || style.visibility != Visibility::Visible
         || style.opacity <= 0.0
     {
         return;
@@ -448,7 +448,7 @@ pub fn append_details_content(
     let Some(style) = view.parts.get(details, PseudoElement::DetailsContent) else {
         return;
     };
-    if style.display == Display::None || style.visibility == Visibility::Hidden || style.opacity <= 0.0 {
+    if style.display == Display::None || style.visibility != Visibility::Visible || style.opacity <= 0.0 {
         return;
     }
     let Some(node) = view.live_node(details).and_then(|live| live.state().taffy_node) else {

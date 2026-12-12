@@ -417,3 +417,84 @@ fn video_poster_reports_intrinsic_size_and_updates_layout() {
         .unwrap();
     assert!((r_vid.width - 96.0).abs() < 0.5 && (r_vid.height - 54.0).abs() < 0.5, "{r_vid:?}");
 }
+
+#[test]
+fn canvas_uses_html_default_and_attribute_intrinsic_sizes_and_flows_inline() {
+    let html = r#"
+        <style>
+            html, body { margin: 0; padding: 0; }
+            #row { width: 500px; font-size: 16px; }
+        </style>
+        <body>
+            <canvas id="default-c"></canvas>
+            <canvas id="attr-c" width="120" height="60"></canvas>
+            <canvas id="styled-c" width="200" height="100" style="width: 100px;"></canvas>
+            <div id="row">
+                <canvas id="c1" width="40" height="20"></canvas> <canvas id="c2" width="40" height="20"></canvas>
+            </div>
+        </body>
+    "#;
+    let (world, entity) = input_canvas(html, 600, 600);
+    let state = canvas(&world, entity);
+
+    let default_idx = node_index(&world, entity, "#default-c");
+    assert_eq!(state.style(default_idx).display, Display::Inline);
+    let r_def = state.layout_rect(default_idx).unwrap();
+    assert!(
+        (r_def.width - 300.0).abs() < 0.5 && (r_def.height - 150.0).abs() < 0.5,
+        "HTML §4.12.5 default canvas is 300x150: {r_def:?}"
+    );
+
+    let r_attr = state.layout_rect(node_index(&world, entity, "#attr-c")).unwrap();
+    assert!(
+        (r_attr.width - 120.0).abs() < 0.5 && (r_attr.height - 60.0).abs() < 0.5,
+        "canvas attributes set intrinsic size: {r_attr:?}"
+    );
+
+    let r_styled = state.layout_rect(node_index(&world, entity, "#styled-c")).unwrap();
+    assert!(
+        (r_styled.width - 100.0).abs() < 0.5 && (r_styled.height - 50.0).abs() < 0.5,
+        "canvas aspect ratio resolves auto height from width: {r_styled:?}"
+    );
+
+    let r_c1 = state.layout_rect(node_index(&world, entity, "#c1")).unwrap();
+    let r_c2 = state.layout_rect(node_index(&world, entity, "#c2")).unwrap();
+    assert!(
+        (r_c1.y - r_c2.y).abs() < 0.5,
+        "adjacent inline canvases share a line: c1={r_c1:?} c2={r_c2:?}"
+    );
+    assert!(
+        r_c2.x > r_c1.x + r_c1.width,
+        "preserved space separates inline canvases: c1={r_c1:?} c2={r_c2:?}"
+    );
+
+    // Inline replaced canvas is classified as an atomic inline box in stacking.
+    let c1_idx = node_index(&world, entity, "#c1");
+    let plan = crate::systems::geometry::stacking::collect_stacking_context(
+        crate::systems::geometry::stacking::StackingSources {
+            tree: state.view(),
+            layout_tree: &state.layout_tree,
+            inline_layout: &state.inline_layout,
+            generated: Some(&state.generated),
+            compositor_opacity: None,
+        },
+        state.root(),
+        crate::systems::coordinates::ChildSpace::root(),
+        true,
+    )
+    .expect("root stacking plan");
+    let has_atomic_inline = plan.scope.inlines.iter().any(|entry| {
+        matches!(
+            entry,
+            crate::systems::geometry::stacking::InlineEntry::AtomicInline(sub) if sub.root.idx == c1_idx
+        )
+    });
+    assert!(
+        has_atomic_inline,
+        "inline replaced <canvas> must paint as an atomic inline box in Step 5"
+    );
+    assert!(crate::systems::layout::replaced::is_atomic_inline(
+        state.view(),
+        default_idx
+    ));
+}

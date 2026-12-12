@@ -44,6 +44,7 @@ fn format_property(property: &CssProperty) -> String {
         .or_else(|| fmt_box_and_text_property(property))
         .or_else(|| fmt_visual_and_transform_property(property))
         .or_else(|| fmt_interaction_and_scrollbar_property(property))
+        .or_else(|| compound::fmt_scroll_and_table_property(property))
     {
         return out;
     }
@@ -734,7 +735,7 @@ pub(super) fn fmt_len(value: LengthPercentage) -> String {
     }
 }
 
-fn fmt_len_auto(value: LengthPercentageAuto) -> String {
+pub(super) fn fmt_len_auto(value: LengthPercentageAuto) -> String {
     match value {
         LengthPercentageAuto::Px(px) => format!("{}px", fmt_num(px)),
         LengthPercentageAuto::Percent(pct) => format!("{}%", fmt_num(pct)),
@@ -890,6 +891,9 @@ fn fmt_display(v: Display) -> &'static str {
         Display::TableFooterGroup => "table-footer-group",
         Display::TableRow => "table-row",
         Display::TableCell => "table-cell",
+        Display::TableCaption => "table-caption",
+        Display::TableColumn => "table-column",
+        Display::TableColumnGroup => "table-column-group",
         Display::None => "none",
     }
 }

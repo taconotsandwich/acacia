@@ -373,4 +373,26 @@ pub enum CssProperty {
     AudioCueVolume(f32),
     /// `unicode-bidi`: bidirectional embedding/isolation algorithm control.
     UnicodeBidi(UnicodeBidi),
+    /// `scroll-snap-stop`: whether a directional scroll may pass over a snap position.
+    ScrollSnapStop(ScrollSnapStop),
+    /// `scroll-padding-*`: optimal viewing region inset on a scroll container.
+    ScrollPaddingTop(LengthPercentageAuto),
+    ScrollPaddingRight(LengthPercentageAuto),
+    ScrollPaddingBottom(LengthPercentageAuto),
+    ScrollPaddingLeft(LengthPercentageAuto),
+    /// `scroll-margin-*`: snap-area outset on a snap target, in pixels.
+    ScrollMarginTop(f32),
+    ScrollMarginRight(f32),
+    ScrollMarginBottom(f32),
+    ScrollMarginLeft(f32),
+    /// `table-layout`: automatic or fixed column widths.
+    TableLayout(TableLayout),
+    /// `border-collapse`: separated or collapsed cell borders.
+    BorderCollapse(BorderCollapse),
+    /// `border-spacing`: horizontal and vertical cell spacing in pixels.
+    BorderSpacing([f32; 2]),
+    /// `caption-side`: the table edge a caption sits on.
+    CaptionSide(CaptionSide),
+    /// `empty-cells`: whether empty cells paint in the separated model.
+    EmptyCells(EmptyCells),
 }

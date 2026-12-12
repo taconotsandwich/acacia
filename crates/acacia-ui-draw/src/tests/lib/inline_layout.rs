@@ -66,7 +66,7 @@ fn wrapping_inline_element_uses_exact_fragments_for_layout_paint_and_hit_test() 
             html, body { display: flex; width: 100%; height: 100%; margin: 0; }
             body { flex-direction: column; }
             #mixed {
-                display: flex;
+                display: block;
                 width: 110px;
                 font-size: 18px;
                 line-height: 22px;

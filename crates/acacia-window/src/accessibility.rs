@@ -168,6 +168,10 @@ pub struct WindowAccessibilityTableInfo {
     pub column_index: Option<u32>,
     pub row_count: Option<u32>,
     pub column_count: Option<u32>,
+    /// The rows a cell spans, from its `rowspan`.
+    pub row_span: Option<u32>,
+    /// The columns a cell spans, from its `colspan`.
+    pub column_span: Option<u32>,
     pub sort_ascending: Option<bool>,
 }
 
