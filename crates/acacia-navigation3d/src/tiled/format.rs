@@ -147,7 +147,7 @@ impl NavMeshTile {
 ///     edge_b           [f32; 3]              (12)
 ///                                            -- minus padding; see writer
 ///   mesh_bytes_len     u32                   (4)
-///   mesh_bytes         [u8; mesh_bytes_len]  (ANAV v1 blob)
+///   mesh_bytes         [u8; mesh_bytes_len]  (ANAV blob)
 /// ```
 const TILE_MAGIC: [u8; 4] = *b"ATIL";
 const TILED_NAVIGATION_VERSION: u32 = 0;
@@ -181,7 +181,7 @@ pub enum TileDeserializeError {
     /// Envelope magic did not match `b"ATIL"`.
     #[error("invalid tile envelope magic")]
     BadMagic,
-    /// Envelope version is not the sole supported v1 contract.
+    /// Envelope version differs from the supported version.
     #[error("unsupported tile envelope version: {0}; expected {TILED_NAVIGATION_VERSION}")]
     UnsupportedVersion(u32),
     /// Envelope is truncated.
