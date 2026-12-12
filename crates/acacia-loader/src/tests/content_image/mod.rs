@@ -89,13 +89,14 @@ fn from_bytes_rejects_bad_magic() {
 #[test]
 fn from_bytes_rejects_unsupported_version() {
     let mut bytes = encoded_image();
-    bytes[4..8].copy_from_slice(&u32::MAX.to_le_bytes());
+    let unsupported = CONTENT_IMAGE_VERSION + 1;
+    bytes[4..8].copy_from_slice(&unsupported.to_le_bytes());
 
     let error = ContentImage::from_bytes(&bytes).expect_err("unknown version should fail");
-    assert_eq!(error, ContentImageError::UnsupportedVersion(u32::MAX));
+    assert_eq!(error, ContentImageError::UnsupportedVersion(unsupported));
     assert_eq!(
         error.to_string(),
-        format!("content image: unsupported version {}; expected 1", u32::MAX)
+        format!("content image: unsupported version {unsupported}; expected {CONTENT_IMAGE_VERSION}")
     );
 }
 

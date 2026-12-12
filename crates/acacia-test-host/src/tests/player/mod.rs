@@ -206,35 +206,10 @@ fn shutdown_collects_native_faults_even_before_a_session_was_installed() {
 }
 
 pub(super) fn write_minimal_data_dir(dir: &Path) {
-    use acacia_binary::binary_io::{write_opt_str, write_str, write_str_vec, write_u16, write_u32};
-    let mut manifest = Vec::new();
-    manifest.extend_from_slice(b"ARUN");
-    write_u32(&mut manifest, 1);
-    write_str(&mut manifest, "").unwrap();
-    write_opt_str(&mut manifest, None).unwrap();
-    write_opt_str(&mut manifest, None).unwrap();
-    write_str_vec(&mut manifest, &[]).unwrap();
-    write_str_vec(&mut manifest, &[]).unwrap();
-    manifest.extend_from_slice(&[0, 0]);
-    write_u32(&mut manifest, 10);
-    write_str(&mut manifest, "none").unwrap();
-    write_str(&mut manifest, "none").unwrap();
-    write_opt_str(&mut manifest, None).unwrap();
-    write_str_vec(&mut manifest, &[]).unwrap();
-    write_u16(&mut manifest, 0);
-    write_str(&mut manifest, "0.1.0").unwrap();
-    write_str(&mut manifest, &"0".repeat(40)).unwrap();
-    manifest.push(0);
-    write_u16(&mut manifest, 0);
-    manifest.extend_from_slice(&[0, 0]);
-    std::fs::write(dir.join("runtime.bin"), manifest).unwrap();
-
-    let mut catalog = Vec::new();
-    catalog.extend_from_slice(b"ACAT");
-    write_u32(&mut catalog, 1);
-    write_u32(&mut catalog, 0);
-    write_u32(&mut catalog, 0);
-    std::fs::write(dir.join("catalog.bin"), catalog).unwrap();
+    const MANIFEST: &[u8] = include_bytes!("../../../../../testdata/serialization/runtime/runtime.bin");
+    const CATALOG: &[u8] = include_bytes!("../../../../../testdata/serialization/runtime/catalog.bin");
+    std::fs::write(dir.join("runtime.bin"), MANIFEST).unwrap();
+    std::fs::write(dir.join("catalog.bin"), CATALOG).unwrap();
 }
 
 #[test]
