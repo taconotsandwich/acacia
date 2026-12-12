@@ -61,8 +61,8 @@ Package: `acacia-ui`. Zone: runtime.
 2. The presentation surface never alters topology (no creating or deleting
    elements); every refusal comes from the closed `UiCommandError` set.
 3. Missing packages, schema versions or extensions refuse mount whole
-   (`UiPackageRefusal`); `UiElementId` handles issue once at mount and
-   earlier-mount handles are refused.
+   (`UiPackageRefusal`). A canvas given another document mounts it afresh;
+   `UiElementId` handles issue once per mount, earlier-mount ones refused.
 4. Popups project node indices without copying or reparenting subgraphs.
    Unanchored `<dialog>` keeps CSS top-layer positioning; modal `<dialog>`
    adds a viewport `::backdrop` (`hit_test::on_popup_box` tells them apart).
