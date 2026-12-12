@@ -3,7 +3,7 @@ use std::fs;
 use super::*;
 
 #[cfg(feature = "acacia-rendering3d")]
-fn scene() -> String {
+fn scene_source() -> String {
     format!(
         r#"
 [node_file]
@@ -46,7 +46,7 @@ fn bake_lighting_writes_each_volume_beside_the_scene() {
     let project = tempfile::tempdir().unwrap();
     let scene = project.path().join("scenes/room.acacia");
     fs::create_dir(project.path().join("scenes")).unwrap();
-    fs::write(&scene, &scene()).unwrap();
+    fs::write(&scene, scene_source()).unwrap();
     let profile = project.path().join("fast.acaciadata");
     fs::write(&profile, "type = \"LightingBakeProfile\"\nsamples = 4\nbounces = 1\n").unwrap();
 

@@ -116,9 +116,9 @@ Package: none. Zone: tooling.
 
 ## Testing
 
-- `src/tests/` mirrors the modules; `src/tests/main` parses every command
-  under its features and `src/tests/lib` pins the feature families from
-  `Cargo.toml`.
+- `src/tests/` covers command parsing by feature (`main`), Cargo feature
+  families (`lib`), and lighting errors (`bake_lighting`). With
+  `acacia-rendering3d`, it checks that probe data is written beside a scene.
 - `tests/integration/` is one binary: `command_output` runs the built
   binary (help, version, check, doctor, trace, watch), `editor_sessions`
   (`editor`, Unix) and `project_test_process` (`test` and `scripting-rs`,
