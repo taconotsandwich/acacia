@@ -40,13 +40,10 @@ pub(super) struct InputStep<'a> {
 /// Routes ordered pointer and key steps from [`UiInputWindowFrame`] across
 /// `canvases`.
 pub(super) fn route_window(
-    world: &World,
-    context: &UiFrameContext,
+    world: &mut World,
     window: WindowId,
     canvases: &[acacia_core::Entity],
-    time: Option<&acacia_app::Time>,
     frame: &UiInputWindowFrame,
-    port: &mut UiInputPort,
 ) -> Option<WindowAnswer> {
     if frame.focus_lost {
         super::cancel::keyboard(world, canvases);
@@ -76,21 +73,32 @@ pub(super) fn route_window(
 
     let mut answer: Option<WindowAnswer> = None;
     for (pointers, keyboard, takes_keys) in order {
-        let mut routed = super::dispatch::route_step(
-            world,
-            context,
-            window,
-            canvases,
-            time,
-            InputStep {
-                pointers,
-                keyboard,
-                takes_keys,
-                active_device_kind: frame.active_device_kind,
-            },
-            port,
-        )?;
+        let keyboard = if takes_keys {
+            super::dispatch::key_defaults(world, window, canvases, keyboard)
+        } else {
+            std::borrow::Cow::Borrowed(keyboard)
+        };
+        let mut routed = {
+            let context = ui_frame_context(world);
+            let time = world.get_resource::<acacia_app::Time>();
+            let mut port = world.resources().borrow_mut::<UiInputPort>()?;
+            super::dispatch::route_step(
+                world,
+                &context,
+                window,
+                canvases,
+                time.as_deref(),
+                InputStep {
+                    pointers,
+                    keyboard: &keyboard,
+                    takes_keys,
+                    active_device_kind: frame.active_device_kind,
+                },
+                &mut port,
+            )?
+        };
         finish_step(world, canvases, &routed, keyboard.modifiers);
+        super::ui_event_dispatch_system(world);
         if let Some(earlier) = answer {
             routed.hover_stale |= earlier.hover_stale;
             routed.cancel_unconsumed |= earlier.cancel_unconsumed;

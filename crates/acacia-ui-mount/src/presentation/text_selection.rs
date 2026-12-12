@@ -107,6 +107,7 @@ pub fn try_presentation_replace_selection(
     };
     if let Some(stream) = stream {
         push_text_input(
+            state,
             stream,
             canvas,
             UiActionSource::new(state, node),

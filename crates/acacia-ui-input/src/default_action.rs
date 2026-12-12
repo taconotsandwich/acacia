@@ -1,89 +1,17 @@
-//! What a cancelable event goes on to do, held for its listeners and run
-//! once they let it.
-//!
-//! DOM dispatch runs an event's listeners and then its default action, unless
-//! a listener canceled the event (DOM §2.9, §2.10). A listener here is a
-//! script, and scripts run in `Update`, after input has published the event.
-//! So when an element on the event's path names it in `acacia-on` or
-//! `acacia-on-capture` -- the one way to register a listener that can cancel
-//! it -- the default waits on the canvas, and `ui_default_action_system`
-//! runs it in `LateUpdate`, after the commands the scripts wrote, unless one
-//! of them canceled it. An event nothing listens to runs its default where
-//! it was published.
-//!
-//! A default that publishes a further cancelable event (a click's activation
-//! submitting a form, a key's or assistive technology's firing a click)
-//! holds that event's default in turn when something listens to it: its
-//! scripts see it on the next frame, so each such hop costs one frame and
-//! every other hop none.
-
-use std::ops::Range;
+//! Defaults attached to pending events in the current input pass.
 
 use acacia_ui_api::UiElementId;
-use acacia_ui_mount::action_events::{UiActionQueueExt, has_listener};
+use acacia_ui_mount::action_events::dispatch::dispatch_next;
 use acacia_ui_mount::mounted::interaction::{DefaultAction, HeldDefault, PointerActivation, PreActivation};
 
 use super::*;
 
-/// The records of the `keydown`s and `keyup`s one input step published that
-/// a listener may cancel.
-#[derive(Default)]
-pub(super) struct KeysHeard {
-    /// Every one of them: what the step's keys activate or submit waits on
-    /// any of them.
-    pub(super) all: Vec<Range<u64>>,
-    /// The `keydown`s alone, whose default is also the text the step's key
-    /// types and the edits it makes.
-    pub(super) down: Vec<Range<u64>>,
-}
-
-/// The stream's next sequence: the one the next record pushed takes.
-pub(super) fn cursor(stream: Option<&UiActionSink<'_>>) -> u64 {
-    stream.map_or(0, |stream| stream.queue().ui_next_cursor())
-}
-
-/// The records an event pushed at `node` since `from`, when a listener on
-/// its path can cancel it; `None` when nothing listens or nothing was pushed.
-pub(super) fn listened(
-    state: &MountedUiInstance,
-    stream: Option<&UiActionSink<'_>>,
-    node: u32,
-    key: UiEventKey,
-    from: u64,
-) -> Option<Range<u64>> {
-    let records = from..cursor(stream);
-    (!records.is_empty() && key.id.cancelable(key.phase) && has_listener(state, node, key)).then_some(records)
-}
-
-/// Hold `action` until the listeners of the events that published `events`
-/// have had their frame.
-pub(super) fn hold(
-    state: &mut MountedUiInstance,
-    events: Vec<Range<u64>>,
-    modifiers: UiActionModifiers,
-    action: DefaultAction,
-) {
-    let index = state.held_defaults.len();
-    hold_at(state, index, events, modifiers, action);
-}
-
-/// [`hold`], ahead of the defaults held from `index` on: a default runs
-/// after every default held before it, so one that must run first is held
-/// where it belongs.
-pub(super) fn hold_at(
-    state: &mut MountedUiInstance,
-    index: usize,
-    events: Vec<Range<u64>>,
-    modifiers: UiActionModifiers,
-    action: DefaultAction,
-) {
-    let held = HeldDefault {
-        events,
-        canceled: false,
+pub(super) fn hold(state: &mut MountedUiInstance, event: u64, modifiers: UiActionModifiers, action: DefaultAction) {
+    state.held_defaults.push(HeldDefault {
+        event,
         modifiers,
         action,
-    };
-    state.held_defaults.insert(index, held);
+    });
 }
 
 /// Hold the activation behaviour of a click at `target`, after changing the
@@ -91,7 +19,7 @@ pub(super) fn hold_at(
 /// dispatched (HTML §4.10.5.5, legacy-pre-activation behaviour).
 pub(super) fn hold_activation(
     state: &mut MountedUiInstance,
-    events: Vec<Range<u64>>,
+    event: u64,
     modifiers: UiActionModifiers,
     target: u32,
     pointer: Option<PointerActivation>,
@@ -101,11 +29,12 @@ pub(super) fn hold_activation(
     let target = state.identify(target);
     hold(
         state,
-        events,
+        event,
         modifiers,
         DefaultAction::Activate {
             target,
             pointer,
+            label_click: None,
             pre_activation,
         },
     );
@@ -170,53 +99,49 @@ fn restore(state: &mut MountedUiInstance, pre_activation: PreActivation) {
     }
 }
 
-/// Run every default the frame's listeners did not cancel, and put back what
-/// a canceled click changed.
-///
-/// It runs in `LateUpdate`, after the commands scripts wrote in `Update` are
-/// applied, so a cancel written there reaches the default it names. The
-/// defaults held when it starts are the ones whose events scripts have heard;
-/// one it holds while running waits for the next frame's scripts, which it
-/// asks for.
-pub fn ui_default_action_system(world: &mut World) {
-    let held_any = world
-        .get_resource::<UiDocumentStore>()
-        .is_some_and(|store| store.iter().any(|(_, state)| !state.held_defaults.is_empty()));
-    if !held_any {
+/// Drain listeners and their defaults while no routing resources are borrowed.
+pub fn ui_event_dispatch_system(world: &mut World) {
+    drain(world, None);
+}
+
+pub(super) fn drain(world: &mut World, watched: Option<u64>) -> bool {
+    let mut prevented = false;
+    while let Some((canvas, event, outcome)) = dispatch_next(world) {
+        if watched == Some(event) {
+            prevented = outcome.default_prevented;
+        }
+        run_pending_default(world, canvas, event, outcome.default_prevented);
+        acacia_ui_mount::systems::selection_actions::flush_world(world);
+    }
+    prevented
+}
+
+fn run_pending_default(world: &World, canvas: acacia_core::Entity, event: u64, canceled: bool) {
+    if !world.is_alive(canvas) {
         return;
     }
-    let frame_context = ui_frame_context(world);
-    let still_held = {
-        let resources = world.resources();
-        let Some(mut store) = resources.borrow_mut::<UiDocumentStore>() else {
-            return;
-        };
-        let mut queue = resources.borrow_mut::<acacia_events::EngineEventQueue>();
-        let mut stream = queue.as_deref_mut().map(UiActionSink::new);
-        let mut window_menus = resources.borrow_mut::<acacia_window::WindowMenus>();
-        let mut still_held = false;
-        for (&canvas, state) in store.iter_mut() {
-            let due = std::mem::take(&mut state.held_defaults);
-            if due.is_empty() {
-                continue;
-            }
-            let runtime_viewport = screen_camera_viewport_for_state(state, &frame_context.camera_viewports);
-            let mut select_host = window_menus.as_deref_mut().map(|menus| select::SelectMenuHost {
-                menus,
-                context: &frame_context,
-                runtime_viewport,
-            });
-            for held in due {
-                run(state, stream.as_mut(), canvas, held, select_host.as_mut());
-            }
-            still_held |= !state.held_defaults.is_empty();
-        }
-        still_held
+    let resources = world.resources();
+    let Some(mut store) = resources.borrow_mut::<UiDocumentStore>() else {
+        return;
     };
-    acacia_ui_mount::systems::selection_actions::flush_world(world);
-    if still_held && let Some(demand) = world.get_resource::<acacia_app::FrameDemand>() {
-        demand.request_frame();
-    }
+    let Some(state) = store.get_mut(canvas) else {
+        return;
+    };
+    let Some(position) = state.held_defaults.iter().position(|held| held.event == event) else {
+        return;
+    };
+    let held = state.held_defaults.remove(position);
+    let context = ui_frame_context(world);
+    let runtime_viewport = screen_camera_viewport_for_state(state, &context.camera_viewports);
+    let mut queue = resources.borrow_mut::<acacia_events::EngineEventQueue>();
+    let mut stream = queue.as_deref_mut().map(UiActionSink::new);
+    let mut menus = resources.borrow_mut::<acacia_window::WindowMenus>();
+    let mut select_host = menus.as_deref_mut().map(|menus| select::SelectMenuHost {
+        menus,
+        context: &context,
+        runtime_viewport,
+    });
+    run(state, stream.as_mut(), canvas, held, canceled, select_host.as_mut());
 }
 
 /// Run one held default, or undo what its click changed when it was
@@ -226,14 +151,10 @@ fn run(
     stream: Option<&mut UiActionSink<'_>>,
     canvas: acacia_core::Entity,
     held: HeldDefault,
+    canceled: bool,
     select_host: Option<&mut select::SelectMenuHost<'_>>,
 ) {
-    let HeldDefault {
-        canceled,
-        modifiers,
-        action,
-        ..
-    } = held;
+    let HeldDefault { modifiers, action, .. } = held;
     let window = state.target_window;
     let resolve = |state: &MountedUiInstance, element: UiElementId| state.resolve(element).ok();
     match action {
@@ -245,11 +166,31 @@ fn run(
         DefaultAction::Activate {
             target,
             pointer,
+            label_click,
             pre_activation,
         } => {
+            let mut stream = stream;
             let Some(target) = resolve(state, target) else {
                 return;
             };
+            if let Some(facts) = label_click
+                && let Some(control) = controls::label::activatable_target(state.view(), target)
+            {
+                acacia_ui_mount::systems::push_node_event(
+                    stream.as_deref_mut(),
+                    state,
+                    canvas,
+                    control,
+                    window,
+                    UiEventId::Click.at(UiEventPhase::End),
+                    modifiers,
+                    UiActionPayloadData::Pointer(facts),
+                );
+                if let Some(event) = stream.as_deref().and_then(UiActionSink::pending_default) {
+                    hold_activation(state, event, modifiers, target, pointer);
+                    return;
+                }
+            }
             let pre_activated = pre_activation.is_some();
             match pointer {
                 Some(pointer) => {
@@ -276,15 +217,6 @@ fn run(
                     pre_activated,
                 ),
             }
-        }
-        DefaultAction::KeyActivate { target, click } => {
-            let Some(target) = resolve(state, target) else {
-                return;
-            };
-            publish::activate_without_pointer(state, stream, canvas, window, modifiers, target, click, select_host);
-        }
-        DefaultAction::TypeText { text, edits } => {
-            field_input::type_into_focus(state, stream, canvas, window, modifiers, &text, edits);
         }
         DefaultAction::ImplicitSubmit { field } => {
             if let Some(field) = resolve(state, field) {

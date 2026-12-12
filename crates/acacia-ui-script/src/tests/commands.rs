@@ -428,46 +428,30 @@ fn a_window_focus_command_reaches_a_mounted_canvas_before_its_host() {
     );
 }
 
-/// A script cancels what an action it heard would go on to do by naming the
-/// action, once. The same action again, and one whose default nothing holds
-/// because no listener named its event, cancel nothing.
 #[test]
-fn prevent_default_cancels_the_default_an_action_holds_once() {
-    use acacia_ui_mount::mounted::interaction::{DefaultAction, HeldDefault};
+fn the_command_pass_can_register_and_remove_a_listener() {
+    use acacia_ui_api::{UiListenerHostKind, UiListenerId, UiListenerOptions};
+    use acacia_ui_mount::action_events::has_listener;
 
     let (mut world, canvas) = world(CONTROLS);
     let go = element(&world, canvas, "go");
-    world.swap_events();
-    world.resource_mut::<EngineEventQueue>().begin_frame();
-    let held = world.resource::<EngineEventQueue>().ui_next_cursor();
-    push_click(&mut world, canvas, go);
-    push_click(&mut world, canvas, go);
-    world
-        .resource_mut::<UiDocumentStore>()
-        .get_mut(canvas)
-        .unwrap()
-        .held_defaults
-        .push(HeldDefault {
-            events: std::iter::once(held..held + 1).collect(),
-            canceled: false,
-            modifiers: UiActionModifiers::EMPTY,
-            action: DefaultAction::KeyActivate { target: go, click: true },
-        });
-    ui_script_action_publish_system(&mut world);
-    let clicks = published(&world);
-    assert_eq!(clicks.len(), 2);
-    assert!(clicks.iter().all(UiActionEvent::cancelable));
-
-    let [canceled, again, unheld] = queue(&mut world, |commands| {
-        [&clicks[0], &clicks[0], &clicks[1]].map(|click| commands.prevent_default(click))
-    });
-    frame(&mut world);
-
-    let answer = |command| match served(&world, command) {
-        UiCommandResultValueData::Boolean(value) => bool::from(value),
-        other => panic!("a cancel answers whether it canceled, got {other:?}"),
+    let event = UiEventId::Click.at(UiEventPhase::End);
+    let listener = UiListenerId::new(7);
+    let attached = |world: &World| {
+        let store = world.resource::<UiDocumentStore>();
+        let state = store.get(canvas).unwrap();
+        has_listener(state, state.resolve(go).unwrap(), event)
     };
-    assert_eq!([canceled, again, unheld].map(answer), [true, false, false]);
-    let store = world.resource::<UiDocumentStore>();
-    assert!(store.get(canvas).unwrap().held_defaults[0].canceled);
+    queue(&mut world, |commands| commands.add_event_listener(
+        go, event.id, event.phase,
+        UiListenerOptions { capture: false.into(), passive: false.into(), once: false.into() },
+        UiListenerHostKind::Rust, listener,
+    ));
+    frame(&mut world);
+    assert!(attached(&world));
+
+    let removed = queue(&mut world, |commands| commands.remove_event_listener(go, UiListenerHostKind::Rust, listener));
+    frame(&mut world);
+    assert!(matches!(served(&world, removed), UiCommandResultValueData::Boolean(value) if value.get()));
+    assert!(!attached(&world));
 }

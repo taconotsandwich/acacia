@@ -441,6 +441,7 @@ fn publish_mount(
     phase: UiEventPhase,
 ) {
     push_ui_event(
+        state,
         stream,
         entity,
         mount_action_source(state),

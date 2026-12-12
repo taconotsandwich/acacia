@@ -241,6 +241,8 @@ pub enum UiInputTextEvent {
         selection: Option<(usize, usize)>,
     },
     Committed(String),
+    /// Text produced by the associated key press.
+    KeyText(String),
     CompositionEnded,
 }
 

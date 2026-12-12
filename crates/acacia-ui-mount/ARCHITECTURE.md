@@ -40,7 +40,7 @@ Package: `acacia-ui`. Zone: runtime.
 - `MountedUiInstance`: computed styles, `PartStyles` (no taffy nodes), dirty
   flags, layout, control, text and binding state, inline custom-property
   copies, hover chain, commit baselines, last click, selection anchors, and
-  cancelable events' `HeldDefault`s, which `prevent_default(sequence)` cancels.
+  cancelable events' `HeldDefault`s, keyed by pending event ID.
 - `UiDocumentStore`, `UICanvas` / `UICanvasMount` (`UiCanvasMountRefusal`), `UiPackageRegistry`, `UiPopupLayer`, `UiScreenStack`, `UiSemanticTree`.
 
 ## Flow

@@ -118,8 +118,8 @@ an app that recorded a `StartupFailure` and returns the error.
 
 ## Testing
 
-- Lib tests only, under `src/tests/`; `src/tests/source_layout.rs` pins
-  the web boot's order and modules. `breadth.acacia-runtime` needs dotnet.
+- Lib tests under `src/tests/` cover the mounted Rust listener host.
+  `src/tests/source_layout.rs` pins the web boot's order and modules. `breadth.acacia-runtime` needs dotnet.
 - By exact name: `gpu.runtime-camera2d-jobs` runs
   `tests::render_2d::runtime_2d_render_pipeline_draws_every_camera2d`,
   `net.headless-runtime` `network_package_installs_an_inert_world_session`,

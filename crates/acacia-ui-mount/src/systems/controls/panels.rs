@@ -291,6 +291,7 @@ pub fn flush_toggle_events(
         let source = UiActionSource::new(state, details);
         let popup = source.element;
         push_ui_event(
+            state,
             stream.as_deref_mut(),
             canvas,
             source,

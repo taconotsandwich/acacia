@@ -55,6 +55,8 @@ Package: `acacia-editor`. Zone: tooling.
   viewport, present target, frame slots and run mode the host set, and
   applies them to each child it starts.
 
+`PlayInput::KeyText` carries a press and its text together across IPC.
+
 ## Invariants and decisions
 
 1. Every trait method, defaulted ones included, has a request variant, so

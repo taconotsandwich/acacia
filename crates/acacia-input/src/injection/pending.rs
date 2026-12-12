@@ -11,6 +11,7 @@ pub enum PendingInputEvent {
         pressed: bool,
     },
     Text(String),
+    KeyText(String),
     /// The input method opened a composition.
     CompositionStarted,
     /// The composition's uncommitted preedit changed. `selection` is a byte
@@ -81,6 +82,16 @@ impl PendingInput {
                 pressed,
             });
         }
+    }
+
+    /// Queue a press with its text, including repeated presses.
+    pub fn queue_key_text(&mut self, key: &str, text: &str) {
+        self.keyboard_held.insert(key.to_owned());
+        self.events.push(PendingInputEvent::KeyText(text.to_owned()));
+        self.events.push(PendingInputEvent::Key {
+            name: key.to_owned(),
+            pressed: true,
+        });
     }
 
     pub fn queue_keyboard_text(&mut self, text: &str) {

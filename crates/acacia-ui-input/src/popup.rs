@@ -567,8 +567,8 @@ pub(super) fn invoke_command(
     // that cancels it stops the built-in (HTML §4.10.6, the `command`
     // attribute's activation behaviour).
     let key = UiEventId::Command.at(UiEventPhase::End);
-    let from = super::default_action::cursor(stream.as_deref());
     push_ui_event(
+        state,
         stream.as_deref_mut(),
         canvas,
         UiActionSource::new(state, popup),
@@ -580,13 +580,13 @@ pub(super) fn invoke_command(
             argument: UiOptionValue::none(),
         }),
     );
-    if let Some(records) = super::default_action::listened(state, stream.as_deref(), popup, key, from) {
+    if let Some(event) = stream.as_deref().and_then(UiActionSink::pending_default) {
         let action = DefaultAction::RunCommand {
             invoker: state.identify(invoker),
             target: state.identify(popup),
             command,
         };
-        super::default_action::hold(state, vec![records], modifiers, action);
+        super::default_action::hold(state, event, modifiers, action);
         return true;
     }
     run_command(state, stream, canvas, modifiers, invoker, popup, &command)
@@ -693,8 +693,8 @@ pub(super) fn submit_or_cancel(
     let Some((key, reason)) = submission(state, popup, owner) else {
         return false;
     };
-    let from = super::default_action::cursor(stream.as_deref());
     push_ui_event(
+        state,
         stream.as_deref_mut(),
         canvas,
         UiActionSource::new(state, popup),
@@ -709,9 +709,9 @@ pub(super) fn submit_or_cancel(
         }),
     );
     // A submission a listener may cancel closes the popup once it has not.
-    if let Some(records) = super::default_action::listened(state, stream.as_deref(), popup, key, from) {
+    if let Some(event) = stream.as_deref().and_then(UiActionSink::pending_default) {
         let popup = state.identify(popup);
-        super::default_action::hold(state, vec![records], modifiers, DefaultAction::SubmitPopup { popup });
+        super::default_action::hold(state, event, modifiers, DefaultAction::SubmitPopup { popup });
         return true;
     }
     manager::close(state, stream, canvas, popup, reason, modifiers)

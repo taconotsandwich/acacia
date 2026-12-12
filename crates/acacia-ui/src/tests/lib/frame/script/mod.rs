@@ -24,7 +24,7 @@ use acacia_ui_mount::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode};
 use acacia_ui_script::test_support::*;
 use acacia_ui_script::*;
 use {
-    acacia_ui_input::test_support::step_ui_input, acacia_ui_input::ui_default_action_system,
+    acacia_ui_input::test_support::step_ui_input, acacia_ui_input::ui_event_dispatch_system,
     acacia_ui_mount::systems::UiFrameContext, acacia_ui_mount::systems::canvas_sync::UICanvasBuildConfig,
     acacia_ui_mount::systems::canvas_sync::build_canvas_state_from_doc,
     acacia_ui_mount::systems::layout::ui_layout_system, acacia_ui_mount::systems::style::ui_style_resolution_system,
@@ -166,7 +166,7 @@ fn frame_with(world: &mut World, script: impl FnOnce(&mut World)) {
     // writes into the queue the next pass takes.
     script(world);
     ui_script_command_system(world);
-    ui_default_action_system(world);
+    ui_event_dispatch_system(world);
     acacia_ui_mount::systems::popup::ui_popup_state_system(world);
     ui_style_resolution_system(world);
     ui_layout_system(world);

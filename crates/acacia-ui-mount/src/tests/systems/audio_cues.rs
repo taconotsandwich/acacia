@@ -41,13 +41,13 @@ impl CueProbe {
 }
 
 fn push_event(world: &mut World, entity: acacia_core::Entity, node: u32, event: UiEventId, phase: UiEventPhase) {
-    let source = {
-        let store = world.resource::<UiDocumentStore>();
-        UiActionSource::new(store.get(entity).unwrap(), node)
-    };
-    let queue = world.resource_mut::<EngineEventQueue>();
-    let mut sink = crate::action_events::UiActionSink::new(queue);
+    let store = world.resource::<UiDocumentStore>();
+    let state = store.get(entity).unwrap();
+    let source = UiActionSource::new(state, node);
+    let mut queue = world.resources().borrow_mut::<EngineEventQueue>().unwrap();
+    let mut sink = crate::action_events::UiActionSink::new(&mut queue);
     push_ui_event(
+        state,
         Some(&mut sink),
         entity,
         source,

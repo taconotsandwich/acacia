@@ -78,6 +78,7 @@ Package: none. Zone: runtime.
    version conflicts, missing coverage owners and duplicate surfaces.
 6. Geometry results are logical window units; no record carries a
    physical pixel or a device scale factor.
+7. The input port distinguishes key-produced text from independent commits.
 
 ## Dependencies
 

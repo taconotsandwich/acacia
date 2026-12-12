@@ -38,6 +38,7 @@ pub fn flush(state: &mut MountedUiInstance, stream: &mut UiActionSink<'_>, canva
         UiActionModifiers::EMPTY,
     );
     super::focus::push_focus_change(
+        state,
         Some(stream),
         canvas,
         state.target_window,

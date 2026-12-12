@@ -54,7 +54,7 @@ Package: `acacia-core`, `acacia-input`, `acacia-window`. Zone: runtime.
   wheel, key and text events (a pointer edge says whether the platform
   cancelled the press), with the platform's double-click limits
   (`FeedDoubleClick`). `acacia-window` writes it and `acacia-input` reads
-  it.
+  it. The key records share one sequence and text preserves key origin.
 - `CursorState`: the cursor each window should show. `acacia-input`
   writes the requests and the window backend drains and applies them.
 

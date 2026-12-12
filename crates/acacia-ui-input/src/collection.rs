@@ -153,6 +153,7 @@ pub(super) fn jump(
     if previous.as_ref().map(|source| source.element) != Some(next.element) {
         focus::flush_field_commit(state, stream.as_deref_mut(), canvas, state.target_window, modifiers);
         push_focus_change(
+            state,
             stream.as_deref_mut(),
             canvas,
             state.target_window,

@@ -40,6 +40,10 @@ pub struct WindowKeyTransition {
     pub modifiers: WindowKeyModifiers,
     /// Pointer sequence index at the moment this edge occurred.
     pub pointer_sequence: usize,
+    /// Order among keyboard events in this frame.
+    pub key_sequence: usize,
+    /// Count of the frame's text events before this transition.
+    pub text_before: usize,
     /// Whether this release was synthesized by focus loss (cancel rather than key-up).
     pub focus_lost_cancel: bool,
 }
@@ -60,6 +64,8 @@ pub struct WindowKeyPress {
     /// The `sequence` the next pointer-button edge would take when the key
     /// went down: the edges numbered below it arrived first.
     pub pointer_sequence: usize,
+    /// Order among keyboard events in this frame.
+    pub key_sequence: usize,
 }
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
@@ -78,6 +84,7 @@ pub struct WindowInputFrame {
     focus_lost: bool,
     pointers: BTreeMap<PointerId, WindowPointer>,
     pointer_sequence: usize,
+    key_sequence: usize,
     keys_held: BTreeSet<String>,
     key_transitions: Vec<WindowKeyTransition>,
     key_presses: Vec<WindowKeyPress>,
@@ -96,6 +103,7 @@ impl WindowInputFrame {
             focus_lost: false,
             pointers: BTreeMap::new(),
             pointer_sequence: 0,
+            key_sequence: 0,
             keys_held: BTreeSet::new(),
             key_transitions: Vec::new(),
             key_presses: Vec::new(),
@@ -247,6 +255,7 @@ impl WindowInputFrame {
     pub fn begin_frame(&mut self) {
         self.focus_lost = false;
         self.pointer_sequence = 0;
+        self.key_sequence = 0;
         self.key_transitions.clear();
         self.key_presses.clear();
         for pointer in self.pointers.values_mut() {
@@ -356,12 +365,15 @@ impl WindowInputFrame {
             self.keys_held.remove(control_path)
         };
         let modifiers = self.modifiers();
+        let key_sequence = self.key_sequence;
+        self.key_sequence += 1;
         if pressed {
             self.key_presses.push(WindowKeyPress {
                 control_path: control_path.to_owned(),
                 modifiers,
                 text_before: self.text.events().len(),
                 pointer_sequence: self.pointer_sequence,
+                key_sequence,
             });
         }
         if !edge {
@@ -373,6 +385,8 @@ impl WindowInputFrame {
             modifiers,
             pointer_sequence: self.pointer_sequence,
             focus_lost_cancel: false,
+            key_sequence,
+            text_before: self.text.events().len(),
         });
     }
 
@@ -386,7 +400,10 @@ impl WindowInputFrame {
                 modifiers: WindowKeyModifiers::default(),
                 pointer_sequence: self.pointer_sequence,
                 focus_lost_cancel: true,
+                key_sequence: self.key_sequence,
+                text_before: self.text.events().len(),
             });
+            self.key_sequence += 1;
         }
         for pointer in self.pointers.values_mut() {
             pointer.lose_focus(&mut self.pointer_sequence);
@@ -732,6 +749,7 @@ pub fn sync_window_input_feed(world: &mut acacia_ecs::World) {
             selection: *selection,
         },
         WindowTextEvent::Committed(text) => FeedTextEvent::Committed(text.clone()),
+        WindowTextEvent::KeyText(text) => FeedTextEvent::KeyText(text.clone()),
         WindowTextEvent::CompositionEnded => FeedTextEvent::CompositionEnded,
     };
 
@@ -756,6 +774,8 @@ pub fn sync_window_input_feed(world: &mut acacia_ecs::World) {
                     pressed: edge.pressed,
                     modifiers: convert_modifiers(edge.modifiers),
                     pointer_sequence: edge.pointer_sequence,
+                    key_sequence: edge.key_sequence,
+                    text_before: edge.text_before,
                     focus_lost_cancel: edge.focus_lost_cancel,
                 })
                 .collect(),
@@ -767,6 +787,7 @@ pub fn sync_window_input_feed(world: &mut acacia_ecs::World) {
                     modifiers: convert_modifiers(press.modifiers),
                     text_before: press.text_before,
                     pointer_sequence: press.pointer_sequence,
+                    key_sequence: press.key_sequence,
                 })
                 .collect(),
             text_events: frame.text_events().iter().map(convert_text).collect(),

@@ -97,6 +97,7 @@ pub(crate) fn settle_state(
     let next = state.focused_node;
     flush_field_commit(state, stream.as_deref_mut(), canvas, window, modifiers);
     push_focus_change(
+        state,
         stream,
         canvas,
         window,
@@ -134,7 +135,7 @@ pub fn drop_unfocusable(
         live.mark_dirty(DirtyFlags::PAINT_DIRTY);
     }
     flush_field_commit(state, stream.as_deref_mut(), canvas, window, modifiers);
-    push_focus_change(stream, canvas, window, modifiers, Some(source), None);
+    push_focus_change(state, stream, canvas, window, modifiers, Some(source), None);
 }
 
 /// Leave every window's focus on one canvas, blurring the others mounted on it.
@@ -204,6 +205,7 @@ pub fn settle_window_owner(
         };
         flush_field_commit(state, stream.as_deref_mut(), other, window, modifiers);
         push_focus_change(
+            state,
             stream.as_deref_mut(),
             other,
             window,
@@ -274,6 +276,7 @@ fn release_covered(
         let window = state.target_window;
         flush_field_commit(state, stream.as_deref_mut(), canvas, window, modifiers(window));
         push_focus_change(
+            state,
             stream.as_deref_mut(),
             canvas,
             window,
@@ -327,6 +330,7 @@ fn restore_uncovered(
         };
         flush_field_commit(state, stream.as_deref_mut(), canvas, window, modifiers(window));
         push_focus_change(
+            state,
             stream.as_deref_mut(),
             canvas,
             window,

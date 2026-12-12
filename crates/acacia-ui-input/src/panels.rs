@@ -37,6 +37,7 @@ pub(super) fn keyboard(
                     keyboard.modifiers,
                 );
                 push_focus_change(
+                    state,
                     stream.as_deref_mut(),
                     canvas,
                     state.target_window,

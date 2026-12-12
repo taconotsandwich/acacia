@@ -95,7 +95,7 @@ fn dispatch(world: &mut World, node: u32) -> UiDispatchOutcome {
     ));
     drop(queue);
     drop(store);
-    crate::action_events::dispatch::dispatch_next(world).unwrap()
+    crate::action_events::dispatch::dispatch_next(world).unwrap().2
 }
 
 #[test]

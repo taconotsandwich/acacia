@@ -18,8 +18,10 @@ pub enum WindowTextEvent {
         text: String,
         selection: Option<(usize, usize)>,
     },
-    /// Text the platform committed to the window.
+    /// Text committed independently of a key, including IME commits.
     Committed(String),
+    /// Text produced by the associated key press.
+    KeyText(String),
     /// The composition ended. Any preedit it still held is gone and was never
     /// committed.
     CompositionEnded,
@@ -92,7 +94,7 @@ impl WindowTextInput {
                 self.composition.preedit.clone_from(text);
                 self.composition.selection = *selection;
             }
-            WindowTextEvent::Committed(text) => {
+            WindowTextEvent::Committed(text) | WindowTextEvent::KeyText(text) => {
                 // A commit consumes the preedit it was composed from, but the
                 // platform keeps the composition open for the next one.
                 self.committed.push_str(text);

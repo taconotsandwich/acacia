@@ -40,6 +40,8 @@ that `install_input_resource` added to `InputResource`, then reports the
 same events to `WindowInputFrames` so UI routing sees them, and finishes
 the pending frame. `input_poll` reads the queue like any other provider.
 
+Key-produced text reaches the window feed beside its owning press.
+
 ## Invariants and decisions
 
 1. Play input reaches the game as provider events through `InputQueue`,

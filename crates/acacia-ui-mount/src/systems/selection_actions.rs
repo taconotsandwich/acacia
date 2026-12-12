@@ -71,6 +71,7 @@ fn publish_with_key(
     // is not silent.
     let mut emit = |property: UiPropertyId, value: UiValue| {
         super::push_ui_event(
+            state,
             Some(&mut *stream),
             canvas,
             super::UiActionSource::new(state, element),
@@ -137,6 +138,7 @@ fn flush_text(
             continue;
         }
         super::push_ui_event(
+            state,
             Some(&mut *stream),
             canvas,
             super::UiActionSource::new(state, control),

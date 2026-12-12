@@ -160,7 +160,7 @@ pub(super) fn apply_text_input_frame(
     let before = state.direct_text_content(focused);
     for event in events {
         match event {
-            UiInputTextEvent::Committed(text) => {
+            UiInputTextEvent::Committed(text) | UiInputTextEvent::KeyText(text) => {
                 apply_op(state, focused, TextFieldOp::Commit(text));
             }
             UiInputTextEvent::CompositionEnded => clear_text_composition(state, focused),
@@ -185,27 +185,6 @@ pub(super) fn apply_text_input_frame(
 
     sync_text_composition(state, focused, composition);
 
-    let after = state.direct_text_content(focused);
-    (after != before).then(|| after.unwrap_or_default())
-}
-
-/// Type `text` into `focused` and make the edits `keys` ask for, as a key
-/// the field heard does once its `keydown` was let through. The edits wait
-/// while a composition owns the field. Reports the control's new committed
-/// text when this changed it.
-pub(super) fn apply_typed(
-    state: &mut MountedUiInstance,
-    focused: u32,
-    text: &str,
-    keys: TextEditKeys,
-) -> Option<String> {
-    let before = state.direct_text_content(focused);
-    if !text.is_empty() {
-        apply_op(state, focused, TextFieldOp::Commit(text));
-    }
-    if !state.text_field(focused).is_some_and(TextFieldState::is_composing) {
-        apply_edit_keys(state, focused, keys);
-    }
     let after = state.direct_text_content(focused);
     (after != before).then(|| after.unwrap_or_default())
 }

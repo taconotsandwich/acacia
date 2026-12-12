@@ -146,5 +146,5 @@ Package: `acacia-editor`. Zone: tooling.
 
 - `EditorSession::default` and `EditorHost::new` with `dispatch` or
   `dispatch_json`, from every composition root.
-- `install_play_backend` to give a session its play backend.
+- `install_play_backend` and `send_play_key_text` for the Game View.
 - `create_editor_host` behind the C ABI.

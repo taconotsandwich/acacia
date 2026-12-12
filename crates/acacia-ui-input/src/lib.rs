@@ -68,7 +68,7 @@ mod window;
 
 pub use capture::UiPointerCapture;
 use clipboard::apply_clipboard_frame;
-pub use default_action::ui_default_action_system;
+pub use default_action::ui_event_dispatch_system;
 use hit_test::{node_accepts_input, release_click_target, release_lands};
 pub use osk::UiOnScreenKeyboard;
 pub use platform::ui_accessibility_action_system;

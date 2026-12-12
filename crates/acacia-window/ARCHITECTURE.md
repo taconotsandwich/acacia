@@ -78,6 +78,7 @@ the same frames through `drive_pointer`, `drive_ray_pointer` and
    and close carry no input fact and never create a frame; a clipboard
    answer or pointer leave only updates a frame that exists.
 3. `begin_frame` drops edges and accumulations and keeps held state.
+   Key sequences order presses and releases, and text preserves its origin.
 4. Focus loss releases held keys in the same frame, as key transitions
    with `focus_lost_cancel`. A held pointer press stays held, since the
    platform reports its release, unless the pointer left the window,

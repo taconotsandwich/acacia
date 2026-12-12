@@ -74,59 +74,9 @@ impl Default for UiActionSource {
     }
 }
 
-/// Whether a listener hears `key` dispatched at `node`, on the path
-/// [`UiActionSink::push_node`] walks: an ancestor naming it in
-/// `acacia-on-capture` before a capture stop, `node` itself naming it, or,
-/// when the event bubbles, an ancestor naming it in `acacia-on` before a stop.
-///
-/// Naming an event there is what registers a listener for it, as
-/// `addEventListener` does on the web, and only a listener can cancel what a
-/// cancelable event goes on to do. A record reaches its target whether or
-/// not one is named, but nothing that merely reads the stream cancels it.
-pub fn has_listener(instance: &crate::mounted::MountedUiInstance, node: u32, key: UiEventKey) -> bool {
-    let dom = instance.dom();
-    let (id, phase) = (key.id, key.phase);
-    if !dom.any_on_events.contains(id, phase) && !dom.any_capture_events.contains(id, phase) {
-        return false;
-    }
-    let view = instance.view();
-    let mut ancestors = Vec::new();
-    let mut ancestor = view.live_node(node).and_then(|live| live.parent());
-    while let Some(index) = ancestor {
-        let Some(live) = view.live_node(index) else {
-            break;
-        };
-        if !live.node().is_select_picker {
-            ancestors.push(index);
-        }
-        ancestor = live.parent();
-    }
-    for &index in ancestors.iter().rev() {
-        let authored = &dom.nodes[index as usize];
-        if authored.capture_events.contains(id, phase) {
-            return true;
-        }
-        if authored.capture_stop_events.contains(id, phase) {
-            return false;
-        }
-    }
-    let target = &dom.nodes[node as usize];
-    if target.on_events.contains(id, phase) || target.capture_events.contains(id, phase) {
-        return true;
-    }
-    if !id.bubbles(phase) || target.stop_events.contains(id, phase) {
-        return false;
-    }
-    for &index in &ancestors {
-        let authored = &dom.nodes[index as usize];
-        if authored.on_events.contains(id, phase) {
-            return true;
-        }
-        if authored.stop_events.contains(id, phase) {
-            return false;
-        }
-    }
-    false
+/// Whether an active code listener hears this event on the mounted path.
+pub fn has_listener(instance: &crate::MountedUiInstance, node: u32, key: UiEventKey) -> bool {
+    instance.needs_code_path(key) && instance.has_code_listener(&UiActionSource::new(instance, node), key, true)
 }
 
 /// The sequences a reader can be served: from `oldest`, produced in
@@ -146,6 +96,7 @@ pub struct UiActionSink<'a> {
     staging: Vec<u8>,
     scratch_ancestors: Vec<u32>,
     scratch_arena: Vec<u8>,
+    pending: Option<u64>,
 }
 
 impl<'a> UiActionSink<'a> {
@@ -155,6 +106,7 @@ impl<'a> UiActionSink<'a> {
             staging: Vec::new(),
             scratch_ancestors: Vec::new(),
             scratch_arena: Vec::new(),
+            pending: None,
         }
     }
 
@@ -215,6 +167,7 @@ impl<'a> UiActionSink<'a> {
         modifiers: UiActionModifiers,
         payload: UiActionPayload,
     ) -> bool {
+        self.pending = None;
         let action = UiAction {
             canvas,
             window,
@@ -289,6 +242,7 @@ impl<'a> UiActionSink<'a> {
         modifiers: UiActionModifiers,
         payload: UiActionPayload,
     ) -> bool {
+        self.pending = None;
         if instance.needs_code_path(key) || instance.dispatch_queue.dispatching() {
             let source = UiActionSource::new(instance, node);
             return self.push_mounted(instance, canvas, source, window, key, modifiers, payload);
@@ -400,8 +354,9 @@ impl<'a> UiActionSink<'a> {
         modifiers: UiActionModifiers,
         payload: UiActionPayload,
     ) -> bool {
+        self.pending = None;
         if instance.dispatch_queue.dispatching()
-            || (instance.needs_code_path(key) && instance.has_code_listener(&source, key))
+            || (instance.needs_code_path(key) && instance.has_code_listener(&source, key, false))
         {
             if key.id.payload_kind(key.phase) != Some(payload.kind()) {
                 return false;
@@ -414,14 +369,21 @@ impl<'a> UiActionSink<'a> {
                 payload,
                 origin: source.element,
             };
-            instance.dispatch_queue.push(PendingEvent {
+            let cancelable = key.id.cancelable(key.phase) && instance.has_code_listener(&source, key, true);
+            let id = instance.dispatch_queue.push(PendingEvent {
                 action,
                 source,
                 arena: self.staging.clone(),
             });
+            self.pending = cancelable.then_some(id);
             return true;
         }
         self.push(canvas, source, window, key, modifiers, payload)
+    }
+
+    /// The last publication's pending ID if an active listener can cancel it.
+    pub fn pending_default(&self) -> Option<u64> {
+        self.pending
     }
 
     pub fn current_frame_actions(&self) -> Vec<UiActionRecord> {

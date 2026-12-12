@@ -19,9 +19,11 @@ use super::system::WindowAnswer;
 use super::*;
 use super::{drag, focus, navigate, popup, shortcut, window};
 
+mod key_defaults;
 mod keys;
 mod pointer;
 
+pub(super) use key_defaults::key_defaults;
 /// Route one ordered input step through this window's canvases. Keyboard
 /// actions accompany only a step that takes the keys.
 pub(super) fn route_step(
@@ -603,6 +605,7 @@ fn recognize_canvas_gestures(
                     contacts_held.take_over(state, stream.as_deref_mut(), frame, &pointers);
                 }
                 push_ui_event(
+                    state,
                     stream.as_deref_mut(),
                     frame.canvas,
                     UiActionSource::new(state, node),
@@ -617,6 +620,7 @@ fn recognize_canvas_gestures(
                     contacts_held.take_over(state, stream.as_deref_mut(), frame, &[facts.pointer]);
                 }
                 push_ui_event(
+                    state,
                     stream.as_deref_mut(),
                     frame.canvas,
                     UiActionSource::new(state, node),
@@ -632,8 +636,8 @@ fn recognize_canvas_gestures(
                 facts,
             } => {
                 let key = UiEventId::Click.at(UiEventPhase::End);
-                let from = super::default_action::cursor(stream.as_deref());
                 push_ui_event(
+                    state,
                     stream.as_deref_mut(),
                     frame.canvas,
                     UiActionSource::new(state, node),
@@ -646,14 +650,8 @@ fn recognize_canvas_gestures(
                     position: frame.position(facts.pointer),
                     pressed_disclosure: disclosure,
                 };
-                if let Some(records) = super::default_action::listened(state, stream.as_deref(), node, key, from) {
-                    super::default_action::hold_activation(
-                        state,
-                        vec![records],
-                        frame.modifiers,
-                        node,
-                        Some(activation),
-                    );
+                if let Some(event) = stream.as_deref().and_then(UiActionSink::pending_default) {
+                    super::default_action::hold_activation(state, event, frame.modifiers, node, Some(activation));
                 } else if invoke_pointer(
                     state,
                     stream.as_deref_mut(),

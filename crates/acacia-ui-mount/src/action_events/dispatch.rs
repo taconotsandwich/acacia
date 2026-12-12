@@ -2,9 +2,9 @@
 
 use std::collections::{BTreeMap, VecDeque};
 use std::sync::Mutex;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
-use acacia_ecs::World;
+use acacia_ecs::{Entity, World};
 use acacia_events::EngineEventQueue;
 use acacia_ui_api::{
     UiActionEvent, UiCommandError, UiCommandListener, UiCommandListenerId, UiDispatchOutcome, UiDispatchPhase,
@@ -77,19 +77,38 @@ impl MountedUiInstance {
         self.code_listeners.remove(registration)
     }
 
-    pub(super) fn has_code_listener(&self, source: &UiActionSource, key: UiEventKey) -> bool {
+    pub(super) fn has_code_listener(&self, source: &UiActionSource, key: UiEventKey, active_only: bool) -> bool {
         let matches = |element, capture: Option<bool>| {
             self.code_listeners.on(element).iter().any(|entry| {
                 entry.event == key.id
                     && entry.phase == key.phase
+                    && (!active_only || !entry.options.passive.get())
                     && capture.is_none_or(|capture| capture == entry.options.capture.get())
             })
         };
-        matches(source.element, None)
-            || source.listeners.iter().any(|ancestor| {
-                matches(ancestor.source.element, Some(true))
-                    || (key.id.bubbles(key.phase) && matches(ancestor.source.element, Some(false)))
-            })
+        for ancestor in source.listeners.iter().rev() {
+            if matches(ancestor.source.element, Some(true)) {
+                return true;
+            }
+            if ancestor.capture_stop.contains(key.id, key.phase) {
+                return false;
+            }
+        }
+        if matches(source.element, None) {
+            return true;
+        }
+        if !key.id.bubbles(key.phase) || source.stop.contains(key.id, key.phase) {
+            return false;
+        }
+        for ancestor in &source.listeners {
+            if matches(ancestor.source.element, Some(false)) {
+                return true;
+            }
+            if ancestor.source.stop.contains(key.id, key.phase) {
+                break;
+            }
+        }
+        false
     }
 
     pub(super) fn needs_code_path(&self, key: UiEventKey) -> bool {
@@ -105,13 +124,16 @@ pub(super) struct PendingEvent {
 
 #[derive(Default)]
 pub(crate) struct DispatchQueue {
-    pending: Mutex<VecDeque<PendingEvent>>,
+    pending: Mutex<VecDeque<(u64, PendingEvent)>>,
+    next: AtomicU64,
     dispatching: AtomicBool,
 }
 
 impl DispatchQueue {
-    pub(super) fn push(&self, event: PendingEvent) {
-        self.pending.lock().expect("UI dispatch queue").push_back(event);
+    pub(super) fn push(&self, event: PendingEvent) -> u64 {
+        let id = self.next.fetch_add(1, Ordering::Relaxed);
+        self.pending.lock().expect("UI dispatch queue").push_back((id, event));
+        id
     }
 
     pub(super) fn dispatching(&self) -> bool {
@@ -128,15 +150,15 @@ impl Drop for Dispatching<'_> {
 }
 
 /// Dispatch the next queued event while no UI resources are borrowed.
-pub fn dispatch_next(world: &mut World) -> Option<UiDispatchOutcome> {
+pub fn dispatch_next(world: &mut World) -> Option<(Entity, u64, UiDispatchOutcome)> {
     let queue = world.get_resource::<UiDocumentStore>()?.dispatch_queue.clone();
     if queue.dispatching() {
         return None;
     }
-    let pending = queue.pending.lock().expect("UI dispatch queue").pop_front()?;
+    let (id, pending) = queue.pending.lock().expect("UI dispatch queue").pop_front()?;
     queue.dispatching.store(true, Ordering::Relaxed);
     let _scope = Dispatching(&queue.dispatching);
-    Some(dispatch(world, pending))
+    Some((pending.action.canvas, id, dispatch(world, pending)))
 }
 
 fn dispatch(world: &mut World, mut pending: PendingEvent) -> UiDispatchOutcome {

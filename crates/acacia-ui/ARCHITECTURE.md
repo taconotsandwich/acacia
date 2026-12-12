@@ -43,10 +43,10 @@ Package: `acacia-ui`. Zone: runtime.
 
 1. `EarlyUpdate`: window input feed, then `ui_input_system` and
    `ui_accessibility_action_system`, then the script action publish,
-   so actions reach every reader before `Update`.
+   so actions reach every reader before `Update`. Each input step drains
+   its listeners and pending defaults before routing the next step.
 2. `LateUpdate`, before style: mount, extensions, script commands,
-   the cancelable defaults no script canceled, popup state and CSS
-   loads; tweens advance between this set and style.
+   popup state, synchronous listener dispatch and CSS loads; tweens advance between this set and style.
 3. `LateUpdate`: style, layout, shaping, popup placement, context
    claims and cursor sync, then semantics, the accessibility publish,
    the script snapshot, audio cues and motion requests.

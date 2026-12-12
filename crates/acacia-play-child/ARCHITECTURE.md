@@ -45,6 +45,8 @@ Package: `acacia-editor`. Zone: tooling.
 - `PlayLoop`: the state kept beside the backend that answers run mode and
   poll requests and passes every other request on.
 
+The Play input extension forwards a text-bearing key as one IPC request.
+
 ## Invariants and decisions
 
 1. A project's child is generated code: one `main` that calls

@@ -345,6 +345,7 @@ fn clear_canvas_focus(world: &mut World, window: WindowId, canvas: Entity, set_a
     let mut stream = stream_queue.as_deref_mut().map(UiActionSink::new);
     crate::systems::focus::flush_field_commit(state, stream.as_mut(), canvas, window, UiActionModifiers::EMPTY);
     push_focus_change(
+        state,
         stream.as_mut(),
         canvas,
         window,
@@ -383,6 +384,7 @@ fn restore_saved_focus(world: &mut World, window: WindowId, saved: UiSavedScreen
     let mut stream = stream_queue.as_deref_mut().map(UiActionSink::new);
     crate::systems::focus::flush_field_commit(state, stream.as_mut(), saved.canvas, window, UiActionModifiers::EMPTY);
     push_focus_change(
+        state,
         stream.as_mut(),
         saved.canvas,
         window,
@@ -434,6 +436,7 @@ fn seat_screen_initial_focus(world: &mut World, window: WindowId, canvas: Entity
     let mut stream = stream_queue.as_deref_mut().map(UiActionSink::new);
     crate::systems::focus::flush_field_commit(state, stream.as_mut(), canvas, window, UiActionModifiers::EMPTY);
     push_focus_change(
+        state,
         stream.as_mut(),
         canvas,
         window,

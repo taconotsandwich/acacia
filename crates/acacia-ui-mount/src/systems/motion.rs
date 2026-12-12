@@ -67,6 +67,7 @@ pub fn ui_motion_frame_system(world: &mut World) {
                 }
                 for node in super::scroll::wheel::rest::settle(state) {
                     super::push_ui_event(
+                        state,
                         stream.as_mut(),
                         canvas,
                         UiActionSource::new(state, node),

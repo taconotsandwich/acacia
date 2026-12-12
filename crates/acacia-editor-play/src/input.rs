@@ -45,6 +45,8 @@ pub enum PlayInput {
     /// and the game reads it so until it asks for another, as a built game
     /// reads a cursor the platform freed.
     FreeCursor,
+    /// A press and the text it produced, delivered together.
+    KeyText { key: String, text: String },
 }
 
 /// One step of a composition, as the platform reported it.

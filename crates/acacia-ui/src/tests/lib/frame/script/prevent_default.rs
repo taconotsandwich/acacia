@@ -1,11 +1,7 @@
-// -----------------------------------------------------------------------
-// Canceling what a heard action goes on to do
-//
-// An element that names a cancelable event in `acacia-on` holds the event's
-// default for the frame's scripts. A cancel a script writes in `Update` is
-// applied before the default pass in `LateUpdate`, so the default it names
-// never runs.
-// -----------------------------------------------------------------------
+use acacia_ui_api::{
+    UiDispatchOutcome, UiListenerCall, UiListenerHost, UiListenerHostKind,
+    UiListenerHosts, UiListenerId, UiListenerOptions,
+};
 
 const CHECKBOX: &str = r#"<html><head><style>
 html, body { margin: 0; }
@@ -27,27 +23,47 @@ fn box_checked(world: &World, canvas: Entity) -> bool {
     state.is_checked(node)
 }
 
+struct CheckboxListener {
+    canvas: Entity,
+    cancel: bool,
+}
+
+impl UiListenerHost for CheckboxListener {
+    fn dispatch(&self, world: &mut World, calls: &[UiListenerCall<'_>], outcome: &mut UiDispatchOutcome) {
+        assert_eq!(calls.len(), 1);
+        let mut event = acacia_ui_script::UiEvent::new(world, calls[0], outcome).unwrap();
+        assert!(event.cancelable());
+        assert_eq!(event.target(), event.current_target());
+        assert!(box_checked(world, self.canvas), "the checkbox is preactivated during dispatch");
+        if self.cancel {
+            event.prevent_default();
+        }
+        assert_eq!(event.default_prevented(), self.cancel);
+    }
+
+    fn remove(&self, _: &mut World, _: UiListenerId) {}
+}
+
 #[test]
-fn a_script_cancels_the_click_it_hears_before_the_click_toggles_the_box() {
+fn a_listener_can_roll_back_checkbox_activation_in_the_release_frame() {
     let (mut world, canvas) = world(CHECKBOX);
+    let element = world.resource::<UiDocumentStore>().get(canvas).unwrap().element_handle("box").unwrap();
     for cancel in [true, false] {
+        let mut hosts = UiListenerHosts::default();
+        hosts.set(UiListenerHostKind::Rust, CheckboxListener { canvas, cancel });
+        world.insert_resource(hosts);
+        queue(&mut world, |commands| commands.add_event_listener(
+            element,
+            UiEventId::Click,
+            UiEventPhase::End,
+            UiListenerOptions { capture: false.into(), passive: false.into(), once: true.into() },
+            UiListenerHostKind::Rust,
+            UiListenerId::new(1),
+        ));
         pointer_on_box(&mut world, true);
         frame(&mut world);
         pointer_on_box(&mut world, false);
-        let mut prevented = None;
-        frame_with(&mut world, |world| {
-            let click = published(world)
-                .into_iter()
-                .find(|action| action.what() == (acacia_ui_api::UiEventId::Click, acacia_ui_api::UiEventPhase::End))
-                .expect("the release clicks the box");
-            assert!(click.cancelable());
-            if cancel {
-                prevented = Some(queue(world, |commands| commands.prevent_default(&click)));
-            }
-        });
+        frame(&mut world);
         assert_eq!(box_checked(&world, canvas), !cancel);
-        if let Some(command) = prevented {
-            assert!(served_bool(&world, command), "the cancel reached the click's default");
-        }
     }
 }

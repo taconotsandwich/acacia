@@ -308,6 +308,7 @@ mod tests {
             modifiers: Default::default(),
             text_before: 0,
             pointer_sequence: 0,
+            key_sequence: 0,
         };
         authoring.declarations.shortcuts.push(ShortcutEntry {
             command_id: "palette.next".into(),

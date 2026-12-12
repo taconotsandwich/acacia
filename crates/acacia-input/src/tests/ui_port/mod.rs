@@ -26,6 +26,7 @@ impl FeedBuilder {
                 control_path: format!("Keyboard/{name}"),
                 modifiers: self.modifiers,
                 text_before: self.texts.len(),
+                key_sequence: self.presses.len(),
                 pointer_sequence: self.next_seq,
             });
             self.next_seq += 1;
@@ -469,6 +470,7 @@ path = "Keyboard/Space"
             control_path: "Keyboard/KeyA".into(),
             modifiers: FeedKeyModifiers::default(),
             text_before: 1,
+            key_sequence: 0,
             pointer_sequence: 0,
         }],
         text_events: vec![FeedTextEvent::Committed("a".into())],

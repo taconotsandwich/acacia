@@ -341,7 +341,7 @@ pub(super) fn keyboard(
         .text_events
         .iter()
         .filter_map(|event| match event {
-            UiInputTextEvent::Committed(text) => Some(text.as_str()),
+            UiInputTextEvent::Committed(text) | UiInputTextEvent::KeyText(text) => Some(text.as_str()),
             _ => None,
         })
         .collect();

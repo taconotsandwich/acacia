@@ -159,3 +159,56 @@ fn where_no_host_shows_file_dialogs_activating_asks_nothing() {
         assert!(files(&world, canvas, one).is_empty());
     }
 }
+
+#[test]
+fn dialog_answers_dispatch_input_change_and_cancel_in_the_receiving_pass() {
+    use acacia_ui_api::{
+        UiCommandId, UiCommandListener, UiDispatchOutcome, UiListenerCall, UiListenerHost, UiListenerHostKind,
+        UiListenerHosts, UiListenerId, UiListenerOptions,
+    };
+    use std::sync::{Arc, Mutex};
+
+    struct Observe(Arc<Mutex<Vec<(UiEventId, UiEventPhase)>>>);
+    impl UiListenerHost for Observe {
+        fn dispatch(&self, _: &mut World, calls: &[UiListenerCall<'_>], _: &mut UiDispatchOutcome) {
+            self.0
+                .lock()
+                .unwrap()
+                .extend(calls.iter().map(|call| call.action.what()));
+        }
+        fn remove(&self, _: &mut World, _: UiListenerId) {}
+    }
+    let (mut world, canvas, one, _) = page(Some(true));
+    let seen = Arc::new(Mutex::new(Vec::new()));
+    let mut hosts = UiListenerHosts::default();
+    hosts.set(UiListenerHostKind::Rust, Observe(seen.clone()));
+    world.insert_resource(hosts);
+    let state = world.resource_mut::<UiDocumentStore>().get_mut(canvas).unwrap();
+    for (id, (event, phase)) in [INPUT, CHANGE, CANCEL].into_iter().enumerate() {
+        state
+            .add_event_listener(UiCommandListener {
+                command: UiCommandId::new(id as u64 + 1),
+                element: state.identify(one),
+                listener: UiListenerId::new(id as u64 + 1),
+                event,
+                phase,
+                host: UiListenerHostKind::Rust,
+                options: UiListenerOptions {
+                    capture: false.into(),
+                    passive: true.into(),
+                    once: false.into(),
+                },
+            })
+            .unwrap();
+    }
+
+    click_at(&mut world, ON_ONE);
+    let request = requests(&mut world).remove(0);
+    answer(&mut world, &request, Ok(chosen(&["/a.png"])));
+    assert_eq!(*seen.lock().unwrap(), [INPUT, CHANGE]);
+
+    click_at(&mut world, ON_ONE);
+    let request = requests(&mut world).remove(0);
+    answer(&mut world, &request, Ok(None));
+    assert_eq!(*seen.lock().unwrap(), [INPUT, CHANGE, CANCEL]);
+}

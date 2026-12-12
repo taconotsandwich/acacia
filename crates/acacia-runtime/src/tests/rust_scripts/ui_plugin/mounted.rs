@@ -237,7 +237,7 @@ fn a_rust_listener_fault_does_not_stop_the_next_bound_method() {
             })),
         ));
     }
-    assert!(dispatch_next(&mut app.world).unwrap().default_prevented);
+    assert!(dispatch_next(&mut app.world).unwrap().2.default_prevented);
     let store = app.world.resource::<UiDocumentStore>();
     assert_eq!(
         acacia_ui_mount::presentation_text(store.get(canvas).unwrap(), title).unwrap(),
