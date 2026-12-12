@@ -111,7 +111,7 @@ pub(crate) fn settle_state(
 /// Nothing inside a disabled control or an inert subtree takes input, so
 /// nothing inside one keeps focus either. It is a blur with nowhere to go
 /// rather than a focus move, so it is published as one.
-pub fn drop_disabled(
+pub fn drop_unfocusable(
     state: &mut MountedUiInstance,
     stream: Option<&mut UiActionSink<'_>>,
     canvas: acacia_core::Entity,
