@@ -95,3 +95,12 @@ fn retirement_dispatch_chunks_exactly_at_the_entry_limit() {
         assert_eq!(captured, overflow);
     });
 }
+
+#[test]
+fn ui_dispatch_preserves_the_batch_and_returns_the_outcome_word() {
+    let mut world = world();
+    let payload = vec![4, 5, 6, 7, 8];
+    assert_eq!(dispatch_ui_event(&mut world, payload.clone()), Some(3));
+    CAPTURE.with(|capture| assert_eq!(capture.borrow().ui_events, [payload]));
+    assert_eq!(world.resource::<ManagedDispatchState>().crossing_count(), 1);
+}

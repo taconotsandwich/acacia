@@ -98,7 +98,7 @@ pub(super) fn keyboard(
         moved |= date_field::edit(state, input, |field| field.clear());
     }
     for event in &keyboard.text_events {
-        let UiInputTextEvent::Committed(text) = event else {
+        let (UiInputTextEvent::Committed(text) | UiInputTextEvent::KeyText(text)) = event else {
             continue;
         };
         for digit in text.chars().filter_map(|typed| typed.to_digit(10)) {

@@ -623,6 +623,7 @@ fn focus_change_emits_blur_focusout_focus_focusin_in_web_order_and_bubbles_only_
     let mut queue = EngineEventQueue::new();
     let mut sink = crate::action_events::UiActionSink::new(&mut queue);
     crate::systems::focus::push_focus_change(
+        &state,
         Some(&mut sink),
         canvas_entity(),
         acacia_window::PRIMARY_WINDOW_ID,
@@ -667,18 +668,39 @@ fn a_listener_on_the_path_is_what_hears_an_event() {
         r#"<div id="aside" acacia-on="reset"><p id="note"></p></div><p id="loose"></p>"#,
         r#"<div id="walled" acacia-on="click" acacia-on-capture="keyup">"#,
         r#"<div id="wall" acacia-on-stop="click"><p id="behind"></p></div></div>"#,
-        r#"<div id="gate" acacia-on-stop-capture="keydown"><div acacia-on-capture="keydown"><p id="deep"></p></div>"#,
+        r#"<div id="gate" acacia-on-stop-capture="keydown">"#,
+        r#"<div id="gate-inner" acacia-on-capture="keydown"><p id="deep"></p></div>"#,
         r#"</div></body></html>"#,
     );
-    let state = mounted(html);
-    let node = |id: &str| {
+    let mut state = mounted(html);
+    use acacia_ui_api::{UiCommandId, UiCommandListener, UiListenerHostKind, UiListenerId, UiListenerOptions};
+    for (id, element, event, phase, capture) in [
+        (1, "outer", UiEventId::Click, UiEventPhase::End, false),
+        (2, "outer", UiEventId::Focus, UiEventPhase::Start, false),
+        (3, "outer", UiEventId::Key, UiEventPhase::Start, true),
+        (4, "child", UiEventId::Submit, UiEventPhase::End, false),
+        (5, "aside", UiEventId::Reset, UiEventPhase::End, false),
+        (6, "walled", UiEventId::Click, UiEventPhase::End, false),
+        (7, "walled", UiEventId::Key, UiEventPhase::End, true),
+        (8, "gate-inner", UiEventId::Key, UiEventPhase::Start, true),
+    ] {
         state
-            .dom()
-            .nodes
-            .iter()
-            .position(|node| node.id.as_deref() == Some(id))
-            .unwrap() as u32
-    };
+            .add_event_listener(UiCommandListener {
+                command: UiCommandId::new(id),
+                element: state.element_handle(element).unwrap(),
+                listener: UiListenerId::new(id),
+                event,
+                phase,
+                host: UiListenerHostKind::Rust,
+                options: UiListenerOptions {
+                    capture: capture.into(),
+                    passive: false.into(),
+                    once: false.into(),
+                },
+            })
+            .unwrap();
+    }
+    let node = |id: &str| state.resolve(state.element_handle(id).unwrap()).unwrap();
     let heard = |id: &str, event: UiEventId, phase: UiEventPhase| {
         crate::action_events::has_listener(&state, node(id), event.at(phase))
     };
@@ -727,27 +749,4 @@ fn a_listener_on_the_path_is_what_hears_an_event() {
     );
 }
 
-/// A cancel naming any record a held default's events published cancels
-/// that default once; a record it does not follow cancels nothing.
-#[test]
-fn a_cancel_names_a_held_default_by_any_record_of_its_events() {
-    use crate::mounted::interaction::{DefaultAction, HeldDefault};
-    let mut state = mounted(r#"<html><body><form id="f"></form></body></html>"#);
-    let form = state.identify(1);
-    let held = |events: Vec<std::ops::Range<u64>>| HeldDefault {
-        events,
-        canceled: false,
-        modifiers: UiActionModifiers::EMPTY,
-        action: DefaultAction::ResetForm { form },
-    };
-    state.held_defaults = vec![held(vec![3..5, 9..10]), held(std::iter::once(5..7).collect())];
-    assert!(!state.prevent_default(2), "before every record");
-    assert!(!state.prevent_default(7), "past the second default's records");
-    assert!(state.prevent_default(9), "the first default's later event");
-    assert!(!state.prevent_default(4), "already canceled");
-    assert!(state.prevent_default(5), "where the second default's records start");
-    assert_eq!(
-        state.held_defaults.iter().map(|held| held.canceled).collect::<Vec<_>>(),
-        [true, true]
-    );
-}
+mod listeners;

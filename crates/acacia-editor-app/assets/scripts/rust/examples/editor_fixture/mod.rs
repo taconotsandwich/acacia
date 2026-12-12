@@ -15,8 +15,7 @@ pub fn prepare_project(project: &Path) -> Result<(), String> {
     imports.import_all().map_err(|error| error.to_string())?;
     drop(session);
     imports.shutdown().map_err(|error| error.to_string())?;
-    std::fs::write(project.join(".acacia-benchmark-prepared"), b"editor-project\n")
-        .map_err(|error| error.to_string())
+    std::fs::write(project.join(".acacia-benchmark-prepared"), b"editor-project\n").map_err(|error| error.to_string())
 }
 
 pub fn require_project(project: &Path) -> Result<(), String> {

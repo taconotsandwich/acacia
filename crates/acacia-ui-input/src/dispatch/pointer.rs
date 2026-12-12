@@ -9,7 +9,7 @@ use acacia_ui_api::{
     UiPointerType, UiReserved32,
 };
 
-use acacia_ui_mount::mounted::interaction::PointerActivation;
+use acacia_ui_mount::mounted::interaction::{DefaultAction, PointerActivation};
 
 use super::super::publish::{invoke_pointer, pointer_facts, push_number_changed, push_number_input};
 use super::super::routing::RoutedFrame;
@@ -184,6 +184,7 @@ pub(super) fn press(
                         routed.modifiers,
                     );
                     push_focus_change(
+                        state,
                         stream.as_deref_mut(),
                         routed.canvas,
                         routed.window,
@@ -206,6 +207,7 @@ pub(super) fn press(
                             routed.modifiers,
                         );
                         push_focus_change(
+                            state,
                             stream.as_deref_mut(),
                             routed.canvas,
                             routed.window,
@@ -251,6 +253,7 @@ pub(super) fn hold(
         match split::pointer(state, frame, *target, *position) {
             Some(split::SplitPointerEvent::Drag(owner, value)) => {
                 push_number_input(
+                    state,
                     stream.as_deref_mut(),
                     routed.canvas,
                     UiActionSource::new(state, owner),
@@ -261,6 +264,7 @@ pub(super) fn hold(
             }
             Some(split::SplitPointerEvent::Commit(owner, value)) => {
                 push_number_changed(
+                    state,
                     stream.as_deref_mut(),
                     routed.canvas,
                     UiActionSource::new(state, owner),
@@ -312,6 +316,7 @@ pub(super) fn hold(
         }
         if let Some(value) = controls::set_slider_value_from_pointer(state, slider, position[0]) {
             push_number_input(
+                state,
                 stream,
                 routed.canvas,
                 UiActionSource::new(state, slider),
@@ -383,6 +388,7 @@ pub(super) fn release(
         let current = controls::control_value(state.view(), commit.control);
         if current != commit.initial_value {
             push_number_changed(
+                state,
                 stream.as_deref_mut(),
                 routed.canvas,
                 UiActionSource::new(state, commit.control),
@@ -403,25 +409,38 @@ pub(super) fn release(
         .filter(|_| primary.hovered.is_some())
         .and_then(|point| release_click_target(state, target, point))?;
     let key = UiEventId::Click.at(UiEventPhase::End);
-    let from = default_action::cursor(stream.as_deref());
     push_pointer(state, stream.as_deref_mut(), routed, click_target, key, facts);
-    // A label's activation is a click at its control (HTML §4.10.4), so the
-    // control hears the click it is about to act on, with this pointer's
-    // facts as browsers forward them.
-    let labelled = controls::label::activatable_target(state.view(), click_target);
-    if let Some(control) = labelled {
-        push_pointer(state, stream.as_deref_mut(), routed, control, key, facts);
-    }
+    let click = stream.as_deref().and_then(UiActionSink::pending_default);
     let activation = PointerActivation {
         position: primary.position,
         pressed_disclosure,
     };
-    let listened = default_action::listened(state, stream.as_deref(), click_target, key, from).or_else(|| {
-        labelled.and_then(|control| default_action::listened(state, stream.as_deref(), control, key, from))
-    });
+    // A label's activation is a click at its control (HTML §4.10.4), so the
+    // control hears the click it is about to act on, with this pointer's
+    // facts as browsers forward them.
+    let labelled = controls::label::activatable_target(state.view(), click_target);
+    if let (Some(event), Some(_)) = (click, labelled) {
+        default_action::hold(
+            state,
+            event,
+            routed.modifiers,
+            DefaultAction::Activate {
+                target: state.identify(click_target),
+                pointer: Some(activation),
+                label_click: Some(facts),
+                pre_activation: None,
+            },
+        );
+        double_click(state, stream, routed, click_target, facts);
+        return None;
+    }
+    if let Some(control) = labelled {
+        push_pointer(state, stream.as_deref_mut(), routed, control, key, facts);
+    }
+    let listened = click.or_else(|| stream.as_deref().and_then(UiActionSink::pending_default));
     let invoked = match listened {
-        Some(records) => {
-            default_action::hold_activation(state, vec![records], routed.modifiers, click_target, Some(activation));
+        Some(event) => {
+            default_action::hold_activation(state, event, routed.modifiers, click_target, Some(activation));
             false
         }
         None => invoke_pointer(

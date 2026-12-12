@@ -110,7 +110,7 @@ pub(crate) fn adapt_gameplay_text(
     mut emit: impl FnMut(TextInputEvent),
 ) {
     for event in frame.text_events() {
-        if !text_input_enabled && matches!(event, WindowTextEvent::Committed(_)) {
+        if !text_input_enabled && matches!(event, WindowTextEvent::Committed(_) | WindowTextEvent::KeyText(_)) {
             continue;
         }
         emit(match event {
@@ -119,7 +119,7 @@ pub(crate) fn adapt_gameplay_text(
                 text: text.clone(),
                 selection: *selection,
             },
-            WindowTextEvent::Committed(text) => TextInputEvent::Commit(text.clone()),
+            WindowTextEvent::Committed(text) | WindowTextEvent::KeyText(text) => TextInputEvent::Commit(text.clone()),
             WindowTextEvent::CompositionEnded => TextInputEvent::CompositionDisabled,
         });
     }

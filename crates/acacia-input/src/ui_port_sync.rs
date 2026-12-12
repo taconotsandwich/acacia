@@ -781,6 +781,7 @@ impl InputResource {
             && last.navigation.is_none()
             && !last.submit
             && !last.cancel
+            && last.key_event.is_none()
             && last.pressed_keys.is_empty()
         {
             last.navigation = add_nav;

@@ -65,6 +65,11 @@ crate::abi_id! {
 }
 
 crate::abi_id! {
+    /// Identity of one listener within its host.
+    pub struct UiListenerId(u64);
+}
+
+crate::abi_id! {
     /// Position in the retained semantic action stream.
     pub struct UiActionCursor(u64);
 }

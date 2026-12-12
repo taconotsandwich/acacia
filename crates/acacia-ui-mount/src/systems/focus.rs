@@ -353,12 +353,13 @@ pub fn flush_field_commit(
     modifiers: UiActionModifiers,
 ) {
     if let Some(commit) = state.pending_field_commit.take() {
-        push_field_commit(stream, canvas, window, modifiers, commit);
+        push_field_commit(state, stream, canvas, window, modifiers, commit);
     }
 }
 
 /// Publish a text field's commit: `change` of its text, then of its number.
 pub fn push_field_commit(
+    state: &MountedUiInstance,
     stream: Option<&mut UiActionSink<'_>>,
     canvas: acacia_core::Entity,
     window: acacia_window::WindowId,
@@ -369,10 +370,11 @@ pub fn push_field_commit(
         return;
     };
     if let Some(text) = &commit.text {
-        crate::systems::push_text_changed(sink, canvas, commit.source.clone(), window, modifiers, text);
+        crate::systems::push_text_changed(state, sink, canvas, commit.source.clone(), window, modifiers, text);
     }
     if let Some(number) = commit.number {
         push_ui_event(
+            state,
             Some(sink),
             canvas,
             commit.source,
@@ -387,6 +389,7 @@ pub fn push_field_commit(
 /// Publish the blur/focus pair one focus move produces. Each side names the
 /// other, so a consumer sees where focus went without correlating two frames.
 pub fn push_focus_change(
+    state: &MountedUiInstance,
     mut stream: Option<&mut UiActionSink<'_>>,
     canvas: acacia_core::Entity,
     window: acacia_window::WindowId,
@@ -405,6 +408,7 @@ pub fn push_focus_change(
     let next_element = related(next.as_ref());
     if let Some(previous) = previous {
         push_ui_event(
+            state,
             stream.as_deref_mut(),
             canvas,
             previous.clone(),
@@ -414,6 +418,7 @@ pub fn push_focus_change(
             UiActionPayloadData::Focus(next_element),
         );
         push_ui_event(
+            state,
             stream.as_deref_mut(),
             canvas,
             previous,
@@ -425,6 +430,7 @@ pub fn push_focus_change(
     }
     if let Some(next) = next {
         push_ui_event(
+            state,
             stream.as_deref_mut(),
             canvas,
             next.clone(),
@@ -434,6 +440,7 @@ pub fn push_focus_change(
             UiActionPayloadData::Focus(previous_element),
         );
         push_ui_event(
+            state,
             stream,
             canvas,
             next,

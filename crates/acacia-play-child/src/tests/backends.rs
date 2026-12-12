@@ -119,6 +119,7 @@ impl PlayModeBackend for RecordingBackend {
             PlayInput::KeyLabels(labels) => format!("key_labels({})", labels.len()),
             PlayInput::Keys(keys) => format!("send_input({})", keys.join("+")),
             PlayInput::Text(text) => format!("send_text({text})"),
+            PlayInput::KeyText { key, text } => format!("send_key_text({key}, {text})"),
             PlayInput::Pointer { x, y, buttons } => {
                 format!("send_pointer({x}, {y}, {})", buttons.join("+"))
             }

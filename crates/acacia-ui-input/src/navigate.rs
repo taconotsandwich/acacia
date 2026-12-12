@@ -164,6 +164,7 @@ pub(super) fn apply(
     }
     focus::flush_field_commit(state, stream.as_deref_mut(), canvas, window, modifiers);
     push_focus_change(
+        state,
         stream.as_deref_mut(),
         canvas,
         window,

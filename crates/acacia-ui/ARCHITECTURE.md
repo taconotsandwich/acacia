@@ -43,10 +43,11 @@ Package: `acacia-ui`. Zone: runtime.
 
 1. `EarlyUpdate`: window input feed, then `ui_input_system` and
    `ui_accessibility_action_system`, then the script action publish,
-   so actions reach every reader before `Update`.
+   so actions reach every reader before `Update`. Each input step drains
+   its listeners and pending defaults before routing the next step.
 2. `LateUpdate`, before style: mount, extensions, script commands,
-   the cancelable defaults no script canceled, popup state and CSS
-   loads; tweens advance between this set and style.
+   popup state, synchronous listener dispatch and CSS loads. Tweens
+   advance between this set and style.
 3. `LateUpdate`: style, layout, shaping, popup placement, context
    claims and cursor sync, then semantics, the accessibility publish,
    the script snapshot, audio cues and motion requests.
@@ -119,7 +120,8 @@ Package: `acacia-ui`. Zone: runtime.
   and declarations name; `src/tests/inspection.rs`: canvas snapshots.
 - `src/tests/lib/`: canvas descriptors, scaling, reload, and
   `src/tests/lib/frame/` for whole frames of controls, text input,
-  scrolling, selects and collections.
+  scrolling, selects and collections. The script frame tests cover
+  synchronous listener writes, queued focus dispatch and canvas removal.
 - `tests/integration/scripting_ffi/`: the scripting FFI's UI exports
   over compiled documents.
 - `examples/platform_conformance.rs` runs its scenarios in `main`; no

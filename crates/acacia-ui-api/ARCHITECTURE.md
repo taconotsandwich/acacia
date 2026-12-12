@@ -38,7 +38,8 @@ Package: none. Zone: runtime.
 | `src/presentation.rs` | owned Rust-side presentation records |
 | `src/navigation.rs` | focus, scrolling, selection and popup vocabulary |
 | `src/authoring.rs`, `src/authoring/` | fragments, entries, manifest merge and digest |
-| `src/input_port.rs`, `src/motion.rs`, `src/audio_cue.rs` | input, text-edit, motion and audio ports, schedule set names |
+| `src/listener.rs` | listener ids, options and language-host dispatch |
+| `src/input_port.rs`, `src/motion.rs`, `src/audio_cue.rs` | input (at most one key event per step), text-edit, motion and audio ports, schedule set names |
 
 ## Key types
 
@@ -49,9 +50,9 @@ Package: none. Zone: runtime.
   the dispatch phase on each record. Wheel actions preserve pointer
   facts and the unit of their signed deltas. `UiEventSet` addresses `(id, phase)` pairs by bit.
 - `UiPresentationCommand` and `UiCommandResult`: control, class, state,
-  binding, collection and query operations a script asks of the UI,
-  and `PreventDefault` naming a published action by sequence, and
-  their answers.
+  binding, collection and query operations and their answers.
+  Listener commands carry the element, event, options
+  and identity of a callable owned by a language host.
 - `UiValue`, `UiPropertyValue`: runtime binding/collection values and
   wire control-property payloads.
 - `UiAuthoringFragment`, `UiAuthoringManifest`, `UiAuthoringEntryId`:
@@ -76,6 +77,7 @@ Package: none. Zone: runtime.
    version conflicts, missing coverage owners and duplicate surfaces.
 6. Geometry results are logical window units; no record carries a
    physical pixel or a device scale factor.
+7. The input port distinguishes key-produced text from independent commits.
 
 ## Dependencies
 

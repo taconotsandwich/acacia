@@ -8,7 +8,7 @@
 # file changes whenever the bytes on the wire change.
 
 schema_version 0
-types 164
+types 168
 events 54
 
 primitive u8 size=1 align=1 lifetime=inline
@@ -899,9 +899,31 @@ record UiCommandFindAll size=24 align=8 lifetime=arena
   field document_instance: UiDocumentInstanceId offset=8 size=8 align=8 lifetime=inline
   field selector: UiStringRef offset=16 size=8 align=4 lifetime=arena
 
-record UiCommandSequence size=16 align=8 lifetime=inline
+record UiCommandListener size=56 align=8 lifetime=inline
   field command: UiCommandId offset=0 size=8 align=8 lifetime=inline
-  field sequence: u64 offset=8 size=8 align=8 lifetime=inline
+  field element: UiElementId offset=8 size=16 align=8 lifetime=inline
+  field listener: UiListenerId offset=24 size=8 align=8 lifetime=inline
+  field event: UiEventId offset=32 size=4 align=4 lifetime=inline
+  field phase: UiEventPhase offset=36 size=4 align=4 lifetime=inline
+  field host: UiListenerHostKind offset=40 size=4 align=4 lifetime=inline
+  field options: UiListenerOptions offset=44 size=12 align=4 lifetime=inline
+
+record UiCommandListenerId size=40 align=8 lifetime=inline
+  field command: UiCommandId offset=0 size=8 align=8 lifetime=inline
+  field element: UiElementId offset=8 size=16 align=8 lifetime=inline
+  field listener: UiListenerId offset=24 size=8 align=8 lifetime=inline
+  field host: UiListenerHostKind offset=32 size=4 align=4 lifetime=inline
+
+record UiListenerOptions size=12 align=4 lifetime=inline
+  field capture: u32 offset=0 size=4 align=4 constraint=boolean lifetime=inline
+  field passive: u32 offset=4 size=4 align=4 constraint=boolean lifetime=inline
+  field once: u32 offset=8 size=4 align=4 constraint=boolean lifetime=inline
+
+enum UiListenerHostKind size=4 align=4 repr=u32 lifetime=inline
+  variant Rust = 0
+  variant Managed = 1
+
+id UiListenerId size=8 align=8 repr=u64 lifetime=inline
 
 enum UiPresentationCommandKind size=4 align=4 repr=u32 lifetime=inline
   variant ReadControlProperty = 0
@@ -934,7 +956,8 @@ enum UiPresentationCommandKind size=4 align=4 repr=u32 lifetime=inline
   variant TryReplaceSelection = 27
   variant FindAll = 28
   variant TryOpenModal = 32
-  variant PreventDefault = 33
+  variant AddEventListener = 34
+  variant RemoveEventListener = 35
 
 union UiPresentationCommand size=152 align=8 discriminant=UiPresentationCommandKind payload_offset=8 payload_size=144 lifetime=arena
   variant ReadControlProperty = 0 payload=UiCommandTargetProperty
@@ -967,7 +990,8 @@ union UiPresentationCommand size=152 align=8 discriminant=UiPresentationCommandK
   variant TryReplaceSelection = 27 payload=UiCommandTargetText
   variant FindAll = 28 payload=UiCommandFindAll
   variant TryOpenModal = 32 payload=UiCommandPopupAnchor
-  variant PreventDefault = 33 payload=UiCommandSequence
+  variant AddEventListener = 34 payload=UiCommandListener
+  variant RemoveEventListener = 35 payload=UiCommandListenerId
 
 enum UiCommandError size=4 align=4 repr=u32 lifetime=inline
   variant UnknownElement = 0

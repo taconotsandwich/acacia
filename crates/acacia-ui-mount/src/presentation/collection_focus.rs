@@ -45,6 +45,7 @@ pub fn try_presentation_collection_focus(
             acacia_ui_api::UiActionModifiers::EMPTY,
         );
         crate::systems::focus::push_focus_change(
+            state,
             stream,
             canvas,
             state.target_window,

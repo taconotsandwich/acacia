@@ -5128,6 +5128,8 @@ dependencies = [
  "acacia-scripting-ffi",
  "acacia-storage",
  "acacia-tree",
+ "acacia-ui-api",
+ "acacia-ui-script",
  "glam 0.34.2",
  "linkme",
  "rayon",

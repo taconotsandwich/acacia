@@ -32,7 +32,7 @@ pub const GAMEPAD_AXES: &[&str] = &[
 ];
 
 pub fn validate_key(key: &str) -> Result<(), String> {
-    if KEY_NAMES.contains(&key) {
+    if key == "Unidentified" || KEY_NAMES.contains(&key) {
         Ok(())
     } else {
         Err(format!("unknown keyboard control '{key}'"))

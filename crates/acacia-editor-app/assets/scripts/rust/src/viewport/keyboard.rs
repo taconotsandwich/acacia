@@ -60,7 +60,7 @@ impl Viewport {
         let Some(frame) = frame else {
             return;
         };
-        let keys = frame
+        let mut keys = frame
             .key_transitions()
             .iter()
             .filter(|key| {
@@ -83,6 +83,24 @@ impl Viewport {
             })
             .cloned()
             .collect::<Vec<_>>();
+        if focus.view == View::Game {
+            keys.retain(|key| !key.pressed);
+            keys.extend(
+                frame
+                    .key_presses()
+                    .iter()
+                    .map(|press| acacia_window::WindowKeyTransition {
+                        control_path: press.control_path.clone(),
+                        pressed: true,
+                        modifiers: press.modifiers,
+                        pointer_sequence: press.pointer_sequence,
+                        key_sequence: press.key_sequence,
+                        text_before: press.text_before,
+                        focus_lost_cancel: false,
+                    }),
+            );
+            keys.sort_by_key(|key| key.key_sequence);
+        }
         // The game takes the window's text as the platform reported it:
         // what it committed and what it composes, in the order it came.
         let text = if focus.view == View::Game {
@@ -124,28 +142,36 @@ impl Viewport {
                     return;
                 }
                 let mut input = services.viewport_input().borrow_mut();
+                let mut typed = String::new();
+                let mut text = text.into_iter().enumerate().peekable();
                 for key in keys {
+                    while let Some((_, event)) = text.next_if(|(index, _)| *index < key.text_before) {
+                        if let WindowTextEvent::KeyText(text) = event {
+                            typed.push_str(&text);
+                        } else {
+                            forward_text(&mut session, event);
+                        }
+                    }
                     // Shift+Escape frees the game's cursor and stays with the
                     // editor; plain Escape reaches the game, as in a build.
                     if key.pressed && key.modifiers.shift && key.control_path == "Keyboard/Escape" {
                         let _ = session.free_play_cursor();
+                        typed.clear();
                         continue;
                     }
                     let Some(control) = key.control_path.strip_prefix("Keyboard/") else {
                         continue;
                     };
                     let held = input.game_control(control, key.pressed);
-                    let _ = session.send_play_input(&held);
+                    if key.pressed && !typed.is_empty() {
+                        let _ = session.send_play_key_text(control, &typed);
+                    } else {
+                        let _ = session.send_play_input(&held);
+                    }
+                    typed.clear();
                 }
-                for event in text {
-                    let _ = match event {
-                        WindowTextEvent::Committed(text) => session.send_play_text(&text).map(drop),
-                        WindowTextEvent::CompositionStarted => session.send_play_composition(PlayComposition::Started),
-                        WindowTextEvent::CompositionUpdated { text, selection } => {
-                            session.send_play_composition(PlayComposition::Updated { text, selection })
-                        }
-                        WindowTextEvent::CompositionEnded => session.send_play_composition(PlayComposition::Ended),
-                    };
+                for (_, event) in text {
+                    forward_text(&mut session, event);
                 }
                 if wheel != [0.0, 0.0] {
                     let _ = session.send_play_scroll(wheel);
@@ -194,6 +220,17 @@ impl Viewport {
             }
         });
     }
+}
+
+fn forward_text(session: &mut acacia_editor::session::EditorSession, event: WindowTextEvent) {
+    let _ = match event {
+        WindowTextEvent::Committed(text) | WindowTextEvent::KeyText(text) => session.send_play_text(&text).map(drop),
+        WindowTextEvent::CompositionStarted => session.send_play_composition(PlayComposition::Started),
+        WindowTextEvent::CompositionUpdated { text, selection } => {
+            session.send_play_composition(PlayComposition::Updated { text, selection })
+        }
+        WindowTextEvent::CompositionEnded => session.send_play_composition(PlayComposition::Ended),
+    };
 }
 
 pub(super) fn is_live(snapshot: &UiPresentationSnapshot, element: UiElementId) -> bool {

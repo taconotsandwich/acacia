@@ -268,6 +268,15 @@ impl EditorSession {
         Ok(EditorCommandResult::succeeded(message, "editor", Vec::new()))
     }
 
+    /// Send the text associated with a press in the same input message.
+    pub fn send_play_key_text(&mut self, key: &str, text: &str) -> Result<(), String> {
+        crate::package::check_play_key(key)?;
+        self.play.send_input(PlayInput::KeyText {
+            key: key.to_owned(),
+            text: text.to_owned(),
+        })
+    }
+
     pub fn send_play_text(&mut self, text: &str) -> Result<EditorCommandResult, String> {
         self.play.send_input(PlayInput::Text(text.to_owned()))?;
         Ok(EditorCommandResult::succeeded(

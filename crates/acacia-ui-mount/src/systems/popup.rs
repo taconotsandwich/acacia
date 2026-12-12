@@ -195,6 +195,7 @@ pub fn open_as(
     let source = UiActionSource::new(state, reported);
     let element = source.element;
     push_ui_event(
+        state,
         stream,
         canvas,
         source,
@@ -288,6 +289,7 @@ pub fn close(
             UiPopupReason::OwnerUnmounted
         };
         push_ui_event(
+            state,
             stream.as_deref_mut(),
             canvas,
             source.clone(),

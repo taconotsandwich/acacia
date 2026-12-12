@@ -18,6 +18,7 @@ pub fn ui_input_system(world: &mut World) {
     capture::release_stale(world);
     focus::settle::settle(world);
     select::poll_native_results(world);
+    ui_event_dispatch_system(world);
 
     let mut port = world.remove_resource::<UiInputPort>().unwrap_or_default();
     if let Some(store) = world.get_resource_mut::<UiDocumentStore>() {
@@ -31,30 +32,18 @@ pub fn ui_input_system(world: &mut World) {
     port.flush_forgotten_nodes();
     let frames = std::mem::take(&mut port.frames);
     let pending_text_edits = std::mem::take(&mut port.pending_text_edits);
+    world.insert_resource(port);
 
-    let frame_context = ui_frame_context(world);
     let order = acacia_ui_mount::systems::mount::routing_order(world);
     let mut answers: Vec<WindowAnswer> = Vec::new();
-    {
-        let time = world.get_resource::<acacia_app::Time>();
-        for (window, canvases) in &order {
-            let Some(frame) = frames.iter().find(|frame| frame.window == window.0) else {
-                continue;
-            };
-            if let Some(answer) = route_window(
-                world,
-                &frame_context,
-                *window,
-                canvases,
-                time.as_deref(),
-                frame,
-                &mut port,
-            ) {
-                answers.push(answer);
-            }
+    for (window, canvases) in &order {
+        let Some(frame) = frames.iter().find(|frame| frame.window == window.0) else {
+            continue;
+        };
+        if let Some(answer) = route_window(world, *window, canvases, frame) {
+            answers.push(answer);
         }
     }
-    drop(frame_context);
 
     let took: Vec<(WindowId, acacia_core::Entity)> = answers
         .iter()
@@ -128,13 +117,15 @@ pub fn ui_input_system(world: &mut World) {
     }
 
     let reports = build_window_reports(world, &order);
-    port.submit_reports(reports);
-    world.insert_resource(port);
+    if let Some(port) = world.get_resource_mut::<UiInputPort>() {
+        port.submit_reports(reports);
+    }
 
     // After routing, so an activation's dialog is asked for in its own frame.
     file::serve_dialogs(world);
     request_tooltip_frame(world, world.get_resource::<acacia_app::Time>().as_deref());
     acacia_ui_mount::systems::selection_actions::flush_world(world);
+    ui_event_dispatch_system(world);
 }
 
 /// Refreshes [`UiWindowReport`] context claims (focus, text input, modal state)

@@ -105,6 +105,7 @@ pub struct FeedKeyPress {
     pub modifiers: FeedKeyModifiers,
     pub text_before: usize,
     pub pointer_sequence: usize,
+    pub key_sequence: usize,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -113,7 +114,9 @@ pub struct FeedKeyTransition {
     pub pressed: bool,
     pub modifiers: FeedKeyModifiers,
     pub pointer_sequence: usize,
+    pub key_sequence: usize,
     pub focus_lost_cancel: bool,
+    pub text_before: usize,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -124,6 +127,8 @@ pub enum FeedTextEvent {
         selection: Option<(usize, usize)>,
     },
     Committed(String),
+    /// Text produced by the associated key press.
+    KeyText(String),
     CompositionEnded,
 }
 

@@ -38,6 +38,12 @@ impl PlaySessionExtension for Input {
             PlayInput::KeyLabels(labels) => set_key_labels(session, labels.clone()),
             PlayInput::Keys(keys) => queue_keyboard_held(session, keys),
             PlayInput::Text(text) => queue_keyboard_text(session, text),
+            PlayInput::KeyText { key, text } => (|| {
+                controls::validate_key(key).map_err(PlayError::backend)?;
+                ensure_input_resource(session, "this play session has no input state")?;
+                session.domain_mut::<PendingInput>().queue_key_text(key, text);
+                Ok(())
+            })(),
             PlayInput::Pointer { x, y, buttons } => queue_pointer_held(session, *x, *y, buttons),
             PlayInput::Scroll { x, y } => queue_scroll(session, [*x, *y]),
             PlayInput::MouseMotion { x, y } => queue_mouse_motion(session, [*x, *y]),

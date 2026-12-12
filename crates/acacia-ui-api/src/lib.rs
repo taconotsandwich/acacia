@@ -33,6 +33,7 @@ pub mod geometry;
 pub mod ids;
 pub mod input;
 pub mod input_port;
+pub mod listener;
 pub mod manifest;
 pub mod message;
 pub mod motion;
@@ -67,21 +68,24 @@ pub use binding::{
 pub use command::{
     UiCommandBinding, UiCommandBindingUpdates, UiCommandBindingValue, UiCommandCanvas, UiCommandCollection,
     UiCommandCollectionChanges, UiCommandCollectionFocus, UiCommandCollectionRecords, UiCommandDrawList,
-    UiCommandError, UiCommandFindAll, UiCommandFindElement, UiCommandFindItem, UiCommandHitTest, UiCommandPopupAnchor,
-    UiCommandResult, UiCommandResultValue, UiCommandResultValueData, UiCommandResultValueKind, UiCommandSequence,
-    UiCommandStateName, UiCommandTarget, UiCommandTargetClass, UiCommandTargetProperty, UiCommandTargetScroll,
-    UiCommandTargetState, UiCommandTargetStateFlag, UiCommandTargetText, UiCommandTargetValue, UiCommandTreeKey,
-    UiCommandTreeKeyFlag, UiCommandWindow, UiCommandWindowDirection, UiDirectResult, UiDrawKind, UiDrawRecord,
-    UiPresentationCommand, UiPresentationCommandData, UiPresentationCommandKind, UiPresentationCommands,
+    UiCommandError, UiCommandFindAll, UiCommandFindElement, UiCommandFindItem, UiCommandHitTest, UiCommandListener,
+    UiCommandListenerId, UiCommandPopupAnchor, UiCommandResult, UiCommandResultValue, UiCommandResultValueData,
+    UiCommandResultValueKind, UiCommandStateName, UiCommandTarget, UiCommandTargetClass, UiCommandTargetProperty,
+    UiCommandTargetScroll, UiCommandTargetState, UiCommandTargetStateFlag, UiCommandTargetText, UiCommandTargetValue,
+    UiCommandTreeKey, UiCommandTreeKeyFlag, UiCommandWindow, UiCommandWindowDirection, UiDirectResult, UiDrawKind,
+    UiDrawRecord, UiPresentationCommand, UiPresentationCommandData, UiPresentationCommandKind, UiPresentationCommands,
 };
 pub use geometry::{UiElementRect, UiHitTestResult};
 pub use ids::{
     UiActionCursor, UiActionId, UiBindingId, UiCollectionFieldId, UiCollectionId, UiCommandId, UiDocumentInstanceId,
-    UiElementId, UiKeywordId, UiPointerId, UiPropertyId, UiStateId,
+    UiElementId, UiKeywordId, UiListenerId, UiPointerId, UiPropertyId, UiStateId,
 };
 pub use input::{
     UiActionModifiers, UiCursorIcon, UiPointerButton, UiPointerButtons, UiPointerFacts, UiPointerType, UiWheelDeltaMode,
 };
+#[cfg(feature = "ecs")]
+pub use listener::{UiDispatchOutcome, UiListenerCall, UiListenerHost, UiListenerHosts};
+pub use listener::{UiListenerHostKind, UiListenerOptions};
 pub use message::{
     UI_ABI_MAX_ACTION_COUNT, UI_ABI_MAX_ARENA_BYTES, UI_ABI_MAX_COMMAND_COUNT, UI_ABI_MAX_LIST_COUNT,
     UI_ABI_MAX_MESSAGE_BYTES, UI_ABI_MESSAGE_ALIGN, UiAbiMessageHeader, UiMessage, UiMessageRootKind, UiMessageWriter,

@@ -285,6 +285,8 @@ mod wiring {
         install_native_script_teardown_observer(&mut app.world, handle.clone());
         install_native_script_activity_observer(&mut app.world, handle.clone());
         acacia_script_rs::methods::install_native_script_methods(&mut app.world, handle.clone());
+        #[cfg(feature = "acacia-ui")]
+        acacia_script_rs::ui::install_ui_listener_host(&mut app.world, handle.clone());
         install_lifecycle_systems(app, &handle);
         acacia_script_rs::behavior::install_behavior_systems(&mut app.schedule, handle.clone());
 

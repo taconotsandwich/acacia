@@ -105,8 +105,8 @@ an app that recorded a `StartupFailure` and returns the error.
   `--no-default-features` and the project's selection.
 - `server`: `ServerPlugins`, `run_server`, ctrlc. `internal-window`:
   `run_native`, `android_main`, the web entry.
-- `scripting` (C#), `scripting-rs` (Rust); `native-plugin-dylib` (with
-  `hot-reload`) or `native-plugin-embedded`.
+- `scripting` (C#), `scripting-rs` (Rust, with UI listeners under `acacia-ui`);
+  `native-plugin-dylib` (with `hot-reload`) or `native-plugin-embedded`.
 - `application`: `APPLICATION_PLUGINS`, `acacia-console`. `profiler`:
   `ProfilerInspectionPlugin`. `remote-inspection`: `RemoteInspectionPlugin`.
   `project-tests`: `build_test_app`, `TestAppOptions`. `editor-host`:
@@ -118,8 +118,8 @@ an app that recorded a `StartupFailure` and returns the error.
 
 ## Testing
 
-- Lib tests only, under `src/tests/`; `src/tests/source_layout.rs` pins
-  the web boot's order and modules. `breadth.acacia-runtime` needs dotnet.
+- Lib tests under `src/tests/` cover the mounted Rust listener host.
+  `src/tests/source_layout.rs` pins the web boot's order and modules. `breadth.acacia-runtime` needs dotnet.
 - By exact name: `gpu.runtime-camera2d-jobs` runs
   `tests::render_2d::runtime_2d_render_pipeline_draws_every_camera2d`,
   `net.headless-runtime` `network_package_installs_an_inert_world_session`,

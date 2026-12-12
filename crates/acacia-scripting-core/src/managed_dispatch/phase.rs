@@ -106,7 +106,9 @@ pub fn dispatch_phase_unflushed(
     };
     let active_dispatch = ActiveDispatchScope::enter(world, dispatch_serial);
     let result = catch_unwind(AssertUnwindSafe(|| {
-        cross_world(world, || invoke(callback, &mut state, request_header, storage_epoch))
+        cross_world(world, || {
+            invoke(callback, &mut state, request_header, storage_epoch, false);
+        })
     }));
     active_dispatch.exit(world);
     world.insert_resource(state);

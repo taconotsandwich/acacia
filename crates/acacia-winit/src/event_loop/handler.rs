@@ -331,29 +331,27 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
                     .get(&id)
                     .copied()
                     .unwrap_or_default();
-                // `event.text` follows the logical key, so named keys such as
-                // Home carry none, but Ctrl+A still reports "a": command
-                // chords must not reach text fields.
+                let name = match event.physical_key {
+                    PhysicalKey::Code(code) => keycode_to_control_name(code),
+                    _ => "Unknown",
+                };
+                let name = if name == "Unknown" { "Unidentified" } else { name };
+                // Command chords may carry printable text, but it belongs to the command.
                 if event.state == ElementState::Pressed
                     && !is_command_chord(modifiers, ALTGR_REPORTS_CTRL_ALT)
                     && let Some(text) = event.text.as_deref()
                 {
-                    self.push_committed_text(id, text);
+                    self.push_text(id, text, WindowTextEvent::KeyText);
                 }
-                if let PhysicalKey::Code(key_code) = event.physical_key {
-                    let name = keycode_to_control_name(key_code);
-                    if name != "Unknown" {
-                        self.push_window_event(
-                            id,
-                            WindowEventKind::KeyboardInput {
-                                control_path: format!("Keyboard/{name}"),
-                                pressed: event.state == ElementState::Pressed,
-                            },
-                        );
-                        #[cfg(target_arch = "wasm32")]
-                        self.request_web_redraw();
-                    }
-                }
+                self.push_window_event(
+                    id,
+                    WindowEventKind::KeyboardInput {
+                        control_path: format!("Keyboard/{name}"),
+                        pressed: event.state == ElementState::Pressed,
+                    },
+                );
+                #[cfg(target_arch = "wasm32")]
+                self.request_web_redraw();
             }
 
             WindowEvent::ModifiersChanged(modifiers) => {
@@ -379,7 +377,7 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
                         }),
                     );
                 }
-                Ime::Commit(text) => self.push_committed_text(id, &text),
+                Ime::Commit(text) => self.push_text(id, &text, WindowTextEvent::Committed),
                 Ime::Disabled => {
                     self.push_window_event(
                         id,

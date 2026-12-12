@@ -206,6 +206,25 @@ impl<'w> ScriptCtx<'w> {
         self
     }
 
+    #[cfg(feature = "ui")]
+    pub(crate) fn ui_listener_instance(&self) -> crate::ui::ListenerInstance {
+        let component = self.self_cid.expect("UI listeners require a running script instance");
+        let identity = self
+            .native_script_states()
+            .and_then(|states| states.attachment_identity(self.entity, component))
+            .expect("UI listeners require an attached script instance");
+        crate::ui::ListenerInstance {
+            entity: self.entity,
+            component,
+            identity,
+        }
+    }
+
+    #[cfg(feature = "ui")]
+    pub(crate) fn ui_listener_table(&self) -> Option<Borrow<'_, crate::ui::ListenerTable>> {
+        self.world_access().resources().borrow::<crate::ui::ListenerTable>()
+    }
+
     pub(crate) fn for_behavior(mut self, cid: ComponentTypeId) -> Self {
         self.self_cid = Some(cid);
         self.behavior_owner = Some(cid);

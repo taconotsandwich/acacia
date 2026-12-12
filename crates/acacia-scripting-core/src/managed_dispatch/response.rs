@@ -10,7 +10,8 @@ pub(super) fn invoke(
     state: &mut ManagedDispatchState,
     request: crate::script_packet::PacketHeader,
     storage_epoch: u64,
-) {
+    expects_outcome: bool,
+) -> u32 {
     state.crossing_count = state
         .crossing_count
         .checked_add(1)
@@ -63,6 +64,18 @@ pub(super) fn invoke(
         );
     }
     if header.status == PacketStatus::Ok {
+        if expects_outcome {
+            let start = crate::script_packet::PACKET_HEADER_BYTES;
+            assert_eq!(header.records_offset, 0);
+            assert_eq!(header.record_count, 0);
+            assert_eq!(header.payload_offset as usize, start);
+            assert_eq!(header.payload_length, 4);
+            assert_eq!(header.used_bytes as usize, start + 4);
+            let word = u32::from_le_bytes(state.packet[start..start + 4].try_into().unwrap());
+            assert_eq!(word & !7, 0, "invalid UI dispatch outcome flags");
+            crate::script_fatal::bail_with_fatal(fatal);
+            return word;
+        }
         response.validate_empty_body().unwrap_or_else(|error| {
             panic!(
                 "{}",
@@ -73,7 +86,7 @@ pub(super) fn invoke(
             )
         });
         crate::script_fatal::bail_with_fatal(fatal);
-        return;
+        return 0;
     }
     let detail = response
         .utf8(header.payload_offset, header.payload_length, "managed dispatch error")

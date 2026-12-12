@@ -52,6 +52,16 @@ fn encode_control_payload(
     record: &DispatchControlRecord,
 ) {
     match control {
+        DispatchControlBatch::DispatchUiEvent { payload } => {
+            let size = u32::try_from(payload.len()).expect("UI dispatch payload exceeds u32");
+            let mut bytes = vec![0; 8 + align8(payload.len())];
+            bytes[..4].copy_from_slice(&size.to_le_bytes());
+            bytes[8..8 + payload.len()].copy_from_slice(payload);
+            let range = builder
+                .append_bytes(&bytes, "UI dispatch event")
+                .expect("UI dispatch encoding");
+            assert_eq!(range.offset(), record.entries_offset);
+        }
         DispatchControlBatch::Method { target, payload } => {
             use crate::script_packet::DispatchMethodEntry;
             let offset = align8(record.entries_offset as usize + DispatchMethodEntry::SIZE);

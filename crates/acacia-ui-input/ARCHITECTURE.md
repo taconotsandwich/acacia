@@ -27,7 +27,7 @@ Package: `acacia-ui`. Zone: runtime.
 | `src/routing.rs`, `src/dispatch.rs`, `src/hit_test.rs` | one window's ordered steps across its canvases, at the positions and targets `acacia-ui-mount`'s `systems::window_hit` reads; click targets |
 | `src/capture.rs` | `UiPointerCapture`: the element each pressed pointer belongs to, and whether its press asked for a context menu and stayed within the drag slop |
 | `src/reduce.rs`, `src/publish.rs` | the shared state changes (`::slider-thumb` hover/active part states) and published actions; button/`command`/`commandfor` activation resolves through the nearest activatable ancestor (a custom command's id hashes it with its `--`) while `click` targets the clicked child and bubbles, a label's then fires at its control; keys activate with a synthetic `click` (a link on Enter, a button on Enter down or Space up); a submit button reports `submit` at its form, a reset button reports `reset` at it and then resets it, and Enter in a single-line field submits implicitly |
-| `src/default_action.rs` | `ui_default_action_system`; holding a cancelable event's default (a click's activation, with its checkbox or radio changed as it is dispatched, a reset, a built-in command, a popup's submission, what keys activate, submit, type or edit, what assistive technology's click activates) and running it, or putting the click's change back when canceled |
+| `src/default_action.rs`, `src/dispatch/key_defaults.rs` | drain listeners and click-family continuations between steps; publish keys before applying their defaults |
 | `src/navigate.rs`, `src/shortcut.rs` | focus movement from keys, `aria-keyshortcuts` chords |
 | `src/field_input.rs`, `src/text_edit.rs`, `src/clipboard.rs` | text field keys, IME claims, copy, cut and paste |
 | `src/select.rs`, `src/picker.rs`, `src/date_field.rs`, `src/file.rs`, `src/collection.rs`, `src/tree.rs`, `src/panels.rs`, `src/split.rs` | selects; input pickers (activating a color or date-like input opens or closes its picker; a press on the input is no press away from it; in a color picker a pointer drags the colour area and strips and the arrows and Page Up/Down step the colour, each pick an `input`); date-like inputs (`date_field.rs`: closed, the arrows move between and step segments, digits fill and Backspace or Delete empty one, Alt with Up or Down opens; open, the arrows and Page Up/Down move through the calendar or step the time column and Enter or a click on a cell picks; each edit that changes the value is `input` then `change`); file inputs (`file.rs`: activating one asks its window's `WindowFileDialogs` for a dialog where a host shows them, and the answer is `input` then `change` for new files, `cancel` otherwise); collections, trees, tabs, split views |
@@ -38,7 +38,7 @@ Package: `acacia-ui`. Zone: runtime.
 
 ## Key types
 
-- `ui_input_system`: the one routing pass per frame; `ui_default_action_system` runs the defaults it held.
+- `ui_input_system`: the one routing pass per frame; `ui_event_dispatch_system` drains pending events and defaults.
 - `UiPointerCapture`: pointer to element bindings while pressed.
 - `UiOnScreenKeyboard`: the open on-screen keyboard per window.
 
@@ -51,9 +51,9 @@ Package: `acacia-ui`. Zone: runtime.
    `pending_text_edits`, routes each window in the order `acacia-ui-mount`
    gives, applies pending text-edit commands to the focused field, writes
    the window reports back, then serves file inputs' file dialogs.
-3. In `LateUpdate`, after script commands, `ui_default_action_system` runs
-   held defaults no listener canceled; `publish_ui_context_claims` refreshes
-   context claims after scripts, popups and layout changed focus.
+3. Input drains listeners after native select and file answers and between
+   routing steps. In `LateUpdate`, event dispatch runs after popup state
+   and again after cursor work. Context claims refresh after layout.
 
 ## Invariants and decisions
 
@@ -108,13 +108,11 @@ Package: `acacia-ui`. Zone: runtime.
     `wheel` precedes scrolling; `contextmenu` follows the release of a
     press within the drag slop; `dragenter` precedes `dragleave`; an edit
     fires `input` and its commit `change`, before `blur` or `submit`.
-14. A cancelable event's default (DOM §2.10) waits only while an element on its path names the event in
-    `acacia-on` or `acacia-on-capture`, the one way to register a listener; it runs in that frame's
-    `LateUpdate`, after the cancels scripts wrote. A hop to a further listened cancelable event waits one
-    more frame; a hop nothing listens to runs at once. A canceled click puts back the checkedness its
-    checkbox or radio took as it was dispatched (HTML §4.10.5.5, legacy-canceled-activation). A `keydown`'s
-    default holds the text its key types and the edits it makes, never what an IME composition commits;
-    an invoke from assistive technology is a click, as a key's activation is.
+14. Markup is a passive record listener. Authored key claims contribute to
+    gameplay input arbitration. A canceled keydown skips its step's
+    defaults and key-produced text. Independent commits still apply.
+    Click-family defaults continue in the input pass, and a canceled
+    click restores preactivation state.
 
 ## Dependencies
 
@@ -146,4 +144,4 @@ Package: `acacia-ui`. Zone: runtime.
 ## Entry points
 
 - `ui_input_system` and `ui_accessibility_action_system` in the `EarlyUpdate` UI input set, and
-  `ui_default_action_system` and `publish_ui_context_claims` in `LateUpdate`, scheduled by `crates/acacia-ui/src/plugin.rs`.
+  `ui_event_dispatch_system` and `publish_ui_context_claims` in `LateUpdate`, scheduled by `crates/acacia-ui/src/plugin.rs`.

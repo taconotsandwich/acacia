@@ -30,6 +30,7 @@ Package: `acacia-core`. Zone: runtime.
 | `runners`, `application`, `schedule`, `invoke` | The fixed, update (fused `Start`) and late runners and the application-signal runner; their phases and node keys; `invoke_callback`, the one dispatch primitive |
 | `parallel`, `teardown`, `behavior` | `DeclaredScriptNode` and `install_declared_script_nodes`; the despawn observer; `Behaviors`, `pump_behaviors`, `install_behavior_systems` |
 | `methods`, `rpc`, `replication` | `invoke_native_method` for timeline clips; `ScriptRpcMethods` and `invoke_native_rpc`; `script_field_metadata`, the canonical C# field metadata |
+| `ui` | Bound script methods and their per-world callback table for the linked Rust image |
 | `manifest_json`, `editor`, `diagnostics`, `profiler`, `reference` | Manifest renderers; `EDITOR_DECLARATIONS`, `EDITOR_CALLBACKS`; `install_fault_observer`; `Profiler`; `NodeRef` |
 
 ## Key types
@@ -118,17 +119,16 @@ Package: `acacia-core`. Zone: runtime.
   component; `acacia-boot` turns it on.
 - `replication` (for `acacia-net`) compiles `replication`; `profiler`
   makes `Profiler` record through `acacia-profiler`.
+- `ui`: the synchronous listener host, activated by the player's UI package.
 
 ## Testing
 
 - `src/tests/` mirrors the modules; `equivalence` runs one program
   declared and exclusive, `soundness` holds the guard-laundering and
   provenance suites, `nostd_surface` keeps std use gated.
-- Test binaries: `plugin` (fields, collections, nested, data, editor,
-  methods, field access, shadowing), `integration` (former names, managed
-  golden mirrors, `tree_interop`, `persistence_interop`), `data_only`,
-  `behavior_plugin`, and `scripting_diagnostics`, a `trybuild` suite over
-  `tests/fixtures/scripting/` run only by its step.
+- Test binaries: `plugin`, `integration`, `data_only`, `behavior_plugin`,
+  and `scripting_diagnostics`, a `trybuild` suite over
+  `tests/fixtures/scripting/` run by its step.
 - No breadth step (`NAMED_STEP_PACKAGES`). Steps: `fast.script-rs-tests`,
   `fast.script-rs-parallel-tests`, `fast.script-rs-doc-tests`,
   `fast.script-rs-persistence-tests`, `fast.coroutines-sequential`,

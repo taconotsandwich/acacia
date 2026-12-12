@@ -156,6 +156,7 @@ pub fn move_presentation_focus(
         UiActionModifiers::EMPTY,
     );
     push_focus_change(
+        state,
         stream,
         canvas,
         state.target_window,
@@ -179,6 +180,7 @@ fn seat(
     let window = state.target_window;
     crate::systems::focus::flush_field_commit(state, stream.as_deref_mut(), canvas, window, UiActionModifiers::EMPTY);
     push_focus_change(
+        state,
         stream,
         canvas,
         window,

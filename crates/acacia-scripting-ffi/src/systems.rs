@@ -14,11 +14,11 @@ pub use index::ScriptDispatchIndex;
 pub(crate) use index::{index_attached_script, indexed_handles_for_entity, remove_indexed_script, set_indexed_enabled};
 #[cfg(test)]
 pub(crate) use sequential::run_script_dispatch_scope;
-pub use sequential::run_script_dispatch_scope_dyn;
 pub use sequential::{
     discard_script_commands, script_active_transitions, script_application_signal, script_fixed_update,
     script_late_update, script_swap_events, script_update,
 };
+pub use sequential::{dispatch_ui_event, run_script_dispatch_scope_dyn};
 pub use teardown::{
     begin_managed_play_teardown, end_managed_play_teardown, install_script_teardown_observer, is_script_retiring,
 };

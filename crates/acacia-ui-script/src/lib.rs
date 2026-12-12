@@ -26,6 +26,7 @@ mod collection;
 mod commands;
 mod direct;
 mod draw;
+mod event;
 mod project;
 mod proxy;
 mod query;
@@ -43,6 +44,7 @@ mod value;
 pub use action::{UiActionEvent, UiScriptActionCursor};
 pub use arena::{UiMessageArena, arena_slice, arena_str};
 pub use commands::UiPresentationCommands;
+pub use event::UiEvent;
 pub use snapshot::{UiDocumentSnapshot, UiPresentationSnapshot, UiScriptCommandResults};
 pub use systems::{ui_script_action_publish_system, ui_script_command_system, ui_script_snapshot_system};
 

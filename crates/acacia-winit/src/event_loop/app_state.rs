@@ -259,13 +259,13 @@ impl AcaciaApp {
     /// is on. The UI reads the text after the press that came before it;
     /// gameplay hears it only while the window asks for text (see
     /// `advance_window_input_frames`).
-    fn push_committed_text(&mut self, id: AcaciaWindowId, text: &str) {
+    fn push_text(&mut self, id: AcaciaWindowId, text: &str, event: fn(String) -> WindowTextEvent) {
         if !is_text_input(text) {
             return;
         }
         self.push_window_event(
             id,
-            WindowEventKind::Text(WindowTextEvent::Committed(text.to_owned())),
+            WindowEventKind::Text(event(text.to_owned())),
         );
     }
 

@@ -18,6 +18,7 @@ use crate::navigation::{UiFocusDirection, UiScrollAlignment};
 use crate::option::UiOptionElementId;
 use crate::style::UiPropertyValue;
 use crate::value::UiValue;
+use crate::{UiEventId, UiEventPhase, UiListenerHostKind, UiListenerId, UiListenerOptions};
 
 crate::abi_record! {
     /// A command naming only its target element.
@@ -221,12 +222,25 @@ crate::abi_record! {
 }
 
 crate::abi_record! {
-    /// A command naming one published action by its sequence.
-    pub struct UiCommandSequence {
-        /// Identity of this command.
+    /// Register one listener for an event on an element.
+    pub struct UiCommandListener {
         pub command: UiCommandId,
-        /// Sequence of the action record the command names.
-        pub sequence: u64,
+        pub element: UiElementId,
+        pub listener: UiListenerId,
+        pub event: UiEventId,
+        pub phase: UiEventPhase,
+        pub host: UiListenerHostKind,
+        pub options: UiListenerOptions,
+    }
+}
+
+crate::abi_record! {
+    /// Remove a listener from an element.
+    pub struct UiCommandListenerId {
+        pub command: UiCommandId,
+        pub element: UiElementId,
+        pub listener: UiListenerId,
+        pub host: UiListenerHostKind,
     }
 }
 
@@ -294,8 +308,8 @@ crate::abi_union! {
             FindAll = 28 (arguments: UiCommandFindAll),
             /// Open one modal popup, with an optional explicit anchor.
             TryOpenModal = 32 (arguments: UiCommandPopupAnchor),
-            /// Cancel what a published cancelable action would go on to do.
-            PreventDefault = 33 (arguments: UiCommandSequence),
+            AddEventListener = 34 (arguments: UiCommandListener),
+            RemoveEventListener = 35 (arguments: UiCommandListenerId),
         }
     }
 }
@@ -338,6 +352,7 @@ const _: () = {
     assert!(starts_with_command(UiCommandDrawList::ABI_FIELDS));
     assert!(starts_with_command(UiCommandTargetText::ABI_FIELDS));
     assert!(starts_with_command(UiCommandFindAll::ABI_FIELDS));
-    assert!(starts_with_command(UiCommandSequence::ABI_FIELDS));
+    assert!(starts_with_command(UiCommandListener::ABI_FIELDS));
+    assert!(starts_with_command(UiCommandListenerId::ABI_FIELDS));
     assert!(core::mem::size_of::<UiPresentationCommand>() == 152);
 };

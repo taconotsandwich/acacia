@@ -72,7 +72,7 @@ impl InputQueue {
                 PendingInputEvent::Key { name, pressed } => {
                     (u32::MAX, format!("Keyboard/{name}").into(), ActionValue::Bool(*pressed))
                 }
-                PendingInputEvent::Text(text) => {
+                PendingInputEvent::Text(text) | PendingInputEvent::KeyText(text) => {
                     if text_input_claimed {
                         frame.text.push(TextInputEvent::Commit(text.clone()));
                     }

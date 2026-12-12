@@ -89,6 +89,37 @@ fn a_proxy_answers_lookups_from_the_facts_forwarded_to_it() {
 }
 
 #[test]
+fn proxy_listener_registration_requires_the_world() {
+    use acacia_ui_api::{
+        UiCommandListener, UiEventId, UiEventPhase, UiListenerHostKind, UiListenerId, UiListenerOptions,
+        UiPresentationCommandKind,
+    };
+
+    let (world, canvas) = world(CONTROLS);
+    let (_, proxy) = presenting(&world, canvas);
+    let add = batch(|_| {
+        vec![UiPresentationCommandData::AddEventListener(UiCommandListener {
+            command: UiCommandId::new(1),
+            element: element(&world, canvas, "go"),
+            listener: UiListenerId::new(2),
+            event: UiEventId::Click,
+            phase: UiEventPhase::End,
+            host: UiListenerHostKind::Managed,
+            options: UiListenerOptions {
+                capture: false.into(),
+                passive: false.into(),
+                once: false.into(),
+            },
+        })]
+    });
+    assert_eq!(
+        proxy.execute(&add),
+        Err(crate::UiProxyError::NeedsWorld(UiPresentationCommandKind::AddEventListener))
+    );
+    assert!(proxy.take_recorded().is_empty());
+}
+
+#[test]
 fn forwarded_actions_read_on_a_proxy_as_they_read_on_the_owning_world() {
     let (mut world, canvas) = world(CONTROLS);
     let other = add_canvas(&mut world, CONTROLS, acacia_window::PRIMARY_WINDOW_ID, 1);

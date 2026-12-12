@@ -131,3 +131,116 @@ fn a_linked_script_mutates_compiled_mounts_and_rejects_recycled_handles() {
     app.update();
     assert!(app.world.resource::<UiPresentationSnapshot>().documents().is_empty());
 }
+
+#[derive(Clone, Default)]
+#[acacia_script_rs::script]
+struct ListenerDriver {
+    registered: bool,
+}
+
+impl acacia_script_rs::Update for ListenerDriver {
+    fn update(&mut self, ctx: &mut acacia_script_rs::ScriptCtx<'_>) {
+        if self.registered {
+            return;
+        }
+        let Some(title) = ctx
+            .resource::<UiPresentationSnapshot>()
+            .and_then(|snapshot| Some(snapshot.documents().first()?.elements.first()?.element))
+        else {
+            return;
+        };
+        let listeners = [Self::fault, Self::write].map(|method| acacia_script_rs::ui::UiListener::method(ctx, method));
+        for listener in listeners {
+            listener
+                .register(
+                    ctx,
+                    title,
+                    UiEventId::Click,
+                    UiEventPhase::End,
+                    acacia_ui_api::UiListenerOptions {
+                        capture: false.into(),
+                        passive: false.into(),
+                        once: true.into(),
+                    },
+                )
+                .expect("the player installed the Rust listener host");
+        }
+        self.registered = true;
+    }
+}
+
+impl ListenerDriver {
+    fn fault(&mut self, _event: &mut acacia_ui_script::UiEvent<'_>, _ctx: &mut acacia_script_rs::ScriptCtx<'_>) {
+        panic!("listener fault fixture");
+    }
+
+    fn write(&mut self, event: &mut acacia_ui_script::UiEvent<'_>, ctx: &mut acacia_script_rs::ScriptCtx<'_>) {
+        assert_eq!(event.target(), event.current_target());
+        event.prevent_default();
+        ctx.resource_mut::<UiPresentationCommands>()
+            .unwrap()
+            .set_text(event.target(), "listener wrote");
+    }
+}
+
+#[test]
+fn a_rust_listener_fault_does_not_stop_the_next_bound_method() {
+    use acacia_ui_mount::action_events::{UiActionSink, dispatch::dispatch_next};
+
+    let _fixture_guard = super::super::fixtures::lock_fixtures();
+    let mut app = super::super::fixture_app();
+    UiPlugin.build(&mut app);
+    app.add_resource(WindowState {
+        width: 320,
+        height: 240,
+        ..WindowState::default()
+    });
+    let canvas = canvas(&mut app, PRIMARY_WINDOW_ID);
+    app.run_once();
+    let title = app
+        .world
+        .resource::<UiDocumentStore>()
+        .get(canvas)
+        .unwrap()
+        .element_handle("title")
+        .unwrap();
+    app.world.resource_mut::<UiPresentationCommands>().declare_access(title);
+    ui_script_snapshot_system(&mut app.world);
+    wire_native_rust_scripts(&mut app).unwrap();
+    PendingScriptFields::register(&mut app.world);
+    author_on_new(&mut app, "acacia_runtime::ListenerDriver");
+    run_native_boot_attach(&mut app).unwrap();
+    app.update();
+
+    {
+        let mut queue = app.world.resources().borrow_mut::<EngineEventQueue>().unwrap();
+        let store = app.world.resource::<UiDocumentStore>();
+        let mounted = store.get(canvas).unwrap();
+        assert!(UiActionSink::new(&mut queue).push_node(
+            mounted,
+            canvas,
+            mounted.resolve(title).unwrap(),
+            PRIMARY_WINDOW_ID.0,
+            UiEventId::Click.at(UiEventPhase::End),
+            UiActionModifiers::EMPTY,
+            UiActionPayload::new(UiActionPayloadData::Pointer(UiPointerFacts {
+                pointer: UiPointerId::ZERO,
+                pointer_type: UiPointerType::Mouse,
+                button: UiPointerButton::Primary,
+                buttons: UiPointerButtons::EMPTY,
+                window_x: 0.0,
+                window_y: 0.0,
+                delta_x: 0.0,
+                delta_y: 0.0,
+                pressure: UiUnitScalar::ZERO,
+                click_count: 1,
+            })),
+        ));
+    }
+    assert!(dispatch_next(&mut app.world).unwrap().2.default_prevented);
+    let store = app.world.resource::<UiDocumentStore>();
+    assert_eq!(
+        acacia_ui_mount::presentation_text(store.get(canvas).unwrap(), title).unwrap(),
+        "listener wrote"
+    );
+}

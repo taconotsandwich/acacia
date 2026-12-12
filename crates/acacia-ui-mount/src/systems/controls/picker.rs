@@ -384,6 +384,7 @@ pub fn push_value_event(
         return;
     };
     crate::systems::push_ui_event(
+        state,
         Some(stream),
         canvas,
         UiActionSource::new(state, input),

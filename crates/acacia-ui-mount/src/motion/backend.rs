@@ -164,6 +164,7 @@ impl UiPropertyBackend for MountUiPropertyBackend {
             };
             if crate::systems::motion_events::wanted_for_node(state.dom(), live.state(), node_idx, key.id, key.phase) {
                 crate::systems::push_ui_event(
+                    state,
                     stream.as_mut(),
                     canvas,
                     UiActionSource::new(state, node_idx),

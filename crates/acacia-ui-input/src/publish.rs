@@ -45,9 +45,9 @@ pub(super) fn keyboard_target(
     keyboard: &UiInputKeyStep,
 ) -> Option<(u32, UiActionModifiers)> {
     let space_released = keyboard
-        .key_events
-        .iter()
-        .any(|key| key.key == "Space" && key.phase == UiEventPhase::End);
+        .key_event
+        .as_ref()
+        .is_some_and(|key| key.key == "Space" && key.phase == UiEventPhase::End);
     if space_released
         && let Some(armed) = state.space_activation.take()
         && state.focused_node == Some(armed)
@@ -122,13 +122,11 @@ fn submit_or_reset_form(
         return false;
     };
     if controls::form::is_reset_button(view, button) {
-        let from = default_action::cursor(stream.as_deref());
         push_form_reset(state, stream.as_deref_mut(), canvas, window, modifiers, form);
-        let key = UiEventId::Reset.at(UiEventPhase::End);
-        match default_action::listened(state, stream.as_deref(), form, key, from) {
-            Some(records) => {
+        match stream.as_deref().and_then(UiActionSink::pending_default) {
+            Some(event) => {
                 let form = state.identify(form);
-                default_action::hold(state, vec![records], modifiers, DefaultAction::ResetForm { form });
+                default_action::hold(state, event, modifiers, DefaultAction::ResetForm { form });
             }
             None => {
                 controls::form::reset(state, form);
@@ -156,6 +154,7 @@ pub(super) fn push_form_submit(
     action: UiActionId,
 ) {
     push_ui_event(
+        state,
         stream,
         canvas,
         UiActionSource::new(state, form),
@@ -179,6 +178,7 @@ fn push_form_reset(
     form: u32,
 ) {
     push_ui_event(
+        state,
         stream,
         canvas,
         UiActionSource::new(state, form),
@@ -239,11 +239,9 @@ pub(super) fn activate_without_pointer(
     select_host: Option<&mut super::select::SelectMenuHost<'_>>,
 ) {
     if click {
-        let from = default_action::cursor(stream.as_deref());
         push_synthetic_click(state, stream.as_deref_mut(), canvas, window, modifiers, target);
-        let key = UiEventId::Click.at(UiEventPhase::End);
-        if let Some(records) = default_action::listened(state, stream.as_deref(), target, key, from) {
-            default_action::hold_activation(state, vec![records], modifiers, target, None);
+        if let Some(event) = stream.as_deref().and_then(UiActionSink::pending_default) {
+            default_action::hold_activation(state, event, modifiers, target, None);
             return;
         }
     }
@@ -276,6 +274,7 @@ fn invoke_text_input(
     {
         focus::flush_field_commit(state, stream.as_deref_mut(), canvas, window, modifiers);
         focus::push_focus_change(
+            state,
             stream,
             canvas,
             window,
@@ -420,6 +419,7 @@ pub(super) fn activate(
         };
         if let Some(command_target) = command_target {
             push_ui_event(
+                state,
                 stream.as_deref_mut(),
                 canvas,
                 UiActionSource::new(state, command_target),
@@ -448,6 +448,7 @@ pub(super) fn activate(
     }
     if let Some((header, ascending)) = state.sort_table_column(target) {
         push_ui_event(
+            state,
             stream,
             canvas,
             UiActionSource::new(state, header),
@@ -479,6 +480,7 @@ pub(super) fn activate(
             };
             let source = UiActionSource::new(state, control);
             push_ui_event(
+                state,
                 stream.as_deref_mut(),
                 canvas,
                 source.clone(),
@@ -488,6 +490,7 @@ pub(super) fn activate(
                 UiActionPayloadData::Value(UiValue::boolean(checked)),
             );
             push_ui_event(
+                state,
                 stream,
                 canvas,
                 source,
@@ -519,6 +522,7 @@ pub(super) fn activate(
                     };
                     if let Some(value) = value {
                         push_ui_event(
+                            state,
                             Some(stream),
                             canvas,
                             UiActionSource::new(state, owner),
@@ -547,6 +551,7 @@ pub(super) fn tree_expansion(
     expanded: bool,
 ) {
     push_ui_event(
+        state,
         stream,
         canvas,
         UiActionSource::new(state, root),
@@ -595,6 +600,7 @@ fn report_radio(
     };
     let source = UiActionSource::new(state, group);
     push_ui_event(
+        state,
         Some(stream),
         canvas,
         source.clone(),
@@ -604,6 +610,7 @@ fn report_radio(
         UiActionPayloadData::Value(UiValue::text(text)),
     );
     push_ui_event(
+        state,
         Some(stream),
         canvas,
         source,
@@ -616,6 +623,7 @@ fn report_radio(
 
 /// Publish a control's live numeric edit (`input`).
 pub(super) fn push_number_input(
+    state: &MountedUiInstance,
     stream: Option<&mut UiActionSink<'_>>,
     canvas: acacia_core::Entity,
     source: UiActionSource,
@@ -624,6 +632,7 @@ pub(super) fn push_number_input(
     value: f32,
 ) {
     push_ui_event(
+        state,
         stream,
         canvas,
         source,
@@ -636,6 +645,7 @@ pub(super) fn push_number_input(
 
 /// Publish a control's committed numeric value (`change`).
 pub(super) fn push_number_changed(
+    state: &MountedUiInstance,
     stream: Option<&mut UiActionSink<'_>>,
     canvas: acacia_core::Entity,
     source: UiActionSource,
@@ -644,6 +654,7 @@ pub(super) fn push_number_changed(
     value: f32,
 ) {
     push_ui_event(
+        state,
         stream,
         canvas,
         source,

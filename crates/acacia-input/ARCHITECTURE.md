@@ -15,6 +15,8 @@ Package: `acacia-input`. Zone: runtime.
 - Runs rebinding, binding overrides, device pairing, haptics, fixed-step
   frames and frame snapshots.
 - Bridges window frames to the UI input port and resolves window cursors.
+  The bridge preserves text origin and gives each key its own ordered step.
+  Play input accepts unidentified key transitions reported by the window.
 - Ships the gilrs gamepad provider and the built-in device layouts.
 
 ## Layout

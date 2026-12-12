@@ -12,6 +12,7 @@ use crate::script_packet::{
 #[derive(Default)]
 pub(super) struct Capture {
     pub(super) methods: Vec<(crate::script_packet::DispatchMethodEntry, Vec<u8>)>,
+    pub(super) ui_events: Vec<Vec<u8>>,
     pub(super) capacities: Vec<usize>,
     pub(super) headers: Vec<PacketHeader>,
     pub(super) phases: Vec<(DispatchPhaseRecord, Vec<DispatchPhaseEntry>)>,
@@ -91,12 +92,44 @@ pub(super) unsafe extern "C" fn mock_dispatch(packet_ptr: *mut u8, packet_len: u
         return u32::from(PacketStatus::FatalManaged);
     }
 
+    if CAPTURE.with(|capture| !capture.borrow().ui_events.is_empty()) {
+        let start = PACKET_HEADER_BYTES;
+        packet[start..start + 4].copy_from_slice(&3_u32.to_le_bytes());
+        PacketHeader {
+            opcode: request.opcode,
+            flags: PACKET_FLAG_RESPONSE,
+            status: PacketStatus::Ok,
+            used_bytes: (start + 4) as u32,
+            required_bytes: (start + 4) as u32,
+            record_count: 0,
+            records_offset: 0,
+            payload_offset: start as u32,
+            payload_length: 4,
+            request_id: request.request_id,
+            transaction_id: 0,
+            storage_epoch: request.storage_epoch,
+        }
+        .encode(packet)
+        .unwrap();
+        return u32::from(PacketStatus::Ok);
+    }
     write_ok_response(packet, request)
 }
 
 fn capture_control_payloads(view: &PacketView<'_>, controls: &[DispatchControlRecord]) {
     for control in controls {
         match control.control {
+            ScriptDispatchControl::DispatchUiEvent => {
+                let offset = control.entries_offset;
+                let entry = view.byte_range(offset, 8, "UI dispatch entry").unwrap();
+                let length = u32::from_le_bytes(entry[..4].try_into().unwrap());
+                assert_eq!(&entry[4..], &[0; 4]);
+                let payload = view
+                    .byte_range(offset + 8, length, "UI dispatch payload")
+                    .unwrap()
+                    .to_vec();
+                CAPTURE.with(|capture| capture.borrow_mut().ui_events.push(payload));
+            }
             ScriptDispatchControl::InvokeMethod => {
                 let entry = view
                     .records::<crate::script_packet::DispatchMethodEntry>(

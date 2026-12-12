@@ -363,6 +363,7 @@ fn commit_draft_to_target(world: &mut World, window: WindowId, session: &ActiveO
     if let Some(sink) = stream.as_mut() {
         let source = UiActionSource::new(state, control);
         acacia_ui_mount::systems::push_text_input(
+            state,
             sink,
             session.target_canvas,
             source.clone(),
@@ -371,6 +372,7 @@ fn commit_draft_to_target(world: &mut World, window: WindowId, session: &ActiveO
             &final_text,
         );
         push_text_changed(
+            state,
             sink,
             session.target_canvas,
             source,
@@ -381,6 +383,7 @@ fn commit_draft_to_target(world: &mut World, window: WindowId, session: &ActiveO
     }
     field_edit::sync_committed_baseline(state, control);
     push_ui_event(
+        state,
         stream.as_mut(),
         session.target_canvas,
         UiActionSource::new(state, control),

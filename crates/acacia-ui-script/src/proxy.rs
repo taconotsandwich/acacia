@@ -260,8 +260,7 @@ impl Proxy {
             | Command::ApplyCollectionDiff(_)
             | Command::TrySetTreeExpanded(_)
             | Command::ReplaceDrawList(_)
-            | Command::TryReplaceSelection(_)
-            | Command::PreventDefault(_) => Reach::Recorded,
+            | Command::TryReplaceSelection(_) => Reach::Recorded,
             Command::ReadControlProperty(_)
             | Command::TryGetState(_)
             | Command::MoveFocus(_)
@@ -271,7 +270,9 @@ impl Proxy {
             | Command::TryGetCollectionCount(_)
             | Command::TryGetTreeExpanded(_)
             | Command::TryFocusCollectionItem(_)
-            | Command::FindAll(_) => Reach::Live,
+            | Command::FindAll(_)
+            | Command::AddEventListener(_)
+            | Command::RemoveEventListener(_) => Reach::Live,
         }
     }
 

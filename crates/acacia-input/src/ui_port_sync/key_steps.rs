@@ -1,6 +1,8 @@
 //! Key-step construction and keyboard arbitration helpers for [`super`].
 
-use acacia_input_core::window_feed::{FeedKeyModifiers, FeedKeyPress, FeedTextEvent, WindowFeedFrame};
+use acacia_input_core::window_feed::{
+    FeedKeyModifiers, FeedKeyPress, FeedKeyTransition, FeedTextEvent, WindowFeedFrame,
+};
 use acacia_ui_api::action::UiEventPhase;
 use acacia_ui_api::input::UiActionModifiers;
 use acacia_ui_api::input_port::{
@@ -63,6 +65,7 @@ pub(super) fn text_event_from_feed(event: &FeedTextEvent) -> UiInputTextEvent {
             selection: *selection,
         },
         FeedTextEvent::Committed(text) => UiInputTextEvent::Committed(text.clone()),
+        FeedTextEvent::KeyText(text) => UiInputTextEvent::KeyText(text.clone()),
         FeedTextEvent::CompositionEnded => UiInputTextEvent::CompositionEnded,
     }
 }
@@ -129,16 +132,41 @@ pub(super) fn build_key_steps_common(
     let mut steps = Vec::new();
     let mut taken = 0usize;
 
-    for press in &win.key_presses {
-        let Some(key) = press.control_path.strip_prefix("Keyboard/") else {
+    for key in ordered_keys(win) {
+        let (press, control, modifiers, mark, text_before, phase) = match key {
+            OrderedKey::Press(press) => (
+                Some(press),
+                &press.control_path,
+                press.modifiers,
+                press.pointer_sequence,
+                press.text_before,
+                UiEventPhase::Start,
+            ),
+            OrderedKey::Release(edge) => (
+                None,
+                &edge.control_path,
+                edge.modifiers,
+                edge.pointer_sequence,
+                edge.text_before,
+                if edge.focus_lost_cancel {
+                    UiEventPhase::Cancel
+                } else {
+                    UiEventPhase::End
+                },
+            ),
+        };
+        let Some(key) = control.strip_prefix("Keyboard/") else {
             continue;
         };
         if CHORD_MODIFIERS.contains(&key) {
             continue;
         }
-        let arrived = press.text_before.clamp(taken, text.len());
-        let mark = press.pointer_sequence;
-        let own = taken + marks[taken..arrived].partition_point(|&seq| seq < mark);
+        let arrived = text_before.clamp(taken, text.len());
+        let own = if press.is_some() {
+            taken + marks[taken..arrived].partition_point(|&seq| seq < mark)
+        } else {
+            arrived
+        };
         push_text_steps(
             win,
             taken..own,
@@ -147,16 +175,29 @@ pub(super) fn build_key_steps_common(
             #[cfg(feature = "action-maps")]
             ctx,
         );
-        steps.push(build_single_key_step(
+        let mut step = build_single_key_step(
             win,
-            Some((press, key)),
+            press.map(|press| (press, key)),
             &text[own..arrived],
-            press.modifiers,
+            modifiers,
             mark,
             macos,
             #[cfg(feature = "action-maps")]
             ctx,
-        ));
+        );
+        #[cfg(feature = "action-maps")]
+        let blocked = phase != UiEventPhase::Cancel
+            && ctx.is_some_and(|c| c.blocks_all_keyboard || c.blocked_controls.contains(control));
+        #[cfg(not(feature = "action-maps"))]
+        let blocked = false;
+        if !blocked {
+            step.key_event = Some(UiInputKeyTransition {
+                key: key.to_owned(),
+                phase,
+                modifiers: modifiers_from_feed(modifiers),
+            });
+        }
+        steps.push(step);
         taken = arrived;
     }
 
@@ -182,12 +223,6 @@ pub(super) fn build_key_steps_common(
         ));
     }
 
-    attach_key_transitions(
-        win,
-        &mut steps,
-        #[cfg(feature = "action-maps")]
-        ctx,
-    );
     steps
 }
 
@@ -381,7 +416,7 @@ fn build_single_key_step(
         submit_is_newline,
         cancel,
         pressed_keys,
-        key_events: Vec::new(),
+        key_event: None,
         context_menu: !blocked_by_higher_context && asks_for_context_menu(key, facts),
     }
 }
@@ -469,45 +504,28 @@ fn raw_navigation(key: Option<&str>, shift: bool) -> Option<UiFocusDirection> {
     }
 }
 
-fn attach_key_transitions(
-    win: &WindowFeedFrame,
-    steps: &mut [UiInputKeyStep],
-    #[cfg(feature = "action-maps")] ctx: Option<FrameArbitration<'_>>,
-) {
-    for transition in &win.key_transitions {
-        let Some(key) = transition.control_path.strip_prefix("Keyboard/") else {
-            continue;
-        };
-        if CHORD_MODIFIERS.contains(&key) {
-            continue;
-        }
-        #[cfg(feature = "action-maps")]
-        if !transition.focus_lost_cancel
-            && ctx.is_some_and(|c| c.blocks_all_keyboard || c.blocked_controls.contains(&transition.control_path))
-        {
-            continue;
-        }
-        let phase = if transition.focus_lost_cancel {
-            UiEventPhase::Cancel
-        } else if transition.pressed {
-            UiEventPhase::Start
-        } else {
-            UiEventPhase::End
-        };
-        let event = UiInputKeyTransition {
-            key: key.to_owned(),
-            phase,
-            modifiers: modifiers_from_feed(transition.modifiers),
-        };
-        if let Some(pos) = steps
-            .iter()
-            .position(|step| step.pointer_sequence >= transition.pointer_sequence)
-        {
-            steps[pos].key_events.push(event);
-        } else if let Some(step) = steps.last_mut() {
-            step.key_events.push(event);
-        }
-    }
+enum OrderedKey<'a> {
+    Press(&'a FeedKeyPress),
+    Release(&'a FeedKeyTransition),
+}
+
+fn ordered_keys(win: &WindowFeedFrame) -> Vec<OrderedKey<'_>> {
+    let mut keys: Vec<_> = win
+        .key_presses
+        .iter()
+        .map(OrderedKey::Press)
+        .chain(
+            win.key_transitions
+                .iter()
+                .filter(|edge| !edge.pressed)
+                .map(OrderedKey::Release),
+        )
+        .collect();
+    keys.sort_by_key(|key| match key {
+        OrderedKey::Press(press) => press.key_sequence,
+        OrderedKey::Release(edge) => edge.key_sequence,
+    });
+    keys
 }
 
 #[cfg(all(test, feature = "action-maps"))]

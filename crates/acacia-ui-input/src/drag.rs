@@ -342,6 +342,7 @@ fn publish(stream: Option<&mut UiActionSink<'_>>, frame: &RoutedFrame<'_>, state
         None => UiOptionElementId::none(),
     };
     push_ui_event(
+        state,
         Some(stream),
         frame.canvas,
         UiActionSource::new(state, report.addressee),

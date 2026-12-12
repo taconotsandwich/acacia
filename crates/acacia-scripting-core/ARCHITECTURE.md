@@ -84,8 +84,8 @@ Package: `acacia-core`. Zone: runtime.
 4. Queued commands apply in order and skip dead targets. A parent change
    checks `edge_allowed` from `acacia-script-fields` first.
 5. A managed exception never unwinds across the boundary. The host
-   reports it through `acacia_script_report_engine_access_fatal` and
-   `bail_if_fatal` panics on the native side.
+   reports engine-access fatals to the native side, where `bail_if_fatal` panics.
+   A UI control carries a listener batch and returns its outcome word.
 6. A failed dispatch poisons the world (`is_managed_dispatch_poisoned`)
    until `reset_managed_dispatch_after_play_exit`. `ReverseDispatchGate`
    asserts that reverse dispatch cannot re-enter.

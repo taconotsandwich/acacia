@@ -126,8 +126,8 @@ pointers with `re_resolve_callbacks`, and restores the state.
   `tests/fixtures/ScriptTestAssembly` and
   `tests/fixtures/ScriptPackageAssembly`; its package modules, such as
   `network` and `terrain`, need their package feature and `test-support`.
-- `tests/integration/main.rs`: `ffi_safety` (pure Rust, with a layout
-  snapshot), `nativeaot_hosting`, `parity`; `src/tests/` covers hosting
+  The UI probe registers and removes a live listener.
+- `tests/integration/main.rs`: pure Rust `ffi_safety` with a layout snapshot, `nativeaot_hosting`, `parity`; `src/tests/` covers hosting
   and inspection units; the `audio_processors` bench needs `acacia-audio`.
 - Steps: `breadth.acacia-script-cs` and its `audio-processors`,
   `nativeaot`, `nativeaot-parity`, `terrain`, `ui-presentation` rows;

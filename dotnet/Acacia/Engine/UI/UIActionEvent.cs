@@ -441,3 +441,46 @@ public sealed partial record UiActionBatch(
     UiActionCursor NextCursor,
     UiActionReadError? Error,
     ImmutableArray<UiActionEvent> Events);
+
+
+/// <summary>Identity of a registered UI listener.</summary>
+public readonly record struct UiListenerId(ulong Value);
+
+public readonly record struct UiListenerOptions(bool Capture = false, bool Passive = false, bool Once = false);
+
+public delegate void UiListener(UiEvent @event);
+
+/// <summary>The event delivered to one synchronous listener.</summary>
+public sealed class UiEvent
+{
+    internal const uint Canceled = 1;
+    internal const uint Stopped = 2;
+    internal const uint Immediate = 4;
+
+    private readonly bool _passive;
+
+    internal UiEvent(UiActionEvent action, bool passive, uint outcome)
+    {
+        Action = action;
+        _passive = passive;
+        Outcome = outcome;
+    }
+
+    internal uint Outcome { get; private set; }
+    public UiActionEvent Action { get; }
+    public UiDispatchPhase DispatchPhase => Action.DispatchPhase;
+    public UiElementId Target => Action.Origin;
+    public UiElementId CurrentTarget => Action.Source;
+    public bool Bubbles => Action.Event.Bubbles(Action.Phase);
+    public bool Cancelable => Action.Cancelable;
+    public bool DefaultPrevented => (Outcome & Canceled) != 0;
+
+    public void PreventDefault()
+    {
+        if (!_passive && Cancelable)
+            Outcome |= Canceled;
+    }
+
+    public void StopPropagation() => Outcome |= Stopped;
+    public void StopImmediatePropagation() => Outcome |= Stopped | Immediate;
+}

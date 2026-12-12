@@ -374,6 +374,7 @@ acacia-ui = [
     "dep:acacia-ui-paint",
     "acacia-render2d?/ui-integration",
     "acacia-script-cs?/acacia-ui",
+    "acacia-script-rs?/ui",
     "acacia-tween?/ui",
     "acacia-vfx?/ui",
 ]

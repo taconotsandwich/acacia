@@ -2,12 +2,9 @@
 
 use acacia_ui_api::{
     UiActionModifiers, UiActionPayloadData, UiPointerButton, UiPointerButtons, UiPointerFacts, UiPointerId,
-    UiPointerType, UiUnitScalar, UiValue,
+    UiPointerType, UiUnitScalar,
 };
 
-use acacia_ui_mount::mounted::interaction::DefaultAction;
-
-use super::super::default_action::{self, KeysHeard};
 use super::super::publish::{
     activate_without_pointer, clicks_when_activated, invoke, keyboard_target, push_number_changed, push_number_input,
 };
@@ -22,8 +19,6 @@ pub(super) struct Keys<'k> {
     pub(super) keyboard: &'k UiInputKeyStep,
     /// The one canvas on this window receiving semantic `UiEventId::Key` events.
     pub(super) key_recipient: Option<acacia_core::Entity>,
-    /// The focused element reserves this key for its consumer.
-    pub(super) claimed: bool,
     /// The focus step, and the one canvas that answers for it.
     pub(super) navigating: Option<navigate::Navigation>,
     /// The chord's command: the canvas that answers for it, the element it
@@ -71,18 +66,6 @@ pub(super) fn route(
     let keyboard = keys.keyboard;
     let mut typed = Typed::default();
 
-    let keys_heard = if keys.key_recipient == Some(entity) && !keyboard.key_events.is_empty() {
-        publish_key_events(state, stream.as_deref_mut(), entity, window, &keyboard.key_events)
-    } else {
-        KeysHeard::default()
-    };
-
-    if keys.claimed {
-        command(state, stream, routed, keys, &keys_heard, host.select_host.as_mut());
-        typed.escape_consumed = true;
-        return typed;
-    }
-
     // Native text editing: apply committed text exactly once, keep IME
     // preedit outside the DOM value, and edit by grapheme boundaries.
     if let Some(focused) = state.focused_node {
@@ -113,7 +96,6 @@ pub(super) fn route(
                 window,
                 host.input_frames,
                 host.window_commands,
-                &keys_heard,
             );
         }
     }
@@ -121,8 +103,16 @@ pub(super) fn route(
     panels::keyboard(state, stream.as_deref_mut(), entity, keyboard);
     if let Some((owner, value)) = split::keyboard(state, keyboard) {
         let source = UiActionSource::new(state, owner);
-        push_number_input(stream.as_deref_mut(), entity, source.clone(), window, modifiers, value);
-        push_number_changed(stream.as_deref_mut(), entity, source, window, modifiers, value);
+        push_number_input(
+            state,
+            stream.as_deref_mut(),
+            entity,
+            source.clone(),
+            window,
+            modifiers,
+            value,
+        );
+        push_number_changed(state, stream.as_deref_mut(), entity, source, window, modifiers, value);
     }
 
     let step = keyboard.step.map(step_op_from_port);
@@ -130,8 +120,16 @@ pub(super) fn route(
         let is_slider = control_kind(state.view(), focused) == Some(ControlKind::Slider) && !state.is_disabled(focused);
         if is_slider && let Some(value) = controls::step_slider_value(state, focused, op) {
             let source = UiActionSource::new(state, focused);
-            push_number_input(stream.as_deref_mut(), entity, source.clone(), window, modifiers, value);
-            push_number_changed(stream.as_deref_mut(), entity, source, window, modifiers, value);
+            push_number_input(
+                state,
+                stream.as_deref_mut(),
+                entity,
+                source.clone(),
+                window,
+                modifiers,
+                value,
+            );
+            push_number_changed(state, stream.as_deref_mut(), entity, source, window, modifiers, value);
         }
     }
 
@@ -156,7 +154,7 @@ pub(super) fn route(
     }
 
     let previous_focus = state.focused_node;
-    if let Some(target) = command(state, stream, routed, keys, &keys_heard, host.select_host.as_mut()) {
+    if let Some(target) = command(state, stream, routed, keys, host.select_host.as_mut()) {
         if state.focused_node != previous_focus {
             typed.navigated = true;
         }
@@ -169,62 +167,12 @@ pub(super) fn route(
     typed
 }
 
-/// Publish the step's key transitions at the focused element, and answer
-/// the records of each `keydown` and `keyup` a listener may cancel: what the
-/// keys go on to do is their default.
-fn publish_key_events(
-    state: &MountedUiInstance,
-    mut stream: Option<&mut UiActionSink<'_>>,
-    canvas: acacia_core::Entity,
-    window: WindowId,
-    events: &[acacia_ui_api::input_port::UiInputKeyTransition],
-) -> KeysHeard {
-    let mut heard = KeysHeard::default();
-    let target = state
-        .focused_node
-        .filter(|&node| node_accepts_input(state, node))
-        .unwrap_or_else(|| focus::active_trap(state.view()).unwrap_or_else(|| state.view().root()));
-    if !node_accepts_input(state, target) {
-        return heard;
-    }
-    let source = UiActionSource::new(state, target);
-    for event in events {
-        let Some(sink) = stream.as_deref_mut() else {
-            break;
-        };
-        let Some(text) = sink.push_text(&event.key) else {
-            continue;
-        };
-        let key = UiEventKey::key(&event.key, event.phase);
-        let from = default_action::cursor(Some(&*sink));
-        push_ui_event(
-            Some(sink),
-            canvas,
-            source.clone(),
-            window,
-            key,
-            event.modifiers,
-            UiActionPayloadData::Value(UiValue::text(text)),
-        );
-        if let Some(records) = default_action::listened(state, stream.as_deref(), target, key, from) {
-            if event.phase == UiEventPhase::Start {
-                heard.down.push(records.clone());
-            }
-            heard.all.push(records);
-        }
-    }
-    heard
-}
-
-/// Run the command the step's chord names, or activate the element its keys
-/// activate. Activation is the default of the keys, held while a listener
-/// of one of them may cancel it.
+/// Run the step's command or activate its focused element.
 fn command(
     state: &mut MountedUiInstance,
     stream: Option<&mut UiActionSink<'_>>,
     routed: &RoutedFrame<'_>,
     keys: &Keys<'_>,
-    keys_heard: &KeysHeard,
     select_host: Option<&mut super::super::select::SelectMenuHost<'_>>,
 ) -> Option<u32> {
     let (entity, window) = (routed.canvas, routed.window);
@@ -232,20 +180,10 @@ fn command(
         invoke(state, stream, entity, window, command_modifiers, target, select_host);
         return Some(target);
     } else if keys.commanding.is_none()
-        && !keys.claimed
         && let Some((target, key_modifiers)) = keyboard_target(state, keys.keyboard)
     {
         let click = clicks_when_activated(state.view(), target);
-        if keys_heard.all.is_empty() {
-            activate_without_pointer(state, stream, entity, window, key_modifiers, target, click, select_host);
-        } else {
-            let target_id = state.identify(target);
-            let action = DefaultAction::KeyActivate {
-                target: target_id,
-                click,
-            };
-            default_action::hold(state, keys_heard.all.clone(), key_modifiers, action);
-        }
+        activate_without_pointer(state, stream, entity, window, key_modifiers, target, click, select_host);
         return Some(target);
     }
     None

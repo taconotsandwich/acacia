@@ -125,6 +125,7 @@ fn label(request: &Request) -> String {
         Request::Input(PlayInput::KeyLabels(labels)) => format!("Input key labels {labels:?}"),
         Request::Input(PlayInput::Keys(keys)) => format!("Input keys {}", keys.join("+")),
         Request::Input(PlayInput::Text(text)) => format!("Input text {text}"),
+        Request::Input(PlayInput::KeyText { key, text }) => format!("Input key {key}: {text}"),
         Request::Input(PlayInput::Pointer { x, y, buttons }) => {
             format!("Input pointer {x},{y} {}", buttons.join("+"))
         }

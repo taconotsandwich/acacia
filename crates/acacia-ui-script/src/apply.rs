@@ -175,7 +175,16 @@ fn apply_one(
         Command::ApplyCollectionDiff(args) => {
             apply_collection_diff(store, args.document_instance, args.collection, args.changes, arena)
         }
-        Command::PreventDefault(args) => boolean_value(Ok(prevent_default(store, args.sequence))),
+        Command::AddEventListener(args) => write(store, args.element, |state| {
+            state.add_event_listener(args).map(|()| UiCommandResultValue::none())
+        }),
+        Command::RemoveEventListener(args) => {
+            boolean_value(write(
+                store,
+                args.element,
+                |state| Ok(state.remove_event_listener(args)),
+            ))
+        }
         Command::TryScrollIntoView(args) => {
             let canvas = owner(store, args.element)?;
             let state = store.get_mut(canvas).ok_or(UiCommandError::UnknownElement)?;
@@ -189,15 +198,6 @@ fn apply_one(
             ))
         }
     }
-}
-
-/// Cancel the held default of the action published as `sequence`, on
-/// whichever canvas holds it. Answers whether one was canceled: an action no
-/// held default follows -- one that is not cancelable, nothing listened to,
-/// or whose default already ran -- cancels nothing, as `preventDefault()` on
-/// such an event does nothing on the web.
-fn prevent_default(store: &mut UiDocumentStore, sequence: u64) -> bool {
-    store.iter_mut().any(|(_, state)| state.prevent_default(sequence))
 }
 
 /// A mounted-layer refusal, in the closed command terms.

@@ -201,3 +201,68 @@ fn reading_native_pickers_leaves_the_other_context_results_of_a_window() {
     assert_eq!(results[0].id, other);
     assert_eq!(results[0].result, Ok(Some("custom".into())));
 }
+
+#[test]
+fn a_native_picker_choice_dispatches_to_listeners_in_the_receiving_pass() {
+    use acacia_ui_api::{
+        UiCommandId, UiCommandListener, UiDispatchOutcome, UiListenerCall, UiListenerHost, UiListenerHostKind,
+        UiListenerHosts, UiListenerId, UiListenerOptions, UiPropertyId,
+    };
+    use std::sync::{Arc, Mutex};
+
+    struct Observe(Arc<Mutex<Vec<(UiEventId, UiPropertyId)>>>);
+    impl UiListenerHost for Observe {
+        fn dispatch(&self, _: &mut World, calls: &[UiListenerCall<'_>], _: &mut UiDispatchOutcome) {
+            self.0.lock().unwrap().extend(
+                calls
+                    .iter()
+                    .map(|call| (call.action.event, call.action.edited().unwrap())),
+            );
+        }
+        fn remove(&self, _: &mut World, _: UiListenerId) {}
+    }
+
+    let (mut world, entity) = native_world();
+    let select = node_index(&world, entity, "#pick");
+    let seen = Arc::new(Mutex::new(Vec::new()));
+    let mut hosts = UiListenerHosts::default();
+    hosts.set(UiListenerHostKind::Rust, Observe(seen.clone()));
+    world.insert_resource(hosts);
+    let state = world.resource_mut::<UiDocumentStore>().get_mut(entity).unwrap();
+    for (id, event) in [(1, UiEventId::Input), (2, UiEventId::Change)] {
+        state
+            .add_event_listener(UiCommandListener {
+                command: UiCommandId::new(id),
+                element: state.identify(select),
+                listener: UiListenerId::new(id),
+                event,
+                phase: UiEventPhase::End,
+                host: UiListenerHostKind::Rust,
+                options: UiListenerOptions {
+                    capture: false.into(),
+                    passive: true.into(),
+                    once: false.into(),
+                },
+            })
+            .unwrap();
+    }
+
+    click_at(&mut world, ON_PICK);
+    assert!(seen.lock().unwrap().is_empty());
+    let request = world.resource_mut::<WindowMenus>().take_context_requests().remove(0);
+    assert!(
+        world
+            .resource_mut::<WindowMenus>()
+            .finish_context(PRIMARY_WINDOW_ID, request.id, Ok(Some("beta".into())))
+    );
+    hover_at(&mut world, ON_PICK);
+    assert_eq!(
+        *seen.lock().unwrap(),
+        [
+            (UiEventId::Input, UiPropertyId::SELECTED_INDEX),
+            (UiEventId::Input, UiPropertyId::SELECTED_KEYS),
+            (UiEventId::Change, UiPropertyId::SELECTED_INDEX),
+            (UiEventId::Change, UiPropertyId::SELECTED_KEYS),
+        ]
+    );
+}

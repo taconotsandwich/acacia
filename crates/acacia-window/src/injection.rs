@@ -14,6 +14,7 @@ pub fn window_events(
                 control_path: format!("Keyboard/{name}"),
                 pressed: *pressed,
             },
+            PendingInputEvent::KeyText(text) => WindowEventKind::Text(WindowTextEvent::KeyText(text.clone())),
             PendingInputEvent::Text(text) => WindowEventKind::Text(WindowTextEvent::Committed(text.clone())),
             PendingInputEvent::CompositionStarted => WindowEventKind::Text(WindowTextEvent::CompositionStarted),
             PendingInputEvent::CompositionUpdated { text, selection } => {

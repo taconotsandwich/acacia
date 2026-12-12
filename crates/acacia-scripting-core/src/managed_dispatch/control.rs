@@ -16,11 +16,11 @@ use super::{
 };
 
 pub fn dispatch_controls(world: &mut World, controls: &[DispatchControlBatch]) -> bool {
-    dispatch_controls_owned(world, controls.to_vec(), None, true)
+    dispatch_controls_owned(world, controls.to_vec(), None, true, None)
 }
 
 pub fn dispatch_controls_unflushed(world: &mut World, controls: &[DispatchControlBatch]) -> bool {
-    dispatch_controls_owned(world, controls.to_vec(), None, false)
+    dispatch_controls_owned(world, controls.to_vec(), None, false, None)
 }
 
 pub fn dispatch_controls_then(
@@ -37,7 +37,7 @@ pub fn dispatch_controls_then(
             }
         )
     }));
-    dispatch_controls_owned(world, controls, Some(Box::new(completion)), true)
+    dispatch_controls_owned(world, controls, Some(Box::new(completion)), true, None)
 }
 
 pub fn flush_deferred_controls(world: &mut World) {
@@ -49,7 +49,23 @@ pub fn abort_deferred_controls(world: &mut World) {
 }
 
 pub fn dispatch_or_defer_controls(world: &mut World, controls: Vec<DispatchControlBatch>) -> bool {
-    dispatch_controls_owned(world, controls, None, true)
+    dispatch_controls_owned(world, controls, None, true, None)
+}
+
+/// Dispatch a single UI listener batch and return its outcome word.
+pub fn dispatch_ui_event(world: &mut World, payload: Vec<u8>) -> Option<u32> {
+    if world.get_resource::<ActiveManagedDispatchSerial>().is_some() {
+        return None;
+    }
+    let mut outcome = 0;
+    dispatch_controls_owned(
+        world,
+        vec![DispatchControlBatch::DispatchUiEvent { payload }],
+        None,
+        true,
+        Some(&mut outcome),
+    )
+    .then_some(outcome)
 }
 
 fn dispatch_controls_owned(
@@ -57,6 +73,7 @@ fn dispatch_controls_owned(
     controls: Vec<DispatchControlBatch>,
     completion: Option<DeferredControlCompletion>,
     drain_after: bool,
+    outcome: Option<&mut u32>,
 ) -> bool {
     if controls.is_empty() {
         return false;
@@ -130,19 +147,27 @@ fn dispatch_controls_owned(
     let request_header = encode_request(&mut state, &controls, &records, request_id, storage_epoch, used_bytes);
     let active_dispatch = ActiveDispatchScope::enter(world, dispatch_serial);
     let result = catch_unwind(AssertUnwindSafe(|| {
-        cross_world(world, || invoke(callback, &mut state, request_header, storage_epoch))
+        cross_world(world, || {
+            invoke(callback, &mut state, request_header, storage_epoch, outcome.is_some())
+        })
     }));
     active_dispatch.exit(world);
     world.insert_resource(state);
     drop(dispatch_gate);
-    if let Err(payload) = result {
-        drop(completion.take());
-        clear_deferred_control_calls(world);
-        poison_managed_dispatch(
-            world,
-            "managed control dispatch panicked; the script session is poisoned".to_string(),
-        );
-        resume_unwind(payload);
+    let word = match result {
+        Ok(word) => word,
+        Err(payload) => {
+            drop(completion.take());
+            clear_deferred_control_calls(world);
+            poison_managed_dispatch(
+                world,
+                "managed control dispatch panicked; the script session is poisoned".to_string(),
+            );
+            resume_unwind(payload);
+        }
+    };
+    if let Some(outcome) = outcome {
+        *outcome = word;
     }
     if let Some(completion) = completion.take() {
         let result = catch_unwind(AssertUnwindSafe(|| completion(world)));
@@ -210,7 +235,9 @@ fn defer_controls_during_active_dispatch(
 fn deferred_control_work_items(controls: &[DispatchControlBatch]) -> Option<usize> {
     controls.iter().try_fold(controls.len(), |total, control| {
         let payload_items = match control {
-            DispatchControlBatch::Method { payload, .. } => 1 + payload.len().div_ceil(8),
+            DispatchControlBatch::DispatchUiEvent { payload } | DispatchControlBatch::Method { payload, .. } => {
+                1 + payload.len().div_ceil(8)
+            }
             DispatchControlBatch::Empty(_) | DispatchControlBatch::EntityDestroyed { .. } => 0,
             DispatchControlBatch::Lifecycle { entries, .. } => entries.len(),
             DispatchControlBatch::Attachments { entries } => entries.len(),
@@ -258,7 +285,7 @@ pub(super) fn drain_deferred_control_calls(world: &mut World) -> bool {
             let Some(call) = next else {
                 break;
             };
-            if !dispatch_controls_owned(world, call.controls, call.completion, false) {
+            if !dispatch_controls_owned(world, call.controls, call.completion, false, None) {
                 let queue = world
                     .get_resource_mut::<DeferredManagedControlCalls>()
                     .expect("deferred managed control queue disappeared while draining");
@@ -297,6 +324,9 @@ pub(super) fn drain_deferred_control_calls(world: &mut World) -> bool {
 
 fn control_layout(control: &DispatchControlBatch) -> (ScriptDispatchControl, usize, usize, usize, usize, u64) {
     match control {
+        DispatchControlBatch::DispatchUiEvent { payload } => {
+            (ScriptDispatchControl::DispatchUiEvent, 1, 8, 1, payload.len(), 0)
+        }
         DispatchControlBatch::Method { payload, .. } => (
             ScriptDispatchControl::InvokeMethod,
             1,

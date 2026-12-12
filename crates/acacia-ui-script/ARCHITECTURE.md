@@ -30,6 +30,7 @@ Package: `acacia-ui`. Zone: runtime.
 | `value`, `arena` | Wire values to mounted values and back; `UiMessageArena`, `arena_str`, `arena_slice` |
 | `project`, `snapshot` | Projecting declared elements via `LiveNode` into `UiDocumentSnapshot`s; `UiPresentationSnapshot`; `UiScriptCommandResults` between passes |
 | `action` | `UiActionEvent` with its own arena; `UiScriptActionCursor` |
+| `event` | `UiEvent` wraps the decoded delivery and updates its dispatch outcome |
 | `systems` | `ui_script_action_publish_system`, `ui_script_command_system`, `ui_script_snapshot_system` |
 | `direct` | `execute_presentation_message`, `apply_presentation_messages` |
 | `proxy` | `UiPresentationProxy`, `UiPresentationProxyBinding`, `UiProxyError`; `src/proxy/forward.rs` holds `UiPresentationForwarder` and `UiPresentationForward` |
@@ -48,7 +49,7 @@ Package: `acacia-ui`. Zone: runtime.
   an `Event`, with the producing canvas and a copy of every byte its
   payload names. Scripts can read the dispatch phase, the property
   edited by input and change actions, and whether the action is
-  cancelable; `UiPresentationCommands::prevent_default` cancels it.
+  cancelable. Authored event attributes deliver passive records. A synchronous `UiEvent` controls the default during dispatch.
 - `UiPresentationProxy`: thread-confined; answers what it can without the
   world and records writes for the owning thread.
 
@@ -93,10 +94,9 @@ Package: `acacia-ui`. Zone: runtime.
    `acacia-ui-mount`'s `routing_order` gives, topmost first and a mounted
    canvas just ahead of its host: focus clears and moves, and a hit test
    lands, on the canvas a click there would reach.
-7. `PreventDefault` cancels the held default of the action it names by
-   sequence and answers whether it did; an action nothing holds (not
-   cancelable, not listened to, or already run) cancels nothing. The
-   proxy records it like any write, so it lands with its batch.
+7. Listener registration requires a world and is refused by the proxy.
+   The queue carries the listener id and options. The Rust callback table
+   and invocation live in `acacia-script-rs`; this crate owns no callables.
 8. The crate forbids `unsafe` code.
 
 ## Dependencies

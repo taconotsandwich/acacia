@@ -284,7 +284,9 @@ pub fn canvas_window_frame(world: &World, state: &crate::mounted::MountedUiInsta
 /// The payload must be the one the event's table row names; the stream
 /// refuses any other pair rather than encoding a record no decoder would
 /// accept.
+#[allow(clippy::too_many_arguments)]
 pub fn push_ui_event(
+    state: &MountedUiInstance,
     stream: Option<&mut UiActionSink<'_>>,
     canvas: acacia_core::Entity,
     source: UiActionSource,
@@ -296,7 +298,15 @@ pub fn push_ui_event(
     let Some(stream) = stream else {
         return;
     };
-    stream.push(canvas, source, window.0, key, modifiers, UiActionPayload::new(payload));
+    stream.push_mounted(
+        state,
+        canvas,
+        source,
+        window.0,
+        key,
+        modifiers,
+        UiActionPayload::new(payload),
+    );
 }
 
 /// Publish one semantic action directly from `state`, avoiding ancestor
@@ -364,6 +374,7 @@ pub fn push_scroll(
 /// producing frame's arena; a frame whose arena is full publishes no action
 /// rather than one naming bytes it does not hold.
 pub fn push_text_input(
+    state: &MountedUiInstance,
     stream: &mut UiActionSink<'_>,
     canvas: acacia_core::Entity,
     source: UiActionSource,
@@ -375,6 +386,7 @@ pub fn push_text_input(
         return;
     };
     push_ui_event(
+        state,
         Some(stream),
         canvas,
         source,
@@ -389,6 +401,7 @@ pub fn push_text_input(
 /// producing frame's arena; a frame whose arena is full publishes no action
 /// rather than one naming bytes it does not hold.
 pub fn push_text_changed(
+    state: &MountedUiInstance,
     stream: &mut UiActionSink<'_>,
     canvas: acacia_core::Entity,
     source: UiActionSource,
@@ -400,6 +413,7 @@ pub fn push_text_changed(
         return;
     };
     push_ui_event(
+        state,
         Some(stream),
         canvas,
         source,
@@ -430,6 +444,10 @@ impl UiActionSource {
     /// The source `node` of `instance` is, and the ancestors that hear its
     /// events or end their way up.
     pub fn new(instance: &crate::mounted::MountedUiInstance, node: u32) -> Self {
+        Self::path(instance, node, false)
+    }
+
+    pub(crate) fn path(instance: &MountedUiInstance, node: u32, include_all: bool) -> Self {
         let view = instance.view();
         let mut source = Self::addressed(instance, node);
         let mut ancestor = view.live_node(node).and_then(|live| live.parent());
@@ -439,10 +457,12 @@ impl UiActionSource {
             };
             let authored = live.node();
             if !authored.is_select_picker
-                && (!authored.on_events.is_empty()
+                && (include_all
+                    || !authored.on_events.is_empty()
                     || !authored.stop_events.is_empty()
                     || !authored.capture_events.is_empty()
-                    || !authored.capture_stop_events.is_empty())
+                    || !authored.capture_stop_events.is_empty()
+                    || !instance.code_listeners.on(instance.identify(index)).is_empty())
             {
                 source.listeners.push(UiActionListener {
                     hears: authored.on_events,
