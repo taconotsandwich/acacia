@@ -5,7 +5,6 @@ use std::collections::HashMap;
 
 use crate::mounted::MountedUiInstance;
 
-use super::collect::definite_content_height;
 use super::edges::{BoxMetrics, chain_relative_offset};
 use super::format::FormattedContext;
 use super::geometry::{expand_inline_edges, extend_bound, union_rects};
@@ -20,6 +19,10 @@ pub(super) struct PlacedGlyph {
     pub(super) y_offset_from_baseline: f32,
     pub(super) span_ascent: f32,
     pub(super) span_descent: f32,
+    /// How far the content area of the glyph's font reaches above and
+    /// below its baseline (CSS 2.1 §10.6.1).
+    pub(super) content_ascent: f32,
+    pub(super) content_descent: f32,
     pub(super) vertical_align: VerticalAlign,
     pub(super) delta_y: Option<f32>,
     pub(super) is_word_separator: bool,
@@ -47,6 +50,11 @@ struct NodeShapeLine {
 #[derive(Clone, Copy)]
 pub(super) struct LineBox {
     pub(super) y: f32,
+    /// Where the line starts in the content box: past the floats beside it.
+    pub(super) start: f32,
+    /// The width the line is broken at: the content box's, less the floats
+    /// beside it.
+    pub(super) avail: f32,
     pub(super) width: f32,
     pub(super) ascent: f32,
     pub(super) descent: f32,
@@ -59,9 +67,11 @@ pub(super) struct LineBox {
 }
 
 impl LineBox {
-    pub(super) fn empty() -> Self {
+    pub(super) fn empty(avail: f32) -> Self {
         Self {
             y: 0.0,
+            start: 0.0,
+            avail,
             width: 0.0,
             ascent: 0.0,
             descent: 0.0,
@@ -79,6 +89,7 @@ pub(super) struct LineResolver<'a> {
     pub(super) state: &'a MountedUiInstance,
     pub(super) root: u32,
     pub(super) width: f32,
+    pub(super) container_height: f32,
     pub(super) default_line_height: f32,
     pub(super) scale: f32,
     pub(super) lines: Vec<LineBox>,
@@ -96,6 +107,11 @@ impl LineResolver<'_> {
     }
 
     fn resolve_vertical_positions(&mut self) {
+        // Every line box starts with the root inline box's strut: a
+        // zero-width box in the root's font and line height (CSS 2.1
+        // §10.8.1).
+        let [strut_ascent, strut_descent] = super::edges::font_box(self.state, self.state.style(self.root), self.scale)
+            .half_leading_split(self.default_line_height);
         let mut cursor_y = 0.0f32;
         for (line_index, line) in self.lines.iter_mut().enumerate() {
             line.y = cursor_y;
@@ -106,14 +122,12 @@ impl LineResolver<'_> {
                 line.baseline = None;
                 continue;
             }
-            let (mut max_ascent, mut max_descent) = (0.0f32, 0.0f32);
-            let mut max_line_rel_height = 0.0f32;
-            let mut has_baseline_item = false;
+            let (mut max_ascent, mut max_descent) = (strut_ascent, strut_descent);
+            let mut max_line_rel_height = line.min_height;
 
             for glyph in self.glyphs.iter().filter(|g| g.line == line_index) {
                 match glyph.delta_y {
                     Some(delta) => {
-                        has_baseline_item = true;
                         max_ascent = max_ascent.max((glyph.span_ascent - delta).max(0.0));
                         max_descent = max_descent.max((glyph.span_descent + delta).max(0.0));
                     }
@@ -125,7 +139,6 @@ impl LineResolver<'_> {
             for placed in self.boxes.iter().filter(|b| b.line == line_index) {
                 match placed.top_rel {
                     Some(top) => {
-                        has_baseline_item = true;
                         max_ascent = max_ascent.max((-top).max(0.0));
                         max_descent = max_descent.max((top + placed.metrics.outer_height).max(0.0));
                     }
@@ -135,19 +148,6 @@ impl LineResolver<'_> {
                 }
             }
 
-            let target_min = line.min_height.max(if line.has_content {
-                self.default_line_height
-            } else {
-                0.0
-            });
-            if !has_baseline_item {
-                max_ascent = 0.8 * (self.state.style(self.root).font_size * self.scale);
-                max_descent = (target_min - max_ascent).max(0.0);
-            } else if max_ascent + max_descent < target_min {
-                let extra = (target_min - (max_ascent + max_descent)) * 0.5;
-                max_ascent += extra;
-                max_descent += extra;
-            }
             let height = (max_ascent + max_descent).max(max_line_rel_height);
             max_descent = (height - max_ascent).max(max_descent);
             line.ascent = max_ascent;
@@ -184,8 +184,8 @@ impl LineResolver<'_> {
         let line_count = self.lines.len();
         for line_index in 0..line_count {
             let line = self.lines[line_index];
-            let avail = if self.width.is_finite() {
-                (self.width - line.rtl_indent).max(0.0)
+            let avail = if line.avail.is_finite() {
+                (line.avail - line.rtl_indent).max(0.0)
             } else {
                 f32::INFINITY
             };
@@ -203,11 +203,12 @@ impl LineResolver<'_> {
             } else {
                 0.0
             };
-            let offset = match align {
-                TextAlign::Center => remaining * 0.5,
-                TextAlign::Right => remaining,
-                TextAlign::Left | TextAlign::Justify => 0.0,
-            };
+            let offset = line.start
+                + match align {
+                    TextAlign::Center => remaining * 0.5,
+                    TextAlign::Right => remaining,
+                    TextAlign::Left | TextAlign::Justify => 0.0,
+                };
             for glyph in self.glyphs.iter_mut().filter(|glyph| glyph.line == line_index) {
                 glyph.glyph.layout_x += offset;
                 glyph.glyph.x += offset;
@@ -227,21 +228,13 @@ impl LineResolver<'_> {
     fn build_result(self, font_system: &mut FontSystem) -> FormattedContext {
         let mut bounds: HashMap<(u32, usize), Rect> = HashMap::new();
         for glyph in &self.glyphs {
-            let line = self.lines[glyph.line];
-            let shifted = glyph.delta_y.is_none_or(|d| d.abs() > f32::EPSILON);
-            let (rect_y, rect_h) = if shifted {
-                (
-                    glyph.baseline - glyph.span_ascent,
-                    glyph.span_ascent + glyph.span_descent,
-                )
-            } else {
-                (line.y, line.height)
-            };
+            // An inline box's content area is its font's, around its
+            // baseline, whatever the height of the line (CSS 2.1 §10.6.1).
             let rect = Rect {
                 x: glyph.glyph.layout_x,
-                y: rect_y,
+                y: glyph.baseline - glyph.content_ascent,
                 width: glyph.glyph.advance_width,
-                height: rect_h,
+                height: glyph.content_ascent + glyph.content_descent,
             };
             extend_bound(&mut bounds, (glyph.node, glyph.line), rect);
             for &owner in &glyph.owners {
@@ -259,7 +252,7 @@ impl LineResolver<'_> {
         }
 
         let basis_w = if self.width.is_finite() { self.width } else { 0.0 };
-        let basis_h = definite_content_height(self.state, self.root, self.width);
+        let basis_h = self.container_height;
         let mut fragments: HashMap<u32, Vec<(usize, Rect)>> = HashMap::new();
         for ((node, line), mut rect) in bounds {
             let style = self.state.style(node);
@@ -355,7 +348,11 @@ impl LineResolver<'_> {
             })
             .collect();
 
-        let intrinsic_width = self.lines.iter().map(|line| line.width).fold(0.0, f32::max);
+        let intrinsic_width = self
+            .lines
+            .iter()
+            .map(|line| line.start + line.width)
+            .fold(0.0, f32::max);
         let intrinsic_height = self.lines.iter().map(|line| line.y + line.height).fold(0.0, f32::max);
         let first_baseline = self.lines.iter().find_map(|line| line.baseline.map(|b| line.y + b));
         let last_baseline = self

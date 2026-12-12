@@ -3,7 +3,7 @@
 // sits before, between and after the columns and rows, and a table whose
 // width is `auto` shrinks to its columns.
 
-use acacia_ui_style::{BorderCollapse, BorderStyle, CaptionSide, TableLayout, VerticalAlign, Visibility};
+use acacia_ui_style::{BorderCollapse, CaptionSide, TableLayout, VerticalAlign, Visibility};
 
 /// A table box under construction: each part is added with its style and
 /// its `colspan`, `rowspan` or `span`.

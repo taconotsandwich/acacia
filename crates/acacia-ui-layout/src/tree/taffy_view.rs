@@ -8,7 +8,8 @@ use taffy::{
     compute_grid_layout, compute_hidden_layout, compute_oof_layout,
 };
 
-use super::{LayoutNode, LayoutTree, UiNodeData};
+use super::inline::{InlineLayoutDelegate, compute_inline_layout};
+use super::{LayoutNode, LayoutTree};
 use crate::table::TableRole;
 
 #[derive(Clone, Copy)]
@@ -185,9 +186,9 @@ impl GridContainerStyle for LayoutNodeStyle<'_> {
     }
 }
 
-pub(super) struct LayoutTreeView<'t, MeasureFunction> {
+pub(super) struct LayoutTreeView<'t, D: ?Sized> {
     pub(super) tree: &'t mut LayoutTree,
-    pub(super) measure_function: MeasureFunction,
+    pub(super) delegate: &'t mut D,
 }
 
 pub(super) struct ChildIter<'a>(std::slice::Iter<'a, taffy::NodeId>);
@@ -201,9 +202,9 @@ impl Iterator for ChildIter<'_> {
     }
 }
 
-impl<MeasureFunction> LayoutTreeView<'_, MeasureFunction>
+impl<D> LayoutTreeView<'_, D>
 where
-    MeasureFunction: FnMut(LayoutInput, taffy::NodeId, Option<&mut UiNodeData>, &taffy::Style) -> LayoutOutput,
+    D: InlineLayoutDelegate + ?Sized,
 {
     fn flex_basis_parent_size(&self, node_id: taffy::NodeId, parent_size: Size<Option<f32>>) -> Option<f32> {
         let Some(parent_id) = self.tree.node(node_id).parent else {
@@ -275,6 +276,30 @@ where
         self.resolve_oof_candidates_against(&output.oof_candidates, oof_parent_size);
     }
 
+    /// Size leaf `node_id` through the delegate's measure, reporting the
+    /// baseline set on the node or measured for its content.
+    fn measure_leaf(&mut self, node_id: taffy::NodeId, inputs: LayoutInput) -> LayoutOutput {
+        let LayoutNode { style, data, .. } = self.tree.node_mut(node_id);
+        let delegate = &mut *self.delegate;
+        let mut output = taffy::compute_leaf_layout(
+            inputs,
+            style,
+            |_, _| 0.0,
+            |known, available| delegate.measure(known, available, node_id, Some(&mut *data), style),
+        );
+        if output.baselines.first.is_none() {
+            if let Some(baseline) = data.explicit_baseline {
+                output.baselines = taffy::Baselines::from_first(Some(baseline));
+            } else if let Some(content_baseline) = data.measured_baseline {
+                use taffy::ResolveOrZero;
+                let padding_top = style.padding.top.resolve_or_zero(inputs.parent_size.width, |_, _| 0.0);
+                let border_top = style.border.top.resolve_or_zero(inputs.parent_size.width, |_, _| 0.0);
+                output.baselines = taffy::Baselines::from_first(Some(padding_top + border_top + content_baseline));
+            }
+        }
+        output
+    }
+
     fn compute_child_layout_inner(
         &mut self,
         node_id: taffy::NodeId,
@@ -291,7 +316,12 @@ where
 
         self.resolve_node_box(node_id, inputs.parent_size);
 
-        let output = compute_cached_layout(self, node_id, inputs, |view, node_id, inputs| {
+        // An inline formatting context beside floats shortens the lines the
+        // floats reach, which the inputs do not record, so it is laid out
+        // again each time rather than read back from the cache.
+        let beside_floats =
+            self.tree.node(node_id).inline_context && block_ctx.as_deref().is_some_and(BlockContext::has_floats);
+        let compute = |view: &mut Self, node_id: taffy::NodeId, inputs: LayoutInput| {
             let display_mode = view.tree.node(node_id).style.display;
             let has_children = view.child_count(node_id) > 0;
             if has_children && display_mode != taffy::Display::None {
@@ -307,7 +337,9 @@ where
                     TableRole::Table(format) => Some(format),
                     _ => None,
                 });
-            let mut output = if display_mode != taffy::Display::None
+            let mut output = if display_mode != taffy::Display::None && view.tree.node(node_id).inline_context {
+                compute_inline_layout(view, node_id, inputs, block_ctx)
+            } else if display_mode != taffy::Display::None
                 && let Some(format) = table
             {
                 super::table::compute_table_layout(view, node_id, inputs, format)
@@ -324,8 +356,7 @@ where
                     (taffy::Display::Grid, true) => compute_grid_layout(view, node_id, inputs),
                     (_, false) => {
                         view.clear_hoisted_children(node_id);
-                        let node = view.tree.node_mut(node_id);
-                        (view.measure_function)(inputs, node_id, Some(&mut node.data), &node.style)
+                        view.measure_leaf(node_id, inputs)
                     }
                 }
             };
@@ -369,7 +400,12 @@ where
             }
 
             output
-        });
+        };
+        let output = if beside_floats {
+            compute(self, node_id, inputs)
+        } else {
+            compute_cached_layout(self, node_id, inputs, compute)
+        };
         if inputs.run_mode == RunMode::PerformLayout {
             let data = &mut self.tree.node_mut(node_id).data;
             let changed = match (data.resolved_baseline, output.baselines.first) {
@@ -389,7 +425,7 @@ where
     }
 }
 
-impl<MeasureFunction> TraversePartialTree for LayoutTreeView<'_, MeasureFunction> {
+impl<D: ?Sized> TraversePartialTree for LayoutTreeView<'_, D> {
     type ChildIter<'a>
         = ChildIter<'a>
     where
@@ -411,11 +447,11 @@ impl<MeasureFunction> TraversePartialTree for LayoutTreeView<'_, MeasureFunction
     }
 }
 
-impl<MeasureFunction> TraverseTree for LayoutTreeView<'_, MeasureFunction> {}
+impl<D: ?Sized> TraverseTree for LayoutTreeView<'_, D> {}
 
-impl<MeasureFunction> LayoutPartialTree for LayoutTreeView<'_, MeasureFunction>
+impl<D> LayoutPartialTree for LayoutTreeView<'_, D>
 where
-    MeasureFunction: FnMut(LayoutInput, taffy::NodeId, Option<&mut UiNodeData>, &taffy::Style) -> LayoutOutput,
+    D: InlineLayoutDelegate + ?Sized,
 {
     type CoreContainerStyle<'a>
         = LayoutNodeStyle<'a>
@@ -440,7 +476,7 @@ where
     }
 }
 
-fn compute_node_inner_size(style: &taffy::Style, inputs: LayoutInput) -> Size<Option<f32>> {
+pub(super) fn compute_node_inner_size(style: &taffy::Style, inputs: LayoutInput) -> Size<Option<f32>> {
     use taffy::{MaybeResolve, ResolveOrZero};
 
     let parent_size = inputs.parent_size;
@@ -546,9 +582,9 @@ fn compute_node_inner_size(style: &taffy::Style, inputs: LayoutInput) -> Size<Op
     }
 }
 
-impl<MeasureFunction> LayoutContainingBlock for LayoutTreeView<'_, MeasureFunction>
+impl<D> LayoutContainingBlock for LayoutTreeView<'_, D>
 where
-    MeasureFunction: FnMut(LayoutInput, taffy::NodeId, Option<&mut UiNodeData>, &taffy::Style) -> LayoutOutput,
+    D: InlineLayoutDelegate + ?Sized,
 {
     type OofItemStyle<'a>
         = &'a taffy::Style
@@ -576,9 +612,9 @@ where
     }
 }
 
-impl<MeasureFunction> CacheTree for LayoutTreeView<'_, MeasureFunction>
+impl<D> CacheTree for LayoutTreeView<'_, D>
 where
-    MeasureFunction: FnMut(LayoutInput, taffy::NodeId, Option<&mut UiNodeData>, &taffy::Style) -> LayoutOutput,
+    D: InlineLayoutDelegate + ?Sized,
 {
     fn cache_get(&mut self, node_id: taffy::NodeId, input: &LayoutInput) -> Option<LayoutOutput> {
         self.tree.node_mut(node_id).cache.get(input)
@@ -593,9 +629,9 @@ where
     }
 }
 
-impl<MeasureFunction> LayoutBlockContainer for LayoutTreeView<'_, MeasureFunction>
+impl<D> LayoutBlockContainer for LayoutTreeView<'_, D>
 where
-    MeasureFunction: FnMut(LayoutInput, taffy::NodeId, Option<&mut UiNodeData>, &taffy::Style) -> LayoutOutput,
+    D: InlineLayoutDelegate + ?Sized,
 {
     type BlockContainerStyle<'a>
         = &'a taffy::Style
@@ -627,9 +663,9 @@ where
     }
 }
 
-impl<MeasureFunction> LayoutFlexboxContainer for LayoutTreeView<'_, MeasureFunction>
+impl<D> LayoutFlexboxContainer for LayoutTreeView<'_, D>
 where
-    MeasureFunction: FnMut(LayoutInput, taffy::NodeId, Option<&mut UiNodeData>, &taffy::Style) -> LayoutOutput,
+    D: InlineLayoutDelegate + ?Sized,
 {
     type FlexboxContainerStyle<'a>
         = &'a taffy::Style
@@ -651,9 +687,9 @@ where
     }
 }
 
-impl<MeasureFunction> LayoutGridContainer for LayoutTreeView<'_, MeasureFunction>
+impl<D> LayoutGridContainer for LayoutTreeView<'_, D>
 where
-    MeasureFunction: FnMut(LayoutInput, taffy::NodeId, Option<&mut UiNodeData>, &taffy::Style) -> LayoutOutput,
+    D: InlineLayoutDelegate + ?Sized,
 {
     type GridContainerStyle<'a>
         = LayoutNodeStyle<'a>

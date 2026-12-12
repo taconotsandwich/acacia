@@ -170,7 +170,7 @@ fn deciding_width(style: &ComputedStyle, box_width: f32) -> f32 {
 /// The candidate width is `known.width` if taffy has already resolved it,
 /// otherwise the definite `available.width`, otherwise unbounded.
 #[allow(clippy::too_many_arguments)]
-pub(super) fn measure_text_node(
+pub(in crate::systems) fn measure_text_node(
     view: MountedDom<'_>,
     generated: &GeneratedBoxes,
     measure_cache: &mut HashMap<TextMeasureKey, ShapedText>,

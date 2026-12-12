@@ -373,6 +373,7 @@ impl MountedUiInstance {
             } else if !self.inline_layout.manages(node) {
                 append_flat_taffy_children(self, self.view().children(node), &mut children);
             }
+            let mut children = crate::systems::layout::anonymous_tables::wrap(self, node, children, &mut lists);
             self.generated.bracket(node, &mut children);
             let taffy_node = self.view().live_node(node).and_then(|n| n.state().taffy_node).unwrap();
             lists.insert(taffy_node, children);

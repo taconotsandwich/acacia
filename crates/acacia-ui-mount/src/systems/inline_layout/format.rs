@@ -1,5 +1,5 @@
 use acacia_core::Rect;
-use acacia_ui_style::{Direction, PseudoElement, TextAlign, TextOverflow};
+use acacia_ui_style::{Direction, PseudoElement, TextAlign, TextOverflow, VerticalAlign};
 use acacia_ui_text::{
     BreakPolicy, FontSystem, InlinePreparation, LineBreaks, LineOverflow, PreparedText, RichShapingOptions, RichSpan,
     ShapedLine, ShapedText, ShapingSpan, TextShaper, fitted_size,
@@ -9,8 +9,8 @@ use std::collections::{HashMap, HashSet};
 use crate::mounted::MountedUiInstance;
 
 use super::edges::{
-    OwnerEdgeInsets, baseline_relative_top, effective_owners, item_style, owner_edges, parent_style,
-    text_baseline_delta,
+    OwnerEdgeInsets, baseline_relative_top, chain_baseline_shift, effective_owners, font_box, item_style, owner_edges,
+    parent_style,
 };
 use super::lines::{LineBox, LineResolver, PlacedBox, PlacedGlyph};
 use super::wrapping::{
@@ -46,11 +46,13 @@ pub(super) enum InlineItem {
         node: u32,
         owners: Vec<u32>,
     },
-    /// A box on the lines, at the size it takes there.
+    /// An atomic inline box, at the border box size its layout gave it
+    /// for these lines, with the baseline that layout reported from its top.
     Box {
         node: u32,
         owners: Vec<u32>,
         size: [f32; 2],
+        baseline: Option<f32>,
     },
 }
 
@@ -77,6 +79,9 @@ pub(super) struct Formatter<'a> {
     pub(super) state: &'a MountedUiInstance,
     pub(super) root: u32,
     pub(super) width: f32,
+    /// The definite height percentages on the lines resolve against, or
+    /// infinite.
+    pub(super) container_height: f32,
     pub(super) breaks: BreakPolicy,
     pub(super) default_line_height: f32,
     pub(super) scale: f32,
@@ -88,29 +93,50 @@ pub(super) struct Formatter<'a> {
     pub(super) opened_owners: HashSet<u32>,
     pub(super) applied_edges: HashMap<(u32, usize), (f32, f32)>,
     pub(super) empty_fragments: Vec<(u32, usize, Rect)>,
+    /// The floats the lines are shortened beside, until a line is below
+    /// every one of them.
+    floats: Option<FloatBands<'a>>,
+    /// Where the current line is expected to start, from the heights of
+    /// the lines before it.
+    line_top: f32,
+}
+
+/// The stretch of a line at `y` that is `height` tall which no float
+/// covers, as its start and width in the context's content box; `None`
+/// once no float reaches that far down.
+pub(super) type FloatBands<'f> = &'f dyn Fn(f32, f32) -> Option<[f32; 2]>;
+
+/// Where a context's lines go: the width they are broken at, the definite
+/// height percentages on them resolve against (infinite when there is
+/// none), and the floats beside them.
+#[derive(Clone, Copy)]
+pub(super) struct LineSpace<'f> {
+    pub(super) width: f32,
+    pub(super) container_height: f32,
+    pub(super) floats: Option<FloatBands<'f>>,
 }
 
 pub(super) fn format_context(
     state: &MountedUiInstance,
     root: u32,
-    width: f32,
+    space: LineSpace<'_>,
     items: Vec<InlineItem>,
     font_system: &mut FontSystem,
 ) -> FormattedContext {
     let root_style = state.style(root);
     let font_size = root_style.font_size;
-    let Some((min, max)) = root_style.text_fit.size_bounds(font_size, width) else {
-        return format_scaled(state, root, width, items, 1.0, true, font_system);
+    let Some((min, max)) = root_style.text_fit.size_bounds(font_size, space.width) else {
+        return format_scaled(state, root, space, items, 1.0, true, font_system);
     };
-    let fits = |formatted: &FormattedContext| formatted.intrinsic_size[0] <= width;
+    let fits = |formatted: &FormattedContext| formatted.intrinsic_size[0] <= space.width;
     let (size, whole) = fitted_size(min, max, fits, |size| {
         let scale = size / font_size;
-        format_scaled(state, root, width, items.clone(), scale, false, font_system)
+        format_scaled(state, root, space, items.clone(), scale, false, font_system)
     });
     if fits(&whole) || root_style.text_overflow == TextOverflow::Clip {
         return whole;
     }
-    format_scaled(state, root, width, items, size / font_size, true, font_system)
+    format_scaled(state, root, space, items, size / font_size, true, font_system)
 }
 
 fn compute_owner_spans(state: &MountedUiInstance, root: u32, items: &[InlineItem]) -> HashMap<u32, (usize, usize)> {
@@ -135,18 +161,19 @@ fn compute_owner_spans(state: &MountedUiInstance, root: u32, items: &[InlineItem
 fn format_scaled(
     state: &MountedUiInstance,
     root: u32,
-    width: f32,
+    space: LineSpace<'_>,
     mut items: Vec<InlineItem>,
     scale: f32,
     elide: bool,
     font_system: &mut FontSystem,
 ) -> FormattedContext {
+    let width = space.width;
     let root_style = state.style(root);
     let default_line_height = root_style.line_height.resolve(root_style.font_size * scale);
     let owner_spans = compute_owner_spans(state, root, &items);
     let root_indent = super::super::layout::resolve_text_indent(root_style, width) * scale;
     let root_rtl = super::super::layout::text_direction(root_style) == Direction::Rtl;
-    let mut first_line = LineBox::empty();
+    let mut first_line = LineBox::empty(width);
     if root_indent != 0.0 {
         if root_rtl {
             first_line.rtl_indent = root_indent;
@@ -158,6 +185,7 @@ fn format_scaled(
         state,
         root,
         width,
+        container_height: space.container_height,
         breaks: BreakPolicy::resolve(root_style.white_space, root_style.overflow_wrap, root_style.word_break),
         default_line_height,
         scale,
@@ -169,7 +197,10 @@ fn format_scaled(
         opened_owners: HashSet::new(),
         applied_edges: HashMap::new(),
         empty_fragments: Vec::new(),
+        floats: space.floats,
+        line_top: 0.0,
     };
+    formatter.fit_line_to_floats();
 
     let mut cursor = 0;
     let mut prev_owners: Option<Vec<u32>> = None;
@@ -238,6 +269,7 @@ fn format_scaled(
         state: formatter.state,
         root: formatter.root,
         width: formatter.width,
+        container_height: formatter.container_height,
         default_line_height: formatter.default_line_height,
         scale: formatter.scale,
         lines: formatter.lines,
@@ -358,10 +390,11 @@ impl Formatter<'_> {
         node: u32,
         owners: &[u32],
         [width, height]: [f32; 2],
+        baseline: Option<f32>,
         allow_leading_break: bool,
     ) {
         let eff_owners = effective_owners(self.state, self.root, self.root, owners);
-        let metrics = super::edges::box_metrics(self.state, node, [width, height], self.width);
+        let metrics = super::edges::box_metrics(self.state, node, [width, height], baseline, self.width);
         let (lead_m, lead_bp, tail_bp, tail_m, _, _) = self.edge_run_summary(&eff_owners, global_idx, global_idx, true);
         let total_w = lead_m + lead_bp + metrics.margin_left + width + metrics.margin_right + tail_bp + tail_m;
         if allow_leading_break && self.current_line().has_content && total_w > self.remaining_width() {
@@ -385,15 +418,21 @@ impl Formatter<'_> {
 
         let style = self.state.style(node);
         let p_style = parent_style(self.state, self.root, owners, node, None);
-        let parent_fs = p_style.font_size * self.scale;
         let self_lh = style.line_height.resolve(style.font_size * self.scale);
-        let top_rel = baseline_relative_top(
-            style.vertical_align,
-            metrics.outer_height,
-            metrics.baseline_offset,
-            self_lh,
-            parent_fs,
-        );
+        // The box aligns against the inline box it is in, which itself
+        // sits where its own alignment puts it.
+        let top_rel = chain_baseline_shift(self.state, self.root, owners, None, self.scale)
+            .ok()
+            .and_then(|shift| {
+                baseline_relative_top(
+                    style.vertical_align,
+                    metrics.outer_height,
+                    metrics.baseline_offset,
+                    self_lh,
+                    font_box(self.state, p_style, self.scale),
+                )
+                .map(|top| top + shift)
+            });
         self.boxes.push(PlacedBox {
             node,
             owners: eff_owners,
@@ -489,7 +528,7 @@ impl Formatter<'_> {
             shape.lines.len() == 1 && shaped_line_width(&shape.lines[0]) > self.remaining_width() + 0.01;
         if allow_leading_break && self.current_line().has_content && (wrapped(&shape) || overflows_single) {
             self.start_line();
-            shape = self.shape_items(items, self.width, font_system);
+            shape = self.shape_items(items, self.line_width(), font_system);
         }
         if shape.lines.is_empty() {
             if items
@@ -503,27 +542,30 @@ impl Formatter<'_> {
             }
             return;
         }
-        if shape.lines.len() > 1
-            && self.remaining_width() < self.width
-            && let Some((_, mut tail)) = split_items_after_line(items, &shape.lines[0])
+        let mut items = std::borrow::Cow::Borrowed(items);
+        // Beside floats each line has a width of its own, so the text is
+        // broken one line at a time until a line clears them.
+        while shape.lines.len() > 1
+            && (self.remaining_width() < self.line_width() || self.floats.is_some())
+            && let Some((_, mut tail)) = split_items_after_line(&items, &shape.lines[0])
         {
             let mut lines = shape.lines.into_iter();
             let first = lines.next().expect("shape has lines");
             let next_source = lines.next().map(|line| line.source_line);
             let first_source = first.source_line;
-            self.push_shaped_line(items, first, 0.0, 0.0);
+            self.push_shaped_line(&items, first, 0.0, 0.0);
             if next_source.is_some_and(|next| next != first_source) {
                 self.current_line_mut().forced_break = true;
             }
             trim_leading_space(&mut tail);
-            if !tail.is_empty() {
-                self.start_line();
-                let rest = self.shape_items(&tail, self.width, font_system);
-                self.push_shaped_lines(&tail, rest.lines);
+            if tail.is_empty() {
+                return;
             }
-            return;
+            self.start_line();
+            shape = self.shape_items(&tail, self.line_width(), font_system);
+            items = std::borrow::Cow::Owned(tail);
         }
-        self.push_shaped_lines(items, shape.lines);
+        self.push_shaped_lines(&items, shape.lines);
     }
 
     fn place_edged_slice(
@@ -660,7 +702,7 @@ impl Formatter<'_> {
                 }
             }
 
-            let max_clone_w = (self.width - clone_l - clone_r).max(0.0);
+            let max_clone_w = (self.line_width() - clone_l - clone_r).max(0.0);
             let shape = self.shape_items(&remaining_owned, max_clone_w, font_system);
             let num_lines = shape.lines.len();
             if num_lines == 0 {
@@ -706,6 +748,9 @@ impl Formatter<'_> {
         let line_span_descent = (shaped_line.line_height - line_span_ascent).max(0.0);
         let source_line = shaped_line.source_line;
         let line_rtl = shaped_line.rtl;
+        // What each item's glyphs share: where its inline boxes put its
+        // baseline and how far its font's content area reaches.
+        let mut item_metrics: Option<(usize, Result<f32, VerticalAlign>, [f32; 2])> = None;
         for mut glyph in shaped_line.glyphs {
             let item_idx = glyph.metadata;
             glyph.metadata = 0;
@@ -721,25 +766,28 @@ impl Formatter<'_> {
             let is_word_separator = item_text
                 .and_then(|s| s.get(glyph.source_start..glyph.source_end))
                 .is_some_and(|s| !s.is_empty() && s.chars().all(is_inline_word_separator));
-            let va_owner = if pseudo.is_none() && self.state.dom().node(node).is_text() {
-                raw_owners.last().copied().unwrap_or(self.root)
-            } else {
-                node
-            };
-            let va_style = item_style(self.state, va_owner, pseudo);
             let item_own_style = item_style(self.state, node, pseudo);
             let underline_offset =
                 super::super::layout::resolve_underline_offset(item_own_style, item_own_style.font_size * self.scale);
-            let p_style = parent_style(self.state, self.root, &raw_owners, va_owner, pseudo);
-            let parent_fs = p_style.font_size * self.scale;
-            let span_lh = va_style.line_height.resolve(va_style.font_size * self.scale);
-            let delta_y = text_baseline_delta(
-                va_style.vertical_align,
-                line_span_ascent,
-                line_span_descent,
-                span_lh,
-                parent_fs,
-            );
+            let (shift, content) = match item_metrics {
+                Some((index, shift, content)) if index == item_idx => (shift, content),
+                _ => {
+                    let shift = chain_baseline_shift(
+                        self.state,
+                        self.root,
+                        &raw_owners,
+                        pseudo.map(|slot| (node, slot)),
+                        self.scale,
+                    );
+                    let font = font_box(self.state, item_own_style, self.scale);
+                    item_metrics = Some((item_idx, shift, [font.ascent, font.descent]));
+                    (shift, [font.ascent, font.descent])
+                }
+            };
+            let (delta_y, vertical_align) = match shift {
+                Ok(shift) => (Some(shift), VerticalAlign::Baseline),
+                Err(align) => (None, align),
+            };
             let y_offset_from_baseline = glyph.y - shaped_line.y;
             glyph.layout_x += base_x;
             glyph.x += base_x;
@@ -753,7 +801,9 @@ impl Formatter<'_> {
                 y_offset_from_baseline,
                 span_ascent: line_span_ascent,
                 span_descent: line_span_descent,
-                vertical_align: va_style.vertical_align,
+                content_ascent: content[0],
+                content_descent: content[1],
+                vertical_align,
                 delta_y,
                 is_word_separator,
                 underline_offset,
@@ -886,12 +936,54 @@ impl Formatter<'_> {
     }
 
     pub(super) fn start_line(&mut self) {
-        self.lines.push(LineBox::empty());
+        if self.floats.is_some() {
+            self.line_top += self.expected_height(self.lines.len() - 1);
+        }
+        self.lines.push(LineBox::empty(self.width));
+        self.fit_line_to_floats();
+    }
+
+    /// How tall line `index` is expected to be once its items are aligned:
+    /// at least its own line height, and as tall as its tallest box.
+    fn expected_height(&self, index: usize) -> f32 {
+        let line = &self.lines[index];
+        let text = if line.has_content {
+            line.min_height.max(self.default_line_height)
+        } else {
+            line.min_height
+        };
+        self.boxes
+            .iter()
+            .filter(|placed| placed.line == index)
+            .map(|placed| placed.metrics.outer_height)
+            .fold(text, f32::max)
+    }
+
+    /// Shorten the current line to the stretch the floats beside it leave
+    /// (CSS 2.1 §9.5); once a line is below every float, none of the lines
+    /// after it are shortened either.
+    fn fit_line_to_floats(&mut self) {
+        let Some(floats) = self.floats else {
+            return;
+        };
+        match floats(self.line_top, self.default_line_height) {
+            Some([start, width]) => {
+                let line = self.current_line_mut();
+                line.start = start;
+                line.avail = width;
+            }
+            None => self.floats = None,
+        }
+    }
+
+    /// The width the current line is broken at.
+    pub(super) fn line_width(&self) -> f32 {
+        self.current_line().avail
     }
 
     pub(super) fn remaining_width(&self) -> f32 {
         let cur = self.current_line();
-        (self.width - cur.rtl_indent - cur.width).max(0.0)
+        (cur.avail - cur.rtl_indent - cur.width).max(0.0)
     }
 
     pub(super) fn current_line(&self) -> &LineBox {

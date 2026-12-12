@@ -113,6 +113,17 @@ public enum UiPropertyId : uint
 
     AccentColor = 531,
 
+    ScrollPaddingTop = 550,
+    ScrollPaddingRight = 551,
+    ScrollPaddingBottom = 552,
+    ScrollPaddingLeft = 553,
+    ScrollMarginTop = 554,
+    ScrollMarginRight = 555,
+    ScrollMarginBottom = 556,
+    ScrollMarginLeft = 557,
+
+    BorderSpacing = 572,
+
     Text = 1000,
     Value = 1001,
     SelectedIndex = 1002,

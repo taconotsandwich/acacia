@@ -222,6 +222,8 @@ pub struct MountedUiInstance {
     pub measure_cache: HashMap<TextMeasureKey, ShapedText>,
     /// Anonymous inline-formatting contexts and their per-DOM-node fragments.
     pub inline_layout: InlineLayoutState,
+    /// The anonymous tables around table parts no table box holds.
+    pub(crate) anonymous_tables: crate::systems::layout::anonymous_tables::AnonymousTables,
     /// The image alpha masks the canvas hit-tests `hit-test-alpha` against,
     /// handed over by paint each frame.
     pub(crate) image_coverage: acacia_ui_paint::UiCoverageMasks,
@@ -419,6 +421,7 @@ impl MountedUiInstance {
             atlas_placement_revision: 0,
             measure_cache: HashMap::new(),
             inline_layout: InlineLayoutState::default(),
+            anonymous_tables: Default::default(),
             image_coverage: Default::default(),
             pending_layout_structure: Default::default(),
             structural_readers: Default::default(),

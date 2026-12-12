@@ -43,6 +43,7 @@ impl crate::units::FontMetrics for WideFonts {
             crate::units::FontUnitMetrics {
                 zero_advance: Some(0.625),
                 x_height: Some(0.375),
+                ..crate::units::FontUnitMetrics::default()
             }
         } else {
             crate::units::FontUnitMetrics::default()

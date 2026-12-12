@@ -5,8 +5,9 @@
 mod grid;
 mod sizing;
 
+use super::LayoutTree;
+use super::inline::InlineLayoutDelegate;
 use super::taffy_view::LayoutTreeView;
-use super::{LayoutTree, UiNodeData};
 use crate::table::{
     CellAlign, CollapsedBorders, CollapsedSegment, TableBox, TableCellSlot, TableFormat, TableGeometry,
 };
@@ -344,14 +345,14 @@ fn span(widths: &[f32], visible: &[bool], range: std::ops::Range<usize>, spacing
 }
 
 /// Lays out a table and everything in it (CSS 2.1 §17.4-§17.6).
-pub(super) fn compute_table_layout<M>(
-    view: &mut LayoutTreeView<'_, M>,
+pub(super) fn compute_table_layout<D>(
+    view: &mut LayoutTreeView<'_, D>,
     table: NodeId,
     inputs: LayoutInput,
     format: TableFormat,
 ) -> LayoutOutput
 where
-    M: FnMut(LayoutInput, NodeId, Option<&mut UiNodeData>, &taffy::Style) -> LayoutOutput,
+    D: InlineLayoutDelegate + ?Sized,
 {
     let grid = build_grid(view.tree, table);
     let (row_count, column_count) = (grid.rows.len(), grid.columns.len());
@@ -881,9 +882,9 @@ where
 /// Each column's minimum and maximum width, percentage and whether a
 /// length fixes it, from the columns and then the cells, narrowest span
 /// first (CSS 2.1 §17.5.2.2).
-fn column_metrics<M>(view: &mut LayoutTreeView<'_, M>, grid: &Grid, spacing: f32) -> Vec<Metric>
+fn column_metrics<D>(view: &mut LayoutTreeView<'_, D>, grid: &Grid, spacing: f32) -> Vec<Metric>
 where
-    M: FnMut(LayoutInput, NodeId, Option<&mut UiNodeData>, &taffy::Style) -> LayoutOutput,
+    D: InlineLayoutDelegate + ?Sized,
 {
     let mut metrics: Vec<Metric> = grid
         .columns

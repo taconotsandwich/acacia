@@ -131,16 +131,26 @@ impl Side {
     }
 }
 
-/// What `ch` and `ex` measure in one font, each as a fraction of its em.
+/// What `ch` and `ex` measure in one font, and the vertical metrics its
+/// inline boxes are laid out with, each as a fraction of its em.
 ///
-/// A font that does not state one leaves it `None`, and the unit is then the
-/// half em CSS Values 4 § 6.1.1 assumes when the font cannot say.
+/// A font that does not state one leaves it `None`: `ch` and `ex` are then
+/// the half em CSS Values 4 § 6.1.1 assumes when the font cannot say, and
+/// layout falls back for the others.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct FontUnitMetrics {
     /// The advance of the `0` (U+0030) glyph, which one `ch` is.
     pub zero_advance: Option<f32>,
     /// The x-height, which one `ex` is.
     pub x_height: Option<f32>,
+    /// How far the font rises above the baseline: the top of an inline
+    /// box's content area (CSS 2.1 §10.6.1).
+    pub ascent: Option<f32>,
+    /// How far the font drops below the baseline, as a positive distance:
+    /// the bottom of an inline box's content area.
+    pub descent: Option<f32>,
+    /// The gap the font asks for between lines.
+    pub line_gap: Option<f32>,
 }
 
 /// The fraction of an em `ch` and `ex` stand for when the font gives none.

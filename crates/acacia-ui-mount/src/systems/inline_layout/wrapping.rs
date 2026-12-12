@@ -269,9 +269,14 @@ impl Formatter<'_> {
         let mut idx = start;
         while idx < end {
             match &items[idx] {
-                InlineItem::Box { node, owners, size } => {
-                    let (node, owners, size) = (*node, owners.clone(), *size);
-                    self.place_box(idx, node, &owners, size, false);
+                InlineItem::Box {
+                    node,
+                    owners,
+                    size,
+                    baseline,
+                } => {
+                    let (node, owners, size, baseline) = (*node, owners.clone(), *size, *baseline);
+                    self.place_box(idx, node, &owners, size, baseline, false);
                     idx += 1;
                 }
                 InlineItem::Text { .. } | InlineItem::Wbr { .. } => {
@@ -303,10 +308,15 @@ impl Formatter<'_> {
         let mut idx = 0;
         while idx < cluster.len() {
             match &cluster[idx] {
-                InlineItem::Box { node, owners, size } => {
+                InlineItem::Box {
+                    node,
+                    owners,
+                    size,
+                    baseline,
+                } => {
                     let g_idx = global_start + idx;
                     let eff_owners = effective_owners(self.state, self.root, self.root, owners);
-                    let metrics = box_metrics(self.state, *node, *size, self.width);
+                    let metrics = box_metrics(self.state, *node, *size, *baseline, self.width);
                     total += self.sim_edge_width(&eff_owners, g_idx, g_idx, &mut sim_opened);
                     total += metrics.margin_left + size[0] + metrics.margin_right;
                     idx += 1;

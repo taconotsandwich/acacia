@@ -6205,9 +6205,11 @@ dependencies = [
 name = "acacia-ui-layout"
 version = "0.1.0"
 dependencies = [
+ "acacia-benchmark-support",
  "acacia-core",
  "acacia-ui-style",
  "bitflags 2.13.2",
+ "criterion",
  "taffy",
  "thiserror 2.0.21",
 ]

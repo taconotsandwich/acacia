@@ -16,6 +16,7 @@ pub use table::{
     CellAlign, CollapsedBorders, CollapsedSegment, RowGroupKind, TableBox, TableCellSlot, TableCellSpec, TableFormat,
     TableGeometry, TableRole, TableSpans, table_box,
 };
+pub use tree::inline::{AtomicLayout, InlineContext, InlineLayoutDelegate, InlineOutput, InlineWidth};
 pub use tree::{LayoutError, LayoutTree, UiNodeData};
 
 #[cfg(test)]

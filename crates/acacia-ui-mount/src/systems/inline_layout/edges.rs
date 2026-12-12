@@ -85,45 +85,37 @@ pub(super) struct BoxMetrics {
     pub(super) baseline_offset: f32,
 }
 
-pub(super) fn box_baseline_in_border_box(state: &MountedUiInstance, node: u32, border_height: f32) -> f32 {
-    let style = state.style(node);
+/// Where an atomic inline box's baseline sits from the top of its border
+/// box, given the baseline its layout reported: none, or a box that clips
+/// its overflow, aligns its bottom margin edge (CSS 2.1 §10.8.1).
+pub(super) fn box_baseline_in_border_box(style: &ComputedStyle, border_height: f32, baseline: Option<f32>) -> f32 {
     if style.overflow_x != Overflow::Visible || style.overflow_y != Overflow::Visible {
         return border_height;
     }
-    if let Some(baseline) = direct_context_last_baseline(state, node) {
-        return baseline;
-    }
-    if let Some(taffy_node) = state.view().live_node(node).and_then(|n| n.state().taffy_node)
-        && let Some(baseline) = state.layout_tree.resolved_baseline(taffy_node)
-    {
-        return baseline;
-    }
-    border_height
+    baseline.unwrap_or(border_height)
 }
 
-fn direct_context_last_baseline(state: &MountedUiInstance, node: u32) -> Option<f32> {
-    if !state.inline_layout.contexts.contains_key(&node) {
-        return None;
-    }
-    let run_count = state.inline_layout.run_count(node);
-    for run in (0..run_count).rev() {
-        let context = state.inline_layout.context_at(node, run);
-        if let Some(last) = context.last_baseline {
-            let layout = state.layout_tree.layout(context.taffy_node);
-            return Some(layout.y + last);
-        }
-    }
-    None
+/// The baseline an atomic inline box laid out as `laid_out` aligns: an
+/// inline-block's last line box, else the first baseline its layout
+/// reported (an inline-flex, inline-grid or inline-table, or a control).
+pub(super) fn atomic_baseline(laid_out: &acacia_ui_layout::AtomicLayout) -> Option<f32> {
+    laid_out.last_baseline.or(laid_out.first_baseline)
 }
 
-pub(super) fn box_metrics(state: &MountedUiInstance, node: u32, size: [f32; 2], basis: f32) -> BoxMetrics {
+pub(super) fn box_metrics(
+    state: &MountedUiInstance,
+    node: u32,
+    size: [f32; 2],
+    baseline: Option<f32>,
+    basis: f32,
+) -> BoxMetrics {
     let style = state.style(node);
     let margin_left = resolve_margin(style.margin.left, basis);
     let margin_right = resolve_margin(style.margin.right, basis);
     let margin_top = resolve_margin(style.margin.top, basis);
     let margin_bottom = resolve_margin(style.margin.bottom, basis);
     let outer_height = margin_top + size[1] + margin_bottom;
-    let border_baseline = box_baseline_in_border_box(state, node, size[1]);
+    let border_baseline = box_baseline_in_border_box(style, size[1], baseline);
     let baseline_offset = if style.overflow_x != Overflow::Visible || style.overflow_y != Overflow::Visible {
         outer_height
     } else {
@@ -138,24 +130,99 @@ pub(super) fn box_metrics(state: &MountedUiInstance, node: u32, size: [f32; 2], 
     }
 }
 
-/// Top edge relative to the line's alphabetic baseline (`None` for `top`/`bottom`).
+/// How far a font that states no vertical metrics is taken to rise above
+/// and drop below the baseline, and its x-height, in ems.
+const FALLBACK_ASCENT: f32 = 0.8;
+const FALLBACK_DESCENT: f32 = 0.2;
+const FALLBACK_X_HEIGHT: f32 = 0.5;
+
+/// What line layout reads of the first available font of a box, in
+/// pixels: its em, how far its content area reaches above and below the
+/// baseline (CSS 2.1 §10.6.1), and its x-height.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct FontBox {
+    pub(super) font_size: f32,
+    pub(super) ascent: f32,
+    pub(super) descent: f32,
+    pub(super) x_height: f32,
+}
+
+impl FontBox {
+    /// The ascent and descent of an inline box `line_height` tall in this
+    /// font: its content area with half the leading above and half below
+    /// (CSS 2.1 §10.8.1).
+    pub(super) fn half_leading_split(self, line_height: f32) -> [f32; 2] {
+        let half_leading = (line_height - (self.ascent + self.descent)) * 0.5;
+        [self.ascent + half_leading, self.descent + half_leading]
+    }
+}
+
+/// The [`FontBox`] of a box styled `style`, with its text drawn `scale`
+/// times its computed size.
+pub(super) fn font_box(state: &MountedUiInstance, style: &ComputedStyle, scale: f32) -> FontBox {
+    use acacia_ui_style::units::FontMetrics;
+
+    let metrics = state
+        .font_metrics
+        .unit_metrics(&style.font_family, style.font_weight, style.font_style);
+    let font_size = style.font_size * scale;
+    FontBox {
+        font_size,
+        ascent: metrics.ascent.unwrap_or(FALLBACK_ASCENT) * font_size,
+        descent: metrics.descent.unwrap_or(FALLBACK_DESCENT) * font_size,
+        x_height: metrics.x_height.unwrap_or(FALLBACK_X_HEIGHT) * font_size,
+    }
+}
+
+/// Where the top of a box `outer_height` tall, its baseline `box_baseline`
+/// below its top, sits relative to the baseline of the box it is in, whose
+/// font is `parent` (CSS 2.1 §10.8.1); `None` for `top` and `bottom`, which
+/// align to the line box instead.
 pub(super) fn baseline_relative_top(
     align: VerticalAlign,
     outer_height: f32,
     box_baseline: f32,
     line_height: f32,
-    parent_font_size: f32,
+    parent: FontBox,
 ) -> Option<f32> {
     match align {
         VerticalAlign::Baseline => Some(-box_baseline),
-        VerticalAlign::Sub => Some(parent_font_size * 0.2 - box_baseline),
-        VerticalAlign::Super => Some(-parent_font_size * 0.35 - box_baseline),
+        VerticalAlign::Sub => Some(parent.font_size * 0.2 - box_baseline),
+        VerticalAlign::Super => Some(-parent.font_size * 0.35 - box_baseline),
         VerticalAlign::Length(length) => Some(-length.resolve(line_height) - box_baseline),
-        VerticalAlign::Middle => Some(-(parent_font_size * 0.25) - outer_height * 0.5),
-        VerticalAlign::TextTop => Some(-(parent_font_size * 0.8)),
-        VerticalAlign::TextBottom => Some(parent_font_size * 0.2 - outer_height),
+        VerticalAlign::Middle => Some(-(parent.x_height * 0.5) - outer_height * 0.5),
+        VerticalAlign::TextTop => Some(-parent.ascent),
+        VerticalAlign::TextBottom => Some(parent.descent - outer_height),
         VerticalAlign::Top | VerticalAlign::Bottom => None,
     }
+}
+
+/// How far below the root inline box's baseline sits the baseline of what
+/// is inside the inline boxes `owners` (outermost first) and, when it is
+/// generated content, the `pseudo` box of the last of them. Each box is
+/// aligned against the box it is in, so the shifts add up (CSS 2.1
+/// §10.8.1); a box aligned to the line box instead ends the chain, and its
+/// `top` or `bottom` is returned.
+pub(super) fn chain_baseline_shift(
+    state: &MountedUiInstance,
+    root: u32,
+    owners: &[u32],
+    pseudo: Option<(u32, PseudoElement)>,
+    scale: f32,
+) -> Result<f32, VerticalAlign> {
+    let generated = pseudo.map(|(node, slot)| item_style(state, node, Some(slot)));
+    let mut parent = font_box(state, state.style(root), scale);
+    let mut shift = 0.0;
+    for style in owners.iter().map(|&owner| state.style(owner)).chain(generated) {
+        let font = font_box(state, style, scale);
+        let line_height = style.line_height.resolve(font.font_size);
+        let [ascent, descent] = font.half_leading_split(line_height);
+        let top = baseline_relative_top(style.vertical_align, ascent + descent, ascent, line_height, parent)
+            .ok_or(style.vertical_align)?;
+        shift += top + ascent;
+        parent = font;
+    }
+    Ok(shift)
 }
 
 fn relative_offset(style: &ComputedStyle, direction: Direction, basis_w: f32, basis_h: f32) -> [f32; 2] {
@@ -201,15 +268,4 @@ pub(super) fn chain_relative_offset(
         curr = parent;
     }
     offset
-}
-
-/// Baseline shift relative to the line's alphabetic baseline for inline text (`None` for `top`/`bottom`).
-pub(super) fn text_baseline_delta(
-    align: VerticalAlign,
-    ascent: f32,
-    descent: f32,
-    line_height: f32,
-    parent_font_size: f32,
-) -> Option<f32> {
-    baseline_relative_top(align, ascent + descent, ascent, line_height, parent_font_size).map(|top| top + ascent)
 }

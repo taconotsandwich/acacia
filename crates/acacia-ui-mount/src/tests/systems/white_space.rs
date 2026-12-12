@@ -226,11 +226,10 @@ fn pre_keeps_boxes_on_same_line_until_authored_newline() {
         second.y
     );
     let host_node = node_index(&world, entity, "#host");
-    let ctx = state
-        .inline_layout
-        .contexts
-        .get(&host_node)
-        .expect("host establishes IFC");
+    assert!(
+        state.inline_layout.contexts.contains_key(&host_node),
+        "host establishes IFC"
+    );
     assert!(
         (first.y - host.y).abs() < 6.0,
         "first box should stay on line 1 despite overflowing: first.y={}, host.y={}",
@@ -238,8 +237,8 @@ fn pre_keeps_boxes_on_same_line_until_authored_newline() {
         host.y
     );
     assert!(
-        ctx.max_content_size[0] > 70.0,
-        "first line width should exceed container width"
+        first.x + first.width - host.x > 70.0,
+        "first line should run past the box's start by more than the 70px canvas"
     );
 }
 

@@ -72,7 +72,7 @@ code, pre { font-family: monospace; }
 pre { white-space: pre; }
 a[href] { color: #0000ee; text-decoration-line: underline; cursor: pointer; }
 hr { border-style: solid; border-width: 1px; margin: 0.5em 0; }
-table { display: table; }
+table { display: table; border-spacing: 2px; }
 caption { display: table-caption; text-align: center; }
 colgroup { display: table-column-group; }
 col { display: table-column; }
@@ -80,7 +80,7 @@ thead { display: table-header-group; }
 tbody { display: table-row-group; }
 tfoot { display: table-footer-group; }
 tr { display: table-row; }
-th, td { display: table-cell; }
+th, td { display: table-cell; padding: 1px; }
 thead, tbody, tfoot, table > tr { vertical-align: middle; }
 tr, td, th { vertical-align: inherit; }
 th { font-weight: 700; text-align: center; }

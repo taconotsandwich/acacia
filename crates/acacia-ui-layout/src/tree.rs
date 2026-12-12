@@ -1,3 +1,4 @@
+pub mod inline;
 mod table;
 mod taffy_view;
 
@@ -7,6 +8,7 @@ use std::collections::{HashMap, HashSet};
 use crate::calc_style::{LayoutStyle, NodeCalc};
 use crate::dirty::DirtyFlags;
 use crate::table::{TableBox, TableGeometry};
+use inline::{InlineLayoutDelegate, InlineOutput};
 use table::TableSlot;
 use taffy_view::LayoutTreeView;
 
@@ -52,6 +54,11 @@ struct LayoutNode {
     detailed_layout_info: taffy::DetailedLayoutInfo,
     /// The part the node plays in a table, when it plays one.
     table: Option<Box<TableSlot>>,
+    /// Whether the node is an inline formatting context.
+    inline_context: bool,
+    /// The last line box's baseline the node's last layout as an inline
+    /// formatting context gave.
+    inline_last_baseline: Option<f32>,
 }
 
 pub struct LayoutTree {
@@ -149,6 +156,8 @@ impl LayoutTree {
             final_layout: taffy::Layout::new(),
             detailed_layout_info: taffy::DetailedLayoutInfo::None,
             table: None,
+            inline_context: false,
+            inline_last_baseline: None,
         };
         let node = if let Some(index) = self.free.pop() {
             let slot = &mut self.slots[index];
@@ -394,8 +403,9 @@ impl LayoutTree {
 
     /// Compute layout, sizing leaf nodes via `measure_fn`. The closure receives
     /// taffy's standard measure arguments (known dimensions, available space,
-    /// node id, node context, style) and returns the leaf's size.
-    pub fn compute_with_measure<F>(&mut self, width: f32, height: f32, mut measure_fn: F)
+    /// node id, node context, style) and returns the leaf's size. An inline
+    /// formatting context laid out this way has no lines.
+    pub fn compute_with_measure<F>(&mut self, width: f32, height: f32, measure_fn: F)
     where
         F: FnMut(
             taffy::Size<Option<f32>>,
@@ -405,6 +415,10 @@ impl LayoutTree {
             &taffy::Style,
         ) -> taffy::Size<f32>,
     {
+        self.compute_root(width, height, &mut MeasureOnly(measure_fn));
+    }
+
+    fn compute_root<D: InlineLayoutDelegate + ?Sized>(&mut self, width: f32, height: f32, delegate: &mut D) {
         self.viewport_size = (width > 0.0 && height > 0.0).then_some([width, height]);
         if let Some(root) = self.root {
             let root_entry = self.node_mut(root);
@@ -415,34 +429,7 @@ impl LayoutTree {
                 };
                 calc.resolve_box(&mut root_entry.style, viewport, Some(width));
             }
-            let mut view = LayoutTreeView {
-                tree: self,
-                measure_function: |input: taffy::LayoutInput,
-                                   node: taffy::NodeId,
-                                   mut context: Option<&mut UiNodeData>,
-                                   style: &taffy::Style| {
-                    let mut output = taffy::compute_leaf_layout(
-                        input,
-                        style,
-                        |_, _| 0.0,
-                        |known, available| measure_fn(known, available, node, context.as_deref_mut(), style),
-                    );
-                    if output.baselines.first.is_none()
-                        && let Some(data) = context
-                    {
-                        if let Some(baseline) = data.explicit_baseline {
-                            output.baselines = taffy::Baselines::from_first(Some(baseline));
-                        } else if let Some(content_baseline) = data.measured_baseline {
-                            use taffy::ResolveOrZero;
-                            let padding_top = style.padding.top.resolve_or_zero(input.parent_size.width, |_, _| 0.0);
-                            let border_top = style.border.top.resolve_or_zero(input.parent_size.width, |_, _| 0.0);
-                            output.baselines =
-                                taffy::Baselines::from_first(Some(padding_top + border_top + content_baseline));
-                        }
-                    }
-                    output
-                },
-            };
+            let mut view = LayoutTreeView { tree: self, delegate };
             taffy::compute_root_layout(
                 &mut view,
                 root,
@@ -590,6 +577,35 @@ impl LayoutTree {
 
     pub fn resolved_baseline(&self, node: taffy::NodeId) -> Option<f32> {
         self.node(node).data.resolved_baseline
+    }
+}
+
+/// A delegate made of a measure closure alone.
+struct MeasureOnly<F>(F);
+
+impl<F> InlineLayoutDelegate for MeasureOnly<F>
+where
+    F: FnMut(
+        taffy::Size<Option<f32>>,
+        taffy::Size<taffy::AvailableSpace>,
+        taffy::NodeId,
+        Option<&mut UiNodeData>,
+        &taffy::Style,
+    ) -> taffy::Size<f32>,
+{
+    fn measure(
+        &mut self,
+        known: taffy::Size<Option<f32>>,
+        available: taffy::Size<taffy::AvailableSpace>,
+        node: taffy::NodeId,
+        data: Option<&mut UiNodeData>,
+        style: &taffy::Style,
+    ) -> taffy::Size<f32> {
+        (self.0)(known, available, node, data, style)
+    }
+
+    fn layout_inline(&mut self, _context: &mut inline::InlineContext<'_, '_, '_>) -> InlineOutput {
+        InlineOutput::default()
     }
 }
 

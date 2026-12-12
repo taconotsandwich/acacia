@@ -8,7 +8,7 @@ use acacia_ui_style::{BorderStyle, ComputedStyle};
 use super::srgb_rgba;
 use acacia_ui_mount::systems::geometry::boxes::effective_border_widths;
 
-const fn paint_border_style(style: BorderStyle) -> UiBorderStyle {
+pub(super) const fn paint_border_style(style: BorderStyle) -> UiBorderStyle {
     match style {
         BorderStyle::None | BorderStyle::Hidden => UiBorderStyle::None,
         BorderStyle::Solid => UiBorderStyle::Solid,

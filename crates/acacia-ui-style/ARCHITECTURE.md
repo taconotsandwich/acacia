@@ -25,7 +25,7 @@ Package: `acacia-ui`. Zone: runtime.
 | Module | Responsibility |
 |---|---|
 | `src/parser.rs`, `src/parser/` | stylesheet and value grammar, shorthands, at-rules |
-| `src/property.rs`, `src/property/` | typed property values and `registry` (`UiPropertyDescriptor`, including `scroll-snap-stop` at 394, `scroll-padding-*`/`scroll-margin-*` in 550-569 and the CSS 2.1 §17 table longhands in 570-589) |
+| `src/property.rs`, `src/property/` | typed property values and `registry` (`UiPropertyDescriptor`, including `scroll-snap-stop` at 394, `scroll-padding-*`/`scroll-margin-*` in 550-569 (animating as lengths) and the CSS 2.1 §17 table longhands in 570-589) |
 | `src/specified.rs` | `Declaration` (`set_custom_property_number`, `write_custom_property`), `SpecifiedValue`, `StyleDiagnostic`, `StyleRefusal` |
 | `src/selector.rs`, `src/selector/` | `CanonicalSelector` (`reads_style_attribute`), authored pseudo-classes, compile and match |
 | `src/cascade.rs`, `src/cascade/` | `StyleResolver`, `StyleContext`, structural matches, state reach, the user-agent stylesheets (`user_agent.rs`) |
@@ -47,12 +47,11 @@ Package: `acacia-ui`. Zone: runtime.
   initial value, inheritance, `UiDamage`, interpolation and editor
   control.
 - `CanonicalSelector`: a compiled selector matched through `DomAccess`.
-- `StyleResolver` with `StyleContext`: the cascade; `ComputedStyle` is
-  its result. `StyleContext` carries the media environment, the query
-  containers and the `units::FontMetrics` that measures `ch` and `ex`.
-- `Declaration`, `SpecifiedValue`, `SpecifiedOrigin`: what a rule or
-  inline `style` says before the cascade reads it; bound numeric inputs
-  update custom properties in place through `set_custom_property_number`.
+- `StyleResolver` with `StyleContext`: the cascade into `ComputedStyle`,
+  with the media environment, query containers and `units::FontMetrics`
+  (`ch`, `ex`, and the ascent, descent and line gap line layout reads).
+- `Declaration`, `SpecifiedValue`, `SpecifiedOrigin`: a rule's or inline
+  `style`'s value before the cascade (`set_custom_property_number`).
 
 ## Invariants and decisions
 
@@ -108,7 +107,8 @@ Package: `acacia-ui`. Zone: runtime.
 15. `cascade::blockify` blockifies (CSS Display 3 § 2.7) the root,
     out-of-flow and floated boxes and flex/grid children, `::before` and
     `::after` too, through `display: contents` (`computed_display`).
-16. Tables follow the HTML UA sheet. `border-collapse`, `border-spacing`,
+16. Tables follow the HTML UA sheet (§15.3.8: 2px `border-spacing`, 1px
+    cell `padding`). `border-collapse`, `border-spacing` (animating),
     `caption-side` and `empty-cells` inherit, `table-layout` does not;
     `visibility: collapse` acts as `hidden` outside table tracks.
 17. Option selectors read disabled state from the option and its parent

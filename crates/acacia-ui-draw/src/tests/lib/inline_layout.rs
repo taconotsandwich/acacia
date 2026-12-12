@@ -33,8 +33,13 @@ fn mixed_text_and_inline_element_share_source_order() {
         let before_rect = state.layout_rect(before).unwrap();
         let middle_rect = state.layout_rect(middle_text).unwrap();
         let after_rect = state.layout_rect(after).unwrap();
-        assert_close(before_rect.y, middle_rect.y, "before/middle line");
-        assert_close(middle_rect.y, after_rect.y, "middle/after line");
+        // The loose text of the flex container is a flex item as tall as
+        // its line; the span's text is in an inline formatting context, as
+        // tall as its font's content area (CSS 2.1 §10.6.1). Half-leading
+        // centres both on the same line.
+        let centre = |rect: acacia_core::Rect| rect.y + rect.height / 2.0;
+        assert_close(centre(before_rect), centre(middle_rect), "before/middle line");
+        assert_close(centre(middle_rect), centre(after_rect), "middle/after line");
         assert!(before_rect.x + before_rect.width <= middle_rect.x + 0.5);
         assert!(middle_rect.x + middle_rect.width <= after_rect.x + 0.5);
 
@@ -133,4 +138,52 @@ fn wrapping_inline_element_uses_exact_fragments_for_layout_paint_and_hit_test() 
                 && (rect.size[1] - fragment.height).abs() <= 0.5
         }));
     }
+}
+
+#[test]
+fn css_fragmentation_3_5_4_a_sliced_inline_box_has_its_start_edge_first_and_end_edge_last() {
+    let html = r#"
+        <style>
+            html, body { display: flex; width: 100%; height: 100%; margin: 0; }
+            body { flex-direction: column; }
+            #mixed { display: block; width: 110px; font-size: 18px; line-height: 22px; }
+            #middle { border-left: 4px solid #ff0000; border-right: 6px solid #ff0000; }
+        </style>
+        <div id="mixed">before <span id="middle">middle words wrap across lines</span> after</div>
+    "#;
+    let (mut world, entity) = input_canvas(html, 320, 240);
+    let middle = node_index(&world, entity, "#middle");
+    let fragments = {
+        let store = world.resource::<UiDocumentStore>();
+        let state = store.get(entity).unwrap();
+        state.inline_layout.fragments(middle).len()
+    };
+    assert!(fragments > 2, "the span wraps over at least three lines: {fragments}");
+
+    ui_paint_system(&mut world);
+    let draw_list = world.resource::<UiDrawList>();
+    let mut rings: Vec<_> = draw_list
+        .rect_instances
+        .iter()
+        .filter(|rect| rect.color[0] > 0.9 && rect.color[1] < 0.1 && rect.border_widths.iter().any(|w| *w > 0.0))
+        .collect();
+    rings.sort_by(|a, b| a.position[1].total_cmp(&b.position[1]));
+    let sides: Vec<[f32; 2]> = rings
+        .iter()
+        .map(|rect| [rect.border_widths[3], rect.border_widths[1]])
+        .collect();
+    assert_eq!(
+        sides.first(),
+        Some(&[4.0, 0.0]),
+        "the first line has only the start edge: {sides:?}"
+    );
+    assert_eq!(
+        sides.last(),
+        Some(&[0.0, 6.0]),
+        "the last line has only the end edge: {sides:?}"
+    );
+    assert!(
+        sides[1..sides.len() - 1].is_empty(),
+        "a line between them has no edge, so no ring: {sides:?}"
+    );
 }

@@ -23,10 +23,10 @@ Package: `acacia-ui`. Zone: runtime.
 | `src/canvas.rs`, `src/canvas_state.rs`, `src/text_renderer.rs`, `src/systems/canvas_sync.rs`, `src/systems/mount.rs` | `UICanvas`, `UICanvasMount`, `TextRenderer`, render/scale modes, document/font assets; canvas mounting and host-element mounts |
 | `src/mounted.rs`, `src/mounted/` | `MountedUiInstance`, `MountedNode`, `MountedDom`, `LiveNode`, `MountedPaint`, `PooledCopy`, liveness bitset, `PartStyles`, collections, selection; `title` hint popover (`tooltip.rs`) and default `<summary>` (`default_summary.rs`) |
 | `src/presentation.rs`, `src/presentation/` | typed control, class, state, binding and collection presentation functions |
-| `src/systems/layout/table_boxes.rs`, `src/systems/layout/tables.rs` | HTML tables: each table part's `TableBox` (with `colspan`, `rowspan` and `span`) marked on its layout node for CSS 2.1 table layout; collection-backed tables keep their own column projection |
+| `src/systems/layout/table_boxes.rs`, `src/systems/layout/tables.rs`, `src/systems/layout/anonymous_tables.rs` | HTML tables: each table part's `TableBox` (with `colspan`, `rowspan` and `span`) marked on its layout node for CSS 2.1 table layout, an anonymous table around table parts no table holds (§17.2.1), and every cell repainted when a collapsed border it may paint changes; collection-backed tables keep their own column projection |
 | `src/systems/style.rs`, `src/containers.rs`, `src/systems/layout.rs`, `src/systems/layout/replaced.rs`, `src/systems/inline_layout.rs`, `src/systems/inline_layout/wrapping.rs`, `src/systems/inline_layout/whitespace.rs`, `src/systems/text.rs`, `src/systems/prompt.rs` | CSS load, restyle, style resolution, container settling; box layout, replaced-element intrinsic sizing (`img`, `video`, `svg`, `canvas` 300×150 default) and atomic-inline classification, inline flow with CSS Text 3 common-ancestor `white-space` wrapping across text and atomic inline boxes, whitespace-only text that lays out only where its resolved `white-space` keeps it and never in flex, grid or table-part boxes, shaping and glyph UVs, input prompt sync |
 | `src/systems/focus.rs`, `src/systems/scroll.rs`, `src/systems/scroll/snap.rs`, `src/systems/scroll/into_view.rs`, `src/systems/controls.rs`, `src/systems/controls/parts.rs` | focus scopes, scroll offsets, CSS Scroll Snap 1 (`scroll-snap-stop: always` directional barriers, `scroll-padding` snapports, `scroll-margin` snap areas in snapping and `scroll_into_view`), `::-acacia-scrollbar*` part styles, native control behaviour (`nearest_activatable_ancestor` for button/`command`/`commandfor` activation), and the parts controls draw: `summary::marker` in the start padding the UA sheet gives a `summary`, `details::details-content` over the open body below the summary, a select's `::picker-icon` as its arrow, `::checkmark` on `base-select`/`base` options and checkbox/radio controls (`:checked` and `:indeterminate`), and laid-out `ControlPartBox` geometry for range input (`::slider-track`, `::slider-fill`, `::slider-thumb`) and `<progress>` (`::slider-track`, `::slider-fill`, indeterminate when `value` is absent or invalid) |
-| `src/systems/hit_test.rs`, `src/systems/inert.rs`, `src/systems/coordinates.rs`, `src/systems/geometry.rs` | window-to-canvas mapping, box and generated `::before`/`::after` hits (attributed to owner), `inert` subtrees (HTML §6.3) that no hit, focus or semantics reach, shared box and OOF-hoisted generated-box geometry, Appendix E stacking (`BoxKey`, `StackingChildContent`) |
+| `src/systems/hit_test.rs`, `src/systems/inert.rs`, `src/systems/coordinates.rs`, `src/systems/geometry.rs` | window-to-canvas mapping, box and generated `::before`/`::after` hits (attributed to owner), `inert` subtrees (HTML §6.3) that no hit, focus or semantics reach, shared box and OOF-hoisted generated-box geometry, Appendix E stacking (`BoxKey`, `StackingChildContent`) with a table's parts in the CSS 2.1 §17.5.1 layers |
 | `src/popup.rs`, `src/systems/popup.rs`, `src/screen_flow.rs` | `UiPopupLayer`, popup state and placement; `UiScreenStack` over the input context stack |
 | `src/semantics.rs`, `src/systems/semantics.rs`, `src/systems/accessibility.rs`, `src/systems/accessibility/text.rs`, `src/action_events.rs`, `src/audio_cue.rs` | `UiSemanticTree` and its platform publish (opaque node ids, field text runs and text selection, table sizes, row indices and cell slots and spans from collection tables and laid-out HTML tables, a static table's `th` a column header, row header or cell by its `scope` or the data cells beside it, a table named by its caption); `UiActionSink`, `UiActionQueueExt`, audio cue dispatch |
 | `src/packages.rs`, `src/extension.rs`, `src/extension/` | `UiPackageRegistry`, package elements and their extensions |
@@ -38,8 +38,7 @@ Package: `acacia-ui`. Zone: runtime.
 - `MountedUiInstance`: computed styles, `PartStyles` (no taffy nodes), dirty
   flags, layout, control, text and binding state, inline custom-property
   copies, and per-view `selection_anchor` / `set_selection_anchor`.
-- `LiveNode` / `MountedPaint` / `PooledCopy`: live-slot handle, paint borrow
-  split (`paint_view`), and opaque parked template copy.
+- `LiveNode` / `MountedPaint` / `PooledCopy`: live-slot handle, paint split.
 - `UiDocumentStore`, `UICanvas` / `UICanvasMount` (`UiCanvasMountRefusal`),
   `UiPackageRegistry`, `UiPopupLayer`, `UiScreenStack`, `UiSemanticTree`.
 
@@ -72,8 +71,8 @@ Package: `acacia-ui`. Zone: runtime.
    extent minus viewport; virtual-list extent spans all rows plus inset.
 7. The pointer and the presentation surface share one hit test: a box is hit
    where it is drawn, inside every clip above it.
-8. Container queries settle by repeated layout passes; a document whose
-   rules never settle is reported, not cut off by an iteration cap.
+8. Container queries settle by repeated layout passes; rules that never
+   settle are reported, not cut off by an iteration cap.
 9. Semantics share paint/hit-test `display` and `visibility` gating. Each
    `UiElementId` maps to an opaque `WindowAccessibilityNodeId` on
    `UiDocumentStore`, retired with its generation so stale ids never hit.
@@ -111,6 +110,10 @@ Package: `acacia-ui`. Zone: runtime.
     that observed the changed node, including subjects of relative selectors.
 19. Attribute writes consult the loaded author and UA rules' selector inputs.
     Cell span writes invalidate layout because they change table placement.
+20. Lines are laid out in the one `taffy` pass: `CanvasInline` breaks each
+    anonymous inline-context block at the offered width, sizing atomic boxes
+    through the layout tree; lines start with the root's strut, align inline
+    boxes by their parent's font (CSS 2.1 §10.8.1) and shorten beside floats.
 
 ## Dependencies
 
@@ -130,21 +133,18 @@ Package: `acacia-ui`. Zone: runtime.
 
 ## Features
 
-- `authoring`: turns on `authoring` in `acacia-api-desc`, `acacia-binary`
-  and `acacia-node`; turned on by `acacia-ui`'s `authoring`.
-- `test-support`: exposes `test_support` with `acacia-ui-compiler` and
-  `acacia-ui-style/test-support`; enabled by `acacia-ui`, `acacia-ui-draw`,
-  `acacia-ui-input` (`test-support`) and UI/editor dev-dependencies.
+- `authoring`: `authoring` in `acacia-api-desc`, `acacia-binary`, `acacia-node`.
+- `test-support`: `test_support`, with `acacia-ui-compiler` and
+  `acacia-ui-style/test-support`; for UI/editor dev-dependencies.
 
 ## Testing
 
 - `src/tests/`: `systems/` (one file per pass, `controls/`), `mounted/`,
   `presentation/`, `popup/`, `snapshot/`, `extension/`, `packages/`.
-- Steps: `breadth.acacia-ui-mount`; `viewport.canvas-pointer-mapping` for
-  `scaled_overlay_pointer_maps_viewport_position_to_canvas_layout`.
+- Steps: `breadth.acacia-ui-mount`; `viewport.canvas-pointer-mapping`
+  (`scaled_overlay_pointer_maps_viewport_position_to_canvas_layout`).
 
 ## Entry points
 
-- Systems under Flow, scheduled by `crates/acacia-ui/src/plugin.rs`
-  (with `register_canvas_components`), plus `snapshot::capture`/`restore`
-  from `acacia-ui-editor`.
+- Systems under Flow, scheduled by `crates/acacia-ui/src/plugin.rs` (with
+  `register_canvas_components`); `snapshot::capture`/`restore`.

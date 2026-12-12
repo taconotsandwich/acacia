@@ -117,7 +117,12 @@ fn span_paragraphs_follow_display_changes_without_reparenting_the_document() {
                 stamp.x >= body.x + body.width + 7.0,
                 "The authored space separates the spans"
             );
-            assert_close(stamp.y, body.y, "same paragraph line");
+            // On one baseline, the smaller font's content area lies inside
+            // the larger one's (CSS 2.1 §10.6.1, §10.8.1).
+            assert!(
+                stamp.y >= body.y && stamp.y + stamp.height <= body.y + body.height + 0.01,
+                "same paragraph line: {body:?} {stamp:?}"
+            );
         } else {
             assert!(stamp.y >= body.y + body.height + 11.5, "{class}: {body:?} {stamp:?}");
         }

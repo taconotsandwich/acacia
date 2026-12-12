@@ -107,3 +107,36 @@ fn out_of_flow_element_and_floats_interact_cleanly_with_inline_runs() {
     assert!(r_beside.y < r_flt.y + r_flt.height, "beside shares row with float");
     assert!(r_cleared.y >= r_flt.y + r_flt.height - 0.5, "cleared moves below float");
 }
+
+#[test]
+fn css21_9_5_only_the_lines_beside_a_float_are_shortened() {
+    let html = r#"<html><head><style>
+        html, body { margin: 0; padding: 0; }
+        #host { width: 200px; font-size: 14px; line-height: 20px; }
+        #flt { float: left; width: 60px; height: 30px; }
+    </style></head><body>
+        <div id="host"><div id="flt"></div><span id="text">one two three four five six seven eight
+            nine ten eleven twelve thirteen fourteen fifteen sixteen</span></div>
+    </body></html>"#;
+
+    let (world, entity) = input_canvas(html, 400, 300);
+    let host = node_index(&world, entity, "#host");
+    let text = node_index(&world, entity, "#text");
+    let state = canvas(&world, entity);
+    let host_x = state.layout_rect(host).unwrap().x;
+    let lines = state.inline_layout.fragments(text);
+    assert!(lines.len() >= 4, "the text wraps onto at least four lines: {lines:?}");
+    // The float is 30px tall: it reaches the first line (0..20) and the
+    // second (20..40), and no line after them.
+    for line in &lines[..2] {
+        assert!(line.x - host_x >= 60.0 - 0.5, "a line beside the float starts past it: {lines:?}");
+        assert!(line.x - host_x + line.width <= 200.5, "and ends inside the host: {lines:?}");
+    }
+    for line in &lines[2..] {
+        assert!(line.x - host_x <= 0.5, "a line below the float starts at the host's edge: {lines:?}");
+    }
+    assert!(
+        lines[2].width > 140.5,
+        "a line below the float is broken at the host's full width: {lines:?}"
+    );
+}

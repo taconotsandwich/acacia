@@ -15,5 +15,13 @@ taffy = { workspace = true }
 bitflags = { workspace = true }
 thiserror = { workspace = true }
 
+[dev-dependencies]
+acacia-benchmark-support = { path = "../acacia-benchmark-support" }
+criterion.workspace = true
+
+[[bench]]
+name = "ui_layout"
+harness = false
+
 [lints]
 workspace = true

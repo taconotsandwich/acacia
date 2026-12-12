@@ -32,6 +32,7 @@ pub(super) fn is_current(state: &MountedUiInstance, root: u32, run_index: usize,
         .is_some_and(|installed| installed.revision == revision && installed.placement == placement(layout))
 }
 
+/// Take everything `root`'s contexts installed back out of the document.
 pub(super) fn discard_context(state: &mut MountedUiInstance, root: u32) {
     let keys: Vec<_> = state
         .inline_layout
@@ -183,8 +184,4 @@ pub(super) fn install_context(
         state.shaped_text_keys.insert(node, key);
         state.shaped_text_atlas_keys.remove(&node);
     }
-
-    let context = state.inline_layout.context_at_mut(root, run_index);
-    super::inputs::set_intrinsic(context, formatted.intrinsic_size);
-    super::inputs::set_baselines(context, formatted.first_baseline, formatted.last_baseline);
 }

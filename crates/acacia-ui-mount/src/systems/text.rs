@@ -193,6 +193,10 @@ fn mark_all_text_dirty(store: &mut UiDocumentStore) {
         state.shaped_text_atlas_keys.clear();
         state.measure_cache.clear();
         state.inline_layout.formatted.clear();
+        state
+            .inline_layout
+            .relayout
+            .extend(state.inline_layout.contexts.keys().copied());
         // A derived box holds its own shape rather than an entry in the table
         // just cleared, so the shape and the key that would have let it be
         // kept are dropped here instead.

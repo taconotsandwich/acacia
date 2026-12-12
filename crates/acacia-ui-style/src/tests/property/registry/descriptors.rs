@@ -493,6 +493,15 @@ fn interpolation_covers_every_animatable_longhand() {
             ("-acacia-hit-test-alpha", UiInterpolation::Number),
             ("text-indent", UiInterpolation::Length),
             ("accent-color", UiInterpolation::Color),
+            ("scroll-padding-top", UiInterpolation::Length),
+            ("scroll-padding-right", UiInterpolation::Length),
+            ("scroll-padding-bottom", UiInterpolation::Length),
+            ("scroll-padding-left", UiInterpolation::Length),
+            ("scroll-margin-top", UiInterpolation::Length),
+            ("scroll-margin-right", UiInterpolation::Length),
+            ("scroll-margin-bottom", UiInterpolation::Length),
+            ("scroll-margin-left", UiInterpolation::Length),
+            ("border-spacing", UiInterpolation::Vector),
         ]
     );
 

@@ -40,7 +40,7 @@ fn inline_text_under_hidden_page_is_not_shaped_and_returns_when_shown() {
 fn hidden_inline_span_does_not_take_space_but_visibility_hidden_does() {
     let html = r#"
         <style>
-            p { display: block; width: 400px; }
+            p { display: block; width: max-content; }
             #removed { display: none; }
             #invisible { visibility: hidden; }
         </style>
@@ -52,7 +52,7 @@ fn hidden_inline_span_does_not_take_space_but_visibility_hidden_does() {
     let state = canvas(&world, entity);
     let width = |selector| {
         let node = node_index(&world, entity, selector);
-        state.inline_layout.contexts[&node].max_content_size[0]
+        state.layout_rect(node).unwrap().width
     };
     assert_close(width("#actual"), width("#expected"), "hidden span width");
     assert!(width("#retained") > width("#expected"));

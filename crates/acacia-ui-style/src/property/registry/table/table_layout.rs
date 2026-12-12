@@ -27,6 +27,7 @@ macro_rules! rows_table_layout {
             grammar grammar!(parse_border_spacing => CssProperty::BorderSpacing),
             initial "0px",
             inherit yes,
+            animate Vector,
             kinds [Position2], editor control::TEXT, damage LAYOUT | PAINT;
 
         573, "caption-side", CaptionSide -> caption_side,
