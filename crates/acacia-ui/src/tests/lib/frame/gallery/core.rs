@@ -512,6 +512,10 @@ pub(super) fn collections() {
     }
 }
 
+pub(super) fn inert() {
+    acacia_ui_mount::test_support::systems::inert::an_inert_subtree_takes_no_hit_focus_or_place_in_the_tree();
+}
+
 pub(super) fn table_header_scope() {
     let (mut world, entity) = input_canvas(
         concat!(

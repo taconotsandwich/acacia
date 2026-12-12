@@ -419,3 +419,45 @@ fn a_modal_popup_leaves_its_background_out_of_the_tree() {
     let closed = publish(&mut world).unwrap();
     assert_eq!(stated(&closed, background_id).role, WindowAccessibilityRole::Button);
 }
+
+#[test]
+fn a_modal_popup_under_an_inert_ancestor_is_inert_too() {
+    use crate::popup::{UiPopupAnchor, UiPopupBehavior};
+
+    let (mut world, entity) = accessible_canvas(
+        r#"<button id="background">Behind</button>
+        <div id="shelf" inert><dialog id="dialog" open><button id="inside">OK</button></dialog></div>"#,
+        200,
+        100,
+        1.0,
+    );
+    let dialog = node_index(&world, entity, "#dialog");
+    world.resource_mut::<UiDocumentStore>().get_mut(entity).unwrap().open_popup(
+        dialog,
+        UiPopupAnchor::Point([0.0, 0.0]),
+        acacia_ui_api::UiPopupPlacement {
+            side: acacia_ui_api::UiPopupSide::Bottom,
+            alignment: acacia_ui_api::UiPopupAlignment::Start,
+            offset: acacia_ui_api::UiLengthPercentage::ZERO,
+        },
+        UiPopupBehavior::modal(),
+    );
+    publish(&mut world);
+    assert!(
+        canvas(&world, entity).derive_semantics().root.is_none(),
+        "the modal popup is the whole tree, and it is inert"
+    );
+
+    let shelf = node_index(&world, entity, "#shelf");
+    world
+        .resource_mut::<UiDocumentStore>()
+        .get_mut(entity)
+        .unwrap()
+        .live_node_mut(shelf)
+        .unwrap()
+        .set_value("inert", "false");
+    publish(&mut world);
+    let tree = canvas(&world, entity).derive_semantics();
+    assert!(tree.iter().any(|node| node.name.as_deref() == Some("OK")));
+    assert!(tree.iter().all(|node| node.name.as_deref() != Some("Behind")));
+}

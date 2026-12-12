@@ -710,6 +710,7 @@ entry f6b51ae7-2fcf-546e-86bb-de1654d7c99d attribute hidden acacia-ui-core.attri
 entry f741c660-0401-5912-9a74-04b286b3db14 property max-width acacia-ui-style.property.max-width coverage=ui_style_cascade
 entry f7d82ec2-4418-5843-8677-bd382401f332 keyword ns-resize acacia-ui-style.keyword.ns-resize coverage=ui_style_cascade
 entry f88d561e-f7fc-5fde-9975-4d44c5a0e7df element dialog acacia-ui-core.element.dialog coverage=ui_popups
+entry f925b4a9-b602-5e17-886e-af8c4394f06c attribute inert acacia-ui-core.attribute.inert coverage=ui_document_structure
 entry f9892c22-2383-530d-98b4-70c649a4d37c pseudo-class state acacia-ui-style.pseudo-class.state coverage=ui_style_selectors
 entry fa0bff3a-62b7-5b62-9716-578b20469a8b keyword move acacia-ui-style.keyword.move coverage=ui_style_cascade
 entry fa35f928-63cd-56e4-b826-243ac9fc51bc keyword circle acacia-ui-style.keyword.circle coverage=ui_style_cascade

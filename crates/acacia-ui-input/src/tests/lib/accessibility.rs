@@ -608,3 +608,31 @@ fn an_already_published_background_control_cannot_be_invoked_after_modal_promoti
     let update = publish(&mut world).unwrap();
     assert_eq!(stated(&update, id).value, WindowAccessibilityValue::Toggle(true));
 }
+
+#[test]
+fn an_already_published_control_cannot_be_invoked_once_it_turns_inert() {
+    let (mut world, entity) = accessible_canvas(r#"<input id="toggle" type="checkbox">"#, 200, 100, 1.0);
+    let toggle = node_index(&world, entity, "#toggle");
+    let set_inert = |world: &mut World, value: &str| {
+        world
+            .resource_mut::<UiDocumentStore>()
+            .get_mut(entity)
+            .unwrap()
+            .live_node_mut(toggle)
+            .unwrap()
+            .set_value("inert", value);
+    };
+    publish(&mut world).unwrap();
+    let id = platform_id(&world, entity, "toggle");
+
+    set_inert(&mut world, "");
+    ask(&mut world, id, WindowAccessibilityRequest::Invoke);
+    assert!(publish(&mut world).unwrap().removed.contains(&id));
+
+    set_inert(&mut world, "false");
+    let restored = publish(&mut world).unwrap();
+    assert_eq!(stated(&restored, id).value, WindowAccessibilityValue::Toggle(false));
+    ask(&mut world, id, WindowAccessibilityRequest::Invoke);
+    let update = publish(&mut world).unwrap();
+    assert_eq!(stated(&update, id).value, WindowAccessibilityValue::Toggle(true));
+}

@@ -117,6 +117,7 @@ fn apply(
 ) {
     let view = state.view();
     if is_within_disabled_control(view, node)
+        || acacia_ui_mount::systems::inert::is_inert(view, node)
         || focus::active_trap(view).is_some_and(|trap| view.is_open_popup(trap) && !focus::contains(view, trap, node))
     {
         return;

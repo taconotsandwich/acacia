@@ -83,8 +83,8 @@ pub struct UiFocusScopeFrame {
 ///
 /// An author refuses it with `acacia-focusable="false"`; otherwise an element
 /// that names its place in the tab order (`tabindex`) is asking for focus, and
-/// so is every enabled native control. Nothing inside a disabled control takes
-/// focus whatever it states.
+/// so is every enabled native control. Nothing inside a disabled control or an
+/// inert subtree takes focus whatever it states.
 pub fn is_focusable(view: MountedDom<'_>, node: u32) -> bool {
     let Some(live) = view.live_node(node) else {
         return false;
@@ -93,6 +93,7 @@ pub fn is_focusable(view: MountedDom<'_>, node: u32) -> bool {
         || !controls::panels::shown(view, node)
         || !controls::split::shown(view, node)
         || is_within_disabled_control(view, node)
+        || super::inert::is_inert(view, node)
         || view.value(node, FOCUSABLE).is_some_and(|v| v.trim() == "false")
     {
         return false;

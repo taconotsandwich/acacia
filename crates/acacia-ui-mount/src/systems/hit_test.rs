@@ -17,6 +17,7 @@ use super::geometry::stacking::{
     BlockEntry, FloatEntry, GeneratedBoxPlacement, InlineEntry, NodePlacement, PaintScope, StackingChildContent,
     StackingContextPlan, StackingSources, Step6Entry, collect_stacking_context,
 };
+use super::inert::is_inert;
 use super::{authoring_screen_camera_target, canvas_layout_size, screen_camera_viewport_for_state, ui_frame_context};
 use crate::mounted::generated::GeneratedBoxes;
 use crate::mounted::{MountedDom, MountedUiInstance};
@@ -320,8 +321,12 @@ pub fn on_popup_box(state: &MountedUiInstance, popup: u32, canvas_position: [f32
     hit_box
 }
 
-/// Hand `hit` every box that holds `canvas_position`, bottom first.
-pub fn walk_boxes_at(state: &MountedUiInstance, canvas_position: [f32; 2], mut hit: impl FnMut(u32, bool)) {
+/// Hand `hit` every box that holds `canvas_position`, bottom first. A box in
+/// an inert subtree is handed as one the pointer cannot reach, so a hit falls
+/// through it to what lies beneath (HTML §6.3).
+pub fn walk_boxes_at(state: &MountedUiInstance, canvas_position: [f32; 2], mut reach: impl FnMut(u32, bool)) {
+    let view = state.view();
+    let mut hit = |node: u32, reachable: bool| reach(node, reachable && !is_inert(view, node));
     let context = HitTestContext {
         tree: state.view(),
         layout_tree: &state.layout_tree,
