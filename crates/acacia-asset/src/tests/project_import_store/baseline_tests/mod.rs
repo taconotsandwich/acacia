@@ -309,6 +309,148 @@ fn a_malformed_live_store_never_falls_back_to_the_baseline() {
 }
 
 #[test]
+fn an_outdated_live_store_without_a_baseline_is_absent() {
+    let fixture = BaselineProject::publish_first_import();
+    std::fs::remove_dir_all(fixture.baseline()).expect("remove baseline");
+    write_stale_head(&fixture.live());
+    let before = tree_snapshot(&fixture.live());
+
+    let store = ProjectImportStore::open(fixture.path()).expect("open without a usable HEAD");
+
+    assert!(!store.is_baseline());
+    assert!(store.generation_sha256().is_none());
+    assert!(store.registry().all_entries().is_empty());
+    assert!(!store.has_manifests());
+    assert!(ProjectImportStore::open_generation(fixture.path(), &fixture.generation).is_err());
+    assert_eq!(tree_snapshot(&fixture.live()), before);
+}
+
+#[test]
+fn an_outdated_live_store_falls_back_to_the_current_baseline_without_its_objects() {
+    let fixture = BaselineProject::publish_first_import();
+    write_stale_head(&fixture.live());
+    // A foreign object layout must not be validated against the current schema.
+    std::fs::create_dir(fixture.live().join("objects/old-algorithm")).expect("old object directory");
+    let before = tree_snapshot(&fixture.live());
+
+    let store = ProjectImportStore::open(fixture.path()).expect("open baseline");
+    let record = store
+        .manifest(&fixture.target)
+        .expect("baseline manifest")
+        .record_for_output(fixture.asset_id)
+        .expect("baseline record");
+
+    assert!(store.is_baseline());
+    assert_eq!(store.generation_sha256(), Some(&fixture.generation));
+    assert!(!store.record_outputs_are_valid(record).expect("check baseline objects"));
+    assert!(store.output_path(&fixture.target, fixture.asset_id).is_err());
+    assert!(store.read_output(&fixture.target, fixture.asset_id).is_err());
+    assert!(
+        ProjectImportStore::open_generation(fixture.path(), &fixture.generation)
+            .expect("open exact baseline generation")
+            .is_baseline()
+    );
+    assert_eq!(tree_snapshot(&fixture.live()), before);
+}
+
+#[test]
+fn an_outdated_baseline_is_absent_until_explicitly_published_again() {
+    let fixture = BaselineProject::create();
+    write_stale_head(&fixture.baseline());
+    let before = tree_snapshot(&fixture.baseline());
+
+    let store = ProjectImportStore::open(fixture.path()).expect("open without a usable baseline");
+    assert!(!store.is_baseline());
+    assert!(store.generation_sha256().is_none());
+    assert!(store.registry().all_entries().is_empty());
+    assert!(!store.has_manifests());
+
+    let current = ProjectImportStore::begin_write(fixture.path())
+        .expect("begin import")
+        .commit()
+        .expect("commit a current generation");
+    assert_eq!(tree_snapshot(&fixture.baseline()), before);
+    let published = ProjectImportStore::publish_baseline(fixture.path()).expect("replace the stale baseline");
+    assert_eq!(current.generation_sha256(), Some(published.generation_sha256()));
+
+    std::fs::remove_dir_all(fixture.live()).expect("remove live store");
+    let store = ProjectImportStore::open(fixture.path()).expect("open republished baseline");
+    assert!(store.is_baseline());
+    assert_eq!(store.generation_sha256(), Some(published.generation_sha256()));
+    assert_eq!(
+        entries(&fixture.baseline().join("generations")),
+        [published.generation_sha256().as_str()]
+    );
+}
+
+#[test]
+fn an_import_replaces_the_entire_outdated_live_payload() {
+    let fixture = BaselineProject::publish_first_import();
+    let old_store = ProjectImportStore::open(fixture.path()).expect("open first generation");
+    let old_object = old_store
+        .output_path(&fixture.target, fixture.asset_id)
+        .expect("resolve old object")
+        .expect("old object");
+    let stale_entry = fixture.live().join("old-layout");
+    std::fs::write(&stale_entry, b"obsolete").expect("old root entry");
+    write_stale_head(&fixture.live());
+    let baseline = tree_snapshot(&fixture.baseline());
+
+    let mut write = ProjectImportStore::begin_write(fixture.path()).expect("begin rebuild");
+    assert_eq!(write.base_generation_sha256(), Some(&fixture.generation));
+    assert!(!old_object.exists());
+    assert!(!stale_entry.exists());
+    assert!(!fixture.live().join("assets.registry").exists());
+    assert!(!fixture.live().join("generations").exists());
+    add_output(
+        &mut write,
+        &fixture.target,
+        "assets/data/item.bin",
+        fixture.asset_id,
+        b"reimported",
+    );
+    let committed = write.commit().expect("commit rebuild");
+
+    let store = ProjectImportStore::open(fixture.path()).expect("reopen rebuilt store");
+    assert!(!store.is_baseline());
+    assert_eq!(store.generation_sha256(), committed.generation_sha256());
+    assert_ne!(store.generation_sha256(), Some(&fixture.generation));
+    assert_eq!(
+        store
+            .read_output(&fixture.target, fixture.asset_id)
+            .expect("read rebuilt object"),
+        Some(b"reimported".to_vec())
+    );
+    assert_eq!(tree_snapshot(&fixture.baseline()), baseline);
+}
+
+#[test]
+fn a_current_head_with_invalid_fields_is_neither_ignored_nor_removed() {
+    let fixture = BaselineProject::publish_first_import();
+    std::fs::write(
+        fixture.live().join("assets.registry"),
+        "schema = 0\nold_pointer = 'invalid'\n",
+    )
+    .expect("malformed current HEAD");
+    let before = tree_snapshot(&fixture.live());
+
+    assert!(matches!(
+        ProjectImportStore::open(fixture.path()),
+        Err(AssetRegistryError::Toml(_))
+    ));
+    assert!(matches!(
+        ProjectImportStore::begin_write(fixture.path()),
+        Err(AssetRegistryError::Toml(_))
+    ));
+    assert_eq!(tree_snapshot(&fixture.live()), before);
+}
+
+fn write_stale_head(root: &Path) {
+    std::fs::write(root.join("assets.registry"), "schema = 1\nold_pointer = 42\n")
+        .expect("outdated HEAD with different fields");
+}
+
+#[test]
 fn garbage_collection_never_reaches_the_baseline() {
     let fixture = BaselineProject::create();
     let orphan = crate::hash_bytes(b"baseline orphan");
