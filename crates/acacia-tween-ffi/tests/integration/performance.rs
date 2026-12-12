@@ -52,7 +52,7 @@ impl Fixture {
             },
             StatusCode::Ok
         );
-        let mut payload = b"ATB1".to_vec();
+        let mut payload = acacia_tween::wire::bindings::TWEEN_BINDING_MAGIC.to_vec();
         payload.extend((children as u32).to_le_bytes());
         payload.extend(0u32.to_le_bytes());
         for index in 0..children {

@@ -3,7 +3,7 @@ use super::outcomes::reported_outcome;
 use acacia_tween::{TweenClip, TweenError, TweenSettings, TweenTarget};
 use glam::Vec3;
 
-const FIXTURE: &[u8] = include_bytes!("../fixtures/clip_v2.json");
+const FIXTURE: &[u8] = include_bytes!("../fixtures/clip.json");
 
 #[test]
 fn serialized_composition_preserves_join_anchor_and_is_reusable() {
@@ -35,7 +35,10 @@ fn live_destinations_and_delegates_are_not_serialized() {
 
 #[test]
 fn malformed_and_unknown_definition_data_is_rejected_before_playback() {
-    for (field, value) in [("version", serde_json::json!(1)), ("extra", serde_json::json!(1))] {
+    for (field, value) in [
+        ("version", serde_json::json!(acacia_tween::wire::TWEEN_CLIP_VERSION + 1)),
+        ("extra", serde_json::json!(1)),
+    ] {
         let mut fixture: serde_json::Value = serde_json::from_slice(FIXTURE).unwrap();
         fixture[field] = value;
         assert!(TweenClip::deserialize(&serde_json::to_vec(&fixture).unwrap()).is_err());

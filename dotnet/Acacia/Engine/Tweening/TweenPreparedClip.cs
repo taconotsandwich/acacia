@@ -10,6 +10,8 @@ namespace Acacia.Engine.Tweening;
 // created for each playback, and never retained by the native definition.
 internal sealed class TweenPreparedClip : IDisposable
 {
+    private const uint BindingMagic = 0x30425441;
+
     private readonly DefinitionLease _definition;
     private readonly (int Index, TweenClip Clip)[] _targets;
     private readonly (int Index, TweenClip Clip)[] _callbacks;
@@ -42,7 +44,7 @@ internal sealed class TweenPreparedClip : IDisposable
         bool retained = false;
         try
         {
-            writer.UInt32(0x31425441); // ATB1
+            writer.UInt32(BindingMagic);
             writer.UInt32((uint)_targets.Length);
             writer.UInt32((uint)_callbacks.Length);
             foreach (var (index, clip) in _targets)

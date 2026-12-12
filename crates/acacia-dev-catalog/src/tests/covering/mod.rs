@@ -344,7 +344,7 @@ fn the_tracked_projects_parse_and_hold_the_engine_and_shared_sources() {
         BTreeSet::from(["Acacia.Engine", "Acacia.SourceGenerator", "Acacia.Weaver"])
     );
     assert_eq!(
-        held("crates/acacia-tween/tests/fixtures/clip_v2.json"),
+        held("crates/acacia-tween/tests/fixtures/clip.json"),
         BTreeSet::from(["Acacia.Engine.Tests"])
     );
     // A project a member holds is the member's.

@@ -6,6 +6,8 @@ namespace Acacia.Engine.Tweening;
 
 internal static class TweenClipBridge
 {
+    private const int ClipVersion = 0;
+
     internal static unsafe TweenHandle Play(TweenClip clip, TweenBindings bindings)
     {
         var callbacks = new Registrations(stackalloc ulong[8]);
@@ -56,7 +58,7 @@ internal static class TweenClipBridge
         using (var writer = new Utf8JsonWriter(buffer))
         {
             writer.WriteStartObject();
-            writer.WriteNumber("version", 2);
+            writer.WriteNumber("version", ClipVersion);
             writer.WriteStartArray("nodes");
             int next = 0;
             WriteNode(writer, clip, bindings, -1, 0, 0, ref next, callbacks, preview, preparedNodes);

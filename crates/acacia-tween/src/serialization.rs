@@ -10,8 +10,8 @@ impl TweenClip {
     pub fn serialize(&self) -> Result<Vec<u8>, TweenError> {
         let mut nodes = Vec::new();
         encode(self, -1, 0., 0, &mut nodes)?;
-        let bytes =
-            serde_json::to_vec(&json!({"version":2, "nodes":nodes})).map_err(|_| TweenError::InvalidComposition)?;
+        let bytes = serde_json::to_vec(&json!({"version": crate::wire::TWEEN_CLIP_VERSION, "nodes": nodes}))
+            .map_err(|_| TweenError::InvalidComposition)?;
         if bytes.len() > 16 * 1024 * 1024 {
             return Err(TweenError::InvalidComposition);
         }

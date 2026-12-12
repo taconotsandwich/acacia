@@ -8,7 +8,8 @@ use acacia_tween_ffi::{
 use core::{mem::MaybeUninit, ptr};
 
 fn delay() -> serde_json::Value {
-    serde_json::json!({"version":2,"nodes":[{"parent":-1,"at":0,"kind":1,"duration":1,
+    serde_json::json!({"version": acacia_tween::wire::TWEEN_CLIP_VERSION,
+        "nodes":[{"parent":-1,"at":0,"kind":1,"duration":1,
         "settings":{"ease":"Linear","cycles":1,"cycle_mode":0,"delay":0,"time_scale":1,
         "clock":2,"update_phase":0,"conflict":0}}]})
 }

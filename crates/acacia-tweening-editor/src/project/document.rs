@@ -26,8 +26,12 @@ impl TweenDocument {
                 nodes.push(item);
             }
         }
-        TweenClip::deserialize(&serde_json::to_vec(&serde_json::json!({"version":2,"nodes":nodes})).map_err(invalid)?)
-            .map_err(invalid)
+        let bytes = serde_json::to_vec(&serde_json::json!({
+            "version": acacia_tween::wire::TWEEN_CLIP_VERSION,
+            "nodes": nodes,
+        }))
+        .map_err(invalid)?;
+        TweenClip::deserialize(&bytes).map_err(invalid)
     }
 
     pub fn read(bytes: &[u8]) -> Result<Self, EditorProjectError> {

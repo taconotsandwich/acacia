@@ -59,7 +59,7 @@ public sealed class TweenPreviewTests
     {
         WithWorld(() =>
         {
-            var clip = TweenClip.Deserialize(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Fixtures/tween-clip-v2.json")));
+            var clip = TweenClip.Deserialize(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Fixtures/tween-clip.json")));
             var entity = Entity();
             var bindings = new TweenBindings().BindTarget("position", TweenTargets.LocalPosition3D(entity));
             using var preview = TweenPreview.Begin(clip, bindings);

@@ -69,10 +69,12 @@ fn inspector_preserves_custom_curves_when_inserting_keys() {
         let mut value = doc.nodes()[1].clone();
         value["parent"] = (-1).into();
         value["at"] = 0.into();
-        TweenClip::deserialize(&serde_json::to_vec(&json!({"version":2,"nodes":[value]})).unwrap())
-            .unwrap()
-            .settings()
-            .evaluate(time)
+        TweenClip::deserialize(
+            &serde_json::to_vec(&json!({"version": acacia_tween::wire::TWEEN_CLIP_VERSION, "nodes": [value]})).unwrap(),
+        )
+        .unwrap()
+        .settings()
+        .evaluate(time)
     };
     let before: Vec<_> = (0..=100).map(|i| evaluate(&doc, i as f32 / 100.)).collect();
     apply(&mut doc, "@insert-key", "0.4");
