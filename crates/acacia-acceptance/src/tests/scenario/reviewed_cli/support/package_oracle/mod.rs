@@ -29,9 +29,12 @@ fn reviewed_lock_renderer_uses_canonical_shape_and_escaping() {
     .expect("reviewed lock must render");
     assert_eq!(
         rendered,
-        format!(concat!(
-            "version = {}\n\n[[package]]\nname = \"alpha\"\nversion = \"1.0.0\"\nsource = \"git+C:\\\\registry\\\\\\\"alpha\\\"?tag=v1.0.0\"\ncommit = \"0123456789abcdef\"\ndependencies = [\"shared\"]\n"
-        ), LOCKFILE_VERSION)
+        format!(
+            concat!(
+                "version = {}\n\n[[package]]\nname = \"alpha\"\nversion = \"1.0.0\"\nsource = \"git+C:\\\\registry\\\\\\\"alpha\\\"?tag=v1.0.0\"\ncommit = \"0123456789abcdef\"\ndependencies = [\"shared\"]\n"
+            ),
+            LOCKFILE_VERSION
+        )
     );
 }
 
@@ -58,7 +61,10 @@ fn publication_delta_rejects_unreviewed_source_mutation() {
     let after = snapshot([
         ("acacia.toml", file(b"after")),
         (".c11-local-registry", ProjectTreeEntry::Directory),
-        ("packages.lock", file(format!("version = {LOCKFILE_VERSION}\n").as_bytes())),
+        (
+            "packages.lock",
+            file(format!("version = {LOCKFILE_VERSION}\n").as_bytes()),
+        ),
     ]);
     let error =
         validate_publication_delta(&before, &after, &["packages.lock"]).expect_err("source mutation must be rejected");
@@ -70,7 +76,10 @@ fn publication_delta_accepts_only_the_exact_reviewed_roots() {
     let before = snapshot([("acacia.toml", file(b"same"))]);
     let after = snapshot([
         ("acacia.toml", file(b"same")),
-        ("packages.lock", file(format!("version = {LOCKFILE_VERSION}\n").as_bytes())),
+        (
+            "packages.lock",
+            file(format!("version = {LOCKFILE_VERSION}\n").as_bytes()),
+        ),
         ("caches", ProjectTreeEntry::Directory),
         ("caches/packages", ProjectTreeEntry::Directory),
         ("caches/packages/alpha", ProjectTreeEntry::Directory),
