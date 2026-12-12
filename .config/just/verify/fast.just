@@ -385,7 +385,7 @@ fast-managed-package-contract:
 
 # C# Editor tests
 [private, group("fast")]
-[metadata("id=fast.dotnet-editor-tests", "timeout=900", "host=dev-only-host", "resource=dotnet-output,acacia-cli-bin", "kind=dotnet", "needs=dotnet")]
+[metadata("id=fast.dotnet-editor-tests", "timeout=900", "host=dev-only-host", "resource=dotnet-output,acacia-cli-bin,acacia-import-worker-bin", "kind=dotnet", "needs=dotnet")]
 [env("DOTNET_CLI_UI_LANGUAGE", "en-US")]
 [env("MSBUILDDISABLENODEREUSE", "1")]
 [env("UseSharedCompilation", "false")]
