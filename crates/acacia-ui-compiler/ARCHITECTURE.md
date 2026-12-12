@@ -79,8 +79,8 @@ Package: `acacia-ui`. Zone: runtime.
    `<link rel="acacia-component">`, as HTML Imports place them, and
    each `<link rel="stylesheet">` records its place among the inline
    styles. The loader keeps which link loaded which file for this.
-7. `class` splits on ASCII whitespace only, as HTML splits a set of
-   space-separated tokens.
+7. `class`, `acacia-on` and `acacia-on-stop` split on ASCII whitespace
+   only, as HTML splits a set of space-separated tokens.
 8. Every text node compiles, whitespace-only runs included, so the
    resolved CSS `white-space` decides what renders. Whitespace inside an
    `<svg>`, which renders no character data, is left out, and whitespace

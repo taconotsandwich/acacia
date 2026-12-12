@@ -186,6 +186,26 @@ fn a_name_no_published_event_spells_is_refused() {
 }
 
 #[test]
+fn event_lists_split_on_ascii_whitespace_only() {
+    let compiled =
+        compile(&document("", r#"<div acacia-on="change&#12;scroll"></div>"#)).expect("both names are events");
+    assert_eq!(
+        first(&compiled).on_events,
+        UiEventSet::of(UiEventId::Change, UiEventPhase::End) | UiEventSet::of(UiEventId::Scroll, UiEventPhase::Update)
+    );
+
+    let errors = compile(&document("", r#"<div acacia-on="change&nbsp;scroll"></div>"#))
+        .expect_err("U+00A0 belongs to the name, as in any set of space-separated tokens");
+    assert_eq!(
+        kinds(&errors),
+        [UiCompileErrorKind::UnknownEvent {
+            attribute: "acacia-on".into(),
+            value: "change\u{a0}scroll".into()
+        }]
+    );
+}
+
+#[test]
 fn an_empty_event_list_is_refused() {
     let errors = compile(&document("", r#"<div acacia-on-stop=" "></div>"#)).expect_err("an empty list says nothing");
 

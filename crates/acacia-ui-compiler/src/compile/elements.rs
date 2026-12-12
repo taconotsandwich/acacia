@@ -261,7 +261,7 @@ impl DocumentBuilder<'_> {
     /// is an empty list, which says nothing.
     fn compile_events(&mut self, attribute: &str, value: &str, range: UiSourceRange) -> UiEventSet {
         let mut events = UiEventSet::EMPTY;
-        for name in value.split_whitespace() {
+        for name in value.split_ascii_whitespace() {
             match authored_event(name) {
                 Some(set) => events |= set,
                 None => self.error(
@@ -273,7 +273,7 @@ impl DocumentBuilder<'_> {
                 ),
             }
         }
-        if value.trim().is_empty() {
+        if value.trim_ascii().is_empty() {
             self.error(
                 range,
                 UiCompileErrorKind::EmptyEventList {

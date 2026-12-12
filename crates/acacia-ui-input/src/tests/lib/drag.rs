@@ -170,6 +170,24 @@ fn a_target_that_does_not_accept_the_kind_is_never_entered() {
 }
 
 #[test]
+fn a_drop_list_splits_on_ascii_whitespace_only() {
+    for (accepts, entered) in [("note&#12;card", true), ("note&nbsp;card", false)] {
+        let markup = DRAG_DOC.replace(r#"acacia-drop="note card""#, &format!(r#"acacia-drop="{accepts}""#));
+        let (mut world, _entity) = input_canvas(&markup, 200, 200);
+        start_drag(&mut world);
+
+        drag_frame(&mut world, [130.0, 30.0], true);
+
+        let kinds = frame_kinds(&world);
+        assert_eq!(
+            kinds.contains(&(UiEventId::DragOver, UiEventPhase::Start)),
+            entered,
+            "{accepts} names the kind the source carries: {kinds:?}"
+        );
+    }
+}
+
+#[test]
 pub(crate) fn a_release_over_a_compatible_target_drops_on_it_and_then_ends() {
     crate::test_support::a_release_over_a_compatible_target_drops_on_it_and_then_ends();
 }
