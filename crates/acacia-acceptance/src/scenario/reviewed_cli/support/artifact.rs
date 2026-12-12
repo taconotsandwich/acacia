@@ -3,7 +3,7 @@ use serde::{Deserialize, Serialize};
 use acacia_validation::EvidenceDigest;
 
 pub(in crate::scenario) const RESULT_SCHEMA: &str = "acacia-platform-build-result";
-pub(in crate::scenario) const RESULT_VERSION: u32 = 1;
+pub(in crate::scenario) const RESULT_VERSION: u32 = 0;
 
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "kebab-case")]

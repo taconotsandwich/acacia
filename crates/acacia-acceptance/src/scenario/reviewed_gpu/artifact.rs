@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 use crate::{CapabilityProbeFacts, CapabilityProbeLease, QuadrantReadbackObservation, ResizeReadbackObservation};
 
 const RESULT_SCHEMA: &str = "acacia-gpu-worker-result";
-const RESULT_VERSION: u32 = 1;
+const RESULT_VERSION: u32 = 0;
 
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "kebab-case")]

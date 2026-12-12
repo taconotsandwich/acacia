@@ -8,7 +8,7 @@ use super::{
 };
 use crate::{bounded_file::read_bounded_nofollow_regular_file, scenario::ScenarioScope};
 
-const PROTOCOL_VERSION: u32 = 1;
+pub(super) const PROTOCOL_VERSION: u32 = 0;
 const WORLD_RELATIVE_PATH: &str = "assets/worlds/main.acacia";
 const CHILD_EXIT_TIMEOUT: Duration = Duration::from_secs(60);
 const MAX_RESPONSE_BYTES: u64 = 512 * 1024;

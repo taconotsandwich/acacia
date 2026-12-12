@@ -31,7 +31,7 @@ const WORKER_FILTER: &str = concat!(
 const WORKER_ROOT_ENV: &str = "ACACIA_ACCEPTANCE_PACKAGE_COMPONENT_ROOT";
 const WORKER_RESULT_ENV: &str = "ACACIA_ACCEPTANCE_PACKAGE_COMPONENT_RESULT";
 const RESULT_SCHEMA: &str = "acacia-package-component-result";
-const RESULT_VERSION: u32 = 1;
+const RESULT_VERSION: u32 = 0;
 const RESULT_LIMIT: u64 = 256 * 1024;
 const WORKER_TIMEOUT: Duration = Duration::from_secs(120);
 

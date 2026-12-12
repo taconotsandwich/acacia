@@ -44,7 +44,6 @@ crates/acacia-acceptance/src/tests/scenario/build_package_platform/web_asset_man
 crates/acacia-acceptance/src/tests/scenario/build_package_platform/web_expected.rs	-	3
 crates/acacia-acceptance/src/tests/scenario/reviewed_cli/support/package_oracle/mod.rs	-	1
 crates/acacia-acceptance/src/tests/scenario/reviewed_editor.rs	-	1
-crates/acacia-acceptance/src/tests/scenario/reviewed_hierarchy/process/mod.rs	-	1
 crates/acacia-acceptance/src/tests/scenario/reviewed_rust_facade/fixture/mod.rs	-	1
 crates/acacia-acceptance/src/tests/scenario/reviewed_rust_facade/model/mod.rs	-	2
 crates/acacia-acceptance/tests/integration/editor_rendering_dimensions/camera_renderers.rs	-	1
