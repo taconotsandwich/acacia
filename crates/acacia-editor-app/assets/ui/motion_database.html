@@ -23,8 +23,8 @@
 .motion-database-row .field { min-width: 40px; flex-basis: 0; flex-grow: 1; }
 .motion-database-row .btn { min-width: 24px; min-height: 22px; padding: 0 6px; }
 .motion-database-asset { flex-grow: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.motion-database-status { flex-shrink: 0; white-space: pre-wrap; color: var(--text-2); font-size: var(--fs-caption); }
-.motion-database-issue { flex-shrink: 0; white-space: pre-wrap; color: var(--warn); font-size: var(--fs-caption); }
+.motion-database-status { display: block; flex-shrink: 0; white-space: pre-wrap; color: var(--text-2); font-size: var(--fs-caption); }
+.motion-database-issue { display: block; flex-shrink: 0; white-space: pre-wrap; color: var(--warn); font-size: var(--fs-caption); }
 .motion-database-item {
   display: flex;
   flex-direction: column;
@@ -37,6 +37,7 @@
   padding: 6px;
 }
 .motion-database-heading {
+  display: block;
   flex-shrink: 0;
   color: var(--text-2);
   font-size: var(--fs-caption);
