@@ -14,6 +14,7 @@ mod inputs;
 mod install;
 mod lines;
 pub(crate) mod structure;
+mod whitespace;
 mod wrapping;
 
 pub(crate) use cache::FormatCache;
@@ -229,7 +230,7 @@ pub(super) fn prepare_inline_layout_styles(
                 continue;
             };
             let hidden = state.inline_layout.manages(index)
-                || (live.node().is_text() && view.text(index).is_some_and(|text| text.trim().is_empty()));
+                || (live.node().is_text() && !whitespace::text_contributes(view, index));
             hidden.then(|| live.state().taffy_node).flatten()
         };
         if let Some(taffy_node) = taffy_node {
@@ -632,7 +633,7 @@ fn child_is_block_or_float(view: MountedDom<'_>, child: u32) -> bool {
 
 fn child_has_significant_inline(view: MountedDom<'_>, child: u32) -> bool {
     if view.node(child).is_text() {
-        return view.text(child).is_some_and(|text| !text.trim().is_empty());
+        return whitespace::text_contributes(view, child);
     }
     let style = view.style(child);
     if style.display == Display::None || matches!(style.position, Position::Absolute | Position::Fixed) {
@@ -667,7 +668,7 @@ fn partition_block_container(view: MountedDom<'_>, node: u32, discovery: &Discov
     let mut pending_inline: Vec<u32> = Vec::new();
     let mut pending_oof: Vec<u32> = Vec::new();
     let flush_inline = |plan: &mut SplitPlan, inline: &mut Vec<u32>, oof: &mut Vec<u32>| {
-        let is_ws = |&c: &u32| view.node(c).is_text() && view.text(c).is_none_or(|t| t.trim().is_empty());
+        let is_ws = |&c: &u32| view.node(c).is_text() && !whitespace::text_contributes(view, c);
         let start = inline.iter().position(|c| !is_ws(c));
         let end = inline.iter().rposition(|c| !is_ws(c));
         if let (Some(s), Some(e)) = (start, end) {
@@ -723,7 +724,7 @@ fn establishes_inline_context(view: MountedDom<'_>, node: u32, discovery: &Disco
     }
     if view
         .direct_text_nodes(node)
-        .any(|text| view.text(text).is_some_and(|text| !text.trim().is_empty()))
+        .any(|text| whitespace::text_contributes(view, text))
     {
         return true;
     }
@@ -750,7 +751,7 @@ pub(super) fn span_paragraph_candidate(view: MountedDom<'_>, node: u32) -> bool 
     }
     if view
         .direct_text_nodes(node)
-        .any(|text| view.text(text).is_some_and(|text| !text.trim().is_empty()))
+        .any(|text| whitespace::text_contributes(view, text))
     {
         return false;
     }
@@ -787,7 +788,7 @@ fn child_fits_inline_context(view: MountedDom<'_>, child: u32) -> bool {
             .iter()
             .filter(|&&grand| {
                 if view.node(grand).is_text() {
-                    return view.text(grand).is_some_and(|text| !text.trim().is_empty());
+                    return whitespace::text_contributes(view, grand);
                 }
                 in_flow_element(view, grand)
             })

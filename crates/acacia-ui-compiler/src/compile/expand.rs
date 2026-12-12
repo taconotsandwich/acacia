@@ -45,7 +45,7 @@ impl DocumentBuilder<'_> {
         });
         let body = definition.body;
         for child in &body {
-            self.compile_child(source, *child, parent, &body, out);
+            self.compile_child(source, *child, parent, out);
         }
         self.close_frame();
     }

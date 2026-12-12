@@ -83,8 +83,8 @@ pub struct UiFocusScopeFrame {
 ///
 /// An author refuses it with `acacia-focusable="false"`; otherwise an element
 /// that names its place in the tab order (`tabindex`) is asking for focus, and
-/// so is every enabled native control. Nothing inside a disabled control takes
-/// focus whatever it states.
+/// so is every enabled native control. Nothing inside a disabled control or an
+/// inert subtree takes focus whatever it states.
 pub fn is_focusable(view: MountedDom<'_>, node: u32) -> bool {
     let Some(live) = view.live_node(node) else {
         return false;
@@ -93,6 +93,7 @@ pub fn is_focusable(view: MountedDom<'_>, node: u32) -> bool {
         || !controls::panels::shown(view, node)
         || !controls::split::shown(view, node)
         || is_within_disabled_control(view, node)
+        || super::inert::is_inert(view, node)
         || view.value(node, FOCUSABLE).is_some_and(|v| v.trim() == "false")
     {
         return false;
@@ -153,6 +154,11 @@ pub(crate) fn default_focus(view: MountedDom<'_>, scope: u32) -> Option<u32> {
     fallback
 }
 
+/// The topmost visible modal popup, shared by focus and accessibility.
+pub(crate) fn modal_popup(view: MountedDom<'_>) -> Option<u32> {
+    view.modal_popups().rev().find(|&node| shown(view, node))
+}
+
 /// The modal scope nothing outside may take focus from.
 ///
 /// A modal popup that is open outranks every authored scope, because it was
@@ -167,7 +173,7 @@ pub fn active_trap(view: MountedDom<'_>) -> Option<u32> {
     // says about the boxes underneath it. It is the same trap either way: what
     // makes a subtree own focus is that it is modal and up, and a popup that
     // is open is up wherever it was written.
-    if let Some(popup) = view.modal_popups().rev().find(|&node| shown(view, node)) {
+    if let Some(popup) = modal_popup(view) {
         return Some(popup);
     }
     let mut trapped: Option<(usize, u32)> = None;

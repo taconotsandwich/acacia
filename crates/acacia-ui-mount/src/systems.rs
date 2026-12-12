@@ -21,6 +21,7 @@ pub mod focus;
 mod focus_actions;
 pub mod geometry;
 pub mod hit_test;
+pub mod inert;
 pub mod inline_layout;
 pub mod layout;
 pub mod motion;

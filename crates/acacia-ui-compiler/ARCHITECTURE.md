@@ -27,7 +27,7 @@ Package: `acacia-ui`. Zone: runtime.
 |---|---|
 | `src/source.rs`, `src/source/` | source tree, html5ever sink, component imports, resource links |
 | `src/compile.rs` | `compile_ui_document`, `compile_ui_source`, the document builder |
-| `src/compile/elements.rs`, `src/compile/binding.rs` | element identity, inline-level whitespace preservation, attributes, property and `acacia-bind-style` bindings |
+| `src/compile/elements.rs`, `src/compile/binding.rs` | element identity, text nodes, attributes, property and `acacia-bind-style` bindings |
 | `src/compile/component.rs`, `src/compile/expand.rs`, `src/compile/slot.rs` | component definitions, expansion, slot projection |
 | `src/compile/template.rs`, `src/compile/table.rs` | item templates and tables |
 | `src/compile/select.rs`, `src/compile/panels.rs` | select option and optgroup popups and a select's leading `button`, `acacia-tabs` and `acacia-split-view` checks |
@@ -49,7 +49,8 @@ Package: `acacia-ui`. Zone: runtime.
 ## Flow
 
 1. `parse_ui_source` (or `load_ui_source` with imports) builds the
-   source tree.
+   source tree. The sink honors HTML insertion locations, including foster
+   parenting, and coalesces characters at each insertion point.
 2. `compile_ui_source` collects component definitions and item
    templates, compiles the mounted body against the manifest and
    validates the parts through `acacia-ui-core`.
@@ -79,6 +80,12 @@ Package: `acacia-ui`. Zone: runtime.
    each `<link rel="stylesheet">` records its place among the inline
    styles. The loader keeps which link loaded which file for this.
    Each member of a selector list retains its own specificity.
+7. `class`, `acacia-on` and `acacia-on-stop` split on ASCII whitespace
+   only, as HTML splits a set of space-separated tokens.
+8. Every text node compiles, whitespace-only runs included, so the
+   resolved CSS `white-space` decides what renders. Whitespace inside an
+   `<svg>`, which renders no character data, is left out, and whitespace
+   alone does not fill a component's default slot.
 
 ## Dependencies
 

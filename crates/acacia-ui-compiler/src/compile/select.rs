@@ -65,7 +65,7 @@ impl DocumentBuilder<'_> {
             .and_then(|(child, is_button)| is_button.then_some(child));
         let mut children = Vec::with_capacity(siblings.len());
         for &child in siblings.iter().filter(|&&child| Some(child) != button) {
-            self.compile_child(source, child, Some(popup), &siblings, &mut children);
+            self.compile_child(source, child, Some(popup), &mut children);
         }
         let mut keys = Vec::new();
         for &child in &children {
@@ -89,7 +89,7 @@ impl DocumentBuilder<'_> {
         }
         let mut compiled = vec![popup];
         if let Some(button) = button {
-            self.compile_child(source, button, Some(select), &siblings, &mut compiled);
+            self.compile_child(source, button, Some(select), &mut compiled);
         }
         compiled
     }

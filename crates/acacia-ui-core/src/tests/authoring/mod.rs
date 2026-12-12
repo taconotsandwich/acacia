@@ -84,10 +84,12 @@ fn every_standard_html_and_aria_attribute_is_authorable() {
     for stated in [
         "colspan",
         "rowspan",
+        "scope",
         "for",
         "autofocus",
         "tabindex",
         "hidden",
+        "inert",
         "dir",
         "role",
         "aria-label",

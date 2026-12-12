@@ -19,12 +19,22 @@ use crate::mounted::{MountedDom, MountedUiInstance};
 use crate::systems::controls::{
     ControlKind, control_kind, control_range, control_value, is_within_disabled_control, progress,
 };
+use crate::systems::inert::written_inert;
 
 impl MountedUiInstance {
     /// What this mount means, derived from its nodes and the state on them.
     pub fn derive_semantics(&self) -> UiSemanticTree {
         let mut nodes = Vec::new();
-        visit(self, self.root(), None, &mut nodes);
+        let view = self.view();
+        // HTML makes everything outside a modal dialog inert, and inert nodes
+        // leave the accessibility tree: an open modal popup is the whole tree,
+        // unless an ancestor hides it or makes it inert.
+        let root = crate::systems::focus::modal_popup(view).unwrap_or_else(|| self.root());
+        if !std::iter::successors(view.parent(root), |&node| view.parent(node))
+            .any(|node| is_aria_hidden(view, node) || written_inert(view, node))
+        {
+            visit(self, root, None, &mut nodes);
+        }
         tree_parents(self, &mut nodes);
         let included: Vec<_> = nodes.iter().map(|node| node.id).collect();
         for node in &mut nodes {
@@ -54,8 +64,9 @@ fn visit(instance: &MountedUiInstance, index: u32, parent: Option<usize>, out: &
     if style.display == Display::None
         || !crate::systems::controls::split::shown(view, index)
         || is_aria_hidden(view, index)
+        || written_inert(view, index)
     {
-        // Out of layout, paint, hit testing, or explicitly aria-hidden.
+        // Out of layout, paint, hit testing, explicitly aria-hidden, or inert.
         return;
     }
     let included = if style.visibility != Visibility::Visible {
@@ -230,6 +241,7 @@ fn role_of(instance: &MountedUiInstance, index: u32) -> UiSemanticRole {
 
 fn html_semantic_role(view: MountedDom<'_>, index: u32) -> Option<UiSemanticRole> {
     match view.node(index).tag.as_str() {
+        "dialog" => Some(UiSemanticRole::Dialog),
         "h1" | "h2" | "h3" | "h4" | "h5" | "h6" => Some(UiSemanticRole::Heading),
         "a" if view.value(index, "href").is_some() => Some(UiSemanticRole::Link),
         "nav" => Some(UiSemanticRole::Navigation),

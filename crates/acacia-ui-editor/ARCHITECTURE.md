@@ -86,7 +86,8 @@ Package: `acacia-ui`. Zone: tooling.
 10. The style rows and style edits weigh a document's `<style>` blocks
     and linked stylesheets in tree order (`in_cascade_order`), as the
     runtime cascades them, so an edit lands in the source that wins.
-    Both use the same selector specificity counts.
+    Both use the same selector specificity counts and split `class` on
+    ASCII whitespace, as the compiler does.
 
 ## Dependencies
 

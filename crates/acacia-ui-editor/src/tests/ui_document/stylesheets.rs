@@ -177,6 +177,28 @@ fn resolves_selected_element_style_properties_by_specificity_and_order() {
 }
 
 #[test]
+fn class_matching_splits_on_ascii_whitespace_only() {
+    let source = ui_source(
+        "<html><body><div id=\"hud\" acacia-id=\"hud\" class=\"panel&#12;wide&nbsp;bar\"></div></body></html>",
+    );
+    let css = ".panel { width: 10px; } .wide { width: 20px; } .bar { color: red; }";
+    let stylesheet = UiStylesheetSource {
+        kind: UiStyleSourceKind::EmbeddedStyle,
+        key: "style:0",
+        css,
+    };
+
+    let resolved = resolve_element_style_properties(&source, "hud", &[stylesheet]).unwrap();
+
+    let width = resolved.iter().find(|property| property.property == "width");
+    assert_eq!(width.map(|property| property.selector.as_str()), Some(".panel"));
+    assert!(
+        resolved.iter().all(|property| property.property != "color"),
+        "U+00A0 belongs to the class name, so `.bar` does not match: {resolved:?}"
+    );
+}
+
+#[test]
 fn resolves_with_runtime_attribute_sibling_and_structural_selectors() {
     let source = ui_source(
         r#"<html><body>

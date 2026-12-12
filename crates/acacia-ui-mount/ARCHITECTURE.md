@@ -10,11 +10,9 @@ Package: `acacia-ui`. Zone: runtime.
 
 - Declares `UICanvas` and `TextRenderer`, mounting each compiled document
   as a `MountedUiInstance` in `UiDocumentStore`.
-- Resolves styles against window themes (applying CSS Display 3 §2.7
-  blockification and restyling children across flex/grid/`contents`
-  transitions), settles container queries, lays out boxes through `taffy`
-  (never establishing an inline formatting context on flex/grid
-  containers), shapes text and fills the glyph atlas.
+- Resolves styles against window themes (with CSS Display 3 §2.7
+  blockification), settles container queries, lays out boxes through
+  `taffy`, shapes text and fills the glyph atlas.
 - Keeps focus, scroll offsets, popups, screens, selection, control state,
   hit tests, semantic trees, snapshots and the per-node geometry cache.
 
@@ -26,11 +24,11 @@ Package: `acacia-ui`. Zone: runtime.
 | `src/mounted.rs`, `src/mounted/` | `MountedUiInstance`, `MountedNode`, `MountedDom`, `LiveNode`, `MountedPaint`, `PooledCopy`, liveness bitset, `PartStyles`, collections, selection; `title` hint popover (`tooltip.rs`) and default `<summary>` (`default_summary.rs`) |
 | `src/presentation.rs`, `src/presentation/` | typed control, class, state, binding and collection presentation functions |
 | `src/systems/layout/table_boxes.rs`, `src/systems/layout/tables.rs` | HTML tables: each table part's `TableBox` (with `colspan`, `rowspan` and `span`) marked on its layout node for CSS 2.1 table layout; collection-backed tables keep their own column projection |
-| `src/systems/style.rs`, `src/containers.rs`, `src/systems/layout.rs`, `src/systems/layout/replaced.rs`, `src/systems/inline_layout.rs`, `src/systems/inline_layout/wrapping.rs`, `src/systems/text.rs`, `src/systems/prompt.rs` | CSS load, restyle, style resolution, container settling; box layout, replaced-element intrinsic sizing (`img`, `video`, `svg`, `canvas` 300×150 default) and atomic-inline classification, inline flow with CSS Text 3 common-ancestor `white-space` wrapping across text and atomic inline boxes, shaping and glyph UVs, input prompt sync |
+| `src/systems/style.rs`, `src/containers.rs`, `src/systems/layout.rs`, `src/systems/layout/replaced.rs`, `src/systems/inline_layout.rs`, `src/systems/inline_layout/wrapping.rs`, `src/systems/inline_layout/whitespace.rs`, `src/systems/text.rs`, `src/systems/prompt.rs` | CSS load, restyle, style resolution, container settling; box layout, replaced-element intrinsic sizing (`img`, `video`, `svg`, `canvas` 300×150 default) and atomic-inline classification, inline flow with CSS Text 3 common-ancestor `white-space` wrapping across text and atomic inline boxes, whitespace-only text that lays out only where its resolved `white-space` keeps it and never in flex, grid or table-part boxes, shaping and glyph UVs, input prompt sync |
 | `src/systems/focus.rs`, `src/systems/scroll.rs`, `src/systems/scroll/snap.rs`, `src/systems/scroll/into_view.rs`, `src/systems/controls.rs`, `src/systems/controls/parts.rs` | focus scopes, scroll offsets, CSS Scroll Snap 1 (`scroll-snap-stop: always` directional barriers, `scroll-padding` snapports, `scroll-margin` snap areas in snapping and `scroll_into_view`), `::-acacia-scrollbar*` part styles, native control behaviour (`nearest_activatable_ancestor` for button/`command`/`commandfor` activation), and the parts controls draw: `summary::marker` in the start padding the UA sheet gives a `summary`, `details::details-content` over the open body below the summary, a select's `::picker-icon` as its arrow, `::checkmark` on `base-select`/`base` options and checkbox/radio controls (`:checked` and `:indeterminate`), and laid-out `ControlPartBox` geometry for range input (`::slider-track`, `::slider-fill`, `::slider-thumb`) and `<progress>` (`::slider-track`, `::slider-fill`, indeterminate when `value` is absent or invalid) |
-| `src/systems/hit_test.rs`, `src/systems/coordinates.rs`, `src/systems/geometry.rs` | window-to-canvas mapping, box and generated `::before`/`::after` hits (attributed to owner), shared box and OOF-hoisted generated-box geometry, Appendix E stacking (`BoxKey`, `StackingChildContent`) |
+| `src/systems/hit_test.rs`, `src/systems/inert.rs`, `src/systems/coordinates.rs`, `src/systems/geometry.rs` | window-to-canvas mapping, box and generated `::before`/`::after` hits (attributed to owner), `inert` subtrees (HTML §6.3) that no hit, focus or semantics reach, shared box and OOF-hoisted generated-box geometry, Appendix E stacking (`BoxKey`, `StackingChildContent`) |
 | `src/popup.rs`, `src/systems/popup.rs`, `src/screen_flow.rs` | `UiPopupLayer`, popup state and placement; `UiScreenStack` over the input context stack |
-| `src/semantics.rs`, `src/systems/semantics.rs`, `src/systems/accessibility.rs`, `src/systems/accessibility/text.rs`, `src/action_events.rs`, `src/audio_cue.rs` | `UiSemanticTree` and its platform publish (opaque node ids, field text runs and text selection, table sizes, row indices and cell slots and spans from collection tables and laid-out HTML tables, a table named by its caption); `UiActionSink`, `UiActionQueueExt`, audio cue dispatch |
+| `src/semantics.rs`, `src/systems/semantics.rs`, `src/systems/accessibility.rs`, `src/systems/accessibility/text.rs`, `src/action_events.rs`, `src/audio_cue.rs` | `UiSemanticTree` and its platform publish (opaque node ids, field text runs and text selection, table sizes, row indices and cell slots and spans from collection tables and laid-out HTML tables, a static table's `th` a column header, row header or cell by its `scope` or the data cells beside it, a table named by its caption); `UiActionSink`, `UiActionQueueExt`, audio cue dispatch |
 | `src/packages.rs`, `src/extension.rs`, `src/extension/` | `UiPackageRegistry`, package elements and their extensions |
 | `src/element_image.rs`, `src/geometry_cache.rs`, `src/motion.rs`, `src/systems/motion.rs`, `src/systems/surface.rs` | render/runtime element images; `GeometryCache`, `NodeGeometry`, `ControlPartGeometry`, `BackgroundLayerGeometry`; `MountUiPropertyBackend`, motion frame requests, surface-only layout |
 | `src/snapshot.rs`, `src/snapshot/`, `src/inspection.rs` | `capture` and `restore` of presentation state; live tree, layout and computed style inspection |
@@ -66,9 +64,8 @@ Package: `acacia-ui`. Zone: runtime.
    (`UiPackageRefusal`); `UiElementId` handles issue once at mount and
    earlier-mount handles are refused.
 4. Popups project node indices without copying or reparenting subgraphs.
-   Unanchored `<dialog>` keeps CSS top-layer positioning instead of anchor
-   placement; modal `<dialog>` adds a viewport `::backdrop` targeting the
-   dialog (`hit_test::on_popup_box` separates dialog box from backdrop).
+   Unanchored `<dialog>` keeps CSS top-layer positioning; modal `<dialog>`
+   adds a viewport `::backdrop` (`hit_test::on_popup_box` tells them apart).
 5. Focus is one element per window; a `modal` scope traps focus inside it,
    and `UiFocusModality` is kept separate from which element holds focus.
 6. `src/systems/scroll.rs` owns all scroll offsets, clamped to content
@@ -80,6 +77,9 @@ Package: `acacia-ui`. Zone: runtime.
 9. Semantics share paint/hit-test `display` and `visibility` gating. Each
    `UiElementId` maps to an opaque `WindowAccessibilityNodeId` on
    `UiDocumentStore`, retired with its generation so stale ids never hit.
+   An `inert` subtree leaves the tree, as does all outside an open modal
+   popup, whose dialog is published modal; a canvas a host modal scope or
+   modal screen covers publishes nothing.
 10. Paint never samples an element's render texture directly: it is copied
     once a frame before paint and paint reads the copy.
 11. A non-empty `title` creates one internal `popover="hint"` under the

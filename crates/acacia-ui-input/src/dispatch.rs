@@ -127,7 +127,7 @@ pub(super) fn route_step(
             };
             let now = acacia_ui_mount::systems::clock_time_secs(time, state.clock);
             let modifiers = keyboard.modifiers;
-            focus::settle::drop_disabled(state, stream.as_mut(), entity, window, modifiers);
+            focus::settle::drop_unfocusable(state, stream.as_mut(), entity, window, modifiers);
             let canvas_positions = pointing.positions(entity);
             let mut scrolling = Scrolling::read(state, &canvas_positions, &popups, entity, &mut carried, now);
             let hit = |state: &MountedUiInstance, scrolling: &Scrolling<'_>| -> Vec<Option<u32>> {

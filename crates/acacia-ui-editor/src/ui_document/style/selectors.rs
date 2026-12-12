@@ -63,7 +63,7 @@ fn push_element(
         classes: source
             .attribute(index, "class")
             .unwrap_or_default()
-            .split_whitespace()
+            .split_ascii_whitespace()
             .map(ToOwned::to_owned)
             .collect(),
         inline_style: source

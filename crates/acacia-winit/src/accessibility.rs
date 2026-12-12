@@ -183,6 +183,9 @@ fn platform_node(node: &WindowAccessibilityNode) -> Node {
             },
         });
     }
+    if node.modal {
+        out.set_modal();
+    }
     if node.disabled {
         out.set_disabled();
     }
@@ -213,6 +216,7 @@ fn platform_role(role: WindowAccessibilityRole) -> Role {
     match role {
         WindowAccessibilityRole::Window => Role::Window,
         WindowAccessibilityRole::Group => Role::Group,
+        WindowAccessibilityRole::Dialog => Role::Dialog,
         WindowAccessibilityRole::Label => Role::Label,
         WindowAccessibilityRole::Image => Role::Image,
         WindowAccessibilityRole::Button => Role::Button,
@@ -237,6 +241,7 @@ fn platform_role(role: WindowAccessibilityRole) -> Role {
         WindowAccessibilityRole::Row => Role::Row,
         WindowAccessibilityRole::Cell => Role::Cell,
         WindowAccessibilityRole::ColumnHeader => Role::ColumnHeader,
+        WindowAccessibilityRole::RowHeader => Role::RowHeader,
         WindowAccessibilityRole::Heading => Role::Heading,
         WindowAccessibilityRole::Link => Role::Link,
         WindowAccessibilityRole::Navigation => Role::Navigation,

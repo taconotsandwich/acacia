@@ -14,6 +14,7 @@ use acacia_window::WindowId;
 use crate::action_events::{UiActionSink, UiActionSource};
 use crate::mounted::{MountedUiInstance, UiDocumentStore};
 use crate::systems::controls::{field_edit, is_within_disabled_control};
+use crate::systems::inert::is_inert;
 use crate::systems::mount::routing_order;
 use crate::systems::{action_modifiers, push_ui_event};
 
@@ -104,13 +105,13 @@ pub(crate) fn settle_state(
     );
 }
 
-/// Let go of focus a control has since been disabled under, before the frame
-/// asks that control for anything.
+/// Let go of focus a control has since been disabled under, or that has since
+/// turned inert, before the frame asks that control for anything.
 ///
-/// Nothing inside a disabled control takes input, so nothing inside one keeps
-/// focus either. It is a blur with nowhere to go rather than a focus move, so
-/// it is published as one.
-pub fn drop_disabled(
+/// Nothing inside a disabled control or an inert subtree takes input, so
+/// nothing inside one keeps focus either. It is a blur with nowhere to go
+/// rather than a focus move, so it is published as one.
+pub fn drop_unfocusable(
     state: &mut MountedUiInstance,
     stream: Option<&mut UiActionSink<'_>>,
     canvas: acacia_core::Entity,
@@ -119,7 +120,7 @@ pub fn drop_disabled(
 ) {
     let Some(focused) = state
         .focused_node
-        .filter(|&node| is_within_disabled_control(state.view(), node))
+        .filter(|&node| is_within_disabled_control(state.view(), node) || is_inert(state.view(), node))
     else {
         return;
     };

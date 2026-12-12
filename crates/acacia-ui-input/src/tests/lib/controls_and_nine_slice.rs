@@ -217,6 +217,33 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 }
 
 #[test]
+fn focused_input_blurs_without_mutation_when_an_ancestor_turns_inert() {
+    let doc = r#"<html><head><style>
+html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
+#f { width: 160px; height: 28px; }
+</style></head><body><div id="shelf"><input id="f">seed</input></div></body></html>"#;
+    let (mut world, entity) = input_canvas(doc, 300, 200);
+    let input = node_index(&world, entity, "#f");
+    let shelf = node_index(&world, entity, "#shelf");
+    let initial_text = canvas(&world, entity).direct_text_content(input);
+    pointer_frame(&mut world, [20.0, 14.0], &["LeftButton"]);
+    assert_eq!(canvas(&world, entity).focused_node, Some(input));
+
+    world
+        .resource_mut::<UiDocumentStore>()
+        .get_mut(entity)
+        .unwrap()
+        .live_node_mut(shelf)
+        .unwrap()
+        .set_value("inert", "");
+    type_frame(&mut world, [20.0, 14.0], "x");
+
+    let state = canvas(&world, entity);
+    assert_eq!(state.focused_node, None);
+    assert_eq!(state.direct_text_content(input), initial_text);
+}
+
+#[test]
 fn native_focus_requests_window_text_input() {
     let doc = r#"<html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }

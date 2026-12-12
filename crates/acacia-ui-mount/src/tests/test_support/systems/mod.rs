@@ -4,6 +4,7 @@
 use crate::action_events::UiActionQueueExt;
 
 pub mod draw_list;
+pub mod inert;
 pub mod keyed;
 pub mod table;
 #[cfg(test)]

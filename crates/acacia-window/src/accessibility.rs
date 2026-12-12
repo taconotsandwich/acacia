@@ -36,6 +36,8 @@ pub enum WindowAccessibilityRole {
     Window,
     /// A container that means nothing on its own.
     Group,
+    /// A dialog box, such as an HTML `<dialog>`.
+    Dialog,
     /// Text a reader announces.
     Label,
     /// A picture.
@@ -65,6 +67,7 @@ pub enum WindowAccessibilityRole {
     Row,
     Cell,
     ColumnHeader,
+    RowHeader,
     Tab,
     TabList,
     TabPanel,
@@ -190,6 +193,8 @@ pub struct WindowAccessibilityNode {
     /// Children in the order a reader walks them.
     pub children: Vec<WindowAccessibilityNodeId>,
     pub active_descendant: Option<WindowAccessibilityNodeId>,
+    /// The dialog blocks interaction with its document.
+    pub modal: bool,
     pub disabled: bool,
     pub read_only: bool,
     pub selected: bool,

@@ -1,4 +1,5 @@
 use super::{UiDocumentStore, input_canvas, ui_layout_system, ui_style_resolution_system};
+use crate::semantics::UiSemanticRole;
 #[test]
 pub(in crate::systems) fn table_virtual_rows_use_the_header_origin_and_shared_column_widths() {
     crate::test_support::systems::table::table_virtual_rows_use_the_header_origin_and_shared_column_widths();
@@ -205,4 +206,81 @@ fn a_static_table_tells_assistive_technology_its_caption_grid_and_each_cells_spa
         (wide.row_index, wide.column_index, wide.row_span, wide.column_span),
         (Some(1), Some(1), Some(1), Some(2))
     );
+}
+
+#[test]
+fn a_static_tables_headers_take_their_role_from_the_data_cells_beside_them() {
+    let markup = r#"<html><body>
+        <table>
+            <tr><th id="corner"></th><th id="top">A</th><th id="top-right">B</th></tr>
+            <tr><th id="side">One</th><td>1</td><td>2</td></tr>
+            <tr><th id="side-2">Two</th><th id="inner">x</th><td>3</td></tr>
+        </table>
+    </body></html>"#;
+    let (mut world, entity) = input_canvas(markup, 400, 300);
+    ui_style_resolution_system(&mut world);
+    ui_layout_system(&mut world);
+
+    let store = world.resource::<UiDocumentStore>();
+    let state = store.get(entity).unwrap();
+    let semantics = state.derive_semantics();
+    let role = |id: &str| semantics.get(state.element_handle(id).unwrap()).unwrap().role;
+
+    for header in ["corner", "top", "top-right"] {
+        assert_eq!(
+            role(header),
+            UiSemanticRole::ColumnHeader,
+            "{header}: its row holds no data"
+        );
+    }
+    for header in ["side", "side-2"] {
+        assert_eq!(
+            role(header),
+            UiSemanticRole::RowHeader,
+            "{header}: its column holds no data"
+        );
+    }
+    assert_eq!(
+        role("inner"),
+        UiSemanticRole::Cell,
+        "data shares its row and its column"
+    );
+}
+
+#[test]
+fn a_header_scope_names_its_role_and_an_unknown_one_leaves_the_header_rule() {
+    let markup = r#"<html><body>
+        <table>
+            <tr><th></th><th>A</th><th>B</th><th>C</th></tr>
+            <tr><th>One</th><td>1</td><td>2</td><td>3</td></tr>
+            <tr><th>Two</th><th id="auto">x</th><td>4</td><th id="col" scope="col">y</th></tr>
+            <tr><th>Three</th><td>5</td><th id="row" scope="ROWGROUP">z</th><td>6</td></tr>
+            <tr><th>Four</th><th id="unknown" scope="sideways">w</th><td>7</td>
+                <th id="colgroup" scope="colgroup">v</th></tr>
+            <tr><td>8</td><th id="row-scoped" scope="row">u</th><td>9</td><td>10</td></tr>
+        </table>
+    </body></html>"#;
+    let (mut world, entity) = input_canvas(markup, 400, 300);
+    ui_style_resolution_system(&mut world);
+    ui_layout_system(&mut world);
+
+    let store = world.resource::<UiDocumentStore>();
+    let state = store.get(entity).unwrap();
+    let semantics = state.derive_semantics();
+    let role = |id: &str| semantics.get(state.element_handle(id).unwrap()).unwrap().role;
+
+    assert_eq!(role("auto"), UiSemanticRole::Cell, "data shares its row and its column");
+    assert_eq!(
+        role("unknown"),
+        UiSemanticRole::Cell,
+        "an unknown scope is the automatic state"
+    );
+    assert_eq!(role("col"), UiSemanticRole::ColumnHeader);
+    assert_eq!(role("colgroup"), UiSemanticRole::ColumnHeader);
+    assert_eq!(
+        role("row"),
+        UiSemanticRole::RowHeader,
+        "scope keywords ignore ASCII case"
+    );
+    assert_eq!(role("row-scoped"), UiSemanticRole::RowHeader);
 }

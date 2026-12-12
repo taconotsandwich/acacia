@@ -38,17 +38,20 @@ impl DocumentBuilder<'_> {
         let mut fills: Vec<SlotFill> = Vec::new();
         let mut default: Vec<u32> = Vec::new();
         let mut rejected = false;
+        let mut default_filled = false;
         for child in &node.children {
             let Some(child_node) = source.node(*child) else {
                 continue;
             };
             let Some(element) = child_node.element() else {
-                if child_node.text().is_some_and(|text| !text.trim().is_empty()) {
-                    default.push(*child);
-                }
+                default_filled |= child_node
+                    .text()
+                    .is_some_and(|text| !text.bytes().all(|byte| byte.is_ascii_whitespace()));
+                default.push(*child);
                 continue;
             };
             if element.attribute(SLOT_ATTRIBUTE).is_none() {
+                default_filled = true;
                 default.push(*child);
                 continue;
             }
@@ -58,7 +61,7 @@ impl DocumentBuilder<'_> {
             };
             rejected |= !self.record_fill(definition, slot, vec![*child], child_node.range(), &mut fills);
         }
-        if !default.is_empty() {
+        if default_filled {
             rejected |= !self.record_fill(definition, None, default, range, &mut fills);
         }
         (!rejected).then_some(fills)
@@ -122,7 +125,7 @@ impl DocumentBuilder<'_> {
             ..authored
         });
         for child in &content {
-            self.compile_child(source, *child, parent, &content, out);
+            self.compile_child(source, *child, parent, out);
         }
         self.close_frame();
     }
@@ -140,7 +143,7 @@ impl DocumentBuilder<'_> {
         };
         let children = node.children.clone();
         for child in &children {
-            self.compile_child(source, *child, parent, &children, out);
+            self.compile_child(source, *child, parent, out);
         }
     }
 

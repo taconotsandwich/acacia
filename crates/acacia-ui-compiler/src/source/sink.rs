@@ -84,15 +84,18 @@ fn push_attributes(node: &mut UiSourceNode, attrs: &[Attribute], skip_existing: 
     }
 }
 
-fn append_text(data: &mut SinkData, parent: usize, text: StrTendril, line: u32) {
+fn insert_text(data: &mut SinkData, parent: usize, position: usize, text: StrTendril, line: u32) {
     if text.is_empty() {
         return;
     }
-    if let Some(last) = data.nodes[parent].children.last().copied() {
-        let node = &mut data.nodes[last as usize];
+    // HTML's insert-a-character algorithm extends the preceding text node
+    // at the adjusted insertion location, including before a table.
+    if position > 0 {
+        let previous = data.nodes[parent].children[position - 1] as usize;
+        let node = &mut data.nodes[previous];
         if let UiSourceNodeKind::Text(existing) = &mut node.kind {
             existing.push_str(&text);
-            node.end_line = line;
+            node.end_line = node.end_line.max(line);
             return;
         }
     }
@@ -101,19 +104,15 @@ fn append_text(data: &mut SinkData, parent: usize, text: StrTendril, line: u32) 
     node.parent = Some(parent as u32);
     data.nodes.push(node);
     data.qual_names.push(None);
-    data.nodes[parent].children.push(index as u32);
+    data.nodes[parent].children.insert(position, index as u32);
 }
 
-fn insert_text(data: &mut SinkData, parent: usize, position: usize, text: StrTendril, line: u32) {
-    if text.is_empty() {
-        return;
+fn detach(data: &mut SinkData, node: usize) {
+    if let Some(parent) = data.nodes[node].parent.take() {
+        data.nodes[parent as usize]
+            .children
+            .retain(|child| *child != node as u32);
     }
-    let index = data.nodes.len();
-    let mut node = text_node(text.to_string(), line);
-    node.parent = Some(parent as u32);
-    data.nodes.push(node);
-    data.qual_names.push(None);
-    data.nodes[parent].children.insert(position, index as u32);
 }
 
 impl TreeSink for SourceSink {
@@ -172,15 +171,23 @@ impl TreeSink for SourceSink {
                 if data.qual_names[node].is_none() {
                     return;
                 }
+                detach(&mut data, node);
                 data.nodes[node].parent = Some(*parent as u32);
                 data.nodes[*parent].children.push(node as u32);
             }
-            NodeOrText::AppendText(text) => append_text(&mut data, *parent, text, self.line.get()),
+            NodeOrText::AppendText(text) => {
+                let position = data.nodes[*parent].children.len();
+                insert_text(&mut data, *parent, position, text, self.line.get());
+            }
         }
     }
 
-    fn append_based_on_parent_node(&self, element: &usize, _prev_element: &usize, child: NodeOrText<usize>) {
-        self.append(element, child);
+    fn append_based_on_parent_node(&self, element: &usize, prev_element: &usize, child: NodeOrText<usize>) {
+        if self.data.borrow().nodes[*element].parent.is_some() {
+            self.append_before_sibling(element, child);
+        } else {
+            self.append(prev_element, child);
+        }
     }
 
     fn append_doctype_to_document(&self, _name: StrTendril, _public_id: StrTendril, _system_id: StrTendril) {}
@@ -201,16 +208,19 @@ impl TreeSink for SourceSink {
         let Some(parent) = data.nodes[sibling_index].parent else {
             return;
         };
+        if let NodeOrText::AppendNode(node) = &new_node {
+            if data.qual_names[*node].is_none() {
+                return;
+            }
+            detach(&mut data, *node);
+        }
         let position = data.nodes[parent as usize]
             .children
             .iter()
             .position(|child| *child == sibling_index as u32)
-            .unwrap_or(data.nodes[parent as usize].children.len());
+            .expect("a node with a parent is in its child list");
         match new_node {
             NodeOrText::AppendNode(node) => {
-                if data.qual_names[node].is_none() {
-                    return;
-                }
                 data.nodes[node].parent = Some(parent);
                 data.nodes[parent as usize].children.insert(position, node as u32);
             }
@@ -224,14 +234,7 @@ impl TreeSink for SourceSink {
     }
 
     fn remove_from_parent(&self, target: &usize) {
-        let mut data = self.data.borrow_mut();
-        let target_index = *target;
-        if let Some(parent) = data.nodes[target_index].parent {
-            data.nodes[parent as usize]
-                .children
-                .retain(|child| *child != target_index as u32);
-            data.nodes[target_index].parent = None;
-        }
+        detach(&mut self.data.borrow_mut(), *target);
     }
 
     fn reparent_children(&self, node: &usize, new_parent: &usize) {

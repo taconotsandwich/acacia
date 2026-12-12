@@ -69,7 +69,9 @@ pub fn ui_accessibility_action_system(world: &mut World) {
             }
             _ => None,
         };
-        let covered = focus::settle::covered_with_screens(&store, screens.as_deref(), entity);
+        if focus::settle::covered_with_screens(&store, screens.as_deref(), entity) {
+            continue;
+        }
         let Some(state) = store.get_mut(entity) else {
             continue;
         };
@@ -86,7 +88,6 @@ pub fn ui_accessibility_action_system(world: &mut World) {
             node,
             action.request,
             resolved_selection,
-            covered,
             select_host.as_mut(),
         );
     }
@@ -104,9 +105,7 @@ fn addressed(store: &UiDocumentStore, action: &WindowAccessibilityAction) -> Opt
     state.semantics().get(id).map(|_| (entity, id, node))
 }
 
-/// Carry out one request on `state`, which takes no focus while a modal scope
-/// up on one of its hosts has it `covered`.
-#[allow(clippy::too_many_arguments)]
+/// Carry out one request on an element exposed to assistive technology.
 fn apply(
     state: &mut MountedUiInstance,
     mut stream: Option<&mut UiActionSink<'_>>,
@@ -114,10 +113,13 @@ fn apply(
     node: u32,
     request: WindowAccessibilityRequest,
     resolved_selection: Option<((usize, TextAffinity), (usize, TextAffinity))>,
-    covered: bool,
     select_host: Option<&mut select::SelectMenuHost<'_>>,
 ) {
-    if is_within_disabled_control(state.view(), node) {
+    let view = state.view();
+    if is_within_disabled_control(view, node)
+        || acacia_ui_mount::systems::inert::is_inert(view, node)
+        || focus::active_trap(view).is_some_and(|trap| view.is_open_popup(trap) && !focus::contains(view, trap, node))
+    {
         return;
     }
     let window = state.target_window;
@@ -126,7 +128,7 @@ fn apply(
         WindowAccessibilityRequest::Focus => {
             let target = focus_target(state.view(), node);
             // A modal scope keeps focus wherever the ask came from.
-            if covered || !focus::may_take(state.view(), target) {
+            if !focus::may_take(state.view(), target) {
                 return;
             }
             if let Some(previous) = seat_focus(state, target, focus::UiFocusModality::Programmatic) {
@@ -141,9 +143,6 @@ fn apply(
             }
         }
         WindowAccessibilityRequest::Invoke => {
-            if covered && control_kind(state.view(), node) == Some(ControlKind::TextInput) {
-                return;
-            }
             invoke(state, stream, entity, window, modifiers, node, select_host);
         }
         WindowAccessibilityRequest::SetValue(value) => {
@@ -194,9 +193,6 @@ fn apply(
             );
         }
         WindowAccessibilityRequest::SetTextSelection(_) => {
-            if covered {
-                return;
-            }
             let Some(control) = nearest_interactive_control(state.view(), node) else {
                 return;
             };
@@ -215,9 +211,6 @@ fn apply(
             acacia_ui_mount::systems::selection_actions::flush(state, stream, entity, modifiers);
         }
         WindowAccessibilityRequest::ReplaceSelectedText(text) => {
-            if covered {
-                return;
-            }
             let Some(control) = nearest_interactive_control(state.view(), node) else {
                 return;
             };

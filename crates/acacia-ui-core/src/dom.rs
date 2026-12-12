@@ -2,38 +2,6 @@ use acacia_ui_api::UiEventSet;
 use acacia_ui_style::Declaration;
 mod select;
 
-/// Whether `tag` flows as text when everything beside it does too.
-pub fn is_inline_text_element(tag: &str) -> bool {
-    matches!(
-        tag,
-        "a" | "br"
-            | "wbr"
-            | "span"
-            | "label"
-            | "b"
-            | "strong"
-            | "i"
-            | "em"
-            | "small"
-            | "code"
-            | "kbd"
-            | "s"
-            | "u"
-            | "sub"
-            | "sup"
-    )
-}
-
-/// Whether `tag` is inline-level by default in HTML (phrasing text, replaced
-/// media, or inline form controls) and can share a line with adjacent siblings.
-pub fn is_inline_level_element(tag: &str) -> bool {
-    is_inline_text_element(tag)
-        || matches!(
-            tag,
-            "img" | "video" | "svg" | "canvas" | "button" | "input" | "select" | "textarea" | "progress"
-        )
-}
-
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum DomNodeKind {
     Element,

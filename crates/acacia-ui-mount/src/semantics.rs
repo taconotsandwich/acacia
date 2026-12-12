@@ -50,6 +50,8 @@ pub enum UiSemanticRole {
     Document,
     /// A box that arranges other elements and means nothing on its own.
     Group,
+    /// A dialog box, such as `<dialog>`.
+    Dialog,
     /// Text a reader announces.
     Label,
     /// A picture.
@@ -83,6 +85,7 @@ pub enum UiSemanticRole {
     Row,
     Cell,
     ColumnHeader,
+    RowHeader,
     Heading,
     Link,
     Navigation,
@@ -98,6 +101,7 @@ impl UiSemanticRole {
     pub const ALL: &'static [Self] = &[
         Self::Document,
         Self::Group,
+        Self::Dialog,
         Self::Label,
         Self::Image,
         Self::Button,
@@ -120,6 +124,7 @@ impl UiSemanticRole {
         Self::Row,
         Self::Cell,
         Self::ColumnHeader,
+        Self::RowHeader,
         Self::Heading,
         Self::Link,
         Self::Navigation,
@@ -135,6 +140,7 @@ impl UiSemanticRole {
         match self {
             Self::Document => "document",
             Self::Group => "group",
+            Self::Dialog => "dialog",
             Self::Label => "label",
             Self::Image => "img",
             Self::Button => "button",
@@ -157,6 +163,7 @@ impl UiSemanticRole {
             Self::Row => "row",
             Self::Cell => "cell",
             Self::ColumnHeader => "columnheader",
+            Self::RowHeader => "rowheader",
             Self::Heading => "heading",
             Self::Link => "link",
             Self::Navigation => "navigation",
@@ -183,6 +190,7 @@ impl UiSemanticRole {
                 | Self::TreeItem
                 | Self::Cell
                 | Self::ColumnHeader
+                | Self::RowHeader
                 | Self::Heading
                 | Self::Link
         )

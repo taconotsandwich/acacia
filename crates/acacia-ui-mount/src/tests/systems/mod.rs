@@ -5,6 +5,7 @@ use crate::systems::hit_test::canvas_pointer_position;
 
 mod bind_style;
 pub(super) mod draw_list;
+mod inert;
 mod inline_spans;
 pub(super) mod keyed;
 mod pooled_copies;

@@ -74,8 +74,8 @@ Package: `acacia-ui`. Zone: runtime.
    a client cannot change what an ordinary interaction cannot. Platform
    accessibility node ids and text run positions resolve through
    `acacia-ui-mount`'s opaque table to full `UiElementId` handles, so
-   recycled rows resolve by their own generation and retired ids do
-   nothing.
+   recycled rows resolve by their own generation; retired ids, inert
+   nodes and a modal popup's background take no request.
 5. The modal rule is read in one place: a menu takes the press that
    closes it and never takes hover; a modal dialog takes everything on
    every canvas of its window, with presses on its `::backdrop` targeting
@@ -85,7 +85,8 @@ Package: `acacia-ui`. Zone: runtime.
    dismissable dialog or popover, then a focused text field cancel.
 6. A shortcut publishes the same command as activating its element. A
    chord naming a modifier or key no device reports matches nothing.
-7. A drop target accepts only the kinds its `acacia-drop` lists.
+7. A drop target accepts only the kinds its `acacia-drop` lists, split on
+   ASCII whitespace as HTML splits a set of space-separated tokens.
 8. A clipboard read is a request answered on a later frame; a window
    losing focus stops composing and drops a pending paste, and its
    pointers stay held until release.

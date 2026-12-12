@@ -196,3 +196,32 @@ fn template_fragment_preserves_table_row_and_cell_contents() {
     assert_eq!(source.node(tr).unwrap().parent, Some(template));
     assert_eq!(source.node(td).unwrap().parent, Some(tr));
 }
+
+#[test]
+fn html_foster_parenting_places_content_before_the_table() {
+    let source = parse_ui_source(concat!(
+        "<div>before<table>one&amp;<tbody><span>outside</span>",
+        "two<tr>three<i>italic</i>four<td>cell</td></tr></tbody>",
+        "</table>after</div>",
+    ));
+    let div = source.element_by_tag("div").unwrap();
+    let table = source.element_by_tag("table").unwrap();
+    let span = source.element_by_tag("span").unwrap();
+    let italic = source.element_by_tag("i").unwrap();
+    let children = &source.node(div).unwrap().children;
+
+    assert_eq!(children.len(), 7);
+    assert_eq!(source.node(children[0]).unwrap().text(), Some("beforeone&"));
+    assert_eq!(children[1], span);
+    assert_eq!(source.node(children[2]).unwrap().text(), Some("twothree"));
+    assert_eq!(children[3], italic);
+    assert_eq!(source.node(children[4]).unwrap().text(), Some("four"));
+    assert_eq!(children[5], table);
+    assert_eq!(source.node(children[6]).unwrap().text(), Some("after"));
+    assert_eq!(source.node(span).unwrap().parent, Some(div));
+    assert_eq!(source.node(italic).unwrap().parent, Some(div));
+    assert_eq!(
+        source.direct_text(source.element_by_tag("td").unwrap()).as_deref(),
+        Some("cell")
+    );
+}

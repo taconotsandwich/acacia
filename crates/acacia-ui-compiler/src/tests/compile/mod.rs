@@ -73,7 +73,13 @@ pub(super) fn texts(document: &CompiledUiDocument) -> Vec<&str> {
 
 /// The elements under the body, in order.
 pub(super) fn body_children(document: &CompiledUiDocument) -> Vec<CompiledNodeId> {
-    let body = document.element(document.root()).unwrap().children[0];
+    let body = *document
+        .element(document.root())
+        .unwrap()
+        .children
+        .iter()
+        .find(|&&child| document.element(child).is_some())
+        .unwrap();
     document.element(body).unwrap().children.clone()
 }
 
@@ -94,11 +100,24 @@ fn compiles_the_html_root_and_body_subtree_with_provenance() {
     let html_classes: Vec<&str> = html.classes.iter().map(|class| document.string(*class)).collect();
     assert_eq!(html_classes, ["doc-root"]);
     assert!(!html.inline_style.is_empty());
-    assert_eq!(html.children.len(), 1, "head is omitted and body is html's child");
-
-    let body = html.children[0];
+    let elements: Vec<_> = html
+        .children
+        .iter()
+        .copied()
+        .filter(|&id| document.element(id).is_some())
+        .collect();
+    let [body] = elements.as_slice() else {
+        panic!("body is the only element under html");
+    };
+    let body = *body;
     assert_eq!(document.string(document.element(body).unwrap().tag), "body");
-    let div = document.element(body).unwrap().children[0];
+    let div = *document
+        .element(body)
+        .unwrap()
+        .children
+        .iter()
+        .find(|&&child| document.element(child).is_some())
+        .unwrap();
     let element = document.element(div).expect("the div is an element");
     assert_eq!(document.string(element.dom_id.unwrap()), "main");
     let classes: Vec<&str> = element.classes.iter().map(|class| document.string(*class)).collect();
@@ -403,28 +422,43 @@ fn the_document_digest_follows_the_selected_packages() {
 }
 
 #[test]
-fn indentation_between_elements_is_not_authored_text() {
-    let markup = "<html>\n<body>\n  <div>\n    <span>hi</span>\n  </div>\n</body>\n</html>\n";
+fn indentation_is_available_to_css_white_space_processing() {
+    let markup = "<div>\n    <span>hi</span>\n  </div>";
     let document = compile(markup).expect("the document compiles");
     let div = body_children(&document)[0];
-
     let children = &document.element(div).unwrap().children;
-    assert_eq!(children.len(), 1, "only the span is a child");
-    assert!(matches!(
-        document.node(children[0]).unwrap().kind,
-        CompiledNodeKind::Element(_)
-    ));
+    assert_eq!(children.len(), 3);
+    assert_eq!(document.text(children[0]), Some("\n    "));
+    assert!(document.element(children[1]).is_some());
+    assert_eq!(document.text(children[2]), Some("\n  "));
 }
 
 #[test]
-fn whitespace_among_boxes_that_can_never_share_a_line_is_indentation() {
+fn whitespace_between_block_children_is_available_to_css() {
     for separator in [" ", "\n  "] {
         let markup = format!("<html><body><div><label>Name</label>{separator}<div></div></div></body></html>");
         let document = compile(&markup).expect("the document compiles");
         let row = body_children(&document)[0];
         let children = &document.element(row).unwrap().children;
-        assert_eq!(children.len(), 2, "only the label and the box are children");
+        assert_eq!(children.len(), 3);
+        assert_eq!(document.text(children[1]), Some(separator));
     }
+}
+
+#[test]
+fn whitespace_inside_svg_never_renders_so_it_is_not_compiled() {
+    let markup = concat!(
+        "<html><body><div> <svg>\n",
+        "  <path d=\"M 0 0\"></path>\n  <path d=\"M 1 1\"></path>\n",
+        "</svg> </div></body></html>",
+    );
+    let document = compile(markup).expect("the document compiles");
+    let div = body_children(&document)[0];
+    let children = &document.element(div).unwrap().children;
+    assert_eq!(children.len(), 3, "the whitespace around the svg stays");
+    let shapes = &document.element(children[1]).unwrap().children;
+    assert_eq!(shapes.len(), 2);
+    assert!(shapes.iter().all(|&shape| document.element(shape).is_some()));
 }
 
 #[test]
@@ -484,8 +518,15 @@ fn whitespace_between_inline_replaced_siblings_is_preserved() {
         );
     }
 
+    // Between block siblings too: whether the space lays out is CSS Text's
+    // call at layout, from the computed display and white-space.
     let block_markup = "<html><body><div><div></div> <div></div></div></body></html>";
     let block_doc = compile(block_markup).expect("the document compiles");
     let block_div = body_children(&block_doc)[0];
-    assert_eq!(block_doc.element(block_div).unwrap().children.len(), 2);
+    let children = &block_doc.element(block_div).unwrap().children;
+    assert_eq!(children.len(), 3);
+    let CompiledNodeKind::Text(text) = &block_doc.node(children[1]).unwrap().kind else {
+        panic!("the space between the blocks is a text node");
+    };
+    assert_eq!(block_doc.string(*text), " ");
 }

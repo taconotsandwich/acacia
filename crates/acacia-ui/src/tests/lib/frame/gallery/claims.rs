@@ -84,6 +84,14 @@ pub(super) const SCENARIOS: &[Scenario] = &[
         ],
     },
     Scenario {
+        assert: core::inert,
+        entries: &[(Attribute, "inert")],
+    },
+    Scenario {
+        assert: core::table_header_scope,
+        entries: &[(Attribute, "scope")],
+    },
+    Scenario {
         assert: core::document_structure,
         entries: &[
             (Attribute, "class"),

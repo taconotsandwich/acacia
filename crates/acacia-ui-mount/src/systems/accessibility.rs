@@ -12,7 +12,7 @@
 
 mod text;
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 use acacia_core::Entity;
 use acacia_ecs::World;
@@ -262,6 +262,12 @@ pub fn ui_accessibility_publish_system(world: &mut World) {
     let Some(mut store) = resources.borrow_mut::<UiDocumentStore>() else {
         return;
     };
+    let screens = resources.borrow::<crate::screen_flow::UiScreenStack>();
+    let covered: HashSet<_> = store
+        .iter()
+        .map(|(&entity, _)| entity)
+        .filter(|&entity| crate::systems::focus::settle::covered_with_screens(&store, screens.as_deref(), entity))
+        .collect();
     let (canvases, ids) = store.accessibility_parts_mut();
     ids.retire_stale(canvases);
 
@@ -271,7 +277,9 @@ pub fn ui_accessibility_publish_system(world: &mut World) {
         .map(|&window| (window, window_tree(window, &frame_context)))
         .collect();
     for (&entity, state) in canvases.iter() {
-        if let Some(tree) = windows.get_mut(&state.target_window) {
+        if !covered.contains(&entity)
+            && let Some(tree) = windows.get_mut(&state.target_window)
+        {
             append_canvas(tree, entity, state, &frame_context, ids);
         }
     }
@@ -298,6 +306,7 @@ fn window_tree(window: WindowId, frame_context: &UiFrameContext) -> WindowAccess
             bounds: [0.0, 0.0, width * scale, height * scale],
             children: Vec::new(),
             active_descendant: None,
+            modal: false,
             disabled: false,
             read_only: false,
             selected: false,
@@ -341,6 +350,7 @@ fn append_canvas(
     let vertical = rect[3] / layout_height * scale;
     let origin = [rect[0] * scale, rect[1] * scale];
 
+    let modal = super::focus::modal_popup(state.view());
     for node in semantics.iter() {
         let bounds = [
             origin[0] + node.bounds[0] * horizontal,
@@ -349,6 +359,7 @@ fn append_canvas(
             node.bounds[3] * vertical,
         ];
         let mut published = published_node(entity, node, bounds, ids);
+        published.modal = published.role == WindowAccessibilityRole::Dialog && modal == Some(node.node);
         if controls::is_text_input(state.view(), node.node) {
             let field = text::build_field_text_runs(
                 state,
@@ -408,6 +419,7 @@ fn published_node(
             .map(|child| ids.id_for(entity, child))
             .collect(),
         active_descendant: node.active_descendant.map(|active| ids.id_for(entity, active)),
+        modal: false,
         disabled: node.state.disabled,
         read_only: node.state.read_only,
         selected: node.state.selected,
@@ -423,6 +435,7 @@ fn published_role(role: UiSemanticRole) -> WindowAccessibilityRole {
     match role {
         // A document is one canvas inside a window, not a window of its own.
         UiSemanticRole::Document | UiSemanticRole::Group => WindowAccessibilityRole::Group,
+        UiSemanticRole::Dialog => WindowAccessibilityRole::Dialog,
         UiSemanticRole::Label => WindowAccessibilityRole::Label,
         UiSemanticRole::Image => WindowAccessibilityRole::Image,
         UiSemanticRole::Button => WindowAccessibilityRole::Button,
@@ -445,6 +458,7 @@ fn published_role(role: UiSemanticRole) -> WindowAccessibilityRole {
         UiSemanticRole::Row => WindowAccessibilityRole::Row,
         UiSemanticRole::Cell => WindowAccessibilityRole::Cell,
         UiSemanticRole::ColumnHeader => WindowAccessibilityRole::ColumnHeader,
+        UiSemanticRole::RowHeader => WindowAccessibilityRole::RowHeader,
         UiSemanticRole::Heading => WindowAccessibilityRole::Heading,
         UiSemanticRole::Link => WindowAccessibilityRole::Link,
         UiSemanticRole::Navigation => WindowAccessibilityRole::Navigation,

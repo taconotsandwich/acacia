@@ -1,15 +1,25 @@
 use super::*;
+
 #[test]
-fn a_row_of_boxes_mounts_no_node_for_the_indentation_between_them() {
+fn flex_omits_whitespace_only_anonymous_items() {
     let (world, entity) = input_canvas(
-        r#"<style>#row { display:flex; }</style>
+        r#"<style>#row { display:flex; white-space:pre; gap:8px; } #first, #second { width: 50px; }</style>
         <div id="row">
-            <label>Name</label>
-            <div>Value</div>
+            <label id="first">Name</label>
+            <div id="second">Value</div>
         </div>"#,
         640,
         240,
     );
+    let state = canvas(&world, entity);
     let row = node_index(&world, entity, "#row");
-    assert_eq!(canvas(&world, entity).dom().node(row).children.len(), 2);
+    let first = node_index(&world, entity, "#first");
+    let second = node_index(&world, entity, "#second");
+    let [_, a, _, b, _] = state.dom().node(row).children.as_slice() else {
+        panic!("the content includes the authored whitespace");
+    };
+    assert_eq!((*a, *b), (first, second));
+    let first = state.layout_rect(first).unwrap();
+    let second = state.layout_rect(second).unwrap();
+    assert_eq!(second.x - first.x - first.width, 8.0);
 }

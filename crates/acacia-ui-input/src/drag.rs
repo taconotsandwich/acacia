@@ -363,7 +363,7 @@ fn drop_target(view: MountedDom<'_>, node: u32, source: u32) -> Option<u32> {
     while let Some(index) = current {
         if view
             .value(index, DROP_ATTRIBUTE)
-            .is_some_and(|accepted| accepted.split_whitespace().any(|name| name == kind))
+            .is_some_and(|accepted| accepted.split_ascii_whitespace().any(|name| name == kind))
         {
             return Some(index);
         }
