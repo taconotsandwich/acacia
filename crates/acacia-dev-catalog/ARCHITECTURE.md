@@ -32,7 +32,7 @@ Package: none. Zone: dev.
 | `cargo_inventory`, `cargo_selection` | `CargoInventory`, `InventoryTarget`, `FeaturePredicate`, item macros that may add tests; `CommandSelection` and which targets and tests a cargo command runs |
 | `source_modules`, `platform_cfgs`, `gpu_sources` | `ModuleTree` of every member target; packages whose sources test a host-distinguishing cfg; GPU test sources and their host gates |
 | `package_steps`, `covering` | `package_steps`, `check_step`: which engine packages a step's cargo command turns on; `covering`, `Covering`, `reach`, `dependents`: the steps that check a change to some paths; `src/covering/managed.rs`: `Project`, `projects`, `holders` and `reach` of the C# projects outside the workspace |
-| `engine_profile` | `EngineProfilePlan`, `scoped_host_context`, `resolve_given_profile`, `derive_profile_from_paths`, `apply_to_steps`, `rewrite_step`, `rewrite_row_command`, `split_lint_command`: engine-profile resolution, change derivation, and scoped host command rewriting |
+| `engine_profile` | `EngineProfilePlan`, `scoped_host_context`, `resolve_given_profile`, `derive_profile_from_paths`, `apply_to_steps`, `rewrite_step`, `rewrite_row_command`, `split_lint_command`: engine-profile resolution, change derivation, and scoped host command rewriting; `src/engine_profile/managed.rs`: `Reach`, `reach`, `define_packages`: the packages a C# path reaches through the managed source catalog |
 | `test_support` | Fixture inventories and steps for tests here and in dependents |
 
 ## Key types
@@ -82,9 +82,8 @@ features and active engine profile of the packages it names.
    choice. The download tooling uses the macOS/Linux feature lanes.
 8. A red step names every test that failed: a cargo test step that runs
    tests under nextest, or more than one target under `cargo test`, has
-   `--no-fail-fast`, and every libtest row gets it. `build-groups` lists
-   each cargo test step the catalog refuses, so `just plan` shows all of
-   them at once.
+   `--no-fail-fast`, as does every libtest row. `build-groups` lists each
+   refused cargo test step, so `just plan` shows all of them at once.
 9. The step runner's zero-test guard judges every libtest row except
    those in `ROWS_WITHOUT_TESTS` (`src/rows/breadth/without_tests.rs`).
    Breadth rows fail to load while an entry names no row, or names a
@@ -106,21 +105,23 @@ features and active engine profile of the packages it names.
     every library (no test project or executable) if it is a cargo step that
     needs dotnet, what its producers build, and what those reference. A path
     nothing holds is named, as is one whose projects no step builds.
-12. In the step catalog only `catalog_steps` reads `ACACIA_ENGINE_PROFILE`;
-    the parser takes the profile it rewrites for, so a test parses the
-    same steps under any profile. `full_catalog_steps` gives the steps as
-    their recipes write them and keeps each root's parse for the process:
-    a parse runs `just` and reads the cargo metadata, and formal and the
-    tests read the catalog many times.
+12. Only `catalog_steps` reads `ACACIA_ENGINE_PROFILE`; the parser takes
+    the profile it rewrites for, so a test parses the same steps under any
+    profile. `full_catalog_steps` gives the steps as their recipes write
+    them and keeps each root's parse for the process, since a parse runs
+    `just` and reads cargo metadata and formal and the tests read it often.
 13. Under a narrow engine profile, default-features commands for the
     scoped hosts `scoped_host_context` maps are rewritten to
     `--no-default-features --features` for the profile's packages;
     `acacia-acceptance` stays excluded. A row that names the features
     its tests need is left out of a profile without them.
+14. A C# path no member owns derives the packages its managed source
+    group requires and those its `ACACIA_ENGINE_PACKAGE_<ID>` guards name;
+    an engine or editor common file or an unmapped path derives `full`.
 
 ## Dependencies
 
-- `acacia-engine-packages` (package specs and features),
+- `acacia-engine-packages` (package specs, features, managed sources),
   `acacia-module-files` (module declarations), `acacia-dev-fixtures`
   (fixture names and build folders), `acacia-bench` (benchmark registry),
   `acacia-dev-support`; `cargo_metadata`, `roxmltree`, `syn`, `toml`.
@@ -131,9 +132,8 @@ features and active engine profile of the packages it names.
 ## Testing
 
 - `src/tests/`: catalog pins, host labels, Cargo target selection, breadth
-  and feature rows, platform cfgs, GPU and gated module inventories
-  (including the play-child inspection package gates), step overlap,
-  package steps, covering steps and engine-profile rewriting.
+  and feature rows, platform cfgs, GPU and gated module inventories, step
+  overlap, package steps, covering, engine-profile derivation and rewriting.
 - Steps: `fast.dev-tests-catalog`; `fast.engine-package-sync` runs
   `package-steps`. No breadth step (`NAMED_STEP_PACKAGES`).
 
