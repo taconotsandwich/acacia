@@ -430,6 +430,10 @@ impl UiActionSource {
     /// The source `node` of `instance` is, and the ancestors that hear its
     /// events or end their way up.
     pub fn new(instance: &crate::mounted::MountedUiInstance, node: u32) -> Self {
+        Self::path(instance, node, false)
+    }
+
+    pub(crate) fn path(instance: &MountedUiInstance, node: u32, include_all: bool) -> Self {
         let view = instance.view();
         let mut source = Self::addressed(instance, node);
         let mut ancestor = view.live_node(node).and_then(|live| live.parent());
@@ -439,10 +443,12 @@ impl UiActionSource {
             };
             let authored = live.node();
             if !authored.is_select_picker
-                && (!authored.on_events.is_empty()
+                && (include_all
+                    || !authored.on_events.is_empty()
                     || !authored.stop_events.is_empty()
                     || !authored.capture_events.is_empty()
-                    || !authored.capture_stop_events.is_empty())
+                    || !authored.capture_stop_events.is_empty()
+                    || !instance.code_listeners.on(instance.identify(index)).is_empty())
             {
                 source.listeners.push(UiActionListener {
                     hears: authored.on_events,

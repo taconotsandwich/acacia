@@ -365,6 +365,8 @@ pub struct MountedUiInstance {
     /// The defaults of cancelable events whose listeners have not had their
     /// frame yet, in the order the events were published.
     pub held_defaults: Vec<interaction::HeldDefault>,
+    pub(crate) code_listeners: crate::action_events::dispatch::ListenerTable,
+    pub(crate) dispatch_queue: Arc<crate::action_events::dispatch::DispatchQueue>,
     /// Nodes recycled since the last gesture sync so `acacia-input` forgets them.
     pub forgotten_gesture_nodes: Vec<u32>,
     /// The drag this canvas is following: what it carries, and what it is over.
@@ -511,6 +513,8 @@ impl MountedUiInstance {
             last_click: None,
             space_activation: None,
             held_defaults: Vec::new(),
+            code_listeners: Default::default(),
+            dispatch_queue: Default::default(),
             forgotten_gesture_nodes: Vec::new(),
             drag: DragState::default(),
             scrollbar_grab: None,
@@ -643,6 +647,7 @@ impl MountedUiInstance {
 /// The mounted documents of every canvas in a world.
 pub struct UiDocumentStore {
     canvases: BTreeMap<Entity, MountedUiInstance>,
+    pub(crate) dispatch_queue: Arc<crate::action_events::dispatch::DispatchQueue>,
     pub(crate) accessibility_ids: crate::systems::accessibility::AccessibilityNodeIds,
 }
 
@@ -652,6 +657,7 @@ impl UiDocumentStore {
     pub fn new() -> Self {
         Self {
             canvases: BTreeMap::new(),
+            dispatch_queue: Default::default(),
             accessibility_ids: crate::systems::accessibility::AccessibilityNodeIds::new(),
         }
     }
@@ -664,7 +670,8 @@ impl UiDocumentStore {
         self.canvases.get_mut(&entity)
     }
 
-    pub fn insert(&mut self, entity: Entity, state: MountedUiInstance) {
+    pub fn insert(&mut self, entity: Entity, mut state: MountedUiInstance) {
+        state.dispatch_queue = Arc::clone(&self.dispatch_queue);
         self.accessibility_ids.retire_stale_for(entity, &state);
         self.canvases.insert(entity, state);
     }

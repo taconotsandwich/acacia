@@ -6,6 +6,12 @@
 //! (`UiActionQueueExt`, `action_batch`) without maintaining any secondary
 //! stream resource in the ECS world.
 
+mod arena;
+pub mod dispatch;
+
+use arena::{LocalArena, copy_collection_key, copy_payload, slice_bytes, slice_str};
+use dispatch::PendingEvent;
+
 use acacia_core::Entity;
 use acacia_events::{
     EngineEventEntry, EngineEventQueue, EventBlock, EventDraft, EventId, EventPhase, FfiEngineEvent, entity_to_u64,
@@ -283,6 +289,10 @@ impl<'a> UiActionSink<'a> {
         modifiers: UiActionModifiers,
         payload: UiActionPayload,
     ) -> bool {
+        if instance.needs_code_path(key) || instance.dispatch_queue.dispatching() {
+            let source = UiActionSource::new(instance, node);
+            return self.push_mounted(instance, canvas, source, window, key, modifiers, payload);
+        }
         let dom = instance.dom();
         let origin = instance.identify(node);
         let action = UiAction {
@@ -376,6 +386,42 @@ impl<'a> UiActionSink<'a> {
             }
         }
         true
+    }
+
+    /// Publish an action whose source was captured before a state transition.
+    #[allow(clippy::too_many_arguments)]
+    pub fn push_mounted(
+        &mut self,
+        instance: &crate::MountedUiInstance,
+        canvas: Entity,
+        source: UiActionSource,
+        window: u64,
+        key: UiEventKey,
+        modifiers: UiActionModifiers,
+        payload: UiActionPayload,
+    ) -> bool {
+        if instance.dispatch_queue.dispatching()
+            || (instance.needs_code_path(key) && instance.has_code_listener(&source, key))
+        {
+            if key.id.payload_kind(key.phase) != Some(payload.kind()) {
+                return false;
+            }
+            let action = UiAction {
+                canvas,
+                window,
+                key,
+                modifiers,
+                payload,
+                origin: source.element,
+            };
+            instance.dispatch_queue.push(PendingEvent {
+                action,
+                source,
+                arena: self.staging.clone(),
+            });
+            return true;
+        }
+        self.push(canvas, source, window, key, modifiers, payload)
     }
 
     pub fn current_frame_actions(&self) -> Vec<UiActionRecord> {
@@ -565,11 +611,23 @@ struct UiAction {
     origin: UiElementId,
 }
 
+#[derive(Clone, Copy)]
 struct BorrowedSource<'a> {
     node: u32,
     element: UiElementId,
     authored_id: &'a str,
     collection: Option<(UiElementId, &'a crate::UiSelectionKey)>,
+}
+
+impl<'a> From<&'a UiActionSource> for BorrowedSource<'a> {
+    fn from(source: &'a UiActionSource) -> Self {
+        Self {
+            node: source.node,
+            element: source.element,
+            authored_id: &source.authored_id,
+            collection: source.collection.as_ref().map(|(view, key)| (*view, key)),
+        }
+    }
 }
 
 fn deliver_source_to_queue(
@@ -580,13 +638,14 @@ fn deliver_source_to_queue(
     dispatch_phase: UiDispatchPhase,
     staging: &[u8],
 ) -> bool {
-    let target = BorrowedSource {
-        node: source.node,
-        element: source.element,
-        authored_id: &source.authored_id,
-        collection: source.collection.as_ref().map(|(view, key)| (*view, key)),
-    };
-    deliver_borrowed_to_queue(queue, scratch_arena, target, action, dispatch_phase, staging)
+    deliver_borrowed_to_queue(
+        queue,
+        scratch_arena,
+        BorrowedSource::from(source),
+        action,
+        dispatch_phase,
+        staging,
+    )
 }
 
 fn deliver_node_to_queue(
@@ -629,55 +688,21 @@ fn deliver_borrowed_to_queue(
     if queue.open_records_len() >= UI_ABI_MAX_ACTION_COUNT as usize {
         return false;
     }
-    let Some(base_event) = UiActionEvent::new(
+    let bytes = std::mem::take(scratch_arena);
+    let Some((event, bytes)) = action_for_source(
         queue.frame(),
         queue.next_cursor(),
-        action.window,
-        source.element,
-        action.key,
-        action.modifiers,
-        action.payload,
+        source,
+        action,
+        dispatch_phase,
+        staging,
+        bytes,
     ) else {
         return false;
     };
-
-    scratch_arena.clear();
-    let mut arena = LocalArena {
-        bytes: std::mem::take(scratch_arena),
-    };
     let result = (|| -> bool {
-        let Some(authored_id) = arena.push_str(source.authored_id) else {
-            return false;
-        };
-        let (collection_view, collection_key) = match source.collection {
-            Some((view, key)) => {
-                let key = match key {
-                    crate::UiSelectionKey::Integer(value) => UiCollectionKey::integer(*value),
-                    crate::UiSelectionKey::Text(value) => {
-                        let Some(text) = arena.push_str(value) else {
-                            return false;
-                        };
-                        UiCollectionKey::text(text)
-                    }
-                };
-                (UiOptionElementId::some(view), UiOptionCollectionKey::some(key))
-            }
-            None => (UiOptionElementId::none(), UiOptionCollectionKey::none()),
-        };
-        let Some(payload) = copy_payload(action.payload, staging, &mut arena) else {
-            return false;
-        };
-
-        let mut event = base_event;
-        event.origin = action.origin;
-        event.authored_id = authored_id;
-        event.collection_view = collection_view;
-        event.collection_key = collection_key;
-        event.payload = payload;
-        event.dispatch_phase = dispatch_phase;
-
         const EVENT_BYTES: usize = <UiActionEvent as AbiType>::ABI_SIZE as usize;
-        if queue.open_arena_len() + EVENT_BYTES + arena.bytes.len() > UI_ACTION_FRAME_ARENA_BYTES {
+        if queue.open_arena_len() + EVENT_BYTES + bytes.len() > UI_ACTION_FRAME_ARENA_BYTES {
             return false;
         }
         if !encodes(&event) {
@@ -707,12 +732,59 @@ fn deliver_borrowed_to_queue(
         event.abi_write(&mut event_bytes);
         queue
             .push_with_arena(draft, |writer| {
-                writer.write_bytes(&event_bytes) && writer.write_bytes(&arena.bytes)
+                writer.write_bytes(&event_bytes) && writer.write_bytes(&bytes)
             })
             .is_some()
     })();
-    *scratch_arena = arena.bytes;
+    *scratch_arena = bytes;
     result
+}
+
+fn action_for_source(
+    frame: u64,
+    sequence: u64,
+    source: BorrowedSource<'_>,
+    action: &UiAction,
+    dispatch_phase: UiDispatchPhase,
+    staging: &[u8],
+    mut bytes: Vec<u8>,
+) -> Option<(UiActionEvent, Vec<u8>)> {
+    let event = UiActionEvent::new(
+        frame,
+        sequence,
+        action.window,
+        source.element,
+        action.key,
+        action.modifiers,
+        action.payload,
+    )?;
+    bytes.clear();
+    let mut arena = LocalArena { bytes };
+    let authored_id = arena.push_str(source.authored_id)?;
+    let (collection_view, collection_key) = match source.collection {
+        Some((view, key)) => {
+            let key = match key {
+                crate::UiSelectionKey::Integer(value) => UiCollectionKey::integer(*value),
+                crate::UiSelectionKey::Text(value) => {
+                    let text = arena.push_str(value)?;
+                    UiCollectionKey::text(text)
+                }
+            };
+            (UiOptionElementId::some(view), UiOptionCollectionKey::some(key))
+        }
+        None => (UiOptionElementId::none(), UiOptionCollectionKey::none()),
+    };
+    let payload = copy_payload(action.payload, staging, &mut arena)?;
+
+    let mut event = event;
+    event.origin = action.origin;
+    event.authored_id = authored_id;
+    event.collection_view = collection_view;
+    event.collection_key = collection_key;
+    event.payload = payload;
+    event.dispatch_phase = dispatch_phase;
+
+    Some((event, arena.bytes))
 }
 
 const fn ui_phase_to_engine_phase(phase: UiEventPhase) -> EventPhase {
@@ -729,128 +801,6 @@ fn encodes(event: &UiActionEvent) -> bool {
     let mut bytes = [0u8; SIZE];
     event.abi_write(&mut bytes);
     UiActionEvent::abi_read(&bytes).is_ok()
-}
-
-#[derive(Default)]
-struct LocalArena {
-    bytes: Vec<u8>,
-}
-
-impl LocalArena {
-    fn push_str(&mut self, text: &str) -> Option<UiStringRef> {
-        if text.is_empty() {
-            return Some(UiStringRef::EMPTY);
-        }
-        let end = self.bytes.len().checked_add(text.len())?;
-        if end > UI_ACTION_FRAME_ARENA_BYTES {
-            return None;
-        }
-        let offset = self.bytes.len() as u32;
-        self.bytes.extend_from_slice(text.as_bytes());
-        Some(UiStringRef {
-            offset,
-            byte_len: text.len() as u32,
-        })
-    }
-
-    fn push_slice<T: AbiType>(&mut self, values: &[T]) -> Option<UiSliceRef<T>> {
-        if values.is_empty() {
-            return Some(UiSliceRef::EMPTY);
-        }
-        let align = T::ABI_ALIGN as usize;
-        let start = self.bytes.len().div_ceil(align) * align;
-        let size = T::ABI_SIZE as usize;
-        let end = start.checked_add(values.len().checked_mul(size)?)?;
-        if end > UI_ACTION_FRAME_ARENA_BYTES {
-            return None;
-        }
-        self.bytes.resize(end, 0);
-        for (value, slot) in values.iter().zip(self.bytes[start..].chunks_exact_mut(size)) {
-            value.abi_write(slot);
-        }
-        Some(UiSliceRef::new(start as u32, values.len() as u32))
-    }
-}
-
-fn slice_bytes<'a>(arena: &'a [u8], offset: u32, len: u32, what: &'static str) -> Result<&'a [u8], AbiError> {
-    let start = offset as usize;
-    let end = start
-        .checked_add(len as usize)
-        .ok_or(AbiError::ArenaOutOfBounds { what, offset, len })?;
-    arena
-        .get(start..end)
-        .ok_or(AbiError::ArenaOutOfBounds { what, offset, len })
-}
-
-fn slice_str(arena: &[u8], text: UiStringRef) -> Result<&str, AbiError> {
-    if text.is_empty() {
-        return Ok("");
-    }
-    let bytes = slice_bytes(arena, text.offset, text.byte_len, "action text")?;
-    core::str::from_utf8(bytes).map_err(|_| AbiError::InvalidUtf8 { what: "action text" })
-}
-
-fn copy_collection_key(key: UiCollectionKey, source: &[u8], out: &mut LocalArena) -> Option<UiCollectionKey> {
-    let text = match slice_str(source, key.text) {
-        Ok(s) => out.push_str(s)?,
-        Err(_) => return None,
-    };
-    Some(UiCollectionKey { text, ..key })
-}
-
-fn copy_value(value: UiValue, source: &[u8], out: &mut LocalArena) -> Option<UiValue> {
-    let data = value.data().ok()?;
-    Some(match data {
-        UiValueData::Text(text) => {
-            let s = slice_str(source, text).ok()?;
-            UiValue::new(UiValueData::Text(out.push_str(s)?))
-        }
-        UiValueData::CollectionKey(key) => {
-            UiValue::new(UiValueData::CollectionKey(copy_collection_key(key, source, out)?))
-        }
-        UiValueData::CollectionKeys(keys) => {
-            if keys.is_empty() {
-                UiValue::new(UiValueData::CollectionKeys(UiSliceRef::EMPTY))
-            } else {
-                let size = <UiCollectionKey as AbiType>::ABI_SIZE;
-                let mut copied = Vec::with_capacity(keys.count() as usize);
-                for index in 0..keys.count() {
-                    let offset = keys.offset().checked_add(index.checked_mul(size)?)?;
-                    let bytes = slice_bytes(source, offset, size, "action selection keys").ok()?;
-                    let key = <UiCollectionKey as AbiType>::abi_read(bytes).ok()?;
-                    copied.push(copy_collection_key(key, source, out)?);
-                }
-                UiValue::new(UiValueData::CollectionKeys(out.push_slice(&copied)?))
-            }
-        }
-        _ => value,
-    })
-}
-
-fn copy_payload(payload: UiActionPayload, source: &[u8], out: &mut LocalArena) -> Option<UiActionPayload> {
-    let data = match payload.data().ok()? {
-        UiActionPayloadData::Value(value) => UiActionPayloadData::Value(copy_value(value, source, out)?),
-        UiActionPayloadData::Command(command) => UiActionPayloadData::Command(UiActionCommand {
-            action: command.action,
-            argument: match command.argument.get() {
-                Some(v) => UiOptionValue::some(copy_value(v, source, out)?),
-                None => UiOptionValue::none(),
-            },
-        }),
-        UiActionPayloadData::Drag(drag) => UiActionPayloadData::Drag(UiActionDrag {
-            value: copy_value(drag.value, source, out)?,
-            ..drag
-        }),
-        UiActionPayloadData::None
-        | UiActionPayloadData::Mount(_)
-        | UiActionPayloadData::Pointer(_)
-        | UiActionPayloadData::Scroll(_)
-        | UiActionPayloadData::Pinch(_)
-        | UiActionPayloadData::Focus(_)
-        | UiActionPayloadData::Popup(_)
-        | UiActionPayloadData::Wheel(_) => return Some(payload),
-    };
-    Some(UiActionPayload::new(data))
 }
 
 /// Answer a read of `records` from `cursor` as one `ActionBatch` message.
