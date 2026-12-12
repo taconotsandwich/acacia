@@ -75,11 +75,14 @@ const TMJ_MAP_WITH_OBJECTS: &str = r#"{
     ]
 }"#;
 
-fn unique_tmp(prefix: &str) -> PathBuf {
-    let id = AssetId::new();
-    let dir = std::env::temp_dir().join(format!("{prefix}-{id}")).join("assets");
-    fs::create_dir_all(&dir).expect("create tmpdir");
-    dir
+fn unique_tmp(prefix: &str) -> (tempfile::TempDir, PathBuf) {
+    let root = tempfile::Builder::new()
+        .prefix(prefix)
+        .tempdir()
+        .expect("create tmpdir");
+    let dir = root.path().join("assets");
+    fs::create_dir_all(&dir).expect("create assets dir");
+    (root, dir)
 }
 
 fn write_solid_png(path: &PathBuf, w: u32, h: u32, rgba: [u8; 4]) {
@@ -116,8 +119,8 @@ fn collider_field_key(name: &str) -> String {
 
 #[test]
 fn tiled_map_round_trips_through_acacia_node_loader() {
-    let asset_dir = unique_tmp("acacia-tiled-e2e-asset");
-    let cache_dir = unique_tmp("acacia-tiled-e2e-cache");
+    let (_asset_root, asset_dir) = unique_tmp("acacia-tiled-e2e-asset-");
+    let (_cache_root, cache_dir) = unique_tmp("acacia-tiled-e2e-cache-");
 
     // Fixtures.
     write_solid_png(&asset_dir.join("terrain.png"), 32, 32, [80, 160, 80, 255]);
@@ -281,6 +284,4 @@ fn tiled_map_round_trips_through_acacia_node_loader() {
     assert_eq!(poly_shape, "polygon");
 
     // Tear down.
-    fs::remove_dir_all(&asset_dir).ok();
-    fs::remove_dir_all(&cache_dir).ok();
 }
