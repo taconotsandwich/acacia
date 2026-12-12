@@ -549,7 +549,6 @@
     <Compile Include="InputActionContext.cs" />
     <Compile Include="InputActionMapAsset.cs" />
     <Compile Include="InputActionReads.cs" />
-    <Compile Include="InputButtonState.cs" />
     <Compile Include="InputCallbackDispatcher.cs" />
     <Compile Include="InputContext.cs" />
     <Compile Include="InputControlPath.cs" />
@@ -593,6 +592,10 @@
     <Compile Include="SchemeChangedDispatcher.cs" />
     <Compile Include="TextInputSession.cs" />
     <Compile Include="Touchscreen.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_INPUT;')) Or $([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_NETWORKING;'))))">
+    <Compile Include="InputButtonState.cs" />
+    <Compile Include="InputPose.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_LIGHTING2D;'))))">
     <Compile Include="Lighting2D/AmbientLight2D.cs" />

@@ -78,6 +78,24 @@
           SkipUnchangedFiles="true" />
   </Target>
 
+  <!-- The engine a dedicated server build of a networked game compiles against: no acacia-input. -->
+  <Target Name="StageServerEngineReference" AfterTargets="CopyFilesToOutputDirectory">
+    <PropertyGroup>
+      <ServerEngineOutput>$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', '$(BaseIntermediateOutputPath)', 'server-engine'))</ServerEngineOutput>
+      <ServerEngineDefines>ACACIA_ENGINE_PACKAGE_FILTERED%3BACACIA_ENGINE_PACKAGE_ACACIA_CORE%3BACACIA_ENGINE_PACKAGE_ACACIA_SCRIPT_CS%3BACACIA_ENGINE_PACKAGE_ACACIA_NETWORKING%3BACACIA_SERVER</ServerEngineDefines>
+      <ServerEngineProperties>AcaciaEditor=false;AcaciaEnginePackageDefines=$(ServerEngineDefines);AcaciaDotnetOutputRoot=$(ServerEngineOutput)</ServerEngineProperties>
+      <ServerEngineRemoveProperties>AcaciaBrowser;ArtifactsPath;UseArtifactsOutput</ServerEngineRemoveProperties>
+    </PropertyGroup>
+    <MSBuild Projects="../Acacia.Engine.csproj" Targets="Restore"
+             Properties="$(ServerEngineProperties)" RemoveProperties="$(ServerEngineRemoveProperties)" />
+    <MSBuild Projects="../Acacia.Engine.csproj" Targets="Build"
+             Properties="$(ServerEngineProperties)" RemoveProperties="$(ServerEngineRemoveProperties)">
+      <Output TaskParameter="TargetOutputs" ItemName="ServerEngineReference" />
+    </MSBuild>
+    <Copy SourceFiles="@(ServerEngineReference)" DestinationFolder="$(TargetDir)Fixtures/Server"
+          SkipUnchangedFiles="true" />
+  </Target>
+
   <!--
     Stage the native FFI cdylibs into the test output dir so native imports
     resolve the same native ABI the C# surface declares, and so the runtime

@@ -2,6 +2,8 @@
 // type = "InputActionMapAsset" and emits one controls struct per asset, named
 // after the asset file, in the asset's `namespace` or the project namespace.
 // The project's control schemes come from its input settings (.Schemes.cs).
+// A server engine has no InputUser, so a server build gets each asset's
+// FixedStep frames alone, which a ServerRpc can take.
 
 using System;
 using System.Collections.Generic;
@@ -25,15 +27,18 @@ namespace Acacia.SourceGenerator
                 .Select(static (options, _) => GeneratorNaming.ProjectNamespace(options));
             RegisterControlSchemes(context, namespaceProvider);
 
-            IncrementalValueProvider<bool> hasInputApi = context.CompilationProvider.Select(static (compilation, _) =>
-                compilation.GetTypeByMetadataName("Acacia.Engine.InputUser") is not null);
-            IncrementalValueProvider<bool> hasPostcardCodec = context.CompilationProvider.Select(
-                static (compilation, _) => NetworkingGenerator.HasPostcardCodec(compilation));
+            IncrementalValueProvider<(bool Input, bool Frames, bool Codec)> engineApi =
+                context.CompilationProvider.Select(static (compilation, _) => (
+                    compilation.GetTypeByMetadataName("Acacia.Engine.InputUser") is not null,
+                    compilation.GetTypeByMetadataName("Acacia.Engine.InputButtonState") is not null
+                        && compilation.GetTypeByMetadataName("Acacia.Engine.InputPose") is not null,
+                    NetworkingGenerator.HasPostcardCodec(compilation)));
 
-            var controls = provider.Collect().Combine(namespaceProvider).Combine(hasInputApi.Combine(hasPostcardCodec));
+            var controls = provider.Collect().Combine(namespaceProvider)
+                .Combine(engineApi.Combine(ServerBuild.Provider(context)));
             context.RegisterSourceOutput(controls, static (spc, input) =>
             {
-                var ((inputSources, projectNamespace), (hasInput, hasCodec)) = input;
+                var ((inputSources, projectNamespace), ((hasInput, hasFrameTypes, hasCodec), serverBuild)) = input;
                 var sources = inputSources.OrderBy(source => source.Path, StringComparer.Ordinal).ToArray();
                 var catalog = new InputCatalog();
                 foreach (InputSource source in sources)
@@ -50,21 +55,32 @@ namespace Acacia.SourceGenerator
                     {
                         InputActionMapInfo? asset = ParseInputActionMap(source.Path, source.Root);
                         if (asset == null) continue;
-                        if (!hasInput)
+                        if (!hasInput && !serverBuild)
                         {
                             ReportInputError(spc, source,
                                 $"Input action map '{source.Path}' requires the acacia-input package.");
                             continue;
                         }
-                        ValidateInputAsset(asset, source.Root, catalog);
                         string ns = asset.Namespace ?? projectNamespace;
                         string typeName = SanitizeIdentifier(asset.Name);
+                        string? generated;
+                        if (hasInput)
+                        {
+                            ValidateInputAsset(asset, source.Root, catalog);
+                            generated = BuildControls(asset, ns, typeName, hasCodec);
+                        }
+                        else
+                        {
+                            // The bindings are client content, and a server build has no layouts to
+                            // check them against.
+                            generated = hasFrameTypes ? BuildServerFrames(asset, ns, typeName, hasCodec) : null;
+                        }
+                        if (generated == null) continue;
                         string hintName = ns + "." + typeName + ".g.cs";
                         for (int i = 2; !hintNames.Add(hintName); i++)
                             hintName = ns + "." + typeName + "." + i + ".g.cs";
-                        string controlsSource = BuildControls(asset, ns, typeName, hasCodec);
-                        spc.AddSource(hintName, SourceText.From(controlsSource, Encoding.UTF8));
-                        ReportFixedStepDiagnostics(spc, asset);
+                        spc.AddSource(hintName, SourceText.From(generated, Encoding.UTF8));
+                        if (hasInput) ReportFixedStepDiagnostics(spc, asset);
                     }
                     catch (FormatException error)
                     {
@@ -74,7 +90,7 @@ namespace Acacia.SourceGenerator
             });
         }
 
-        private static string BuildControls(InputActionMapInfo asset, string ns, string typeName, bool hasPostcardCodec)
+        private static StringBuilder BeginSource(string ns)
         {
             StringBuilder sb = new StringBuilder();
             sb.AppendLine("// <auto-generated/>");
@@ -85,6 +101,51 @@ namespace Acacia.SourceGenerator
             sb.AppendLine();
             sb.AppendLine($"namespace {ns}");
             sb.AppendLine("{");
+            return sb;
+        }
+
+        /// <summary>
+        /// The asset's FixedStep frames and the value types they hold, in a static class named after
+        /// the asset so a frame keeps the name it has in a client build; null when no map forms a frame.
+        /// </summary>
+        private static string? BuildServerFrames(
+            InputActionMapInfo asset, string ns, string typeName, bool hasPostcardCodec)
+        {
+            List<KeyValuePair<string, List<InputActionInfo>>> frameMaps = asset.Maps
+                .Where(kvp => FixedStepBlocker(asset, SanitizeIdentifier(kvp.Key), kvp.Value) == null)
+                .OrderBy(kvp => kvp.Key, System.StringComparer.Ordinal)
+                .ToList();
+            if (frameMaps.Count == 0) return null;
+
+            var frameValueTypes = new HashSet<string>(
+                frameMaps.SelectMany(kvp => kvp.Value).Select(action => action.ValueType),
+                System.StringComparer.Ordinal);
+            StringBuilder sb = BeginSource(ns);
+            string assetName = GeneratorStrings.EscapeXml(asset.Name);
+            sb.AppendLine($"    /// <summary>The FixedStep frames of {assetName}.</summary>");
+            sb.AppendLine($"    public static class {typeName}");
+            sb.AppendLine("    {");
+            bool first = true;
+            foreach (InputValueTypeInfo valueType in asset.ValueTypes
+                .Where(t => !IsBuiltInValueType(t.Name) && frameValueTypes.Contains(t.Name))
+                .OrderBy(t => t.Name, System.StringComparer.Ordinal))
+            {
+                if (!first) sb.AppendLine();
+                EmitCustomValueStruct(sb, valueType);
+                first = false;
+            }
+            foreach (var kvp in frameMaps)
+            {
+                EmitFixedStepFrame(sb, asset, SanitizeIdentifier(kvp.Key), kvp.Value, hasPostcardCodec);
+            }
+            sb.AppendLine("    }");
+            sb.AppendLine("}");
+            return sb.ToString();
+        }
+
+        private static string BuildControls(InputActionMapInfo asset, string ns, string typeName, bool hasPostcardCodec)
+        {
+            StringBuilder sb = BeginSource(ns);
             sb.AppendLine($"    /// <summary>The actions of {GeneratorStrings.EscapeXml(asset.Name)} for one user. Take them with <see cref=\"For\"/>.</summary>");
             sb.AppendLine($"    public readonly struct {typeName} : IEquatable<{typeName}>");
             sb.AppendLine("    {");
@@ -172,6 +233,7 @@ namespace Acacia.SourceGenerator
                 sb.AppendLine("        }");
                 if (fixedStep)
                 {
+                    EmitFixedStepHandler(sb, mapName);
                     EmitFixedStepFrame(sb, asset, mapName, kvp.Value, hasPostcardCodec);
                 }
             }

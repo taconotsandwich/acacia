@@ -15,9 +15,6 @@ public enum InputValueKind : byte
     Custom = 255,
 }
 
-/// <summary>A position and orientation value reported by spatial input providers.</summary>
-public readonly record struct InputPose(Vector3 Position, Quaternion Rotation);
-
 /// <summary>A tagged input value that can represent buttons, axes, vectors, and future provider value types.</summary>
 public readonly struct InputValue
 {

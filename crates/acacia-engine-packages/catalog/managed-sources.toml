@@ -626,7 +626,6 @@ files = [
   "InputActionContext.cs",
   "InputActionMapAsset.cs",
   "InputActionReads.cs",
-  "InputButtonState.cs",
   "InputCallbackDispatcher.cs",
   "InputContext.cs",
   "InputControlPath.cs",
@@ -670,6 +669,13 @@ files = [
   "SchemeChangedDispatcher.cs",
   "TextInputSession.cs",
   "Touchscreen.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-input", "acacia-networking"]]
+files = [
+  "InputButtonState.cs",
+  "InputPose.cs",
 ]
 
 [[projects.groups]]

@@ -23,7 +23,10 @@ namespace Acacia.SourceGenerator
         }
 
         public string Namespace { get; }
-        /// <summary>The controls struct the frame is nested in.</summary>
+        /// <summary>
+        /// The type named after the asset that holds the frame: the controls struct, or a static class
+        /// on a server build.
+        /// </summary>
         public string Controls { get; }
         public string Frame { get; }
         /// <summary>The hash of the frame's wire layout.</summary>
