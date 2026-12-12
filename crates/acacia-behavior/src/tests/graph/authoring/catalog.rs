@@ -1,9 +1,10 @@
 use acacia_graph::GraphValue;
 
 use super::super::{
-    BehaviorTaskCatalog, BehaviorTaskChoices, BehaviorTaskClaim, BehaviorTaskFieldKind, BehaviorTaskManifestStatus,
+    BEHAVIOR_TASK_MANIFEST_SCHEMA, BehaviorTaskCatalog, BehaviorTaskChoices, BehaviorTaskClaim, BehaviorTaskFieldKind,
+    BehaviorTaskManifestStatus,
 };
-use super::{MANIFEST, load_manifest};
+use super::{MANIFEST, current_manifest, load_current_manifest, load_manifest};
 
 fn broken_reason(text: &str) -> String {
     match load_manifest(text).status() {
@@ -18,14 +19,14 @@ fn task_with_field(field: &str) -> String {
 
 fn task_with_fields(fields: &str) -> String {
     format!(
-        r#"{{"schemaVersion":0,"leaves":[],"tasks":[{{"id":"a","fullName":"A","name":"A",
+        r#"{{"leaves":[],"tasks":[{{"id":"a","fullName":"A","name":"A",
         "category":null,"tooltip":null,"fields":[{fields}]}}]}}"#
     )
 }
 
 #[test]
 fn a_loaded_manifest_lists_its_tasks_and_leaves() {
-    let catalog = load_manifest(MANIFEST);
+    let catalog = load_current_manifest(MANIFEST);
 
     assert_eq!(catalog.status(), &BehaviorTaskManifestStatus::Loaded);
     let strike = catalog.task("game.strike").expect("the task is listed");
@@ -59,17 +60,29 @@ fn no_manifest_is_absent_rather_than_broken() {
 #[test]
 fn a_manifest_that_cannot_be_used_is_broken_with_its_reason() {
     assert!(!broken_reason("{ not json").is_empty());
-    assert!(broken_reason(r#"{"schemaVersion":1,"tasks":[],"leaves":[]}"#).contains("schema version"));
+    let expected = BEHAVIOR_TASK_MANIFEST_SCHEMA;
+    let unsupported = expected + 1;
+    let valid = r#"{"tasks":[],"leaves":[]}"#;
+    assert_eq!(
+        load_current_manifest(valid).status(),
+        &BehaviorTaskManifestStatus::Loaded
+    );
+    assert_eq!(
+        broken_reason(&format!(r#"{{"schemaVersion":{unsupported},"tasks":[],"leaves":[]}}"#)),
+        format!("schema version {unsupported} is not the supported {expected}")
+    );
     let task = r#"{"id":"a","fullName":"A","name":"A","category":null,"tooltip":null,"fields":[]}"#;
     assert!(
-        broken_reason(&format!(r#"{{"schemaVersion":0,"leaves":[],"tasks":[{task},{task}]}}"#))
-            .contains("declared twice")
+        broken_reason(&current_manifest(&format!(
+            r#"{{"leaves":[],"tasks":[{task},{task}]}}"#
+        )))
+        .contains("declared twice")
     );
     assert!(
-        broken_reason(
-            r#"{"schemaVersion":0,"leaves":[],"tasks":[{"id":"badé","fullName":"A","name":"A",
+        broken_reason(&current_manifest(
+            r#"{"leaves":[],"tasks":[{"id":"badé","fullName":"A","name":"A",
         "category":null,"tooltip":null,"fields":[]}]}"#
-        )
+        ))
         .contains("node kind")
     );
 }
@@ -94,14 +107,14 @@ fn a_field_the_runtime_could_not_take_breaks_the_manifest() {
         (r#"{"name":"A","kind":"enum","values":[],"required":true}"#, "enum type"),
         (r#"{"name":"é","kind":"bool","required":true}"#, "property"),
     ] {
-        let reason = broken_reason(&task_with_field(field));
+        let reason = broken_reason(&current_manifest(&task_with_field(field)));
         assert!(reason.contains(expected), "{field}: {reason}");
     }
 }
 
 #[test]
 fn an_optional_field_defaulting_to_null_starts_unset() {
-    let catalog = load_manifest(&task_with_field(
+    let catalog = load_current_manifest(&task_with_field(
         r#"{"name":"Clip","kind":"assetRef","assetType":"Clip","required":false,"default":null}"#,
     ));
 
@@ -113,7 +126,7 @@ fn an_optional_field_defaulting_to_null_starts_unset() {
 
 #[test]
 fn an_asset_field_expects_the_catalog_key_the_manifest_names() {
-    let catalog = load_manifest(&task_with_field(
+    let catalog = load_current_manifest(&task_with_field(
         r#"{"name":"Clip","kind":"assetRef","assetType":"acacia.game.clip","required":false}"#,
     ));
 
@@ -126,7 +139,7 @@ fn an_asset_field_expects_the_catalog_key_the_manifest_names() {
 
 #[test]
 fn a_field_declares_where_its_choices_come_from_and_what_it_claims() {
-    let catalog = load_manifest(&task_with_fields(
+    let catalog = load_current_manifest(&task_with_fields(
         r#"{"name":"Source","kind":"assetRef","assetType":"t","required":false},
         {"name":"Mode","kind":"enum","enumType":"M","values":["A","B"],"required":false},
         {"name":"Name","kind":"string","required":false,
@@ -191,7 +204,7 @@ fn a_choice_or_claim_naming_what_its_task_lacks_breaks_the_manifest() {
         (r#""claim":{"group":"g","nonsense":true}"#, "nonsense"),
     ] {
         let fields = format!(r#"{asset}{{"name":"Name","kind":"string","required":false,{declared}}}"#);
-        let reason = broken_reason(&task_with_fields(&fields));
+        let reason = broken_reason(&current_manifest(&task_with_fields(&fields)));
         assert!(reason.contains(expected), "{declared}: {reason}");
     }
 }

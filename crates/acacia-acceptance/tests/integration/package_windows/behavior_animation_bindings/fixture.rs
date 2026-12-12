@@ -24,7 +24,7 @@ use acacia_graph::{
     OpaqueTable, VariableId, descriptor,
 };
 
-use super::super::behavior_graphs::{enter, field, named, property_key, set_text, write_manifest};
+use super::super::behavior_graphs::{enter, field, named, property_key, set_text, write_current_manifest};
 use super::super::graph_schemas::{GRAPH_EDITOR, create, services};
 use acacia_editor_host::editor_services::EditorServices;
 use acacia_editor_host::editor_services::fixture::install_linked_editors;
@@ -38,7 +38,6 @@ pub(super) const IMMEDIATELY: &str = "acacia.behavior.task_enum.Game.Completion.
 pub(super) const CONFLICT: &str = "behavior.task_claim_conflict";
 pub(super) const DEPENDENCIES: &str = "Acacia.Editor.Assets.EditorAssets.GetDependencies";
 const MANIFEST: &str = r#"{
-  "schemaVersion": 0,
   "leaves": [],
   "tasks": [{
     "id": "game.set-float", "fullName": "Game.SetFloat", "name": "Set Float",
@@ -275,7 +274,7 @@ impl Project {
         let temp = tempfile::tempdir().unwrap();
         let root = temp.path().join("bindings-project");
         let services = services(&root, &PACKAGES);
-        write_manifest(&root, MANIFEST);
+        write_current_manifest(&root, MANIFEST);
         install_linked_editors(&services, &root, &[GRAPH_EDITOR]);
         let (stand_in, graph, montage) = {
             let mut session = services.session().borrow_mut();

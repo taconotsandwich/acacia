@@ -395,8 +395,7 @@ public sealed partial class ShippedMetadataTests
     private const string EmptyDataManifest = "{\"schemaVersion\":1,\"types\":[]}";
     private const string EmptyDescriptorManifest =
         "{\"schemaVersion\":1,\"components\":[]}";
-    private const string EmptyBehaviorTaskManifest =
-        "{\"schemaVersion\":0,\"tasks\":[],\"leaves\":[]}";
+    private static readonly string EmptyBehaviorTaskManifest = TaskManifest();
     private const string EmptyZoneSchemaManifest =
         "{\"schemaVersion\":1,\"schemas\":[]}";
 }

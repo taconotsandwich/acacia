@@ -7,7 +7,7 @@ use acacia_graph::{
 
 use super::super::keys::key_ref;
 use super::super::{BehaviorGraphDescriptorKeys as Keys, BehaviorGraphSchema, BehaviorTaskCatalog};
-use super::{Author, MANIFEST, STRIKE, field, load_manifest, text};
+use super::{Author, MANIFEST, STRIKE, field, load_current_manifest, load_manifest, text};
 
 fn validate(catalog: BehaviorTaskCatalog, document: &GraphDocument) -> GraphDiagnostics {
     let mut out = GraphDiagnostics::new();
@@ -43,7 +43,7 @@ fn typed_graph() -> (Author, NodeId) {
 
 #[test]
 fn the_schema_is_valid_with_and_without_a_catalog() {
-    for catalog in [load_manifest(MANIFEST), BehaviorTaskCatalog::absent()] {
+    for catalog in [load_current_manifest(MANIFEST), BehaviorTaskCatalog::absent()] {
         BehaviorGraphSchema::new(catalog)
             .schema()
             .validate()
@@ -53,7 +53,7 @@ fn the_schema_is_valid_with_and_without_a_catalog() {
 
 #[test]
 fn a_typed_task_kind_and_its_rows_come_from_the_manifest() {
-    let schema = BehaviorGraphSchema::new(load_manifest(MANIFEST)).schema();
+    let schema = BehaviorGraphSchema::new(load_current_manifest(MANIFEST)).schema();
     let kind = schema.node_kind(&key_ref(STRIKE).key).expect("the kind");
 
     assert_eq!(kind.title, "Strike");
@@ -99,7 +99,7 @@ fn a_project_without_a_manifest_offers_no_typed_kinds() {
 
 #[test]
 fn tree_nodes_only_stand_in_trees_and_states_only_in_state_machines() {
-    let schema = BehaviorGraphSchema::new(load_manifest(MANIFEST)).schema();
+    let schema = BehaviorGraphSchema::new(load_current_manifest(MANIFEST)).schema();
     let kind = |key: &str| schema.node_kind(&key_ref(key).key).expect("the kind");
     let parent = |key: &str| key_ref(key);
     let strike = kind(STRIKE);
@@ -121,7 +121,7 @@ fn tree_nodes_only_stand_in_trees_and_states_only_in_state_machines() {
 
 #[test]
 fn method_leaves_become_presets_of_plain_nodes_and_actions_do_not() {
-    let schema = BehaviorGraphSchema::new(load_manifest(MANIFEST)).schema();
+    let schema = BehaviorGraphSchema::new(load_current_manifest(MANIFEST)).schema();
     let preset = |name: &str| schema.node_kind(&key_ref(&format!("{}Game.Brain.{name}", Keys::LEAF_PRESET_PREFIX)).key);
 
     let grounded = preset("IsGrounded").expect("a condition preset");
@@ -147,8 +147,8 @@ fn method_leaves_become_presets_of_plain_nodes_and_actions_do_not() {
 
 #[test]
 fn a_duplicate_or_unspellable_leaf_does_not_cost_the_whole_schema() {
-    let catalog = load_manifest(
-        r#"{"schemaVersion":0,"tasks":[],"leaves":[
+    let catalog = load_current_manifest(
+        r#"{"tasks":[],"leaves":[
         {"owner":"B","name":"Go","kind":"task","signature":"","category":null,"tooltip":null},
         {"owner":"B","name":"Go","kind":"task","signature":"","category":null,"tooltip":null},
         {"owner":"B","name":"é","kind":"task","signature":"","category":null,"tooltip":null}
@@ -221,7 +221,7 @@ fn a_transition_may_return_to_its_state_but_not_cross_state_machines() {
 #[test]
 fn a_graph_naming_an_absent_task_keeps_the_node_and_says_why() {
     let (author, task) = typed_graph();
-    let without = load_manifest(r#"{"schemaVersion":0,"tasks":[],"leaves":[]}"#);
+    let without = load_current_manifest(r#"{"tasks":[],"leaves":[]}"#);
 
     let diagnostics = validate(without, &author.document);
 
@@ -256,12 +256,12 @@ fn absent_and_broken_manifests_name_their_reason_on_the_node() {
 #[test]
 fn a_known_task_passes_and_stale_values_are_reported_on_their_property() {
     let (mut author, task) = typed_graph();
-    let clean = validate(load_manifest(MANIFEST), &author.document);
+    let clean = validate(load_current_manifest(MANIFEST), &author.document);
     assert!(codes(&clean, task).is_empty(), "{clean:#?}");
 
     author.set(task, &field("Retired"), GraphValue::Bool(true));
     author.set(task, &field("Speed"), text("fast"));
-    let stale = validate(load_manifest(MANIFEST), &author.document);
+    let stale = validate(load_current_manifest(MANIFEST), &author.document);
 
     let property = |code: &str| {
         stale
@@ -281,21 +281,21 @@ fn validation_reports_what_the_compiler_would() {
     let fsm = author.named(Keys::NODE_FSM, root, "Main");
     author.named(Keys::NODE_STATE, fsm, "NotInitial");
 
-    let diagnostics = validate(load_manifest(MANIFEST), &author.document);
+    let diagnostics = validate(load_current_manifest(MANIFEST), &author.document);
 
     assert!(codes(&diagnostics, fsm).iter().any(|i| i == "behavior.initial_state"));
 }
 
 #[test]
 fn a_sourced_field_declares_its_source_on_its_row() {
-    let manifest = r#"{"schemaVersion":0,"leaves":[],"tasks":[{"id":"a","fullName":"A","name":"A",
+    let manifest = r#"{"leaves":[],"tasks":[{"id":"a","fullName":"A","name":"A",
         "category":null,"tooltip":null,"fields":[
         {"name":"Source","kind":"assetRef","assetType":"game.source","required":false},
         {"name":"Channel","kind":"identifier","identifierType":"C","required":false,"default":0},
         {"name":"Name","kind":"string","required":false,
          "choices":{"domain":"game.domain","source":"names","from":["Source"],
                     "filter":"float","filterFrom":"Channel"}}]}]}"#;
-    let schema = BehaviorGraphSchema::new(load_manifest(manifest)).schema();
+    let schema = BehaviorGraphSchema::new(load_current_manifest(manifest)).schema();
     let kind = schema
         .node_kind(&key_ref("acacia.behavior.task.a").key)
         .expect("the kind");

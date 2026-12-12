@@ -21,7 +21,7 @@ Package: `acacia-behavior`. Zone: runtime.
 | Module | Responsibility |
 |---|---|
 | `model` | The shared `#[repr(u8)]` enums: `LayerStatus`, `BehaviorClock`, `PausePolicy`, `ExitCause`, `RootCompletion`, `BtNodeKind`, `LeafKind`, policies |
-| `graph` | `BehaviorGraph` and its regions; `src/graph/binary.rs` reads `ACBG` v2 bytes, `src/graph/compile.rs` validates names, references and cycles; `GraphSource` maps runtime ids to authored UUIDs |
+| `graph` | `BehaviorGraph` and its regions; `src/graph/binary.rs` reads `ACBG` bytes, `src/graph/compile.rs` validates names, references and cycles; `GraphSource` maps runtime ids to authored UUIDs |
 | `graph::authoring` | `BehaviorGraphSchema`, `BehaviorTaskCatalog` (read from `behavior_task_manifest.json`), `BehaviorGraphCompiler` (`lower`, then `encode`), `authored_revision`; `src/graph/authoring/schema/claims.rs` checks what parallel tasks claim |
 | `fsm`, `bt` | `FsmRuntime` and `BtRegionRuntime`: one region each, as step machines that issue requests and resume on responses |
 | `vm` | `BehaviorVm`: the `RuntimeArena` of region runtimes, the `drive` loop, clock, feedback queue, lifecycle, history, `inspect` and `capture_snapshot` |
@@ -86,7 +86,7 @@ Package: `acacia-behavior`. Zone: runtime.
 6. `BehaviorInstanceId` is generational, so a stale id cannot reach a
    reused slot. `BehaviorRuntimeSet` is declared `clone = skip`, so a
    clone never shares a brain.
-7. The binary format is strict: `ACBG` magic, version 2 only, no trailing
+7. The binary format is strict: `ACBG` magic, the current format only, no trailing
    bytes, depth limits, no reference cycles. `BehaviorGraphCompiler`
    reads its own output back through `BehaviorGraph::from_runtime_bytes`
    and fails the compile if the runtime would refuse it.
@@ -122,7 +122,7 @@ Package: `acacia-behavior`. Zone: runtime.
 - `src/tests/` mirrors the modules, each mounted with `#[path]`;
   `src/tests/fsm/harness.rs` drives an `FsmRuntime` alone and
   `src/tests/graph/authoring` writes task manifests to a `tempfile`
-  directory.
+  directory using `BEHAVIOR_TASK_MANIFEST_SCHEMA`.
 - Steps: `breadth.acacia-behavior`, `breadth.acacia-behavior.graph`
   (`graph-authoring`). The `behavior.lifecycle.*`,
   `behavior.scheduling.ownership`, `behavior.scheduling.feedback-order`,

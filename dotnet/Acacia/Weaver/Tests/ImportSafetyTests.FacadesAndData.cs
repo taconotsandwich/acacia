@@ -332,7 +332,8 @@ public sealed partial class ImportSafetyTests
             "Acacia.Generated",
             "BehaviorTaskManifest",
             "Json",
-            "{\"schemaVersion\":0,\"tasks\":[],\"leaves\":[]}");
+            $"{{\"schemaVersion\":{ShippedMetadataCompiler.BehaviorTaskManifestSchemaVersion}," +
+            "\"tasks\":[],\"leaves\":[]}");
         AddLiteral(
             module,
             "Acacia.Generated",

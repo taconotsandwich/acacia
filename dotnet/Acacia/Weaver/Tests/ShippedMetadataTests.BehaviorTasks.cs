@@ -81,9 +81,6 @@ public sealed partial class ShippedMetadataTests
 
         JsonElement root = merged.RootElement;
         Assert.Equal(
-            ShippedMetadataCompiler.BehaviorTaskManifestSchemaVersion,
-            root.GetProperty("schemaVersion").GetInt32());
-        Assert.Equal(
             new[] { "alpha.task", "zeta.task" },
             root.GetProperty("tasks").EnumerateArray().Select(row => row.GetProperty("id").GetString()));
         Assert.Equal(

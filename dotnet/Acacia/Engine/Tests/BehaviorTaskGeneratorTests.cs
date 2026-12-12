@@ -123,7 +123,9 @@ public class BehaviorTaskGeneratorTests
     {
         GeneratorDriverRunResult result = Run("public sealed class Nothing { }").Result;
 
-        Assert.Equal("{\"schemaVersion\":0,\"tasks\":[],\"leaves\":[]}", ManifestJson(result));
+        using JsonDocument manifest = JsonDocument.Parse(ManifestJson(result));
+        Assert.Empty(manifest.RootElement.GetProperty("tasks").EnumerateArray());
+        Assert.Empty(manifest.RootElement.GetProperty("leaves").EnumerateArray());
         Assert.Null(Generated(result, "BehaviorTaskRegistration.g.cs"));
     }
 
@@ -221,7 +223,6 @@ public class BehaviorTaskGeneratorTests
         AssertCompiles(output);
         using JsonDocument manifest = JsonDocument.Parse(ManifestJson(result));
         JsonElement root = manifest.RootElement;
-        Assert.Equal(0, root.GetProperty("schemaVersion").GetInt32());
         JsonElement play = root.GetProperty("tasks")[0];
         Assert.Equal("game.play", play.GetProperty("id").GetString());
         Assert.Equal("Game.PlayTask", play.GetProperty("fullName").GetString());

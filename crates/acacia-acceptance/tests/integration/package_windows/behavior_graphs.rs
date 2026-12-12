@@ -7,7 +7,8 @@ use std::path::{Path, PathBuf};
 
 use acacia_asset::{ImportTarget, ProjectImportStore};
 use acacia_behavior::authoring::{
-    BEHAVIOR_GRAPH_DOMAIN_KEY, BEHAVIOR_TASK_MANIFEST_FILE, BehaviorGraphDescriptorKeys as Keys,
+    BEHAVIOR_GRAPH_DOMAIN_KEY, BEHAVIOR_TASK_MANIFEST_FILE, BEHAVIOR_TASK_MANIFEST_SCHEMA,
+    BehaviorGraphDescriptorKeys as Keys,
 };
 use acacia_behavior::{BehaviorGraph, BehaviorVm, LayerStatus, LeafKind, LeafResult, VmYield};
 use acacia_binary::{binary_value, value::Value};
@@ -28,7 +29,6 @@ const PACKAGES: [&str; 2] = ["acacia-graph", "acacia-behavior"];
 const STRIKE: &str = "acacia.behavior.task.game.strike";
 const PATROL: &str = "acacia.behavior.leaf.Game.Brain.Patrol";
 const MANIFEST: &str = r#"{
-  "schemaVersion": 0,
   "tasks": [{
     "id": "game.strike", "fullName": "Game.Strike", "name": "Strike",
     "category": "Combat", "tooltip": "Swings",
@@ -59,6 +59,12 @@ pub(super) fn write_manifest(project: &Path, text: &str) {
     let path = manifest_path(project);
     std::fs::create_dir_all(path.parent().unwrap()).unwrap();
     std::fs::write(path, text).unwrap();
+}
+
+pub(super) fn write_current_manifest(project: &Path, body: &str) {
+    let mut document: serde_json::Value = serde_json::from_str(body).unwrap();
+    document["schemaVersion"] = BEHAVIOR_TASK_MANIFEST_SCHEMA.into();
+    write_manifest(project, &document.to_string());
 }
 
 pub(super) fn field(name: &str) -> String {
@@ -209,7 +215,7 @@ fn a_behavior_graph_is_authored_saved_reopened_and_run() {
     let temp = tempfile::tempdir().unwrap();
     let project = temp.path().join("behavior-project");
     let services_a = services(&project, &PACKAGES);
-    write_manifest(&project, MANIFEST);
+    write_current_manifest(&project, MANIFEST);
     install_linked_editors(&services_a, &project, &[GRAPH_EDITOR]);
 
     let (asset, authored, linked) = {
@@ -427,7 +433,7 @@ fn a_graph_keeps_and_names_a_task_the_manifest_does_not_declare() {
     let temp = tempfile::tempdir().unwrap();
     let project = temp.path().join("behavior-project");
     let services = services(&project, &PACKAGES);
-    write_manifest(&project, MANIFEST);
+    write_current_manifest(&project, MANIFEST);
     install_linked_editors(&services, &project, &[GRAPH_EDITOR]);
 
     let strike = {
@@ -465,7 +471,7 @@ fn a_graph_keeps_and_names_a_task_the_manifest_does_not_declare() {
     };
 
     // The manifest the next build wrote no longer lists the task.
-    write_manifest(&project, r#"{"schemaVersion":0,"tasks":[],"leaves":[]}"#);
+    write_current_manifest(&project, r#"{"tasks":[],"leaves":[]}"#);
     install_linked_editors(&services, &project, &[GRAPH_EDITOR]);
     let dropped = reason(&services);
     assert!(dropped.contains("game.strike"), "{dropped}");
@@ -493,7 +499,7 @@ fn a_graph_keeps_and_names_a_task_the_manifest_does_not_declare() {
     );
 
     // The task's return clears every one of them.
-    write_manifest(&project, MANIFEST);
+    write_current_manifest(&project, MANIFEST);
     install_linked_editors(&services, &project, &[GRAPH_EDITOR]);
     let session = services.session().borrow();
     assert!(

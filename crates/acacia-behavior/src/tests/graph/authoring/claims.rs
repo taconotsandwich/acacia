@@ -6,10 +6,9 @@ use acacia_graph::{
 
 use super::super::keys::key_ref;
 use super::super::{BehaviorGraphDescriptorKeys as Keys, BehaviorGraphSchema};
-use super::{Author, choice, field, load_manifest};
+use super::{Author, choice, field, load_current_manifest};
 
 const MANIFEST: &str = r#"{
-  "schemaVersion": 0,
   "leaves": [],
   "tasks": [{
     "id": "game.play", "fullName": "Game.Play", "name": "Play",
@@ -45,12 +44,12 @@ const IMMEDIATELY: &str = "acacia.behavior.task_enum.Game.Completion.Immediately
 const CONFLICT: &str = "behavior.task_claim_conflict";
 
 fn author() -> Author {
-    Author::with_catalog(load_manifest(MANIFEST))
+    Author::with_catalog(load_current_manifest(MANIFEST))
 }
 
 fn validate(document: &GraphDocument) -> GraphDiagnostics {
     let mut out = GraphDiagnostics::new();
-    BehaviorGraphSchema::new(load_manifest(MANIFEST)).validate(document, &mut out);
+    BehaviorGraphSchema::new(load_current_manifest(MANIFEST)).validate(document, &mut out);
     out
 }
 

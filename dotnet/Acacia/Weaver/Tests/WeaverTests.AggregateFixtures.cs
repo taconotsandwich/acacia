@@ -53,7 +53,8 @@ public sealed partial class WeaverTests
             "Acacia.Generated",
             "BehaviorTaskManifest",
             "Json",
-            "{\"schemaVersion\":0,\"tasks\":[],\"leaves\":[]}");
+            $"{{\"schemaVersion\":{ShippedMetadataCompiler.BehaviorTaskManifestSchemaVersion}," +
+            "\"tasks\":[],\"leaves\":[]}");
         AddShippedManifestLiteral(
             module,
             "Acacia.Generated",
