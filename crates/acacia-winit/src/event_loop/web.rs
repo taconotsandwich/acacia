@@ -17,7 +17,7 @@ use super::AcaciaEvent;
 use super::frame_timing::{canvas_scale_factor_from_extents, physical_canvas_size, positive_f64, web_render_scale};
 use super::input::{
     SharedInputQueue, TouchKind, allocate_touch_slot, dom_key_code_to_control_name, emit_touch_control_events,
-    pointer_button_name, queue_input,
+    pointer_button_name, queue_input, web_pointer_cancel_event,
 };
 
 /// The animation-frame closure, shared with itself so each frame can request
@@ -124,12 +124,13 @@ type HeldControls = Rc<RefCell<BTreeSet<&'static str>>>;
 
 /// What the four pointer listeners share: a touch contact keeps the same
 /// finger slot from `pointerdown` through `pointerup`, and a cancel releases
-/// the buttons an earlier press held.
+/// the buttons an earlier press held and ends the window's press.
 #[cfg(target_arch = "wasm32")]
 #[derive(Clone)]
 struct PointerShared {
     input_queue: SharedInputQueue,
     window: Arc<Window>,
+    event_proxy: EventLoopProxy<AcaciaEvent>,
     touch_slots: TouchSlots,
     touch_positions: TouchPositions,
     pressed_buttons: HeldControls,
@@ -141,6 +142,7 @@ impl WebInputBridge {
         canvas: &web_sys::HtmlCanvasElement,
         input_queue: SharedInputQueue,
         window: Arc<Window>,
+        event_proxy: EventLoopProxy<AcaciaEvent>,
     ) -> Self {
         let mut listeners = Vec::new();
         // Slot table shared across the four pointer listeners so a touch contact
@@ -154,6 +156,7 @@ impl WebInputBridge {
         let pointer = PointerShared {
             input_queue: input_queue.clone(),
             window: window.clone(),
+            event_proxy,
             touch_slots: touch_slots.clone(),
             touch_positions: touch_positions.clone(),
             pressed_buttons: pressed_buttons.clone(),
@@ -241,6 +244,7 @@ fn install_pointer_listener(
     let PointerShared {
         input_queue,
         window,
+        event_proxy,
         touch_slots,
         touch_positions,
         pressed_buttons,
@@ -316,6 +320,14 @@ fn install_pointer_listener(
                     slots[slot] = None;
                 }
             }
+        }
+
+        // winit reports no cancel for a mouse or pen, so the window would
+        // hold their press until a release that never comes.
+        if matches!(dispatch, PointerDispatch::Cancel)
+            && let Some(cancel) = web_pointer_cancel_event(&pointer.pointer_type())
+        {
+            let _ = event_proxy.send_event(AcaciaEvent::WebPointer(cancel));
         }
 
         if matches!(dispatch, PointerDispatch::Release | PointerDispatch::Cancel) {

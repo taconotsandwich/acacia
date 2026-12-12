@@ -71,6 +71,7 @@ impl AcaciaApp {
                     &canvas,
                     self.input_queue.clone(),
                     window.clone(),
+                    self.event_proxy.clone(),
                 ));
             }
             self.web_frame_pump = Some(WebFramePump::start(
@@ -539,6 +540,11 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
                         window.request_redraw();
                     }
                 }
+            }
+            #[cfg(target_arch = "wasm32")]
+            AcaciaEvent::WebPointer(event) => {
+                self.push_window_event(PRIMARY_WINDOW_ID, event);
+                self.request_web_redraw();
             }
             #[cfg(feature = "accessibility")]
             AcaciaEvent::Accessibility(event) => self.on_accessibility_event(event),

@@ -5,7 +5,7 @@ use acacia_window::{
 use winit::dpi::PhysicalPosition;
 use winit::event::{MouseScrollDelta, TouchPhase};
 
-use super::super::input::{pointer_left_window_event, wheel_window_event};
+use super::super::input::{pointer_left_window_event, web_pointer_cancel_event, wheel_window_event};
 
 fn frames_with(kinds: Vec<WindowEventKind>) -> WindowInputFrames {
     let mut frames = WindowInputFrames::default();
@@ -139,4 +139,40 @@ fn leaving_ends_a_held_press_only_on_the_web() {
         });
     }
     assert_eq!(mouse(&frames), (true, true));
+}
+
+#[test]
+fn a_browser_cancel_ends_the_press_of_the_pointer_winit_reported_it_on() {
+    let cancel = WindowEventKind::PointerCancel {
+        pointer: PointerId::MOUSE,
+        kind: PointerKind::Mouse,
+    };
+    assert_eq!(web_pointer_cancel_event("mouse"), Some(cancel.clone()));
+    assert_eq!(web_pointer_cancel_event("pen"), Some(cancel.clone()));
+    assert_eq!(web_pointer_cancel_event("touch"), None);
+
+    let press = WindowEventKind::PointerButton {
+        pointer: PointerId::MOUSE,
+        kind: PointerKind::Mouse,
+        button: PointerButton::Left,
+        pressed: true,
+    };
+    let frames = frames_with(vec![press, cancel]);
+    let mouse = frames
+        .get(PRIMARY_WINDOW_ID)
+        .and_then(|frame| frame.pointer(PointerId::MOUSE))
+        .expect("mouse");
+    // The press ends cancelled, not released, and the cursor stays over the
+    // canvas.
+    let ends: Vec<_> = mouse
+        .transitions()
+        .iter()
+        .map(|edge| (edge.button, edge.pressed, edge.canceled))
+        .collect();
+    assert_eq!(
+        ends,
+        vec![(PointerButton::Left, true, false), (PointerButton::Left, false, true)]
+    );
+    assert!(mouse.buttons().is_empty());
+    assert!(!mouse.is_outside());
 }

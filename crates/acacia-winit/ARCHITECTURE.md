@@ -87,6 +87,9 @@ event loop or window.
    paste never blocks redraw or close handling.
 9. Only writing-system keys take labels from the platform layout; every
    other key keeps its US label.
+10. A press the platform cancels ends cancelled on every platform. On
+    the web the canvas bridge reports the browser's `pointercancel` for
+    a mouse or pen, which winit leaves out.
 
 ## Dependencies
 

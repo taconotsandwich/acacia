@@ -526,6 +526,20 @@ pub(super) fn touch_window_events(
     }
 }
 
+/// The window event for a browser `pointercancel` of a `pointer_type`
+/// pointer, which winit leaves unreported for a mouse or pen.
+///
+/// winit reports a mouse's and a pen's presses as the mouse's, so their
+/// cancel ends the mouse's press, as a cancelled contact does on a native
+/// window. A touch on the web is no window pointer and has no press to end.
+#[cfg(any(target_arch = "wasm32", test))]
+pub(super) fn web_pointer_cancel_event(pointer_type: &str) -> Option<WindowEventKind> {
+    (pointer_type != "touch").then_some(WindowEventKind::PointerCancel {
+        pointer: PointerId::MOUSE,
+        kind: PointerKind::Mouse,
+    })
+}
+
 /// Translate one winit wheel report into the window event the frame retains.
 ///
 /// A line delta counts in lines and a pixel delta in physical pixels. The sign

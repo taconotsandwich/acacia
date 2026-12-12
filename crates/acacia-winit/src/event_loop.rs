@@ -86,6 +86,10 @@ enum AcaciaEvent {
     Clipboard(AcaciaWindowId, WindowClipboardResult),
     #[cfg(not(target_arch = "wasm32"))]
     SurfaceReady(AcaciaWindowId),
+    /// Pointer input a canvas listener read for the primary window, which
+    /// winit does not report.
+    #[cfg(target_arch = "wasm32")]
+    WebPointer(WindowEventKind),
     /// A platform accessibility client woke up, or asked something of a window.
     #[cfg(feature = "accessibility")]
     Accessibility(AccessKitEvent),
