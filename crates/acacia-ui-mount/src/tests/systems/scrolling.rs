@@ -387,3 +387,151 @@ html, body { margin: 0; padding: 0; }
     assert_eq!(set_y(&mut world, 50.0), 50.0);
     assert_eq!(set_y(&mut world, 85.0), 100.0);
 }
+
+#[test]
+fn scroll_padding_and_scroll_margin_shift_snap_targets_and_into_view() {
+    let doc = r#"<html><head><style>
+html, body { margin: 0; padding: 0; }
+#viewport {
+    width: 100px; height: 100px; overflow-y: scroll;
+    scroll-snap-type: y mandatory;
+    scroll-padding-top: 20%;
+    scroll-padding-bottom: 10px;
+}
+#s0 { width: 80px; height: 100px; scroll-snap-align: start; }
+#s1 { width: 80px; height: 100px; scroll-snap-align: start; scroll-margin-top: 15px; }
+#s2 { width: 80px; height: 100px; scroll-snap-align: end; scroll-margin-bottom: -10px; }
+#s3 { width: 80px; height: 200px; }
+</style></head><body><div id="viewport">
+<div id="s0"></div><div id="s1"></div><div id="s2"></div><div id="s3"></div>
+</div></body></html>"#;
+    let (mut world, entity) = input_canvas(doc, 200, 200);
+    let set_y = |world: &mut World, y: f32| -> f32 {
+        {
+            let store = world.resource_mut::<UiDocumentStore>();
+            let state = store.get_mut(entity).unwrap();
+            let el = state.element_handle("viewport").unwrap();
+            let _ = crate::presentation::try_presentation_set_scroll_offset(
+                state,
+                None,
+                entity,
+                el,
+                [0.0, y],
+            );
+        }
+        offset_of(world, entity, "#viewport")[1]
+    };
+    // #s1 border-top = 100, scroll-margin-top = 15 -> snap_area.y = 85.
+    // snapport.y = 20% of 100 = 20 -> start target = 85 - 20 = 65.
+    assert_eq!(set_y(&mut world, 60.0), 65.0);
+    // #s2 border-bottom = 300, scroll-margin-bottom = -10 -> snap_area bottom = 290.
+    // snapport bottom = 100 - 10 = 90 -> end target = 290 - 90 = 200.
+    assert_eq!(set_y(&mut world, 195.0), 200.0);
+
+    // scroll_into_view honours scroll-padding and scroll-margin without snap interference.
+    let iv_doc = r#"<html><head><style>
+html, body { margin: 0; padding: 0; }
+#viewport {
+    width: 100px; height: 100px; overflow-y: scroll;
+    scroll-padding-top: 20px; scroll-padding-bottom: 10px;
+}
+#pad { width: 80px; height: 120px; }
+#target { width: 80px; height: 40px; scroll-margin-top: 10px; scroll-margin-bottom: 5px; }
+#tail { width: 80px; height: 200px; }
+</style></head><body><div id="viewport">
+<div id="pad"></div><div id="target"></div><div id="tail"></div>
+</div></body></html>"#;
+    let (mut world, entity) = input_canvas(iv_doc, 200, 200);
+    {
+        let store = world.resource_mut::<UiDocumentStore>();
+        let state = store.get_mut(entity).unwrap();
+        let target = state.element_handle("target").unwrap();
+        let _ = crate::presentation::try_presentation_scroll_into_view(
+            state,
+            None,
+            entity,
+            target,
+            acacia_ui_api::UiScrollAlignment::Start,
+            acacia_ui_api::UiScrollAlignment::Nearest,
+        );
+    }
+    // #target y=120, scroll-margin-top=10 -> snap_area.y=110; scroll-padding-top=20 -> offset 90.
+    assert_eq!(offset_of(&world, entity, "#viewport")[1], 90.0);
+}
+
+#[test]
+fn scroll_snap_stop_always_blocks_directional_scroll_from_skipping_target() {
+    let doc = r#"<html><head><style>
+html, body { margin: 0; padding: 0; }
+#viewport { width: 100px; height: 100px; overflow-y: scroll; scroll-snap-type: y mandatory; }
+.card { width: 80px; height: 100px; scroll-snap-align: start; }
+#c1 { scroll-snap-stop: always; }
+</style></head><body><div id="viewport">
+<div id="c0" class="card"></div>
+<div id="c1" class="card"></div>
+<div id="c2" class="card"></div>
+<div id="c3" class="card"></div>
+</div></body></html>"#;
+    let (world, entity) = input_canvas(doc, 200, 200);
+    let viewport = node_index(&world, entity, "#viewport");
+    let state = canvas(&world, entity);
+    let area = crate::systems::scroll::area(state.scroll_view(), viewport).unwrap();
+
+    // Directional scroll from 0 wanting 250 must stop at #c1 (100) because #c1 has scroll-snap-stop: always.
+    let forward = crate::systems::scroll::snap::snap_offset(
+        state.scroll_view(),
+        viewport,
+        &area,
+        [0.0, 250.0],
+        crate::systems::scroll::snap::SnapIntent::Directional { origin: [0.0, 0.0] },
+    );
+    assert_eq!(forward[1], 100.0);
+
+    // Reverse directional scroll from 300 wanting 0 must also stop at #c1 (100).
+    let reverse = crate::systems::scroll::snap::snap_offset(
+        state.scroll_view(),
+        viewport,
+        &area,
+        [0.0, 0.0],
+        crate::systems::scroll::snap::SnapIntent::Directional { origin: [0.0, 300.0] },
+    );
+    assert_eq!(reverse[1], 100.0);
+
+    // ReSnap (programmatic jump) is not blocked by #c1 and lands on nearest target #c2 (200) or #c3 (300).
+    let resnap = crate::systems::scroll::snap::snap_offset(
+        state.scroll_view(),
+        viewport,
+        &area,
+        [0.0, 280.0],
+        crate::systems::scroll::snap::SnapIntent::ReSnap,
+    );
+    assert_eq!(resnap[1], 300.0);
+}
+
+#[test]
+fn a_page_key_stops_at_a_snap_stop_always_position_but_end_passes_it() {
+    let doc = r#"<html><head><style>
+html, body { margin: 0; padding: 0; }
+#viewport { width: 100px; height: 100px; overflow-y: scroll; scroll-snap-type: y mandatory; }
+.card { width: 80px; height: 30px; scroll-snap-align: start; }
+#c1 { scroll-snap-stop: always; }
+</style></head><body><div id="viewport">
+<div class="card"></div><div id="c1" class="card"></div><div class="card"></div><div class="card"></div>
+<div class="card"></div><div class="card"></div><div class="card"></div><div class="card"></div>
+</div></body></html>"#;
+    let (mut world, entity) = input_canvas(doc, 200, 200);
+    let viewport = node_index(&world, entity, "#viewport");
+    let step = |world: &mut World, op: acacia_ui_controls::StepOp| {
+        let store = world.resource_mut::<UiDocumentStore>();
+        let state = store.get_mut(entity).unwrap();
+        let _ = crate::systems::scroll::step(state, viewport, op);
+    };
+    // A page is the viewport less one line: 80px. Without the stop it would
+    // land on 90, the nearest position; it may not pass #c1 at 30.
+    step(&mut world, acacia_ui_controls::StepOp::PageDecrement);
+    assert_eq!(offset_of(&world, entity, "#viewport")[1], 30.0);
+    // End scrolls to a position, not in a direction, so #c1 does not hold it.
+    step(&mut world, acacia_ui_controls::StepOp::Home);
+    step(&mut world, acacia_ui_controls::StepOp::End);
+    assert_eq!(offset_of(&world, entity, "#viewport")[1], 140.0);
+}

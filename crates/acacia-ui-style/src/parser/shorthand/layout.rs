@@ -91,6 +91,46 @@ pub(super) fn expand_padding<'i>(input: &mut Parser<'i>) -> Result<Vec<CssProper
     ])
 }
 
+pub(super) fn expand_scroll_padding<'i>(input: &mut Parser<'i>) -> Result<Vec<CssProperty>, ()> {
+    let mut values = Vec::with_capacity(4);
+    for _ in 0..4 {
+        match input.try_parse(parse_scroll_padding) {
+            Ok(v) => values.push(v),
+            Err(()) => break,
+        }
+    }
+    if values.is_empty() {
+        return Err(());
+    }
+    let (t, r, b, l) = expand_four(values)?;
+    Ok(vec![
+        CssProperty::ScrollPaddingTop(t),
+        CssProperty::ScrollPaddingRight(r),
+        CssProperty::ScrollPaddingBottom(b),
+        CssProperty::ScrollPaddingLeft(l),
+    ])
+}
+
+pub(super) fn expand_scroll_margin<'i>(input: &mut Parser<'i>) -> Result<Vec<CssProperty>, ()> {
+    let mut values = Vec::with_capacity(4);
+    for _ in 0..4 {
+        match input.try_parse(parse_scroll_margin) {
+            Ok(v) => values.push(v),
+            Err(()) => break,
+        }
+    }
+    if values.is_empty() {
+        return Err(());
+    }
+    let (t, r, b, l) = expand_four(values)?;
+    Ok(vec![
+        CssProperty::ScrollMarginTop(t),
+        CssProperty::ScrollMarginRight(r),
+        CssProperty::ScrollMarginBottom(b),
+        CssProperty::ScrollMarginLeft(l),
+    ])
+}
+
 pub(super) fn expand_inset<'i>(input: &mut Parser<'i>) -> Result<Vec<CssProperty>, ()> {
     let (t, r, b, l) = expand_four(parse_shorthand_lpa(input)?)?;
     Ok(vec![

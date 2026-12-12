@@ -96,6 +96,14 @@ macro_rules! rows_scroll_motion {
             initial "auto",
             kinds [Keyword, String], editor control::TEXT, damage NONE;
 
+        394, "scroll-snap-stop", ScrollSnapStop -> scroll_snap_stop,
+            grammar keywords!(CssProperty::ScrollSnapStop {
+                "normal" => ScrollSnapStop::Normal,
+                "always" => ScrollSnapStop::Always,
+            }),
+            initial "normal",
+            kinds [Keyword], editor control::KEYWORD, damage NONE;
+
         }
     };
 }

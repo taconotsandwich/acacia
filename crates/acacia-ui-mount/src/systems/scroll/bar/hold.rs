@@ -9,6 +9,7 @@ use acacia_ui_style::{PseudoElement, PseudoState, ScrollbarTrackPress};
 
 use crate::mounted::MountedUiInstance;
 use crate::systems::coordinates::absolute_node_coordinates;
+use crate::systems::scroll::snap::SnapIntent;
 use crate::systems::scroll::{LINE, area, navigate_to, scroll_to, wheel};
 
 use super::{BarHit, BarHover, Part, bars};
@@ -91,7 +92,8 @@ pub fn press(
             let towards = if point[axis] < hit.bar.thumb[axis] { -1.0 } else { 1.0 };
             let mut wanted = area.offset;
             wanted[axis] += towards * area.page(axis);
-            return navigate_to(state, hit.node, wanted).map(|took| (hit.node, took));
+            let intent = SnapIntent::Directional { origin: area.offset };
+            return navigate_to(state, hit.node, wanted, intent).map(|took| (hit.node, took));
         }
     };
     state.scrollbar_grab = hold.map(|hold| ScrollbarGrab {
@@ -188,5 +190,6 @@ pub fn release(state: &mut MountedUiInstance, grab: ScrollbarGrab, hit: BarHit) 
         .or(LINE);
     let mut wanted = area.offset;
     wanted[grab.axis] += if end == 0 { -step } else { step };
-    navigate_to(state, grab.node, wanted).map(|took| (grab.node, took))
+    let intent = SnapIntent::Directional { origin: area.offset };
+    navigate_to(state, grab.node, wanted, intent).map(|took| (grab.node, took))
 }

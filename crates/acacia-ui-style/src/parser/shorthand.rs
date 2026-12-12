@@ -114,6 +114,26 @@ pub(crate) const SHORTHANDS: &[Shorthand] = &[
         longhands: &["padding-top", "padding-right", "padding-bottom", "padding-left"],
     },
     Shorthand {
+        name: "scroll-padding",
+        expand: layout::expand_scroll_padding,
+        longhands: &[
+            "scroll-padding-top",
+            "scroll-padding-right",
+            "scroll-padding-bottom",
+            "scroll-padding-left",
+        ],
+    },
+    Shorthand {
+        name: "scroll-margin",
+        expand: layout::expand_scroll_margin,
+        longhands: &[
+            "scroll-margin-top",
+            "scroll-margin-right",
+            "scroll-margin-bottom",
+            "scroll-margin-left",
+        ],
+    },
+    Shorthand {
         name: "inset",
         expand: layout::expand_inset,
         longhands: &["top", "right", "bottom", "left"],

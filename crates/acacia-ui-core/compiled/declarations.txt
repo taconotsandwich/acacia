@@ -437,6 +437,8 @@ schema_version 1
 391 nav-right 870300 auto
 392 nav-down 880300 auto
 393 nav-left 890300 auto
+394 scroll-snap-stop 8a0300 normal
+394 scroll-snap-stop 8a0301 always
 400 stroke 900300 none
 400 stroke 900301 currentcolor
 401 contain-intrinsic-block-size 910300 none
@@ -540,3 +542,11 @@ schema_version 1
 530 box-decoration-break 920400 slice
 530 box-decoration-break 920401 clone
 531 accent-color 930400 auto
+550 scroll-padding-top a60402 auto
+551 scroll-padding-right a70402 auto
+552 scroll-padding-bottom a80402 auto
+553 scroll-padding-left a90402 auto
+554 scroll-margin-top aa0400000000 0px
+555 scroll-margin-right ab0400000000 0px
+556 scroll-margin-bottom ac0400000000 0px
+557 scroll-margin-left ad0400000000 0px

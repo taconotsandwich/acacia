@@ -31,7 +31,8 @@ pub fn try_presentation_set_scroll_offset(
     if !offset.iter().all(|value| value.is_finite()) {
         return Err(UiCommandError::WrongValueKind);
     }
-    let Some(advance) = crate::systems::scroll::navigate_scroll(state, node, offset) else {
+    let intent = crate::systems::scroll::snap::SnapIntent::ReSnap;
+    let Some(advance) = crate::systems::scroll::navigate_scroll(state, node, offset, intent) else {
         return Ok(false);
     };
     if let crate::systems::scroll::ScrollAdvance::Moved(delta) = advance {

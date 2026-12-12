@@ -167,3 +167,52 @@ fn css_display_3_blockification_covers_root_flex_grid_float_abspos_contents_and_
     .unwrap();
     assert_eq!(body_before.display, Display::Inline);
 }
+
+#[test]
+fn scroll_snap_stop_padding_and_margin_parse_cascade_and_validate() {
+    let mut builder = TestDom::multi();
+    let root = builder.add_node("html", None, &[], None);
+    let container = builder.add_node("div", Some("c"), &[], Some(root));
+    let item = builder.add_node("div", Some("i"), &[], Some(container));
+    let child = builder.add_node("div", Some("ch"), &[], Some(item));
+    let dom = builder.build();
+
+    let css = r#"
+        #c {
+            scroll-padding: 12px 10% 8px;
+            scroll-padding-left: auto;
+        }
+        #i {
+            scroll-snap-stop: always;
+            scroll-margin: 10px -6px 4px 2em;
+            font-size: 10px;
+        }
+        #ch {
+            scroll-padding-top: -5px;
+            scroll-margin-top: 20%;
+        }
+    "#;
+    let sheet = parse_stylesheet(css).unwrap();
+    let sheets = [sheet];
+    let root_s = resolve_style(&dom, root, None, &sheets);
+    let c_s = resolve_style(&dom, container, Some(&root_s), &sheets);
+    let i_s = resolve_style(&dom, item, Some(&c_s), &sheets);
+    let ch_s = resolve_style(&dom, child, Some(&i_s), &sheets);
+
+    assert_eq!(c_s.scroll_padding.top, LengthPercentageAuto::Px(12.0));
+    assert_eq!(c_s.scroll_padding.right, LengthPercentageAuto::Percent(10.0));
+    assert_eq!(c_s.scroll_padding.bottom, LengthPercentageAuto::Px(8.0));
+    assert_eq!(c_s.scroll_padding.left, LengthPercentageAuto::Auto);
+    assert_eq!(c_s.scroll_snap_stop, ScrollSnapStop::Normal);
+
+    assert_eq!(i_s.scroll_snap_stop, ScrollSnapStop::Always);
+    assert_eq!(i_s.scroll_margin.top, 10.0);
+    assert_eq!(i_s.scroll_margin.right, -6.0);
+    assert_eq!(i_s.scroll_margin.bottom, 4.0);
+    assert_eq!(i_s.scroll_margin.left, 20.0);
+
+    // Non-inherited + invalid negative scroll-padding and percentage scroll-margin refused.
+    assert_eq!(ch_s.scroll_snap_stop, ScrollSnapStop::Normal);
+    assert_eq!(ch_s.scroll_padding.top, LengthPercentageAuto::Auto);
+    assert_eq!(ch_s.scroll_margin.top, 0.0);
+}

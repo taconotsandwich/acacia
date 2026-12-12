@@ -258,6 +258,7 @@ fn damage_classes_match_documented_css_behavior() {
             "nav-right",
             "nav-down",
             "nav-left",
+            "scroll-snap-stop",
             "-acacia-scrollbar-step",
             "-acacia-scrollbar-track-press",
             "-acacia-hit-test-alpha",
@@ -289,7 +290,15 @@ fn damage_classes_match_documented_css_behavior() {
             "-acacia-audio-cue-animationstart",
             "-acacia-audio-cue-animationend",
             "-acacia-audio-cue-animationcancel",
-            "-acacia-audio-cue-volume"
+            "-acacia-audio-cue-volume",
+            "scroll-padding-top",
+            "scroll-padding-right",
+            "scroll-padding-bottom",
+            "scroll-padding-left",
+            "scroll-margin-top",
+            "scroll-margin-right",
+            "scroll-margin-bottom",
+            "scroll-margin-left"
         ],
         "a property that rebuilds nothing must be deliberate"
     );

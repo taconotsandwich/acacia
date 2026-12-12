@@ -1,16 +1,34 @@
+use crate::property::declaration::CssProperty;
 use crate::property::{
     BackgroundBox, BackgroundImage, BackgroundPosition, BackgroundPositionAxis, BackgroundRepeat, BackgroundSize,
     BackgroundSizeValue, BorderImageSliceValue, BorderImageWidthValue, BorderStyle, BoxShadow, Clear, ClipPath,
     FilterList, FilterOp, Float, GradientColorSpace, GradientGeometry, HueInterpolation, InterestDelay,
     LinearDirection, ListStyleType, MaskClip, PositionAlignment, PositionArea, PositionSide, PositionTryFallbacks,
-    ScrollSnapAlign, ScrollSnapAlignValue, ScrollSnapAxis, ScrollSnapStrictness, ScrollSnapType, ShapeRadius, Sides,
-    TrackBreadth, TrackComponent, TrackRepeat, TrackSize, VerticalAlign,
+    ScrollSnapAlign, ScrollSnapAlignValue, ScrollSnapAxis, ScrollSnapStop, ScrollSnapStrictness, ScrollSnapType,
+    ShapeRadius, Sides, TrackBreadth, TrackComponent, TrackRepeat, TrackSize, VerticalAlign,
 };
 use acacia_ui_api::{UiBackgroundRepeatStyle, UiFillRule, UiRadialGradientShape};
 
 use crate::transform::{TransformList, TransformOp};
 
-use super::{fmt_color, fmt_color_or_current, fmt_len, fmt_num, fmt_quoted_string};
+use super::{fmt_color, fmt_color_or_current, fmt_len, fmt_len_auto, fmt_num, fmt_quoted_string};
+
+pub(super) fn fmt_scroll_and_table_property(property: &CssProperty) -> Option<String> {
+    let out = match property {
+        CssProperty::ScrollSnapStop(ScrollSnapStop::Normal) => "normal".to_string(),
+        CssProperty::ScrollSnapStop(ScrollSnapStop::Always) => "always".to_string(),
+        CssProperty::ScrollPaddingTop(value)
+        | CssProperty::ScrollPaddingRight(value)
+        | CssProperty::ScrollPaddingBottom(value)
+        | CssProperty::ScrollPaddingLeft(value) => fmt_len_auto(*value),
+        CssProperty::ScrollMarginTop(px)
+        | CssProperty::ScrollMarginRight(px)
+        | CssProperty::ScrollMarginBottom(px)
+        | CssProperty::ScrollMarginLeft(px) => format!("{}px", fmt_num(*px)),
+        _ => return None,
+    };
+    Some(out)
+}
 
 pub(super) fn fmt_track_components(components: &[TrackComponent]) -> String {
     if components.is_empty() {

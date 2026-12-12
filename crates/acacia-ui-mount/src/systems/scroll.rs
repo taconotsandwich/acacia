@@ -369,9 +369,14 @@ pub(crate) enum ScrollAdvance {
 /// Apply `scroll-snap` and `scroll-behavior` to a navigation or programmatic
 /// scroll target on `node`, starting a smooth glide when `scroll-behavior: smooth`
 /// is set or jumping immediately otherwise.
-pub(crate) fn navigate_scroll(state: &mut MountedUiInstance, node: u32, offset: [f32; 2]) -> Option<ScrollAdvance> {
+pub(crate) fn navigate_scroll(
+    state: &mut MountedUiInstance,
+    node: u32,
+    offset: [f32; 2],
+    intent: snap::SnapIntent,
+) -> Option<ScrollAdvance> {
     let area = area(state.scroll_view(), node)?;
-    let snapped = snap::snap_offset(state.scroll_view(), node, &area, offset);
+    let snapped = snap::snap_offset(state.scroll_view(), node, &area, offset, intent);
     if snapped == area.offset {
         return None;
     }
@@ -385,8 +390,13 @@ pub(crate) fn navigate_scroll(state: &mut MountedUiInstance, node: u32, offset: 
 
 /// Navigate `node` to `offset` with `scroll-snap` and `scroll-behavior` applied,
 /// returning only synchronous movement deltas (smooth scrolls advance via frame ticks).
-pub(crate) fn navigate_to(state: &mut MountedUiInstance, node: u32, offset: [f32; 2]) -> Option<[f32; 2]> {
-    match navigate_scroll(state, node, offset)? {
+pub(crate) fn navigate_to(
+    state: &mut MountedUiInstance,
+    node: u32,
+    offset: [f32; 2],
+    intent: snap::SnapIntent,
+) -> Option<[f32; 2]> {
+    match navigate_scroll(state, node, offset, intent)? {
         ScrollAdvance::Moved(delta) => Some(delta),
         ScrollAdvance::StartedSmooth => None,
     }
@@ -419,13 +429,17 @@ pub fn step(state: &mut MountedUiInstance, from: u32, op: StepOp) -> Option<(u32
     };
     let node = eligible(state.scroll_view(), from, 1, towards)?;
     let area = area(state.scroll_view(), node)?;
-    let wanted = match op {
-        StepOp::PageIncrement | StepOp::PageDecrement => area.offset[1] + towards * area.page(1),
-        StepOp::Home => 0.0,
-        StepOp::End => area.limit()[1],
+    // A page key scrolls in a direction; home and end scroll to a position.
+    let (wanted, intent) = match op {
+        StepOp::PageIncrement | StepOp::PageDecrement => (
+            area.offset[1] + towards * area.page(1),
+            snap::SnapIntent::Directional { origin: area.offset },
+        ),
+        StepOp::Home => (0.0, snap::SnapIntent::ReSnap),
+        StepOp::End => (area.limit()[1], snap::SnapIntent::ReSnap),
         StepOp::Increment | StepOp::Decrement => return None,
     };
-    Some((node, navigate_to(state, node, [area.offset[0], wanted])?))
+    Some((node, navigate_to(state, node, [area.offset[0], wanted], intent)?))
 }
 
 /// Route a pixel movement out of `from` and apply it, axis by axis.
