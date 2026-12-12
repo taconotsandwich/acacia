@@ -72,7 +72,8 @@ fn cmd_pkg_list_with_lockfile() {
     let project_dir = create_test_project(dir.path(), "");
     std::fs::write(
         project_dir.join("packages.lock"),
-        r#"version = 1
+        format!(
+            r#"version = {LOCKFILE_VERSION}
 
 [[package]]
 name = "test-pkg"
@@ -81,6 +82,8 @@ source = "git+https://example.com/test-pkg?tag=v1.0.0"
 commit = "a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0"
 dependencies = []
 "#,
+            LOCKFILE_VERSION = acacia_pkg::lockfile::LOCKFILE_VERSION
+        ),
     )
     .unwrap();
 
@@ -93,7 +96,8 @@ fn cmd_pkg_remove_of_required_dep_fails() {
     let project_dir = create_test_project(dir.path(), "");
     std::fs::write(
         project_dir.join("packages.lock"),
-        r#"version = 1
+        format!(
+            r#"version = {LOCKFILE_VERSION}
 
 [[package]]
 name = "base"
@@ -109,6 +113,8 @@ source = "src"
 commit = "bbb"
 dependencies = []
 "#,
+            LOCKFILE_VERSION = acacia_pkg::lockfile::LOCKFILE_VERSION
+        ),
     )
     .unwrap();
 
@@ -132,7 +138,8 @@ leaf = { path = "../leaf" }
     );
     std::fs::write(
         project_dir.join("packages.lock"),
-        r#"version = 1
+        format!(
+            r#"version = {LOCKFILE_VERSION}
 
 [[package]]
 name = "leaf"
@@ -141,6 +148,8 @@ source = "src"
 commit = "aaa"
 dependencies = []
 "#,
+            LOCKFILE_VERSION = acacia_pkg::lockfile::LOCKFILE_VERSION
+        ),
     )
     .unwrap();
 

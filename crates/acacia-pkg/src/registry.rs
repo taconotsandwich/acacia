@@ -14,10 +14,10 @@ use serde::{Deserialize, Serialize};
 
 use crate::{dependency::PackageDependency, error::PkgError};
 
-pub const REGISTRY_API_V1: u32 = 1;
+pub const REGISTRY_API_VERSION: u32 = 0;
 
 /// Registry every project resolves against when its manifest names no other.
-pub const DEFAULT_REGISTRY_URL: &str = "acacia://registry-v1";
+pub const DEFAULT_REGISTRY_URL: &str = "acacia://registry";
 
 /// A single entry in the registry index file for one version of a package.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -214,11 +214,11 @@ impl PackageRegistry {
             path: path.clone(),
             reason: e.to_string(),
         })?;
-        if config.registry.api_version != REGISTRY_API_V1 {
+        if config.registry.api_version != REGISTRY_API_VERSION {
             return Err(PkgError::ManifestParseError {
                 path,
                 reason: format!(
-                    "registry API version {} is unsupported; expected v1",
+                    "registry API version {} is unsupported; expected {REGISTRY_API_VERSION}",
                     config.registry.api_version
                 ),
             });

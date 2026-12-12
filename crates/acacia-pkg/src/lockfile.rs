@@ -2,7 +2,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::error::PkgError;
 
-pub const LOCKFILE_V1: u32 = 1;
+pub const LOCKFILE_VERSION: u32 = 0;
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(deny_unknown_fields)]
@@ -26,19 +26,19 @@ pub struct LockfileEntry {
 impl Lockfile {
     pub fn new() -> Self {
         Self {
-            version: LOCKFILE_V1,
+            version: LOCKFILE_VERSION,
             packages: Vec::new(),
         }
     }
 
     pub fn from_toml(s: &str) -> Result<Self, PkgError> {
         let lockfile: Self = toml::from_str(s).map_err(|e| PkgError::LockfileParseError(e.to_string()))?;
-        lockfile.require_v1()?;
+        lockfile.require_version()?;
         Ok(lockfile)
     }
 
     pub fn to_toml(&self) -> Result<String, PkgError> {
-        self.require_v1()?;
+        self.require_version()?;
         let mut lockfile = self.clone();
         lockfile.packages.sort_by(|a, b| a.name.cmp(&b.name));
         for entry in &mut lockfile.packages {
@@ -55,12 +55,12 @@ impl Lockfile {
         self.packages.retain(|e| e.name != name);
     }
 
-    fn require_v1(&self) -> Result<(), PkgError> {
-        if self.version == LOCKFILE_V1 {
+    fn require_version(&self) -> Result<(), PkgError> {
+        if self.version == LOCKFILE_VERSION {
             return Ok(());
         }
         Err(PkgError::LockfileParseError(format!(
-            "lockfile version {} is unsupported; expected v1",
+            "lockfile version {} is unsupported; expected {LOCKFILE_VERSION}",
             self.version
         )))
     }
