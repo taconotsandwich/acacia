@@ -89,8 +89,7 @@
       <label class="motion-database-heading">Trajectory</label>
       <div id="motion-database-trajectory" acacia-items="motion-database-trajectory" acacia-item-template="motion-database-trajectory-time"></div>
       <div class="motion-database-row"><button id="motion-database-add-time" class="btn btn-sm" command="--motion-database-add-time" acacia-focusable="false">Add time</button></div>
-      <label id="motion-database-config-issue" class="motion-database-issue" acacia-bind-hidden="!motion-database-has-config-issue" acacia-bind-text="motion-database-config-issue"></label>
-      <label class="motion-database-heading">Clips</label>
+      <label id="motion-database-config-issue" class="motion-database-issue" acacia-bind-hidden="!motion-database-has-config-issue" acacia-bind-text="motion-database-config-issue"></label><label class="motion-database-heading">Clips</label>
       <div id="motion-database-clips" acacia-items="motion-database-clips" acacia-item-template="motion-database-clip"></div>
       <div class="motion-database-row"><button id="motion-database-add-clip" class="btn btn-sm btn-primary" command="--motion-database-add-clip" acacia-focusable="false">Add clip</button></div>
       <label class="motion-database-heading">Try a search. These settings belong to the graph node that plays a database, so they are not saved here.</label>
@@ -100,9 +99,7 @@
       <div class="motion-database-row"><label>Desired velocity X</label><div class="field field-sm"><input id="motion-database-search-velocity-x" aria-label="Desired velocity X" acacia-bind-value="motion-database-search-velocity-x"></div><label>Z</label><div class="field field-sm"><input id="motion-database-search-velocity-z" aria-label="Desired velocity Z" acacia-bind-value="motion-database-search-velocity-z"></div></div>
       <div class="motion-database-row"><label>Desired facing X</label><div class="field field-sm"><input id="motion-database-search-facing-x" aria-label="Desired facing X" acacia-bind-value="motion-database-search-facing-x"></div><label>Z</label><div class="field field-sm"><input id="motion-database-search-facing-z" aria-label="Desired facing Z" acacia-bind-value="motion-database-search-facing-z"></div></div>
       <div class="motion-database-row"><label>Time (seconds)</label><div class="field field-sm"><input id="motion-database-time" aria-label="Preview time" acacia-bind-value="motion-database-time"></div></div>
-      <label id="motion-database-preview-status" class="motion-database-status" acacia-bind-text="motion-database-preview-status"></label>
-      <label id="motion-database-playback" class="motion-database-status" acacia-bind-text="motion-database-playback"></label>
-      <label id="motion-database-query" class="motion-database-status" acacia-bind-text="motion-database-query"></label>
+      <label id="motion-database-preview-status" class="motion-database-status" acacia-bind-text="motion-database-preview-status"></label><label id="motion-database-playback" class="motion-database-status" acacia-bind-text="motion-database-playback"></label><label id="motion-database-query" class="motion-database-status" acacia-bind-text="motion-database-query"></label>
       <div id="motion-database-candidates" acacia-items="motion-database-candidates" acacia-item-template="motion-database-candidate"></div>
     </div>
   </div>
