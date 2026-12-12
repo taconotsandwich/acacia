@@ -68,7 +68,7 @@ fn project_caches_authoritative_reference_editor_metadata_and_refreshes_it_on_op
 #[test]
 fn parse_script_descriptors_rejects_undecodable_field() {
     let json = r#"{
-        "schemaVersion": $SCHEMA_V1,
+        "schemaVersion": $SCHEMA,
         "components": [{
             "id": "00000000-0000-0000-0000-000000000001",
             "key": "script://GameAssembly/Game.Mover",
@@ -81,8 +81,8 @@ fn parse_script_descriptors_rejects_undecodable_field() {
         }]
     }"#
     .replace(
-        "$SCHEMA_V1",
-        &acacia_api_manifest::DescriptorManifest::SCHEMA_V1.to_string(),
+        "$SCHEMA",
+        &acacia_api_manifest::DescriptorManifest::SCHEMA.to_string(),
     );
     let by_name = parse_script_descriptors(&json);
     assert!(by_name.is_empty());
@@ -92,7 +92,10 @@ fn parse_script_descriptors_rejects_undecodable_field() {
 fn parse_script_descriptors_tolerates_malformed_manifest() {
     assert!(parse_script_descriptors("not json").is_empty());
     assert!(parse_script_descriptors("{}").is_empty());
-    assert!(parse_script_descriptors(r#"{"schemaVersion":1,"components":[]}"#).is_empty());
+    assert!(parse_script_descriptors(&format!(
+        r#"{{"schemaVersion":{schema},"components":[]}}"#,
+        schema = acacia_api_manifest::DescriptorManifest::SCHEMA
+    )).is_empty());
 }
 
 #[test]
@@ -105,13 +108,16 @@ fn load_script_behavior_manifest_attaches_descriptor_fields_by_full_name() {
     std::fs::create_dir_all(&scripts_dir).unwrap();
     write_fieldless_behavior_metadata(
         &scripts_dir,
-        r#"{"schemaVersion": 1, "behaviors": [
-            {"fullName": "Game.Mover", "name": "Mover", "typeId": 1, "callbackMask": 0, "dimension": "general"}
-        ]}"#,
+        &format!(
+        r#"{{"schemaVersion": {schema}, "behaviors": [
+            {{"fullName": "Game.Mover", "name": "Mover", "typeId": 1, "callbackMask": 0, "dimension": "general"}}
+        ]}}"#,
+        schema = acacia_script_fields::field_map::BEHAVIOR_MANIFEST_SCHEMA
+    ),
     );
     std::fs::write(
         scripts_dir.join(DESCRIPTOR_MANIFEST_FILE),
-        r#"{"schemaVersion": $SCHEMA_V1, "components": [{
+        r#"{"schemaVersion": $SCHEMA, "components": [{
             "id": "$MOVER_ID",
             "key": "script://GameAssembly/Game.Mover",
             "name": "Mover", "displayName": "Mover", "category": "scripting", "dimension": "any",
@@ -121,8 +127,8 @@ fn load_script_behavior_manifest_attaches_descriptor_fields_by_full_name() {
             ]
         }]}"#
             .replace(
-                "$SCHEMA_V1",
-                &acacia_api_manifest::DescriptorManifest::SCHEMA_V1.to_string(),
+                "$SCHEMA",
+                &acacia_api_manifest::DescriptorManifest::SCHEMA.to_string(),
             )
             .replace(
                 "$MOVER_ID",
@@ -146,9 +152,12 @@ fn load_script_behavior_manifest_without_descriptor_manifest_leaves_fields_empty
     // A behaviour manifest with no sibling descriptor manifest still loads:
     // every script simply has no inspector fields.
     let behaviors = load_behavior_manifest_json(
-        r#"{"schemaVersion": 1, "behaviors": [
-            {"fullName": "Game.Mover", "name": "Mover", "typeId": 1, "callbackMask": 0, "dimension": "general"}
-        ]}"#,
+        &format!(
+        r#"{{"schemaVersion": {schema}, "behaviors": [
+            {{"fullName": "Game.Mover", "name": "Mover", "typeId": 1, "callbackMask": 0, "dimension": "general"}}
+        ]}}"#,
+        schema = acacia_script_fields::field_map::BEHAVIOR_MANIFEST_SCHEMA
+    ),
     )
     .unwrap();
     assert_eq!(behaviors.len(), 1);
@@ -158,19 +167,36 @@ fn load_script_behavior_manifest_without_descriptor_manifest_leaves_fields_empty
 #[test]
 fn behavior_manifest_mirrors_require_exact_v1_records() {
     for json in [
-        r#"{"schemaVersion":1,"behaviors":[],"unexpected":true}"#,
-        r#"{"schemaVersion":1,"behaviors":[{"fullName":"Game.Mover","name":"Mover","typeId":1,"callbackMask":0,"dimension":"general","unexpected":true}]}"#,
+        &format!(
+        r#"{{"schemaVersion":{schema},"behaviors":[],"unexpected":true}}"#,
+        schema = acacia_script_fields::field_map::BEHAVIOR_MANIFEST_SCHEMA
+    ),
+        &format!(
+        r#"{{"schemaVersion":{schema},"behaviors":[{{"fullName":"Game.Mover","name":"Mover","typeId":1,
+             "callbackMask":0,"dimension":"general","unexpected":true}}]}}"#,
+        schema = acacia_script_fields::field_map::BEHAVIOR_MANIFEST_SCHEMA
+    ),
     ] {
         assert!(load_behavior_manifest_json(json).is_err());
     }
 
     let mut behavior = native_behavior_json("game::Mover", "Mover", 1, 0, serde_json::json!([]));
-    let valid = serde_json::json!({ "schemaVersion": 1, "behaviors": [behavior.clone()] });
+    let valid = serde_json::json!({
+        "schemaVersion": acacia_api_manifest::NATIVE_MANIFEST_SCHEMA,
+        "behaviors": [behavior.clone()],
+    });
     assert!(parse_native_script_behaviors(&valid.to_string()).is_ok());
     behavior["unexpected"] = true.into();
     for json in [
-        r#"{"schemaVersion":1,"behaviors":[],"unexpected":true}"#.to_string(),
-        serde_json::json!({ "schemaVersion": 1, "behaviors": [behavior] }).to_string(),
+        format!(
+        r#"{{"schemaVersion":{schema},"behaviors":[],"unexpected":true}}"#,
+        schema = acacia_api_manifest::NATIVE_MANIFEST_SCHEMA
+    ),
+        serde_json::json!({
+            "schemaVersion": acacia_api_manifest::NATIVE_MANIFEST_SCHEMA,
+            "behaviors": [behavior],
+        })
+        .to_string(),
     ] {
         assert!(parse_native_script_behaviors(&json).is_err());
     }
@@ -253,12 +279,12 @@ fn load_script_descriptors_reports_broken_for_inexact_manifest_objects() {
                 }}]
             }}]
         }}"#,
-        acacia_api_manifest::DescriptorManifest::SCHEMA_V1,
+        acacia_api_manifest::DescriptorManifest::SCHEMA,
         key.descriptor_id(),
         key.as_str()
     );
 
-    let schema_version = acacia_api_manifest::DescriptorManifest::SCHEMA_V1;
+    let schema_version = acacia_api_manifest::DescriptorManifest::SCHEMA;
     for manifest in [
         format!(r#"{{"schemaVersion":{schema_version}}}"#),
         format!(r#"{{"schemaVersion":{schema_version},"components":[],"unexpected":true}}"#),
@@ -541,7 +567,11 @@ fn native_behavior_manifest_resolves_a_renamed_rust_script_and_saves_its_current
     );
     behavior["formerNames"] = serde_json::json!(["game::Mover"]);
     let behaviors = parse_native_script_behaviors(
-        &serde_json::json!({ "schemaVersion": 1, "behaviors": [behavior] }).to_string(),
+        &serde_json::json!({
+            "schemaVersion": acacia_api_manifest::NATIVE_MANIFEST_SCHEMA,
+            "behaviors": [behavior],
+        })
+        .to_string(),
     )
     .unwrap();
     assert_eq!(behaviors[0].former_names, ["game::Mover"]);
@@ -551,7 +581,7 @@ fn native_behavior_manifest_resolves_a_renamed_rust_script_and_saves_its_current
     let header = NodeHeader {
         id: Uuid::new_v4(),
         name: "main".to_string(),
-        format_version: 1,
+        format_version: acacia_node::NODE_FILE_FORMAT,
         settings: NodeSettings::default(),
     };
     state.set_world_document("assets/worlds/main.acacia", &header);

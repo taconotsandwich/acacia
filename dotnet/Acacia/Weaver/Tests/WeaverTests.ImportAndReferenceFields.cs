@@ -5,6 +5,8 @@ using Mono.Cecil;
 using Mono.Cecil.Cil;
 using Xunit;
 
+using static Acacia.Weaver.ShippedMetadataCanonicalizer;
+
 namespace Acacia.Weaver.Tests;
 
 public sealed partial class WeaverTests
@@ -175,7 +177,8 @@ public sealed partial class WeaverTests
     {
         var dll = BuildTier1FixtureAssembly(withLdflda: false);
         var fieldlessManifest =
-            "{\"schemaVersion\":1,\"referenceTypes\":[],\"types\":[{\"fullName\":\"" + MoverFqn +
+            "{\"schemaVersion\":" + EcsManifestSchema +
+                ",\"referenceTypes\":[],\"types\":[{\"fullName\":\"" + MoverFqn +
             "\",\"typeId\":1,\"fixedFields\":[]," +
             "\"dynamicFields\":[],\"aggregateFields\":[]}]}";
         ReplaceManifestJsonRaw(dll, fieldlessManifest);

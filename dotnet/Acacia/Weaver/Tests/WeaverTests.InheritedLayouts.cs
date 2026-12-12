@@ -2,6 +2,8 @@ using Mono.Cecil;
 using Mono.Cecil.Cil;
 using Xunit;
 
+using static Acacia.Weaver.ShippedMetadataCanonicalizer;
+
 namespace Acacia.Weaver.Tests;
 
 public sealed partial class WeaverTests
@@ -105,17 +107,17 @@ public sealed partial class WeaverTests
             "Speed",
             "Range");
 
-        TypeDefinition manifest = AddManifest(module, "{\"schemaVersion\":1,\"types\":[]}");
+        TypeDefinition manifest = AddManifest(module, "{\"schemaVersion\":" + EcsManifestSchema + ",\"types\":[]}");
         if (describeBase)
         {
             AddManifestConst(
                 module,
                 manifest,
                 "InheritableBasesJson",
-                WithStrictSchemaV1(FloatFieldsManifest(SharedBaseName, 2, "Speed", "Range")));
+                WithStrictSchema(FloatFieldsManifest(SharedBaseName, 2, "Speed", "Range")));
         }
 
-        WriteSchemaV1FixtureAssembly(assembly, dll);
+        WriteFixtureAssembly(assembly, dll);
         return dll;
     }
 
@@ -136,7 +138,7 @@ public sealed partial class WeaverTests
             shared.MainModule.GetType(FixtureNamespace, SharedBaseName),
             "Own");
         AddManifest(module, FloatFieldsManifest(DerivedScriptName, 1, manifestFields));
-        WriteSchemaV1FixtureAssembly(assembly, dll);
+        WriteFixtureAssembly(assembly, dll);
         return dll;
     }
 
@@ -211,7 +213,8 @@ public sealed partial class WeaverTests
         IEnumerable<string> entries = fields.Select(field =>
             $"{{\"name\":\"{field}\",\"rustType\":\"test\",\"memberPath\":[\"{field}\"],\"size\":4,\"align\":4," +
             "\"typeTag\":0,\"hasInitializer\":false,\"defaultValue\":0}");
-        return $"{{\"schemaVersion\":1,\"types\":[{{\"fullName\":\"{FixtureNamespace}.{script}\",\"typeId\":{typeId}," +
+        return $"{{\"schemaVersion\":{EcsManifestSchema}," +
+            $"\"types\":[{{\"fullName\":\"{FixtureNamespace}.{script}\",\"typeId\":{typeId}," +
             $"\"fixedFields\":[{string.Join(",", entries)}],\"dynamicFields\":[],\"aggregateFields\":[]}}]}}";
     }
 }

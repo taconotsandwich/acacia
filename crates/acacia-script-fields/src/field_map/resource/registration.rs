@@ -44,7 +44,7 @@ impl FieldMapResource {
         Ok(())
     }
 
-    /// Split one runtime registration set into the types paired v1 metadata
+    /// Split one runtime registration set into the types paired metadata
     /// accepts and the ones it refuses.
     ///
     /// Only a set that contradicts itself -- one script name or type ID staged

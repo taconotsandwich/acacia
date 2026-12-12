@@ -292,7 +292,7 @@ fn reload_native_script_behaviors_installs_the_manifest_on_disk() {
     write_native_manifest(
         temp.path(),
         &serde_json::json!({
-            "schemaVersion": 1,
+            "schemaVersion": acacia_script_fields::field_map::BEHAVIOR_MANIFEST_SCHEMA,
             "behaviors": [{
                 "fullName": spinner.full_name,
                 "name": spinner.simple_name,

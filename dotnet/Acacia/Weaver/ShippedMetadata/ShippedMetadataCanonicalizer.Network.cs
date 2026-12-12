@@ -25,7 +25,7 @@ internal static partial class ShippedMetadataCanonicalizer
             return 0;
 
         var bytes = new List<byte>();
-        PushString(bytes, "acacia-script-network-schema-v1");
+        PushString(bytes, "acacia-script-network-schema");
         PushUInt32(bytes, checked((uint)selectedCount));
         uint fieldId = 1;
         foreach (CanonicalFieldLayout field in fixedFields)

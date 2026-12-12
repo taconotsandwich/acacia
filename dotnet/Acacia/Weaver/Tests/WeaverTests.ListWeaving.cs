@@ -2,6 +2,8 @@ using Mono.Cecil;
 using Mono.Cecil.Cil;
 using Xunit;
 
+using static Acacia.Weaver.ShippedMetadataCanonicalizer;
+
 namespace Acacia.Weaver.Tests;
 
 public sealed partial class WeaverTests
@@ -396,7 +398,8 @@ public sealed partial class WeaverTests
             module.TypeSystem.String)
         {
             Constant =
-                "{\"schemaVersion\":1,\"types\":[{\"fullName\":\"" + MoverFqn + "\",\"typeId\":1," +
+                "{\"schemaVersion\":" + EcsManifestSchema +
+                    ",\"types\":[{\"fullName\":\"" + MoverFqn + "\",\"typeId\":1," +
                 "\"fixedFields\":[{\"name\":\"Speed\",\"rustType\":\"test\",\"memberPath\":[\"Speed\"],\"size\":" + speedSize +
                 ",\"align\":" + speedAlign + ",\"typeTag\":" + speedTag +
                 ",\"hasInitializer\":true,\"defaultValue\":10.0}" +
@@ -404,7 +407,7 @@ public sealed partial class WeaverTests
         };
         manifest.Fields.Add(json);
 
-        WriteSchemaV1FixtureAssembly(assembly, dll);
+        WriteFixtureAssembly(assembly, dll);
 
         // Mirror a real game output layout: the engine sits next to the game
         // assembly, so ILVerify's assembly-directory reference glob resolves it.

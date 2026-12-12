@@ -13,7 +13,7 @@ public static partial class ShippedMetadataCompiler
     private const string DataManifestTypeFullName = "Acacia.Generated.DataAssetManifest";
     private const string BehaviorTaskManifestTypeFullName = "Acacia.Generated.BehaviorTaskManifest";
     private const string ZoneSchemaManifestTypeFullName = "Acacia.Generated.ZoneSchemaManifest";
-    private const string EmptyZoneSchemaManifest = "{\"schemaVersion\":1,\"schemas\":[]}";
+    internal static readonly string EmptyZoneSchemaManifest = $"{{\"schemaVersion\":{ManifestSchema},\"schemas\":[]}}";
     private const string EngineAssemblyName = "Acacia.Engine";
     private const string DescriptorManifestTypeFullName =
         ManagedTypeNames.GeneratedDescriptorManifest;
@@ -48,9 +48,9 @@ public static partial class ShippedMetadataCompiler
                     SHA256.HashData(snapshot),
                     fullPath,
                     new CanonicalAssemblyMetadata([], [], []),
-                    $"{{\"schemaVersion\":{ManifestSchemaV1},\"behaviors\":[]}}",
-                    $"{{\"schemaVersion\":{ManifestSchemaV1},\"types\":[]}}",
-                    $"{{\"schemaVersion\":{ManifestSchemaV1},\"components\":[]}}",
+                    $"{{\"schemaVersion\":{ManifestSchema},\"behaviors\":[]}}",
+                    $"{{\"schemaVersion\":{ManifestSchema},\"types\":[]}}",
+                    $"{{\"schemaVersion\":{ManifestSchema},\"components\":[]}}",
                     ReadBehaviorTaskManifest(assembly),
                     EmptyZoneSchemaManifest);
             }
@@ -58,11 +58,11 @@ public static partial class ShippedMetadataCompiler
                 $"shipped assembly '{assembly.Name.FullName}' is not woven; canonical metadata " +
                 "can only be emitted from the exact post-weave IL.");
         }
-        if (version != Weaver.V1)
+        if (version != Weaver.Version)
         {
             throw new WeaverException(
                 $"shipped assembly '{assembly.Name.FullName}' carries " +
-                $"{MarkerPass.MarkerFullName}: unsupported version {version}; expected {Weaver.V1}.");
+                $"{MarkerPass.MarkerFullName}: unsupported version {version}; expected {Weaver.Version}.");
         }
 
         string manifestJson = ReadLiteral(

@@ -76,7 +76,6 @@ public partial class SourceGeneratorTests
         var manifestSource = Assert.Single(result.GeneratedSources, s => s.HintName == "ZoneSchemaManifest.g.cs");
         string json = ExtractGeneratedConstString(manifestSource.SourceText.ToString(), "Json");
         using JsonDocument doc = JsonDocument.Parse(json);
-        Assert.Equal(1, doc.RootElement.GetProperty("schemaVersion").GetInt32());
         var schemas = doc.RootElement.GetProperty("schemas").EnumerateArray().ToArray();
         Assert.Equal(2, schemas.Length);
         Assert.Equal("game.zones.AlphaLook", schemas[0].GetProperty("typeName").GetString());

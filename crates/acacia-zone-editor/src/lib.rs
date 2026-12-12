@@ -19,6 +19,9 @@ pub mod layers;
 pub mod name_scope;
 #[cfg(feature = "host")]
 pub mod profile;
+
+#[cfg(feature = "host")]
+pub use acacia_scripting_core::zone_schema_records::MANAGED_ZONE_MANIFEST_SCHEMA;
 #[cfg(feature = "runtime")]
 pub mod runtime;
 #[cfg(feature = "shell")]

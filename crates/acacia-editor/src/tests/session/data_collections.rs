@@ -5,34 +5,39 @@ use crate::presentation::{
 };
 use crate::state::ComponentArrayOp;
 
-const MANIFEST: &str = r#"{
-    "schemaVersion": 1,
-    "types": [{
+fn manifest() -> String {
+    format!(
+        r#"{{
+    "schemaVersion": {schema},
+    "types": [{{
         "fullName": "Game.Scripts.WaveData",
         "name": "WaveData",
         "typeId": 9218765432101234567,
-        "fields": [{
+        "fields": [{{
             "name": "waves",
             "tomlKey": "waves",
-            "type": {
+            "type": {{
                 "kind": "array",
-                "element": {
+                "element": {{
                     "kind": "table",
-                    "fields": [{
+                    "fields": [{{
                         "name": "delay",
                         "displayName": "Delay",
-                        "ty": { "kind": "f32" },
-                        "visibility": {
+                        "ty": {{ "kind": "f32" }},
+                        "visibility": {{
                             "serializable": true,
                             "editorVisible": true,
                             "scriptVisible": true
-                        }
-                    }]
-                }
-            }
-        }]
-    }]
-}"#;
+                        }}
+                    }}]
+                }}
+            }}
+        }}]
+    }}]
+}}"#,
+        schema = crate::project::DATA_MANIFEST_SCHEMA
+    )
+}
 
 /// A session on a project holding the data asset `waves`, selected in the
 /// Inspector, and the asset's source file.
@@ -42,7 +47,7 @@ fn session_with_waves() -> (tempfile::TempDir, EditorSession, std::path::PathBuf
     let (mut session, _) = EditorSession::create_project(&project_dir, None).unwrap();
     let scripts = project_dir.join("builds/editor/debug/scripts-native");
     std::fs::create_dir_all(&scripts).unwrap();
-    std::fs::write(scripts.join(crate::data_fields::DATA_MANIFEST_FILE), MANIFEST).unwrap();
+    std::fs::write(scripts.join(crate::data_fields::DATA_MANIFEST_FILE), manifest()).unwrap();
     let source = project_dir.join("assets/waves.acaciadata");
     std::fs::write(
         &source,
@@ -214,17 +219,22 @@ fn a_settings_list_of_records_edits_through_its_inspector_rows() {
 
 /// A data type whose header a typed importer imports: the material shader
 /// importer resolves its `shader` reference and refuses it by field.
-const SHADER_MANIFEST: &str = r#"{
-    "schemaVersion": 1,
-    "types": [{
+fn shader_manifest() -> String {
+    format!(
+        r#"{{
+    "schemaVersion": {schema},
+    "types": [{{
         "fullName": "acacia.material.materialshader",
         "name": "acacia.material.materialshader",
         "typeId": 1234567890123456789,
         "fields": [
-            { "name": "shader", "tomlKey": "shader", "type": { "kind": "string" } }
+            {{ "name": "shader", "tomlKey": "shader", "type": {{ "kind": "string" }} }}
         ]
-    }]
-}"#;
+    }}]
+}}"#,
+        schema = crate::project::DATA_MANIFEST_SCHEMA
+    )
+}
 
 #[test]
 fn an_edit_that_stops_importing_marks_its_row_until_it_imports_again() {
@@ -233,12 +243,12 @@ fn an_edit_that_stops_importing_marks_its_row_until_it_imports_again() {
     let (mut session, _) = EditorSession::create_project(&project_dir, None).unwrap();
     let scripts = project_dir.join("builds/editor/debug/scripts-native");
     std::fs::create_dir_all(&scripts).unwrap();
-    std::fs::write(scripts.join(crate::data_fields::DATA_MANIFEST_FILE), SHADER_MANIFEST).unwrap();
+    std::fs::write(scripts.join(crate::data_fields::DATA_MANIFEST_FILE), shader_manifest()).unwrap();
     std::fs::write(project_dir.join("assets/target.acaciadata"), "type = \"Placeholder\"\n").unwrap();
     assert!(session.register_asset("assets/target.acaciadata").is_success());
     std::fs::write(
         project_dir.join("assets/look.acaciadata"),
-        "type = \"acacia.material.materialshader\"\nschema = 2\n\
+        "type = \"acacia.material.materialshader\"\n\
          shader = \"project://assets/target.acaciadata\"\n",
     )
     .unwrap();

@@ -11,6 +11,7 @@ use crate::reference_table::{ReferenceSchema, script_packet_layout_fingerprint};
 use crate::field_map::DeterministicFieldIds;
 use crate::field_map::QuarantinedScript;
 
+use super::BEHAVIOR_MANIFEST_SCHEMA;
 use super::container::parse_field_map;
 use super::types::{
     FieldBlobEntry, FieldMapMetadata, ReferenceBinding, ReferenceContract, ReferenceContractId,
@@ -20,7 +21,6 @@ use super::types::{
 use super::types::{ReferenceFieldRole, SerializedTypeOwnerKind};
 
 static NEXT_FIELD_MAP_INSTANCE_ID: AtomicU64 = AtomicU64::new(1);
-const BEHAVIOR_MANIFEST_SCHEMA_V1: u64 = 1;
 
 fn mint_field_map_instance_id() -> u64 {
     NEXT_FIELD_MAP_INSTANCE_ID

@@ -1,4 +1,4 @@
-//! Loader for the strict v1 `field_map.bin` metadata emitted from shipped woven
+//! Loader for the strict `field_map.bin` metadata emitted from shipped woven
 //! IL. Each entry describes a script type's ECS-backed serialized field blob
 //! layout and its canonical layout fingerprint.
 //!
@@ -15,6 +15,8 @@
 //! - [`resource`]: the ECS `FieldMapResource` world resource.
 
 use alloc::string::String;
+
+pub const BEHAVIOR_MANIFEST_SCHEMA: u64 = 0;
 
 /// One refused script type, carrying the validation text that refused it.
 #[derive(Clone, Debug, Eq, PartialEq)]

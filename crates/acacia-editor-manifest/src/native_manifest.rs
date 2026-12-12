@@ -7,7 +7,7 @@ use acacia_api_desc::{
     DescriptorValue, FieldAttribute, FieldDescriptor, FieldType, FieldVisibility,
 };
 use acacia_api_manifest::{
-    NATIVE_BEHAVIOR_MANIFEST_FILE, NATIVE_DATA_MANIFEST_FILE, NATIVE_MANIFEST_SCHEMA_V1, NativeBehaviorEntry,
+    NATIVE_BEHAVIOR_MANIFEST_FILE, NATIVE_DATA_MANIFEST_FILE, NATIVE_MANIFEST_SCHEMA, NativeBehaviorEntry,
     NativeBehaviorManifest, NativeDataEntry, NativeDataManifest,
 };
 use acacia_script_manifest::{DataJson, FieldJson, FieldKind, ScriptJson, ScriptManifestJson};
@@ -61,7 +61,7 @@ fn write_behavior_manifest(mut behaviors: Vec<NativeBehaviorEntry>, scripts_dir:
             .then(left.type_id.cmp(&right.type_id))
     });
     let manifest = NativeBehaviorManifest {
-        schema_version: NATIVE_MANIFEST_SCHEMA_V1,
+        schema_version: NATIVE_MANIFEST_SCHEMA,
         behaviors,
     };
     write_manifest_file("behavior", NATIVE_BEHAVIOR_MANIFEST_FILE, &manifest, scripts_dir)
@@ -74,7 +74,7 @@ fn write_data_manifest(mut types: Vec<NativeDataEntry>, scripts_dir: &Path) -> R
             .then(left.type_id.cmp(&right.type_id))
     });
     let manifest = NativeDataManifest {
-        schema_version: NATIVE_MANIFEST_SCHEMA_V1,
+        schema_version: NATIVE_MANIFEST_SCHEMA,
         types,
     };
     write_manifest_file("data", NATIVE_DATA_MANIFEST_FILE, &manifest, scripts_dir)

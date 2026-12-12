@@ -230,11 +230,12 @@ fn reference_rid_fixed_and_dynamic_wires_are_u64_le_bounded_by_i64_max() {
 #[test]
 fn field_map_rejects_unsupported_versions() {
     let mut data = build_field_map_bin(&[]);
-    data[4..6].copy_from_slice(&u16::MAX.to_le_bytes());
-    assert!(parse_field_map(&data)
-        .unwrap_err()
-        .to_string()
-        .contains(&format!("unsupported field_map version: {}", u16::MAX)));
+    let unsupported = FIELD_MAP_VERSION + 1;
+    assert!(parse_field_map(&data).is_ok());
+    data[4..6].copy_from_slice(&unsupported.to_le_bytes());
+    assert!(parse_field_map(&data).unwrap_err().to_string().contains(&format!(
+        "unsupported field_map version: {unsupported}; expected {FIELD_MAP_VERSION}"
+    )));
 }
 
 #[test]
@@ -370,7 +371,7 @@ fn field_map_v1_rejects_unsupported_fixed_tags_and_invalid_blob_geometry() {
 fn field_map_rejects_unsorted_and_unused_reference_contracts() {
     let mut unsorted = Vec::new();
     unsorted.extend_from_slice(MAGIC);
-    unsorted.extend_from_slice(&FIELD_MAP_V1.to_le_bytes());
+    unsorted.extend_from_slice(&FIELD_MAP_VERSION.to_le_bytes());
     unsorted.extend_from_slice(&2u16.to_le_bytes());
     write_test_string(&mut unsorted, "Game.ZContract");
     unsorted.extend_from_slice(&0u16.to_le_bytes());
@@ -387,7 +388,7 @@ fn field_map_rejects_unsorted_and_unused_reference_contracts() {
     let implementer_id = xxhash_rust::xxh64::xxh64(implementer_name.as_bytes(), 0);
     let mut unused = Vec::new();
     unused.extend_from_slice(MAGIC);
-    unused.extend_from_slice(&FIELD_MAP_V1.to_le_bytes());
+    unused.extend_from_slice(&FIELD_MAP_VERSION.to_le_bytes());
     unused.extend_from_slice(&1u16.to_le_bytes());
     write_test_string(&mut unused, "Game.IAbility");
     unused.extend_from_slice(&1u16.to_le_bytes());
@@ -461,14 +462,7 @@ fn field_map_v1_round_trips_canonical_metadata() {
 }
 
 #[test]
-fn field_map_rejects_unsupported_versions_and_invalid_canonical_paths() {
-    let mut unsupported = build_field_map_bin(&[]);
-    unsupported[4..6].copy_from_slice(&u16::MAX.to_le_bytes());
-    assert!(parse_field_map(&unsupported)
-        .unwrap_err()
-        .to_string()
-        .contains(&format!("unsupported field_map version: {}", u16::MAX)));
-
+fn field_map_rejects_invalid_canonical_paths() {
     for reserved in ["__acacia", "__acacia.enabled"] {
         let mut reserved_field = strict_field_map_entry();
         reserved_field.fields[0].name = reserved.into();

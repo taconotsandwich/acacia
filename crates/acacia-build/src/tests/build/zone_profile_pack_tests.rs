@@ -1,7 +1,7 @@
 use acacia_core::Asset;
 
 fn publish_typed_registry(project_root: &Path, entries: &[(AssetId, &str, &str, &str)]) {
-    let mut registry_toml = String::from("schema = 1\n\n");
+    let mut registry_toml = format!("schema = {FIXTURE_REGISTRY_SCHEMA}\n\n");
     for (asset_id, path, type_name, importer_id) in entries {
         let registry_path = if path.starts_with("assets/") {
             (*path).to_owned()
@@ -217,7 +217,7 @@ fn pack_validates_native_and_managed_zone_schemas_and_asset_references() {
     std::fs::write(
         &managed_manifest,
         serde_json::json!({
-            "schemaVersion": 1,
+            "schemaVersion": acacia_scripting_core::zone_schema_records::MANAGED_ZONE_MANIFEST_SCHEMA,
             "schemas": [{
                 "typeName": "game.cs.ZoneLook",
                 "resolveMode": "Ordered",
@@ -432,7 +432,7 @@ fn build_zone_registry_loads_default_managed_manifest_for_native_and_web() {
         std::fs::write(
             &manifest_path,
             serde_json::json!({
-                "schemaVersion": 1,
+                "schemaVersion": acacia_scripting_core::zone_schema_records::MANAGED_ZONE_MANIFEST_SCHEMA,
                 "schemas": [{
                     "typeName": "game.cs.DefaultManifestZone",
                     "resolveMode": "Ordered",

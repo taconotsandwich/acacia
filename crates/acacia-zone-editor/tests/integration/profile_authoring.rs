@@ -182,7 +182,7 @@ fn all_kinds_schema() -> ZoneSchema {
 
 fn managed_manifest_json(schema: &ZoneSchema) -> String {
     serde_json::to_string_pretty(&serde_json::json!({
-        "schemaVersion": 1,
+        "schemaVersion": acacia_scripting_core::zone_schema_records::MANAGED_ZONE_MANIFEST_SCHEMA,
         "schemas": [{
             "typeName": schema.type_name,
             "resolveMode": schema.resolve_mode,
@@ -209,7 +209,7 @@ fn publish_good_node_asset(service: &acacia_import::ProjectImportService, state:
         header: NodeHeader {
             id: header_id.uuid(),
             name: "GoodCurve".to_string(),
-            format_version: 1,
+            format_version: acacia_node::NODE_FILE_FORMAT,
             settings: NodeSettings::default(),
         },
         nodes: vec![NodeData {

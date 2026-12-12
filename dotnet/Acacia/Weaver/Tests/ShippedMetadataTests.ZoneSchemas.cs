@@ -1,6 +1,8 @@
 using System.Text.Json;
 using Xunit;
 
+using static Acacia.Weaver.ShippedMetadataCompiler;
+
 namespace Acacia.Weaver.Tests;
 
 public sealed partial class ShippedMetadataTests
@@ -24,9 +26,9 @@ public sealed partial class ShippedMetadataTests
     [Fact]
     public void Merge_sorts_zone_schemas_and_writes_manifest_file()
     {
-        string zulu = """
+        string zulu = $$"""
             {
-              "schemaVersion": 1,
+              "schemaVersion": {{ManifestSchema}},
               "schemas": [{
                 "typeName": "game.Zulu",
                 "resolveMode": "Ordered",
@@ -38,9 +40,9 @@ public sealed partial class ShippedMetadataTests
               }]
             }
             """;
-        string alpha = """
+        string alpha = $$"""
             {
-              "schemaVersion": 1,
+              "schemaVersion": {{ManifestSchema}},
               "schemas": [{
                 "typeName": "game.Alpha",
                 "resolveMode": "Normalized",
@@ -68,8 +70,10 @@ public sealed partial class ShippedMetadataTests
     [Fact]
     public void Merge_rejects_conflicting_and_invalid_zone_schemas()
     {
-        string duplicate = """
-            {"schemaVersion":1,"schemas":[{"typeName":"game.Shared","resolveMode":"Ordered","fields":[]}]}
+        string duplicate = $$"""
+            {"schemaVersion":{{ManifestSchema}},"schemas":[
+                {"typeName":"game.Shared","resolveMode":"Ordered","fields":[]}
+            ]}
             """;
         WeaverException conflict = Assert.Throws<WeaverException>(() => ShippedMetadataCompiler.Merge([
             ZoneSchemaAssembly("FirstZone", 9103, duplicate),
@@ -77,9 +81,9 @@ public sealed partial class ShippedMetadataTests
         ]));
         Assert.Contains("conflicts between assemblies", conflict.Message, StringComparison.Ordinal);
 
-        string badBlend = """
+        string badBlend = $$"""
             {
-              "schemaVersion": 1,
+              "schemaVersion": {{ManifestSchema}},
               "schemas": [{
                 "typeName": "game.Bad",
                 "resolveMode": "Ordered",

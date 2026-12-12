@@ -6,7 +6,7 @@ namespace Acacia.Weaver;
 
 public static partial class ShippedMetadataCompiler
 {
-    private const int ManifestSchemaV1 = 1;
+    internal const int ManifestSchema = 0;
 
     private static (string Behavior, string Data, string Descriptor) MergeJsonManifests(
         IReadOnlyList<ShippedAssemblyMetadata> assemblies)
@@ -17,7 +17,7 @@ public static partial class ShippedMetadataCompiler
             assemblies.Select(assembly => (
                 assembly.AssemblyIdentity,
                 assembly.BehaviorManifestJson)),
-            ManifestSchemaV1,
+            ManifestSchema,
             "behaviors",
             "behavior",
             "fullName",
@@ -26,7 +26,7 @@ public static partial class ShippedMetadataCompiler
             assemblies.Select(assembly => (
                 assembly.AssemblyIdentity,
                 assembly.DataManifestJson)),
-            ManifestSchemaV1,
+            ManifestSchema,
             "types",
             "data type",
             "fullName",
@@ -35,7 +35,7 @@ public static partial class ShippedMetadataCompiler
             assemblies.Select(assembly => (
                 assembly.AssemblyIdentity,
                 assembly.DescriptorManifestJson)),
-            ManifestSchemaV1,
+            ManifestSchema,
             "components",
             "descriptor",
             "id",
@@ -57,7 +57,7 @@ public static partial class ShippedMetadataCompiler
             ValidateUniqueProperties(root, assembly.AssemblyIdentity, "behavior", "$root");
             RequireExactProperties(root, ["schemaVersion", "behaviors"], "behavior manifest root");
             if (!root.TryGetProperty("schemaVersion", out JsonElement schema) ||
-                !schema.TryGetInt32(out int version) || version != ManifestSchemaV1 ||
+                !schema.TryGetInt32(out int version) || version != ManifestSchema ||
                 !root.TryGetProperty("behaviors", out JsonElement rows) ||
                 rows.ValueKind != JsonValueKind.Array)
             {
@@ -136,7 +136,7 @@ public static partial class ShippedMetadataCompiler
             "descriptor manifest root");
         if (!descriptorRoot.TryGetProperty("schemaVersion", out JsonElement descriptorSchema) ||
             !descriptorSchema.TryGetInt32(out int descriptorVersion) ||
-            descriptorVersion != ManifestSchemaV1 ||
+            descriptorVersion != ManifestSchema ||
             !descriptorRoot.TryGetProperty("components", out JsonElement components) ||
             components.ValueKind != JsonValueKind.Array)
         {
@@ -257,7 +257,7 @@ public static partial class ShippedMetadataCompiler
         ValidateUniqueProperties(root, assembly.AssemblyIdentity, "data type", "$root");
         RequireExactProperties(root, ["schemaVersion", "types"], "data manifest root");
         if (!root.TryGetProperty("schemaVersion", out JsonElement schema) ||
-            !schema.TryGetInt32(out int version) || version != ManifestSchemaV1 ||
+            !schema.TryGetInt32(out int version) || version != ManifestSchema ||
             !root.TryGetProperty("types", out JsonElement types) ||
             types.ValueKind != JsonValueKind.Array)
         {

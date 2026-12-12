@@ -169,7 +169,7 @@ fn write_fieldless_behavior_metadata(scripts_dir: &Path, json: &str) {
     }
 
     let mut field_map = b"ACSF".to_vec();
-    field_map.extend_from_slice(&FIELD_MAP_V1.to_le_bytes());
+    field_map.extend_from_slice(&FIELD_MAP_VERSION.to_le_bytes());
     field_map.extend_from_slice(&0u16.to_le_bytes());
     field_map.extend_from_slice(&(type_ids.len() as u16).to_le_bytes());
     for type_id in type_ids {
@@ -211,17 +211,20 @@ fn behavior_manifest_loader_rejects_swapped_name_id_pairing() {
     std::fs::create_dir_all(&scripts_dir).unwrap();
     write_fieldless_behavior_metadata(
         &scripts_dir,
-        r#"{"schemaVersion":1,"behaviors":[
-            {"fullName":"Game.First","name":"First","typeId":1,"callbackMask":0,"dimension":"general"},
-            {"fullName":"Game.Second","name":"Second","typeId":2,"callbackMask":0,"dimension":"general"}
-        ]}"#,
+        &format!(
+        r#"{{"schemaVersion":{schema},"behaviors":[
+            {{"fullName":"Game.First","name":"First","typeId":1,"callbackMask":0,"dimension":"general"}},
+            {{"fullName":"Game.Second","name":"Second","typeId":2,"callbackMask":0,"dimension":"general"}}
+        ]}}"#,
+        schema = acacia_script_fields::field_map::BEHAVIOR_MANIFEST_SCHEMA
+    ),
     );
     let first_id = xxhash_rust::xxh64::xxh64(b"Game.First", 0);
     let second_id = xxhash_rust::xxh64::xxh64(b"Game.Second", 0);
     std::fs::write(
         scripts_dir.join(BEHAVIOR_MANIFEST_FILE),
         format!(
-            r#"{{"schemaVersion":1,"behaviors":[
+            r#"{{"schemaVersion":{BEHAVIOR_MANIFEST_SCHEMA},"behaviors":[
                 {{"fullName":"Game.First","name":"First","typeId":{second_id},"callbackMask":0,"dimension":"general"}},
                 {{"fullName":"Game.Second","name":"Second","typeId":{first_id},"callbackMask":0,"dimension":"general"}}
             ]}}"#
@@ -239,12 +242,15 @@ fn behavior_manifest_loader_rejects_swapped_name_id_pairing() {
 
 #[test]
 fn behavior_manifest_requires_dimension() {
-    let json = r#"{
-        "schemaVersion": 1,
+    let json = &format!(
+        r#"{{
+        "schemaVersion": {schema},
         "behaviors": [
-            { "fullName": "Game.Stale", "name": "Stale", "typeId": 1, "callbackMask": 0 }
+            {{ "fullName": "Game.Stale", "name": "Stale", "typeId": 1, "callbackMask": 0 }}
         ]
-    }"#;
+    }}"#,
+        schema = acacia_script_fields::field_map::BEHAVIOR_MANIFEST_SCHEMA
+    );
     assert!(matches!(
         load_behavior_manifest_json(json),
         Err(EditorProjectError::BehaviorManifestInvalid(_))
@@ -253,15 +259,18 @@ fn behavior_manifest_requires_dimension() {
 
 #[test]
 fn behavior_manifest_general_dimension_attaches_anywhere() {
-    let json = r#"{
-        "schemaVersion": 1,
+    let json = &format!(
+        r#"{{
+        "schemaVersion": {schema},
         "behaviors": [
-            {
+            {{
                 "fullName": "Game.Logic", "name": "Logic", "typeId": 2,
                 "callbackMask": 0, "dimension": "general"
-            }
+            }}
         ]
-    }"#;
+    }}"#,
+        schema = acacia_script_fields::field_map::BEHAVIOR_MANIFEST_SCHEMA
+    );
     let behaviors = load_behavior_manifest_json(json).unwrap();
     assert_eq!(
         behaviors[0].descriptor.dimension,
@@ -271,15 +280,18 @@ fn behavior_manifest_general_dimension_attaches_anywhere() {
 
 #[test]
 fn behavior_manifest_2d_dimension_requires_2d() {
-    let json = r#"{
-        "schemaVersion": 1,
+    let json = &format!(
+        r#"{{
+        "schemaVersion": {schema},
         "behaviors": [
-            {
+            {{
                 "fullName": "Game.Mover2D", "name": "Mover2D", "typeId": 3,
                 "callbackMask": 0, "dimension": "2d"
-            }
+            }}
         ]
-    }"#;
+    }}"#,
+        schema = acacia_script_fields::field_map::BEHAVIOR_MANIFEST_SCHEMA
+    );
     let behaviors = load_behavior_manifest_json(json).unwrap();
     assert_eq!(
         behaviors[0].descriptor.dimension,
@@ -289,15 +301,18 @@ fn behavior_manifest_2d_dimension_requires_2d() {
 
 #[test]
 fn behavior_manifest_3d_dimension_requires_3d() {
-    let json = r#"{
-        "schemaVersion": 1,
+    let json = &format!(
+        r#"{{
+        "schemaVersion": {schema},
         "behaviors": [
-            {
+            {{
                 "fullName": "Game.Mover3D", "name": "Mover3D", "typeId": 4,
                 "callbackMask": 0, "dimension": "3d"
-            }
+            }}
         ]
-    }"#;
+    }}"#,
+        schema = acacia_script_fields::field_map::BEHAVIOR_MANIFEST_SCHEMA
+    );
     let behaviors = load_behavior_manifest_json(json).unwrap();
     assert_eq!(
         behaviors[0].descriptor.dimension,
@@ -307,15 +322,18 @@ fn behavior_manifest_3d_dimension_requires_3d() {
 
 #[test]
 fn behavior_manifest_rejects_unknown_dimension_string() {
-    let json = r#"{
-        "schemaVersion": 1,
+    let json = &format!(
+        r#"{{
+        "schemaVersion": {schema},
         "behaviors": [
-            {
+            {{
                 "fullName": "Game.Weird", "name": "Weird", "typeId": 5,
                 "callbackMask": 0, "dimension": "unknown"
-            }
+            }}
         ]
-    }"#;
+    }}"#,
+        schema = acacia_script_fields::field_map::BEHAVIOR_MANIFEST_SCHEMA
+    );
     assert!(matches!(
         load_behavior_manifest_json(json),
         Err(EditorProjectError::BehaviorManifestInvalid(_))
@@ -351,8 +369,9 @@ fn behavior_manifest_missing_error_uses_project_relative_path() {
 
 #[test]
 fn behavior_manifest_rejects_unsupported_schema_version() {
+    let unsupported = BEHAVIOR_MANIFEST_SCHEMA + 1;
     let json = serde_json::json!({
-        "schemaVersion": u32::MAX,
+        "schemaVersion": unsupported,
         "behaviors": [
             {
                 "fullName": "Game.Unsupported", "name": "Unsupported", "typeId": 6,
@@ -406,7 +425,7 @@ fn native_manifest_parses_scripts_with_reference_fields() {
     // honest default is the empty UUID string. That is exactly what lets a Rust
     // script ride the existing attach / seed / field-editor / write-back path.
     let json = serde_json::json!({
-        "schemaVersion": 1,
+        "schemaVersion": acacia_api_manifest::NATIVE_MANIFEST_SCHEMA,
         "behaviors": [native_behavior_json(
             "my_game::Spinner",
             "Spinner",
@@ -460,8 +479,9 @@ fn native_manifest_parses_scripts_with_reference_fields() {
 
 #[test]
 fn native_manifest_rejects_unsupported_schema_version() {
+    let unsupported = acacia_api_manifest::NATIVE_MANIFEST_SCHEMA + 1;
     let json = serde_json::json!({
-        "schemaVersion": u32::MAX,
+        "schemaVersion": unsupported,
         "behaviors": [native_behavior_json("my_game::Spinner", "Spinner", 1, 0, serde_json::json!([]))],
     })
     .to_string();
@@ -469,8 +489,8 @@ fn native_manifest_rejects_unsupported_schema_version() {
     assert_eq!(
         error,
         format!(
-            "native behavior manifest: unsupported version {}; expected 1",
-            u32::MAX
+            "native behavior manifest: unsupported version {unsupported}; expected {}",
+            acacia_api_manifest::NATIVE_MANIFEST_SCHEMA
         )
     );
 }
@@ -480,7 +500,11 @@ fn native_manifest_rejects_unknown_dimension() {
     let mut behavior =
         native_behavior_json("my_game::Spinner", "Spinner", 1, 0, serde_json::json!([]));
     behavior["descriptor"]["dimension"] = "isometric".into();
-    let json = serde_json::json!({ "schemaVersion": 1, "behaviors": [behavior] }).to_string();
+    let json = serde_json::json!({
+        "schemaVersion": acacia_api_manifest::NATIVE_MANIFEST_SCHEMA,
+        "behaviors": [behavior],
+    })
+    .to_string();
     let error = parse_native_script_behaviors(&json).unwrap_err();
     assert!(error.contains("isometric"), "unexpected error: {error}");
 }
@@ -490,7 +514,11 @@ fn native_manifest_rejects_a_descriptor_whose_id_is_not_its_key() {
     let mut behavior =
         native_behavior_json("my_game::Spinner", "Spinner", 1, 0, serde_json::json!([]));
     behavior["descriptor"]["key"] = "script://Rust/my_game::Other".into();
-    let json = serde_json::json!({ "schemaVersion": 1, "behaviors": [behavior] }).to_string();
+    let json = serde_json::json!({
+        "schemaVersion": acacia_api_manifest::NATIVE_MANIFEST_SCHEMA,
+        "behaviors": [behavior],
+    })
+    .to_string();
     let error = parse_native_script_behaviors(&json).unwrap_err();
     assert!(
         error.contains("my_game::Spinner has an invalid descriptor"),
@@ -531,7 +559,7 @@ fn open_rust_only_project_lists_native_behaviors_and_keeps_picker_available() {
     std::fs::write(
         scripts_dir.join(NATIVE_BEHAVIOR_MANIFEST_FILE),
         serde_json::json!({
-            "schemaVersion": 1,
+            "schemaVersion": acacia_api_manifest::NATIVE_MANIFEST_SCHEMA,
             "behaviors": [native_behavior_json(
                 "rusty_project::Spinner",
                 "Spinner",
@@ -564,15 +592,18 @@ fn open_rust_only_project_lists_native_behaviors_and_keeps_picker_available() {
 
 #[test]
 fn behavior_manifest_carries_a_renamed_script_s_former_names() {
-    let json = r#"{
-        "schemaVersion": 1,
+    let json = &format!(
+        r#"{{
+        "schemaVersion": {schema},
         "behaviors": [
-            {
+            {{
                 "fullName": "Game.Walker", "name": "Walker", "typeId": 5,
                 "callbackMask": 0, "dimension": "general", "formerNames": ["Game.Mover"]
-            }
+            }}
         ]
-    }"#;
+    }}"#,
+        schema = acacia_script_fields::field_map::BEHAVIOR_MANIFEST_SCHEMA
+    );
     let behaviors = load_behavior_manifest_json(json).unwrap();
     assert_eq!(behaviors[0].former_names, ["Game.Mover"]);
     assert!(behaviors[0].is_named("Game.Mover"));

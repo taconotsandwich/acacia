@@ -4,6 +4,8 @@ using System.Text.Json.Nodes;
 using Mono.Cecil;
 using Xunit;
 
+using static Acacia.Weaver.ShippedMetadataCompiler;
+
 namespace Acacia.Weaver.Tests;
 
 public sealed partial class ShippedMetadataTests
@@ -192,9 +194,10 @@ public sealed partial class ShippedMetadataTests
     public void Merge_rejects_cross_assembly_data_conflicts_and_malformed_descriptors()
     {
         string data =
-            $"{{\"schemaVersion\":1,\"types\":[{{\"fullName\":\"Shared.Data\",\"name\":\"Data\",\"typeId\":{CanonicalTypeId("Shared.Data")},\"fields\":[]}}]}}";
-        const string descriptor =
-            "{\"schemaVersion\":1,\"components\":[{\"id\":\"shared-id\",\"key\":\"shared-key\",\"name\":\"Script\",\"fields\":[]}]}";
+            $"{{\"schemaVersion\":{ManifestSchema},\"types\":[{{\"fullName\":\"Shared.Data\",\"name\":\"Data\",\"typeId\":{CanonicalTypeId("Shared.Data")},\"fields\":[]}}]}}";
+        string descriptor =
+            "{\"schemaVersion\":" + ManifestSchema +
+                ",\"components\":[{\"id\":\"shared-id\",\"key\":\"shared-key\",\"name\":\"Script\",\"fields\":[]}]}";
         ShippedAssemblyMetadata first = ShippedMetadataCompiler.Extract(CreateAssembly(
             "ArtifactConflict.First",
             ScriptManifest("ArtifactConflict.FirstScript", 69),
@@ -395,7 +398,7 @@ public sealed partial class ShippedMetadataTests
     private static string CreateAssembly(
         string assemblyName,
         string manifestJson,
-        int? markerVersion = Weaver.V1,
+        int? markerVersion = Weaver.Version,
         ulong fingerprintDelta = 0,
         string? replaceFieldTable = null,
         ulong typeIdDelta = 0,

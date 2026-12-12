@@ -13,6 +13,7 @@ namespace Acacia.SourceGenerator
     [Generator]
     public sealed class ZoneOverrideGenerator : IIncrementalGenerator
     {
+        private const int ZoneManifestSchema = 0;
         private const string ZoneNamespace = "global::Acacia.Engine.Zones.";
         private static readonly DiagnosticDescriptor InvalidDeclaration = new DiagnosticDescriptor(
             "ACACIA_ZONE001", "Invalid zone schema", "{0}", "Acacia.Zones", DiagnosticSeverity.Error, true);
@@ -230,7 +231,9 @@ namespace Acacia.SourceGenerator
         private static string BuildManifest(List<Model> models)
         {
             var sb = new StringBuilder();
-            sb.Append("{\"schemaVersion\":1,\"schemas\":[");
+            sb.Append("{\"schemaVersion\":");
+            sb.Append(ZoneManifestSchema);
+            sb.Append(",\"schemas\":[");
             bool firstSchema = true;
             foreach (Model model in models.OrderBy(m => m.TypeName, StringComparer.Ordinal))
             {

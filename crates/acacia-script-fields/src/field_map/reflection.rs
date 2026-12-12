@@ -26,7 +26,7 @@ pub use types::{
     DYNAMIC_TAG_F64, DYNAMIC_TAG_I8, DYNAMIC_TAG_I16, DYNAMIC_TAG_I32, DYNAMIC_TAG_I64,
     DYNAMIC_TAG_QUATERNION, DYNAMIC_TAG_STRING, DYNAMIC_TAG_U8, DYNAMIC_TAG_U16, DYNAMIC_TAG_U32,
     DYNAMIC_TAG_U64, DYNAMIC_TAG_VECTOR2, DYNAMIC_TAG_VECTOR3, DYNAMIC_TAG_VECTOR4,
-    DynamicFieldDefault, DynamicFieldEntry, DynamicFieldKind, DynamicReferenceRole, FIELD_MAP_V1,
+    DynamicFieldDefault, DynamicFieldEntry, DynamicFieldKind, DynamicReferenceRole, FIELD_MAP_VERSION,
     FIELD_TAG_ASSET_REF, FIELD_TAG_NODE_REF, FIELD_TAG_REFERENCE_RID, FieldBlobEntry, FieldEntry,
     FieldMapMetadata, MAX_REFERENCE_RID, ReferenceBinding, ReferenceContract, ReferenceContractId,
     ReferenceFieldRole, ReferenceImplementer, ReferenceTypeEntry, ReplicationPolicy,
@@ -158,7 +158,7 @@ fn script_reference_value_shape(
     (!paths.is_empty()).then_some(ScriptReferenceValueShape::Nested(paths))
 }
 
-/// Recompute the canonical v1 script packet layout fingerprint for one entry.
+/// Recompute the canonical script packet layout fingerprint for one entry.
 /// Writers and synthetic fixtures use this to seal metadata before shipping it;
 /// runtime readers still require and validate the shipped value.
 pub fn canonical_script_layout_fingerprint(entry: &FieldBlobEntry) -> Result<u64, String> {
@@ -198,7 +198,7 @@ pub(crate) fn canonical_network_schema_id_with_contracts(
     }
 
     let mut signature = Vec::new();
-    push_network_string(&mut signature, "acacia-script-network-schema-v1")?;
+    push_network_string(&mut signature, "acacia-script-network-schema")?;
     signature.extend_from_slice(
         &u32::try_from(selected_count)
             .map_err(|_| "network field count exceeds u32".to_owned())?
@@ -435,14 +435,14 @@ fn push_network_string(output: &mut Vec<u8>, value: &str) -> Result<(), String> 
     Ok(())
 }
 
-/// Seal a newly constructed script entry with its canonical v1 identities.
+/// Seal a newly constructed script entry with its canonical identities.
 pub fn seal_script_layout_fingerprint(mut entry: FieldBlobEntry) -> Result<FieldBlobEntry, String> {
     entry.layout_fingerprint = canonical_script_layout_fingerprint(&entry)?;
     entry.network_schema_id = canonical_network_schema_id(&entry)?;
     Ok(entry)
 }
 
-/// Seal every script and reference owner in one complete v1 metadata document.
+/// Seal every script and reference owner in one complete metadata document.
 /// Reference fingerprints require the document's normalized contracts and
 /// bindings, so they cannot be computed from an isolated field blob.
 pub fn seal_field_map_metadata_layout_fingerprints(

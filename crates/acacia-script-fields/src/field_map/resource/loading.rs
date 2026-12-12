@@ -59,11 +59,11 @@ pub fn parse_named_field_map(
     if root
         .get("schemaVersion")
         .and_then(serde_json::Value::as_u64)
-        != Some(BEHAVIOR_MANIFEST_SCHEMA_V1)
+        != Some(BEHAVIOR_MANIFEST_SCHEMA)
     {
         return Err(io::Error::new(
             io::ErrorKind::InvalidData,
-            "behavior manifest schemaVersion must be v1",
+            format!("behavior manifest schemaVersion must be {BEHAVIOR_MANIFEST_SCHEMA}"),
         ));
     }
     let behaviors = root

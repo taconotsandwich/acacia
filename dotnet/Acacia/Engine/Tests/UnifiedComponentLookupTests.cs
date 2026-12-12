@@ -52,7 +52,7 @@ public class UnifiedComponentLookupTests
     private static ulong FieldlessLayoutId()
     {
         var bytes = new List<byte>();
-        byte[] marker = Encoding.UTF8.GetBytes("acacia-script-packet-layout-v1");
+        byte[] marker = Encoding.UTF8.GetBytes("acacia-script-packet-layout");
         AddUInt32(bytes, checked((uint)marker.Length));
         bytes.AddRange(marker);
         bytes.Add(0);

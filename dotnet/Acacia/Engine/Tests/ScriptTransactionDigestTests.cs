@@ -45,16 +45,16 @@ public sealed class ScriptTransactionDigestTests
             dynamicFields,
             adoptions,
             retirements);
-        Assert.Equal(0xcdc7_2c6b_bc45_b97cUL, plan.Low);
-        Assert.Equal(0x6fbd_f358_d738_c7d8UL, plan.High);
+        Assert.Equal(0xd4bf_6910_768c_daf4UL, plan.Low);
+        Assert.Equal(0x9ebe_d42f_83d3_46fbUL, plan.High);
 
         ScriptDigest128 acknowledgement =
             ScriptTransactionDigests.RetirementAcknowledgement(plan, retirements);
-        Assert.Equal(0x0a57_d056_4664_0b96UL, acknowledgement.Low);
-        Assert.Equal(0xc91c_2466_cd70_d3b1UL, acknowledgement.High);
+        Assert.Equal(0x208c_bd25_fbc6_88afUL, acknowledgement.Low);
+        Assert.Equal(0x4025_a5a6_664d_0c82UL, acknowledgement.High);
 
         Assert.Equal(
-            0x7b9c_d678_e265_3ccdUL,
+            0xd62c_7e6d_a7ed_9715UL,
             ScriptTransactionDigests.Terminal(
                 plan,
                 0x0101_0101_0101_0101,

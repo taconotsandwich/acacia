@@ -21,7 +21,7 @@ namespace Acacia.SourceGenerator
     public partial class BehaviourRegistrationGenerator : IIncrementalGenerator
     {
         private const string BehaviourName = "AcaciaScript";
-        private const int ManifestSchemaV1 = 1;
+        private const int ManifestSchema = 0;
 
         private static readonly DiagnosticDescriptor InterfaceMisuseRule = new DiagnosticDescriptor(
             id: "ACACIA001",

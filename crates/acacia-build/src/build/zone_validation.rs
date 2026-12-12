@@ -2,7 +2,7 @@ use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
 use acacia_core::{Asset, AssetId, Color};
-use acacia_scripting_core::zone_schema_records::ZoneSchemaDeclaration;
+use acacia_scripting_core::zone_schema_records::{MANAGED_ZONE_MANIFEST_SCHEMA, ZoneSchemaDeclaration};
 #[cfg(any(feature = "acacia-rendering3d", feature = "acacia-audio"))]
 use acacia_zone::ZoneOverride;
 use acacia_zone::{
@@ -322,9 +322,9 @@ fn register_managed_schemas(registry: &ZoneOverrideRegistry, ctx: &BuildContext)
             path.display()
         ))
     })?;
-    if manifest.schema_version != 1 {
+    if manifest.schema_version != MANAGED_ZONE_MANIFEST_SCHEMA {
         return Err(CliError::Other(format!(
-            "managed zone schema manifest {} has unsupported schemaVersion {}; expected 1",
+            "managed zone schema manifest {} has unsupported schemaVersion {}; expected {MANAGED_ZONE_MANIFEST_SCHEMA}",
             path.display(),
             manifest.schema_version
         )));

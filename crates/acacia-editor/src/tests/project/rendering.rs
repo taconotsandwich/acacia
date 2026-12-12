@@ -37,45 +37,50 @@ fn set_asset_field_rejects_non_material_asset() {
 /// fields. The short type name (`WeaponStatsData`) is what the file's `type`
 /// header carries. `icon` is a typed `AssetRef<TextureAsset>` emitted with
 /// the canonical `Texture` catalog key.
-const DATA_MANIFEST_FIXTURE: &str = r#"{
-    "schemaVersion": 1,
+fn data_manifest_fixture() -> String {
+    format!(
+        r#"{{
+    "schemaVersion": {schema},
     "types": [
-        {
+        {{
             "fullName": "Game.Scripts.WeaponStatsData",
             "name": "WeaponStatsData",
             "typeId": 12237972924346918120,
             "fields": [
-                { "name": "kind", "tomlKey": "kind", "type": { "kind": "string" } },
-                { "name": "level", "tomlKey": "level", "type": { "kind": "i32" } },
-                { "name": "power", "tomlKey": "power", "type": { "kind": "i32" } },
-                {
+                {{ "name": "kind", "tomlKey": "kind", "type": {{ "kind": "string" }} }},
+                {{ "name": "level", "tomlKey": "level", "type": {{ "kind": "i32" }} }},
+                {{ "name": "power", "tomlKey": "power", "type": {{ "kind": "i32" }} }},
+                {{
                     "name": "icon",
                     "tomlKey": "icon",
-                    "type": {
+                    "type": {{
                         "kind": "assetRef",
-                        "asset_type": {
+                        "asset_type": {{
                             "id": "ca8a3842-6b76-5869-93c2-15a943395265",
                             "key": "acacia.image.texture"
-                        }
-                    }
-                }
+                        }}
+                    }}
+                }}
             ]
-        },
-        {
+        }},
+        {{
             "fullName": "Game.Scripts.DialogData",
             "name": "DialogData",
             "typeId": 14433825520200229556,
             "fields": [
-                { "name": "kind", "tomlKey": "kind", "type": { "kind": "string" } },
-                {
+                {{ "name": "kind", "tomlKey": "kind", "type": {{ "kind": "string" }} }},
+                {{
                     "name": "lines",
                     "tomlKey": "lines",
-                    "type": { "kind": "array", "element": { "kind": "string" } }
-                }
+                    "type": {{ "kind": "array", "element": {{ "kind": "string" }} }}
+                }}
             ]
-        }
+        }}
     ]
-}"#;
+}}"#,
+        schema = crate::project::DATA_MANIFEST_SCHEMA
+    )
+}
 
 /// Write the data manifest fixture into the project's scripts-native output so
 /// `load_data_asset_manifest` finds it. Pass `None` to skip writing (simulates
@@ -154,7 +159,7 @@ fn data_kind_label_collapses_self_typed_registry_kind() {
 #[test]
 fn data_asset_entry_surfaces_data_type_name_and_kind_label() {
     let (_temp, state, _service, asset_id, _file) = project_with_data_asset(
-        Some(DATA_MANIFEST_FIXTURE),
+        Some(&data_manifest_fixture()),
         "assets/data/sword.acaciadata",
         "type = \"WeaponStatsData\"\n\nkind = \"sword\"\nlevel = 3\npower = 7\n",
     );
@@ -175,7 +180,7 @@ fn data_asset_entry_surfaces_data_type_name_and_kind_label() {
 #[test]
 fn non_data_asset_entry_has_no_data_type_and_plain_kind_label() {
     let (_temp, state, _service, asset_id, _file) = project_with_data_asset(
-        Some(DATA_MANIFEST_FIXTURE),
+        Some(&data_manifest_fixture()),
         // A `.acacia` node file is not a data asset: no data type, plain kind.
         "assets/worlds/level.acacia",
         "[node]\nname = \"Level\"\n",
@@ -193,7 +198,7 @@ fn non_data_asset_entry_has_no_data_type_and_plain_kind_label() {
 #[test]
 fn data_asset_exposes_editable_typed_section() {
     let (_temp, state, _service, asset_id, _file) = project_with_data_asset(
-        Some(DATA_MANIFEST_FIXTURE),
+        Some(&data_manifest_fixture()),
         "assets/data/sword.acaciadata",
         "type = \"WeaponStatsData\"\n\nkind = \"sword\"\nlevel = 3\npower = 7\n",
     );
@@ -221,7 +226,7 @@ fn data_asset_exposes_editable_typed_section() {
 #[test]
 fn data_asset_missing_field_renders_empty_default() {
     let (_temp, state, _service, asset_id, _file) = project_with_data_asset(
-        Some(DATA_MANIFEST_FIXTURE),
+        Some(&data_manifest_fixture()),
         "assets/data/bare.acaciadata",
         // Only `kind` is set; `level`/`power` are absent from the file.
         "type = \"WeaponStatsData\"\n\nkind = \"club\"\n",
@@ -236,7 +241,7 @@ fn data_asset_missing_field_renders_empty_default() {
 #[test]
 fn a_data_array_shows_its_count_and_editable_elements() {
     let (_temp, state, _service, asset_id, _file) = project_with_data_asset(
-        Some(DATA_MANIFEST_FIXTURE),
+        Some(&data_manifest_fixture()),
         "assets/data/intro.acaciadata",
         "type = \"DialogData\"\n\nkind = \"intro\"\nlines = [\"hi\", \"bye\"]\n",
     );
@@ -270,7 +275,7 @@ fn data_asset_without_manifest_shows_build_hint() {
 #[test]
 fn data_asset_unknown_type_shows_unknown_hint() {
     let (_temp, state, _service, asset_id, _file) = project_with_data_asset(
-        Some(DATA_MANIFEST_FIXTURE),
+        Some(&data_manifest_fixture()),
         "assets/data/mystery.acaciadata",
         "type = \"ArmorStatsData\"\n\nkind = \"plate\"\n",
     );
@@ -286,7 +291,7 @@ fn data_asset_engine_type_shows_engine_hint_not_build_prompt() {
     // never clear. It must show the engine-type hint instead, even when scripts
     // HAVE been built (a non-empty manifest that simply does not list it).
     let (_temp, state, _service, asset_id, _file) = project_with_data_asset(
-        Some(DATA_MANIFEST_FIXTURE),
+        Some(&data_manifest_fixture()),
         "assets/data/input.acaciadata",
         "type = \"Acacia.Engine.InputSettings\"\n",
     );
@@ -382,7 +387,7 @@ fn renderer_feature_builtin_schema_field_is_editable() {
 #[test]
 fn set_data_field_rewrites_file_and_journals_undo_bytes() {
     let (_temp, mut state, service, asset_id, source_file) = project_with_data_asset(
-        Some(DATA_MANIFEST_FIXTURE),
+        Some(&data_manifest_fixture()),
         "assets/data/sword.acaciadata",
         "type = \"WeaponStatsData\"\n\nkind = \"sword\"\nlevel = 3\npower = 7\n",
     );
@@ -411,7 +416,7 @@ fn set_data_field_rewrites_file_and_journals_undo_bytes() {
 #[test]
 fn set_data_field_can_set_absent_key() {
     let (_temp, mut state, service, asset_id, source_file) = project_with_data_asset(
-        Some(DATA_MANIFEST_FIXTURE),
+        Some(&data_manifest_fixture()),
         "assets/data/sword.acaciadata",
         "type = \"WeaponStatsData\"\n\nkind = \"sword\"\n",
     );
@@ -428,7 +433,7 @@ fn set_data_field_can_set_absent_key() {
 #[test]
 fn set_data_field_rejects_unparseable_value() {
     let (_temp, mut state, service, asset_id, _file) = project_with_data_asset(
-        Some(DATA_MANIFEST_FIXTURE),
+        Some(&data_manifest_fixture()),
         "assets/data/sword.acaciadata",
         "type = \"WeaponStatsData\"\n\nlevel = 1\n",
     );
@@ -444,7 +449,7 @@ fn set_data_field_rejects_unparseable_value() {
 #[test]
 fn set_data_field_rejects_unknown_field() {
     let (_temp, mut state, service, asset_id, _file) = project_with_data_asset(
-        Some(DATA_MANIFEST_FIXTURE),
+        Some(&data_manifest_fixture()),
         "assets/data/sword.acaciadata",
         "type = \"WeaponStatsData\"\n\nlevel = 1\n",
     );
@@ -456,7 +461,7 @@ fn set_data_field_rejects_unknown_field() {
 #[test]
 fn set_data_field_rejects_array_field() {
     let (_temp, mut state, service, asset_id, _file) = project_with_data_asset(
-        Some(DATA_MANIFEST_FIXTURE),
+        Some(&data_manifest_fixture()),
         "assets/data/intro.acaciadata",
         "type = \"DialogData\"\n\nlines = [\"hi\"]\n",
     );
@@ -471,7 +476,7 @@ fn set_data_field_rejects_array_field() {
 #[test]
 fn set_data_asset_ref_field_stores_uuid() {
     let (_temp, mut state, service, asset_id, source_file) = project_with_data_asset(
-        Some(DATA_MANIFEST_FIXTURE),
+        Some(&data_manifest_fixture()),
         "assets/data/sword.acaciadata",
         "type = \"WeaponStatsData\"\n\nkind = \"sword\"\n",
     );
@@ -492,7 +497,7 @@ fn set_data_asset_ref_field_stores_uuid() {
 #[test]
 fn clearing_data_asset_ref_field_removes_key() {
     let (_temp, mut state, service, asset_id, source_file) = project_with_data_asset(
-        Some(DATA_MANIFEST_FIXTURE),
+        Some(&data_manifest_fixture()),
         "assets/data/sword.acaciadata",
         "type = \"WeaponStatsData\"\n\nicon = \"11111111-2222-3333-4444-555555555555\"\n",
     );
@@ -509,7 +514,7 @@ fn clearing_data_asset_ref_field_removes_key() {
 #[test]
 fn data_asset_ref_inspector_row_is_asset_kind_with_asset_type() {
     let (_temp, state, _service, asset_id, _file) = project_with_data_asset(
-        Some(DATA_MANIFEST_FIXTURE),
+        Some(&data_manifest_fixture()),
         "assets/data/sword.acaciadata",
         "type = \"WeaponStatsData\"\n\nicon = \"11111111-2222-3333-4444-555555555555\"\n",
     );
@@ -528,7 +533,7 @@ fn data_asset_ref_inspector_row_is_asset_kind_with_asset_type() {
 #[test]
 fn absent_data_asset_ref_field_displays_empty_without_error() {
     let (_temp, state, _service, asset_id, _file) = project_with_data_asset(
-        Some(DATA_MANIFEST_FIXTURE),
+        Some(&data_manifest_fixture()),
         // No `icon` key in the file: the row must still render, with an empty
         // value (an unset reference), not an error.
         "assets/data/sword.acaciadata",
@@ -562,15 +567,18 @@ fn material_header_wins_over_data_dispatch() {
     // material path even when a data manifest is present, and shows no data
     // rows. The data manifest here also (absurdly) lists the material type, to
     // prove the material guard fires before the manifest lookup.
-    let manifest = r#"{
-        "schemaVersion": 1,
-        "types": [{
+    let manifest = &format!(
+        r#"{{
+        "schemaVersion": {schema},
+        "types": [{{
             "fullName": "X.acacia.material.unlit",
             "name": "acacia.material.unlitmaterial",
             "typeId": 1,
-            "fields": [{ "name": "base_color", "tomlKey": "base_color", "type": { "kind": "string" } }]
-        }]
-    }"#;
+            "fields": [{{ "name": "base_color", "tomlKey": "base_color", "type": {{ "kind": "string" }} }}]
+        }}]
+    }}"#,
+        schema = crate::project::DATA_MANIFEST_SCHEMA
+    );
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();

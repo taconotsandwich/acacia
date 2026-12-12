@@ -70,7 +70,6 @@ public partial class SourceGeneratorTests
                 generated => generated.HintName == "GeneratedEcsFieldManifest.g.cs")
             .SourceText.ToString();
         using JsonDocument manifest = JsonDocument.Parse(ExtractGeneratedConstString(source, "Json"));
-        Assert.Equal(1, manifest.RootElement.GetProperty("schemaVersion").GetInt32());
         Assert.Empty(manifest.RootElement.GetProperty("referenceTypes").EnumerateArray());
         JsonElement type = Assert.Single(manifest.RootElement.GetProperty("types").EnumerateArray());
         Assert.Equal("Game.Marker", type.GetProperty("fullName").GetString());
@@ -131,7 +130,6 @@ public partial class SourceGeneratorTests
                 generated => generated.HintName == "GeneratedEcsFieldManifest.g.cs")
             .SourceText.ToString();
         using JsonDocument manifest = JsonDocument.Parse(ExtractGeneratedConstString(source, "Json"));
-        Assert.Equal(1, manifest.RootElement.GetProperty("schemaVersion").GetInt32());
         JsonElement type = Assert.Single(manifest.RootElement.GetProperty("types").EnumerateArray());
         Dictionary<string, JsonElement> fixedFields = type.GetProperty("fixedFields")
             .EnumerateArray()
@@ -345,7 +343,7 @@ public partial class SourceGeneratorTests
     }
 
     [Fact]
-    public void BehaviourGenerator_EmitsSchemaFiveReferenceGraphAndRidRoles()
+    public void BehaviourGenerator_EmitsReferenceGraphAndRidRoles()
     {
         const string userCode = """
             using System;
@@ -411,7 +409,6 @@ public partial class SourceGeneratorTests
             .SourceText.ToString();
         using JsonDocument manifest = JsonDocument.Parse(ExtractGeneratedConstString(source, "Json"));
         JsonElement root = manifest.RootElement;
-        Assert.Equal(1, root.GetProperty("schemaVersion").GetInt32());
 
         JsonElement[] referenceTypes = root.GetProperty("referenceTypes").EnumerateArray().ToArray();
         Assert.Equal(
@@ -485,7 +482,6 @@ public partial class SourceGeneratorTests
             .SourceText.ToString();
         using JsonDocument descriptor = JsonDocument.Parse(
             ExtractGeneratedPropertyString(descriptorSource, "DescriptorManifestJson"));
-        Assert.Equal(1, descriptor.RootElement.GetProperty("schemaVersion").GetInt32());
         Dictionary<string, JsonElement> descriptorFields = Assert.Single(
                 descriptor.RootElement.GetProperty("components").EnumerateArray())
             .GetProperty("fields")

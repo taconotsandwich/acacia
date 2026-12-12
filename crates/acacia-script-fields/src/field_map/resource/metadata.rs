@@ -165,7 +165,7 @@ impl FieldMapResource {
         }))
     }
 
-    /// Create from a complete v1 field-map document.
+    /// Create from a complete field-map document.
     pub fn from_metadata(metadata: FieldMapMetadata) -> Self {
         let mut resource = Self::new();
         for entry in metadata.script_types {

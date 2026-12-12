@@ -7,7 +7,7 @@ namespace Acacia.Weaver;
 
 public static partial class ShippedMetadataCompiler
 {
-    public const ushort FieldMapV1 = 1;
+    public const ushort FieldMapVersion = 0;
 
     public static ShippedMetadataArtifacts Compile(IEnumerable<string> assemblyPaths)
     {
@@ -261,7 +261,7 @@ public static partial class ShippedMetadataCompiler
         using var stream = new MemoryStream();
         using var writer = new BinaryWriter(stream, Encoding.UTF8, leaveOpen: true);
         writer.Write("ACSF"u8);
-        writer.Write(FieldMapV1);
+        writer.Write(FieldMapVersion);
         WriteCount(writer, contracts.Count, "reference contracts");
         var contractIds = new Dictionary<string, ushort>(StringComparer.Ordinal);
         for (int index = 0; index < contracts.Count; index++)

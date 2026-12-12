@@ -10,7 +10,7 @@ public sealed partial class WeaverTests
 {
 
     [Fact]
-    public void SchemaV1_reference_shell_weaves_all_top_level_non_rid_dynamic_roles()
+    public void reference_shell_weaves_all_top_level_non_rid_dynamic_roles()
     {
         var dll = StageAggregateCompilerFixture(StatefulReferenceAllDynamicManifest());
         Weaver.Run(new WeaveOptions(dll, ReferencePaths));
@@ -99,7 +99,7 @@ public sealed partial class WeaverTests
     }
 
     [Fact]
-    public void SchemaV1_non_rid_reference_dynamics_preserve_detached_values_and_capture_wire_roles()
+    public void non_rid_reference_dynamics_preserve_detached_values_and_capture_wire_roles()
     {
         var dll = StageAggregateCompilerFixture(StatefulReferenceAllDynamicManifest());
         Weaver.Run(new WeaveOptions(dll, ReferencePaths));
@@ -245,7 +245,7 @@ public sealed partial class WeaverTests
     }
 
     [Fact]
-    public void SchemaV1_reference_object_nested_aggregate_uses_one_atomic_graph_batch()
+    public void reference_object_nested_aggregate_uses_one_atomic_graph_batch()
     {
         var dll = StageAggregateCompilerFixture(
             StatefulNestedReferenceAggregateManifest());
@@ -284,7 +284,7 @@ public sealed partial class WeaverTests
     }
 
     [Fact]
-    public void SchemaV1_reference_object_nested_aggregate_preserves_detached_graph_and_clear_guards()
+    public void reference_object_nested_aggregate_preserves_detached_graph_and_clear_guards()
     {
         var dll = StageAggregateCompilerFixture(
             StatefulNestedReferenceAggregateManifest());
@@ -410,7 +410,7 @@ public sealed partial class WeaverTests
     }
 
     [Fact]
-    public void SchemaV1_reference_array_rejects_managed_element_addresses_before_weaving()
+    public void reference_array_rejects_managed_element_addresses_before_weaving()
     {
         var dll = StageAggregateCompilerFixture(AddressReferenceArrayManifest());
         WeaverException error = Assert.Throws<WeaverException>(
@@ -424,9 +424,9 @@ public sealed partial class WeaverTests
     }
 
     [Fact]
-    public void SchemaV1_reference_contract_rejects_unassignable_shipped_implementation()
+    public void reference_contract_rejects_unassignable_shipped_implementation()
     {
-        JsonObject root = JsonNode.Parse(WithStrictSchemaV1(AggregateRootManifest()))!.AsObject();
+        JsonObject root = JsonNode.Parse(WithStrictSchema(AggregateRootManifest()))!.AsObject();
         AddReferenceImplementationType(root, UnrelatedReferenceImplementationType);
         JsonObject field = root["types"]![0]!["fixedFields"]![0]!.AsObject();
         field["rustType"] = "u64";
@@ -446,9 +446,9 @@ public sealed partial class WeaverTests
     }
 
     [Fact]
-    public void SchemaV1_reference_contract_rejects_user_authored_attachment_interface()
+    public void reference_contract_rejects_user_authored_attachment_interface()
     {
-        JsonObject root = JsonNode.Parse(WithStrictSchemaV1(AggregateRootManifest()))!.AsObject();
+        JsonObject root = JsonNode.Parse(WithStrictSchema(AggregateRootManifest()))!.AsObject();
         AddReferenceImplementationType(root, ForgedReferenceImplementationType);
         JsonObject field = root["types"]![0]!["fixedFields"]![0]!.AsObject();
         field["rustType"] = "u64";
@@ -468,7 +468,7 @@ public sealed partial class WeaverTests
     }
 
     [Fact]
-    public void SchemaV1_direct_reference_array_uses_atomic_reference_backend()
+    public void direct_reference_array_uses_atomic_reference_backend()
     {
         var dll = StageAggregateCompilerFixture(
             DynamicReferenceManifest(false, "Payloads", 1));
@@ -519,7 +519,7 @@ public sealed partial class WeaverTests
         "CreateSerializedReferenceHashSetShim",
         "<PayloadSet>k__HashSetSetAll",
         "WriteWholeSerializedReferenceHashSet")]
-    public void SchemaV1_direct_reference_collection_uses_atomic_reference_backend(
+    public void direct_reference_collection_uses_atomic_reference_backend(
         string fieldName,
         int kind,
         string shimMethodName,

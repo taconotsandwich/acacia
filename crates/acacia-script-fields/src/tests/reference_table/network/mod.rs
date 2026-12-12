@@ -286,10 +286,11 @@ fn strict_codec_rejects_version_flags_ranges_and_trailing_bytes() {
     let encoded = graph.encode(source.schema(), limits()).unwrap();
 
     let mut wrong_version = encoded.clone();
-    wrong_version[4..6].copy_from_slice(&u16::MAX.to_le_bytes());
+    let unsupported = DETACHED_GRAPH_VERSION + 1;
+    wrong_version[4..6].copy_from_slice(&unsupported.to_le_bytes());
     assert_eq!(
         DetachedReferenceGraph::decode(&wrong_version, source.schema(), limits()),
-        Err(DetachedReferenceGraphError::UnsupportedVersion(u16::MAX))
+        Err(DetachedReferenceGraphError::UnsupportedVersion(unsupported))
     );
 
     let mut flags = encoded.clone();

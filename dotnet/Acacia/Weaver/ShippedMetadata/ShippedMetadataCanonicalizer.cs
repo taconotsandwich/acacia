@@ -7,7 +7,7 @@ namespace Acacia.Weaver;
 
 internal static partial class ShippedMetadataCanonicalizer
 {
-    private const int EcsManifestSchemaV1 = 1;
+    internal const int EcsManifestSchema = 0;
 
     internal static ulong FieldlessScriptLayoutId { get; } = ComputeScriptFingerprint(
         "<fieldless>",
@@ -38,11 +38,11 @@ internal static partial class ShippedMetadataCanonicalizer
             throw new WeaverException(FormatJsonError(assemblyIdentity, error), error);
         }
 
-        if (manifest.SchemaVersion != EcsManifestSchemaV1)
+        if (manifest.SchemaVersion != EcsManifestSchema)
         {
             throw new WeaverException(
                 $"assembly '{assemblyIdentity}' ECS field manifest: unsupported version " +
-                $"{manifest.SchemaVersion}; expected {EcsManifestSchemaV1}.");
+                $"{manifest.SchemaVersion}; expected {EcsManifestSchema}.");
         }
 
         ManifestType[] scriptTypes = manifest.Types

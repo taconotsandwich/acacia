@@ -4,6 +4,9 @@ using Mono.Cecil;
 using Mono.Cecil.Cil;
 using Xunit;
 
+using static Acacia.Weaver.ShippedMetadataCompiler;
+using static Acacia.Weaver.ShippedMetadataCanonicalizer;
+
 namespace Acacia.Weaver.Tests;
 
 public sealed partial class WeaverTests
@@ -11,7 +14,7 @@ public sealed partial class WeaverTests
 
     private static string StageAggregateCompilerFixture(string manifestJson)
     {
-        manifestJson = WithStrictSchemaV1(manifestJson);
+        manifestJson = WithStrictSchema(manifestJson);
         string dll = StageFixture();
         string pdb = Path.ChangeExtension(dll, ".pdb");
         File.Delete(pdb);
@@ -60,7 +63,7 @@ public sealed partial class WeaverTests
             "Acacia.Generated",
             "ZoneSchemaManifest",
             "Json",
-            "{\"schemaVersion\":1,\"schemas\":[]}");
+            "{\"schemaVersion\":" + ManifestSchema + ",\"schemas\":[]}");
         AddShippedManifestLiteral(
             module,
             "Acacia.Generated",
@@ -68,7 +71,7 @@ public sealed partial class WeaverTests
             "Json",
             JsonSerializer.Serialize(new
             {
-                schemaVersion = 1,
+                schemaVersion = ManifestSchema,
                 behaviors = (shippedCanonical?.ScriptTypes ?? []).Select(type => new
                 {
                     fullName = type.FullName,
@@ -83,7 +86,7 @@ public sealed partial class WeaverTests
             "Acacia.Generated",
             "DataAssetManifest",
             "Json",
-            "{\"schemaVersion\":1,\"types\":[]}");
+            "{\"schemaVersion\":" + ManifestSchema + ",\"types\":[]}");
         AddShippedManifestLiteral(
             module,
             "Acacia.Engine",
@@ -91,7 +94,7 @@ public sealed partial class WeaverTests
             "DescriptorManifestJsonLiteral",
             JsonSerializer.Serialize(new
             {
-                schemaVersion = 1,
+                schemaVersion = ManifestSchema,
                 components = (shippedCanonical?.ScriptTypes ?? []).Select(type =>
                 {
                     string key = "script://GameAssembly/" + type.FullName;
@@ -132,7 +135,7 @@ public sealed partial class WeaverTests
                     };
                 }),
             }));
-        WriteSchemaV1FixtureAssembly(assembly, dll);
+        WriteFixtureAssembly(assembly, dll);
         return dll;
 
         static string Root(string name)
@@ -219,7 +222,7 @@ public sealed partial class WeaverTests
                 fieldType));
         }
 
-        WriteSchemaV1FixtureAssembly(assembly, dll);
+        WriteFixtureAssembly(assembly, dll);
     }
 
     private static void AddShippedManifestLiteral(
@@ -259,7 +262,7 @@ public sealed partial class WeaverTests
         string keyLayout = "[{\"path\":\"Code\",\"tag\":1}," +
                            "{\"path\":\"_weight\",\"tag\":0}]";
         return
-            "{\"schemaVersion\":1,\"types\":[{" +
+            "{\"schemaVersion\":" + EcsManifestSchema + ",\"types\":[{" +
             "\"fullName\":\"" + AggregateCollectionScriptFqn + "\"," +
             "\"typeId\":1," +
             "\"fixedFields\":[],\"dynamicFields\":[" +
@@ -295,7 +298,7 @@ public sealed partial class WeaverTests
     }
 
     private static string AggregateIntermediateCollectionManifest()
-        => "{\"schemaVersion\":1,\"types\":[{" +
+        => "{\"schemaVersion\":" + EcsManifestSchema + ",\"types\":[{" +
            "\"fullName\":\"" + AggregateIntermediateCollectionScriptFqn + "\"," +
            "\"typeId\":1," +
            "\"fixedFields\":[],\"dynamicFields\":[{" +
@@ -306,7 +309,7 @@ public sealed partial class WeaverTests
            "\"keyLayout\":[],\"valueLayout\":[]}],\"aggregateFields\":[]}]}";
 
     private static string AggregateNestedGenericManifest(string diagnosticTypeName)
-        => "{\"schemaVersion\":1,\"types\":[{" +
+        => "{\"schemaVersion\":" + EcsManifestSchema + ",\"types\":[{" +
            "\"fullName\":\"" + AggregateNestedGenericScriptFqn + "\"," +
            "\"typeId\":1," +
            "\"fixedFields\":[{\"name\":\"Settings._outer\",\"rustType\":\"test\"," +
@@ -322,7 +325,7 @@ public sealed partial class WeaverTests
            "\"isValueType\":false}]}]}";
 
     private static string AggregateCtorManifest()
-        => "{\"schemaVersion\":1,\"types\":[{" +
+        => "{\"schemaVersion\":" + EcsManifestSchema + ",\"types\":[{" +
            "\"fullName\":\"" + AggregateCtorScriptFqn + "\",\"typeId\":1," +
            "\"fixedFields\":[" +
            "{\"name\":\"Top.Value\",\"rustType\":\"test\"," +
@@ -357,7 +360,7 @@ public sealed partial class WeaverTests
             AggregateSharedRootScriptBFqn,
             includePadding: incompatible,
             typeId: 2);
-        return "{\"schemaVersion\":1,\"types\":[" + first + "," + second + "]}";
+        return "{\"schemaVersion\":" + EcsManifestSchema + ",\"types\":[" + first + "," + second + "]}";
     }
 
     private static string AggregateSharedRootTypeManifest(
@@ -384,7 +387,7 @@ public sealed partial class WeaverTests
     private static string AggregateHiddenManifest(
         string fullName = AggregateHiddenScriptFqn,
         string aggregateTypeName = "Acacia.Weaver.TestFixtures.AggregateHiddenDerived")
-        => "{\"schemaVersion\":1,\"types\":[{" +
+        => "{\"schemaVersion\":" + EcsManifestSchema + ",\"types\":[{" +
            "\"fullName\":\"" + fullName + "\",\"typeId\":1," +
            "\"fixedFields\":[{\"name\":\"Settings.Value\",\"rustType\":\"test\"," +
            "\"memberPath\":[\"Settings\",\"Value\"],\"size\":4,\"align\":4," +
@@ -394,14 +397,14 @@ public sealed partial class WeaverTests
            "\"typeName\":\"" + aggregateTypeName + "\"," +
            "\"isValueType\":false}]}]}";
 
-    private static string MalformedSchemaV1Manifest(string flaw)
+    private static string MalformedManifest(string flaw)
     {
         string aggregateCollection = AggregateCollectionManifest();
         return flaw switch
         {
             "root_extra" => aggregateCollection.Replace(
-                "{\"schemaVersion\":1,",
-                "{\"schemaVersion\":1,\"extra\":0,",
+                "{\"schemaVersion\":" + EcsManifestSchema + ",",
+                "{\"schemaVersion\":" + EcsManifestSchema + ",\"extra\":0,",
                 StringComparison.Ordinal),
             "byte_overflow" => aggregateCollection.Replace(
                 "\"elementTag\":19",
@@ -441,7 +444,7 @@ public sealed partial class WeaverTests
         const string emptyLayouts =
             "\"elementLayout\":[],\"keyLayout\":[],\"valueLayout\":[]";
         return
-            "{\"schemaVersion\":1,\"types\":[{" +
+            "{\"schemaVersion\":" + EcsManifestSchema + ",\"types\":[{" +
             "\"fullName\":\"" + fullName + "\"," +
             "\"typeId\":1," +
             "\"fixedFields\":[" +
@@ -487,7 +490,7 @@ public sealed partial class WeaverTests
         const string emptyLayouts =
             "\"elementLayout\":[],\"keyLayout\":[],\"valueLayout\":[]";
         return
-            "{\"schemaVersion\":1,\"types\":[{" +
+            "{\"schemaVersion\":" + EcsManifestSchema + ",\"types\":[{" +
             "\"fullName\":\"" + AggregateStructRootScriptFqn + "\"," +
             "\"typeId\":1," +
             "\"fixedFields\":[" +
@@ -510,7 +513,7 @@ public sealed partial class WeaverTests
     }
 
     private static string PrivateCtorAggregateRootManifest()
-        => "{\"schemaVersion\":1,\"types\":[{" +
+        => "{\"schemaVersion\":" + EcsManifestSchema + ",\"types\":[{" +
            "\"fullName\":\"" + PrivateCtorAggregateRootScriptFqn + "\"," +
            "\"typeId\":1," +
            "\"fixedFields\":[{\"name\":\"Settings.Value\",\"rustType\":\"test\"," +
@@ -522,7 +525,7 @@ public sealed partial class WeaverTests
            "\"isValueType\":false}]}]}";
 
     private static string AggregateInheritedRootManifest()
-        => "{\"schemaVersion\":1,\"types\":[{" +
+        => "{\"schemaVersion\":" + EcsManifestSchema + ",\"types\":[{" +
            "\"fullName\":\"" + AggregateInheritedRootScriptFqn + "\"," +
            "\"typeId\":1," +
            "\"fixedFields\":[" +

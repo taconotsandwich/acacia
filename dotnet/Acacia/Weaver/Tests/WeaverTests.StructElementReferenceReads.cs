@@ -4,6 +4,8 @@ using Acacia.Shared;
 using Mono.Cecil;
 using Xunit;
 
+using static Acacia.Weaver.ShippedMetadataCanonicalizer;
+
 namespace Acacia.Weaver.Tests;
 
 public sealed partial class WeaverTests
@@ -54,7 +56,7 @@ public sealed partial class WeaverTests
         };
         return new JsonObject
         {
-            ["schemaVersion"] = 1,
+            ["schemaVersion"] = EcsManifestSchema,
             ["referenceTypes"] = new JsonArray
             {
                 new JsonObject
@@ -117,7 +119,7 @@ public sealed partial class WeaverTests
     }
 
     [Fact]
-    public void SchemaV1_reference_slot_read_through_aggregate_address_weaves_in_branches()
+    public void reference_slot_read_through_aggregate_address_weaves_in_branches()
     {
         IlVerifyInvocation? ilverify = FindIlVerify();
         var unwoven = StageAggregateCompilerFixture(ReferenceChainManifest());
@@ -152,7 +154,7 @@ public sealed partial class WeaverTests
     }
 
     [Fact]
-    public void SchemaV1_reference_slot_read_through_aggregate_address_returns_the_live_referent()
+    public void reference_slot_read_through_aggregate_address_returns_the_live_referent()
     {
         var dll = StageAggregateCompilerFixture(ReferenceChainManifest());
         Weaver.Run(new WeaveOptions(dll, ReferencePaths));

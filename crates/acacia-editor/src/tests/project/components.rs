@@ -1,24 +1,29 @@
 /// A manifest exercising every default-bearing field kind the creation flow can
 /// emit: scalars (string/int/float/bool), a fixed-arity vector, a quaternion,
 /// an enum, and an array. The short name `LootData` is what the created file's header carries.
-const CREATE_MANIFEST_FIXTURE: &str = r#"{
-    "schemaVersion": 1,
-    "types": [{
+fn create_manifest_fixture() -> String {
+    format!(
+        r#"{{
+    "schemaVersion": {schema},
+    "types": [{{
         "fullName": "Game.Scripts.LootData",
         "name": "LootData",
         "typeId": 99,
         "fields": [
-            { "name": "label", "tomlKey": "label", "type": { "kind": "string" } },
-            { "name": "value", "tomlKey": "value", "type": { "kind": "i32" } },
-            { "name": "weight", "tomlKey": "weight", "type": { "kind": "f32" } },
-            { "name": "unique", "tomlKey": "unique", "type": { "kind": "bool" } },
-            { "name": "offset", "tomlKey": "offset", "type": { "kind": "vec3" } },
-            { "name": "facing", "tomlKey": "facing", "type": { "kind": "quat" } },
-            { "name": "rarity", "tomlKey": "rarity", "type": { "kind": "enum", "variants": ["Common", "Rare", "Epic"] } },
-            { "name": "tags", "tomlKey": "tags", "type": { "kind": "array", "element": { "kind": "string" } } }
+            {{ "name": "label", "tomlKey": "label", "type": {{ "kind": "string" }} }},
+            {{ "name": "value", "tomlKey": "value", "type": {{ "kind": "i32" }} }},
+            {{ "name": "weight", "tomlKey": "weight", "type": {{ "kind": "f32" }} }},
+            {{ "name": "unique", "tomlKey": "unique", "type": {{ "kind": "bool" }} }},
+            {{ "name": "offset", "tomlKey": "offset", "type": {{ "kind": "vec3" }} }},
+            {{ "name": "facing", "tomlKey": "facing", "type": {{ "kind": "quat" }} }},
+            {{ "name": "rarity", "tomlKey": "rarity", "type": {{ "kind": "enum", "variants": ["Common", "Rare", "Epic"] }} }},
+            {{ "name": "tags", "tomlKey": "tags", "type": {{ "kind": "array", "element": {{ "kind": "string" }} }} }}
         ]
-    }]
-}"#;
+    }}]
+}}"#,
+        schema = crate::project::DATA_MANIFEST_SCHEMA
+    )
+}
 
 fn project_for_create(
     manifest: Option<&str>,
@@ -38,7 +43,7 @@ fn project_for_create(
 
 #[test]
 fn create_data_asset_writes_typed_defaults_and_imports() {
-    let (temp, mut state, service) = project_for_create(Some(CREATE_MANIFEST_FIXTURE));
+    let (temp, mut state, service) = project_for_create(Some(&create_manifest_fixture()));
     let project_dir = temp.path().join("sample-project");
 
     let (relative_path, asset_id) =
@@ -74,7 +79,7 @@ fn create_data_asset_writes_typed_defaults_and_imports() {
 
 #[test]
 fn create_data_asset_accepts_fully_qualified_type_name() {
-    let (_temp, mut state, service) = project_for_create(Some(CREATE_MANIFEST_FIXTURE));
+    let (_temp, mut state, service) = project_for_create(Some(&create_manifest_fixture()));
     // The long name resolves to the same schema; the file header is still short.
     let (relative_path, _id) =
         create_data_asset(&service, &mut state, "Game.Scripts.LootData", "Chest").unwrap();
@@ -83,7 +88,7 @@ fn create_data_asset_accepts_fully_qualified_type_name() {
 
 #[test]
 fn create_data_asset_rejects_unknown_type() {
-    let (_temp, mut state, service) = project_for_create(Some(CREATE_MANIFEST_FIXTURE));
+    let (_temp, mut state, service) = project_for_create(Some(&create_manifest_fixture()));
     let err = create_data_asset(&service, &mut state, "ArmorData", "Plate").unwrap_err();
     assert!(matches!(err, EditorProjectError::UnknownDataType(_)));
 }
@@ -112,7 +117,7 @@ fn create_data_asset_seeds_the_defaults_of_a_built_in_engine_type() {
 
 #[test]
 fn create_data_asset_rejects_name_collision() {
-    let (_temp, mut state, service) = project_for_create(Some(CREATE_MANIFEST_FIXTURE));
+    let (_temp, mut state, service) = project_for_create(Some(&create_manifest_fixture()));
     create_data_asset(&service, &mut state, "LootData", "Sword").unwrap();
     // A second create at the same stem reports the existing path, matching the
     // material creation flow.
@@ -122,14 +127,14 @@ fn create_data_asset_rejects_name_collision() {
 
 #[test]
 fn create_data_asset_rejects_invalid_name() {
-    let (_temp, mut state, service) = project_for_create(Some(CREATE_MANIFEST_FIXTURE));
+    let (_temp, mut state, service) = project_for_create(Some(&create_manifest_fixture()));
     let err = create_data_asset(&service, &mut state, "LootData", "bad/name").unwrap_err();
     assert!(matches!(err, EditorProjectError::InvalidAssetName(_)));
 }
 
 #[test]
 fn refresh_populates_cached_data_asset_type_names() {
-    let (_temp, state, _service) = project_for_create(Some(CREATE_MANIFEST_FIXTURE));
+    let (_temp, state, _service) = project_for_create(Some(&create_manifest_fixture()));
     assert_eq!(
         state.snapshot().data_asset_types,
         vec!["LootData".to_string()]
@@ -138,10 +143,13 @@ fn refresh_populates_cached_data_asset_type_names() {
 
 #[test]
 fn empty_field_set_writes_header_only() {
-    let manifest = r#"{
-        "schemaVersion": 1,
-        "types": [{ "fullName": "G.MarkerData", "name": "MarkerData", "typeId": 1, "fields": [] }]
-    }"#;
+    let manifest = &format!(
+        r#"{{
+        "schemaVersion": {schema},
+        "types": [{{ "fullName": "G.MarkerData", "name": "MarkerData", "typeId": 1, "fields": [] }}]
+    }}"#,
+        schema = crate::project::DATA_MANIFEST_SCHEMA
+    );
     let (temp, mut state, service) = project_for_create(Some(manifest));
     let project_dir = temp.path().join("sample-project");
     let (relative_path, _id) =

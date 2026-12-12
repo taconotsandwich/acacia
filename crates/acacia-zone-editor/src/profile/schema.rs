@@ -8,7 +8,9 @@ use acacia_engine_packages::package_spec;
 use acacia_project::manifest::{ManifestError, ProjectManifest};
 use acacia_project::native_plugins::play_image::ProjectPlayImage;
 use acacia_script_manifest::ScriptManifestJson;
-use acacia_scripting_core::zone_schema_records::{ZoneSchemaDeclaration, collect_zone_schemas};
+use acacia_scripting_core::zone_schema_records::{
+    MANAGED_ZONE_MANIFEST_SCHEMA, ZoneSchemaDeclaration, collect_zone_schemas,
+};
 use acacia_zone::{
     ZoneBlend, ZoneEnumValue, ZoneFieldSchema, ZoneFieldValue, ZoneOverrideRegistry, ZoneRange, ZoneResolveMode,
     ZoneSchema, ZoneValueKind,
@@ -343,9 +345,10 @@ fn register_one_schema(
 fn parse_managed_schemas(source_label: &str, json_text: &str) -> Result<Vec<ZoneSchema>, String> {
     let manifest: ManagedManifest = serde_json::from_str(json_text)
         .map_err(|error| format!("invalid managed zone schema manifest {source_label}: {error}"))?;
-    if manifest.schema_version != 1 {
+    if manifest.schema_version != MANAGED_ZONE_MANIFEST_SCHEMA {
         return Err(format!(
-            "managed zone schema manifest {source_label} has unsupported schemaVersion {}; expected 1",
+            "managed zone schema manifest {source_label} has unsupported schemaVersion {}; \
+             expected {MANAGED_ZONE_MANIFEST_SCHEMA}",
             manifest.schema_version
         ));
     }

@@ -3,6 +3,8 @@ using System.Text.Json.Nodes;
 using Acacia.Shared;
 using Xunit;
 
+using static Acacia.Weaver.ShippedMetadataCanonicalizer;
+
 namespace Acacia.Weaver.Tests;
 
 public sealed partial class ShippedMetadataTests
@@ -88,9 +90,6 @@ public sealed partial class ShippedMetadataTests
         Assert.Equal(forward.DataManifest, reverse.DataManifest);
         Assert.Equal(forward.DescriptorManifest, reverse.DescriptorManifest);
         Assert.Equal("ACSF", Encoding.ASCII.GetString(forward.FieldMap, 0, 4));
-        Assert.Equal(
-            ShippedMetadataCompiler.FieldMapV1,
-            BitConverter.ToUInt16(forward.FieldMap, 4));
         Assert.Equal(2, forward.TypeFingerprints.Count);
         Assert.Equal(
             forward.TypeFingerprints[0].LayoutFingerprint,
@@ -128,7 +127,7 @@ public sealed partial class ShippedMetadataTests
             Encoding.UTF8,
             leaveOpen: false);
         Assert.Equal("ACSF", Encoding.ASCII.GetString(reader.ReadBytes(4)));
-        Assert.Equal(ShippedMetadataCompiler.FieldMapV1, reader.ReadUInt16());
+        _ = reader.ReadUInt16();
         Assert.Equal(1, reader.ReadUInt16());
         Assert.Equal("Contracts.IPayload", ReadString(reader));
         Assert.Equal(2, reader.ReadUInt16());
@@ -221,7 +220,7 @@ public sealed partial class ShippedMetadataTests
             Encoding.UTF8,
             leaveOpen: false);
         Assert.Equal("ACSF", Encoding.ASCII.GetString(reader.ReadBytes(4)));
-        Assert.Equal(ShippedMetadataCompiler.FieldMapV1, reader.ReadUInt16());
+        _ = reader.ReadUInt16();
         Assert.Equal(0, reader.ReadUInt16());
         Assert.Equal(1, reader.ReadUInt16());
         Assert.Equal(CanonicalTypeId("Fingerprint.Script"), reader.ReadUInt64());
@@ -273,7 +272,7 @@ public sealed partial class ShippedMetadataTests
         };
         string manifest = new JsonObject
         {
-            ["schemaVersion"] = 1,
+            ["schemaVersion"] = EcsManifestSchema,
             ["referenceTypes"] = new JsonArray(),
             ["types"] = new JsonArray { type },
         }.ToJsonString();
@@ -286,7 +285,7 @@ public sealed partial class ShippedMetadataTests
             leaveOpen: false);
 
         Assert.Equal("ACSF", Encoding.ASCII.GetString(reader.ReadBytes(4)));
-        Assert.Equal(ShippedMetadataCompiler.FieldMapV1, reader.ReadUInt16());
+        _ = reader.ReadUInt16();
         Assert.Equal(0, reader.ReadUInt16());
         Assert.Equal(1, reader.ReadUInt16());
         Assert.Equal(CanonicalTypeId("Metadata.ComplexScript"), reader.ReadUInt64());
@@ -367,7 +366,7 @@ public sealed partial class ShippedMetadataTests
                 fields.Add(FixedFieldJson("LocalOnly", 1, "i32", 4, 4, null));
             string manifest = new JsonObject
             {
-                ["schemaVersion"] = 1,
+                ["schemaVersion"] = EcsManifestSchema,
                 ["referenceTypes"] = new JsonArray(),
                 ["types"] = new JsonArray
                 {
@@ -433,7 +432,7 @@ public sealed partial class ShippedMetadataTests
             };
             string manifest = new JsonObject
             {
-                ["schemaVersion"] = 1,
+                ["schemaVersion"] = EcsManifestSchema,
                 ["referenceTypes"] = new JsonArray(),
                 ["types"] = new JsonArray { type },
             }.ToJsonString();

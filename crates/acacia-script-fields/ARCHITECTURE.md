@@ -89,7 +89,7 @@ Package: `acacia-core`. Zone: runtime.
 7. `commit_staged` refuses a staged table from another owner or one based
    on a stale revision (`ReferenceTableError`).
 8. The `field_map.bin` format is strict: the `ACSF` magic and
-   `FIELD_MAP_V1` only. The weaver, this loader and the managed reader
+   `FIELD_MAP_VERSION` only. The weaver, this loader and the managed reader
    change together.
 9. A `ReplicationPolicy` that predicts or interpolates must also be
    replicated; `from_wire_bits` refuses anything else.

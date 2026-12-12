@@ -51,7 +51,7 @@ namespace Acacia.SourceGenerator
         {
             StringBuilder sb = new StringBuilder();
             sb.Append("{\"schemaVersion\":");
-            sb.Append(ManifestSchemaV1);
+            sb.Append(ManifestSchema);
             sb.Append(",\"behaviors\":[");
             for (int i = 0; i < behaviours.Count; i++)
             {
@@ -98,7 +98,7 @@ namespace Acacia.SourceGenerator
         {
             StringBuilder sb = new StringBuilder();
             sb.Append("{\"schemaVersion\":");
-            sb.Append(ManifestSchemaV1);
+            sb.Append(ManifestSchema);
             sb.Append(",\"referenceTypes\":[");
             ReferenceTypeInfo[] referenceTypes = behaviours
                 .SelectMany(behaviour => behaviour.ReferenceTypes)
@@ -351,7 +351,7 @@ namespace Acacia.SourceGenerator
         {
             StringBuilder sb = new StringBuilder();
             sb.Append("{\"schemaVersion\":");
-            sb.Append(ManifestSchemaV1);
+            sb.Append(ManifestSchema);
             sb.Append(",\"components\":[");
             for (int i = 0; i < behaviours.Count; i++)
             {

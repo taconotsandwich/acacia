@@ -24,7 +24,7 @@ public sealed partial class WeaverTests
         "AggregateReferenceSnapshotCount",
         "WriteAggregateReferenceArrayWhole",
         1)]
-    public void SchemaV1_reference_array_read_as_a_read_only_list_weaves_to_a_snapshot(
+    public void reference_array_read_as_a_read_only_list_weaves_to_a_snapshot(
         string manifest,
         string field,
         string helper,

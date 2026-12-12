@@ -1,34 +1,39 @@
 use super::*;
 use acacia_editor_protocol::EditorHostValue;
 
-const MANIFEST: &str = r#"{
-    "schemaVersion": 1,
-    "types": [{
+fn manifest() -> String {
+    format!(
+        r#"{{
+    "schemaVersion": {schema},
+    "types": [{{
         "fullName": "Game.Scripts.WaveData",
         "name": "WaveData",
         "typeId": 9218765432101234567,
-        "fields": [{
+        "fields": [{{
             "name": "waves",
             "tomlKey": "waves",
-            "type": {
+            "type": {{
                 "kind": "array",
-                "element": {
+                "element": {{
                     "kind": "table",
-                    "fields": [{
+                    "fields": [{{
                         "name": "enemy",
                         "displayName": "Enemy",
-                        "ty": { "kind": "string" },
-                        "visibility": {
+                        "ty": {{ "kind": "string" }},
+                        "visibility": {{
                             "serializable": true,
                             "editorVisible": true,
                             "scriptVisible": true
-                        }
-                    }]
-                }
-            }
-        }]
-    }]
-}"#;
+                        }}
+                    }}]
+                }}
+            }}
+        }}]
+    }}]
+}}"#,
+        schema = crate::project::DATA_MANIFEST_SCHEMA
+    )
+}
 
 fn edit(fields: &[(&str, EditorHostValue)]) -> EditorHostValue {
     EditorHostValue::Object(
@@ -72,7 +77,7 @@ fn an_extension_edits_data_fields_as_one_step_against_the_revision_it_read() {
     let (session, _) = EditorSession::create_project(&project_dir, None).unwrap();
     let scripts = project_dir.join("builds/editor/debug/scripts-native");
     std::fs::create_dir_all(&scripts).unwrap();
-    std::fs::write(scripts.join(crate::data_fields::DATA_MANIFEST_FILE), MANIFEST).unwrap();
+    std::fs::write(scripts.join(crate::data_fields::DATA_MANIFEST_FILE), manifest()).unwrap();
     let mut host = EditorFixture::with_session(session);
     let path = "assets/waves.acaciadata";
     let file = project_dir.join(path);

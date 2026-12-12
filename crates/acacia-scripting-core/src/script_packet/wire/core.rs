@@ -282,7 +282,10 @@ impl fmt::Display for WireError {
                 write!(formatter, "invalid packet magic 0x{actual:08x}")
             }
             Self::AbiVersion(actual) => {
-                write!(formatter, "unsupported packet ABI {actual}; expected v1")
+                write!(
+                    formatter,
+                    "unsupported packet ABI {actual}; expected {PACKET_ABI_VERSION}"
+                )
             }
             Self::HeaderBytes(actual) => write!(formatter, "invalid header size {actual}"),
             Self::InvalidEnum { field, value } => {

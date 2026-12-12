@@ -15,7 +15,7 @@ namespace Acacia.SourceGenerator
     public partial class DataAssetGenerator : IIncrementalGenerator
     {
         private const string DataBaseName = "AcaciaData";
-        private const int DataManifestSchemaV1 = 1;
+        private const int DataManifestSchema = 0;
 
         public void Initialize(IncrementalGeneratorInitializationContext context)
         {

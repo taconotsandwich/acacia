@@ -180,7 +180,7 @@ namespace Acacia.SourceGenerator
         {
             StringBuilder sb = new StringBuilder();
             sb.Append("{\"schemaVersion\":");
-            sb.Append(DataManifestSchemaV1);
+            sb.Append(DataManifestSchema);
             sb.Append(",\"types\":[");
             bool firstType = true;
             foreach (DataAssetInfo d in dataAssets)

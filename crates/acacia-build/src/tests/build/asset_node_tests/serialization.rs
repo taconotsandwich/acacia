@@ -18,10 +18,10 @@ enabled = []
     )
     .unwrap();
 
-    let tree_toml = r#"[node_file]
+    let tree_toml = &*format!(r#"[node_file]
 id = "10000000-0000-0000-0000-000000000001"
 name = "two-d-tree"
-format_version = 1
+format_version = {NODE_FORMAT}
 
 [[node]]
 id = "20000000-0000-0000-0000-000000000001"
@@ -33,7 +33,7 @@ dimension = "2d"
 position = [10.0, 20.0]
 rotation = 0.25
 scale = [1.0, 1.0]
-"#;
+"#);
     std::fs::write(project_dir.join("assets/worlds/main.acacia"), tree_toml).unwrap();
 
     let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
@@ -69,10 +69,10 @@ enabled = []
     .unwrap();
     std::fs::write(
         project_dir.join("assets/worlds/main.acacia"),
-        r#"[node_file]
+        format!(r#"[node_file]
 id = "10000000-0000-0000-0000-000000000001"
 name = "scripted"
-format_version = 1
+format_version = {NODE_FORMAT}
 
 [[node]]
 id = "20000000-0000-0000-0000-000000000001"
@@ -82,7 +82,7 @@ dimension = "general"
 
 [node.scripts."Game.Player"]
 Speed = 4.0
-"#,
+"#),
     )
     .unwrap();
 
@@ -119,10 +119,10 @@ enabled = []
     // A native (`<crate>::<Type>`) script with no C# csproj / field_map.bin.
     std::fs::write(
         project_dir.join("assets/worlds/main.acacia"),
-        r#"[node_file]
+        format!(r#"[node_file]
 id = "10000000-0000-0000-0000-000000000001"
 name = "native"
-format_version = 1
+format_version = {NODE_FORMAT}
 
 [[node]]
 id = "20000000-0000-0000-0000-000000000001"
@@ -132,7 +132,7 @@ dimension = "general"
 
 [node.scripts."my_game::Enemy"]
 speed = 9.0
-"#,
+"#),
     )
     .unwrap();
 
@@ -171,10 +171,10 @@ enabled = []
     let leaf_child = uuid::Uuid::parse_str("71000000-0000-0000-0000-000000000002").unwrap();
     std::fs::write(
         project_dir.join("assets/node-assets/leaf.acacia"),
-        r#"[node_file]
+        format!(r#"[node_file]
 id = "71000000-0000-0000-0000-000000000000"
 name = "leaf"
-format_version = 1
+format_version = {NODE_FORMAT}
 
 [[node]]
 id = "71000000-0000-0000-0000-000000000001"
@@ -192,15 +192,15 @@ name = "LeafChild"
 order = 0
 parent = "71000000-0000-0000-0000-000000000001"
 dimension = "general"
-"#,
+"#),
     )
     .unwrap();
     std::fs::write(
         project_dir.join("assets/node-assets/middle.acacia"),
-        r#"[node_file]
+        format!(r#"[node_file]
 id = "72000000-0000-0000-0000-000000000000"
 name = "middle"
-format_version = 1
+format_version = {NODE_FORMAT}
 
 [[node]]
 id = "72000000-0000-0000-0000-000000000001"
@@ -208,16 +208,16 @@ name = "NestedLeaf"
 order = 0
 dimension = "general"
 instance = "assets/node-assets/leaf.acacia"
-"#,
+"#),
     )
     .unwrap();
     let world_instance = uuid::Uuid::parse_str("73000000-0000-0000-0000-000000000001").unwrap();
     std::fs::write(
         project_dir.join("assets/worlds/main.acacia"),
-        r#"[node_file]
+        format!(r#"[node_file]
 id = "73000000-0000-0000-0000-000000000000"
 name = "world"
-format_version = 1
+format_version = {NODE_FORMAT}
 
 [[node]]
 id = "73000000-0000-0000-0000-000000000001"
@@ -225,7 +225,7 @@ name = "PlacedMiddle"
 order = 0
 dimension = "general"
 instance = "assets/node-assets/middle.acacia"
-"#,
+"#),
     )
     .unwrap();
 
@@ -280,10 +280,10 @@ enabled = []
     // still requires the compiled field map.
     std::fs::write(
         project_dir.join("assets/worlds/main.acacia"),
-        r#"[node_file]
+        format!(r#"[node_file]
 id = "10000000-0000-0000-0000-000000000001"
 name = "mixed"
-format_version = 1
+format_version = {NODE_FORMAT}
 
 [[node]]
 id = "20000000-0000-0000-0000-000000000001"
@@ -296,7 +296,7 @@ speed = 9.0
 
 [node.scripts."Game.Player"]
 Health = 100
-"#,
+"#),
     )
     .unwrap();
 
@@ -320,7 +320,7 @@ Health = 100
 
 #[test]
 fn pack_rejects_unsupported_field_map_version() {
-    const UNSUPPORTED_VERSION: u16 = u16::MAX;
+    const UNSUPPORTED_VERSION: u16 = acacia_script_fields::field_map::FIELD_MAP_VERSION + 1;
     let dir = tempfile::tempdir().unwrap();
     let project_dir = dir.path();
     std::fs::create_dir_all(project_dir.join("assets/scripts/csharp")).unwrap();
@@ -350,7 +350,11 @@ enabled = []
     std::fs::write(output.join("field_map.bin"), field_map).unwrap();
     std::fs::write(
         output.join("behavior_manifest.json"),
-        r#"{"schemaVersion":1,"behaviors":[]}"#,
+        serde_json::json!({
+            "schemaVersion": acacia_script_fields::field_map::BEHAVIOR_MANIFEST_SCHEMA,
+            "behaviors": [],
+        })
+        .to_string(),
     )
     .unwrap();
 
@@ -387,10 +391,10 @@ enabled = []
     .unwrap();
     std::fs::write(
         project_dir.join("assets/worlds/main.acacia"),
-        r#"[node_file]
+        format!(r#"[node_file]
 id = "50000000-0000-0000-0000-000000000001"
 name = "fieldless"
-format_version = 1
+format_version = {NODE_FORMAT}
 
 [[node]]
 id = "60000000-0000-0000-0000-000000000001"
@@ -399,7 +403,7 @@ order = 0
 dimension = "general"
 
 [node.scripts."Game.Marker"]
-"#,
+"#),
     )
     .unwrap();
 
@@ -422,7 +426,7 @@ dimension = "general"
     )
     .unwrap();
     let mut field_map = b"ACSF".to_vec();
-    field_map.extend_from_slice(&acacia_script_fields::field_map::FIELD_MAP_V1.to_le_bytes());
+    field_map.extend_from_slice(&acacia_script_fields::field_map::FIELD_MAP_VERSION.to_le_bytes());
     field_map.extend_from_slice(&0u16.to_le_bytes());
     field_map.extend_from_slice(&1u16.to_le_bytes());
     field_map.extend_from_slice(&field_entry.type_id.to_le_bytes());
@@ -439,7 +443,9 @@ dimension = "general"
     std::fs::write(
         output.join("behavior_manifest.json"),
         format!(
-            r#"{{"schemaVersion":1,"behaviors":[{{"fullName":"Game.Marker","name":"Marker","typeId":{type_id},"callbackMask":0,"dimension":"general"}}]}}"#
+            r#"{{"schemaVersion":{schema},"behaviors":[{{"fullName":"Game.Marker","name":"Marker","typeId":{type_id},
+                 "callbackMask":0,"dimension":"general"}}]}}"#,
+            schema = acacia_script_fields::field_map::BEHAVIOR_MANIFEST_SCHEMA
         ),
     )
     .unwrap();
@@ -470,10 +476,10 @@ enabled = []
     )
     .unwrap();
 
-    let tree_toml = r#"[node_file]
+    let tree_toml = &*format!(r#"[node_file]
 id = "30000000-0000-0000-0000-000000000001"
 name = "bad-tree"
-format_version = 1
+format_version = {NODE_FORMAT}
 
 [[node]]
 id = "40000000-0000-0000-0000-000000000001"
@@ -489,7 +495,7 @@ scale = [1.0, 1.0, 1.0]
 position = [0.0, 0.0]
 rotation = 0.0
 scale = [1.0, 1.0]
-"#;
+"#);
     std::fs::write(project_dir.join("assets/worlds/main.acacia"), tree_toml).unwrap();
 
     let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();

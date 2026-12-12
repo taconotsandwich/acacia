@@ -21,7 +21,7 @@ Package: none. Zone: tooling.
 | Module | Responsibility |
 |---|---|
 | `src/lib.rs` | `DescriptorManifest`, `ManifestError`, `DescriptorManifest::validate` |
-| `native` | `NativeBehaviorManifest` and `NativeBehaviorEntry`, `NativeDataManifest` and `NativeDataEntry`, `NATIVE_MANIFEST_SCHEMA_V1` |
+| `native` | `NativeBehaviorManifest` and `NativeBehaviorEntry`, `NativeDataManifest` and `NativeDataEntry`, `NATIVE_MANIFEST_SCHEMA` |
 
 ## Key types
 
@@ -37,9 +37,9 @@ Package: none. Zone: tooling.
 
 1. One schema version per manifest, matched exactly, with no
    compatibility path: `validate` refuses any version but
-   `DescriptorManifest::SCHEMA_V1` (`UnsupportedVersion`), and the
+   `DescriptorManifest::SCHEMA` (`UnsupportedVersion`), and the
    editor's readers of the native manifests refuse any but
-   `NATIVE_MANIFEST_SCHEMA_V1`.
+   `NATIVE_MANIFEST_SCHEMA`.
 2. Every manifest type rejects unknown fields, so drift between writer
    and reader fails to decode.
 3. `validate` checks each descriptor, then refuses two differing

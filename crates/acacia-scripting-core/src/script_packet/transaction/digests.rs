@@ -104,7 +104,7 @@ fn encode_plan_bytes(
     retirements: &[PreparedRetirement],
     payload: &ReferencePayload,
 ) -> Result<Vec<u8>, PreparedTransactionError> {
-    let mut bytes = CanonicalDigestBytes::new(b"acacia-script-plan-v1\0");
+    let mut bytes = CanonicalDigestBytes::new(b"acacia-script-plan\0");
     bytes.write_u64(table_owner.get());
     bytes.write_payload(payload)?;
 
@@ -132,7 +132,7 @@ fn encode_retirement_ack_bytes(
     plan_digest: PlanDigest,
     retirements: &[PreparedRetirement],
 ) -> Result<Vec<u8>, PreparedTransactionError> {
-    let mut bytes = CanonicalDigestBytes::new(b"acacia-script-retirement-ack-v1\0");
+    let mut bytes = CanonicalDigestBytes::new(b"acacia-script-retirement-ack\0");
     bytes.write_u64(plan_digest.low());
     bytes.write_u64(plan_digest.high());
     bytes.write_len(retirements.len())?;
@@ -151,7 +151,7 @@ pub fn terminal_digest(
     adopted_count: u32,
     retired_count: u32,
 ) -> u64 {
-    let mut bytes = CanonicalDigestBytes::new(b"acacia-script-terminal-v1\0");
+    let mut bytes = CanonicalDigestBytes::new(b"acacia-script-terminal\0");
     bytes.write_u64(plan_digest.low());
     bytes.write_u64(plan_digest.high());
     bytes.write_u64(owner_revision);

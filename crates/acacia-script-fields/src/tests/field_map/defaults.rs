@@ -113,7 +113,6 @@ fn parse_rejects_json_object_dictionary_declaration_defaults() {
 
 #[test]
 fn field_map_v1_parses_set_kind_and_declaration_default() {
-    assert_eq!(FIELD_MAP_V1, 1);
     let mut default = 1i32.to_le_bytes().to_vec();
     default.extend_from_slice(&7i32.to_le_bytes());
     let entry = crate::field_map::seal_script_layout_fingerprint(FieldBlobEntry {

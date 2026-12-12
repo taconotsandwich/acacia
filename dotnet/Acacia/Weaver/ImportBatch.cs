@@ -23,7 +23,7 @@ namespace Acacia.Weaver;
 /// <param name="CacheDir">
 /// Per-project intermediate cache directory (under <c>obj</c>). Each qualifying
 /// original is woven into
-/// <c>{CacheDir}/v{Weaver.V1}-{contentHash}-{referenceHash}/{fileName}</c>;
+/// <c>{CacheDir}/v{Weaver.Version}-{contentHash}-{referenceHash}/{fileName}</c>;
 /// the original is never mutated. Versioning the identity prevents an older
 /// facade-only weave or one resolved against different dependencies from
 /// masquerading as a current cache hit.
@@ -77,7 +77,7 @@ public static class ImportBatch
             {
                 continue;
             }
-            if (kind == ImportCandidateKind.WovenV1)
+            if (kind == ImportCandidateKind.Woven)
             {
                 _ = ShippedMetadataCompiler.Extract(candidate);
                 metadata.Add(Path.GetFullPath(candidate));
@@ -85,7 +85,7 @@ public static class ImportBatch
             }
 
             string cacheIdentity =
-                $"v{Weaver.V1}-{ContentHash(candidate)}-{referenceInputsHash}";
+                $"v{Weaver.Version}-{ContentHash(candidate)}-{referenceInputsHash}";
             string wovenDir = Path.Combine(options.CacheDir, cacheIdentity);
             string wovenPath = Path.Combine(wovenDir, Path.GetFileName(candidate));
 
@@ -168,14 +168,14 @@ public static class ImportBatch
 
         if (MarkerPass.TryGetVersion(assembly, out int markerVersion))
         {
-            if (markerVersion == Weaver.V1)
+            if (markerVersion == Weaver.Version)
             {
-                return ImportCandidateKind.WovenV1;
+                return ImportCandidateKind.Woven;
             }
 
             throw new WeaverException(
                 $"import candidate '{assembly.Name.Name}' carries " +
-                $"{MarkerPass.MarkerFullName}: unsupported version {markerVersion}; expected {Weaver.V1}. " +
+                $"{MarkerPass.MarkerFullName}: unsupported version {markerVersion}; expected {Weaver.Version}. " +
                 "Supply the original unweaved DLL so it can be fully " +
                 "qualified and validated.");
         }
@@ -186,7 +186,7 @@ public static class ImportBatch
     {
         Excluded,
         NeedsWeave,
-        WovenV1,
+        Woven,
     }
 
     private static string ContentHash(string path)
@@ -241,7 +241,7 @@ public static class ImportBatch
             return false;
         try
         {
-            if (Weaver.Inspect(wovenPath) != Weaver.V1)
+            if (Weaver.Inspect(wovenPath) != Weaver.Version)
                 return false;
             using AssemblyDefinition original = AssemblyDefinition.ReadAssembly(originalPath);
             using AssemblyDefinition woven = AssemblyDefinition.ReadAssembly(wovenPath);

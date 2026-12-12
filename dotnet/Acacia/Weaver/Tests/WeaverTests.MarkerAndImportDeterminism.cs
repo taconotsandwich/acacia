@@ -38,14 +38,14 @@ public sealed partial class WeaverTests
 
         var first = Weaver.Run(new WeaveOptions(dll, FrameworkOnlyReferencePaths));
         Assert.Equal(WeaveOutcome.Woven, first.Outcome);
-        Assert.Equal(Weaver.V1, first.Version);
+        Assert.Equal(Weaver.Version, first.Version);
         Assert.Contains("marker", first.AppliedPasses);
-        Assert.Equal(Weaver.V1, Weaver.Inspect(dll));
+        Assert.Equal(Weaver.Version, Weaver.Inspect(dll));
 
         // Re-weaving an already-woven self-defining assembly is a no-op.
         var second = Weaver.Run(new WeaveOptions(dll, FrameworkOnlyReferencePaths));
         Assert.Equal(WeaveOutcome.AlreadyWoven, second.Outcome);
-        Assert.Equal(Weaver.V1, second.Version);
+        Assert.Equal(Weaver.Version, second.Version);
 
         using var assembly = AssemblyDefinition.ReadAssembly(dll);
 
@@ -554,7 +554,7 @@ public sealed partial class WeaverTests
         using var resolver = new WeaverAssemblyResolver(directory, ReferencePaths);
         var readerParameters = new ReaderParameters { InMemory = true, AssemblyResolver = resolver };
         using var assembly = AssemblyDefinition.ReadAssembly(dll, readerParameters);
-        var context = new WeaveContext(assembly.MainModule, Weaver.V1);
+        var context = new WeaveContext(assembly.MainModule, Weaver.Version);
 
         Assert.False(new ImportFacadePass().Apply(context));
     }

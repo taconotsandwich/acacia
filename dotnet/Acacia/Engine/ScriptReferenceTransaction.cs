@@ -14,10 +14,10 @@ internal readonly record struct ScriptDigest128(ulong Low, ulong High)
 internal static class ScriptTransactionDigests
 {
     private const ulong NonzeroFallback = 0xa5a55a5ad3c4b2e1;
-    private static ReadOnlySpan<byte> PlanDomain => "acacia-script-plan-v1\0"u8;
+    private static ReadOnlySpan<byte> PlanDomain => "acacia-script-plan\0"u8;
     private static ReadOnlySpan<byte> RetirementDomain =>
-        "acacia-script-retirement-ack-v1\0"u8;
-    private static ReadOnlySpan<byte> TerminalDomain => "acacia-script-terminal-v1\0"u8;
+        "acacia-script-retirement-ack\0"u8;
+    private static ReadOnlySpan<byte> TerminalDomain => "acacia-script-terminal\0"u8;
 
     internal static ScriptDigest128 Plan(
         ulong tableOwnerId,

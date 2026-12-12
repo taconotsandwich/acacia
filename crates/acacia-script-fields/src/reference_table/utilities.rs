@@ -43,7 +43,7 @@ fn validate_mutation_patch_order(
 
 fn payload_fingerprint(payload: &ReferencePayload) -> ReferencePayloadFingerprint {
     let mut bytes = Vec::new();
-    bytes.extend_from_slice(b"acacia-reference-owner-payload-v1");
+    bytes.extend_from_slice(b"acacia-reference-owner-payload");
     bytes.extend_from_slice(&(payload.fixed.len() as u64).to_le_bytes());
     bytes.extend_from_slice(&payload.fixed);
     let mut dynamic = payload.dynamic.iter().collect::<Vec<_>>();

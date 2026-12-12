@@ -258,7 +258,7 @@ namespace Acacia.SourceGenerator
         {
             var sb = new StringBuilder();
             sb.Append("{\"schemaVersion\":");
-            sb.Append(ManifestSchemaV1);
+            sb.Append(ManifestSchema);
             sb.Append(",\"referenceTypes\":[],\"types\":[");
             for (int i = 0; i < bases.Count; i++)
             {

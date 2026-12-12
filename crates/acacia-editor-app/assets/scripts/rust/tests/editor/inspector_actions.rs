@@ -287,7 +287,7 @@ fn inspector_script_enable_and_remove_are_undoable() {
     std::fs::write(
         manifest,
         serde_json::json!({
-            "schemaVersion": 1,
+            "schemaVersion": acacia_api_manifest::NATIVE_MANIFEST_SCHEMA,
             "behaviors": [{ "fullName": "test::Mover", "name": "Mover",
                 "typeId": 73, "callbackMask": 1, "descriptor": descriptor }]
         })

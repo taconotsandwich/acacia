@@ -28,8 +28,7 @@ pub(super) const BEHAVIOR_MANIFEST_FILE: &str = "behavior_manifest.json";
 /// from the source generator's baked data schema.
 pub const DATA_MANIFEST_FILE: &str = "data_manifest.json";
 /// The managed data manifest schema the editor understands.
-pub(crate) const DATA_MANIFEST_SCHEMA_V1: u32 = 1;
-const MANAGED_BEHAVIOR_SCHEMA_V1: u32 = 1;
+pub(crate) const DATA_MANIFEST_SCHEMA: u32 = 0;
 /// Sibling of `behavior_manifest.json` in the scripts-native output, written by
 /// `Acacia.Weaver --metadata` from the generator's baked `GeneratedDescriptorManifest`. Holds
 /// each script's component descriptor (keyed by `script://GameAssembly/`): its

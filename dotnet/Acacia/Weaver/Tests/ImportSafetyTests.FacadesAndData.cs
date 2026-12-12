@@ -4,6 +4,9 @@ using Mono.Cecil;
 using Mono.Cecil.Cil;
 using Xunit;
 
+using static Acacia.Weaver.ShippedMetadataCompiler;
+using static Acacia.Weaver.ShippedMetadataCanonicalizer;
+
 namespace Acacia.Weaver.Tests;
 
 public sealed partial class ImportSafetyTests
@@ -40,7 +43,7 @@ public sealed partial class ImportSafetyTests
             Path.Combine(cacheDir, "metadata.txt")));
 
         var woven = Assert.Single(NonEmptyLines(wovensOut));
-        Assert.Equal(Weaver.V1, Weaver.Inspect(woven));
+        Assert.Equal(Weaver.Version, Weaver.Inspect(woven));
         using var assembly = AssemblyDefinition.ReadAssembly(woven);
         var facade = Assert.Single(
             assembly.MainModule.Types, t => t.Name == GeneratedTypeNaming.ModuleFacadeTypeName);
@@ -320,13 +323,13 @@ public sealed partial class ImportSafetyTests
             "Acacia.Generated",
             "EcsFieldManifest",
             "Json",
-            "{\"schemaVersion\":1,\"referenceTypes\":[],\"types\":[]}");
+            "{\"schemaVersion\":" + EcsManifestSchema + ",\"referenceTypes\":[],\"types\":[]}");
         AddLiteral(
             module,
             "Acacia.Generated",
             "BehaviorManifest",
             "Json",
-            "{\"schemaVersion\":1,\"behaviors\":[]}");
+            "{\"schemaVersion\":" + ManifestSchema + ",\"behaviors\":[]}");
         AddLiteral(
             module,
             "Acacia.Generated",
@@ -339,19 +342,19 @@ public sealed partial class ImportSafetyTests
             "Acacia.Generated",
             "ZoneSchemaManifest",
             "Json",
-            "{\"schemaVersion\":1,\"schemas\":[]}");
+            "{\"schemaVersion\":" + ManifestSchema + ",\"schemas\":[]}");
         AddLiteral(
             module,
             "Acacia.Generated",
             "DataAssetManifest",
             "Json",
-            $"{{\"schemaVersion\":1,\"types\":[{{\"fullName\":\"{dataFullName}\",\"name\":\"OnlyData\",\"typeId\":{dataTypeId},\"fields\":[]}}]}}");
+            $"{{\"schemaVersion\":{ManifestSchema},\"types\":[{{\"fullName\":\"{dataFullName}\",\"name\":\"OnlyData\",\"typeId\":{dataTypeId},\"fields\":[]}}]}}");
         AddLiteral(
             module,
             "Acacia.Engine",
             "GeneratedDescriptorManifest",
             "DescriptorManifestJsonLiteral",
-            "{\"schemaVersion\":1,\"components\":[]}");
+            "{\"schemaVersion\":" + ManifestSchema + ",\"components\":[]}");
         if (includeFacade)
         {
             var facade = new TypeDefinition(

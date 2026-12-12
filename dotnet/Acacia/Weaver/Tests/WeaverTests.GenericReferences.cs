@@ -9,7 +9,7 @@ public sealed partial class WeaverTests
 {
 
     [Fact]
-    public void SchemaV1_closed_generic_reference_layouts_dispatch_per_construction()
+    public void closed_generic_reference_layouts_dispatch_per_construction()
     {
         string manifest = WithCanonicalScriptTypeId(
             GenericClosedReferenceManifest(),
@@ -112,7 +112,7 @@ public sealed partial class WeaverTests
     }
 
     [Fact]
-    public void SchemaV1_nested_closed_generic_reference_with_constructed_argument_is_woven()
+    public void nested_closed_generic_reference_with_constructed_argument_is_woven()
     {
         string manifest = WithCanonicalScriptTypeId(
             NestedGenericReferenceManifest(),
@@ -169,7 +169,7 @@ public sealed partial class WeaverTests
     }
 
     [Fact]
-    public void SchemaV1_inherited_reference_state_is_woven_once_and_dispatched_per_concrete_layout()
+    public void inherited_reference_state_is_woven_once_and_dispatched_per_concrete_layout()
     {
         var dll = StageAggregateCompilerFixture(InheritedReferenceManifest());
         Weaver.Run(new WeaveOptions(dll, ReferencePaths));
@@ -308,7 +308,7 @@ public sealed partial class WeaverTests
     }
 
     [Fact]
-    public void SchemaV1_reference_shell_weaves_direct_rid_collection_views_and_capture()
+    public void reference_shell_weaves_direct_rid_collection_views_and_capture()
     {
         var dll = StageAggregateCompilerFixture(StatefulReferenceCollectionManifest());
         Weaver.Run(new WeaveOptions(dll, ReferencePaths));
@@ -453,7 +453,7 @@ public sealed partial class WeaverTests
     }
 
     [Fact]
-    public void SchemaV1_reference_collection_views_preserve_detached_behavior_and_graph_rids()
+    public void reference_collection_views_preserve_detached_behavior_and_graph_rids()
     {
         var dll = StageAggregateCompilerFixture(StatefulReferenceCollectionManifest());
         Weaver.Run(new WeaveOptions(dll, ReferencePaths));

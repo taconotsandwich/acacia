@@ -2,6 +2,9 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Xunit;
 
+using static Acacia.Weaver.ShippedMetadataCompiler;
+using static Acacia.Weaver.ShippedMetadataCanonicalizer;
+
 namespace Acacia.Weaver.Tests;
 
 public sealed partial class ShippedMetadataTests
@@ -51,7 +54,7 @@ public sealed partial class ShippedMetadataTests
         };
         string manifest = new JsonObject
         {
-            ["schemaVersion"] = 1,
+            ["schemaVersion"] = EcsManifestSchema,
             ["referenceTypes"] = new JsonArray
             {
                 TypeJson(referenceName, referenceTypeId, true, new JsonArray()),
@@ -62,7 +65,7 @@ public sealed partial class ShippedMetadataTests
         CanonicalTypeMetadata type = Assert.Single(ShippedMetadataCanonicalizer.Parse(
             manifest,
             "Metadata.NetworkContract").ScriptTypes);
-        Assert.Equal(0x9C5F2DEBD10C7BA7UL, type.NetworkSchemaId);
+        Assert.Equal(0x2691ABE5695189BEUL, type.NetworkSchemaId);
     }
 
     [Fact]
@@ -281,7 +284,7 @@ public sealed partial class ShippedMetadataTests
     {
         string behavior = JsonSerializer.Serialize(new
         {
-            schemaVersion = 1,
+            schemaVersion = ManifestSchema,
             behaviors = new[]
             {
                 new
@@ -318,7 +321,7 @@ public sealed partial class ShippedMetadataTests
         const string fullName = "WideMask.Script";
         string behavior = JsonSerializer.Serialize(new
         {
-            schemaVersion = 1,
+            schemaVersion = ManifestSchema,
             behaviors = new[]
             {
                 new
@@ -347,7 +350,7 @@ public sealed partial class ShippedMetadataTests
         const string fullName = "BehaviorShape.Script";
         string behavior = JsonSerializer.Serialize(new
         {
-            schemaVersion = 1,
+            schemaVersion = ManifestSchema,
             behaviors = new[]
             {
                 new
@@ -390,7 +393,7 @@ public sealed partial class ShippedMetadataTests
         };
         string behavior = new JsonObject
         {
-            ["schemaVersion"] = 1,
+            ["schemaVersion"] = ManifestSchema,
             ["behaviors"] = new JsonArray { row },
         }.ToJsonString();
         ShippedAssemblyMetadata assembly = ShippedMetadataCompiler.Extract(CreateAssembly(
@@ -420,7 +423,8 @@ public sealed partial class ShippedMetadataTests
             "DataIdentity",
             ScriptManifest("DataIdentity.Script", 1),
             dataManifest:
-                "{\"schemaVersion\":1,\"types\":[{\"fullName\":\"DataIdentity.Asset\",\"name\":\"Asset\",\"typeId\":1,\"fields\":[]}]}"));
+                "{\"schemaVersion\":" + ManifestSchema +
+                    ",\"types\":[{\"fullName\":\"DataIdentity.Asset\",\"name\":\"Asset\",\"typeId\":1,\"fields\":[]}]}"));
         WeaverException identityError = Assert.Throws<WeaverException>(() =>
             ShippedMetadataCompiler.Merge([wrongIdentity]));
         Assert.Contains("noncanonical", identityError.Message, StringComparison.Ordinal);
@@ -428,7 +432,7 @@ public sealed partial class ShippedMetadataTests
         const string assetName = "DataField.Asset";
         string wrongFieldKey = JsonSerializer.Serialize(new
         {
-            schemaVersion = 1,
+            schemaVersion = ManifestSchema,
             types = new[]
             {
                 new

@@ -1,55 +1,60 @@
 // Nested fields and collections of `.acaciadata` typed data, edited by path.
 
 /// A data type with an array of tables and an array of strings.
-const WAVE_MANIFEST_FIXTURE: &str = r#"{
-    "schemaVersion": 1,
+fn wave_manifest_fixture() -> String {
+    format!(
+        r#"{{
+    "schemaVersion": {schema},
     "types": [
-        {
+        {{
             "fullName": "Game.Scripts.WaveData",
             "name": "WaveData",
             "typeId": 9218765432101234567,
             "fields": [
-                {
+                {{
                     "name": "waves",
                     "tomlKey": "waves",
-                    "type": {
+                    "type": {{
                         "kind": "array",
-                        "element": {
+                        "element": {{
                             "kind": "table",
                             "fields": [
-                                {
+                                {{
                                     "name": "delay",
                                     "displayName": "Delay",
-                                    "ty": { "kind": "f32" },
-                                    "visibility": {
+                                    "ty": {{ "kind": "f32" }},
+                                    "visibility": {{
                                         "serializable": true,
                                         "editorVisible": true,
                                         "scriptVisible": true
-                                    }
-                                },
-                                {
+                                    }}
+                                }},
+                                {{
                                     "name": "enemy",
                                     "displayName": "Enemy",
-                                    "ty": { "kind": "string" },
-                                    "visibility": {
+                                    "ty": {{ "kind": "string" }},
+                                    "visibility": {{
                                         "serializable": true,
                                         "editorVisible": true,
                                         "scriptVisible": true
-                                    }
-                                }
+                                    }}
+                                }}
                             ]
-                        }
-                    }
-                },
-                {
+                        }}
+                    }}
+                }},
+                {{
                     "name": "tags",
                     "tomlKey": "tags",
-                    "type": { "kind": "array", "element": { "kind": "string" } }
-                }
+                    "type": {{ "kind": "array", "element": {{ "kind": "string" }} }}
+                }}
             ]
-        }
+        }}
     ]
-}"#;
+}}"#,
+        schema = crate::project::DATA_MANIFEST_SCHEMA
+    )
+}
 
 const WAVES: &str = "type = \"WaveData\"\n\
                      tags = [\"a\", \"b\", \"c\"]\n\
@@ -98,7 +103,7 @@ fn array_edit(
 #[test]
 fn a_nested_data_field_edits_in_place_and_undoes_exactly() {
     let (_temp, mut state, service, asset_id, source) = project_with_data_asset(
-        Some(WAVE_MANIFEST_FIXTURE),
+        Some(&wave_manifest_fixture()),
         "assets/data/waves.acaciadata",
         WAVES,
     );
@@ -125,7 +130,7 @@ fn a_nested_data_field_edits_in_place_and_undoes_exactly() {
 #[test]
 fn data_arrays_take_appended_removed_and_moved_elements() {
     let (_temp, mut state, service, asset_id, source) = project_with_data_asset(
-        Some(WAVE_MANIFEST_FIXTURE),
+        Some(&wave_manifest_fixture()),
         "assets/data/waves.acaciadata",
         WAVES,
     );
@@ -157,7 +162,7 @@ fn data_arrays_take_appended_removed_and_moved_elements() {
 #[test]
 fn a_moved_table_of_a_data_array_takes_its_new_place() {
     let (_temp, mut state, service, asset_id, source) = project_with_data_asset(
-        Some(WAVE_MANIFEST_FIXTURE),
+        Some(&wave_manifest_fixture()),
         "assets/data/waves.acaciadata",
         WAVES,
     );
@@ -172,7 +177,7 @@ fn a_moved_table_of_a_data_array_takes_its_new_place() {
 #[test]
 fn appending_to_an_unset_data_array_creates_it() {
     let (_temp, mut state, service, asset_id, source) = project_with_data_asset(
-        Some(WAVE_MANIFEST_FIXTURE),
+        Some(&wave_manifest_fixture()),
         "assets/data/waves.acaciadata",
         "type = \"WaveData\"\n",
     );
@@ -189,7 +194,7 @@ fn appending_to_an_unset_data_array_creates_it() {
 #[test]
 fn data_paths_outside_the_schema_or_the_document_are_refused() {
     let (_temp, mut state, service, asset_id, source) = project_with_data_asset(
-        Some(WAVE_MANIFEST_FIXTURE),
+        Some(&wave_manifest_fixture()),
         "assets/data/waves.acaciadata",
         WAVES,
     );
@@ -228,7 +233,7 @@ fn data_paths_outside_the_schema_or_the_document_are_refused() {
 #[test]
 fn a_batch_of_data_edits_applies_whole_against_the_revision_it_read() {
     let (_temp, mut state, service, asset_id, source) = project_with_data_asset(
-        Some(WAVE_MANIFEST_FIXTURE),
+        Some(&wave_manifest_fixture()),
         "assets/data/waves.acaciadata",
         WAVES,
     );

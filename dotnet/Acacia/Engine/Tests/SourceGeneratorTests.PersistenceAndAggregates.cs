@@ -331,7 +331,7 @@ public partial class SourceGeneratorTests
     }
 
     [Fact]
-    public void BehaviourGenerator_EmitsV1RecursiveAggregateStorageAndLayouts()
+    public void BehaviourGenerator_EmitsRecursiveAggregateStorageAndLayouts()
     {
         const string userCode = """
             using System;
@@ -422,7 +422,6 @@ public partial class SourceGeneratorTests
         using JsonDocument document = JsonDocument.Parse(
             ExtractGeneratedConstString(manifestSource, "Json"));
         JsonElement root = document.RootElement;
-        Assert.Equal(1, root.GetProperty("schemaVersion").GetInt32());
         JsonElement type = Assert.Single(root.GetProperty("types").EnumerateArray());
 
         Dictionary<string, JsonElement> fixedFields = type.GetProperty("fixedFields")

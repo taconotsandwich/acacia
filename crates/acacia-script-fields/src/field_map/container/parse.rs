@@ -28,10 +28,10 @@ pub fn parse_field_map(data: &[u8]) -> io::Result<FieldMapMetadata> {
     }
 
     let version = read_u16_le(&mut cursor)?;
-    if version != FIELD_MAP_V1 {
+    if version != FIELD_MAP_VERSION {
         return Err(io::Error::new(
             io::ErrorKind::InvalidData,
-            format!("unsupported field_map version: {version}; expected v1"),
+            format!("unsupported field_map version: {version}; expected {FIELD_MAP_VERSION}"),
         ));
     }
 
