@@ -16,7 +16,7 @@ use crate::registry::LoadedLibrary;
 pub const NATIVE_IMPORTER_MANIFEST_SYMBOL: &[u8] = b"_acacia_importers\0";
 
 /// The ABI version a native importer manifest declares.
-pub const NATIVE_IMPORTER_ABI: u64 = 1;
+pub const NATIVE_IMPORTER_ABI: u64 = 0;
 
 pub const NATIVE_IMPORTER_RESPONSE_OK: u32 = 0;
 pub const NATIVE_IMPORTER_RESPONSE_ERROR: u32 = 1;

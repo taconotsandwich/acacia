@@ -8,7 +8,7 @@ pub extern "C" fn replacement_value() -> i32 {
 #[unsafe(no_mangle)]
 pub extern "C-unwind" fn _acacia_importers() -> NativeImporterManifest {
     NativeImporterManifest {
-        abi_version: u64::MAX,
+        abi_version: acacia_dylib::NATIVE_IMPORTER_ABI + 1,
         importers: std::ptr::null(),
         importer_count: 0,
         release_response: None,

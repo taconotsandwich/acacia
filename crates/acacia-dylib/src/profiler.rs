@@ -3,19 +3,20 @@ use alloc::string::String;
 use core::ffi::c_char;
 use core::sync::atomic::{AtomicPtr, Ordering};
 
-use crate::abi::{PROFILER_SERVICE, PluginHost, ProfilerV1};
+use crate::abi::{PROFILER_SERVICE, PROFILER_SERVICE_VERSION, PluginHost, ProfilerService};
 
-static HOST_PROFILER: AtomicPtr<ProfilerV1> = AtomicPtr::new(core::ptr::null_mut());
+static HOST_PROFILER: AtomicPtr<ProfilerService> = AtomicPtr::new(core::ptr::null_mut());
 
-/// Look up and retain the host's [`ProfilerV1`] table during plugin load.
+/// Look up and retain the host's [`ProfilerService`] table during plugin load.
 pub(crate) fn connect_host(host: &PluginHost) {
     // SAFETY: `get_service` is the host's own lookup function and
     // `PROFILER_SERVICE` is a valid NUL-terminated static C string.
-    let table = unsafe { (host.get_service)(PROFILER_SERVICE.as_ptr(), 1) } as *mut ProfilerV1;
+    let table =
+        unsafe { (host.get_service)(PROFILER_SERVICE.as_ptr(), PROFILER_SERVICE_VERSION) } as *mut ProfilerService;
     HOST_PROFILER.store(table, Ordering::Release);
 }
 
-/// Return whether this plugin is connected to a host [`ProfilerV1`] service.
+/// Return whether this plugin is connected to a host [`ProfilerService`] service.
 pub fn is_connected() -> bool {
     !HOST_PROFILER.load(Ordering::Acquire).is_null()
 }
@@ -35,13 +36,13 @@ fn with_c_str(name: &str, f: impl FnOnce(*const c_char)) {
     f(cstr.as_ptr());
 }
 
-fn profiler_table() -> Option<&'static ProfilerV1> {
+fn profiler_table() -> Option<&'static ProfilerService> {
     let ptr = HOST_PROFILER.load(Ordering::Acquire);
     if ptr.is_null() {
         return None;
     }
     // SAFETY: `connect_host` stores only pointers returned by `host.get_service`
-    // for `PROFILER_SERVICE` v1, which outlives loaded plugins.
+    // for `PROFILER_SERVICE`, which outlives loaded plugins.
     Some(unsafe { &*ptr })
 }
 

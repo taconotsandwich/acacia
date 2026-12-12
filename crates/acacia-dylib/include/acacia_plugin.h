@@ -46,7 +46,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#define ACACIA_PLUGIN_ABI 2
+#define ACACIA_PLUGIN_ABI 0
 
 /* What load returns on success. Any other value refuses the plugin. */
 #define ACACIA_PLUGIN_OK 0
@@ -79,42 +79,45 @@ typedef struct acacia_plugin_host {
     void (*set_error)(const char* message);
 } acacia_plugin_host;
 
-/* The logging service, version 1. Every host offers it. An unknown level logs
+/* The logging service. Every host offers it. An unknown level logs
  * as ACACIA_LOG_INFO. */
 #define ACACIA_LOG_SERVICE "acacia.log"
+#define ACACIA_LOG_SERVICE_VERSION 0
 #define ACACIA_LOG_ERROR 0
 #define ACACIA_LOG_WARN 1
 #define ACACIA_LOG_INFO 2
 #define ACACIA_LOG_DEBUG 3
 #define ACACIA_LOG_TRACE 4
 
-typedef struct acacia_log_v1 {
+typedef struct acacia_log_service {
     void (*write)(int32_t level, const char* message);
-} acacia_log_v1;
+} acacia_log_service;
 
-/* The profiler service, version 1. Absent in the import worker, and when the
+/* The profiler service. Absent in the import worker, and when the
  * engine was built without its profiler. Scopes nest per thread, so a scope ends
  * on the thread that began it. */
 #define ACACIA_PROFILER_SERVICE "acacia.profiler"
+#define ACACIA_PROFILER_SERVICE_VERSION 0
 
-typedef struct acacia_profiler_v1 {
+typedef struct acacia_profiler_service {
     void (*begin_scope)(const char* name);
     void (*end_scope)(void);
     void (*counter)(const char* name, int64_t delta);
     void (*gauge)(const char* name, double value);
-} acacia_profiler_v1;
+} acacia_profiler_service;
 
-/* The editor service, version 1. Only the editor process offers it, for plugins
+/* The editor service. Only the editor process offers it, for plugins
  * that set editor = true, so a plugin that also runs in a game finds NULL there.
  * Each call returns ACACIA_PLUGIN_OK or ACACIA_EDITOR_FAILED, and works only on
  * the editor's main thread. */
 #define ACACIA_EDITOR_SERVICE "acacia.editor"
+#define ACACIA_EDITOR_SERVICE_VERSION 0
 #define ACACIA_EDITOR_FAILED (-1)
 
 typedef void (*acacia_editor_event_fn)(const char* event_json, void* user);
 typedef void (*acacia_editor_command_fn)(void* user);
 
-typedef struct acacia_editor_v1 {
+typedef struct acacia_editor_service {
     /* During load only. Calls callback with every event of kind, as JSON valid
      * during the call, until the plugin unloads. The kinds are playModeChanged,
      * worldChanged, hierarchyChanged, selectionChanged, undoChanged,
@@ -133,7 +136,7 @@ typedef struct acacia_editor_v1 {
      * result as JSON or, on failure, the reason, valid until the next call on this
      * thread. */
     int32_t (*call)(const char* api, const char* arguments_json, const char** out_json);
-} acacia_editor_v1;
+} acacia_editor_service;
 
 typedef struct acacia_plugin_export {
     const char* name;

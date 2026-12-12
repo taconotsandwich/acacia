@@ -8,7 +8,7 @@
 const PROBE_PLUGIN_SOURCE: &str = r#"use std::ffi::c_void;
 use std::io::Write;
 
-use acacia_dylib::{export_plugin, EditorV1, PluginHost, EDITOR_SERVICE, PLUGIN_OK};
+use acacia_dylib::{export_plugin, EditorService, PluginHost, EDITOR_SERVICE, EDITOR_SERVICE_VERSION, PLUGIN_OK};
 
 const GENERATION: i32 = GENERATION_VALUE;
 const EVENTS: &str = EVENTS_PATH;
@@ -34,9 +34,9 @@ pub extern "C" fn probe_generation() -> i32 {
 fn on_load(host: &PluginHost) -> Result<(), String> {
     // SAFETY: `get_service` is the host's own function, and the name is
     // NUL-terminated.
-    let table = unsafe { (host.get_service)(EDITOR_SERVICE.as_ptr(), 1) }.cast::<EditorV1>();
-    // SAFETY: the editor offers a `'static` `EditorV1` as `acacia.editor` version
-    // 1, and the host returns null for anything it does not offer.
+    let table = unsafe { (host.get_service)(EDITOR_SERVICE.as_ptr(), EDITOR_SERVICE_VERSION) }.cast::<EditorService>();
+    // SAFETY: the editor offers a `'static` `EditorService` as `acacia.editor`, and the host
+    // returns null for anything it does not offer.
     let Some(editor) = (unsafe { table.as_ref() }) else {
         // Play loads the plugin as a game does, where no editor service exists.
         note("runtime-load");

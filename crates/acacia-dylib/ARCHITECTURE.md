@@ -22,7 +22,7 @@ Package: `acacia-core`. Zone: runtime.
 | Module | Responsibility |
 |---|---|
 | `abi` | The C ABI: `PluginInfo`, `PluginExport`, `PluginHost`, `LibMeta`, `NativePluginEntry`, the services (`LOG_SERVICE`, `PROFILER_SERVICE`, `EDITOR_SERVICE`) |
-| `entry_point`, `last_error`, `profiler` | Plugin side: the panic guard and `load`/`unload` wrappers; the last-error slot C# reads; the profiler client over `ProfilerV1` |
+| `entry_point`, `last_error`, `profiler` | Plugin side: the panic guard and `load`/`unload` wrappers; the last-error slot C# reads; the profiler client over `ProfilerService` |
 | `description`, `host` | Checking a description and running `load` (`PluginFault`); the static `HOST` table and `register_service` |
 | `exports`, `linked` | The export table engine Rust code looks plugin functions up in; plugins linked into the executable (`LINKED_PLUGINS`, `LinkedPlugins`) |
 | `dynamic`, `error`, `loader` | `DynamicLibrary` over libloading; `DylibError` and `format_error_chain`; opening a file and checking its plugin (`load_library`) |

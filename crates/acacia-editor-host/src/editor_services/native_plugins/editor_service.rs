@@ -11,20 +11,24 @@ use std::{
     rc::Rc,
 };
 
-use acacia_dylib::{EDITOR_FAILED, EditorCommandFn, EditorEventFn, EditorV1, PLUGIN_OK};
+use acacia_dylib::{EDITOR_FAILED, EditorCommandFn, EditorEventFn, EditorService, PLUGIN_OK};
 use acacia_editor_protocol::events::EditorEventKind;
 use acacia_script_manifest::editor::{CommandDeclaration, ManagedEditorDeclarations, MenuItemDeclaration};
 
 use crate::editor_events::EditorEvent;
 
-static EDITOR: EditorV1 = EditorV1 {
+static EDITOR: EditorService = EditorService {
     subscribe,
     add_command,
     call,
 };
 
 pub(super) fn offer() {
-    acacia_dylib::register_service(acacia_dylib::EDITOR_SERVICE, 1, &EDITOR);
+    acacia_dylib::register_service(
+        acacia_dylib::EDITOR_SERVICE,
+        acacia_dylib::EDITOR_SERVICE_VERSION,
+        &EDITOR,
+    );
 }
 
 struct Subscription {

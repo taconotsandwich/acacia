@@ -24,7 +24,7 @@ unsafe extern "C" fn test_gauge(_name: *const c_char, _value: f64) {
     GAUGE_CALLS.fetch_add(1, Ordering::Relaxed);
 }
 
-static TEST_PROFILER: ProfilerV1 = ProfilerV1 {
+static TEST_PROFILER: ProfilerService = ProfilerService {
     begin_scope: test_begin_scope,
     end_scope: test_end_scope,
     counter: test_counter,
@@ -37,7 +37,7 @@ unsafe extern "C" fn test_get_service(name: *const c_char, version: u32) -> *con
     }
     // SAFETY: `connect_host` passes `PROFILER_SERVICE.as_ptr()`, a static NUL-terminated C string.
     let requested = unsafe { CStr::from_ptr(name) };
-    if requested == PROFILER_SERVICE && version == 1 {
+    if requested == PROFILER_SERVICE && version == PROFILER_SERVICE_VERSION {
         core::ptr::from_ref(&TEST_PROFILER).cast()
     } else {
         core::ptr::null()

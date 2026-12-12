@@ -261,13 +261,13 @@ fn a_plugin_loaded_through_the_app_can_profile() {
     let _guard = crate::profiler_plugin::lock_profiler_for_test(true);
     let (_directory, path) = build_plugin(
         r#"
-use acacia_dylib::{export_plugin, PluginHost, ProfilerV1, PROFILER_SERVICE};
+use acacia_dylib::{export_plugin, PluginHost, ProfilerService, PROFILER_SERVICE, PROFILER_SERVICE_VERSION};
 
 fn on_load(host: &PluginHost) -> Result<(), String> {
     // SAFETY: `get_service` is the host's own function, and the name is a C string.
-    let table = unsafe { (host.get_service)(PROFILER_SERVICE.as_ptr(), 1) };
-    // SAFETY: a host that offers the service offers a `'static` `ProfilerV1`.
-    let profiler = unsafe { table.cast::<ProfilerV1>().as_ref() }.ok_or("no profiler service")?;
+    let table = unsafe { (host.get_service)(PROFILER_SERVICE.as_ptr(), PROFILER_SERVICE_VERSION) };
+    // SAFETY: a host that offers the service offers a `'static` `ProfilerService`.
+    let profiler = unsafe { table.cast::<ProfilerService>().as_ref() }.ok_or("no profiler service")?;
     // SAFETY: all callbacks are the host's own functions, and names are C strings.
     unsafe {
         (profiler.begin_scope)(c"plugin_scope".as_ptr());
