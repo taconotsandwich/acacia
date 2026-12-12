@@ -463,6 +463,8 @@ pub(crate) struct SummaryInput<'a> {
     pub(crate) step_cpu: &'a [StepCpuRecord],
 }
 
+const PROFILE_SUMMARY_SCHEMA: u32 = 0;
+
 pub(crate) fn build_summary(input: SummaryInput<'_>) -> ProfileSummary {
     let SummaryInput {
         recipe,
@@ -533,7 +535,7 @@ pub(crate) fn build_summary(input: SummaryInput<'_>) -> ProfileSummary {
     });
 
     ProfileSummary {
-        schema: 1,
+        schema: PROFILE_SUMMARY_SCHEMA,
         recipe: recipe.to_string(),
         exit_code,
         interval_seconds,
