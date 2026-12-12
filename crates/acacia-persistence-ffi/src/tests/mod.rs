@@ -6,7 +6,7 @@ use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::abi::{Out, out_value};
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
-use acacia_storage::PersistenceManager;
+use acacia_storage::{PersistenceManager, SAVE_SCHEMA};
 use std::ffi::CString;
 
 fn with_temp_manager<T>(f: impl FnOnce() -> T) -> T {
@@ -271,7 +271,7 @@ fn save_ffi_round_trips_reads_lists_and_deletes_slot() {
             )
         };
         assert_eq!(status, StatusCode::Ok);
-        assert_eq!(schema_version, 1);
+        assert_eq!(schema_version, SAVE_SCHEMA);
         assert!(required > 0);
 
         let mut out = vec![0u8; required as usize];
@@ -300,7 +300,7 @@ fn save_ffi_round_trips_reads_lists_and_deletes_slot() {
         assert_eq!(status, StatusCode::Ok);
         let slots: serde_json::Value = serde_json::from_slice(&list).unwrap();
         assert_eq!(slots[0]["slot_index"], 1);
-        assert_eq!(slots[0]["schema_version"], 1);
+        assert_eq!(slots[0]["schema_version"], SAVE_SCHEMA);
         assert_eq!(slots[0]["metadata"]["character"], "Aria");
 
         let status = acacia_save_delete(1);
@@ -339,7 +339,7 @@ fn save_async_write_and_read_complete_through_handles() {
 
         let (status, required, schema_version) = take_async(read_handle, &mut []);
         assert_eq!(status, StatusCode::Ok);
-        assert_eq!(schema_version, 1);
+        assert_eq!(schema_version, SAVE_SCHEMA);
         assert!(required > 0);
 
         let mut out = vec![0u8; required as usize];
