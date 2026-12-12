@@ -22,7 +22,8 @@ Package: none. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `src/lib.rs` | The contract docs, `AUDIO_PROCESSOR_ABI_VERSION`, `AUDIO_PLUGIN_DESCRIPTOR_SYMBOL` and the `Default` for `FfiAudioProcessorDescriptor`; includes `bindings/output/ffi_acacia_audio_plugin_api.rs` |
+| `src/processor_abi_version.rs` | `AUDIO_PROCESSOR_ABI_VERSION`, also included by the browser bridge generator |
+| `src/lib.rs` | The contract docs, `AUDIO_PLUGIN_DESCRIPTOR_SYMBOL` and the `Default` for `FfiAudioProcessorDescriptor`; includes `bindings/output/ffi_acacia_audio_plugin_api.rs` |
 
 ## Key types
 

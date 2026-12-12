@@ -244,7 +244,7 @@ assert(rustHeap[packetPtr + 159] === 0x5a, "response tail was not copied back");
     }
 
     #[test]
-    fn js_managed_contract_uses_v1_abi_without_direct_reverse_exports() {
+    fn js_managed_contract_uses_the_active_abi_without_direct_reverse_exports() {
         let model = ApiModel::load_str(
             r#"
             [[types]]
@@ -298,7 +298,7 @@ assert(rustHeap[packetPtr + 159] === 0x5a, "response tail was not copied back");
         ] {
             assert!(
                 !content.contains(removed),
-                "managed ABI v1 must not contain direct reverse-dispatch symbol {removed}"
+                "managed ABI must not contain direct reverse-dispatch symbol {removed}"
             );
         }
     }
