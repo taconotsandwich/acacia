@@ -49,7 +49,7 @@ enabled = []
 "#,
     )
     .unwrap();
-    std::fs::write(project_dir.join("assets/worlds/main.acacia"), &camera2d_world()).unwrap();
+    std::fs::write(project_dir.join("assets/worlds/main.acacia"), camera2d_world()).unwrap();
 
     let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
     let error = step_pack_nodes(&ctx)
@@ -85,7 +85,7 @@ enabled = ["acacia-rendering2d"]
 "#,
     )
     .unwrap();
-    std::fs::write(project_dir.join("assets/worlds/main.acacia"), &camera2d_world()).unwrap();
+    std::fs::write(project_dir.join("assets/worlds/main.acacia"), camera2d_world()).unwrap();
 
     let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
     step_pack_nodes(&ctx).expect("enabling the owning package lets the component pack");
