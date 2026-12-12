@@ -64,6 +64,8 @@ fn every_matched_pseudo_class_is_authorable() {
         PseudoClass::PopoverOpen,
         PseudoClass::Modal,
         PseudoClass::PlaceholderShown,
+        PseudoClass::Link,
+        PseudoClass::AnyLink,
         PseudoClass::State(crate::custom_state::intern_custom_state("authorable")),
     ];
     assert_eq!(declared.len(), matched.len());

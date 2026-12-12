@@ -329,6 +329,12 @@ impl Simple {
                 PseudoClass::PopoverOpen => dom.is_popover_open(node),
                 PseudoClass::Modal => dom.is_modal(node),
                 PseudoClass::PlaceholderShown => dom.is_placeholder_shown(node),
+                // HTML §4.16.2: `a` and `area` elements with an `href`.
+                PseudoClass::Link | PseudoClass::AnyLink => {
+                    let tag = dom.tag(node);
+                    (tag.eq_ignore_ascii_case("a") || tag.eq_ignore_ascii_case("area"))
+                        && dom.attribute(node, "href").is_some()
+                }
                 PseudoClass::State(state) => dom.has_custom_state(node, *state),
             },
         }

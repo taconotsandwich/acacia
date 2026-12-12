@@ -370,6 +370,20 @@ fn ua_hides_a_hidden_input_and_styles_input_buttons_as_buttons() {
     }
 }
 
+/// HTML §4.16.2: `:link` and `:any-link` match an `a` with an `href`, and
+/// nothing is ever visited, so the two agree.
+#[test]
+fn link_pseudo_classes_match_an_anchor_with_an_href() {
+    for pseudo in ["link", "any-link"] {
+        let sheet = parse_stylesheet(&format!(":{pseudo} {{ opacity: 0.5; }}")).unwrap();
+        let opacity = |dom: TestDom| resolve_style(&dom, 0, None, std::slice::from_ref(&sheet)).opacity;
+        assert_eq!(opacity(TestDom::single("a").with_attribute("href", "")), 0.5, "{pseudo}");
+        assert_eq!(opacity(TestDom::single("A").with_attribute("href", "#x")), 0.5, "{pseudo}");
+        assert_eq!(opacity(TestDom::single("a")), 1.0, "{pseudo}");
+        assert_eq!(opacity(TestDom::single("div").with_attribute("href", "#x")), 1.0, "{pseudo}");
+    }
+}
+
 #[test]
 fn author_overrides_ua_at_equal_specificity() {
     // UA: body { margin: 8px; }  (type selector, specificity = 1)

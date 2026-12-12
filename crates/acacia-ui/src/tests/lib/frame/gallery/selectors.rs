@@ -42,6 +42,10 @@ pub(super) const SCENARIOS: &[Scenario] = &[
         ],
     },
     Scenario {
+        assert: an_anchor_with_an_href_matches_link_and_any_link,
+        entries: &[(PseudoClass, "link"), (PseudoClass, "any-link")],
+    },
+    Scenario {
         assert: generated,
         entries: &[
             (PseudoElement, "before"),
@@ -406,6 +410,26 @@ fn a_select_draws_its_parts_and_mirrors_its_selection() {
         canvas(&world, entity).direct_text_content(shown).as_deref(),
         Some("Alpha")
     );
+}
+
+/// HTML §4.16.2: `:link` and `:any-link` match an `a` with an `href`; an `a`
+/// without one is no link.
+fn an_anchor_with_an_href_matches_link_and_any_link() {
+    for pseudo in ["link", "any-link"] {
+        let markup = format!(
+            concat!(
+                r#"<html><head><style>a {{ display: inline-block; width: 40px; height: 20px; }} "#,
+                r#"a:{pseudo} {{ width: 73px; }}</style></head><body>"#,
+                r#"<a id="link" href="next.html">Next</a><a id="plain">Plain</a></body></html>"#
+            ),
+            pseudo = pseudo
+        );
+        let (world, entity) = input_canvas(&markup, 300, 100);
+        let [link, plain] = ["#link", "#plain"].map(|id| node_index(&world, entity, id));
+        let state = canvas(&world, entity);
+        assert_eq!(state.layout_rect(link).unwrap().width, 73.0, "{pseudo}");
+        assert_eq!(state.layout_rect(plain).unwrap().width, 40.0, "{pseudo}");
+    }
 }
 
 /// A range input draws its track, fill and thumb from `::slider-track`,

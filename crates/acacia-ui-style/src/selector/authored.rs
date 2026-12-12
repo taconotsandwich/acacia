@@ -54,6 +54,11 @@ pub enum PseudoClass {
     Modal,
     /// A field displaying its placeholder instead of text it holds.
     PlaceholderShown,
+    /// `:link`: an `<a>` or `<area>` with an `href`. Nothing is ever visited
+    /// here, so every link is unvisited.
+    Link,
+    /// `:any-link`: an `<a>` or `<area>` with an `href`, visited or not.
+    AnyLink,
     /// `:state(name)`, carrying the identifier the name was interned under
     /// rather than the name itself, so matching compares two numbers and the
     /// state a runtime surface set is the state the selector asks about.
@@ -83,6 +88,8 @@ impl ToCss for PseudoClass {
             PseudoClass::PopoverOpen => dest.write_str(":popover-open"),
             PseudoClass::Modal => dest.write_str(":modal"),
             PseudoClass::PlaceholderShown => dest.write_str(":placeholder-shown"),
+            PseudoClass::Link => dest.write_str(":link"),
+            PseudoClass::AnyLink => dest.write_str(":any-link"),
             PseudoClass::State(state) => {
                 // The identifier came from interning the name, so the store
                 // still holds it and the canonical text an author reads back
@@ -109,6 +116,7 @@ impl PseudoClass {
             Self::Open => &["open"],
             Self::PopoverOpen => &["popover"],
             Self::PlaceholderShown => &["placeholder", "type", "value"],
+            Self::Link | Self::AnyLink => &["href"],
             Self::Default => &["type"],
             _ => &[],
         }
@@ -370,6 +378,8 @@ impl<'i> parser::Parser<'i> for SelectorParser {
             "popover-open" => Ok(PseudoClass::PopoverOpen),
             "modal" => Ok(PseudoClass::Modal),
             "placeholder-shown" => Ok(PseudoClass::PlaceholderShown),
+            "link" => Ok(PseudoClass::Link),
+            "any-link" => Ok(PseudoClass::AnyLink),
             _ => Err(cssparser::ParseError::custom(
                 selectors::parser::SelectorParseErrorKind::UnsupportedPseudoClassOrElement,
             )),
