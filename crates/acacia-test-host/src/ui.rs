@@ -134,17 +134,20 @@ pub fn resolve(
         action,
         UiTestAction::Click | UiTestAction::PointerDown | UiTestAction::Scroll { .. }
     ) {
-        let mut canvases = store
+        // The canvases in the order the engine routes the pointer through
+        // them, so a canvas mounted at a host element is met ahead of its host.
+        let order = acacia_ui_mount::systems::mount::routing_order(world);
+        let hit = order
             .iter()
-            .filter(|(entity, state)| world.is_alive(**entity) && state.target_window == document.target_window)
-            .collect::<Vec<_>>();
-        canvases.sort_by_key(|(entity, state)| std::cmp::Reverse((state.sort_order, **entity)));
-        let hit = canvases.into_iter().find_map(|(entity, state)| {
-            presentation_hit_test(world, state, [x, y])
-                .element
-                .get()
-                .map(|hit| (*entity, state, hit))
-        });
+            .filter(|(window, _)| *window == document.target_window)
+            .flat_map(|(_, canvases)| canvases)
+            .find_map(|&entity| {
+                let state = store.get(entity)?;
+                presentation_hit_test(world, state, [x, y])
+                    .element
+                    .get()
+                    .map(|hit| (entity, state, hit))
+            });
         if !hit
             .is_some_and(|(entity, state, hit)| entity == canvas && within(state, state.resolve(hit).ok(), target_node))
         {

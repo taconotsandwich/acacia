@@ -36,6 +36,10 @@ pub struct UiCanvasSyncScratch {
     /// Logical pixels per CSS pixel on each window, for the canvases that
     /// keep a constant physical size.
     physical_scales: HashMap<WindowId, f32>,
+    /// The document asset each mounted canvas mounted. A canvas whose
+    /// `UICanvas::document` names another one is unmounted and mounts that
+    /// one as it would a first document.
+    mounted_documents: HashMap<acacia_core::Entity, acacia_core::AssetId>,
 }
 
 impl Resource for UiCanvasSyncScratch {}
@@ -208,6 +212,21 @@ pub fn ui_canvas_sync_system(world: &mut World) {
                 }
                 scratch.reported_failures.remove(&(entity, canvas.document.id()));
 
+                // A canvas pointed at another document drops the instance it
+                // made of the old one, and with it the focus, popups and
+                // captures held on that instance's elements, before it mounts
+                // the new one below exactly as it would mount a first one.
+                if store.contains(entity) {
+                    let document = canvas.document.id();
+                    let mounted = *scratch.mounted_documents.entry(entity).or_insert(document);
+                    if mounted != document
+                        && let Some(state) = store.remove(entity)
+                    {
+                        cleared_canvases.push(entity);
+                        publish_mount(stream.as_mut(), entity, &state, UiEventPhase::End);
+                    }
+                }
+
                 if let Some(state) = store.get_mut(entity) {
                     let old_mode = state.render_mode;
                     let old_scale_mode = state.scale_mode;
@@ -326,21 +345,8 @@ pub fn ui_canvas_sync_system(world: &mut World) {
                     );
                     state.physical_size_scale = physical_size_scale;
                     state.mount = mount.map(CanvasMount::new);
-                    // The instance is the only thing that knows which identities are
-                    // live, so the generation it was born with is what the action
-                    // reports.
-                    let source = mount_action_source(&state);
-                    push_ui_event(
-                        stream.as_mut(),
-                        entity,
-                        source,
-                        state.target_window,
-                        UiEventId::Mount.at(UiEventPhase::Start),
-                        UiActionModifiers::EMPTY,
-                        UiActionPayloadData::Mount(UiActionMount {
-                            mounted_generation: state.generation(),
-                        }),
-                    );
+                    publish_mount(stream.as_mut(), entity, &state, UiEventPhase::Start);
+                    scratch.mounted_documents.insert(entity, canvas.document.id());
                     store.insert(entity, state);
                 }
             },
@@ -361,23 +367,10 @@ pub fn ui_canvas_sync_system(world: &mut World) {
         for entity in scratch.stale_entities.drain(..) {
             if let Some(state) = store.remove(entity) {
                 cleared_canvases.push(entity);
-                // The instance is dropped after this action is published, which is
-                // what retires the identities it handed out: nothing else holds
-                // them.
-                let source = mount_action_source(&state);
-                push_ui_event(
-                    stream.as_mut(),
-                    entity,
-                    source,
-                    state.target_window,
-                    UiEventId::Mount.at(UiEventPhase::End),
-                    UiActionModifiers::EMPTY,
-                    UiActionPayloadData::Mount(UiActionMount {
-                        mounted_generation: state.generation(),
-                    }),
-                );
+                publish_mount(stream.as_mut(), entity, &state, UiEventPhase::End);
             }
         }
+        scratch.mounted_documents.retain(|entity, _| store.contains(*entity));
     }
     if !cleared_canvases.is_empty() || !synced_clocks.is_empty() {
         let host = world
@@ -432,6 +425,32 @@ fn document_package_refusal(
         Some(packages) => packages.refusal(doc),
         None => UiPackageRegistry::new().refusal(doc),
     }
+}
+
+/// Publish that `state` mounted on `entity` (`Start`) or was unmounted from it
+/// (`End`).
+///
+/// The instance is the only thing that knows which identities are live, so the
+/// generation it was born with is what the action reports. An unmounted
+/// instance is dropped after this is published, which is what retires the
+/// identities it handed out: nothing else holds them.
+fn publish_mount(
+    stream: Option<&mut crate::action_events::UiActionSink<'_>>,
+    entity: acacia_core::Entity,
+    state: &MountedUiInstance,
+    phase: UiEventPhase,
+) {
+    push_ui_event(
+        stream,
+        entity,
+        mount_action_source(state),
+        state.target_window,
+        UiEventId::Mount.at(phase),
+        UiActionModifiers::EMPTY,
+        UiActionPayloadData::Mount(UiActionMount {
+            mounted_generation: state.generation(),
+        }),
+    );
 }
 
 fn mount_action_source(state: &MountedUiInstance) -> UiActionSource {
