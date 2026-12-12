@@ -32,7 +32,8 @@ pub use initialize::{NodeInitializationError, initialize_node, validate_node_ini
 #[cfg(feature = "std")]
 pub use lifecycle::load_node_async;
 pub use lifecycle::{
-    NodeAssetReference, collect_node_asset_references, collect_resolvable_node_asset_references, unload_node,
+    NodeAssetReference, collect_node_asset_references, collect_resolvable_node_asset_references,
+    load_registered_node_file, unload_node,
 };
 pub use registry::{LoadedNode, LoadedNodeOwner, LoadedNodeRegistry, NodeDimension, NodeMarker};
 #[cfg(feature = "std")]

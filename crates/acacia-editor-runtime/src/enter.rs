@@ -2,7 +2,7 @@ use std::path::Path;
 
 use acacia_editor_play::{PlayError, PlayLog, PlayStepResult};
 use acacia_inspection::PlaySessionId;
-use acacia_node::{NodeComponentRegistry, NodeFile, load_node_file_into_world};
+use acacia_node::{NodeComponentRegistry, NodeFile, load_registered_node_file};
 use acacia_paths::AcaciaPaths;
 use acacia_runtime::PlayerComposition;
 use acacia_script_fields::field_map::{FieldMapResource, load_named_field_map};
@@ -249,7 +249,11 @@ impl RuntimePlayBackend {
                 )?
             };
 
-            let load = load_node_file_into_world(&mut app.world, &canonical)
+            // The world loads as the player's startup node does, as a loaded
+            // file whose nodes carry its owner, so unloading it, or losing
+            // its roots, removes it the same way. The editor hands the world
+            // over in memory, so the file has no path.
+            let load = load_registered_node_file(&mut app.world, "", &canonical)
                 .map_err(|err| PlayError::backend(format!("world load failed: {err}")))?;
             play_ui::hydrate_documents(&mut app.world, project_root)?;
             install(&mut app)?;

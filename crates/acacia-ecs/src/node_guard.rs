@@ -10,6 +10,11 @@ pub struct NodeGuardHooks {
     pub dimension_lookup: NodeDimensionLookupFn,
     pub edge_rule: DimensionEdgeRuleFn,
     pub pending_dimension_lookup: Option<NodeDimensionLookupFn>,
+    /// Runs at the end of every [`World::set_parent`] with the child it
+    /// placed, so a node takes what its new parent passes down, such as the
+    /// loaded file that owns it. [`World::remove_parent`] runs nothing: a node
+    /// moved to the root keeps what it had.
+    pub on_set_parent: fn(&mut World, Entity),
 }
 
 impl Resource for NodeGuardHooks {}

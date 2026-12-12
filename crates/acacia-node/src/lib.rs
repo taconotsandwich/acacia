@@ -99,10 +99,10 @@ pub use plugin::{
     InvalidDimensionEdgeKinds, LoadedNode, LoadedNodeOwner, LoadedNodeRegistry, NodeAssetReference, NodeDimension,
     NodeInitializationError, NodeMarker, NodePlugin, collect_node_asset_references,
     collect_resolvable_node_asset_references, create_node, ensure_node_runtime, initialize_node, is_node_entity,
-    load_node_file_into_world, load_node_file_into_world_with_sources, loaded_node_id_for_root, mark_node_entities,
-    mark_node_entity, mark_node_subtree, node_dimension, register_node_runtime_components,
-    register_render_layers_node_descriptor, register_tags_descriptor, unload_node, validate_dimension_edge_kinds,
-    validate_node_initialization,
+    load_node_file_into_world, load_node_file_into_world_with_sources, load_registered_node_file,
+    loaded_node_id_for_root, mark_node_entities, mark_node_entity, mark_node_subtree, node_dimension,
+    register_node_runtime_components, register_render_layers_node_descriptor, register_tags_descriptor, unload_node,
+    validate_dimension_edge_kinds, validate_node_initialization,
 };
 #[cfg(any(feature = "authoring", all(test, feature = "std")))]
 pub use plugin::{load_node_into_world, save_world_node};

@@ -52,30 +52,7 @@ pub(crate) fn load_startup_node_bytes(app: &mut App, path_display: &str, bytes: 
             );
         }
     }
-    let node_id = node_file.header.id;
-    if app
-        .world
-        .resource::<acacia_node::LoadedNodeRegistry>()
-        .is_loaded(node_id)
-    {
-        return Err(RuntimeError::Node(acacia_node::NodeError::DuplicateNodeId(node_id)));
-    }
-
-    let load = acacia_node::load_node_file_into_world(&mut app.world, &node_file)?;
-    app.world
-        .register_component::<acacia_node::LoadedNodeOwner>("LoadedNodeOwner");
-    for &entity in &load.all_entities {
-        app.world
-            .add_component(entity, acacia_node::LoadedNodeOwner(load.node_id));
-    }
-    app.world
-        .resource_mut::<acacia_node::LoadedNodeRegistry>()
-        .register_node(acacia_node::LoadedNode {
-            node_id: load.node_id,
-            name: load.node_name,
-            path: path_display.to_string(),
-            root_entities: load.root_entities,
-        });
+    acacia_node::load_registered_node_file(&mut app.world, path_display, &node_file)?;
     Ok(())
 }
 

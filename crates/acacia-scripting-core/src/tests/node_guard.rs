@@ -11,5 +11,6 @@ pub(crate) fn test_hooks(lookup: NodeDimensionLookupFn) -> NodeGuardHooks {
             )
         },
         pending_dimension_lookup: None,
+        on_set_parent: |_, _| {},
     }
 }

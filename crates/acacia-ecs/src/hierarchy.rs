@@ -8,6 +8,7 @@ use acacia_derive::Component;
 use smallvec::SmallVec;
 
 use crate::disable::Disabled;
+use crate::node_guard::NodeGuardHooks;
 #[cfg(feature = "dimension-2d")]
 use crate::transform2d::LocalTransform2D;
 #[cfg(feature = "dimension-3d")]
@@ -144,6 +145,11 @@ impl World {
             self.propagate_disabled(child);
         } else if self.get::<Disabled>(child).is_none() {
             self.propagate_enabled(child);
+        }
+
+        let on_set_parent = self.get_resource::<NodeGuardHooks>().map(|hooks| hooks.on_set_parent);
+        if let Some(on_set_parent) = on_set_parent {
+            on_set_parent(self, child);
         }
     }
 

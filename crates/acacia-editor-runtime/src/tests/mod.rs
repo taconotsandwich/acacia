@@ -21,6 +21,7 @@ mod enter_hydration;
 mod failed_loads;
 mod import_refresh;
 mod inspection;
+mod loaded_world;
 mod logs;
 mod native_plugins;
 mod play_setup;

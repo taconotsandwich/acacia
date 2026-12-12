@@ -39,6 +39,7 @@ pub(crate) fn test_hooks(lookup: NodeDimensionLookupFn) -> NodeGuardHooks {
         dimension_lookup: lookup,
         edge_rule: stand_in_edge_rule,
         pending_dimension_lookup: None,
+        on_set_parent: |_, _| {},
     }
 }
 
@@ -139,6 +140,7 @@ fn hooks_belong_to_the_world_that_holds_them() {
         dimension_lookup: test_lookup,
         edge_rule: refuse_every_edge,
         pending_dimension_lookup: None,
+        on_set_parent: |_, _| {},
     });
     strict.register_component::<TestDim>("TestDim");
     let strict_d3 = spawn_dim(&mut strict, DIMENSION_3D);
