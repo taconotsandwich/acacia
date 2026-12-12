@@ -6,7 +6,8 @@ use std::path::{Path, PathBuf};
 use acacia_asset::{ImportTarget, ProjectImportStore};
 use acacia_core::{Asset, AssetId};
 use acacia_import::ProjectImportService;
-use acacia_loader::{AssetServer, DevelopmentCatalog};
+use acacia_loader::development::decode_failures;
+use acacia_loader::{AssetError, AssetServer, DevelopmentCatalog};
 
 use acacia_editor::project::{
     AssetDocument, AssetFilesystemOperation, EditorProjectError, import_project_asset, normalize_asset_stem,
@@ -72,7 +73,7 @@ where
         return Err(EditorProjectError::AssetPathExists(path.display().to_string()).into());
     }
     let store = ProjectImportStore::open(&project_dir).map_err(EditorProjectError::from)?;
-    let imported = read_imported::<C, E>(&store, target, clip, source_error)?;
+    let imported = read_imported::<C, E>(state, &store, target, clip, source_error)?;
     Ok((path, relative_path, imported))
 }
 
@@ -170,19 +171,28 @@ pub(crate) fn read_imported_bytes<T: Asset, E: From<EditorProjectError>>(
         .ok_or_else(|| unreadable(format!("asset {id} is unavailable")))
 }
 
+/// An imported asset decoded. One that does not decode is reported to
+/// `state` for the import service to import it again from source.
 pub(crate) fn read_imported<T: Asset + serde::de::DeserializeOwned, E: From<EditorProjectError>>(
+    state: &EditorState,
     store: &ProjectImportStore,
     target: &ImportTarget,
     id: AssetId,
     unreadable: impl Fn(String) -> E + Copy,
 ) -> Result<T, E> {
     let bytes = read_imported_bytes::<T, E>(store, target, id, unreadable)?;
-    acacia_animation3d::asset_codec::decode(&bytes)
-        .map_err(|error| unreadable(format!("cannot decode asset {id}: {error}")))
+    acacia_animation3d::asset_codec::decode(&bytes).map_err(|error| {
+        let message = format!("cannot decode asset {id}: {error}");
+        report_undecodable(state, store, target, id, &message);
+        unreadable(message)
+    })
 }
 
-/// Puts an imported asset on a preview's server.
+/// Puts an imported asset on a preview's server. One that does not decode is
+/// reported to `state` for the import service to import it again from
+/// source.
 pub(crate) fn load_imported<T: Asset, E: From<EditorProjectError>>(
+    state: &EditorState,
     server: &mut AssetServer,
     store: &ProjectImportStore,
     target: &ImportTarget,
@@ -194,8 +204,40 @@ pub(crate) fn load_imported<T: Asset, E: From<EditorProjectError>>(
         let mut catalog = DevelopmentCatalog::new();
         catalog.register(id, T::TYPE_NAME, "project-import", None);
         server.add_catalog(catalog);
-        server.load_from_bytes::<T>(id, &bytes);
+        let handle = server.load_from_bytes::<T>(id, &bytes);
         server.process_dependencies();
+        if let Some(error) = handle.error()
+            && matches!(*error, AssetError::Deserialize(_))
+        {
+            report_undecodable(state, store, target, id, &error.to_string());
+        }
     }
     Ok(())
+}
+
+/// Report to `state` that the output `store` publishes for `id` in `target`
+/// does not decode, for the import service to import it again from source.
+pub(crate) fn report_undecodable(
+    state: &EditorState,
+    store: &ProjectImportStore,
+    target: &ImportTarget,
+    id: AssetId,
+    message: &str,
+) {
+    if let Some(failed) = store.failed_load(target, id, message) {
+        state.report_failed_load(failed);
+    }
+}
+
+/// Report to `state` each load of `server`, a preview's own server that no
+/// world drains, whose published output did not decode.
+pub(crate) fn report_load_failures(
+    state: &EditorState,
+    server: &AssetServer,
+    store: &ProjectImportStore,
+    target: &ImportTarget,
+) {
+    for failed in decode_failures(&server.drain_events(), store, target) {
+        state.report_failed_load(failed);
+    }
 }

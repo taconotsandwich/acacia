@@ -24,7 +24,7 @@ pub(crate) fn create_retarget_map(
         translation_scale: 1.0,
         root_motion: None,
     })?;
-    let (source, target) = read_retarget_skeletons(&project_dir, service.target(), &candidate)?;
+    let (source, target) = read_retarget_skeletons(state, service.target(), &candidate)?;
     candidate.validate(&source, &target)?;
     let mut transaction = service.begin().map_err(EditorProjectError::from)?;
     let before_generation_sha256 = transaction.base_generation_sha256().cloned().ok_or_else(|| {

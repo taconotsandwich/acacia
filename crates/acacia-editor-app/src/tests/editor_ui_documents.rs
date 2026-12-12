@@ -198,6 +198,40 @@ fn a_document_that_does_not_decode_names_its_output_for_an_import_from_source() 
 }
 
 #[test]
+fn a_linked_stylesheet_that_does_not_decode_names_its_output_for_an_import_from_source() {
+    let project = imported_project(
+        &[
+            ("assets/editor/palette.css", "button { color: red; }"),
+            (
+                "assets/editor/palette.html",
+                r#"<html><head><link rel="stylesheet" href="palette.css"></head><body></body></html>"#,
+            ),
+        ],
+        true,
+    );
+    let document = asset_id(project.path(), "assets/editor/palette.html");
+    let stylesheet = asset_id(project.path(), "assets/editor/palette.css");
+    let stale = make_output_stale(project.path(), stylesheet, &[0xff, 0xfe]);
+
+    let Err(failure) = read_editor_ui_document(project.path(), document, true) else {
+        panic!("a stylesheet that is not UTF-8 does not load");
+    };
+
+    assert!(
+        failure
+            .message
+            .starts_with(&format!("linked stylesheet '{stylesheet}' is not UTF-8")),
+        "{}",
+        failure.message
+    );
+    let failed = failure
+        .undecodable
+        .expect("a stylesheet that does not decode names its load");
+    assert_eq!((failed.asset_id, failed.object_sha256), (stylesheet, stale));
+    assert_eq!(failed.message, failure.message);
+}
+
+#[test]
 fn loading_names_an_id_that_is_no_imported_ui_document() {
     let project = imported_project(&[("assets/editor/palette.css", "button { color: red; }")], true);
     let stylesheet = asset_id(project.path(), "assets/editor/palette.css");

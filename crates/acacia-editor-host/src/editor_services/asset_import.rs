@@ -1,10 +1,10 @@
+use acacia_asset::FailedLoad;
 use acacia_editor::host::{EditorHost, command_response};
 use acacia_editor::session::{EditorCommandResult, EditorJobId, EditorRefreshHint};
 use acacia_editor_protocol::{
     EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue,
     routes::{RouteSpec, job_start_value},
 };
-use acacia_import::FailedLoad;
 
 use super::EditorServices;
 

@@ -19,7 +19,7 @@ impl PreviewHooks for PoseGraphPreview {
             return PreviewDisposition::TearDown;
         }
         if let Some((root, target)) = pose_preview_source(session) {
-            self.reload(&root, &target);
+            self.reload(session.editor_state(), &root, &target);
         }
         PreviewDisposition::Keep
     }
@@ -67,7 +67,7 @@ impl PosePreviewing for EditorSession {
             }
             self.close_preview(owner);
         }
-        let preview = PoseGraphPreview::open(asset_id, &root, &target);
+        let preview = PoseGraphPreview::open(self.editor_state(), asset_id, &root, &target);
         self.open_preview("pose-graph", PreviewSubject::Asset(asset_id), Box::new(preview));
         pose_preview_done("Opened pose preview.")
     }

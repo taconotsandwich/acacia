@@ -2,6 +2,7 @@ use super::*;
 use acacia_node::{NODE_FILE_FORMAT, NodeData, NodeHeader, NodeSettings, TransformData3D};
 use uuid::Uuid;
 
+use crate::state::failed_loads::FailedLoadQueue;
 use crate::state::test_project_import::publish_node_artifact;
 
 fn test_node_file(root_name: &str) -> NodeFile {
@@ -45,8 +46,14 @@ fn resolves_literal_project_relative_path() {
     std::fs::write(node_dir.join("hero.acacia"), authored_node_toml("Hero")).unwrap();
 
     let mut cache = HashMap::new();
-    let resolved = resolve_node_asset(&project.path().to_string_lossy(), &mut cache, "world/hero.acacia", &[])
-        .expect("literal path resolves");
+    let resolved = resolve_node_asset(
+        &project.path().to_string_lossy(),
+        &mut cache,
+        "world/hero.acacia",
+        &[],
+        &FailedLoadQueue::default(),
+    )
+    .expect("literal path resolves");
     assert_eq!(resolved.header.name, "Hero");
     assert_eq!(resolved.nodes.len(), 1);
 }
@@ -62,8 +69,14 @@ fn resolves_registered_imported_primary_as_packed_node() {
     );
 
     let mut cache = HashMap::new();
-    let resolved = resolve_node_asset(&project.path().to_string_lossy(), &mut cache, "assets/hero.fbx", &[])
-        .expect("registered imported primary resolves from packed output");
+    let resolved = resolve_node_asset(
+        &project.path().to_string_lossy(),
+        &mut cache,
+        "assets/hero.fbx",
+        &[],
+        &FailedLoadQueue::default(),
+    )
+    .expect("registered imported primary resolves from packed output");
     assert_eq!(resolved.header.name, "ImportedPrimary");
 }
 
@@ -83,9 +96,36 @@ fn imported_toml_bytes_are_not_retried_as_authored_source() {
         &mut cache,
         "assets/wrong-format.fbx",
         &[],
+        &FailedLoadQueue::default(),
     )
     .expect_err("imported TOML must not be reparsed as authored source");
     assert!(matches!(error, NodeError::BinaryDe(_)));
+}
+
+#[test]
+fn an_imported_node_output_that_does_not_decode_is_reported_for_an_import_from_source() {
+    let project = tempfile::tempdir().unwrap();
+    let (asset_id, _) = publish_node_artifact(project.path(), "assets/stale.fbx", None, b"packed by an older engine");
+    let failed_loads = FailedLoadQueue::default();
+
+    let mut cache = HashMap::new();
+    let error = resolve_node_asset(
+        &project.path().to_string_lossy(),
+        &mut cache,
+        "assets/stale.fbx",
+        &[],
+        &failed_loads,
+    )
+    .expect_err("bytes that are not a packed node do not resolve");
+
+    let reported = failed_loads.take();
+    assert_eq!(reported.len(), 1);
+    assert_eq!(reported[0].asset_id, asset_id);
+    assert_eq!(
+        reported[0].object_sha256,
+        acacia_asset::hash_bytes(b"packed by an older engine")
+    );
+    assert_eq!(reported[0].message, error.to_string());
 }
 
 #[test]
@@ -104,6 +144,7 @@ fn resolves_fragment_path_from_project_import_store() {
         &mut cache,
         "assets/hero.fbx#node.acacia",
         &[],
+        &FailedLoadQueue::default(),
     )
     .expect("fragment path resolves from cache");
     assert_eq!(resolved.header.name, "ImportedHero");
@@ -127,8 +168,14 @@ fn fragment_path_requires_exact_registry_spelling() {
         "project:///assets/hero.fbx#node.acacia",
         "other://assets/hero.fbx#node.acacia",
     ] {
-        let error = resolve_node_asset(&project.path().to_string_lossy(), &mut cache, alternate, &[])
-            .expect_err("alternate registry spelling must be rejected");
+        let error = resolve_node_asset(
+            &project.path().to_string_lossy(),
+            &mut cache,
+            alternate,
+            &[],
+            &FailedLoadQueue::default(),
+        )
+        .expect_err("alternate registry spelling must be rejected");
         assert!(matches!(error, NodeError::Io(_)));
     }
 }
@@ -149,6 +196,7 @@ fn fragment_path_missing_artifact_errors_without_panic() {
         &mut cache,
         "assets/hero.fbx#node.acacia",
         &[],
+        &FailedLoadQueue::default(),
     )
     .expect_err("missing artifact must error");
     assert!(
@@ -166,6 +214,7 @@ fn fragment_path_unknown_subasset_errors() {
         &mut cache,
         "assets/ghost.fbx#node.acacia",
         &[],
+        &FailedLoadQueue::default(),
     )
     .expect_err("unknown sub-asset must error");
     assert!(

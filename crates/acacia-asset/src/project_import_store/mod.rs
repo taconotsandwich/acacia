@@ -22,6 +22,17 @@ pub use transaction::{
     ProjectImportSavepoint, ProjectImportWrite,
 };
 
+/// A published import output that failed to load: the asset, the object its
+/// bytes came from and what the loader reported. The import service clears
+/// the import cache entry behind the object and imports its source again
+/// (`ProjectImportService::retry_failed_load` in `acacia-import`).
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct FailedLoad {
+    pub asset_id: AssetId,
+    pub object_sha256: Sha256Digest,
+    pub message: String,
+}
+
 /// One structurally validated immutable project-import generation.
 ///
 /// Registry and target manifests always come from the same generation selected
@@ -171,6 +182,22 @@ impl ProjectImportStore {
             return Ok(None);
         };
         Ok(Some(read::read_output_bytes(&self.objects_root, output)?))
+    }
+
+    /// The failed load of the output `target`'s manifest publishes for
+    /// `asset_id`, which `message` reports, or `None` when it publishes none.
+    pub fn failed_load(
+        &self,
+        target: &ImportTarget,
+        asset_id: AssetId,
+        message: impl Into<String>,
+    ) -> Option<FailedLoad> {
+        let output = self.manifest(target)?.output(asset_id)?;
+        Some(FailedLoad {
+            asset_id,
+            object_sha256: output.object_sha256.clone(),
+            message: message.into(),
+        })
     }
 
     pub fn record_outputs_are_valid(&self, record: &ImportRecord) -> Result<bool, AssetRegistryError> {

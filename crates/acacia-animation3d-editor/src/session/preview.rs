@@ -15,12 +15,18 @@ use std::sync::Arc;
 
 use acacia_animation3d::components::Animator3D;
 #[cfg(feature = "graph")]
-use acacia_animation3d::inspection::AnimationPreview;
+use acacia_animation3d::inspection::{AnimationPreview, AnimationPreviewError};
 #[cfg(feature = "graph")]
 use acacia_asset::{ImportTarget, ProjectImportStore};
 use acacia_core::AssetId;
 #[cfg(feature = "graph")]
 use acacia_core::playback::PlaybackStop;
+#[cfg(feature = "graph")]
+use acacia_editor::state::EditorState;
+#[cfg(feature = "graph")]
+use acacia_loader::AssetEvent;
+#[cfg(feature = "graph")]
+use acacia_loader::development::decode_failures;
 
 use acacia_editor::session::{EditorSession, PreviewOwnerId};
 #[cfg(feature = "graph")]
@@ -33,14 +39,17 @@ use super::inspection::{AnimationInspectionSource, InspectedAnimator, authored_a
 use super::sprite_inspection::{inspect_sprite_preview, interrupt_sprite_preview, sprite_preview_owner};
 #[cfg(feature = "animation2d")]
 use super::sprite_preview::SpritePreviewing;
+#[cfg(feature = "graph")]
+use crate::project::draft::report_undecodable;
 
 /// A behavior graph's leaves are managed code. A preview has no managed runtime, and
 /// embedding one would run gameplay outside Play.
 #[cfg(feature = "graph")]
 const BEHAVIOR_GRAPH_DOMAIN: &str = "acacia.behavior";
 
+/// A running graph preview and the import snapshot its assets load from.
 #[cfg(feature = "graph")]
-pub(super) struct AnimationPreviewSession(AnimationPreview);
+pub(super) struct AnimationPreviewSession(AnimationPreview, Arc<ProjectImportStore>);
 
 #[cfg(feature = "graph")]
 impl std::fmt::Debug for AnimationPreviewSession {
@@ -51,6 +60,15 @@ impl std::fmt::Debug for AnimationPreviewSession {
             .field("revision", &self.0.revision())
             .field("frame", &self.0.frame())
             .finish()
+    }
+}
+
+/// Hand the editor each imported output among `events` that did not decode,
+/// so it is imported again from source.
+#[cfg(feature = "graph")]
+fn report_decode_failures(state: &EditorState, events: &[AssetEvent], store: &ProjectImportStore) {
+    for failed in decode_failures(events, store, &ImportTarget::editor()) {
+        state.report_failed_load(failed);
     }
 }
 
@@ -100,21 +118,32 @@ impl AnimatorPreviewing for EditorSession {
                 return Err(AnimationInspectionError::RunsInPlay { graph });
             }
             let project = self.project_path().to_owned();
-            let preview = AnimationPreview::open(graph, |server| {
-                if project.is_empty() {
-                    return Err("no project is open".to_owned());
-                }
-                let store = ProjectImportStore::open(Path::new(&project)).map_err(|error| error.to_string())?;
-                acacia_loader::development::mount_project_imports(server, Arc::new(store), ImportTarget::editor())
+            let store = if project.is_empty() {
+                Err("no project is open".to_owned())
+            } else {
+                ProjectImportStore::open(Path::new(&project))
+                    .map(Arc::new)
                     .map_err(|error| error.to_string())
+            };
+            let preview = AnimationPreview::open(graph, |server| {
+                let store = store.clone()?;
+                acacia_loader::development::mount_project_imports(server, store, ImportTarget::editor())
+                    .map_err(|error| error.to_string())
+            })
+            .inspect_err(|error| {
+                if let (AnimationPreviewError::Undecodable { asset, detail }, Ok(store)) = (error, &store) {
+                    report_undecodable(self.editor_state(), store, &ImportTarget::editor(), *asset, detail);
+                }
             })?;
+            let store = store.map_err(AnimationPreviewError::Mount)?;
+            report_decode_failures(self.editor_state(), &preview.drain_asset_events(), &store);
             if let Some((replaced, _)) = self.preview::<AnimationPreviewSession>() {
                 self.close_preview(replaced);
             }
             Ok(self.open_preview(
                 "animation",
                 PreviewSubject::Asset(graph),
-                Box::new(AnimationPreviewSession(preview)),
+                Box::new(AnimationPreviewSession(preview, store)),
             ))
         }
         #[cfg(not(feature = "graph"))]
@@ -130,6 +159,9 @@ impl AnimatorPreviewing for EditorSession {
         #[cfg(feature = "graph")]
         if let Some((_, preview)) = self.preview_mut::<AnimationPreviewSession>() {
             preview.0.step(delta);
+            let events = preview.0.drain_asset_events();
+            let store = Arc::clone(&preview.1);
+            report_decode_failures(self.editor_state(), &events, &store);
             return Ok(());
         }
         #[cfg(feature = "animation2d")]

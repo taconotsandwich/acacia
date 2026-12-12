@@ -58,7 +58,9 @@ Package: `acacia-tilemap3d`. Zone: tooling.
    `-tileset3d.acaciadata` path beside the model and the source; the
    caller writes it.
 5. A tileset's tiles load through `Tileset3DLoader`, as at runtime, so the
-   route reports validated mesh parts.
+   route reports validated mesh parts. A tileset or model node output
+   that does not decode is reported to the editor state, to be imported
+   again from source.
 6. The World View stage adds `MeshPlugin` with the tilemap plugins, since
    the viewport registers no mesh loader. Picking keeps the nearest
    `Tilemap3D` ray hit among active tilemaps.

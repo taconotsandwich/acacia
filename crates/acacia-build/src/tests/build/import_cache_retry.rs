@@ -1,5 +1,6 @@
 use super::*;
-use acacia_import::{FailedLoad, FailedLoadRetry};
+use acacia_asset::FailedLoad;
+use acacia_import::FailedLoadRetry;
 use acacia_project::manifest::ImportCacheRetry;
 
 /// The answer the build's import service gives a failed load of an object

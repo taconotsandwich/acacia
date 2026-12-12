@@ -157,13 +157,22 @@ impl RetargetMotionPreview {
     }
 
     /// Load the imported segments a streamed clip reads its tracks from.
-    pub fn with_segments(mut self, segments: Vec<(AssetId, Vec<u8>)>) -> Result<Self, RetargetAuthoringError> {
+    /// Load the clip's `segments`. A segment that fails to load fails the
+    /// preview; one whose bytes do not decode is also handed to
+    /// `undecodable` with the message.
+    pub fn with_segments(
+        mut self,
+        segments: Vec<(AssetId, Vec<u8>)>,
+        undecodable: impl Fn(AssetId, &str),
+    ) -> Result<Self, RetargetAuthoringError> {
         for (id, bytes) in segments {
             let segment = self.server.load_from_bytes::<ClipSegment>(id, &bytes);
             if let Some(error) = segment.error() {
-                return Err(RetargetAuthoringError::Source(format!(
-                    "cannot decode clip segment {id}: {error}"
-                )));
+                let message = format!("cannot decode clip segment {id}: {error}");
+                if matches!(*error, acacia_loader::AssetError::Deserialize(_)) {
+                    undecodable(id, &message);
+                }
+                return Err(RetargetAuthoringError::Source(message));
             }
             self._segments.push(segment);
         }

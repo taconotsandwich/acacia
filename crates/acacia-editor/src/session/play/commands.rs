@@ -372,21 +372,20 @@ impl EditorSession {
         self.play.reload_active_scripts(&project_root)
     }
 
-    /// The imported assets the running game failed to decode since the last
-    /// call, each object once, for the import service to import again from
-    /// source.
-    pub fn take_play_failed_loads(&mut self) -> Vec<acacia_import::FailedLoad> {
-        self.play
-            .take_failed_loads()
-            .into_iter()
-            .filter_map(|load| {
-                Some(acacia_import::FailedLoad {
-                    asset_id: load.asset_id,
-                    object_sha256: load.object_sha256.parse().ok()?,
-                    message: load.message,
-                })
+    /// The imported outputs that failed to load since the last call, for the
+    /// import service to import again from source: those the editor reported
+    /// (`EditorState::report_failed_load`) and those the running game failed
+    /// to decode.
+    pub fn take_failed_loads(&mut self) -> Vec<acacia_asset::FailedLoad> {
+        let mut taken = self.editor_state().take_failed_loads();
+        taken.extend(self.play.take_failed_loads().into_iter().filter_map(|load| {
+            Some(acacia_asset::FailedLoad {
+                asset_id: load.asset_id,
+                object_sha256: load.object_sha256.parse().ok()?,
+                message: load.message,
             })
-            .collect()
+        }));
+        taken
     }
 
     /// Serve the running game the imports published since it entered, so

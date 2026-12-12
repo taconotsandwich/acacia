@@ -1,10 +1,10 @@
 use std::thread::JoinHandle;
 
+use acacia_asset::FailedLoad;
 use acacia_editor::session::EditorJobId;
 use acacia_editor::state::ConsoleEntry;
 use acacia_import::{
-    FailedLoad, FailedLoadRetry, ImportBatchCancellation, ImportBatchCompletion, ImportFailure, ImportOptions,
-    ProjectImportService,
+    FailedLoadRetry, ImportBatchCancellation, ImportBatchCompletion, ImportFailure, ImportOptions, ProjectImportService,
 };
 
 use super::ImportFlight;

@@ -24,7 +24,7 @@ Package: none. Zone: tooling.
 
 | Module | Responsibility |
 |---|---|
-| `project_service` | `ProjectImportService`, `ProjectImportTransaction`, `ProjectGenerationActivation`, `ImportPreparationControl`, `EditorTargetHeal`, `EditorTargetImportReason`, `EditorTargetPreparationProgress`, `FailedLoad`, `FailedLoadRetry`; incremental editor target preparation (`prepare_editor_target`), importer reload, cache settings, failed load retry, batch progress |
+| `project_service` | `ProjectImportService`, `ProjectImportTransaction`, `ProjectGenerationActivation`, `ImportPreparationControl`, `EditorTargetHeal`, `EditorTargetImportReason`, `EditorTargetPreparationProgress`, `FailedLoadRetry`; incremental editor target preparation (`prepare_editor_target`), importer reload, cache settings, failed load retry, batch progress |
 | `project_catalog` | `HostPluginRole` and a project's `WorkerInitialization`: engine packages, native importer artifacts for the host role, script crates under the assets |
 | `pipeline` | `ImportPipeline`: discovery, pruning, analysis and planning (`batch_graph`, `claims`), scheduling, stale cache retry (`retry`), resolution, publication and state; `ImportOptions`, `ImportOutcome`, `ImportReport`, `RetriedImport`, `ImportBatchProgress`, `RegistryValidationMode` |
 | `registry`, `evaluation` | `ImporterRegistry`, the worker catalog and supervisor behind `analyze` and `execute`; `ImportEvaluation`, whether a recorded action is current |

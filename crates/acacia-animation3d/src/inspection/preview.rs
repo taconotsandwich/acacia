@@ -10,7 +10,7 @@ use acacia_core::AssetState;
 use acacia_core::playback::PlaybackHistoryEntry;
 use acacia_core::{Asset, AssetId};
 use acacia_ecs::{Entity, FrameExecution};
-use acacia_loader::{AssetServer, Handle};
+use acacia_loader::{AssetError, AssetEvent, AssetServer, Handle};
 use uuid::Uuid;
 
 use super::{AnimationInspectionRecorder, AnimatorInspection, install_animation_inspection};
@@ -31,6 +31,10 @@ pub enum AnimationPreviewError {
     NotImported(AssetId),
     #[error("asset {asset} did not load: {detail}")]
     Failed { asset: AssetId, detail: String },
+    /// The asset's bytes do not decode, as when an older engine wrote its
+    /// imported output under the same import action.
+    #[error("asset {asset} does not decode: {detail}")]
+    Undecodable { asset: AssetId, detail: String },
 }
 
 /// A running graph and the readings of it. Dropping it ends the run.
@@ -97,6 +101,13 @@ impl AnimationPreview {
         self.app.world.resource::<Time>().frame_count()
     }
 
+    /// The events of the preview's own asset server since the last call,
+    /// failed loads among them. The preview's world runs no loader plugin,
+    /// so nothing else takes them.
+    pub fn drain_asset_events(&self) -> Vec<AssetEvent> {
+        self.app.world.resource::<AssetServer>().drain_events()
+    }
+
     /// Run one frame, `delta` seconds after the last.
     pub fn step(&mut self, delta: f32) {
         self.app.world.resource::<AssetServer>().process_dependencies();
@@ -151,10 +162,16 @@ fn load<T: Asset>(server: &AssetServer, asset: AssetId) -> Result<Handle<T>, Ani
         match handle.state() {
             AssetState::Loaded => return Ok(handle),
             AssetState::Failed | AssetState::Missing => {
-                let detail = handle
-                    .error()
-                    .map_or_else(|| "it is missing".to_owned(), |error| error.to_string());
-                return Err(AnimationPreviewError::Failed { asset, detail });
+                return Err(match handle.error() {
+                    Some(error) if matches!(*error, AssetError::Deserialize(_)) => AnimationPreviewError::Undecodable {
+                        asset,
+                        detail: error.to_string(),
+                    },
+                    error => AnimationPreviewError::Failed {
+                        asset,
+                        detail: error.map_or_else(|| "it is missing".to_owned(), |error| error.to_string()),
+                    },
+                });
             }
             AssetState::NotLoaded | AssetState::Loading => {
                 if Instant::now() >= deadline {

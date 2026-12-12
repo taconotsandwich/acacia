@@ -140,6 +140,7 @@ impl EditorState {
             &mut self.node_asset_sources,
             path,
             &self.script_behaviors,
+            &self.failed_loads,
         )
         .map_err(|_| EditorStateError::NodeAssetSourceUnavailable(path.to_string()))
     }

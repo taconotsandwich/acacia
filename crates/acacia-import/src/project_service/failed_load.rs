@@ -1,19 +1,10 @@
-use acacia_asset::{AssetKey, AssetRegistryError};
+use acacia_asset::{AssetKey, AssetRegistryError, FailedLoad};
 use acacia_project::manifest::ImportCacheRetry;
 
 use crate::pipeline::current_source_key;
 use crate::pipeline::failure::{FailingSource, source_failure};
 
 use super::*;
-
-/// A published import output that failed to load: the asset, the object its
-/// bytes came from and what the loader reported.
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub struct FailedLoad {
-    pub asset_id: AssetId,
-    pub object_sha256: Sha256Digest,
-    pub message: String,
-}
 
 /// What `ProjectImportService::retry_failed_load` did about a failed load.
 #[derive(Clone, Debug, Eq, PartialEq)]

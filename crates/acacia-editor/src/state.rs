@@ -46,6 +46,8 @@ mod document_state;
 mod error;
 #[path = "state/extensions.rs"]
 mod extensions;
+#[path = "state/failed_loads.rs"]
+mod failed_loads;
 #[path = "state/field_display.rs"]
 mod field_display;
 #[path = "state/field_hints.rs"]
@@ -282,6 +284,7 @@ pub struct EditorState {
     /// component-type, so the fold state is sticky across node selection). Pure
     /// UI state: never part of the undo history or the saved world.
     collapsed_sections: HashSet<String>,
+    failed_loads: failed_loads::FailedLoadQueue,
 }
 
 impl Default for EditorState {
@@ -330,6 +333,7 @@ impl Default for EditorState {
             reference_schema: None,
             data_asset_type_names: Vec::new(),
             collapsed_sections: HashSet::new(),
+            failed_loads: failed_loads::FailedLoadQueue::default(),
         }
     }
 }

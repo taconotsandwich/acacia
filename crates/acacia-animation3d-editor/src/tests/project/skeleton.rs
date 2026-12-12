@@ -89,37 +89,33 @@ fn missing_editor_import_is_visible_and_inspection_does_not_write_or_change_hist
     assert_eq!(view.data.unwrap_err(), "Import service unavailable");
 }
 
-#[test]
-fn inspection_reads_the_requested_import_target_without_changing_its_generation() {
-    crate::initialize_editor_registry();
+/// Publish `outputs`, each target's skeleton bytes, as the imported output of
+/// one authored skeleton. Answers its id, each output's object digest and the
+/// generation committed.
+fn publish_skeleton_outputs(
+    project: &std::path::Path,
+    path: &str,
+    outputs: &[(ImportTarget, Vec<u8>)],
+) -> (AssetId, Vec<String>, acacia_asset::Sha256Digest) {
     use acacia_asset::{
-        AssetKey, ImportActionIdentity, ImportPrimaryInput, ImportRecord, ImportRole, ImporterActionIdentity,
+        AssetKey, ImportActionIdentity, ImportPrimaryInput, ImportRecord, ImporterActionIdentity,
         ImporterImplementation, ImporterSettings, ManifestOutput, hash_bytes,
     };
 
-    let project = tempfile::tempdir().unwrap();
-    let mut write = ProjectImportStore::begin_write(project.path()).unwrap();
-    let path = "assets/skeleton.acaciadata";
+    let mut write = ProjectImportStore::begin_write(project).unwrap();
     let id = write
         .registry_mut()
         .register_authored_source(path, Skeleton::TYPE_NAME)
         .unwrap();
-    let targets = [
-        ImportTarget::standard("macos", ImportRole::Editor).unwrap(),
-        ImportTarget::standard("macos", ImportRole::Client).unwrap(),
-    ];
     let mut digests = Vec::new();
-    for (index, target) in targets.iter().enumerate() {
-        let mut source = skeleton();
-        source.rest_pose[0].translation = Vec3::X * (index + 1) as f32;
-        let bytes = acacia_animation3d::asset_codec::encode(&source).unwrap();
+    for (target, bytes) in outputs {
         let savepoint = write.begin_savepoint().unwrap();
         let staged = savepoint.output_dir().join(format!("{id}.bin"));
-        std::fs::write(&staged, &bytes).unwrap();
+        std::fs::write(&staged, bytes).unwrap();
         let prepared = savepoint.prepare(&[staged]).unwrap();
         let digest = prepared.outputs().next().unwrap().object_sha256().clone();
         let action = ImportActionIdentity::new(
-            ImportPrimaryInput::new(id, AssetKey::project(path).unwrap(), hash_bytes(&bytes)).unwrap(),
+            ImportPrimaryInput::new(id, AssetKey::project(path).unwrap(), hash_bytes(bytes)).unwrap(),
             vec![],
             vec![],
             ImporterSettings::empty(),
@@ -152,6 +148,33 @@ fn inspection_reads_the_requested_import_target_without_changing_its_generation(
         digests.push(digest.to_string());
     }
     let generation = write.commit().unwrap().generation_sha256().unwrap().clone();
+    (id, digests, generation)
+}
+
+#[test]
+fn inspection_reads_the_requested_import_target_without_changing_its_generation() {
+    crate::initialize_editor_registry();
+    use acacia_asset::ImportRole;
+
+    let project = tempfile::tempdir().unwrap();
+    let path = "assets/skeleton.acaciadata";
+    let targets = [
+        ImportTarget::standard("macos", ImportRole::Editor).unwrap(),
+        ImportTarget::standard("macos", ImportRole::Client).unwrap(),
+    ];
+    let outputs = targets
+        .iter()
+        .enumerate()
+        .map(|(index, target)| {
+            let mut source = skeleton();
+            source.rest_pose[0].translation = Vec3::X * (index + 1) as f32;
+            (
+                target.clone(),
+                acacia_animation3d::asset_codec::encode(&source).unwrap(),
+            )
+        })
+        .collect::<Vec<_>>();
+    let (id, digests, generation) = publish_skeleton_outputs(project.path(), path, &outputs);
     let mut state = EditorState::default();
     state.set_project("Synthetic skeleton", project.path().to_str().unwrap(), "");
     state.set_assets(vec![AssetEntry::new(
@@ -175,4 +198,35 @@ fn inspection_reads_the_requested_import_target_without_changing_its_generation(
         ProjectImportStore::open(project.path()).unwrap().generation_sha256(),
         Some(&generation)
     );
+}
+
+#[test]
+fn a_skeleton_output_that_does_not_decode_is_reported_for_an_import_from_source() {
+    crate::initialize_editor_registry();
+    let project = tempfile::tempdir().unwrap();
+    let path = "assets/skeleton.acaciadata";
+    let target = ImportTarget::default();
+    let (id, digests, _) =
+        publish_skeleton_outputs(project.path(), path, &[(target.clone(), b"not a skeleton".to_vec())]);
+    let mut state = EditorState::default();
+    state.set_project("Synthetic skeleton", project.path().to_str().unwrap(), "");
+    state.set_assets(vec![AssetEntry::new(
+        id.to_string(),
+        "Skeleton",
+        Skeleton::TYPE_NAME,
+        path,
+    )]);
+    let mut session = acacia_editor::session::EditorSession::from_state(state);
+    let view = skeleton_view_for_asset(session.editor_state(), &id.to_string(), Ok(&target)).unwrap();
+    let error = view.data.unwrap_err();
+    assert!(
+        error.starts_with("Cannot decode skeleton assets/skeleton.acaciadata: "),
+        "{error}"
+    );
+    let failed = session.take_failed_loads();
+    assert_eq!(failed.len(), 1, "{failed:?}");
+    assert_eq!(failed[0].asset_id, id);
+    assert_eq!(failed[0].object_sha256.to_string(), digests[0]);
+    assert_eq!(failed[0].message, error);
+    assert!(session.take_failed_loads().is_empty());
 }

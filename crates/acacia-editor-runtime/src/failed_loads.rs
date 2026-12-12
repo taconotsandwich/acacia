@@ -15,7 +15,8 @@ use std::sync::Arc;
 
 use acacia_asset::{ImportTarget, ProjectImportStore};
 use acacia_editor_play::PlayFailedLoad;
-use acacia_loader::{AssetError, AssetEvent};
+use acacia_loader::AssetEvent;
+use acacia_loader::development::decode_failures;
 
 use super::session::PlaySession;
 
@@ -61,20 +62,12 @@ pub(super) fn served_decode_failures(world: &acacia_ecs::World) -> Vec<PlayFaile
     else {
         return Vec::new();
     };
-    let Some(manifest) = served.0.manifest(&ImportTarget::editor()) else {
-        return Vec::new();
-    };
-    events
-        .iter()
-        .filter_map(|event| match event {
-            AssetEvent::Failed { id, error } if matches!(**error, AssetError::Deserialize(_)) => {
-                manifest.output(*id).map(|output| PlayFailedLoad {
-                    asset_id: *id,
-                    object_sha256: output.object_sha256.to_string(),
-                    message: error.to_string(),
-                })
-            }
-            _ => None,
+    decode_failures(events.iter(), &served.0, &ImportTarget::editor())
+        .into_iter()
+        .map(|failed| PlayFailedLoad {
+            asset_id: failed.asset_id,
+            object_sha256: failed.object_sha256.to_string(),
+            message: failed.message,
         })
         .collect()
 }

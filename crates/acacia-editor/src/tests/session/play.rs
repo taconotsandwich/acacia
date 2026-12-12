@@ -248,6 +248,21 @@ fn new_imports_reach_only_a_running_game() {
 /// loads the import service can import again; one that names no object is
 /// dropped.
 #[test]
+fn a_load_the_editor_reports_is_handed_over_once() {
+    let mut session = EditorSession::new();
+    let reported = acacia_asset::FailedLoad {
+        asset_id: acacia_core::AssetId::from_stable_name("assets/ui/hud.html"),
+        object_sha256: acacia_asset::hash_bytes(b"written by an older engine"),
+        message: "UI document 'assets/ui/hud.html' does not decode".to_owned(),
+    };
+
+    session.editor_state().report_failed_load(reported.clone());
+
+    assert_eq!(session.take_failed_loads(), [reported]);
+    assert!(session.take_failed_loads().is_empty(), "a load is handed over once");
+}
+
+#[test]
 fn a_running_game_hands_over_the_loads_it_failed_to_decode() {
     let mut session = lamp_session();
     let backend = LoopingBackend::default();
@@ -268,21 +283,21 @@ fn a_running_game_hands_over_the_loads_it_failed_to_decode() {
         ..PlayProgress::default()
     });
     assert!(
-        session.take_play_failed_loads().is_empty(),
+        session.take_failed_loads().is_empty(),
         "nothing is taken before the game runs"
     );
 
     session.step_play_mode(1).unwrap();
-    let polled = session.take_play_failed_loads();
+    let polled = session.take_failed_loads();
     session.pause_play_mode().unwrap();
     failed_loads
         .lock()
         .unwrap()
         .push(load("assets/ui/menu.html", "cd".repeat(32)));
     session.step_play_mode(1).unwrap();
-    let stepped = session.take_play_failed_loads();
+    let stepped = session.take_failed_loads();
 
-    let named = |taken: &[acacia_import::FailedLoad]| -> Vec<(acacia_core::AssetId, String)> {
+    let named = |taken: &[acacia_asset::FailedLoad]| -> Vec<(acacia_core::AssetId, String)> {
         taken
             .iter()
             .map(|failed| (failed.asset_id, failed.object_sha256.to_string()))
@@ -305,7 +320,7 @@ fn a_running_game_hands_over_the_loads_it_failed_to_decode() {
         )],
         "a paused step hands its failed loads over"
     );
-    assert!(session.take_play_failed_loads().is_empty(), "a load is taken once");
+    assert!(session.take_failed_loads().is_empty(), "a load is taken once");
 }
 
 /// A backend that ticks the game itself is started while Play runs and

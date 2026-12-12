@@ -90,7 +90,7 @@ Package: `acacia-animation3d`. Zone: runtime.
 8. Checkpoints are canonical (`state_codec`), and restoring against
    another compiled graph fails whole (`AnimationStateError::GraphMismatch`).
 9. Inspection only reads; `AnimationPreview` runs a graph in a world of
-   its own that moves only when stepped.
+   its own, stepped by its owner, who drains its asset events.
 10. Only frame-clock animators without ragdoll or root motion skip
     evaluations (`AnimationEvaluationCadence`); fixed-clock animators
     evaluate every tick.

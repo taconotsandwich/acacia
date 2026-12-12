@@ -4,15 +4,15 @@
 use acacia_asset::{ImportTarget, ProjectImportStore};
 use acacia_core::AssetId;
 use acacia_editor::host::route_args::string_arg;
-use acacia_editor::state::EditorPanelSnapshot;
+use acacia_editor::session::EditorSession;
 use acacia_editor_protocol::{EditorHostErrorKind, EditorHostRequest, EditorHostResponse};
 use acacia_loader::loader::{AssetLoader, LoadContext};
 use acacia_tilemap::tilemap3d::Tileset3DLoader;
 use serde_json::json;
 
-pub(crate) fn answer(snapshot: &EditorPanelSnapshot, request: &EditorHostRequest) -> EditorHostResponse {
+pub(crate) fn answer(session: &EditorSession, request: &EditorHostRequest) -> EditorHostResponse {
     let result = string_arg(request, "id").and_then(|id| {
-        read(snapshot, &id).map_err(|error| EditorHostResponse::error(EditorHostErrorKind::Asset, error))
+        read(session, &id).map_err(|error| EditorHostResponse::error(EditorHostErrorKind::Asset, error))
     });
     match result {
         Ok(value) => EditorHostResponse::success(Some(value.into())),
@@ -20,19 +20,28 @@ pub(crate) fn answer(snapshot: &EditorPanelSnapshot, request: &EditorHostRequest
     }
 }
 
-fn read(snapshot: &EditorPanelSnapshot, id: &str) -> Result<String, String> {
-    if snapshot.project_path.is_empty() {
+/// A tileset whose imported output does not decode is reported to the
+/// session, for the import service to import it again from source.
+fn read(session: &EditorSession, id: &str) -> Result<String, String> {
+    if session.project_path().is_empty() {
         return Err("No project is open".into());
     }
     let id: AssetId = id.parse().map_err(|error| format!("Invalid tileset id: {error}"))?;
-    let store = ProjectImportStore::open(&snapshot.project_path).map_err(|error| error.to_string())?;
+    let store = ProjectImportStore::open(session.project_path()).map_err(|error| error.to_string())?;
+    let target = ImportTarget::default();
     let bytes = store
-        .read_output(&ImportTarget::default(), id)
+        .read_output(&target, id)
         .map_err(|error| error.to_string())?
         .ok_or("The tileset has no imported output")?;
     let tileset = Tileset3DLoader
         .load(&bytes, &mut LoadContext::new(id))
-        .map_err(|error| error.to_string())?;
+        .map_err(|error| {
+            let message = error.to_string();
+            if let Some(failed) = store.failed_load(&target, id, message.as_str()) {
+                session.editor_state().report_failed_load(failed);
+            }
+            message
+        })?;
     let tiles = tileset
         .tiles()
         .iter()

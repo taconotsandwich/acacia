@@ -39,16 +39,18 @@ fn unknown(route: PackageRoute) -> EditorHostResponse {
 }
 
 fn query(
-    snapshot: &EditorPanelSnapshot,
+    _snapshot: &EditorPanelSnapshot,
     route: PackageRoute,
     request: &EditorHostRequest,
 ) -> Option<EditorHostResponse> {
     match Tilemap3DRoute::from_operation(route.operation)? {
         Tilemap3DRoute::TileDataQuery => Some(tile_data::answer(request)),
-        Tilemap3DRoute::AssetsTileset3DGetTiles => Some(tileset_tiles::answer(snapshot, request)),
-        // Resolving a path and building a tileset read the session, and the
-        // brush needs the live editor: none of them arrives here.
-        Tilemap3DRoute::ResolveTileDataPath
+        // Resolving a path, building a tileset and reading a tileset's tiles
+        // read the session, the last to report an output that does not
+        // decode, and the brush needs the live editor: none of them arrives
+        // here.
+        Tilemap3DRoute::AssetsTileset3DGetTiles
+        | Tilemap3DRoute::ResolveTileDataPath
         | Tilemap3DRoute::Tileset3DFromSelectedModel
         | Tilemap3DRoute::BrushGetState
         | Tilemap3DRoute::BrushSetState
@@ -73,7 +75,7 @@ fn dispatch(session: &mut EditorSession, route: PackageRoute, request: &EditorHo
             }
         }
         Tilemap3DRoute::Tileset3DFromSelectedModel => from_selected_model(session, request),
-        Tilemap3DRoute::AssetsTileset3DGetTiles => tileset_tiles::answer(&session.snapshot(), request),
+        Tilemap3DRoute::AssetsTileset3DGetTiles => tileset_tiles::answer(session, request),
         Tilemap3DRoute::BrushGetState | Tilemap3DRoute::BrushSetState | Tilemap3DRoute::BrushChanged => {
             EditorHostResponse::error(
                 EditorHostErrorKind::State,

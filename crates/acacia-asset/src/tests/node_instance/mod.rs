@@ -110,3 +110,36 @@ fn imported_sources_require_node_type_and_project_relative_paths() {
     let traversal = resolve_node_instance_source(project.path(), &store, &target(), "../outside.acacia").unwrap_err();
     assert_eq!(traversal.kind(), io::ErrorKind::InvalidInput);
 }
+
+#[test]
+fn a_failed_load_names_the_published_object_behind_a_node_source() {
+    let project = tempfile::tempdir().unwrap();
+    let (node_id, store) = write_imported_node(project.path(), b"packed-node", "acacia.node.nodeasset");
+    let object_sha256 = store
+        .manifest(&target())
+        .and_then(|manifest| manifest.output(node_id))
+        .unwrap()
+        .object_sha256
+        .clone();
+    let resolver = ProjectNodeInstanceSourceResolver::from_store(project.path(), target(), store);
+
+    assert_eq!(
+        resolver.failed_load("assets/hero.model#node.acacia", "bad header"),
+        Some(crate::FailedLoad {
+            asset_id: node_id,
+            object_sha256,
+            message: "bad header".to_owned(),
+        })
+    );
+    assert_eq!(
+        resolver.failed_load("assets/missing.model#node.acacia", "bad header"),
+        None
+    );
+    assert_eq!(
+        resolver
+            .store()
+            .failed_load(&ImportTarget::editor(), node_id, "bad header"),
+        None,
+        "a target that publishes nothing for the asset has no failed load"
+    );
+}

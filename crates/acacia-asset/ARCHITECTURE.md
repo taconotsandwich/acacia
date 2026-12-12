@@ -31,14 +31,14 @@ Package: `acacia-core`. Zone: runtime.
 |---|---|
 | `uri` | `AssetKey`, `AssetUriError`, editor-folder detection, `resolve_assets_uri` (`std`) |
 | `group` | `AssetGroupV1`, `AssetGroupRecordV1`, the encoder |
-| `node_instance` | Instance source resolution; `ProjectNodeInstanceSourceResolver` over one generation in `src/node_instance/project_registry.rs` |
+| `node_instance` | Instance source resolution; `ProjectNodeInstanceSourceResolver` over one generation, naming the object behind a source that did not decode (`failed_load`), in `src/node_instance/project_registry.rs` |
 | `error` | `AssetRegistryError` |
 | `registry` | `AssetRegistry`, `RegistryEntry`, `ImporterBinding`; edits in `src/registry/mutations.rs` |
 | `importer` | `Importer`, `ImporterCatalog`, declarations; source scope, validation and progress in `src/importer_source_scope.rs`, `src/importer_validation.rs`, `src/importer_progress.rs` |
 | `importer_settings` | `ImporterSettings`, `ImporterSettingsSchema`, field types and validation |
 | `import_action` | Analyze, execute and settings requests, `ImportActionIdentity`, `invoke_importer`; `src/import_action/identity.rs`, `src/import_action/execute.rs` |
 | `target`, `manifest` | `ImportTarget`, `ImportRole`; `ImportManifest`, `ImportRecord`, `ManifestOutput` |
-| `project_import_store` | The store: layout, schema, reads, transactions, baseline publishing, the write fence, garbage collection |
+| `project_import_store` | The store: layout, schema, reads, transactions, baseline publishing, the write fence, garbage collection; `FailedLoad`, the published object behind an output that did not decode (`failed_load`) |
 | `hash`, `kind`, `acaciadata` | `Sha256Digest`; model-extension classification; the `.acaciadata` type header |
 
 ## Key types
