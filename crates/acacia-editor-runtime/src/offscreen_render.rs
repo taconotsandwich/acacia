@@ -2,7 +2,8 @@
 //! for a screenshot of the world document at a size of its choosing. No play
 //! session exists to draw it, so it draws in an app of its own, built on the
 //! player's plugin assembly for the project, and runs frames until the
-//! world's assets are in.
+//! world's assets are in. The frame names the imported assets its world
+//! failed to decode, as a Play step does.
 
 use std::path::Path;
 
@@ -15,7 +16,7 @@ use acacia_script_fields::field_map::load_named_field_map;
 use acacia_node::{NodeComponentRegistry, load_node_file_into_world};
 
 use super::presenter::{self, PlayAdapter};
-use super::{OwnedApp, imported_assets, play_ui, project_config, world_node};
+use super::{OwnedApp, failed_loads, imported_assets, play_ui, project_config, world_node};
 
 fn with_offscreen_app<T>(app: App, operation: impl FnOnce(&mut App) -> Result<T, PlayError>) -> Result<T, PlayError> {
     let mut app = OwnedApp::new(app);
@@ -52,7 +53,9 @@ pub(super) fn render_frame(
     let (app, composition) = presenter::build_player_app(presenter, project_root, false, screen, PlayAdapter::Editor)?;
     with_offscreen_app(app, |app| {
         load_world(app, &composition, node_file, project_root)?;
-        presenter.capture(app, width, height, output)
+        let mut frame = presenter.capture(app, width, height, output)?;
+        frame.failed_loads = failed_loads::take(&mut app.world);
+        Ok(frame)
     })
 }
 
@@ -69,6 +72,7 @@ fn load_world(
         app.add_plugin(acacia_loader::AssetLoaderPlugin);
     }
     project_config::mount_project_imports(app, project_root)?;
+    failed_loads::collect_each_frame(app);
     acacia_app::load_all_authored_settings(&mut app.world, project_root);
     composition
         .apply_renderers(app)

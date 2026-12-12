@@ -161,6 +161,14 @@ impl ModelThumbnails {
         result
     }
 
+    /// The loads of imported outputs the thumbnail view failed to decode
+    /// since the last call, for the editor to import them again from source.
+    pub fn take_failed_loads(&mut self) -> Vec<acacia_asset::FailedLoad> {
+        self.renderer
+            .as_mut()
+            .map_or_else(Vec::new, |renderer| renderer.take_failed_loads())
+    }
+
     pub fn poll(&mut self, session: &EditorSession) -> ThumbnailUpdate {
         let Self {
             renderer,

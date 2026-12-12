@@ -238,6 +238,7 @@ fn answer_well(id: u64, request: &Request) -> Option<ResponseEnvelope> {
             height: *height,
             non_blank: true,
             mean_luma: 0.5,
+            failed_loads: Vec::new(),
         })),
         Request::BakeNavmesh { .. } => Response::BakeNavmesh(Ok(NavBakeReport {
             polygon_count: 3,

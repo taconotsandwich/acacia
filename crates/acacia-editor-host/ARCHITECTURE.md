@@ -43,10 +43,10 @@ Package: `acacia-editor`. Zone: tooling.
 | `control`, `live_routes`, `live_response` | Unix socket server with `ControlLimits` and `ControlGuard`; `ControlRoute` |
 | `builds`, `script_build`, `play_builds` | `BuildService` and its workers; the play build gate |
 | `play_runtime`, `play_presentation`, `play_input` | Play actions, Game View presentation, device forwarding |
-| `render_coordinator`, `world_view`, `scene_view_mode` | Surface scheduling, readback, World View surfaces, the 2D or 3D scene mode |
+| `render_coordinator`, `world_view`, `scene_view_mode` | Surface scheduling, readback, World View surfaces and the imports they read (`WorldViewImportStore`, keeping the loads that did not decode), the 2D or 3D scene mode |
 | `viewport_contract`, `viewport_input`, `viewport_preview`, `viewport_startup` | Viewport surface contract, input, previews and startup |
 | `thumbnails`, `model_thumbnails`, `model_meshes`, `model_assets` | Asset previews and model data for tools |
-| `import_watcher`, `lighting_bakes`, `navigation_bakes` | Auto-import, the import from source of an output something failed to load, editor reads and a running game included (`EditorServices::request_failed_load_retry`, `EditorSession::take_failed_loads`, once per object a session), and bakes, as background jobs |
+| `import_watcher`, `lighting_bakes`, `navigation_bakes` | Auto-import, the import from source of an output something failed to load, editor reads, World Views and a running game included (`EditorServices::request_failed_load_retry`, `EditorSession::take_failed_loads`, `RenderCoordinator::take_failed_loads`, once per object a session), and bakes, as background jobs |
 | `managed_editor`, `editor_events`, `extension_hooks` | Editor code loading, declarations, gizmos, tools, hooks and events |
 | `agentic` | The jobs board, job store and outputs |
 | `dock_windows`, `project_window`, `document_workflow`, `presentation` | Floating windows, project windows, document save decisions, `PresentationProvider` |

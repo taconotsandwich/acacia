@@ -334,18 +334,17 @@ impl RuntimePlayBackend {
             scripting,
             sent_world: Default::default(),
             sent_input: Default::default(),
-            failed_loads: Default::default(),
             _native_payload: native_payload,
         });
 
-        // Surface any C# logs emitted during attach (Awake/OnEnable run there).
-        if let Some(session) = self.session.as_mut() {
-            logs.extend(logs::drain_session_logs(session));
-        }
+        // Surface any C# logs emitted during attach (Awake/OnEnable run there),
+        // and the imported assets the load found that do not decode.
+        let session = self.session.as_mut().expect("the session started above");
+        logs.extend(logs::drain_session_logs(session));
         Ok(PlayStepResult {
             frame: 0,
             logs,
-            failed_loads: Vec::new(),
+            failed_loads: super::failed_loads::take(&mut session.app.world),
         })
     }
 }

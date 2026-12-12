@@ -7,6 +7,7 @@ use acacia_loader::{AssetEvent, AssetServer};
 
 use super::ViewportRenderer;
 use acacia_editor_host::viewport_contract::ImportedAssetRefresh;
+use acacia_editor_host::world_view::extensions::WorldViewImportStore;
 
 impl ViewportRenderer {
     pub(super) fn hydrate_loaded_world_assets(&mut self) -> Result<(), String> {
@@ -116,6 +117,26 @@ impl ViewportRenderer {
             .map_err(|error| format!("failed to mount project imports: {error}"))?;
         import_store.store = store;
         Ok(())
+    }
+}
+
+impl ViewportRenderer {
+    /// Keep the loads among the last frame's asset events whose published
+    /// output did not decode, for the editor to import them again from source.
+    pub(super) fn report_decode_failures(&self) {
+        let (Some(store), Some(events)) = (self.import_store.as_ref(), self.app.world.read_events::<AssetEvent>())
+        else {
+            return;
+        };
+        store.report_decode_failures(events.iter());
+    }
+
+    /// The loads of the World View's imported outputs that did not decode
+    /// since the last call.
+    pub(super) fn take_failed_loads(&self) -> Vec<acacia_asset::FailedLoad> {
+        self.import_store
+            .as_ref()
+            .map_or_else(Vec::new, WorldViewImportStore::take_failed_loads)
     }
 }
 

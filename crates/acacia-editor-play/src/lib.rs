@@ -300,6 +300,9 @@ pub struct RenderedFrame {
     pub non_blank: bool,
     /// Mean luminance in `0.0..=1.0` — a cheap "did anything light up" signal.
     pub mean_luma: f32,
+    /// The imported assets the frame's world failed to decode, for the
+    /// editor to import them again from source.
+    pub failed_loads: Vec<PlayFailedLoad>,
 }
 
 /// Non-blank flag + mean luminance (`0.0..=1.0`) of a tightly packed RGBA8 buffer.

@@ -39,11 +39,7 @@ impl ViewportRenderer {
                 )
             })?;
         acacia_loader::development::mount_project_imports(server, store.clone(), target.clone())?;
-        self.import_store = Some(WorldViewImportStore {
-            project_root,
-            store,
-            target,
-        });
+        self.import_store = Some(WorldViewImportStore::new(project_root, store, target));
         self.tool_meshes.clear();
         Ok(())
     }

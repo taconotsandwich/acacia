@@ -1,4 +1,5 @@
 use super::*;
+use crate::test_artifacts::Artifacts;
 use acacia_image::ImageFormat;
 use acacia_material::PbrMaterial;
 
@@ -88,8 +89,8 @@ fn hydrates_albedo_texture_from_baked_cache() {
 
     let loaded = hydrate_material_assets(
         &mut world,
-        |id| (id == material_id).then(|| material_bytes.clone()),
-        |id| (id == texture_id).then(|| texture_bytes.clone()),
+        &Artifacts::new(|id| (id == material_id).then(|| material_bytes.clone())),
+        &Artifacts::new(|id| (id == texture_id).then(|| texture_bytes.clone())),
     );
 
     assert_eq!(loaded, 1, "the material should hydrate");
@@ -115,13 +116,19 @@ fn raw_png_texture_artifact_is_rejected() {
     let png_bytes = png_1x1([200, 100, 50, 255]);
     let mut world = world_with_material_renderer(material_id);
 
+    let textures = Artifacts::new(|id| (id == texture_id).then(|| png_bytes.clone()));
     let loaded = hydrate_material_assets(
         &mut world,
-        |id| (id == material_id).then(|| material_bytes.clone()),
-        |id| (id == texture_id).then(|| png_bytes.clone()),
+        &Artifacts::new(|id| (id == material_id).then(|| material_bytes.clone())),
+        &textures,
     );
 
     assert_eq!(loaded, 1, "the material itself should hydrate");
+    assert_eq!(
+        textures.undecodable(),
+        [texture_id],
+        "the texture reader hears it does not decode"
+    );
     assert!(
         !base_texture_loaded(&world, material_id),
         "raw PNG artifacts are not a supported import output; the handle \
@@ -139,8 +146,8 @@ fn hydrates_an_extension_texture_handle() {
 
     let loaded = hydrate_material_assets(
         &mut world,
-        |id| (id == material_id).then(|| material_bytes.clone()),
-        |id| (id == texture_id).then(|| tex_bytes.clone()),
+        &Artifacts::new(|id| (id == material_id).then(|| material_bytes.clone())),
+        &Artifacts::new(|id| (id == texture_id).then(|| tex_bytes.clone())),
     );
 
     assert_eq!(loaded, 1);
@@ -170,12 +177,12 @@ fn hydrates_stylized_effect_mask_handles() {
 
     let loaded = hydrate_material_assets(
         &mut world,
-        |id| (id == material_id).then(|| material_bytes.clone()),
-        |id| match id {
+        &Artifacts::new(|id| (id == material_id).then(|| material_bytes.clone())),
+        &Artifacts::new(|id| match id {
             id if id == rim_mask_id => Some(rim_mask_bytes.clone()),
             id if id == outline_mask_id => Some(outline_mask_bytes.clone()),
             _ => None,
-        },
+        }),
     );
 
     assert_eq!(loaded, 1);
@@ -206,8 +213,8 @@ fn direct_hydration_cleanup_preserves_programmatic_materials() {
     assert_eq!(
         hydrate_material_assets(
             &mut world,
-            |id| (id == imported_id).then(|| material_bytes.clone()),
-            |id| (id == texture_id).then(|| texture_bytes.clone()),
+            &Artifacts::new(|id| (id == imported_id).then(|| material_bytes.clone())),
+            &Artifacts::new(|id| (id == texture_id).then(|| texture_bytes.clone())),
         ),
         1
     );
@@ -230,16 +237,16 @@ fn texture_hydration_is_idempotent() {
 
     let first = hydrate_material_assets(
         &mut world,
-        |id| (id == material_id).then(|| material_bytes.clone()),
-        |id| (id == texture_id).then(|| tex_bytes.clone()),
+        &Artifacts::new(|id| (id == material_id).then(|| material_bytes.clone())),
+        &Artifacts::new(|id| (id == texture_id).then(|| tex_bytes.clone())),
     );
     assert_eq!(first, 1);
     assert!(base_texture_loaded(&world, material_id));
 
     let second = hydrate_material_assets(
         &mut world,
-        |id| (id == material_id).then(|| material_bytes.clone()),
-        |_| panic!("texture resolver must not run once the material is loaded"),
+        &Artifacts::new(|id| (id == material_id).then(|| material_bytes.clone())),
+        &Artifacts::new(|_| panic!("texture resolver must not run once the material is loaded")),
     );
     assert_eq!(second, 0, "an already-loaded material is skipped");
     assert!(
@@ -257,8 +264,8 @@ fn missing_texture_leaves_the_handle_unloaded() {
 
     let loaded = hydrate_material_assets(
         &mut world,
-        |id| (id == material_id).then(|| material_bytes.clone()),
-        |_| None,
+        &Artifacts::new(|id| (id == material_id).then(|| material_bytes.clone())),
+        &Artifacts::new(|_| None),
     );
 
     assert_eq!(loaded, 1, "the material still hydrates");
@@ -277,11 +284,31 @@ fn untextured_material_hydrates_without_textures() {
 
     let loaded = hydrate_material_assets(
         &mut world,
-        |id| (id == material_id).then(|| material_bytes.clone()),
-        |_| panic!("an untextured material must not resolve any texture"),
+        &Artifacts::new(|id| (id == material_id).then(|| material_bytes.clone())),
+        &Artifacts::new(|_| panic!("an untextured material must not resolve any texture")),
     );
 
     assert_eq!(loaded, 1);
     let store = world.get_resource::<MaterialStore>().unwrap();
     assert!(store.contains(MaterialId(material_id)));
+}
+
+#[test]
+fn a_material_that_does_not_decode_is_handed_back_and_left_out() {
+    let material_id = AssetId::new();
+    let mut world = world_with_material_renderer(material_id);
+    let materials = Artifacts::new(|id| (id == material_id).then(|| b"written by an older engine".to_vec()));
+    let textures = Artifacts::new(|_| panic!("a material that does not decode reads no texture"));
+
+    let loaded = hydrate_material_assets(&mut world, &materials, &textures);
+
+    assert_eq!(loaded, 0);
+    assert_eq!(materials.undecodable(), [material_id]);
+    assert!(textures.undecodable().is_empty());
+    assert!(
+        !world
+            .get_resource::<MaterialStore>()
+            .unwrap()
+            .contains(MaterialId(material_id))
+    );
 }

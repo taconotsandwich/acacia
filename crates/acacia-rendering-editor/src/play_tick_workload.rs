@@ -289,6 +289,7 @@ impl PlayModeBackend for PresentingBackend {
             height,
             non_blank: true,
             mean_luma: 0.0,
+            failed_loads: Vec::new(),
         })
     }
 

@@ -77,7 +77,7 @@ impl PlayModeBackend for RuntimePlayBackend {
                 return Err(self.end_panicked_session(format!("script panic on frame {frame_no}: {}", panic.message)));
             }
             session.frame += 1;
-            failed_loads::collect(session);
+            failed_loads::collect(&mut session.app.world);
         }
         let session = self.session.as_mut().ok_or(PlayError::NotActive)?;
         // The editor shows the frame the last tick drew.
@@ -90,7 +90,7 @@ impl PlayModeBackend for RuntimePlayBackend {
         Ok(PlayStepResult {
             frame: session.frame,
             logs,
-            failed_loads: session.failed_loads.take(),
+            failed_loads: failed_loads::take(&mut session.app.world),
         })
     }
 

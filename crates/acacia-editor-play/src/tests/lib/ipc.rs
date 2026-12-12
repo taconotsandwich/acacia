@@ -512,6 +512,7 @@ fn render_and_bake_responses_round_trip() {
         height: 360,
         non_blank: true,
         mean_luma: 0.375,
+        failed_loads: vec![failed_load()],
     };
     match round_trip_response(Response::RenderFrame(Ok(frame))) {
         Response::RenderFrame(Ok(decoded)) => {
@@ -519,6 +520,7 @@ fn render_and_bake_responses_round_trip() {
             assert_eq!((decoded.width, decoded.height), (640, 360));
             assert!(decoded.non_blank);
             assert_eq!(decoded.mean_luma, 0.375);
+            assert_eq!(decoded.failed_loads, [failed_load()]);
         }
         other => panic!("expected a rendered frame, got {other:?}"),
     }

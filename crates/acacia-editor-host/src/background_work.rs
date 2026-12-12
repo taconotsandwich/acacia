@@ -375,10 +375,12 @@ impl BackgroundWorkCoordinator {
         update.is_building = state.builds.is_building();
         state.script_refresh.observe(session, now);
         update.auto_script_build_due = state.script_refresh.ready(now);
-        // An imported output the editor or the running game failed to load
-        // is imported again from source, once per object; whatever showed
-        // it takes the new import as it takes any.
-        let failed_loads = session.take_failed_loads();
+        // An imported output the editor, its views or the running game
+        // failed to load is imported again from source, once per object;
+        // whatever showed it takes the new import as it takes any.
+        let mut failed_loads = session.take_failed_loads();
+        failed_loads.extend(render.take_failed_loads());
+        failed_loads.extend(state.model_thumbnails.take_failed_loads());
         if let Some(watcher) = state.import_watcher.as_mut() {
             for failed in failed_loads {
                 watcher.request_failed_load_retry(session, failed);

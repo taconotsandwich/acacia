@@ -417,11 +417,14 @@ impl PlayDomain {
                 overlay_live_transforms(world, &live);
             }
         }
-        self.backend
+        let frame = self
+            .backend
             .as_mut()
             .expect("backend checked before world serialization")
             .render_frame(world, project_root, width, height, output)
-            .map_err(|error| format!("Render failed: {error}"))
+            .map_err(|error| format!("Render failed: {error}"))?;
+        self.failed_loads.extend(frame.failed_loads.iter().cloned());
+        Ok(frame)
     }
 
     pub(super) fn bake_navmesh(

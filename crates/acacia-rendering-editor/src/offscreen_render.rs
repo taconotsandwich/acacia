@@ -90,5 +90,6 @@ pub(crate) fn save_frame_target(world: &World, output: &Path) -> Result<Rendered
         height,
         non_blank,
         mean_luma,
+        failed_loads: Vec::new(),
     })
 }

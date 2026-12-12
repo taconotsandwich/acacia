@@ -11,14 +11,15 @@
 //! package does the same here for the assets it draws, so a screenshot shows
 //! what the viewport shows.
 
+use std::cell::RefCell;
 use std::path::Path;
 
+use acacia_asset::{FailedLoad, ImportTarget, ProjectImportStore};
 use acacia_core::AssetId;
 use acacia_ecs::World;
+use acacia_loader::ArtifactReader;
 
-/// Reads the artifact the project imported for an asset, if the import store
-/// can serve it.
-pub type ReadArtifact<'a> = dyn Fn(AssetId) -> Option<Vec<u8>> + 'a;
+use super::failed_loads::play_failed_load;
 
 /// One package's imported assets, read out of the project's import store into
 /// a world drawn outside the World View.
@@ -29,35 +30,61 @@ pub type ReadArtifact<'a> = dyn Fn(AssetId) -> Option<Vec<u8>> + 'a;
 pub struct ImportedAssetHydrator {
     pub package: &'static str,
     pub order: u16,
-    /// Fill the handles of `world` that `resolve` reads an artifact for, and
-    /// answer how many it filled. An artifact `resolve` cannot read stays
-    /// unresolved.
-    pub hydrate: fn(&mut World, &ReadArtifact<'_>) -> usize,
+    /// Fill the handles of `world` that the reader reads an artifact for, and
+    /// answer how many it filled. An artifact the reader cannot read, or that
+    /// does not decode, stays unresolved.
+    pub hydrate: fn(&mut World, &dyn ArtifactReader) -> usize,
     /// Stand in for what stayed unresolved once every package hydrated, so a
     /// screenshot shows the world's structure instead of an empty frame.
     pub stand_in: Option<fn(&mut World)>,
 }
 
 /// Hydrate every imported asset the loaded world references, through the
-/// linked packages.
-///
-/// Returns the number of handles filled.
+/// linked packages, and note in the world's failed loads those whose
+/// artifacts do not decode, for the editor to import them again from source.
 pub(super) fn hydrate_from_project(
     world: &mut World,
     project_root: &Path,
-) -> Result<usize, acacia_asset::AssetRegistryError> {
+) -> Result<(), acacia_asset::AssetRegistryError> {
     let linked = in_order(acacia_editor_protocol::editor_registry().entries::<ImportedAssetHydrator>());
     if linked.is_empty() {
-        return Ok(0);
+        return Ok(());
     }
-    let store = acacia_asset::ProjectImportStore::open(project_root)?;
-    let target = acacia_asset::ImportTarget::default();
-    // A missing or unreadable artifact is not fatal here: the frame still
-    // renders, with stand-ins for whatever stayed unresolved. Reporting it as
-    // an error would fail screenshots of worlds that are merely partially
-    // imported.
-    let resolve = |id: AssetId| -> Option<Vec<u8>> { store.read_output(&target, id).ok().flatten() };
-    Ok(linked.iter().map(|hydrator| (hydrator.hydrate)(world, &resolve)).sum())
+    let artifacts = ProjectArtifacts {
+        store: ProjectImportStore::open(project_root)?,
+        target: ImportTarget::default(),
+        undecodable: RefCell::new(Vec::new()),
+    };
+    for hydrator in linked {
+        (hydrator.hydrate)(world, &artifacts);
+    }
+    let undecodable = artifacts.undecodable.into_inner();
+    super::failed_loads::note(world, undecodable.into_iter().map(play_failed_load).collect());
+    Ok(())
+}
+
+/// The artifacts of one import generation, and the loads among them that did
+/// not decode.
+struct ProjectArtifacts {
+    store: ProjectImportStore,
+    target: ImportTarget,
+    undecodable: RefCell<Vec<FailedLoad>>,
+}
+
+impl ArtifactReader for ProjectArtifacts {
+    /// A missing or unreadable artifact is not fatal here: the frame still
+    /// renders, with stand-ins for whatever stayed unresolved. Reporting it as
+    /// an error would fail screenshots of worlds that are merely partially
+    /// imported.
+    fn read(&self, id: AssetId) -> Option<Vec<u8>> {
+        self.store.read_output(&self.target, id).ok().flatten()
+    }
+
+    fn undecodable(&self, id: AssetId, message: String) {
+        if let Some(failed) = self.store.failed_load(&self.target, id, message) {
+            self.undecodable.borrow_mut().push(failed);
+        }
+    }
 }
 
 /// Let the linked packages stand in for what the import store could not

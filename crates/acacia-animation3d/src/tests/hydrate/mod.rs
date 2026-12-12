@@ -12,6 +12,37 @@ use serde::Serialize;
 use std::cell::RefCell;
 use std::collections::HashMap;
 
+/// An `ArtifactReader` over a closure, recording the ids it hears do not
+/// decode.
+struct Artifacts<F> {
+    read: F,
+    undecodable: RefCell<Vec<AssetId>>,
+}
+
+impl<F: Fn(AssetId) -> Option<Vec<u8>>> Artifacts<F> {
+    fn new(read: F) -> Self {
+        Self {
+            read,
+            undecodable: RefCell::new(Vec::new()),
+        }
+    }
+
+    fn undecodable(&self) -> Vec<AssetId> {
+        self.undecodable.borrow().clone()
+    }
+}
+
+impl<F: Fn(AssetId) -> Option<Vec<u8>>> ArtifactReader for Artifacts<F> {
+    fn read(&self, id: AssetId) -> Option<Vec<u8>> {
+        (self.read)(id)
+    }
+
+    fn undecodable(&self, id: AssetId, message: String) {
+        assert!(!message.is_empty(), "an undecodable artifact names its error");
+        self.undecodable.borrow_mut().push(id);
+    }
+}
+
 /// Bake an animation asset as the importers do: the typed payload envelope
 /// under the asset's declared type name, which the loaders here decode.
 fn encode<T: Asset + Serialize>(value: &T) -> Result<Vec<u8>, BinaryError> {
@@ -118,7 +149,7 @@ fn hydrates_and_reloads_imported_animation_assets_without_a_catalog() {
         },
     );
 
-    hydrate_animation_assets(&mut world, |id| cache.borrow().get(&id).cloned());
+    hydrate_animation_assets(&mut world, &Artifacts::new(|id| cache.borrow().get(&id).cloned()));
 
     assert_eq!(
         world
@@ -174,9 +205,12 @@ fn hydrates_and_reloads_imported_animation_assets_without_a_catalog() {
     let animator = world.get_component_mut::<Animator3D>(controller).unwrap();
     animator.graph_instance.state.fill(7);
     let state_before_unrelated_refresh = animator.graph_instance.state.clone();
-    refresh_animation_assets(&mut world, &HashSet::from([AssetId::new()]), &HashSet::new(), |id| {
-        cache.borrow().get(&id).cloned()
-    });
+    refresh_animation_assets(
+        &mut world,
+        &HashSet::from([AssetId::new()]),
+        &HashSet::new(),
+        &Artifacts::new(|id| cache.borrow().get(&id).cloned()),
+    );
     assert!(
         world
             .get_component::<PoseOutput>(controller)
@@ -204,7 +238,7 @@ fn hydrates_and_reloads_imported_animation_assets_without_a_catalog() {
         &mut world,
         &HashSet::from([skeleton_id, clip_id, graph_id]),
         &HashSet::new(),
-        |id| cache.borrow().get(&id).cloned(),
+        &Artifacts::new(|id| cache.borrow().get(&id).cloned()),
     );
 
     assert_eq!(
@@ -244,9 +278,12 @@ fn hydrates_and_reloads_imported_animation_assets_without_a_catalog() {
     cache
         .borrow_mut()
         .insert(graph_id, encode_clip_graph_descriptor(skeleton_id, replacement_clip_id));
-    refresh_animation_assets(&mut world, &HashSet::from([graph_id]), &HashSet::new(), |id| {
-        cache.borrow().get(&id).cloned()
-    });
+    refresh_animation_assets(
+        &mut world,
+        &HashSet::from([graph_id]),
+        &HashSet::new(),
+        &Artifacts::new(|id| cache.borrow().get(&id).cloned()),
+    );
     {
         let server = world.get_resource::<AssetServer>().unwrap();
         assert!(server.get_handle::<AnimationClip3D>(clip_id).is_none());
@@ -269,9 +306,12 @@ fn hydrates_and_reloads_imported_animation_assets_without_a_catalog() {
     world.get_component_mut::<MorphWeights>(mesh).unwrap().weights = vec![("Smile".to_string(), 1.0)];
     cache.borrow_mut().remove(&skin_id);
     cache.borrow_mut().remove(&morph_id);
-    refresh_animation_assets(&mut world, &HashSet::new(), &HashSet::from([skin_id, morph_id]), |id| {
-        cache.borrow().get(&id).cloned()
-    });
+    refresh_animation_assets(
+        &mut world,
+        &HashSet::new(),
+        &HashSet::from([skin_id, morph_id]),
+        &Artifacts::new(|id| cache.borrow().get(&id).cloned()),
+    );
     assert!(world.get_component::<SkinningData>(mesh).unwrap().matrices.is_empty());
     assert!(world.get_component::<MorphWeights>(mesh).unwrap().weights.is_empty());
     assert_eq!(
@@ -284,7 +324,7 @@ fn hydrates_and_reloads_imported_animation_assets_without_a_catalog() {
     );
 
     assert!(world.despawn(controller));
-    hydrate_animation_assets(&mut world, |id| cache.borrow().get(&id).cloned());
+    hydrate_animation_assets(&mut world, &Artifacts::new(|id| cache.borrow().get(&id).cloned()));
     let server = world.get_resource::<AssetServer>().unwrap();
     assert!(server.get_handle::<AnimationClip3D>(clip_id).is_none());
     assert!(server.get_handle::<AnimationClip3D>(replacement_clip_id).is_none());
@@ -317,7 +357,13 @@ fn failed_seeded_clip_recovers_and_referenced_missing_clip_stays_owned() {
     let controller = world.spawn();
     world.add_component(controller, Animator3D::new(graph_id, 0, &ParameterLayout::default()));
 
-    hydrate_animation_assets(&mut world, |id| cache.borrow().get(&id).cloned());
+    let artifacts = Artifacts::new(|id| cache.borrow().get(&id).cloned());
+    hydrate_animation_assets(&mut world, &artifacts);
+    assert_eq!(
+        artifacts.undecodable(),
+        [clip_id],
+        "a clip that does not decode is handed back"
+    );
     assert_eq!(
         world
             .get_resource::<AssetServer>()
@@ -336,7 +382,7 @@ fn failed_seeded_clip_recovers_and_referenced_missing_clip_stays_owned() {
     );
 
     cache.borrow_mut().insert(clip_id, encode(&valid_clip).unwrap());
-    hydrate_animation_assets(&mut world, |id| cache.borrow().get(&id).cloned());
+    hydrate_animation_assets(&mut world, &Artifacts::new(|id| cache.borrow().get(&id).cloned()));
     assert_eq!(
         world
             .get_resource::<AssetServer>()
@@ -348,9 +394,12 @@ fn failed_seeded_clip_recovers_and_referenced_missing_clip_stays_owned() {
     );
 
     cache.borrow_mut().remove(&clip_id);
-    refresh_animation_assets(&mut world, &HashSet::new(), &HashSet::from([clip_id]), |id| {
-        cache.borrow().get(&id).cloned()
-    });
+    refresh_animation_assets(
+        &mut world,
+        &HashSet::new(),
+        &HashSet::from([clip_id]),
+        &Artifacts::new(|id| cache.borrow().get(&id).cloned()),
+    );
     assert!(
         world
             .get_resource::<AssetServer>()
@@ -367,9 +416,12 @@ fn failed_seeded_clip_recovers_and_referenced_missing_clip_stays_owned() {
     );
 
     cache.borrow_mut().insert(clip_id, encode(&valid_clip).unwrap());
-    refresh_animation_assets(&mut world, &HashSet::from([clip_id]), &HashSet::new(), |id| {
-        cache.borrow().get(&id).cloned()
-    });
+    refresh_animation_assets(
+        &mut world,
+        &HashSet::from([clip_id]),
+        &HashSet::new(),
+        &Artifacts::new(|id| cache.borrow().get(&id).cloned()),
+    );
     assert_eq!(
         world
             .get_resource::<AssetServer>()
@@ -405,7 +457,7 @@ fn direct_cache_does_not_seize_a_failed_external_clip_handle() {
     let controller = world.spawn();
     world.add_component(controller, Animator3D::new(graph_id, 0, &ParameterLayout::default()));
 
-    hydrate_animation_assets(&mut world, |id| cache.get(&id).cloned());
+    hydrate_animation_assets(&mut world, &Artifacts::new(|id| cache.get(&id).cloned()));
 
     assert_eq!(
         world
@@ -422,5 +474,38 @@ fn direct_cache_does_not_seize_a_failed_external_clip_handle() {
             .unwrap()
             .ids
             .contains(&clip_id)
+    );
+}
+
+#[test]
+fn a_skeleton_that_does_not_decode_is_handed_back_and_stays_unloaded() {
+    let skeleton_id = AssetId::new();
+    let mut world = World::new();
+    world.register_component::<SkeletonRef>("SkeletonRef");
+    world.register_component::<PoseOutput>("PoseOutput");
+    world.register_component::<SkinningData>("SkinningData");
+    world.register_component::<Animator3D>("Animator3D");
+    world.register_component::<SkinRef>("SkinRef");
+    world.register_component::<MorphTargetRef>("MorphTargetRef");
+    world.register_component::<MorphWeights>("MorphWeights");
+    let entity = world.spawn();
+    world.add_component(
+        entity,
+        SkeletonRef {
+            skeleton: Handle::new(skeleton_id),
+        },
+    );
+    let artifacts = Artifacts::new(|id| (id == skeleton_id).then(|| b"written by an older engine".to_vec()));
+
+    assert_eq!(hydrate_animation_assets(&mut world, &artifacts), 0);
+
+    assert_eq!(artifacts.undecodable(), [skeleton_id]);
+    assert!(
+        world
+            .get_component::<SkeletonRef>(entity)
+            .unwrap()
+            .skeleton
+            .get()
+            .is_none()
     );
 }

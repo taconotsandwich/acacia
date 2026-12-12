@@ -260,8 +260,12 @@ fn read_tool_mesh(
     store: Option<&WorldViewImportStore>,
     id: AssetId,
 ) -> Option<ToolMesh> {
-    let bytes = read_imported_output(store?, id).ok()??;
-    let (positions, indices) = view?.decode_mesh(&bytes, id)?;
+    let store = store?;
+    let bytes = read_imported_output(store, id).ok()??;
+    let (positions, indices) = view?
+        .decode_mesh(&bytes, id)
+        .inspect_err(|message| store.report_undecodable(id, message.as_str()))
+        .ok()?;
     Some(ToolMesh { positions, indices })
 }
 

@@ -97,6 +97,9 @@ pub trait WorldView {
         removed: &[AssetId],
     ) -> Result<ImportedAssetRefresh, String>;
     fn reload_runtime_world(&mut self, world: &NodeFile) -> Result<(), String>;
+    /// The loads of imported outputs the view failed to decode since the
+    /// last call, for the editor to import them again from source.
+    fn take_failed_loads(&mut self) -> Vec<acacia_asset::FailedLoad>;
     fn reload_world(&mut self, world: &NodeFile) -> Result<(), String>;
     fn render_runtime(&mut self) -> Vec<u8>;
     fn resize(&mut self, width: u32, height: u32);

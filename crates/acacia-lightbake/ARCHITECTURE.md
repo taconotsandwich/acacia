@@ -50,7 +50,9 @@ Package: `acacia-rendering3d`. Zone: tooling.
    `load_scene` parses the node file, expands instances against the
    project's import store, loads it into a world with `LightPlugin3D` and
    the mesh components, and hydrates meshes and materials through
-   `acacia-world-hydrate` (textures stay unloaded).
+   `acacia-world-hydrate` (textures stay unloaded). An instance, mesh or
+   material whose imported output does not decode fails the load with
+   `SceneBakeError::Undecodable`, naming the object to import again.
 2. `gather_scene` turns active mesh renderers and lights into a
    `BakeScene`; `gather_volumes` collects the active probe volumes.
 3. `bake_volumes` places each volume's grid (`place_probes`), bakes every
@@ -90,8 +92,8 @@ Package: `acacia-rendering3d`. Zone: tooling.
 
 - `acacia-core` and `glam`. `scene` adds `acacia-light3d` (`authoring`),
   `acacia-render3d` (`authoring`), `acacia-material`, `acacia-mesh`,
-  `acacia-world-hydrate`, `acacia-asset`, `acacia-node`, `acacia-app`,
-  `acacia-ecs`, `toml` and `uuid`.
+  `acacia-world-hydrate`, `acacia-loader`, `acacia-asset`, `acacia-node`,
+  `acacia-app`, `acacia-ecs`, `toml` and `uuid`.
 - Dependents: `acacia-cli` (`lighting`) and `acacia-rendering3d-editor`,
   both with `scene`.
 

@@ -254,6 +254,7 @@ impl ViewportRenderer {
             let _span = acacia_profiler::scope::ScopeGuard::new("engine_update");
             let pending_before = acacia_gpu::pipeline_cache::PipelineCache::pending_lookups_on_thread();
             let update = self.update_with_frame_override();
+            self.report_decode_failures();
             self.pipeline_frame_pending =
                 acacia_gpu::pipeline_cache::PipelineCache::pending_lookups_on_thread() != pending_before;
             if let Err(panic) = update {

@@ -3,14 +3,15 @@
 //! An editor-time world has no built runtime catalog: a fresh project's
 //! skeletons, skins, morph targets, clips and graphs exist only as artifacts in
 //! its import store. These hydrators read them through a caller-supplied
-//! `resolve` closure and set the handles loaded directly.
+//! `ArtifactReader`, hand back the ones that do not decode, and set the
+//! handles loaded directly.
 
 use std::collections::HashSet;
 
 use acacia_core::AssetState;
 use acacia_core::{Asset, AssetId, Resource};
 use acacia_ecs::{IncludeInactive, World};
-use acacia_loader::{AssetLoader, AssetServer, Handle, LoadContext};
+use acacia_loader::{ArtifactReader, AssetError, AssetLoader, AssetServer, Handle, LoadContext};
 
 use crate::clip::AnimationClip3D;
 use crate::components::{Animator3D, PoseOutput, SkeletonRef, SkinRef};
@@ -26,27 +27,27 @@ struct ImportedAnimationClipCache {
 
 impl Resource for ImportedAnimationClipCache {}
 
-pub fn hydrate_animation_assets(world: &mut World, resolve: impl Fn(AssetId) -> Option<Vec<u8>>) -> usize {
-    sync_animation_assets(world, None, &resolve)
+pub fn hydrate_animation_assets(world: &mut World, artifacts: &dyn ArtifactReader) -> usize {
+    sync_animation_assets(world, None, artifacts)
 }
 
 pub fn refresh_animation_assets(
     world: &mut World,
     changed: &HashSet<AssetId>,
     removed: &HashSet<AssetId>,
-    resolve: impl Fn(AssetId) -> Option<Vec<u8>>,
+    artifacts: &dyn ArtifactReader,
 ) -> usize {
     let affected: HashSet<AssetId> = changed.union(removed).copied().collect();
     if affected.is_empty() {
         return 0;
     }
-    sync_animation_assets(world, Some(&affected), &resolve)
+    sync_animation_assets(world, Some(&affected), artifacts)
 }
 
 fn sync_animation_assets(
     world: &mut World,
     affected: Option<&HashSet<AssetId>>,
-    resolve: &impl Fn(AssetId) -> Option<Vec<u8>>,
+    artifacts: &dyn ArtifactReader,
 ) -> usize {
     let mut loaded = 0;
 
@@ -58,7 +59,7 @@ fn sync_animation_assets(
         }
     });
     for (entity, id) in skeletons {
-        let Some(skeleton) = decode_asset(id, &SkeletonLoader, resolve) else {
+        let Some(skeleton) = decode_asset(id, &SkeletonLoader, artifacts) else {
             if let Some(reference) = world.get_component_mut::<SkeletonRef>(entity) {
                 reference.skeleton.set_missing();
             }
@@ -92,7 +93,7 @@ fn sync_animation_assets(
         }
     });
     for (entity, id) in skins {
-        let Some(skin) = decode_asset(id, &SkinLoader, resolve) else {
+        let Some(skin) = decode_asset(id, &SkinLoader, artifacts) else {
             if let Some(reference) = world.get_component_mut::<SkinRef>(entity) {
                 reference.skin.set_missing();
             }
@@ -116,7 +117,7 @@ fn sync_animation_assets(
         }
     });
     for (entity, id) in morphs {
-        let Some(morph) = decode_asset(id, &MorphTargetLoader, resolve) else {
+        let Some(morph) = decode_asset(id, &MorphTargetLoader, artifacts) else {
             if let Some(reference) = world.get_component_mut::<MorphTargetRef>(entity) {
                 reference.morphs.set_missing();
             }
@@ -142,7 +143,7 @@ fn sync_animation_assets(
         }
     });
     for (entity, id) in graphs {
-        let Some(graph) = decode_asset(id, &AnimationGraphLoader, resolve) else {
+        let Some(graph) = decode_asset(id, &AnimationGraphLoader, artifacts) else {
             if let Some(animator) = world.get_component_mut::<Animator3D>(entity) {
                 animator.graph_instance.graph.set_missing();
                 if affected.is_some() {
@@ -202,7 +203,7 @@ fn sync_animation_assets(
         seeded_clips.ids.remove(&id);
     }
     for id in clip_ids {
-        let Some(bytes) = resolve(id) else {
+        let Some(bytes) = artifacts.read(id) else {
             if seeded_clips.ids.contains(&id) {
                 server.release(id);
             } else if server.get_handle::<AnimationClip3D>(id).is_none() {
@@ -218,7 +219,8 @@ fn sync_animation_assets(
                     seeded_clips.ids.insert(id);
                     server.load_from_bytes::<AnimationClip3D>(id, &bytes)
                 } else if existing.state() == AssetState::Loaded {
-                    if server.perform_reload(id, &bytes).is_err() {
+                    if let Err(error) = server.perform_reload(id, &bytes) {
+                        report_undecodable(artifacts, id, &error);
                         continue;
                     }
                     existing
@@ -233,6 +235,8 @@ fn sync_animation_assets(
         };
         if handle.state() == AssetState::Loaded {
             loaded += 1;
+        } else if let Some(error) = handle.error() {
+            report_undecodable(artifacts, id, &error);
         }
     }
 
@@ -246,19 +250,24 @@ fn should_sync(id: AssetId, affected: Option<&HashSet<AssetId>>) -> bool {
     id != AssetId::NIL && affected.is_none_or(|affected| affected.contains(&id))
 }
 
-fn decode_asset<L: AssetLoader>(
-    id: AssetId,
-    loader: &L,
-    resolve: &impl Fn(AssetId) -> Option<Vec<u8>>,
-) -> Option<L::Asset> {
-    let bytes = resolve(id)?;
+fn decode_asset<L: AssetLoader>(id: AssetId, loader: &L, artifacts: &dyn ArtifactReader) -> Option<L::Asset> {
+    let bytes = artifacts.read(id)?;
     let mut context = LoadContext::new(id);
     match loader.load(&bytes, &mut context) {
         Ok(asset) => Some(asset),
         Err(error) => {
             tracing::debug!(asset = %id, %error, "editor viewport: animation asset decode failed");
+            artifacts.undecodable(id, error.to_string());
             None
         }
+    }
+}
+
+/// Hand a clip the server failed to load back to `artifacts` when its bytes
+/// do not decode.
+fn report_undecodable(artifacts: &dyn ArtifactReader, id: AssetId, error: &AssetError) {
+    if matches!(error, AssetError::Deserialize(_)) {
+        artifacts.undecodable(id, error.to_string());
     }
 }
 

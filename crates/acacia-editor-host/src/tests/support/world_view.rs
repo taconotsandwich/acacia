@@ -86,6 +86,9 @@ pub struct TestWorldView {
     pub(crate) picked: Option<String>,
     /// The pose a gizmo drag to anywhere moves its node to.
     pub(crate) gizmo_drag: Option<NodePose3D>,
+    /// The import generation the view reads, whose failed loads it hands
+    /// over.
+    pub(crate) import_store: Option<crate::world_view::extensions::WorldViewImportStore>,
     /// Nodes shown at single buffer pixels, which a rectangle meets when it
     /// holds their pixel.
     pub(crate) node_points: Vec<(String, [f32; 2])>,
@@ -123,6 +126,7 @@ impl TestWorldView {
             light_drag: None,
             picked: None,
             gizmo_drag: None,
+            import_store: None,
             node_points: Vec::new(),
             marquee: Rc::default(),
             pointer_script: None,
@@ -349,6 +353,13 @@ impl WorldView for TestWorldView {
 
     fn reload_runtime_world(&mut self, world: &NodeFile) -> Result<(), String> {
         self.reload_world(world)
+    }
+
+    fn take_failed_loads(&mut self) -> Vec<acacia_asset::FailedLoad> {
+        self.import_store.as_ref().map_or_else(
+            Vec::new,
+            crate::world_view::extensions::WorldViewImportStore::take_failed_loads,
+        )
     }
 
     fn reload_world(&mut self, world: &NodeFile) -> Result<(), String> {

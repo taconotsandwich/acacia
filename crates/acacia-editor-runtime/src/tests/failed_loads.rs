@@ -12,7 +12,7 @@ use acacia_editor_play::PlayFailedLoad;
 use acacia_loader::{AssetError, AssetEvent};
 
 use crate::RuntimePlayBackend;
-use crate::failed_loads::{FailedLoads, ServedImports, served_decode_failures};
+use crate::failed_loads::{FailedLoads, ServedImports, collect_each_frame, served_decode_failures, take};
 use acacia_editor_play::PlayModeBackend;
 
 use super::{no_package_project, node_world_at};
@@ -160,4 +160,39 @@ fn a_step_hands_over_what_its_frames_failed_to_decode_once() {
         "the step that ran the frame hands its failed load over"
     );
     assert!(again.failed_loads.is_empty(), "a failed load is handed over once");
+}
+
+#[test]
+fn an_app_whose_frames_run_elsewhere_notes_each_frames_decode_failures_once() {
+    let project = tempfile::tempdir().unwrap();
+    let (id, object) = served_text(project.path());
+    let mut app = acacia_app::App::new();
+    app.add_plugin(acacia_loader::AssetLoaderPlugin);
+    app.world.insert_resource(ServedImports(Arc::new(
+        ProjectImportStore::open(project.path()).unwrap(),
+    )));
+    collect_each_frame(&mut app);
+
+    app.world
+        .send_event(failed(id, AssetError::Deserialize("bad header".to_owned())));
+    app.update();
+    app.update();
+    let noted = take(&mut app.world);
+    app.world
+        .send_event(failed(id, AssetError::Deserialize("bad header".to_owned())));
+    app.update();
+
+    assert_eq!(
+        noted,
+        [PlayFailedLoad {
+            asset_id: id,
+            object_sha256: object.to_string(),
+            message: "deserialization error: bad header".to_owned(),
+        }],
+        "the frame that held the failure noted it"
+    );
+    assert!(
+        take(&mut app.world).is_empty(),
+        "an object noted before is not noted again"
+    );
 }

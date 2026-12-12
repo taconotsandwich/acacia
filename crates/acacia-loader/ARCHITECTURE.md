@@ -32,7 +32,7 @@ Package: `acacia-core`. Zone: runtime.
 |---|---|
 | `server` | `AssetServer`, `AssetEvent`; handle issue in `src/server/core.rs`, the load path and dependencies in `src/server/loading.rs`, `src/server/reload.rs`, release and eviction in `src/server/residency.rs`, `src/server/project_imports.rs` |
 | `handle` | `Handle`, `UntypedHandle` and the payload slot; `src/handle/create.rs`, `src/handle/erased.rs` |
-| `loader` | `AssetLoader`, `LoadContext`, `Bytes`, `Text` and their loaders |
+| `loader` | `AssetLoader`, `LoadContext`, `Bytes`, `Text` and their loaders; `ArtifactReader`, the imported bytes a hydrator reads outside the server and where it hands back those that do not decode |
 | `catalog`, `binary_catalog`, `compress` | Catalog trait, layering, TOML catalog; packed catalog codec; group compression |
 | `provider` | Provider traits and implementations; `src/provider/group_reads.rs` shares overlapping reads of one group file |
 | `eviction`, `memory` | Priority tiers, the unreferenced pool and the budget; footprints and the allocation ledger in `src/memory/ledger.rs` |

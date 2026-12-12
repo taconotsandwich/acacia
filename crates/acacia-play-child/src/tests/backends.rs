@@ -154,6 +154,7 @@ impl PlayModeBackend for RecordingBackend {
             height,
             non_blank: true,
             mean_luma: 0.5,
+            failed_loads: Vec::new(),
         })
     }
 

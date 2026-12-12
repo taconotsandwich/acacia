@@ -10,7 +10,7 @@ struct AnimationHydration;
 
 impl WorldViewExtension for AnimationHydration {
     fn hydrate_assets(&self, world: &mut World, store: &WorldViewImportStore, error: &RefCell<Option<String>>) {
-        hydrate_animation_assets(world, |id| store.read_or_record(id, error));
+        hydrate_animation_assets(world, &store.artifacts(error, &HashSet::new()));
     }
 
     fn refresh_assets(
@@ -21,12 +21,7 @@ impl WorldViewExtension for AnimationHydration {
         removed: &HashSet<AssetId>,
         error: &RefCell<Option<String>>,
     ) {
-        refresh_animation_assets(world, changed, removed, |id| {
-            if removed.contains(&id) {
-                return None;
-            }
-            store.read_or_record(id, error)
-        });
+        refresh_animation_assets(world, changed, removed, &store.artifacts(error, removed));
     }
 }
 

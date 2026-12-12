@@ -93,6 +93,10 @@ pub enum SceneBakeError {
         node: String,
         error: BakeSceneError,
     },
+    /// An imported output the scene reads does not decode, as when an older
+    /// engine wrote it under the same import action. It names the published
+    /// object, for the import service to import it again from source.
+    Undecodable(acacia_asset::FailedLoad),
 }
 
 impl fmt::Display for SceneBakeError {
@@ -107,6 +111,7 @@ impl fmt::Display for SceneBakeError {
                 "the mesh of node '{node}' is not imported; import the project before baking"
             ),
             Self::Scene { node, error } => write!(f, "node '{node}': {error}"),
+            Self::Undecodable(failed) => f.write_str(&failed.message),
         }
     }
 }

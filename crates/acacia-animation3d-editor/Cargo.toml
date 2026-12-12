@@ -14,7 +14,7 @@ publish = false
 # `animation2d` the shell's Animation panel.
 
 [features]
-runtime = ["dep:acacia-editor-runtime"]
+runtime = ["dep:acacia-editor-runtime", "dep:acacia-loader"]
 routes = []
 host = [
     "routes",

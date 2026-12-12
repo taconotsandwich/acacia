@@ -108,7 +108,8 @@ Package: `acacia-animation3d`. Zone: tooling.
 - `shell`: the editor shell panels; turned on by `acacia-editor-app`.
 - `world-view`: the World View stage and hydration; `rendering3d` adds
   `AnimationPlugin3D` there instead of `AnimationRuntimePlugin`.
-- `runtime`: the imported-asset hydrator, linked by `acacia-play-child`.
+- `runtime`: the imported-asset hydrator, over `acacia-loader`'s
+  `ArtifactReader`, linked by `acacia-play-child`.
 
 ## Testing
 
