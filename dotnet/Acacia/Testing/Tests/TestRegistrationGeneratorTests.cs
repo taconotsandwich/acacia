@@ -86,10 +86,12 @@ public sealed class TestRegistrationGeneratorTests
 
     private static (Compilation Compilation, ImmutableArray<Diagnostic> Diagnostics) Generate(string source)
     {
-        var references = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!).Split(Path.PathSeparator)
-            .Select(path => MetadataReference.CreateFromFile(path)).Cast<MetadataReference>().ToList();
-        references.Add(MetadataReference.CreateFromFile(typeof(TestContext).Assembly.Location));
-        references.Add(MetadataReference.CreateFromFile(typeof(Engine.World).Assembly.Location));
+        MetadataReference[] references =
+        [
+            .. TrustedPlatformReferences.Framework,
+            MetadataReference.CreateFromFile(typeof(TestContext).Assembly.Location),
+            MetadataReference.CreateFromFile(typeof(Engine.World).Assembly.Location),
+        ];
         var compilation = CSharpCompilation.Create("GeneratedTests_" + Guid.NewGuid().ToString("N"),
             [CSharpSyntaxTree.ParseText(source, path: "tests/CounterTests.cs")], references,
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, allowUnsafe: true));
