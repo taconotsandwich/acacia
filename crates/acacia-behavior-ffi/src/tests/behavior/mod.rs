@@ -93,7 +93,7 @@ fn snapshot_encoding_matches_acbs_v1_layout() {
 
     let encoded = encode_snapshot(7, &snapshot).expect("encode snapshot");
     let mut expected = b"ACBS".to_vec();
-    expected.extend_from_slice(&1_u16.to_le_bytes());
+    expected.extend_from_slice(&crate::snapshot::SNAPSHOT_VERSION.to_le_bytes());
     expected.extend_from_slice(&0_u16.to_le_bytes());
     expected.extend_from_slice(&7_u64.to_le_bytes());
     expected.push(1);
