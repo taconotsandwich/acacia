@@ -10,7 +10,10 @@ const CLICK: (UiEventId, UiEventPhase) = (UiEventId::Click, UiEventPhase::End);
 const PAGE: &str = r#"<html><head><style>
 html, body { margin: 0; width: 200px; height: 200px; }
 button, a, input { display: block; width: 60px; height: 20px; }
-</style></head><body><button id="button">Go</button><a id="link" href="next.html">Next</a><a id="plain">Plain</a><input id="check" type="checkbox"><button id="other">Other</button></body></html>"#;
+</style></head><body>
+<button id="button">Go</button><a id="link" href="next.html">Next</a><a id="plain">Plain</a>
+<input id="check" type="checkbox"><button id="other">Other</button>
+</body></html>"#;
 
 fn focus(world: &mut World, canvas: acacia_core::Entity, selector: &str) -> u32 {
     let node = node_index(world, canvas, selector);

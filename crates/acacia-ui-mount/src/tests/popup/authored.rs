@@ -506,8 +506,8 @@ fn showing_an_auto_popover_hides_the_other_auto_popovers_but_not_its_ancestors()
         let store = world.resource::<crate::UiDocumentStore>();
         store.get(canvas).unwrap().find_authored_node(&selector[1..]).expect(selector)
     };
-    let [first, opener, inner, nested, second, manual] = ["#first", "#opener", "#inner", "#nested", "#second", "#manual"]
-        .map(|selector| node(&world, selector));
+    let selectors = ["#first", "#opener", "#inner", "#nested", "#second", "#manual"];
+    let [first, opener, inner, nested, second, manual] = selectors.map(|selector| node(&world, selector));
     let open = |world: &mut acacia_ecs::World, popup: u32, anchor: Option<u32>| {
         let store = world.resource_mut::<crate::UiDocumentStore>();
         let state = store.get_mut(canvas).unwrap();
