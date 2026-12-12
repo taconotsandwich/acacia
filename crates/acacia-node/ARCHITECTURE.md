@@ -91,6 +91,9 @@ decodes each component through the registry, and runs the
    or `scripting`, a file carrying those tables is refused.
 7. No `unsafe` code (`forbid(unsafe_code)`); `no_std` with `alloc`
    without `std`.
+8. Unloading a file despawns each entity whose `LoadedNodeOwner` names
+   it with its whole subtree, as destroying a parent destroys its
+   children: runtime nodes and other files' nodes under it go too.
 
 ## Dependencies
 
