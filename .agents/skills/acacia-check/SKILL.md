@@ -88,8 +88,11 @@ their fixture producers, `just lint` and dotnet steps to an engine profile:
   paths and their transitive non-optional dependents, their owning catalog
   packages, any package named by a `feature = "<id>"` or
   `feature = "editor-package-<id>"` gate in a changed file, and the
-  `requires` closure. With no changed paths, or when asked with
-  `--engine-profile full`, the profile is `full`.
+  `requires` closure. A C# path no member owns adds the packages its
+  `managed-sources.toml` group requires and those its
+  `ACACIA_ENGINE_PACKAGE_<ID>` guards name; an engine or editor common
+  file, or an unmapped path, derives `full`. With no changed paths, or
+  when asked with `--engine-profile full`, the profile is `full`.
 - `just plan` prints the resolved profile, whether it was given or derived,
   and the enabled packages behind it.
 - Steps at default features on a scoped host are rewritten to
