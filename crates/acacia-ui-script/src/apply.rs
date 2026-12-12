@@ -175,6 +175,7 @@ fn apply_one(
         Command::ApplyCollectionDiff(args) => {
             apply_collection_diff(store, args.document_instance, args.collection, args.changes, arena)
         }
+        Command::AddEventListener(_) | Command::RemoveEventListener(_) => Err(UiCommandError::TransactionRejected),
         Command::PreventDefault(args) => boolean_value(Ok(prevent_default(store, args.sequence))),
         Command::TryScrollIntoView(args) => {
             let canvas = owner(store, args.element)?;

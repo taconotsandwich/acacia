@@ -1303,6 +1303,47 @@ internal static class UiAbi
         internal const int @command = 0;
         internal const int @sequence = 8;
     }
+    internal static class UiCommandListener
+    {
+        internal const int Size = 56;
+        internal const int Align = 8;
+        internal const int @command = 0;
+        internal const int @element = 8;
+        internal const int @listener = 24;
+        internal const int @event = 32;
+        internal const int @phase = 36;
+        internal const int @host = 40;
+        internal const int @options = 44;
+    }
+    internal static class UiCommandListenerId
+    {
+        internal const int Size = 40;
+        internal const int Align = 8;
+        internal const int @command = 0;
+        internal const int @element = 8;
+        internal const int @listener = 24;
+        internal const int @host = 32;
+    }
+    internal static class UiListenerOptions
+    {
+        internal const int Size = 12;
+        internal const int Align = 4;
+        internal const int @capture = 0;
+        internal const int @passive = 4;
+        internal const int @once = 8;
+    }
+    internal static class UiListenerHostKind
+    {
+        internal const int Size = 4;
+        internal const int Align = 4;
+        internal const uint Rust = 0;
+        internal const uint Managed = 1;
+    }
+    internal static class UiListenerId
+    {
+        internal const int Size = 8;
+        internal const int Align = 8;
+    }
     internal static class UiPresentationCommandKind
     {
         internal const int Size = 4;
@@ -1338,6 +1379,8 @@ internal static class UiAbi
         internal const uint FindAll = 28;
         internal const uint TryOpenModal = 32;
         internal const uint PreventDefault = 33;
+        internal const uint AddEventListener = 34;
+        internal const uint RemoveEventListener = 35;
     }
     internal static class UiPresentationCommand
     {
@@ -1375,6 +1418,8 @@ internal static class UiAbi
         internal const uint FindAll = 28;
         internal const uint TryOpenModal = 32;
         internal const uint PreventDefault = 33;
+        internal const uint AddEventListener = 34;
+        internal const uint RemoveEventListener = 35;
     }
     internal static class UiCommandError
     {

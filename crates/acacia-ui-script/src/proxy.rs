@@ -271,7 +271,9 @@ impl Proxy {
             | Command::TryGetCollectionCount(_)
             | Command::TryGetTreeExpanded(_)
             | Command::TryFocusCollectionItem(_)
-            | Command::FindAll(_) => Reach::Live,
+            | Command::FindAll(_)
+            | Command::AddEventListener(_)
+            | Command::RemoveEventListener(_) => Reach::Live,
         }
     }
 

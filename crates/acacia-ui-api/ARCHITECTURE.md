@@ -38,6 +38,7 @@ Package: none. Zone: runtime.
 | `src/presentation.rs` | owned Rust-side presentation records |
 | `src/navigation.rs` | focus, scrolling, selection and popup vocabulary |
 | `src/authoring.rs`, `src/authoring/` | fragments, entries, manifest merge and digest |
+| `src/listener.rs` | listener ids, options and language-host dispatch |
 | `src/input_port.rs`, `src/motion.rs`, `src/audio_cue.rs` | input, text-edit, motion and audio ports, schedule set names |
 
 ## Key types
@@ -51,7 +52,8 @@ Package: none. Zone: runtime.
 - `UiPresentationCommand` and `UiCommandResult`: control, class, state,
   binding, collection and query operations a script asks of the UI,
   and `PreventDefault` naming a published action by sequence, and
-  their answers.
+  their answers. Listener commands carry the element, event, options
+  and identity of a callable owned by a language host.
 - `UiValue`, `UiPropertyValue`: runtime binding/collection values and
   wire control-property payloads.
 - `UiAuthoringFragment`, `UiAuthoringManifest`, `UiAuthoringEntryId`:

@@ -97,7 +97,8 @@ Package: `acacia-ui`. Zone: runtime.
    sequence and answers whether it did; an action nothing holds (not
    cancelable, not listened to, or already run) cancels nothing. The
    proxy records it like any write, so it lands with its batch.
-8. The crate forbids `unsafe` code.
+8. Listener registration requires a world and is refused by the proxy.
+9. The crate forbids `unsafe` code.
 
 ## Dependencies
 

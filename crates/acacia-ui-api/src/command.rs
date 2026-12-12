@@ -16,10 +16,10 @@ pub use query::{
 
 pub use manifest::{
     UiCommandBinding, UiCommandBindingUpdates, UiCommandBindingValue, UiCommandCollectionChanges,
-    UiCommandCollectionRecords, UiCommandHitTest, UiCommandPopupAnchor, UiCommandSequence, UiCommandTarget,
-    UiCommandTargetClass, UiCommandTargetProperty, UiCommandTargetScroll, UiCommandTargetState,
-    UiCommandTargetStateFlag, UiCommandTargetValue, UiCommandWindow, UiCommandWindowDirection, UiPresentationCommand,
-    UiPresentationCommandData, UiPresentationCommandKind,
+    UiCommandCollectionRecords, UiCommandHitTest, UiCommandListener, UiCommandListenerId, UiCommandPopupAnchor,
+    UiCommandSequence, UiCommandTarget, UiCommandTargetClass, UiCommandTargetProperty, UiCommandTargetScroll,
+    UiCommandTargetState, UiCommandTargetStateFlag, UiCommandTargetValue, UiCommandWindow, UiCommandWindowDirection,
+    UiPresentationCommand, UiPresentationCommandData, UiPresentationCommandKind,
 };
 
 use crate::abi::{AbiError, AbiPayload8, UiBool};
