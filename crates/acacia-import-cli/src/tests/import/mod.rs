@@ -45,3 +45,76 @@ fn imports_assets_through_the_project_service() {
     assert!(store.manifest(&target).is_some());
     assert!(store.registry().lookup_by_path("assets/red.png").is_some());
 }
+
+/// The project setting that turns the stale cache retry off.
+const RETRY_OFF: &str = "[assets]\nimport_cache_retry = \"off\"\n";
+
+/// Open the service an import of a project whose manifest ends with `assets`
+/// runs with when the command names `cache_retry`, and answer what it does
+/// with a load that failed: `Off` when it keeps its caches, `Changed` when it
+/// would retry but nothing published the object.
+fn retry_of_a_failed_load(assets: &str, cache_retry: Option<ImportCacheRetry>) -> acacia_import::FailedLoadRetry {
+    let project = tempfile::tempdir().expect("project tempdir");
+    std::fs::write(
+        project.path().join("acacia.toml"),
+        format!(
+            "[project]\nname = \"retry-test\"\n\n[engine]\nversion = \"0.1.0\"\n\n\
+             [engine.packages]\nenabled = [\"acacia-rendering\"]\n\n{assets}"
+        ),
+    )
+    .expect("write project manifest");
+    std::fs::create_dir_all(project.path().join("assets")).expect("create assets");
+    let worker = std::env::var_os("ACACIA_IMPORT_FIXTURE_WORKER_PATH")
+        .expect("ACACIA_IMPORT_FIXTURE_WORKER_PATH must name the exact fixture worker");
+    let target = ImportTarget::standard("linux", ImportRole::Client).expect("test import target");
+    let import_service = ProjectImportService::open_with_registry_validation_mode(
+        project.path(),
+        HostPluginRole::Client,
+        &target,
+        RegistryValidationMode::Strict,
+        ImportPreparationControl {
+            worker: Some(worker.into()),
+            ..preparation_control(cache_retry)
+        },
+    )
+    .expect("open fixture import service");
+    let failed = acacia_asset::FailedLoad {
+        asset_id: acacia_core::AssetId::new(),
+        object_sha256: acacia_asset::hash_bytes(b"written by an older engine"),
+        message: "the output does not decode".to_owned(),
+    };
+    let retry = import_service
+        .retry_failed_load(&failed)
+        .expect("answer the failed load");
+    import_service.shutdown().expect("shut the import service down");
+    retry
+}
+
+#[test]
+fn a_cache_retry_the_command_names_reaches_the_import_service() {
+    assert_eq!(
+        retry_of_a_failed_load("", Some(ImportCacheRetry::Off)),
+        acacia_import::FailedLoadRetry::Off
+    );
+}
+
+#[test]
+fn without_a_cache_retry_the_project_setting_decides() {
+    assert_eq!(
+        retry_of_a_failed_load(RETRY_OFF, None),
+        acacia_import::FailedLoadRetry::Off
+    );
+    assert_eq!(
+        retry_of_a_failed_load("", None),
+        acacia_import::FailedLoadRetry::Changed,
+        "a project that names no setting retries once"
+    );
+}
+
+#[test]
+fn a_cache_retry_the_command_names_overrides_the_project_setting() {
+    assert_eq!(
+        retry_of_a_failed_load(RETRY_OFF, Some(ImportCacheRetry::Once)),
+        acacia_import::FailedLoadRetry::Changed
+    );
+}
