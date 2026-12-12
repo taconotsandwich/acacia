@@ -153,5 +153,12 @@ pub fn create_project(project: &Path) {
             std::fs::remove_file(marker).unwrap();
         }
     }
-    acacia_project::scaffold::write_dotnet_global_json(project).unwrap();
+    configure_dotnet_project(project);
+}
+
+pub(crate) fn configure_dotnet_project(project: &Path) {
+    acacia_project::scaffold::write_dotnet_global_json(project).expect("pin the fixture's .NET and Acacia SDKs");
+    // Qualification projects live under target/, which the engine checkout's
+    // Directory.Build.props excludes from its compile items.
+    std::fs::write(project.join("Directory.Build.props"), "<Project />\n").expect("isolate fixture MSBuild props");
 }
