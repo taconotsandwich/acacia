@@ -12,8 +12,8 @@ use std::thread::JoinHandle;
 
 use acacia_editor::project;
 use acacia_editor::session::EditorSession;
-use acacia_editor::session::{EditorJobId, EditorJobKind, EditorJobStatus, EditorRefreshHint};
-use acacia_editor::state::ConsoleEntry;
+use acacia_editor::session::{EditorCommandErrorKind, EditorJobId, EditorJobKind, EditorJobStatus, EditorRefreshHint};
+use acacia_editor::state::{ConsoleEntry, ConsoleLevel};
 use acacia_import::{
     AssetWatcher, ImportBatchCancellation, ImportBatchCompletion, ImportBatchProgress, ImportOptions,
     ProjectImportService,
@@ -69,6 +69,9 @@ pub struct ImportWatcher {
     deferred_dependency_events: DeferredDependencyEvents,
     pending_imports: PendingImports,
     requested_imports: VecDeque<RequestedImport>,
+    /// Every published object a failed load asked to import again, so a
+    /// consumer that keeps failing to load one asks the service once.
+    failed_loads_asked: HashSet<acacia_asset::Sha256Digest>,
     reconciliation: PendingReconciliation,
     known_paths: BTreeSet<String>,
     held_retries: HeldImportRetries,
@@ -107,6 +110,7 @@ impl ImportWatcher {
             deferred_dependency_events: DeferredDependencyEvents::default(),
             pending_imports: PendingImports::default(),
             requested_imports: VecDeque::new(),
+            failed_loads_asked: HashSet::new(),
             reconciliation: PendingReconciliation::default(),
             known_paths: BTreeSet::new(),
             held_retries: HeldImportRetries::default(),
@@ -399,6 +403,21 @@ impl ImportWatcher {
                         self.finish_failed_import(session, job_id, BackgroundWorkerFailure::Import(failure));
                     jobs_dirty |= completed;
                     jobs_synced |= completed;
+                }
+                ImportWorkerMessage::FailedLoadSettled { job_id, entry } => {
+                    jobs_dirty |= flush_pending_progress(session, &mut pending_progress);
+                    let Some(flight) = self.finish_flight(job_id) else {
+                        continue;
+                    };
+                    if entry.level == ConsoleLevel::Error {
+                        session.fail_job(flight.job_id, EditorCommandErrorKind::Asset, entry.message.clone());
+                    } else {
+                        session.complete_job(flight.job_id, entry.message.clone());
+                    }
+                    record_console(session, &mut self.refresh_hints, entry);
+                    record_refresh(&mut self.refresh_hints, &[EditorRefreshHint::Jobs]);
+                    jobs_dirty = true;
+                    jobs_synced = true;
                 }
                 ImportWorkerMessage::WorkerFailed { job_id, error } => {
                     jobs_dirty |= flush_pending_progress(session, &mut pending_progress);

@@ -1,8 +1,10 @@
 use std::thread::JoinHandle;
 
 use acacia_editor::session::EditorJobId;
+use acacia_editor::state::ConsoleEntry;
 use acacia_import::{
-    ImportBatchCancellation, ImportBatchCompletion, ImportFailure, ImportOptions, ProjectImportService,
+    FailedLoad, FailedLoadRetry, ImportBatchCancellation, ImportBatchCompletion, ImportFailure, ImportOptions,
+    ProjectImportService,
 };
 
 use super::ImportFlight;
@@ -105,6 +107,85 @@ fn import_worker_terminal_message(
             error: "the auto-import worker thread panicked".to_string(),
         },
     }
+}
+
+/// Ask the import service to import again from source the published output
+/// `failed` names. A reimport reports as a published batch; any other answer
+/// settles the job with a console entry saying why nothing was imported.
+pub(super) fn spawn_failed_load_retry(
+    tx: std::sync::mpsc::Sender<ImportWorkerMessage>,
+    job_id: EditorJobId,
+    import_service: ProjectImportService,
+    failed: FailedLoad,
+) -> JoinHandle<()> {
+    std::thread::spawn(move || {
+        let _ = tx.send(ImportWorkerMessage::Started { job_id, count: 1 });
+        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            import_service.retry_failed_load(&failed)
+        }));
+        let message = match result {
+            Ok(Ok(FailedLoadRetry::Reimported { outcomes })) => match published_generation(&import_service) {
+                Ok(generation_sha256) => {
+                    let dependency_index = generation_dependency_index_result(&import_service, &generation_sha256);
+                    ImportWorkerMessage::Completed {
+                        job_id,
+                        completion: ImportBatchCompletion::Published {
+                            outcomes,
+                            generation_sha256,
+                        },
+                        dependency_index: Some(dependency_index),
+                    }
+                }
+                Err(error) => ImportWorkerMessage::WorkerFailed { job_id, error },
+            },
+            Ok(Ok(FailedLoadRetry::Off)) => ImportWorkerMessage::FailedLoadSettled {
+                job_id,
+                entry: ConsoleEntry::warn(
+                    format!(
+                        "Asset {} failed to load: {}. `[assets] import_cache_retry` is off, so its import cache stays.",
+                        failed.asset_id, failed.message
+                    ),
+                    "assets",
+                ),
+            },
+            Ok(Ok(FailedLoadRetry::Changed)) => ImportWorkerMessage::FailedLoadSettled {
+                job_id,
+                entry: ConsoleEntry::info(
+                    format!(
+                        "Asset {} was imported again since it failed to load; its current import loads instead.",
+                        failed.asset_id
+                    ),
+                    "assets",
+                ),
+            },
+            Ok(Ok(FailedLoadRetry::AlreadyRetried)) => ImportWorkerMessage::FailedLoadSettled {
+                job_id,
+                entry: ConsoleEntry::error(
+                    format!(
+                        "Asset {} failed to load: {}; its import cache was cleared and it was imported again \
+                         from source, which failed too.",
+                        failed.asset_id, failed.message
+                    ),
+                    "assets",
+                ),
+            },
+            Ok(Err(failure)) => ImportWorkerMessage::ImportFailed { job_id, failure },
+            Err(_) => ImportWorkerMessage::WorkerFailed {
+                job_id,
+                error: "the failed load retry worker thread panicked".to_string(),
+            },
+        };
+        let _ = tx.send(message);
+    })
+}
+
+/// The generation the import service published last.
+fn published_generation(import_service: &ProjectImportService) -> Result<acacia_asset::Sha256Digest, String> {
+    acacia_asset::ProjectImportStore::open(import_service.project_root())
+        .map_err(|error| error.to_string())?
+        .generation_sha256()
+        .cloned()
+        .ok_or_else(|| "the import published no generation".to_string())
 }
 
 pub(super) fn spawn_dependency_index_refresh(

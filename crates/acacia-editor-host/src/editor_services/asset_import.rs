@@ -1,13 +1,24 @@
 use acacia_editor::host::{EditorHost, command_response};
-use acacia_editor::session::{EditorCommandResult, EditorRefreshHint};
+use acacia_editor::session::{EditorCommandResult, EditorJobId, EditorRefreshHint};
 use acacia_editor_protocol::{
     EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue,
     routes::{RouteSpec, job_start_value},
 };
+use acacia_import::FailedLoad;
 
 use super::EditorServices;
 
 impl EditorServices {
+    /// Ask for a published import output that failed to load to be imported
+    /// again from source, on the worker that imports saved files. Whatever
+    /// decodes imported outputs calls this when one does not decode. Answers
+    /// the job that does it, or `None` when this session imports nothing in
+    /// the background or the object was asked for before.
+    pub fn request_failed_load_retry(&self, failed: FailedLoad) -> Option<EditorJobId> {
+        self.background
+            .request_failed_load_retry(&mut self.session.borrow_mut(), failed)
+    }
+
     /// `EditorAssets.Import` and `Reimport`: import on the worker that imports
     /// saved files, so a slow importer holds up nothing else, and answer at once
     /// with the job's id. A session with no watcher has no such worker.

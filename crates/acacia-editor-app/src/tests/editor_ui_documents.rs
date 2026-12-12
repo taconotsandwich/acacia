@@ -83,6 +83,7 @@ fn load_editor_ui_document(project: &Path, id: AssetId) -> Result<CompiledUiDocu
     EditorUiDocuments::default()
         .load(project, id)
         .map(|loaded| loaded.document)
+        .map_err(|failure| failure.message)
 }
 
 /// A project holding `sources`, imported the way the editor imports it.
@@ -146,6 +147,54 @@ fn editor_folder_document_loads_by_its_asset_id() {
 
         assert_eq!(text_of(&document), "Paint");
     }
+}
+
+/// Publish `bytes` as the editor's output of `id` under the same import, as
+/// an engine that wrote another shape would have left it, and answer the
+/// digest of the bytes.
+fn make_output_stale(project_root: &Path, id: AssetId, bytes: &[u8]) -> acacia_asset::Sha256Digest {
+    let target = ImportTarget::editor();
+    let mut record = ProjectImportStore::open(project_root)
+        .unwrap()
+        .manifest(&target)
+        .and_then(|manifest| manifest.record_for_output(id))
+        .unwrap()
+        .clone();
+    let mut write = ProjectImportStore::begin_write(project_root).unwrap();
+    let savepoint = write.begin_savepoint().unwrap();
+    let staged = savepoint.output_dir().join("stale.bin");
+    std::fs::write(&staged, bytes).unwrap();
+    let prepared = savepoint.prepare(&[staged]).unwrap();
+    let stale = prepared.outputs().next().unwrap().object_sha256().clone();
+    record.outputs[0].object_sha256 = stale.clone();
+    write.manifest_mut(&target).upsert(record).unwrap();
+    write.publish_savepoint(prepared).unwrap();
+    write.commit().unwrap();
+    stale
+}
+
+#[test]
+fn a_document_that_does_not_decode_names_its_output_for_an_import_from_source() {
+    let project = imported_project(
+        &[(
+            "assets/editor/palette.html",
+            "<html><body><button>Paint</button></body></html>",
+        )],
+        true,
+    );
+    let id = asset_id(project.path(), "assets/editor/palette.html");
+    let stale = make_output_stale(project.path(), id, b"compiled by an older engine");
+
+    let Err(failure) = read_editor_ui_document(project.path(), id, false) else {
+        panic!("a document an older engine wrote does not decode");
+    };
+
+    assert!(failure.message.contains("does not decode"), "{}", failure.message);
+    let failed = failure
+        .undecodable
+        .expect("an output that does not decode names its load");
+    assert_eq!((failed.asset_id, failed.object_sha256), (id, stale));
+    assert_eq!(failed.message, failure.message);
 }
 
 #[test]
