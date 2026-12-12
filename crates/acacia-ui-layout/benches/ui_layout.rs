@@ -78,6 +78,9 @@ enum Item {
     Close(f32),
     /// An atomic inline: the paragraph's `n`th box.
     Atomic(usize),
+    /// A text node of white space only between inline siblings: it
+    /// collapses into the space between the words around it.
+    Space,
 }
 
 struct Formatted {
@@ -96,6 +99,7 @@ fn format(items: &[Item], width: f32, sizes: &[[f32; 2]]) -> Formatted {
                 x += edge;
                 continue;
             }
+            Item::Space => continue,
             Item::Atomic(index) => (sizes[index][0], sizes[index][1] + LINE_HEIGHT - ASCENT),
         };
         if x > 0.0 && x + SPACE + advance > width {
@@ -154,7 +158,10 @@ fn context_style(height: f32, width: f32) -> taffy::Style {
 }
 
 /// `count` paragraphs of about forty words each, with two bordered spans,
-/// two images and an inline-block label between the words.
+/// two images and an inline-block label between the words. White space
+/// that puts nothing on a line follows each paragraph, a text node layout
+/// hides, and every fourth paragraph is followed by three spans with white
+/// space between them, in an anonymous inline context of their own.
 fn inline_document(count: usize) -> InlineDocument {
     let mut tree = LayoutTree::new();
     let root = tree.add_node(computed_to_taffy(&block(Display::Block)), 0);
@@ -217,6 +224,41 @@ fn inline_document(count: usize) -> InlineDocument {
             atomics,
             height: 0.0,
         });
+        let space = tree.add_node(
+            taffy::Style {
+                display: taffy::Display::None,
+                ..taffy::Style::default()
+            },
+            0,
+        );
+        tree.add_child(root, space);
+        if paragraph % 4 == 3 {
+            let context = tree.add_node(context_style(0.0, 0.0), 0);
+            tree.add_child(root, context);
+            let mut items = Vec::new();
+            for span in 0..3 {
+                if span > 0 {
+                    items.push(Item::Space);
+                }
+                items.push(Item::Open(0.0));
+                items.push(Item::Word(word_width(3, span)));
+                items.push(Item::Close(0.0));
+            }
+            paragraphs.push(Paragraph {
+                context,
+                items,
+                atomics: Vec::new(),
+                height: 0.0,
+            });
+            let space = tree.add_node(
+                taffy::Style {
+                    display: taffy::Display::None,
+                    ..taffy::Style::default()
+                },
+                0,
+            );
+            tree.add_child(root, space);
+        }
     }
     InlineDocument { tree, paragraphs }
 }
