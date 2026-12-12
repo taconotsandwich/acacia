@@ -141,7 +141,11 @@ pub(super) fn placed_coordinates(
     // A popup's arrow is projected along its edge to point at the anchor.
     let placed = view.popups.origin(idx);
     let nudge = view.popups.nudge(idx).unwrap_or([0.0, 0.0]);
-    let parent = if placed.is_some() { ChildSpace::root() } else { parent };
+    let parent = if placed.is_some() || view.is_open_popup(idx) {
+        ChildSpace::root()
+    } else {
+        parent
+    };
     let (origin, sticky) = if placed.is_some() {
         (parent.origin, [0.0, 0.0])
     } else if matches!(style.position, Position::Absolute | Position::Fixed) {

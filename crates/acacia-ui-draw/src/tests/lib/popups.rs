@@ -223,3 +223,59 @@ fn a_popup_inside_a_subtree_the_document_took_away_is_not_shown() {
         "and what is not drawn is not pointed at"
     );
 }
+
+#[test]
+fn modal_dialog_draws_backdrop_behind_dialog_and_above_document() {
+    let html = r#"<html><head><style>
+        html, body { margin: 0; padding: 0; width: 200px; height: 100px; }
+        #page { width: 120px; height: 50px; background-color: #008000; }
+        #dlg { width: 60px; height: 30px; background-color: #0000ff; }
+        #dlg::backdrop { background-color: rgba(255, 0, 0, 0.5); }
+        #hidden-bd { width: 50px; height: 25px; background-color: #00ffff; }
+        #hidden-bd::backdrop { display: none; }
+    </style></head><body>
+        <div id="page"></div>
+        <dialog id="dlg"></dialog>
+        <dialog id="hidden-bd"></dialog>
+    </body></html>"#;
+    let (mut world, entity) = input_canvas(html, 200, 100);
+    let dlg_id = canvas(&world, entity).element_handle("dlg").unwrap();
+    let hidden_id = canvas(&world, entity).element_handle("hidden-bd").unwrap();
+    {
+        let store = world.resource_mut::<UiDocumentStore>();
+        let state = store.get_mut(entity).unwrap();
+        acacia_ui_mount::try_presentation_open_modal(state, None, entity, dlg_id, None).unwrap();
+    }
+    popup_frame(&mut world);
+
+    let (page_idx, _) = drawn(&world, [120.0, 50.0]);
+    let (backdrop_idx, backdrop_pos) = drawn(&world, [200.0, 100.0]);
+    let (dialog_idx, dialog_pos) = drawn(&world, [60.0, 30.0]);
+    assert!(page_idx < backdrop_idx && backdrop_idx < dialog_idx);
+    assert_eq!(backdrop_pos, [0.0, 0.0]);
+    assert_eq!(dialog_pos, [70.0, 35.0], "unanchored modal dialog centers in 200x100");
+    let backdrop_rect = world.resource::<UiDrawList>().rect_instances[backdrop_idx];
+    assert!((backdrop_rect.color[0] - 1.0).abs() < 1e-3 && (backdrop_rect.color[3] - 0.5).abs() < 1e-3);
+
+    // Non-modal dialog draws no backdrop.
+    {
+        let store = world.resource_mut::<UiDocumentStore>();
+        let state = store.get_mut(entity).unwrap();
+        let dlg = state.resolve(dlg_id).unwrap();
+        state.close_popup(dlg);
+        acacia_ui_mount::try_presentation_open_popup(state, None, entity, dlg_id, None).unwrap();
+    }
+    popup_frame(&mut world);
+    assert!(!was_drawn(&world, [200.0, 100.0]), "non-modal dialog has no backdrop");
+
+    // `::backdrop { display: none; }` suppresses drawing.
+    {
+        let store = world.resource_mut::<UiDocumentStore>();
+        let state = store.get_mut(entity).unwrap();
+        let dlg = state.resolve(dlg_id).unwrap();
+        state.close_popup(dlg);
+        acacia_ui_mount::try_presentation_open_modal(state, None, entity, hidden_id, None).unwrap();
+    }
+    popup_frame(&mut world);
+    assert!(!was_drawn(&world, [200.0, 100.0]), "display:none backdrop is not drawn");
+}

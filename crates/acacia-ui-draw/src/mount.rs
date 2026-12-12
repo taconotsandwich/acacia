@@ -17,16 +17,20 @@
 //! ones drawn before it, and the canvas keeps where its two were. That is the
 //! order a pointer is taken in where it reaches several mounted canvases.
 
-use acacia_core::Entity;
+use acacia_core::{Color, Entity, Rect};
 use acacia_ui_layout::{DirtyFlags, LayoutTree};
 use acacia_ui_paint::ClipShape;
-use acacia_ui_style::Transform;
+use acacia_ui_style::{ComputedStyle, Display, PseudoElement, Transform, Visibility};
 
-use acacia_ui_mount::mounted::{MountedUiInstance, UiDocumentStore};
+use acacia_ui_mount::mounted::{MountedDom, MountedUiInstance, UiDocumentStore};
 use acacia_ui_mount::systems::coordinates::{ChildSpace, NodeCoordinates, content_rect};
 use acacia_ui_mount::systems::mount::MountLayers;
 
 use super::builder::DrawListBuilder;
+use super::cache::paint_backdrop_in_rect;
+use super::geometry::{
+    ReplacedImage, TextPositioning, emit_node_geometry_with_opacity, replay_box_surfaces_with_style,
+};
 use super::paint_node_cached;
 
 /// The placed mounted canvases, out of the store while the canvases they are
@@ -165,6 +169,7 @@ fn paint_part(
     let focused_node = state.focused_node;
     let caret_shown = focused_node.is_none_or(|node| state.caret_blink.shown(node));
     let root = state.root();
+    let viewport = state.popup_viewport();
     let paint = state.paint_view();
     // What the focused field is doing is what a caret, a highlight and a
     // preedit are drawn from; no other field has any of the three on screen.
@@ -182,6 +187,9 @@ fn paint_part(
     for node in roots {
         if part == Part::Popups {
             builder.clip_to_root();
+            if acacia_ui_mount::popup::authored::has_modal_backdrop(paint.view, node) {
+                paint_dialog_backdrop(paint.view, node, viewport, builder);
+            }
         }
         paint_node_cached(
             paint.view,
@@ -250,6 +258,52 @@ pub(super) fn paint_at(
         builder.pop_clip();
         mounts.pending[index].state = Some(state);
     }
+}
+
+/// Draw the `::backdrop` pseudo-element of a modal `<dialog>` over `viewport`,
+/// immediately behind the dialog itself.
+fn paint_dialog_backdrop(view: MountedDom<'_>, dialog: u32, viewport: [f32; 4], builder: &mut DrawListBuilder) {
+    let rect = Rect {
+        x: viewport[0],
+        y: viewport[1],
+        width: viewport[2],
+        height: viewport[3],
+    };
+    if rect.width <= 0.0 || rect.height <= 0.0 {
+        return;
+    }
+    let default_style;
+    let style = match view.parts.get(dialog, PseudoElement::Backdrop) {
+        Some(authored) => {
+            if authored.display == Display::None || authored.visibility == Visibility::Hidden || authored.opacity <= 0.0
+            {
+                return;
+            }
+            authored
+        }
+        None => {
+            default_style = ComputedStyle {
+                background_color: Color::new(0.0, 0.0, 0.0, 0.1),
+                ..ComputedStyle::default()
+            };
+            &default_style
+        }
+    };
+    paint_backdrop_in_rect(style, rect, Transform::IDENTITY, style.opacity, builder);
+    let geo = emit_node_geometry_with_opacity(
+        style,
+        &rect,
+        rect.width,
+        None,
+        style.opacity,
+        TextPositioning::Flow,
+        None,
+        ReplacedImage::None,
+        None,
+    );
+    builder.set_transform(None);
+    builder.grow_layers(viewport);
+    replay_box_surfaces_with_style(&geo, Some((style, &rect, Transform::IDENTITY)), builder, 1.0);
 }
 
 /// `shape`, stated in a mounted canvas, in the canvas `base` maps it into.

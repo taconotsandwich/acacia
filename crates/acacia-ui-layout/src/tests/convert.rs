@@ -44,7 +44,7 @@ fn converts_grid_areas_spans_named_lines_and_alignment() {
     assert_eq!(taffy.align_content, taffy::AlignContent::END);
     assert_eq!(taffy.max_size.width, taffy::LengthPercentageAuto::auto());
     assert_eq!(taffy.min_size.width, taffy::LengthPercentageAuto::auto());
-    assert_eq!(taffy.flex_basis, taffy::Dimension::auto());
+    assert_eq!(taffy.flex_basis, taffy::Dimension::content());
     assert_eq!(taffy.grid_template_columns.len(), 1);
     assert_eq!(
         taffy

@@ -32,7 +32,8 @@ optgroup, acacia-tabs, acacia-split-view, dialog,
 acacia-tab, acacia-tab-panel, path, circle, line, rect, option, menu { display: block; }
 [popover] { display: block; position-area: bottom span-right; }
 [popover="hint"] { position-area: top; position-try-fallbacks: flip-block; }
-dialog { position-area: bottom span-right; position-try-fallbacks: flip-block; }
+dialog { position: absolute; inset: 0; width: fit-content; height: fit-content; margin: auto; }
+dialog:modal { position: fixed; overflow: auto; }
 li { display: list-item; }
 summary { padding-left: 1.25em; }
 img, video, svg, canvas,

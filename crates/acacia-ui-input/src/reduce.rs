@@ -12,12 +12,25 @@ use acacia_ui_text::{TextAffinity, TextSelection};
 
 use super::*;
 
-/// The nearest control or `command`/`commandfor` owner whose containment
-/// boundary `from` sits inside, if any. A split view holds its panes rather
-/// than being made of them, so what they hold is no part of it.
+/// The nearest control, `command`/`commandfor`, or popup owner whose
+/// containment boundary `from` sits inside, if any. A split view holds its
+/// panes rather than being made of them, so what they hold is no part of it.
+/// A popup is a top-layer boundary, so a press inside one or on its backdrop
+/// never clicks an ancestor behind it when released outside or after dismissal.
 pub(crate) fn click_owner_requiring_containment(view: MountedDom<'_>, from: u32) -> Option<u32> {
-    controls::nearest_activatable_ancestor(view, from)
+    if let Some(owner) = controls::nearest_activatable_ancestor(view, from)
         .filter(|&owner| control_kind(view, owner) != Some(ControlKind::SplitView))
+    {
+        return Some(owner);
+    }
+    let mut current = Some(from);
+    while let Some(node) = current {
+        if acacia_ui_mount::popup::authored::tag(view, node).is_some() {
+            return Some(node);
+        }
+        current = view.parent(node);
+    }
+    None
 }
 
 /// The lowest common element ancestor containing both `a` and `b` in the

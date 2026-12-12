@@ -214,3 +214,50 @@ fn hoisted_absolute_child_rounds_against_containing_block_not_static_parent() {
     assert_eq!(cb_box.x + abs_box.x, 11.0);
     assert_eq!(abs_box.width, 20.0);
 }
+
+#[test]
+fn top_layer_dialog_with_inset_zero_margin_auto_and_fit_content_centers_around_content() {
+    let mut tree = LayoutTree::new();
+    let root = tree.add_node(
+        computed_to_taffy(&ComputedStyle {
+            display: Display::Block,
+            width: LengthPercentageAuto::Px(400.0),
+            height: LengthPercentageAuto::Px(200.0),
+            ..Default::default()
+        }),
+        0,
+    );
+    tree.set_root(root);
+
+    let dialog_style = ComputedStyle {
+        display: Display::Block,
+        position: Position::Fixed,
+        inset: Sides::all(LengthPercentageAuto::Px(0.0)),
+        margin: Sides::all(LengthPercentageAuto::Auto),
+        width: LengthPercentageAuto::FitContent,
+        height: LengthPercentageAuto::FitContent,
+        ..Default::default()
+    };
+    let dialog = tree.add_node(computed_to_taffy(&dialog_style), 1);
+    tree.set_top_layer(dialog, true);
+
+    let body = tree.add_node(
+        computed_to_taffy(&ComputedStyle {
+            display: Display::Block,
+            width: LengthPercentageAuto::Px(100.0),
+            height: LengthPercentageAuto::Px(40.0),
+            ..Default::default()
+        }),
+        2,
+    );
+
+    tree.add_child(root, dialog);
+    tree.add_child(dialog, body);
+    tree.compute(400.0, 200.0);
+
+    let rect = tree.layout(dialog);
+    assert_eq!(rect.width, 100.0);
+    assert_eq!(rect.height, 40.0);
+    assert_eq!(rect.x, 150.0);
+    assert_eq!(rect.y, 80.0);
+}

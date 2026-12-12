@@ -174,5 +174,5 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 <div id="hint-b" popover="hint">B</div>
 <menu id="menu" popover="auto"></menu>
 <menu id="menu-flip" popover="auto" style="position-try-fallbacks: flip-inline;"></menu>
-<dialog id="dialog"><button id="accept" type="submit"></button><button id="cancel" type="cancel"></button></dialog>
+<dialog id="dialog" style="position-try-fallbacks: flip-block;"><button id="accept" type="submit"></button><button id="cancel" type="cancel"></button></dialog>
 </body></html>"#;

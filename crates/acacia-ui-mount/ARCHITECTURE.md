@@ -67,6 +67,11 @@ Package: `acacia-ui`. Zone: runtime.
    handles once, at mount, and a handle from an earlier mount is refused.
 4. A popup is a projection: the layer holds node indices; the subgraph is
    never copied or reparented, and its elements keep their identities.
+   Unanchored `<dialog>` elements keep CSS top-layer positioning (`inset`,
+   `margin: auto`) instead of anchor placement; modal `<dialog>` elements
+   project a viewport `::backdrop` hit target behind the dialog that
+   targets the dialog element (`hit_test::on_popup_box` separates the
+   dialog box from its backdrop).
 5. Focus is one element per window; a `modal` scope keeps focus inside it,
    and how focus arrived (`UiFocusModality`) is kept apart from where it is.
 6. Every scroll offset comes from `src/systems/scroll.rs` and stays

@@ -173,20 +173,29 @@ pub(super) fn paint_backdrop(
     opacity: f32,
     builder: &mut DrawListBuilder,
 ) {
+    paint_backdrop_in_rect(style, coordinates.border_box, coordinates.transform, opacity, builder);
+}
+
+pub(super) fn paint_backdrop_in_rect(
+    style: &ComputedStyle,
+    layout: acacia_core::Rect,
+    transform: acacia_ui_style::Transform,
+    opacity: f32,
+    builder: &mut DrawListBuilder,
+) {
     if style.backdrop_filter.is_none() || opacity <= 0.0 {
         return;
     }
-    let layout = coordinates.border_box;
     let border = [layout.x, layout.y, layout.width, layout.height];
-    builder.set_transform(coordinates.batch_transform());
+    builder.set_transform((!transform.is_identity()).then(|| transform.matrix()));
     builder.push_clip_shape(transform_clip_shape(
         ClipShape::rounded_rect(
             border,
             super::constrained_elliptical_corner_radii(style, layout.width, layout.height),
         ),
-        coordinates.transform,
+        transform,
     ));
-    let shape = clip_path_shape(style, border).map(|shape| transform_clip_shape(shape, coordinates.transform));
+    let shape = clip_path_shape(style, border).map(|shape| transform_clip_shape(shape, transform));
     let shape_pushed = shape.is_some();
     if let Some(shape) = shape {
         builder.push_clip_shape(shape);
@@ -205,7 +214,7 @@ pub(super) fn paint_backdrop(
         chain.push(UiEffect::ColorMatrix(UiColorMatrix::opacity(opacity)));
     }
     builder.push_layer(style.backdrop_filter.reach(), chain);
-    builder.grow_layers(coordinates.canvas_border_box());
+    builder.grow_layers(transform.map_rect(border));
     builder.pop_layer();
     if shape_pushed {
         builder.pop_clip();

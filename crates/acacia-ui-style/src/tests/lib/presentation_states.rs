@@ -343,3 +343,56 @@ fn pseudo_element_state_matching_uses_part_state_apart_from_owner() {
     assert!(bad.rules.is_empty());
     assert_eq!(diags.len(), 1);
 }
+
+#[test]
+fn ua_dialog_rules_centre_unanchored_dialogs_and_fix_modal_dialogs() {
+    let dom = PresentationDom::one("dialog");
+    let non_modal = resolve_style(&dom, 0, None, &[]);
+    assert_eq!(non_modal.position, Position::Absolute);
+    assert_eq!(non_modal.position_area, PositionArea::None);
+    assert_eq!(non_modal.inset, Sides::all(LengthPercentageAuto::Px(0.0)));
+    assert_eq!(non_modal.margin, Sides::all(LengthPercentageAuto::Auto));
+    assert_eq!(non_modal.width, LengthPercentageAuto::FitContent);
+    assert_eq!(non_modal.height, LengthPercentageAuto::FitContent);
+
+    struct ModalDialogDom(PresentationDom);
+    impl DomAccess for ModalDialogDom {
+        fn tag(&self, idx: u32) -> &str {
+            self.0.tag(idx)
+        }
+        fn id(&self, idx: u32) -> Option<&str> {
+            self.0.id(idx)
+        }
+        fn classes(&self, idx: u32) -> &[String] {
+            self.0.classes(idx)
+        }
+        fn pseudo_state(&self, idx: u32) -> PseudoState {
+            self.0.pseudo_state(idx)
+        }
+        fn parent_idx(&self, idx: u32) -> Option<u32> {
+            self.0.parent_idx(idx)
+        }
+        fn child_count(&self, idx: u32) -> usize {
+            self.0.child_count(idx)
+        }
+        fn child_at(&self, idx: u32, position: usize) -> Option<u32> {
+            self.0.child_at(idx, position)
+        }
+        fn attribute(&self, idx: u32, name: &str) -> Option<&str> {
+            self.0.attribute(idx, name)
+        }
+        fn is_modal(&self, _idx: u32) -> bool {
+            true
+        }
+    }
+
+    let modal_dom = ModalDialogDom(PresentationDom::one("dialog"));
+    let modal = resolve_style(&modal_dom, 0, None, &[]);
+    assert_eq!(modal.position, Position::Fixed);
+    assert_eq!(modal.overflow_x, Overflow::Auto);
+    assert_eq!(modal.overflow_y, Overflow::Auto);
+    assert_eq!(modal.inset, Sides::all(LengthPercentageAuto::Px(0.0)));
+    assert_eq!(modal.margin, Sides::all(LengthPercentageAuto::Auto));
+    assert_eq!(modal.width, LengthPercentageAuto::FitContent);
+    assert_eq!(modal.height, LengthPercentageAuto::FitContent);
+}
