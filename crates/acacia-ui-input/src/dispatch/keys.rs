@@ -5,7 +5,7 @@ use acacia_ui_api::{
     UiPointerType, UiUnitScalar, UiValue,
 };
 
-use super::super::publish::{invoke, keyboard_target, push_number_changed, push_number_input};
+use super::super::publish::{invoke, keyboard_target, push_keyboard_click, push_number_changed, push_number_input};
 use super::super::routing::RoutedFrame;
 use super::super::scrolling::Scrolling;
 use super::super::{collection, field_input, navigate, panels, select, split};
@@ -209,10 +209,25 @@ fn command(
         && !keys.claimed
         && let Some((target, key_modifiers)) = keyboard_target(state, keys.keyboard)
     {
+        let mut stream = stream;
+        if clicks_when_activated(state.view(), target) {
+            push_keyboard_click(state, stream.as_deref_mut(), entity, window, key_modifiers, target);
+        }
         invoke(state, stream, entity, window, key_modifiers, target, select_host);
         return Some(target);
     }
     None
+}
+
+/// Whether HTML activates `target` by firing `click` at it: a button, a
+/// checkbox, a radio, a summary or a link. Rows, columns and elements that
+/// only carry a command are Acacia's own and activate without one.
+fn clicks_when_activated(view: MountedDom<'_>, target: u32) -> bool {
+    match control_kind(view, target) {
+        Some(ControlKind::Button | ControlKind::Toggle | ControlKind::Radio | ControlKind::Disclosure) => true,
+        Some(_) => false,
+        None => controls::is_link(view, target),
+    }
 }
 
 /// Report `contextmenu` at the focused element when a key asked for its

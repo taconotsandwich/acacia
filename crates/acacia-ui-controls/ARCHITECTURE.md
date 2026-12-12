@@ -53,6 +53,10 @@ Package: none. Zone: runtime.
    `max` below `min` collapses to `min` (`normalize`); a span of zero
    yields fraction `0.0` and value `min`. `snap_step`,
    `value_from_pointer` and `step_value` never return `-0.0`.
+   A stepped value follows HTML's step mismatch rule: the nearest
+   `min + k * step` not past `max`, the larger of two equally near.
+   `parse_step` reads `any` as no step and anything else invalid as the
+   default step its caller names.
 3. `FieldEdit`, `ValueEdit`, `ChoiceSession` and `PointerGesture`
    record the target they captured. An event for another target
    cancels, resets the edit to the bound value or is ignored, so a

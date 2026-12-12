@@ -46,6 +46,10 @@ pub(super) const SCENARIOS: &[Scenario] = &[
         entries: &[(PseudoClass, "dir"), (PseudoClass, "lang")],
     },
     Scenario {
+        assert: an_anchor_with_an_href_matches_link_and_any_link,
+        entries: &[(PseudoClass, "link"), (PseudoClass, "any-link")],
+    },
+    Scenario {
         assert: generated,
         entries: &[
             (PseudoElement, "before"),
@@ -429,6 +433,26 @@ fn a_select_draws_its_parts_and_mirrors_its_selection() {
     );
 }
 
+/// HTML §4.16.2: `:link` and `:any-link` match an `a` with an `href`; an `a`
+/// without one is no link.
+fn an_anchor_with_an_href_matches_link_and_any_link() {
+    for pseudo in ["link", "any-link"] {
+        let markup = format!(
+            concat!(
+                r#"<html><head><style>a {{ display: inline-block; width: 40px; height: 20px; }} "#,
+                r#"a:{pseudo} {{ width: 73px; }}</style></head><body>"#,
+                r#"<a id="link" href="next.html">Next</a><a id="plain">Plain</a></body></html>"#
+            ),
+            pseudo = pseudo
+        );
+        let (world, entity) = input_canvas(&markup, 300, 100);
+        let [link, plain] = ["#link", "#plain"].map(|id| node_index(&world, entity, id));
+        let state = canvas(&world, entity);
+        assert_eq!(state.layout_rect(link).unwrap().width, 73.0, "{pseudo}");
+        assert_eq!(state.layout_rect(plain).unwrap().width, 40.0, "{pseudo}");
+    }
+}
+
 /// A range input draws its track, fill and thumb from `::slider-track`,
 /// `::slider-fill` and `::slider-thumb`, and a progress bar its track and fill
 /// from the first two.
@@ -466,11 +490,14 @@ fn a_slider_and_a_progress_bar_draw_their_parts() {
     };
     let red = [1.0, 0.0, 0.0, 1.0];
     let green = [0.0, 1.0, 0.0, 1.0];
-    for (node, fraction) in [(slider, 0.25), (progress, 0.75)] {
+    // The slider fills up to its 6px thumb's centre, which travels 3..97 of
+    // the 100px track; the bar has no thumb and fills its fraction.
+    for (node, fill_width) in [(slider, 3.0 + 94.0 * 0.25), (progress, 100.0 * 0.75)] {
         let track = colored(node, red);
         let fill = colored(node, green);
         assert_eq!((track.len(), fill.len()), (1, 1));
-        assert!((fill[0][0] - track[0][0] * fraction).abs() < 0.5);
+        assert_eq!(track[0][0], 100.0);
+        assert!((fill[0][0] - fill_width).abs() < 0.5, "{fill:?}");
     }
     assert_eq!(colored(slider, [0.0, 0.0, 1.0, 1.0]), vec![[6.0, 6.0]]);
     assert!(colored(progress, [0.0, 0.0, 1.0, 1.0]).is_empty());

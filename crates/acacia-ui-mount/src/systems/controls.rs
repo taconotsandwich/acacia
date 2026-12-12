@@ -21,6 +21,7 @@ pub mod field;
 pub mod field_edit;
 pub mod field_scroll;
 pub mod field_variant;
+pub mod form;
 use field::text_input_shape;
 pub use field::{
     caret_offset_x, display_caret, is_text_input, placeholder_color, placeholder_display_text, text_input_caret_rect,
@@ -120,13 +121,53 @@ impl ControlKind {
     }
 }
 
-fn input_control_kind(input_type: Option<&str>) -> ControlKind {
-    match input_type {
-        Some(value) if value.eq_ignore_ascii_case("checkbox") => ControlKind::Toggle,
-        Some(value) if value.eq_ignore_ascii_case("radio") => ControlKind::Radio,
-        Some(value) if value.eq_ignore_ascii_case("range") => ControlKind::Slider,
-        _ => ControlKind::TextInput,
+/// The control an `<input>` of `input_type` is (HTML §4.10.5.1). A hidden input
+/// is no control at all, and the three button types are buttons. A type the
+/// engine does not implement keeps the text state HTML falls back to.
+fn input_control_kind(input_type: Option<&str>) -> Option<ControlKind> {
+    let kind = input_type.unwrap_or_default();
+    let is = |name: &str| kind.eq_ignore_ascii_case(name);
+    if is("hidden") {
+        None
+    } else if is("checkbox") {
+        Some(ControlKind::Toggle)
+    } else if is("radio") {
+        Some(ControlKind::Radio)
+    } else if is("range") {
+        Some(ControlKind::Slider)
+    } else if is("button") || is("submit") || is("reset") {
+        Some(ControlKind::Button)
+    } else {
+        Some(ControlKind::TextInput)
     }
+}
+
+/// The label an `<input type="button|submit|reset">` shows: its `value`, or
+/// for a submit or reset button that has none the default HTML gives it
+/// (§4.10.5.1.18, §4.10.5.1.20). `None` for any other element, and for a
+/// label with no text.
+pub(crate) fn input_button_label<'a>(view: MountedDom<'a>, idx: u32) -> Option<&'a str> {
+    if view.node(idx).tag != "input" {
+        return None;
+    }
+    let kind = view.value(idx, "type")?;
+    let default = if kind.eq_ignore_ascii_case("submit") {
+        "Submit"
+    } else if kind.eq_ignore_ascii_case("reset") {
+        "Reset"
+    } else if kind.eq_ignore_ascii_case("button") {
+        ""
+    } else {
+        return None;
+    };
+    Some(view.value(idx, "value").unwrap_or(default)).filter(|label| !label.is_empty())
+}
+
+/// Whether `idx` is a link: an `<a>` with an `href` (HTML §4.6.1). A link
+/// takes focus and activates on Enter, and nothing here navigates: activation
+/// reports `click` for whatever handles it.
+pub fn is_link(view: MountedDom<'_>, idx: u32) -> bool {
+    view.node(idx).tag == "a" && view.value(idx, "href").is_some()
 }
 
 /// Classify a mounted node as an interactive control, or `None` for a plain
@@ -139,7 +180,7 @@ pub fn control_kind(view: MountedDom<'_>, idx: u32) -> Option<ControlKind> {
         // control of its own: pressing it reaches the select.
         "button" if view.parent(idx).and_then(|parent| select::button(view, parent)) == Some(idx) => None,
         "button" => Some(ControlKind::Button),
-        "input" => Some(input_control_kind(view.value(idx, "type"))),
+        "input" => input_control_kind(view.value(idx, "type")),
         "textarea" => Some(ControlKind::TextInput),
         "select" => Some(ControlKind::Select),
         "option" => Some(ControlKind::Option),
@@ -165,12 +206,9 @@ pub fn text_field_policy(state: &MountedUiInstance, idx: u32) -> TextFieldPolicy
             || matches!(view.value(idx, "readonly"), Some(value) if value != "false"),
         secret: field_variant::is_password(view, idx),
         multiline: field_variant::is_multiline(view, idx),
-        filter: if view
-            .value(idx, "inputmode")
-            .is_some_and(|value| value.trim().eq_ignore_ascii_case("numeric"))
-        {
-            TextInputFilter::Digits
-        } else if field_variant::is_numeric(view, idx) {
+        // `inputmode` only hints which keyboard to show (HTML §6.8.6); what
+        // a field accepts is its type's.
+        filter: if field_variant::is_numeric(view, idx) {
             TextInputFilter::Decimal
         } else {
             TextInputFilter::Unrestricted

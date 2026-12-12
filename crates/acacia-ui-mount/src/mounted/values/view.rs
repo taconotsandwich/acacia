@@ -155,11 +155,16 @@ impl<'a> MountedDom<'a> {
         matches!(self.value(idx, "disabled"), Some(value) if value != "false")
     }
 
-    /// The run stored at this index: an authored text node, or the writable
-    /// slot of an element authored empty. Neither form changes DOM topology.
+    /// The run stored at this index: an authored text node, the writable slot
+    /// of an element authored empty, or the label an `<input>` button shows.
+    /// None of these forms changes DOM topology.
     pub fn text(self, idx: u32) -> Option<&'a str> {
         let node = &self.dom.nodes[idx as usize];
-        self.nodes[idx as usize].text.as_deref().or_else(|| node.text())
+        self.nodes[idx as usize]
+            .text
+            .as_deref()
+            .or_else(|| node.text())
+            .or_else(|| crate::systems::controls::input_button_label(self, idx))
     }
 
     /// The element's own text, across its direct text runs.

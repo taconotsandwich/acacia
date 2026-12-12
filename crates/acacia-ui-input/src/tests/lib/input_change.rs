@@ -97,6 +97,32 @@ html, body { margin: 0; padding: 0; width: 200px; height: 200px; display: flex; 
     );
 }
 
+/// Focus leaving a field that was typed into keeps what was typed and reports
+/// it in `change` (HTML §4.10.5.5: the value is committed, never reverted).
+#[test]
+fn blurring_a_typed_field_keeps_its_value() {
+    let doc = r#"<html><head><style>
+html, body { margin: 0; padding: 0; width: 200px; height: 200px; display: flex; flex-direction: column; }
+#a, #b { width: 160px; height: 28px; }
+</style></head><body><input id="a" type="text" value="seed"><input id="b" type="text"></body></html>"#;
+    let (mut world, entity) = input_canvas(doc, 200, 200);
+    let [a, b] = ["#a", "#b"].map(|s| node_index(&world, entity, s));
+    pointer_frame(&mut world, [20.0, 14.0], &["LeftButton"]);
+    pointer_frame(&mut world, [20.0, 14.0], &[]);
+    key_frame(&mut world, [20.0, 14.0], &["End"]);
+    key_frame(&mut world, [20.0, 14.0], &[]);
+    type_frame(&mut world, [20.0, 14.0], "!");
+    world.resource_mut::<acacia_events::EngineEventQueue>().begin_frame();
+    pointer_frame(&mut world, [20.0, 42.0], &["LeftButton"]);
+    pointer_frame(&mut world, [20.0, 42.0], &[]);
+    assert_eq!(canvas(&world, entity).focused_node, Some(b));
+    assert_eq!(canvas(&world, entity).direct_text_content(a).as_deref(), Some("seed!"));
+    assert!(
+        frame_events(&world).contains(&(a, (UiEventId::Change, UiEventPhase::End), Some(UiPropertyId::TEXT))),
+        "the blur reports the typed value"
+    );
+}
+
 #[test]
 fn range_slider_emits_input_during_drag_and_change_on_release() {
     let doc = r#"<html><head><style>

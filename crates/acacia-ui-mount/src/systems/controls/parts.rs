@@ -125,7 +125,9 @@ pub(crate) fn slider_track_rect(view: MountedDom<'_>, idx: u32, content: &Rect) 
     }
 }
 
-fn slider_thumb_rect_in(view: MountedDom<'_>, idx: u32, content: &Rect, track: &Rect) -> Option<Rect> {
+/// The `(width, height)` of range input `idx`'s `::slider-thumb`, or `None`
+/// when it shows no thumb.
+pub(crate) fn slider_thumb_size(view: MountedDom<'_>, idx: u32, content: &Rect) -> Option<(f32, f32)> {
     let owner = view.style(idx);
     let thumb = view.parts.get(idx, PseudoElement::SliderThumb);
     if thumb.is_some_and(|p| p.display == Display::None || p.visibility != Visibility::Visible) {
@@ -134,8 +136,6 @@ fn slider_thumb_rect_in(view: MountedDom<'_>, idx: u32, content: &Rect, track: &
     if owner.appearance == Appearance::None && thumb.is_none() {
         return None;
     }
-    let fraction = slider_fraction(view, idx);
-    let fill_width = track.width * fraction;
     let default_knob = if owner.appearance == Appearance::Base {
         12.0
     } else {
@@ -147,14 +147,50 @@ fn slider_thumb_rect_in(view: MountedDom<'_>, idx: u32, content: &Rect, track: &
     let height = thumb.map_or(default_knob, |p| {
         resolve_part_length(p.height, content.height, default_knob)
     });
-    if width <= 0.0 || height <= 0.0 {
-        return None;
-    }
-    let center_x = if owner.direction == Direction::Rtl {
-        track.x + track.width - fill_width
+    (width > 0.0 && height > 0.0).then_some((width, height))
+}
+
+/// Where the thumb's centre travels as `(start, length)` along x: the
+/// `::slider-track`'s content box less half a `knob` at either end, so a
+/// thumb at either end of the range stays inside the track, as a browser's
+/// does.
+pub(crate) fn slider_travel(view: MountedDom<'_>, idx: u32, track: &Rect, knob: f32) -> (f32, f32) {
+    let (left, right) = view
+        .parts
+        .get(idx, PseudoElement::SliderTrack)
+        .map_or((0.0, 0.0), |part| {
+            let border = |style: BorderStyle, width: LengthPercentage| {
+                if matches!(style, BorderStyle::None | BorderStyle::Hidden) {
+                    0.0
+                } else {
+                    width.resolve(track.width).max(0.0)
+                }
+            };
+            (
+                border(part.border_style.left, part.border_width.left)
+                    + part.padding.left.resolve(track.width).max(0.0),
+                border(part.border_style.right, part.border_width.right)
+                    + part.padding.right.resolve(track.width).max(0.0),
+            )
+        });
+    let start = track.x + left + knob * 0.5;
+    (start, (track.width - left - right - knob).max(0.0))
+}
+
+/// The x of the thumb's centre for the slider's current value.
+fn slider_thumb_center(view: MountedDom<'_>, idx: u32, track: &Rect, knob: f32) -> f32 {
+    let (start, length) = slider_travel(view, idx, track, knob);
+    let fraction = slider_fraction(view, idx);
+    if view.style(idx).direction == Direction::Rtl {
+        start + length * (1.0 - fraction)
     } else {
-        track.x + fill_width
-    };
+        start + length * fraction
+    }
+}
+
+fn slider_thumb_rect_in(view: MountedDom<'_>, idx: u32, content: &Rect, track: &Rect) -> Option<Rect> {
+    let (width, height) = slider_thumb_size(view, idx, content)?;
+    let center_x = slider_thumb_center(view, idx, track, width);
     let center_y = track.y + track.height * 0.5;
     Some(Rect {
         x: center_x - width * 0.5,
@@ -192,9 +228,16 @@ pub(crate) fn slider_parts(view: MountedDom<'_>, idx: u32, content: &Rect, opaci
 
     let mut out = Vec::with_capacity(3);
     let track = slider_track_rect(view, idx, content);
-    let fraction = slider_fraction(view, idx);
-    let fill_width = track.width * fraction;
+    let knob = slider_thumb_size(view, idx, content).map_or(0.0, |(width, _)| width);
+    let center = slider_thumb_center(view, idx, &track, knob);
     let rtl = owner.direction == Direction::Rtl;
+    // The fill runs from where the range starts to the thumb's centre.
+    let fill_width = if rtl {
+        track.x + track.width - center
+    } else {
+        center - track.x
+    }
+    .clamp(0.0, track.width);
 
     // 1. Track
     let track_hidden = track_part.is_some_and(|p| p.display == Display::None || p.visibility != Visibility::Visible);

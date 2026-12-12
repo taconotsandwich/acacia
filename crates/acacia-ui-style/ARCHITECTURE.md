@@ -27,7 +27,7 @@ Package: `acacia-ui`. Zone: runtime.
 | `src/parser.rs`, `src/parser/` | stylesheet and value grammar, shorthands, at-rules |
 | `src/property.rs`, `src/property/` | typed property values and `registry` (`UiPropertyDescriptor`, including `scroll-snap-stop` at 394, `scroll-padding-*`/`scroll-margin-*` in 550-569 (animating as lengths) and the CSS 2.1 §17 table longhands in 570-589) |
 | `src/specified.rs` | `Declaration` (`set_custom_property_number`, `write_custom_property`), `SpecifiedValue`, `StyleDiagnostic`, `StyleRefusal` |
-| `src/selector.rs`, `src/selector/` | `CanonicalSelector` (`reads_style_attribute`), authored pseudo-classes, compile and match; what `:dir()` and `:lang()` match, the directionality (`direction.rs`) and content language (`language.rs`) |
+| `src/selector.rs`, `src/selector/` | `CanonicalSelector` (`reads_style_attribute`), authored pseudo-classes (`:link` and `:any-link` match an `a` or `area` with an `href`), compile and match; what `:dir()` and `:lang()` match, the directionality (`direction.rs`) and content language (`language.rs`) |
 | `src/cascade.rs`, `src/cascade/` | `StyleResolver`, `StyleContext`, structural matches, state reach, the user-agent stylesheets (`user_agent.rs`) |
 | `src/computed.rs` | `ComputedStyle` |
 | `src/style_rules.rs` | `StyleRules`: immutable rules, selector candidates, attribute reads and relational candidate index |

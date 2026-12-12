@@ -153,9 +153,13 @@ pub(super) fn apply(
         }
         return false;
     }
-    // A field Tab walks into has its whole text selected, so what is typed
-    // next replaces it rather than landing beside it.
-    if is_sequential(step) && control_kind(state.view(), target) == Some(ControlKind::TextInput) {
+    // An `<input>` Tab walks into has its whole text selected, so what is
+    // typed next replaces it; a `<textarea>` keeps the caret it holds, as
+    // browsers restore its selection rather than select its lines.
+    if is_sequential(step)
+        && control_kind(state.view(), target) == Some(ControlKind::TextInput)
+        && !controls::field_variant::is_multiline(state.view(), target)
+    {
         field_edit::apply_op(state, target, TextFieldOp::SelectAll);
     }
     focus::flush_field_commit(state, stream.as_deref_mut(), canvas, window, modifiers);

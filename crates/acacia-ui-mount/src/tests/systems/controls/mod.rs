@@ -1,6 +1,7 @@
 use super::*;
 
 mod field_lines;
+mod forms;
 mod radio_groups;
 
 #[test]
@@ -11,6 +12,11 @@ fn control_kind_classifies_by_tag() {
         ("input", &[("type", "radio")][..], Some(ControlKind::Radio)),
         ("input", &[("type", "range")][..], Some(ControlKind::Slider)),
         ("input", &[][..], Some(ControlKind::TextInput)),
+        ("input", &[("type", "hidden")][..], None),
+        ("input", &[("type", "Hidden")][..], None),
+        ("input", &[("type", "button")][..], Some(ControlKind::Button)),
+        ("input", &[("type", "submit")][..], Some(ControlKind::Button)),
+        ("input", &[("type", "RESET")][..], Some(ControlKind::Button)),
         ("textarea", &[][..], Some(ControlKind::TextInput)),
         // A fieldset arranges radios and a bar only reports; nothing presses
         // either, so neither is a control the input path drives.
@@ -21,6 +27,47 @@ fn control_kind_classifies_by_tag() {
         let state = mounted(tag, attrs);
         assert_eq!(control_kind(state.view(), CONTROL), kind, "<{tag}>");
     }
+}
+
+/// An `<input>` button shows its `value` as its own run, a submit or reset
+/// button with none shows the label HTML gives it (§4.10.5.1.18 and
+/// §4.10.5.1.20), and a `value` written at runtime relabels it.
+#[test]
+fn an_input_button_shows_its_value_or_its_default_label() {
+    for (attrs, label) in [
+        (&[("type", "submit")][..], Some("Submit")),
+        (&[("type", "reset")][..], Some("Reset")),
+        (&[("type", "button")][..], None),
+        (&[("type", "submit"), ("value", "Send")][..], Some("Send")),
+        (&[("type", "reset"), ("value", "")][..], None),
+        (&[("value", "typed")][..], None),
+    ] {
+        let state = mounted("input", attrs);
+        assert_eq!(state.view().text(CONTROL), label, "{attrs:?}");
+        assert_eq!(
+            crate::systems::controls::input_button_label(state.view(), CONTROL),
+            label,
+            "{attrs:?}"
+        );
+    }
+    let mut state = mounted("input", &[("type", "button")]);
+    assert!(state.live_node_mut(CONTROL).unwrap().set_value("value", "Go"));
+    assert_eq!(state.view().text(CONTROL), Some("Go"));
+    assert_eq!(mounted("div", &[("value", "x")]).view().text(CONTROL), None);
+}
+
+/// A hidden input is no labelable element, so a label naming it labels
+/// nothing (HTML §4.10.2).
+#[test]
+fn a_label_labels_no_hidden_input() {
+    let html = concat!(
+        r#"<html><body><label id="a" for="h">A</label><input id="h" type="hidden">"#,
+        r#"<label id="b" for="s">B</label><input id="s" type="submit"></body></html>"#,
+    );
+    let state = crate::MountedUiInstance::new(std::sync::Arc::new(crate::test_support::document(html)), None);
+    let id = |name: &str| state.find_authored_node(name).expect(name);
+    assert_eq!(label::labeled_control(state.view(), id("a")), None);
+    assert_eq!(label::labeled_control(state.view(), id("b")), Some(id("s")));
 }
 
 #[test]
@@ -59,6 +106,43 @@ fn a_number_field_without_bounds_keeps_a_value_below_zero() {
     let state = mounted("input", &[("type", "number"), ("value", "-5")]);
     assert_eq!(control_range(state.view(), CONTROL), (-f32::MAX, f32::MAX));
     assert_eq!(control_value(state.view(), CONTROL), -5.0);
+}
+
+/// HTML §4.10.5.1.13: a range input steps by 1 unless `step` says
+/// otherwise, `step="any"` allows every value, and the value lands on the
+/// nearest step from `min` that is not past `max`, the larger of two equally
+/// near; its default, the midpoint, lands there too.
+#[test]
+fn a_range_input_value_lands_on_its_step() {
+    for (attrs, value) in [
+        (&[("min", "0"), ("max", "5")][..], 3.0),
+        (&[("min", "0"), ("max", "5"), ("value", "2.4")][..], 2.0),
+        (&[("min", "0"), ("max", "5"), ("step", "any")][..], 2.5),
+        (&[("min", "0"), ("max", "5"), ("step", "-1"), ("value", "1.5")][..], 2.0),
+        (&[("min", "1"), ("max", "10"), ("step", "3"), ("value", "10")][..], 10.0),
+        (&[("min", "0"), ("max", "10"), ("step", "3"), ("value", "10")][..], 9.0),
+        (
+            &[("min", "0"), ("max", "1"), ("step", "0.25"), ("value", "0.6")][..],
+            0.5,
+        ),
+    ] {
+        let mut all = vec![("type", "range")];
+        all.extend_from_slice(attrs);
+        let state = mounted("input", &all);
+        assert_eq!(control_value(state.view(), CONTROL), value, "{attrs:?}");
+    }
+    let mut state = mounted(
+        "input",
+        &[("type", "range"), ("min", "0"), ("max", "10"), ("step", "3")],
+    );
+    assert_eq!(set_control_value(&mut state, CONTROL, 7.4), Some(6.0));
+    assert_eq!(state.view().value(CONTROL, "value"), Some("6"));
+    let mut number = mounted("input", &[("type", "number"), ("step", "3")]);
+    assert_eq!(
+        set_control_value(&mut number, CONTROL, 7.4),
+        Some(7.4),
+        "a number field is not snapped to its step"
+    );
 }
 
 #[test]

@@ -152,18 +152,42 @@ fn step_degenerate_span_is_min() {
     }
 }
 
+/// HTML §4.10.5.3.8: `any` allows every value, and a step that is missing,
+/// invalid, zero or negative is the control's default step.
 #[test]
 fn parse_step_handles_positive_numbers_any_and_invalid() {
-    assert_eq!(parse_step(None), None);
-    assert_eq!(parse_step(Some("")), None);
-    assert_eq!(parse_step(Some("any")), None);
-    assert_eq!(parse_step(Some(" ANY ")), None);
-    assert_eq!(parse_step(Some("0")), None);
-    assert_eq!(parse_step(Some("-2")), None);
-    assert_eq!(parse_step(Some("NaN")), None);
-    assert_eq!(parse_step(Some("inf")), None);
-    assert_eq!(parse_step(Some("0.5")), Some(0.5));
-    assert_eq!(parse_step(Some(" 10 ")), Some(10.0));
+    for default in [None, Some(1.0)] {
+        assert_eq!(parse_step(None, default), default);
+        assert_eq!(parse_step(Some(""), default), default);
+        assert_eq!(parse_step(Some("0"), default), default);
+        assert_eq!(parse_step(Some("-2"), default), default);
+        assert_eq!(parse_step(Some("NaN"), default), default);
+        assert_eq!(parse_step(Some("inf"), default), default);
+        assert_eq!(parse_step(Some("any"), default), None);
+        assert_eq!(parse_step(Some(" ANY "), default), None);
+        assert_eq!(parse_step(Some("0.5"), default), Some(0.5));
+        assert_eq!(parse_step(Some(" 10 "), default), Some(10.0));
+    }
+}
+
+/// HTML §4.10.5.1.13: a value lands on the nearest `min + n * step`, the
+/// larger of two equally near, and never past `max`, even when `max` is not
+/// on a step; a step longer than the span leaves `min`.
+#[test]
+fn snap_step_rounds_half_up_and_stays_on_a_step_below_max() {
+    assert_eq!(snap_step(2.5, 0.0, 5.0, 1.0), 3.0);
+    assert_eq!(snap_step(-2.5, -5.0, 5.0, 1.0), -2.0);
+    assert_eq!(snap_step(7.0, 1.0, 10.0, 3.0), 7.0);
+    assert_eq!(snap_step(8.5, 1.0, 10.0, 3.0), 10.0);
+    assert_eq!(snap_step(9.9, 0.0, 10.0, 3.0), 9.0);
+    assert_eq!(snap_step(100.0, 0.0, 10.0, 3.0), 9.0);
+    assert_eq!(snap_step(-100.0, 2.0, 10.0, 3.0), 2.0);
+    assert_eq!(snap_step(4.0, 0.0, 5.0, 20.0), 0.0);
+    assert_eq!(snap_step(1.0, 0.0, 1.0, 0.1), 1.0);
+    assert_eq!(snap_step(0.96, 0.0, 1.0, 0.1), 1.0);
+    assert_eq!(snap_step(0.31, 0.0, 1.0, 0.1), 0.3);
+    assert_eq!(snap_step(f32::NAN, 0.0, 1.0, 0.1), 0.0);
+    assert_eq!(snap_step(0.37, 0.0, 1.0, 0.0), 0.37);
 }
 
 #[test]
@@ -171,7 +195,7 @@ fn value_from_pointer_and_keys_honor_explicit_step() {
     assert_eq!(value_from_pointer(24.0, 0.0, 100.0, 0.0, 0.0, 100.0, Some(10.0)), 20.0);
     assert_eq!(value_from_pointer(25.0, 0.0, 100.0, 0.0, 0.0, 100.0, Some(10.0)), 30.0);
     assert_eq!(value_from_pointer(96.0, 0.0, 100.0, 0.0, 0.0, 15.0, Some(10.0)), 10.0);
-    assert_eq!(value_from_pointer(100.0, 0.0, 100.0, 0.0, 0.0, 15.0, Some(10.0)), 15.0);
+    assert_eq!(value_from_pointer(100.0, 0.0, 100.0, 0.0, 0.0, 15.0, Some(10.0)), 10.0);
     assert_eq!(value_from_pointer(35.0, 0.0, 100.0, 0.0, -10.0, 10.0, Some(5.0)), -5.0);
 
     assert_eq!(step_value(10.0, 0.0, 100.0, Some(10.0), StepOp::Increment), 20.0);
@@ -181,6 +205,9 @@ fn value_from_pointer_and_keys_honor_explicit_step() {
     assert_eq!(step_value(95.0, 0.0, 100.0, Some(10.0), StepOp::Increment), 100.0);
     assert_eq!(step_value(50.0, 0.0, 100.0, Some(10.0), StepOp::Home), 0.0);
     assert_eq!(step_value(50.0, 0.0, 100.0, Some(10.0), StepOp::End), 100.0);
+    assert_eq!(step_value(9.0, 0.0, 10.0, Some(3.0), StepOp::Increment), 9.0);
+    assert_eq!(step_value(3.0, 0.0, 10.0, Some(3.0), StepOp::End), 9.0);
+    assert_eq!(step_value(4.0, 1.0, 10.0, Some(3.0), StepOp::Decrement), 1.0);
 }
 
 /// A step that is not positive is no step at all, for the keyboard and the

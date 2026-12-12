@@ -366,7 +366,9 @@ pub(super) fn tooltips(
     modifiers: UiActionModifiers,
     now: f64,
 ) {
-    let wanted = bound.and_then(|node| tooltip_for(state, node));
+    let wanted = bound
+        .and_then(|node| tooltip_for(state, node))
+        .or_else(|| focused_interest(state));
     if let Some(hover) = state.tooltip_hover {
         if wanted == Some((hover.invoker, hover.tooltip)) {
             if let Some(active) = &mut state.tooltip_hover {
@@ -472,6 +474,20 @@ fn tooltip_for(state: &MountedUiInstance, hovered: u32) -> Option<(u32, u32)> {
     None
 }
 
+/// The `(invoker, tooltip)` pair of the element focus was moved onto by the
+/// keyboard, when its `interestfor` names a hint: focus shows interest as
+/// hovering does. A `title` is the pointer's alone, as in browsers.
+fn focused_interest(state: &MountedUiInstance) -> Option<(u32, u32)> {
+    let invoker = state.focused_node.filter(|_| state.focus_visible)?;
+    let view = state.view();
+    let tooltip = authored::invoker_target(state, invoker, authored::INTEREST_FOR)?;
+    (authored::tag(view, tooltip) == Some(UiPopupTag::Tooltip)
+        && view.is_visible(tooltip)
+        && view.style(tooltip).visibility == Visibility::Visible
+        && says_something(view, tooltip))
+    .then_some((invoker, tooltip))
+}
+
 /// Whether `node` or anything inside it has words to show. A hint bound to
 /// words that are empty for now, such as a row with nothing to report, has
 /// nothing to say until they are filled in.
@@ -528,12 +544,22 @@ pub(super) fn context_menu(
     witness.raised = Some((canvas, menu));
 }
 
+/// The `command` keywords HTML builds in (HTML §4.10.6).
+const BUILT_IN_COMMANDS: [&str; 6] = [
+    "show-modal",
+    "close",
+    "request-close",
+    "show-popover",
+    "hide-popover",
+    "toggle-popover",
+];
+
 /// Executes built-in invoker commands (`show-modal`, `close`, `request-close`,
 /// `show-popover`, `hide-popover`, `toggle-popover`) targeting `commandfor`
 /// on the nearest activatable ancestor of `target`.
 pub(super) fn invoke_command(
     state: &mut MountedUiInstance,
-    stream: Option<&mut UiActionSink<'_>>,
+    mut stream: Option<&mut UiActionSink<'_>>,
     canvas: acacia_core::Entity,
     modifiers: UiActionModifiers,
     target: u32,
@@ -554,6 +580,25 @@ pub(super) fn invoke_command(
     let Some(popup) = authored::invoker_target(state, invoker, authored::COMMAND_FOR) else {
         return false;
     };
+    if !BUILT_IN_COMMANDS.contains(&command.as_str()) {
+        return false;
+    }
+    // The target hears `command` before the built-in runs (HTML §4.10.6, the
+    // `command` attribute's activation behaviour). Events reach scripts after
+    // the frame, so nothing can cancel the built-in.
+    let source = UiActionSource::new(state, popup);
+    push_ui_event(
+        stream.as_deref_mut(),
+        canvas,
+        source,
+        state.target_window,
+        UiEventId::Command.at(UiEventPhase::End),
+        modifiers,
+        UiActionPayloadData::Command(UiActionCommand {
+            action: UiActionId::from_name(&command),
+            argument: UiOptionValue::none(),
+        }),
+    );
     match command.as_str() {
         "show-modal" => {
             open_invoked(state, stream, canvas, invoker, popup, true, modifiers);
@@ -636,6 +681,11 @@ pub(super) fn submit_or_cancel(
         return false;
     };
     let owner = controls::nearest_activatable_ancestor(state.view(), target).unwrap_or(target);
+    // A button in a form answers to the form, as HTML's do; only one outside
+    // any form submits or cancels the popup it sits in.
+    if controls::form::owner(state.view(), owner).is_some() {
+        return false;
+    }
     let Some((key, reason)) = submission(state, popup, owner) else {
         return false;
     };

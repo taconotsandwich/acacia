@@ -349,6 +349,41 @@ fn ua_hides_document_metadata_elements() {
     }
 }
 
+/// HTML §15.3.1: `input[type=hidden i] { display: none }`, and the three
+/// button types take the button's look rather than a text field's.
+#[test]
+fn ua_hides_a_hidden_input_and_styles_input_buttons_as_buttons() {
+    for kind in ["hidden", "HIDDEN"] {
+        let dom = TestDom::single("input").with_attribute("type", kind);
+        assert_eq!(resolve_style(&dom, 0, None, &[]).display, Display::None, "{kind}");
+    }
+    let text = resolve_style(&TestDom::single("input"), 0, None, &[]);
+    let button = resolve_style(&TestDom::single("button"), 0, None, &[]);
+    for kind in ["button", "submit", "Reset"] {
+        let dom = TestDom::single("input").with_attribute("type", kind);
+        let style = resolve_style(&dom, 0, None, &[]);
+        assert_eq!(style.display, button.display, "{kind}");
+        assert_eq!(style.background_color, button.background_color, "{kind}");
+        assert_eq!(style.padding, button.padding, "{kind}");
+        assert_eq!(style.cursor, button.cursor, "{kind}");
+        assert_ne!(style.cursor, text.cursor, "{kind}");
+    }
+}
+
+/// HTML §4.16.2: `:link` and `:any-link` match an `a` with an `href`, and
+/// nothing is ever visited, so the two agree.
+#[test]
+fn link_pseudo_classes_match_an_anchor_with_an_href() {
+    for pseudo in ["link", "any-link"] {
+        let sheet = parse_stylesheet(&format!(":{pseudo} {{ opacity: 0.5; }}")).unwrap();
+        let opacity = |dom: TestDom| resolve_style(&dom, 0, None, std::slice::from_ref(&sheet)).opacity;
+        assert_eq!(opacity(TestDom::single("a").with_attribute("href", "")), 0.5, "{pseudo}");
+        assert_eq!(opacity(TestDom::single("A").with_attribute("href", "#x")), 0.5, "{pseudo}");
+        assert_eq!(opacity(TestDom::single("a")), 1.0, "{pseudo}");
+        assert_eq!(opacity(TestDom::single("div").with_attribute("href", "#x")), 1.0, "{pseudo}");
+    }
+}
+
 #[test]
 fn author_overrides_ua_at_equal_specificity() {
     // UA: body { margin: 8px; }  (type selector, specificity = 1)

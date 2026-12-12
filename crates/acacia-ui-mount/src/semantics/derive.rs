@@ -326,6 +326,9 @@ fn name_of(view: MountedDom<'_>, index: u32, role: UiSemanticRole) -> Option<Str
     if role == UiSemanticRole::TextInput {
         return None;
     }
+    if let Some(label) = crate::systems::controls::input_button_label(view, index) {
+        return Some(label.to_owned());
+    }
     role.supports_name_from_content()
         .then(|| accessible_subtree_text(view, index, None))
         .flatten()

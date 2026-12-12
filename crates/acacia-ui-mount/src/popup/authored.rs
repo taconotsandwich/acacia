@@ -85,6 +85,12 @@ pub fn tag(view: MountedDom<'_>, node: u32) -> Option<UiPopupTag> {
     (view.node(node).tag == "dialog").then_some(UiPopupTag::Dialog)
 }
 
+/// Whether `node` is in HTML's auto popover state: `popover` empty or `auto`
+/// (HTML §6.12). Only one chain of auto popovers is open at a time.
+pub(crate) fn is_auto_popover(view: MountedDom<'_>, node: u32) -> bool {
+    matches!(view.value(node, POPOVER).map(str::trim), Some("" | "auto"))
+}
+
 /// Non-modal popup behavior for `node`, reading `popover`, `closedby`, and tag defaults.
 pub fn behavior(view: MountedDom<'_>, node: u32) -> UiPopupBehavior {
     behavior_with_modal(view, node, false)
@@ -104,10 +110,8 @@ fn behavior_with_modal(view: MountedDom<'_>, node: u32, modal: bool) -> UiPopupB
         };
     }
     let (dismiss_on_click_away, dismiss_on_escape) = match tag(view, node) {
-        Some(UiPopupTag::Popover) => match view.value(node, POPOVER).map(str::trim) {
-            Some("" | "auto") => (true, true),
-            _ => (false, false),
-        },
+        Some(UiPopupTag::Popover) if is_auto_popover(view, node) => (true, true),
+        Some(UiPopupTag::Popover) => (false, false),
         Some(UiPopupTag::Tooltip) => (true, true),
         Some(UiPopupTag::Dialog) => (false, modal),
         None => (true, true),
@@ -156,8 +160,18 @@ pub fn placement(view: MountedDom<'_>, node: u32) -> UiPopupPlacement {
 
 /// Resolves an element reference attribute (`interestfor`, `commandfor`, or `acacia-contextmenu`)
 /// from `invoker` to its local DOM target.
+///
+/// `interestfor` and `commandfor` are HTML IDREFs: the value is the id, taken
+/// as written, so `"#menu"` names an element whose id is `#menu`.
+/// `acacia-contextmenu` is the engine's own and also reads a leading `#`,
+/// surrounding whitespace, and `none` for no menu.
 pub fn invoker_target(state: &MountedUiInstance, invoker: u32, attribute: &str) -> Option<u32> {
-    let named = state.view().value(invoker, attribute)?.trim().trim_start_matches('#');
+    let value = state.view().value(invoker, attribute)?;
+    let named = if attribute == CONTEXT_MENU {
+        value.trim().trim_start_matches('#')
+    } else {
+        value
+    };
     if named.is_empty() || (attribute == CONTEXT_MENU && named == "none") {
         return None;
     }

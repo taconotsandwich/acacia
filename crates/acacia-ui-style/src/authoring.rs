@@ -54,6 +54,8 @@ const PSEUDO_CLASSES: &[&str] = &[
     "popover-open",
     "modal",
     "placeholder-shown",
+    "link",
+    "any-link",
     "state",
     "dir",
     "lang",

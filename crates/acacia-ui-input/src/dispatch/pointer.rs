@@ -390,6 +390,12 @@ pub(super) fn release(
         .and_then(|point| release_click_target(state, target, point))?;
     let key = UiEventId::Click.at(UiEventPhase::End);
     push_pointer(state, stream.as_deref_mut(), routed, click_target, key, facts);
+    // A label's activation is a click at its control (HTML §4.10.4), so the
+    // control hears the click it is about to act on, with this pointer's
+    // facts as browsers forward them.
+    if let Some(control) = controls::label::activatable_target(state.view(), click_target) {
+        push_pointer(state, stream.as_deref_mut(), routed, control, key, facts);
+    }
     let invoked = invoke_pointer(
         state,
         stream.as_deref_mut(),

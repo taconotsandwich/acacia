@@ -1,0 +1,116 @@
+//! What a form's buttons are, what Enter in one of its fields submits, and
+//! what resetting it restores (HTML §4.10.6, §4.10.21).
+
+use crate::UiDocumentStore;
+use crate::systems::controls::form::{self, ImplicitSubmission};
+use crate::test_support::systems::navigation_world;
+
+const PAGE: &str = r#"<html><body>
+<form id="signin">
+  <input id="name" value="ada">
+  <input id="secret" type="password">
+  <button id="go">Go</button>
+  <button id="clear" type="reset">Clear</button>
+  <button id="plain" type="button">Plain</button>
+  <input id="send" type="submit">
+  <input id="RESET" type="RESET">
+</form>
+<form id="search"><input id="query"><input id="pick" type="checkbox"></form>
+<form id="pair"><input id="first"><input id="second"></form>
+<form id="locked">
+  <input id="locked-field"><button id="off" disabled>Off</button><button id="later">Later</button>
+</form>
+<form id="settings">
+  <input id="on" type="checkbox" checked>
+  <input id="off-box" type="checkbox">
+  <input id="a" type="radio" name="g" checked>
+  <input id="b" type="radio" name="g">
+  <input id="level" type="range" value="30">
+  <input id="mid" type="range" min="0" max="10">
+  <input id="label" value="first">
+  <textarea id="notes">one
+two</textarea>
+</form>
+<button id="outside">Outside</button>
+</body></html>"#;
+
+#[test]
+fn a_button_submits_unless_its_type_says_reset_or_button() {
+    let (world, canvas) = navigation_world(PAGE);
+    let store = world.resource::<UiDocumentStore>();
+    let state = store.get(canvas).unwrap();
+    let view = state.view();
+    let id = |selector: &str| state.find_authored_node(selector).expect(selector);
+    for (selector, submits, resets) in [
+        ("go", true, false),
+        ("clear", false, true),
+        ("plain", false, false),
+        ("send", true, false),
+        ("RESET", false, true),
+        ("name", false, false),
+        ("outside", true, false),
+    ] {
+        assert_eq!(form::is_submit_button(view, id(selector)), submits, "{selector}");
+        assert_eq!(form::is_reset_button(view, id(selector)), resets, "{selector}");
+    }
+    assert_eq!(form::owner(view, id("go")), Some(id("signin")));
+    assert_eq!(form::owner(view, id("outside")), None);
+}
+
+/// HTML §4.10.21.2: Enter activates the form's first submit button; a form
+/// with none submits itself when the field is its only one that blocks
+/// implicit submission; a disabled default button submits nothing.
+#[test]
+fn enter_submits_through_the_default_button_or_a_lone_field() {
+    let (world, canvas) = navigation_world(PAGE);
+    let store = world.resource::<UiDocumentStore>();
+    let state = store.get(canvas).unwrap();
+    let view = state.view();
+    let id = |selector: &str| state.find_authored_node(selector).expect(selector);
+    assert_eq!(
+        form::implicit_submission(view, id("secret")),
+        Some(ImplicitSubmission::Activate(id("go")))
+    );
+    assert_eq!(
+        form::implicit_submission(view, id("query")),
+        Some(ImplicitSubmission::Submit(id("search"))),
+        "a checkbox does not block implicit submission"
+    );
+    assert_eq!(form::implicit_submission(view, id("first")), None);
+    assert_eq!(form::implicit_submission(view, id("locked-field")), None);
+}
+
+/// HTML §4.10.21.4: a reset puts every control back as it was written.
+#[test]
+fn a_reset_restores_what_each_control_was_written_with() {
+    let (mut world, canvas) = navigation_world(PAGE);
+    let store = world.resource_mut::<UiDocumentStore>();
+    let state = store.get_mut(canvas).unwrap();
+    let id =
+        |state: &crate::mounted::MountedUiInstance, selector: &str| state.find_authored_node(selector).expect(selector);
+    let [on, off, a, b, level, mid, label, notes, settings] =
+        ["on", "off-box", "a", "b", "level", "mid", "label", "notes", "settings"].map(|selector| id(state, selector));
+    crate::systems::controls::set_checked(state, on, false);
+    crate::systems::controls::set_checked(state, off, true);
+    crate::systems::controls::set_checked(state, b, true);
+    crate::systems::controls::set_control_value(state, level, 80.0);
+    crate::systems::controls::set_control_value(state, mid, 2.0);
+    for (field, typed) in [(label, "second"), (notes, "three")] {
+        state.live_node_mut(field).unwrap().write_text(typed).unwrap();
+    }
+    assert!(!state.is_checked(a));
+
+    assert!(form::reset(state, settings));
+    assert_eq!(
+        [on, off, a, b].map(|toggle| state.is_checked(toggle)),
+        [true, false, true, false]
+    );
+    assert_eq!(crate::systems::controls::control_value(state.view(), level), 30.0);
+    assert_eq!(crate::systems::controls::control_value(state.view(), mid), 5.0);
+    assert_eq!(state.direct_text_content(label).as_deref(), Some("first"));
+    assert_eq!(state.direct_text_content(notes).as_deref(), Some("one\ntwo"));
+    assert!(
+        !form::reset(state, settings),
+        "a form already as written does not change"
+    );
+}

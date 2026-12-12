@@ -110,6 +110,7 @@ pub fn is_focusable(view: MountedDom<'_>, node: u32) -> bool {
                 .is_some_and(|parent| matches!(view.node(parent).tag.as_str(), "acacia-list-view" | "table")))
         || (live.node().tag == "th" && matches!(view.value(node, "acacia-sortable"), Some("" | "true")))
         || control_kind(view, node).is_some_and(|kind| kind != ControlKind::Option)
+        || controls::is_link(view, node)
 }
 
 /// Whether the author wrote `node` to take no focus, with `acacia-focusable="false"`.

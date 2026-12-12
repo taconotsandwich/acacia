@@ -38,11 +38,13 @@ html, body { margin: 0; padding: 0; width: 400px; height: 400px; }
 <dialog id="dlg-req" closedby="closerequest" open=""></dialog>
 <dialog id="dlg-none" closedby="none"></dialog>
 <select id="sel"><option value="a">A</option></select>
-<button id="inv-delay" interestfor="#pop-hint"></button>
+<button id="inv-delay" interestfor="pop-hint"></button>
 <button id="inv-empty" interestfor=""></button>
 <button id="inv-none-target" interestfor="none"></button>
 <div id="none"></div>
-<button id="cmd-btn" command="show-popover" commandfor="#pop-empty"></button>
+<button id="cmd-btn" command="show-popover" commandfor="pop-empty"></button>
+<button id="cmd-hash" command="show-popover" commandfor="#pop-empty"></button>
+<button id="inv-hash" interestfor="#pop-hint"></button>
 <div id="ctx-host" acacia-contextmenu="ctx-menu">
   <span id="ctx-child"></span>
   <span id="ctx-none" acacia-contextmenu="none"><span id="ctx-none-child"></span></span>
@@ -202,6 +204,9 @@ fn authored_tags_behaviors_closedby_placements_and_delays_match_web_attributes()
     );
     assert_eq!(authored::invoker_target(&state, id("#ctx-none"), "acacia-contextmenu"), None);
     assert_eq!(authored::invoker_target(&state, id("#cmd-btn"), authored::COMMAND_FOR), Some(pop_empty));
+    // An IDREF is the id as written: a leading `#` is part of the name.
+    assert_eq!(authored::invoker_target(&state, id("#cmd-hash"), authored::COMMAND_FOR), None);
+    assert_eq!(authored::invoker_target(&state, id("#inv-hash"), authored::INTEREST_FOR), None);
 
     assert!(authored::keeps_secondary_press(state.view(), id("#ctx-none")));
     assert!(!authored::keeps_secondary_press(state.view(), id("#ctx-host")));
@@ -483,4 +488,50 @@ fn unanchored_dialog_layout_matches_html_rendering_rules() {
         [19.0, 19.0, 362.0, 162.0],
         "oversized modal dialog without border or padding is capped at calc(100% - 6px - 2em)"
     );
+}
+
+/// HTML §6.12.2: showing an auto popover hides every other open auto popover
+/// that is not one of its ancestors. A popover opened from inside another, or
+/// written inside it, keeps it open; a manual popover stays whatever opens.
+#[test]
+fn showing_an_auto_popover_hides_the_other_auto_popovers_but_not_its_ancestors() {
+    let html = r#"<html><head><style>html, body { margin: 0; width: 400px; height: 400px; }</style></head><body>
+<div id="first" popover="auto"><button id="opener">Open</button><div id="inner" popover="">Inner</div></div>
+<div id="nested" popover="auto">Nested</div>
+<div id="second" popover="auto">Second</div>
+<div id="manual" popover="manual">Manual</div>
+</body></html>"#;
+    let (mut world, canvas) = navigation_world(html);
+    let node = |world: &acacia_ecs::World, selector: &str| {
+        let store = world.resource::<crate::UiDocumentStore>();
+        store.get(canvas).unwrap().find_authored_node(&selector[1..]).expect(selector)
+    };
+    let selectors = ["#first", "#opener", "#inner", "#nested", "#second", "#manual"];
+    let [first, opener, inner, nested, second, manual] = selectors.map(|selector| node(&world, selector));
+    let open = |world: &mut acacia_ecs::World, popup: u32, anchor: Option<u32>| {
+        let store = world.resource_mut::<crate::UiDocumentStore>();
+        let state = store.get_mut(canvas).unwrap();
+        let element = state.identify(popup);
+        let anchor = anchor.map(|anchor| state.identify(anchor));
+        assert!(crate::try_presentation_open_popup(state, None, canvas, element, anchor).unwrap());
+    };
+    let open_now = |world: &acacia_ecs::World| -> Vec<u32> {
+        let store = world.resource::<crate::UiDocumentStore>();
+        let state = store.get(canvas).unwrap();
+        [first, inner, nested, second, manual]
+            .into_iter()
+            .filter(|&popup| state.popups.is_open(popup))
+            .collect()
+    };
+
+    open(&mut world, manual, None);
+    open(&mut world, first, None);
+    open(&mut world, nested, Some(opener));
+    assert_eq!(open_now(&world), [first, nested, manual]);
+    // `nested` hangs off `first` but is no ancestor of `inner`, so it goes.
+    open(&mut world, inner, None);
+    assert_eq!(open_now(&world), [first, inner, manual]);
+
+    open(&mut world, second, None);
+    assert_eq!(open_now(&world), [second, manual]);
 }

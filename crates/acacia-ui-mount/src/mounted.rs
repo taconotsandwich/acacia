@@ -352,6 +352,9 @@ pub struct MountedUiInstance {
     /// The element the last click on this canvas landed on, which the next
     /// click of a streak pairs with into a `dblclick`.
     pub last_click: Option<acacia_ui_api::UiElementId>,
+    /// The button Space went down on. HTML activates a button as Space comes
+    /// back up, and only if it is still the button focus is on.
+    pub space_activation: Option<u32>,
     /// Nodes recycled since the last gesture sync so `acacia-input` forgets them.
     pub forgotten_gesture_nodes: Vec<u32>,
     /// The drag this canvas is following: what it carries, and what it is over.
@@ -489,6 +492,7 @@ impl MountedUiInstance {
             pending_field_commit: None,
             slider_drag_commit: None,
             last_click: None,
+            space_activation: None,
             forgotten_gesture_nodes: Vec::new(),
             drag: DragState::default(),
             scrollbar_grab: None,

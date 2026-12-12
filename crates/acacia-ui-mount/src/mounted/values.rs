@@ -279,10 +279,28 @@ impl MountedUiInstance {
                 self.sync_selection_aria(parent);
             }
         }
+        self.relabel_input_button(idx, name);
         if let Some(select) = select_owner {
             self.notify_select_option_attribute(idx, select, name, had_enabled);
         }
         true
+    }
+
+    /// Lay an `<input>` button out again once `value`, the label it shows as
+    /// its own run, changed.
+    fn relabel_input_button(&mut self, idx: u32, name: &str) {
+        if name != "value"
+            || self.dom().nodes[idx as usize].tag != "input"
+            || crate::systems::controls::control_kind(self.view(), idx)
+                != Some(crate::systems::controls::ControlKind::Button)
+        {
+            return;
+        }
+        self.mark_dirty_slot(idx, DirtyFlags::LAYOUT_DIRTY | DirtyFlags::PAINT_DIRTY);
+        if !self.inline_layout.manages(idx) && !self.inline_layout.contexts.contains_key(&idx) {
+            self.queue_layout_subtree(idx);
+            crate::systems::inline_layout::stage_context(self, idx);
+        }
     }
 
     pub(super) fn clear_value_slot(&mut self, idx: u32, name: &str) -> bool {
@@ -301,6 +319,7 @@ impl MountedUiInstance {
         if self.dom().nodes[idx as usize].tag == "progress" && matches!(name, "value" | "max") {
             self.mark_dirty_slot(idx, DirtyFlags::PAINT_DIRTY);
         }
+        self.relabel_input_button(idx, name);
         self.apply_svg_attribute_invalidation(idx, name);
         if name == crate::popup::authored::TITLE {
             self.sync_tooltip_node(idx);

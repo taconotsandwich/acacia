@@ -400,3 +400,21 @@ fn tab_into_a_field_selects_its_whole_text() {
         "a field reached by Tab should have its whole text selected"
     );
 }
+
+/// A textarea reached by Tab keeps its caret rather than having its lines
+/// selected, as Chromium's `HTMLTextAreaElement::UpdateSelectionOnFocus`
+/// restores the selection it holds: what is typed next lands at the caret.
+#[test]
+fn tab_into_a_textarea_keeps_its_caret() {
+    let page = SHARED_KEYS.replace(
+        r#"<input id="level" type="range" min="0" max="10" value="5">"#,
+        "<textarea id=\"level\">one\ntwo</textarea>",
+    );
+    let (mut world, entity) = navigation_world(&page);
+    let notes = node_index(&world, entity, "#level");
+
+    click_at(&mut world, AT_TEXT_FIELD);
+    tab_key(&mut world);
+    assert_eq!(focused(&world, entity), Some(notes));
+    assert_eq!(canvas(&world, entity).selection().range(), 0..0);
+}
