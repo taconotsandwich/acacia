@@ -124,7 +124,7 @@ fn read_shape_position(input: &mut Parser<'_>) -> Result<BackgroundPosition, ()>
     if input.try_parse(|i| i.expect_ident_matching("at")).is_err() {
         return Ok(centre());
     }
-    parse_background_position(input)
+    parse_position(input)
 }
 
 fn centre() -> BackgroundPosition {

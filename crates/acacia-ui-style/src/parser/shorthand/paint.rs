@@ -38,7 +38,7 @@ fn parse_background_layer<'i>(input: &mut Parser<'i>) -> Result<BackgroundLayer,
             continue;
         }
         if layer.position.is_none()
-            && let Ok(pos) = input.try_parse(parse_position)
+            && let Ok(pos) = input.try_parse(parse_bg_position)
         {
             layer.position = Some(pos);
             if input.try_parse(|i| i.expect_delim('/')).is_ok() {

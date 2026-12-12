@@ -22,7 +22,7 @@ macro_rules! rows_image {
             kinds [Keyword], editor control::KEYWORD, damage PAINT;
 
         211, "object-position", ObjectPosition -> object_position,
-            grammar grammar!(parse_background_position => CssProperty::ObjectPosition),
+            grammar grammar!(parse_standalone_position => CssProperty::ObjectPosition),
             initial "50% 50%",
             animate Vector,
             kinds [Position2], editor control::TEXT, damage PAINT;

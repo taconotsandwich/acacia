@@ -267,6 +267,53 @@ fn rejects_background_values_without_supported_semantics() {
 }
 
 #[test]
+fn only_the_background_keeps_the_three_value_position() {
+    let three = BackgroundPosition {
+        x: BackgroundPositionAxis::End(LengthPercentage::Px(10.0)),
+        y: BackgroundPositionAxis::Offset(LengthPercentage::Percent(50.0)),
+    };
+    assert_eq!(
+        inline_longhand("background-position", "right 10px center"),
+        CssProperty::BackgroundPosition(vec![three])
+    );
+    assert!(
+        properties(".x { background: url(\"bg.png\") right 10px center; }")
+            .contains(&CssProperty::BackgroundPosition(vec![three]))
+    );
+
+    let four = BackgroundPosition {
+        x: BackgroundPositionAxis::End(LengthPercentage::Px(10.0)),
+        y: BackgroundPositionAxis::Start(LengthPercentage::Px(4.0)),
+    };
+    assert_eq!(
+        inline_longhand("object-position", "right 10px top 4px"),
+        CssProperty::ObjectPosition(four)
+    );
+    assert_eq!(
+        inline_longhand("mask-position", "top 4px right 10px"),
+        CssProperty::MaskPosition(four)
+    );
+    assert!(
+        properties(".x { mask: url(\"m.png\") right 10px top 4px; }").contains(&CssProperty::MaskPosition(four))
+    );
+
+    // `<position>` (CSS Values 4 § 9.1) has no three-value form.
+    for css in [
+        ".x { object-position: right 10px center; }",
+        ".x { object-position: left top 10px; }",
+        ".x { mask-position: center bottom 8px; }",
+        ".x { mask-position: top 12px left; }",
+        ".x { mask: url(\"m.png\") right 10px center; }",
+        ".x { background-image: radial-gradient(at right 10px center, red, blue); }",
+        ".x { background-image: conic-gradient(at center bottom 8px, red, blue); }",
+        ".x { clip-path: circle(10px at right 10px center); }",
+        ".x { clip-path: ellipse(10px 20px at top 12px left); }",
+    ] {
+        assert!(properties(css).is_empty(), "css: {css}");
+    }
+}
+
+#[test]
 fn checked_and_disabled_pseudo_classes_are_supported_selectors() {
     // These parse cleanly and produce a rule with no diagnostics.
     for css in [

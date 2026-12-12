@@ -503,22 +503,38 @@ impl BackgroundPositionToken {
     }
 }
 
-pub(crate) fn parse_background_position<'i>(input: &mut Parser<'i>) -> Result<BackgroundPosition, ()> {
+/// `object-position` and `mask-position`: a `<position>` standing alone.
+pub(crate) fn parse_standalone_position<'i>(input: &mut Parser<'i>) -> Result<BackgroundPosition, ()> {
     let position = parse_position(input)?;
     background_value_complete(input).then_some(position).ok_or(())
 }
 
 pub(crate) fn parse_background_position_list<'i>(input: &mut Parser<'i>) -> Result<Vec<BackgroundPosition>, ()> {
-    parse_comma_list(input, parse_position)
+    parse_comma_list(input, parse_bg_position)
 }
 
-/// `<position>`: the same grammar `background-position` is, read as one value
-/// inside a larger one.
+/// `<bg-position>` (CSS Backgrounds 3 § 3.6): every `<position>`, and the
+/// three-value forms the background properties alone keep.
+pub(crate) fn parse_bg_position<'i>(input: &mut Parser<'i>) -> Result<BackgroundPosition, ()> {
+    match position_tokens(input).as_slice() {
+        [a, b, c] => parse_three_background_positions(*a, *b, *c),
+        tokens => position_from(tokens),
+    }
+}
+
+/// `<position>` (CSS Values 4 § 9.1): one, two or four values, read as one
+/// value inside a larger one.
 ///
-/// The property stands alone and so may check that nothing follows it; a
+/// A property that is only a position may check that nothing follows it; a
 /// radial gradient's `at <position>` is followed by the rest of the gradient,
 /// so the check is the property's rather than the grammar's.
 pub(crate) fn parse_position<'i>(input: &mut Parser<'i>) -> Result<BackgroundPosition, ()> {
+    position_from(&position_tokens(input))
+}
+
+/// The keywords and offsets a position is written as, up to one more than
+/// the longest form so that an overlong one is refused rather than cut short.
+fn position_tokens<'i>(input: &mut Parser<'i>) -> Vec<BackgroundPositionToken> {
     let mut tokens = Vec::with_capacity(4);
     while tokens.len() < 5 {
         let Ok(token) = input.try_parse(parse_background_position_token) else {
@@ -526,11 +542,13 @@ pub(crate) fn parse_position<'i>(input: &mut Parser<'i>) -> Result<BackgroundPos
         };
         tokens.push(token);
     }
-    match tokens.as_slice() {
-        [] => Err(()),
+    tokens
+}
+
+fn position_from(tokens: &[BackgroundPositionToken]) -> Result<BackgroundPosition, ()> {
+    match tokens {
         [token] => parse_one_background_position(*token),
         [first, second] => parse_two_background_positions(*first, *second),
-        [a, b, c] => parse_three_background_positions(*a, *b, *c),
         [a, b, c, d] => parse_four_background_positions(*a, *b, *c, *d),
         _ => Err(()),
     }
@@ -590,7 +608,7 @@ fn parse_one_background_position(token: BackgroundPositionToken) -> Result<Backg
     Ok(BackgroundPosition { x, y: centered_axis() })
 }
 
-/// Two-value `<position>` (CSS Backgrounds 3 § 3.6): horizontal-then-vertical
+/// Two-value `<position>` (CSS Values 4 § 9.1): horizontal-then-vertical
 /// with keywords or lengths, or vertical-then-horizontal only when both are
 /// keywords.
 fn parse_two_background_positions(
@@ -622,7 +640,7 @@ fn edge_axis(edge: BackgroundPositionToken, offset: LengthPercentage) -> Backgro
     }
 }
 
-/// Three-value `<position>` (CSS Backgrounds 3 § 3.6): one axis is an edge
+/// Three-value `<bg-position>` (CSS Backgrounds 3 § 3.6): one axis is an edge
 /// keyword plus offset and the other is an edge keyword or `center`, in either
 /// axis order.
 fn parse_three_background_positions(
@@ -652,7 +670,7 @@ fn parse_three_background_positions(
     }
 }
 
-/// Four-value `<position>` (CSS Backgrounds 3 § 3.6): one horizontal edge plus
+/// Four-value `<position>` (CSS Values 4 § 9.1): one horizontal edge plus
 /// offset and one vertical edge plus offset, in either axis order.
 fn parse_four_background_positions(
     a: BackgroundPositionToken,
