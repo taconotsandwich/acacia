@@ -517,4 +517,16 @@ fn whitespace_between_inline_replaced_siblings_is_preserved() {
             "{body}"
         );
     }
+
+    // Between block siblings too: whether the space lays out is CSS Text's
+    // call at layout, from the computed display and white-space.
+    let block_markup = "<html><body><div><div></div> <div></div></div></body></html>";
+    let block_doc = compile(block_markup).expect("the document compiles");
+    let block_div = body_children(&block_doc)[0];
+    let children = &block_doc.element(block_div).unwrap().children;
+    assert_eq!(children.len(), 3);
+    let CompiledNodeKind::Text(text) = &block_doc.node(children[1]).unwrap().kind else {
+        panic!("the space between the blocks is a text node");
+    };
+    assert_eq!(block_doc.string(*text), " ");
 }

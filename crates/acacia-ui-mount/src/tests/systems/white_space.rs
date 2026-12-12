@@ -314,3 +314,25 @@ fn table_parts_drop_whitespace_only_text_whatever_its_white_space() {
     }
     assert_eq!(placements[0], placements[1], "pre lays out the table as normal does");
 }
+
+#[test]
+fn whitespace_between_block_siblings_lays_out_no_line_under_normal_white_space() {
+    for (mode, preserved) in [("normal", false), ("pre", true)] {
+        let html = format!(
+            "<style>body {{ margin: 0; line-height: 20px; }} #outer {{ white-space: {mode}; }}\
+             #first, #second {{ height: 10px; }}</style>\
+             <div id=\"outer\"><div id=\"first\"></div> <div id=\"second\"></div></div>"
+        );
+        let (world, entity) = input_canvas(&html, 200, 100);
+        let state = canvas(&world, entity);
+        let rect = |id| state.layout_rect(node_index(&world, entity, id)).unwrap();
+        let (outer, first, second) = (rect("#outer"), rect("#first"), rect("#second"));
+        let gap = second.y - (first.y + first.height);
+        if preserved {
+            assert!(gap >= 20.0, "{mode}: the kept space lays out a line between the blocks");
+        } else {
+            assert_eq!(gap, 0.0, "{mode}: no line box between the blocks");
+            assert_eq!(outer.height, first.height + second.height, "{mode}: the space adds no height");
+        }
+    }
+}
