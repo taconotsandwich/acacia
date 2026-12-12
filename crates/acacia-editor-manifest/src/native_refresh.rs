@@ -6,7 +6,7 @@ use acacia_project::native_plugins::{
     crate_names_script_api,
     play_image::{ProjectPlayImage, image_root},
 };
-use acacia_script_manifest::{SCRIPT_MANIFEST_JSON_SCHEMA, ScriptManifestJson};
+use acacia_script_manifest::ScriptManifestJson;
 
 use super::native_manifest;
 use acacia_project::manifest::{ManifestError, ProjectManifest};
@@ -100,12 +100,6 @@ pub fn refresh_native_script_manifest(project_root: &Path) -> Result<NativeScrip
     let text = std::fs::read_to_string(&image.manifest).map_err(|error| error.to_string())?;
     let document: ScriptManifestJson =
         serde_json::from_str(&text).map_err(|error| format!("invalid project script metadata: {error}"))?;
-    if document.schema != SCRIPT_MANIFEST_JSON_SCHEMA {
-        return Err(format!(
-            "project script metadata has schema {}, expected {SCRIPT_MANIFEST_JSON_SCHEMA}; rebuild native scripts",
-            document.schema
-        ));
-    }
     native_manifest::write_documents(&[document], &scripts_dir)?;
     Ok(NativeScriptManifestRefresh::Written { plugins: scripts })
 }
