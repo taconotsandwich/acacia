@@ -35,6 +35,7 @@ Package: `acacia-editor`. Zone: tooling.
 | `native_play` | Plugin dylib loading and Rust script registration (`native-play`) |
 | `clock` | `ControlledClock` |
 | `offscreen_render`, `imported_assets` | Screenshots outside Play and `ImportedAssetHydrator` |
+| `failed_loads` | `ServedImports`, the import generation a world is served, and the served assets a session failed to decode |
 | `presenter`, `play_setup`, `session_extension`, `play_ui`, `camera_status`, `navmesh` | Extension points: `PlayPresenter`, `PlaySetupHook`, `PlaySessionExtension`, `PlayUiProvider`, `CameraDescriber`, `NavMeshBaker` |
 | `editor_capture`, `testing` | Project test sessions, which open the project's `EditorSession` with the import worker the start request names, and `EditorCapture` (`project-tests`) |
 | `test_support` | Play helpers for tests in and outside this crate |
@@ -74,6 +75,9 @@ Package: `acacia-editor`. Zone: tooling.
    puts the script ABI and `acacia-script-rs` in the dependency closure;
    the play child enables it.
 8. A controlled clock is installed only while play is inactive.
+9. After each frame a session notes the served assets whose load failed
+   to decode, with the object it read, once per object; the editor takes
+   them (`take_failed_loads`) to import them again from source.
 
 ## Dependencies
 

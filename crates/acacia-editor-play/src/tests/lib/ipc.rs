@@ -38,7 +38,7 @@ const ERROR_CASES: [fn() -> PlayError; 6] = [
 
 /// Every response variant that carries a `Result`, so one loop can drive each
 /// error through each of them.
-const FALLIBLE_RESPONSES: [fn(PlayError) -> Response; 9] = [
+const FALLIBLE_RESPONSES: [fn(PlayError) -> Response; 10] = [
     |error| Response::Ack(Err(error)),
     |error| Response::Step(Err(error)),
     |error| Response::Snapshot(Err(error)),
@@ -48,6 +48,7 @@ const FALLIBLE_RESPONSES: [fn(PlayError) -> Response; 9] = [
     |error| Response::BakeNavmesh(Err(error)),
     |error| Response::ReloadScripts(Err(error)),
     |error| Response::NodeIds(Err(error)),
+    |error| Response::FailedLoads(Err(error)),
 ];
 
 fn assert_single_line(frame: &str) {
@@ -144,7 +145,8 @@ fn error_of(response: Response) -> PlayError {
         | Response::NodeIds(Err(error))
         | Response::RenderFrame(Err(error))
         | Response::BakeNavmesh(Err(error))
-        | Response::ReloadScripts(Err(error)) => error,
+        | Response::ReloadScripts(Err(error))
+        | Response::FailedLoads(Err(error)) => error,
         other => panic!("expected a failed response, got {other:?}"),
     }
 }
@@ -350,10 +352,13 @@ fn navmesh_bake_request_round_trips_geometry_and_parameters() {
 #[test]
 fn argumentless_requests_round_trip_to_their_own_variant() {
     type RequestCase = (Request, fn(&Request) -> bool);
-    let cases: [RequestCase; 8] = [
+    let cases: [RequestCase; 9] = [
         (Request::Exit, |request| matches!(request, Request::Exit)),
         (Request::RefreshImports, |request| {
             matches!(request, Request::RefreshImports)
+        }),
+        (Request::TakeFailedLoads, |request| {
+            matches!(request, Request::TakeFailedLoads)
         }),
         (Request::Snapshot, |request| matches!(request, Request::Snapshot)),
         (Request::UiCanvasSnapshots, |request| {
@@ -430,6 +435,16 @@ fn snapshot_response_round_trips_a_node_file() {
 
 #[test]
 fn observation_responses_round_trip() {
+    let failed = crate::PlayFailedLoad {
+        asset_id: acacia_core::AssetId::from_stable_name("assets/ui/hud.html"),
+        object_sha256: "ab".repeat(32),
+        message: "the document does not decode".to_owned(),
+    };
+    match round_trip_response(Response::FailedLoads(Ok(vec![failed.clone()]))) {
+        Response::FailedLoads(Ok(decoded)) => assert_eq!(decoded, [failed]),
+        other => panic!("expected failed loads, got {other:?}"),
+    }
+
     match round_trip_response(Response::UiCanvasSnapshots(Ok(vec![ui_snapshot()]))) {
         Response::UiCanvasSnapshots(Ok(decoded)) => assert_eq!(decoded, [ui_snapshot()]),
         other => panic!("expected ui snapshots, got {other:?}"),

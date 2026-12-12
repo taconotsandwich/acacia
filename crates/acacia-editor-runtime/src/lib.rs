@@ -28,6 +28,7 @@ mod clock;
 #[cfg(feature = "project-tests")]
 pub mod editor_capture;
 mod enter;
+mod failed_loads;
 mod host_inspection;
 pub mod imported_assets;
 mod live_world;

@@ -10,8 +10,10 @@ Package: `acacia-editor`. Zone: tooling.
 ## Responsibilities
 
 - Defines `PlayModeBackend`: enter, step, exit, snapshot, poll, render,
-  live node edits, script reloads, input, inspection and navmesh bakes,
-  with `PlaySessionState` as the lifecycle the editor session owns.
+  live node edits, script reloads, import refreshes and the imported
+  loads that failed to decode (`PlayFailedLoad`), input, inspection and
+  navmesh bakes, with `PlaySessionState` as the lifecycle the editor
+  session owns.
 - Carries each trait call as one `RequestEnvelope` and one
   `ResponseEnvelope` of compact JSON per line (`ipc`), so the wire lives
   here rather than in the child.
@@ -30,7 +32,7 @@ Package: `acacia-editor`. Zone: tooling.
 
 | Module | Responsibility |
 |---|---|
-| crate root | `PlaySessionState`, `PlayViewport`, `PresentTarget`, `PlayRunMode`, `PlayStepResult`, `PlayProgress`, `RenderedFrame`, `LiveNodeEdit`, `PlayError` |
+| crate root | `PlaySessionState`, `PlayViewport`, `PresentTarget`, `PlayRunMode`, `PlayStepResult`, `PlayProgress`, `PlayFailedLoad`, `RenderedFrame`, `LiveNodeEdit`, `PlayError` |
 | `backend` | `PlayModeBackend` |
 | `backend_contract` | Conformance cases over the trait alone; `src/backend_contract/transcript.rs` |
 | `ipc` | `Request`, `Response`, the envelopes, `encode` and `decode` |

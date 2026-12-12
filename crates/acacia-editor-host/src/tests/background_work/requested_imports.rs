@@ -1,8 +1,11 @@
 use super::build_imports::Fixture;
 use acacia_asset::{ImportTarget, ProjectImportStore, Sha256Digest};
 use acacia_core::AssetId;
+use acacia_editor::play::{PlayError, PlayFailedLoad, PlayModeBackend, PlayStepResult, PlayViewport};
 use acacia_editor::session::{EditorJobId, EditorJobSnapshot, EditorJobStatus};
 use acacia_import::FailedLoad;
+use acacia_node::NodeFile;
+use std::path::Path;
 
 impl Fixture {
     fn request_import(&self, source: &str) -> EditorJobId {
@@ -148,5 +151,92 @@ fn a_failed_load_is_imported_again_from_source_once_per_object() {
         fresh,
         "a fresh object is not imported again"
     );
+    fixture.background.shutdown();
+}
+
+/// A running game that failed to decode the loads it hands over.
+#[derive(Debug, Default)]
+struct FailingGame {
+    active: bool,
+    world: Option<NodeFile>,
+    failed: Vec<PlayFailedLoad>,
+}
+
+impl PlayModeBackend for FailingGame {
+    fn set_viewport(&mut self, _viewport: PlayViewport) -> Result<(), PlayError> {
+        Ok(())
+    }
+
+    fn enter(&mut self, world: &NodeFile, _project_root: &Path) -> Result<PlayStepResult, PlayError> {
+        self.active = true;
+        self.world = Some(world.clone());
+        Ok(PlayStepResult::default())
+    }
+
+    fn step(&mut self, frames: u32) -> Result<PlayStepResult, PlayError> {
+        Ok(PlayStepResult {
+            frame: u64::from(frames),
+            logs: Vec::new(),
+        })
+    }
+
+    fn exit(&mut self) -> Result<(), PlayError> {
+        self.active = false;
+        Ok(())
+    }
+
+    fn snapshot(&self) -> Result<NodeFile, PlayError> {
+        self.world.clone().ok_or(PlayError::NotActive)
+    }
+
+    fn take_failed_loads(&mut self) -> Result<Vec<PlayFailedLoad>, PlayError> {
+        Ok(std::mem::take(&mut self.failed))
+    }
+
+    fn is_active(&self) -> bool {
+        self.active
+    }
+
+    fn scripts_loaded(&self) -> bool {
+        false
+    }
+}
+
+#[test]
+fn a_load_a_running_game_failed_to_decode_is_imported_again_from_source() {
+    let fixture = Fixture::new();
+    let imported = fixture.finished(fixture.request_import("assets/hero.txt"));
+    assert_eq!(imported.status, EditorJobStatus::Succeeded, "{}", imported.message);
+    let (id, stale) = fixture.make_output_stale("assets/hero.txt", b"written by an older engine");
+    {
+        let mut session = fixture.session.borrow_mut();
+        session.new_world(Some("assets/worlds/play.acacia".to_string()));
+        session
+            .install_play_backend(FailingGame {
+                failed: vec![PlayFailedLoad {
+                    asset_id: id,
+                    object_sha256: stale.to_string(),
+                    message: "deserialization error: bad header".to_owned(),
+                }],
+                ..FailingGame::default()
+            })
+            .unwrap();
+        session.enter_play_mode().unwrap();
+        session.step_play_mode(1).unwrap();
+    }
+
+    fixture.tick();
+
+    let label = format!("Import asset {id} again from source");
+    let retry = fixture
+        .session
+        .borrow()
+        .jobs()
+        .into_iter()
+        .find(|job| job.label == label)
+        .expect("the game's failed load asks for an import from source");
+    let retry = fixture.finished(retry.id);
+    assert_eq!(retry.status, EditorJobStatus::Succeeded, "{}", retry.message);
+    assert_ne!(fixture.published_digest(id), stale, "the source was imported again");
     fixture.background.shutdown();
 }

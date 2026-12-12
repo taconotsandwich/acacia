@@ -10,8 +10,8 @@ use acacia_core::CursorLockMode;
 
 use crate::{
     play::{
-        LiveNodeEdit, PlayCursor, PlayError, PlayLog, PlayModeBackend, PlayProgress, PlayRunMode, PlaySessionState,
-        PlayStepResult, PlayViewport, PlayWorldQuery,
+        LiveNodeEdit, PlayCursor, PlayError, PlayFailedLoad, PlayLog, PlayModeBackend, PlayProgress, PlayRunMode,
+        PlaySessionState, PlayStepResult, PlayViewport, PlayWorldQuery,
     },
     presentation::{asset_structure::AssetStructurePanel, inspector::InspectorPanel},
     state::{ConsoleEntry, EditorState, Node, NodeDimension},
@@ -143,6 +143,8 @@ struct LoopingBackend {
     calls: Calls,
     /// What the next poll reports.
     next_progress: Arc<Mutex<Option<PlayProgress>>>,
+    /// What the game failed to decode, until the session takes it.
+    failed_loads: Arc<Mutex<Vec<PlayFailedLoad>>>,
 }
 
 impl LoopingBackend {
@@ -203,6 +205,10 @@ impl PlayModeBackend for LoopingBackend {
         Ok(())
     }
 
+    fn take_failed_loads(&mut self) -> Result<Vec<PlayFailedLoad>, PlayError> {
+        Ok(std::mem::take(&mut *self.failed_loads.lock().unwrap()))
+    }
+
     fn is_active(&self) -> bool {
         self.active
     }
@@ -236,6 +242,48 @@ fn new_imports_reach_only_a_running_game() {
     session.enter_play_mode().unwrap();
     let error = session.refresh_play_imports().unwrap_err();
     assert!(error.contains("does not refresh imported assets"), "{error}");
+}
+
+/// What the running game failed to decode comes back with its steps as loads
+/// the import service can import again; one that names no object is dropped.
+#[test]
+fn a_running_game_hands_over_the_loads_it_failed_to_decode() {
+    let mut session = lamp_session();
+    let backend = LoopingBackend::default();
+    let failed_loads = Arc::clone(&backend.failed_loads);
+    session.install_play_backend(backend).unwrap();
+    session.enter_play_mode().unwrap();
+    let asset_id = acacia_core::AssetId::from_stable_name("assets/ui/hud.html");
+    failed_loads.lock().unwrap().extend([
+        PlayFailedLoad {
+            asset_id,
+            object_sha256: "ab".repeat(32),
+            message: "deserialization error: bad header".to_owned(),
+        },
+        PlayFailedLoad {
+            asset_id,
+            object_sha256: "no digest".to_owned(),
+            message: "deserialization error: bad header".to_owned(),
+        },
+    ]);
+    assert!(
+        session.take_play_failed_loads().is_empty(),
+        "nothing is taken before the game steps"
+    );
+
+    session.step_play_mode(1).unwrap();
+
+    let taken = session.take_play_failed_loads();
+    assert_eq!(taken.len(), 1, "a load that names no object is dropped");
+    assert_eq!(
+        (
+            taken[0].asset_id,
+            taken[0].object_sha256.to_string(),
+            taken[0].message.as_str()
+        ),
+        (asset_id, "ab".repeat(32), "deserialization error: bad header")
+    );
+    assert!(session.take_play_failed_loads().is_empty(), "a load is taken once");
 }
 
 /// A backend that ticks the game itself is started while Play runs and

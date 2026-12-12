@@ -254,6 +254,17 @@ pub struct PlayProgress {
     pub text_input: Option<PlayTextInput>,
 }
 
+/// An imported asset a play session read from the project's import and
+/// failed to decode. The editor asks its import service to import the asset
+/// again from source, which a stale import cache needs.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
+pub struct PlayFailedLoad {
+    pub asset_id: acacia_core::AssetId,
+    /// The SHA-256 of the imported object the session read, in hex.
+    pub object_sha256: String,
+    pub message: String,
+}
+
 #[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
 pub struct PlayUiCanvasSnapshot {
     pub node_id: uuid::Uuid,

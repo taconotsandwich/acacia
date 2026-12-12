@@ -1,9 +1,9 @@
 use acacia_inspection::{InspectionReply, InspectionRequest, InspectionUnavailable, PlaySessionId};
 
 use crate::{
-    LiveNodeEdit, NavBakeParams, NavBakeReport, PlayCursor, PlayError, PlayInput, PlayInputDiff, PlayInputQuery,
-    PlayInputState, PlayProgress, PlayRunMode, PlayStepResult, PlayTextInput, PlayUiCanvasSnapshot, PlayViewport,
-    PlayWorldDiff, PlayWorldQuery, PresentTarget, RenderedFrame, ScriptReloadResult, SharedFrameSlots,
+    LiveNodeEdit, NavBakeParams, NavBakeReport, PlayCursor, PlayError, PlayFailedLoad, PlayInput, PlayInputDiff,
+    PlayInputQuery, PlayInputState, PlayProgress, PlayRunMode, PlayStepResult, PlayTextInput, PlayUiCanvasSnapshot,
+    PlayViewport, PlayWorldDiff, PlayWorldQuery, PresentTarget, RenderedFrame, ScriptReloadResult, SharedFrameSlots,
 };
 use acacia_node::{NodeData, NodeFile};
 use std::path::Path;
@@ -198,6 +198,14 @@ pub trait PlayModeBackend: std::fmt::Debug {
     /// reports any reload. Errors if not active.
     fn refresh_imports(&mut self) -> Result<(), PlayError> {
         Err(PlayError::backend("this play backend does not refresh imported assets"))
+    }
+
+    /// The imported assets the session failed to decode since the last call,
+    /// each object once. The editor imports them again from source and
+    /// refreshes the session's imports. A backend that serves no project
+    /// import fails no load, so the default reports none.
+    fn take_failed_loads(&mut self) -> Result<Vec<PlayFailedLoad>, PlayError> {
+        Ok(Vec::new())
     }
 
     /// Show the session's frames through `present`: from the next `enter`, or

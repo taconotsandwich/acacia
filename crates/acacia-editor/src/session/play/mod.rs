@@ -68,6 +68,9 @@ pub(super) struct PlayDomain {
     console_error_pause_enabled: bool,
     console_collapse_enabled: bool,
     console_clear_on_play: bool,
+    /// Imported assets the game failed to decode, taken after each step and
+    /// held until the host hands them to its import service.
+    failed_loads: Vec<crate::play::PlayFailedLoad>,
 }
 
 pub fn overlay_live_transforms(authored: &mut acacia_node::NodeFile, live: &acacia_node::NodeFile) {

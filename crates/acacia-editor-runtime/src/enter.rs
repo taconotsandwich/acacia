@@ -334,6 +334,7 @@ impl RuntimePlayBackend {
             scripting,
             sent_world: Default::default(),
             sent_input: Default::default(),
+            failed_loads: Default::default(),
             _native_payload: native_payload,
         });
 
