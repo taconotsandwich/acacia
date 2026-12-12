@@ -215,8 +215,12 @@ fn another_domain_or_version_is_refused() {
     let mut doc = Document::new();
     tone_to_output(&mut doc);
     let mut newer = doc.graph.clone();
-    newer.domain_version = 2;
-    assert!(has(&diagnostics_of(compile(&newer)), "audio.domain_version", "found 2"));
+    newer.domain_version = AUDIO_GRAPH_DOMAIN_VERSION + 1;
+    assert!(has(
+        &diagnostics_of(compile(&newer)),
+        "audio.domain_version",
+        &format!("found {}", newer.domain_version)
+    ));
 
     let mut other = doc.graph;
     other.domain = descriptor("acacia.shader").unwrap();

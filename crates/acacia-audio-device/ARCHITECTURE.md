@@ -134,9 +134,9 @@ reaping.
 - Unit tests in `src/tests/` under `ThreadCountingAllocator`: state and
   playback, voices, presets and effects, automation, streams
   (`src/tests/stream/`), command capture (`src/tests/command_capture/`),
-  source graphs (`src/tests/source_graph_authoring`,
-  `src/tests/source_graph_wind`), spatial, geometry, outputs and
-  soundfields, analysis, input, MIDI and PCM.
+  source graphs, spatial, geometry, outputs, soundfields, analysis, input,
+  MIDI and PCM. Fixtures in `src/tests/source_graph_authoring/` use
+  `AUDIO_GRAPH_DOMAIN_VERSION` to match the compiler's document version.
 - Steps: `breadth.acacia-audio-device.full`,
   `isolation.audio-backend-tests-check`,
   `formal.reachability.benchmark-workloads`, and the

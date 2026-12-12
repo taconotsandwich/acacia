@@ -162,6 +162,13 @@ impl Update for EditorShell {
             self.poll_package_elements(&snapshot, &mut found);
             found.extend(self.menus.poll(&snapshot));
         }
+        if let Some(game_input) = self
+            .elements
+            .get("game-input")
+            .filter(|element| found.contains(element))
+        {
+            viewport::listen_for_game_keys(cx, game_input);
+        }
         let dock_bounds = self.current_dock_bounds(cx);
         let mut settled = dock_bounds.is_some();
         let dock_frame = cx.resource_mut::<dock::EditorDock>().and_then(|mut dock| {

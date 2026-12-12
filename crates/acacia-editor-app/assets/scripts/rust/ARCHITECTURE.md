@@ -82,7 +82,8 @@ Package: `acacia-editor`. Zone: tooling.
    chords claim their keys first.
 5. An editor field has the keyboard only while the UI claims the window's
    text input; a focused Game View may claim it for the game and sends
-   key-produced text with its press.
+   key-produced text with its press. During Play, its key listener cancels
+   editor UI defaults so navigation cannot steal focus from the game.
 6. A command that changed nothing is not reported as a failure.
 7. No unsafe code: the crate forbids it.
 8. Menu commands wait while the command palette, a dialog, the project
@@ -132,8 +133,8 @@ Package: `acacia-editor`. Zone: tooling.
   `inspector_redesign.rs`.
 - The editor driver these tests share routes menu shortcuts with Control
   as the primary modifier on every host; `tests/macos_menu_bar.rs` routes
-  them with Command, as the macOS menu bar does. The macOS step
-  `fast.editor-ui-macos-menu-bar` runs it, and no other step does.
+  Cmd+K as the macOS menu bar does and checks the palette dialog's open
+  state. Only `fast.editor-ui-macos-menu-bar` runs it.
 - `examples/editor_perf/`: the editor-perf harness; its checks in
   `examples/editor_perf/tests.rs` run as the `editor_perf` test.
 - Steps: `breadth.acacia-editor-ui`, `breadth.acacia-editor-ui.doc`,

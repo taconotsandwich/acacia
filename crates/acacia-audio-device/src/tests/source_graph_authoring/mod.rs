@@ -15,7 +15,7 @@ use acacia_graph::{
 use crate::{source_graph::SourceGraphDefinition, source_graph::SourceGraphNodeKind as Kind};
 use acacia_audio_source_graph::authoring::keys::{AudioGraphDescriptorKeys as Keys, audio_graph_domain};
 use acacia_audio_source_graph::authoring::lower::edge_kind_for;
-use acacia_audio_source_graph::authoring::{AudioGraphCompiler, AudioGraphSchema};
+use acacia_audio_source_graph::authoring::{AUDIO_GRAPH_DOMAIN_VERSION, AudioGraphCompiler, AudioGraphSchema};
 use acacia_audio_source_graph::{GraphMath, GraphPin, GraphSignal, GraphValue};
 
 mod playback;
@@ -32,7 +32,7 @@ impl Document {
     fn new() -> Self {
         Self {
             schema: AudioGraphSchema.schema(),
-            graph: GraphDocument::new(GraphId::new(), audio_graph_domain(), 1),
+            graph: GraphDocument::new(GraphId::new(), audio_graph_domain(), AUDIO_GRAPH_DOMAIN_VERSION),
         }
     }
 
