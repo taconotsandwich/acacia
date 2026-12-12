@@ -329,6 +329,49 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
     assert!(!canvas(&world, entity).is_checked(dis_chk));
 }
 
+/// HTML §4.10.4: a click on a label is followed by a click at its control,
+/// ahead of the change that click makes. A click on the control inside the
+/// label is the control's own and is not repeated, and a disabled control
+/// hears nothing.
+#[test]
+fn clicking_a_label_clicks_its_control_before_the_control_changes() {
+    const CLICK: (UiEventId, UiEventPhase) = (UiEventId::Click, UiEventPhase::End);
+    let doc = r#"<html><head><style>
+html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
+#for-lbl { position: absolute; left: 0; top: 0; width: 100px; height: 20px; }
+#chk { position: absolute; left: 120px; top: 0; width: 20px; height: 20px; }
+#wrap-lbl { position: absolute; left: 0; top: 30px; width: 150px; height: 20px; display: flex; }
+#wrap-chk { width: 20px; height: 20px; }
+#wrap-txt { width: 100px; height: 20px; }
+#dis-lbl { position: absolute; left: 0; top: 60px; width: 100px; height: 20px; }
+#dis-chk { position: absolute; left: 120px; top: 60px; width: 20px; height: 20px; }
+</style></head><body>
+  <label id="for-lbl" for="chk">External Toggle</label>
+  <input id="chk" type="checkbox">
+  <label id="wrap-lbl"><input id="wrap-chk" type="checkbox"><span id="wrap-txt">Wrap</span></label>
+  <label id="dis-lbl" for="dis-chk">Disabled</label>
+  <input id="dis-chk" type="checkbox" disabled>
+</body></html>"#;
+    let (mut world, entity) = navigation_world(doc);
+    let [for_lbl, chk, wrap_chk, wrap_txt, dis_lbl] =
+        ["#for-lbl", "#chk", "#wrap-chk", "#wrap-txt", "#dis-lbl"].map(|id| node_index(&world, entity, id));
+
+    click_at(&mut world, [40.0, 10.0]);
+    assert_eq!(addressed(&world, CLICK), [(entity, for_lbl), (entity, chk)]);
+    let kinds = frame_kinds(&world);
+    let last_click = kinds.iter().rposition(|kind| *kind == CLICK).unwrap();
+    let change = kinds.iter().position(|kind| kind.0 == UiEventId::Change).unwrap();
+    assert!(last_click < change, "{kinds:?}");
+
+    click_at(&mut world, [50.0, 40.0]);
+    assert_eq!(addressed(&world, CLICK), [(entity, wrap_txt), (entity, wrap_chk)]);
+    click_at(&mut world, [10.0, 40.0]);
+    assert_eq!(addressed(&world, CLICK), [(entity, wrap_chk)]);
+
+    click_at(&mut world, [20.0, 70.0]);
+    assert_eq!(addressed(&world, CLICK), [(entity, dis_lbl)]);
+}
+
 #[test]
 fn label_propagates_hover_active_and_checks_radios_and_indeterminate_checkboxes() {
     let doc = r#"<html><head><style>
