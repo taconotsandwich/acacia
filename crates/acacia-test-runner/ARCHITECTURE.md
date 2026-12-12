@@ -118,7 +118,9 @@ Package: none. Zone: tooling.
 - `src/tests/`: discovery, execution, build budget, cancellation,
   evidence, coverage, import worker staging, browser server and device
   leases over fake `adb` and `xcrun` scripts in `src/device/fixtures/`.
-  `src/tests/nextest_tool.rs` exercises installation over loopback HTTP.
+  `src/tests/nextest_tool.rs` checks host archive selection with distinct
+  fixture digests and exercises installation over loopback HTTP. Its fake
+  executable reports the owning version pin through a fixture file.
 - `tests/integration/`, one binary: ignored project suites
   (`native_project`, `managed_project`, `managed_editor_project`,
   `player_project`, `managed_player_project`, `managed_web_project`,

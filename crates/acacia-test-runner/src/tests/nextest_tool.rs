@@ -1,21 +1,25 @@
 use super::*;
 
 #[test]
-fn host_archives_use_the_repo_version_and_digest_pins() {
-    let version = parse_pinned_version(NEXTEST_CONFIG).unwrap();
-    for (os, arch, key, target) in [
-        ("macos", "aarch64", "macos-universal", "universal-apple-darwin"),
-        ("macos", "x86_64", "macos-universal", "universal-apple-darwin"),
-        ("linux", "x86_64", "linux-x64", "x86_64-unknown-linux-musl"),
-        ("linux", "aarch64", "linux-arm64", "aarch64-unknown-linux-musl"),
-        ("windows", "x86_64", "windows-x64", "x86_64-pc-windows-msvc"),
-        ("windows", "aarch64", "windows-arm64", "aarch64-pc-windows-msvc"),
+fn host_archives_select_the_platform_digest_and_release_url() {
+    const PINS: &str = r#"
+cargo-nextest-macos-universal-sha256 = "1111111111111111111111111111111111111111111111111111111111111111"
+cargo-nextest-linux-x64-sha256 = "2222222222222222222222222222222222222222222222222222222222222222"
+cargo-nextest-linux-arm64-sha256 = "3333333333333333333333333333333333333333333333333333333333333333"
+cargo-nextest-windows-x64-sha256 = "4444444444444444444444444444444444444444444444444444444444444444"
+cargo-nextest-windows-arm64-sha256 = "5555555555555555555555555555555555555555555555555555555555555555"
+"#;
+    let version = pinned_version();
+    for (os, arch, digit, target) in [
+        ("macos", "aarch64", "1", "universal-apple-darwin"),
+        ("macos", "x86_64", "1", "universal-apple-darwin"),
+        ("linux", "x86_64", "2", "x86_64-unknown-linux-musl"),
+        ("linux", "aarch64", "3", "aarch64-unknown-linux-musl"),
+        ("windows", "x86_64", "4", "x86_64-pc-windows-msvc"),
+        ("windows", "aarch64", "5", "aarch64-pc-windows-msvc"),
     ] {
+        assert_eq!(HostArchive::from_pins(os, arch, PINS).unwrap().sha256, digit.repeat(64));
         let host = HostArchive::for_host(os, arch).unwrap();
-        assert_eq!(
-            host.sha256,
-            pin_value(DEV_TOOLS_CONFIG, &format!("cargo-nextest-{key}-sha256")).unwrap()
-        );
         assert_eq!(
             host.url,
             format!(
@@ -49,7 +53,7 @@ mod unix {
     use super::*;
 
     const ARCHIVE: &[u8] = include_bytes!("fixtures/cargo-nextest.tar.gz");
-    const DIGEST: &str = "80528c282350db8ed7899fe17c93aec85dc544f9eff9cb428cc20aedf13db9ce";
+    const DIGEST: &str = "1d61c10ab14e4e019c95ac430583d4b051889b94957a66ff3290f0d3a35632de";
     const WRONG_DIGEST: &str = "0000000000000000000000000000000000000000000000000000000000000000";
 
     fn fixture(listener: &TcpListener, sha256: &'static str) -> HostArchive {
@@ -137,8 +141,10 @@ mod unix {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let [first, second, offline] = std::array::from_fn(|_| fixture(&listener, DIGEST));
         let binary = first.binary_path(&paths, pinned_version());
-        let abandoned = binary.parent().unwrap().join(".nextest-install-abandoned");
+        let directory = binary.parent().unwrap();
+        let abandoned = directory.join(".nextest-install-abandoned");
         std::fs::create_dir_all(&abandoned).unwrap();
+        std::fs::write(directory.join("fixture-version"), format!("{}\n", pinned_version())).unwrap();
         std::fs::write(abandoned.join("incomplete"), b"partial").unwrap();
         let start = Barrier::new(2);
         std::thread::scope(|scope| {
@@ -176,10 +182,13 @@ mod unix {
     #[test]
     fn resolver_enforces_exact_versions_and_override_precedence() {
         let temp = tempfile::tempdir().unwrap();
+        let version = pinned_version();
+        let wrong_version = format!("{version}-fixture");
         let good = temp.path().join("good-nextest");
-        acacia_fs::test_support::write_executable(&good, "#!/bin/sh\necho 'cargo-nextest 0.9.151 (abc)'\n");
         let wrong = temp.path().join("wrong-nextest");
-        acacia_fs::test_support::write_executable(&wrong, "#!/bin/sh\necho 'cargo-nextest 0.9.99 (old)'\n");
+        for (path, reported) in [(&good, version), (&wrong, wrong_version.as_str())] {
+            acacia_fs::test_support::write_executable(path, &format!("#!/bin/sh\necho 'cargo-nextest {reported}'\n"));
+        }
 
         let run = |inputs| resolve_with(inputs, HostArchive::current(), &InstallControl::default());
         let resolved = run(ResolutionInputs {
@@ -188,7 +197,7 @@ mod unix {
             ..Default::default()
         })
         .unwrap();
-        assert_eq!(resolved.version(), "0.9.151");
+        assert_eq!(resolved.version(), version);
         let resolved = run(ResolutionInputs {
             env_override: Some(good.as_os_str().to_owned()),
             ..Default::default()
@@ -201,7 +210,7 @@ mod unix {
             ..Default::default()
         })
         .unwrap_err();
-        assert!(matches!(error, NextestToolError::Misconfigured(ref reason) if reason.contains("0.9.99")));
+        assert!(matches!(error, NextestToolError::Misconfigured(ref reason) if reason.contains(&wrong_version)));
         let resolved = run(ResolutionInputs {
             sibling: Some(&wrong),
             cargo_bin: Some(&good),

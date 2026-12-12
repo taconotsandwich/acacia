@@ -470,6 +470,16 @@ pub(super) const BENCHMARK_EXCLUSIONS: &[ExclusionRow] = &[
         rationale: "acacia-tween benchmark `runtime_costs` is excluded from correctness evidence because Criterion runtime scaling measurements have no qualifying libtest correctness ledger.",
     },
     ExclusionRow {
+        package: "acacia-ui-layout",
+        target: "ui_layout",
+        target_kind: "bench",
+        target_class: "benchmark",
+        rationale: concat!(
+            "acacia-ui-layout benchmark `ui_layout` is excluded from correctness evidence ",
+            "because its layout instruction counts have no qualifying correctness oracle.",
+        ),
+    },
+    ExclusionRow {
         package: "acacia-video",
         target: "audio-sync-device",
         target_kind: "example",

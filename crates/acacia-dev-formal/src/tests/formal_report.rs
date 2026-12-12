@@ -1,5 +1,5 @@
 use acacia_validation::{
-    CompletenessFindingKind, CompletenessInventory, CompletenessRatchet,
+    CompletenessFinding, CompletenessFindingKind, CompletenessInventory, CompletenessRatchet, CompletenessSubject,
     ConfigurationReachability,
 };
 
@@ -56,6 +56,9 @@ fn live_formal_report_detects_the_omission_of_a_real_coverage_mapping() {
 fn live_formal_report_rejects_a_removed_exclusion_or_reachability_lease() {
     let catalog = formal::live_catalog().unwrap();
     let inventory = formal::live_completeness_inventory().unwrap();
+    let CompletenessSubject::Workspace(excluded) = inventory.exclusions()[0].subject() else {
+        panic!("expected a workspace subject exclusion");
+    };
     let without_exclusion = CompletenessInventory::new(
         inventory.catalog_digest().clone(),
         inventory.workspace_subjects().to_vec(),
@@ -65,9 +68,10 @@ fn live_formal_report_rejects_a_removed_exclusion_or_reachability_lease() {
         inventory.exclusions()[1..].to_vec(),
     );
     assert_eq!(
-        CompletenessRatchet::diagnose(&catalog, &without_exclusion)
-            .count(CompletenessFindingKind::UnmappedWorkspaceSubject),
-        1
+        CompletenessRatchet::diagnose(&catalog, &without_exclusion).findings(),
+        &[CompletenessFinding::UnmappedWorkspaceSubject {
+            subject: excluded.clone(),
+        }]
     );
 
     let mut configurations = inventory.configurations().to_vec();
