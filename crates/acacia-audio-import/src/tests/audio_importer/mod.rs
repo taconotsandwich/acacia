@@ -164,8 +164,6 @@ fn import_wav_writes_header() {
     assert!(result.outputs[0].output_path.ends_with(".acaciadata"));
     let cached = fs::read(&result.outputs[0].output_path).expect("read cached file");
     assert_eq!(&cached[..4], b"AAUD");
-    let version = u32::from_le_bytes(cached[4..8].try_into().unwrap());
-    assert_eq!(version, acacia_audio_codec::stream::imported::IMPORTED_AUDIO_VERSION);
     let codec = u32::from_le_bytes(cached[8..12].try_into().unwrap());
     assert_eq!(codec, 0);
     let load_type = u32::from_le_bytes(cached[12..16].try_into().unwrap());

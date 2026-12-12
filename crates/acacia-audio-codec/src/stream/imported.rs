@@ -3,7 +3,7 @@ use std::sync::Arc;
 use acacia_audio_core::{AudioClipLoadType, AudioCodec, AudioError};
 
 pub const IMPORTED_AUDIO_MAGIC: &[u8; 4] = b"AAUD";
-pub const IMPORTED_AUDIO_VERSION: u32 = 2;
+pub const IMPORTED_AUDIO_VERSION: u32 = 0;
 
 pub const IMPORTED_AUDIO_HEADER_LEN: usize = 40;
 
