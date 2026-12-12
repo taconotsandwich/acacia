@@ -103,6 +103,7 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
             event_loop.exit();
             return;
         }
+        self.pointer_conventions.refresh(event_loop);
         // winit reports aggregate UIApplication notifications on iOS. Only the
         // scene delegate owns that platform's window/surface lifecycle.
         #[cfg(target_os = "ios")]
@@ -305,6 +306,11 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
                 };
                 if !focused {
                     self.keyboard_modifiers.remove(&id);
+                }
+                // The user can change a setting only in another app, which
+                // had focus meanwhile.
+                if focused {
+                    self.pointer_conventions.refresh(event_loop);
                 }
                 #[cfg(all(target_os = "linux", feature = "x11"))]
                 if focused && let Some(labels) = &self.key_labels {
