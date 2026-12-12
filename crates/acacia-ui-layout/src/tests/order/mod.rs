@@ -114,3 +114,18 @@ fn taffy_lays_flex_items_out_in_the_recorded_order() {
     assert_eq!(tree.layout(second).x, 100.0);
     assert_eq!(tree.layout(first).x, 200.0, "order 2 is laid out last");
 }
+
+#[test]
+fn inline_flex_and_inline_grid_order_their_children() {
+    let children = [1u32, 2, 3];
+    for display in [Display::InlineFlex, Display::InlineGrid] {
+        let style = ComputedStyle {
+            display,
+            ..Default::default()
+        };
+        assert!(orders_children(&style), "{display:?} orders its children");
+        let mut visual = VisualOrder::default();
+        assert!(visual.record(0, &style, &children, |child| -(child as i32)));
+        assert_eq!(visual.children(0, &children), &[3, 2, 1]);
+    }
+}

@@ -85,10 +85,11 @@ Package: `acacia-ui`. Zone: runtime.
 4. Rounding works in the root's space, not per parent: each edge is
    rounded where it lies, and a size is the distance between rounded
    edges, so boxes that meet in exact layout still meet after rounding.
-5. `VisualOrder` sorts by `(order, source index)` on flex and grid boxes
-   and accepts explicit per-parent traversals (`record_explicit`). Layout,
-   paint and hit testing walk the derived list; the document keeps its
-   authored order for queries, selectors, accessibility and serialization.
+5. `VisualOrder` sorts by `(order, source index)` on flex, inline-flex,
+   grid and inline-grid boxes and accepts explicit per-parent traversals
+   (`record_explicit`). Layout, paint and hit testing walk the derived
+   list; the document keeps its authored order for queries, selectors,
+   accessibility and serialization.
 6. A transform, `translate`, `scale`, `rotate`, `perspective`, `filter`
    or `backdrop-filter` makes a box the containing block of its fixed
    descendants. A top-layer box (`set_top_layer`) is passed over every

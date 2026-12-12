@@ -703,6 +703,12 @@ fn establishes_inline_context(view: MountedDom<'_>, node: u32, discovery: &Disco
     {
         return true;
     }
+    if matches!(
+        view.style(node).display,
+        Display::Flex | Display::InlineFlex | Display::Grid | Display::InlineGrid
+    ) {
+        return false;
+    }
     if view
         .direct_text_nodes(node)
         .any(|text| view.text(text).is_some_and(|text| !text.trim().is_empty()))
