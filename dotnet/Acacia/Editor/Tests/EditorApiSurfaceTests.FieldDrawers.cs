@@ -24,7 +24,12 @@ public sealed partial class EditorApiSurfaceTests
                     declaration => declaration.DrawerType == drawer.FullName).Attribute;
                 const string turret = "script://GameAssembly/Game.Turret";
                 static ComponentEditorSection Section(string path, string attribute, JsonObject? arguments) =>
-                    new($"field-drawer:node|{turret}|{path}", "node", turret, new DrawnField(path, $"{path} label", attribute, arguments));
+                    new(
+                        $"field-drawer:node|{turret}|{path}",
+                        "node",
+                        ["node"],
+                        turret,
+                        new DrawnField(path, $"{path} label", attribute, arguments));
 
                 var slider = Drawn(typeof(SliderTestDrawer));
                 Assert.Equal("script://GameAssembly/Acacia.Editor.Tests.SliderTestAttribute", slider);
@@ -74,7 +79,7 @@ public sealed partial class EditorApiSurfaceTests
         host.ReturnValues["Acacia.Editor.Inspection.Inspector.GetValue"] = PropertyValue.Float(30);
         var component = new ComponentTypeRef("script://GameAssembly/Game.Turret", "script://GameAssembly/Game.Turret");
         var field = new FieldHandle(
-            new NodeRef("node"),
+            [new NodeRef("node")],
             component,
             new PropertyPath("Range"),
             "Range",
@@ -91,6 +96,9 @@ public sealed partial class EditorApiSurfaceTests
         Assert.Equal(component, get.Arguments["componentType"]);
         Assert.Equal(new PropertyPath("Range"), get.Arguments["path"]);
         var set = Assert.Single(host.Calls, call => call.Api == "Acacia.Editor.Inspection.Inspector.SetValue");
+        Assert.Equal(
+            new[] { new NodeRef("node") },
+            Assert.IsAssignableFrom<IEnumerable<NodeRef>>(set.Arguments["nodes"]));
         Assert.Equal(new PropertyPath("Range"), set.Arguments["path"]);
         Assert.Equal(PropertyValue.Float(45), set.Arguments["value"]);
 
@@ -99,7 +107,7 @@ public sealed partial class EditorApiSurfaceTests
         Assert.Equal("Reach", field.Argument<string>("Label"));
         Assert.False(field.HasArgument("min"));
         Assert.Throws<KeyNotFoundException>(() => field.Argument<float>("min"));
-        var bare = new FieldHandle(new NodeRef("node"), component, new PropertyPath("Range"), "Range", null);
+        var bare = new FieldHandle([new NodeRef("node")], component, new PropertyPath("Range"), "Range", null);
         Assert.False(bare.HasArgument("max"));
         Assert.Throws<KeyNotFoundException>(() => bare.Argument<float>("max"));
     }
@@ -119,7 +127,11 @@ public sealed partial class EditorApiSurfaceTests
                 (ComponentEditorLevel.Project, "Project", [Entry("b", "ProjectB")]),
             });
         Assert.Equal(
-            new[] { new FieldDrawerDeclaration("a", "EngineA", "engine"), new FieldDrawerDeclaration("b", "ProjectB", "project") },
+            new[]
+            {
+                new FieldDrawerDeclaration("a", "EngineA", "engine", false),
+                new FieldDrawerDeclaration("b", "ProjectB", "project", false),
+            },
             registry.FieldDrawerDeclarations);
         Assert.Empty(registry.Declarations);
 

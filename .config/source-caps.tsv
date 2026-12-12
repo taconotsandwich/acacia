@@ -964,7 +964,7 @@ dotnet/Acacia/Editor/Tests/EditorApiSurfaceTests.ComponentEditors.cs	-	1
 dotnet/Acacia/Editor/Tests/EditorApiSurfaceTests.Declarations.cs	-	4
 dotnet/Acacia/Editor/Tests/EditorApiSurfaceTests.EditorGui.cs	-	1
 dotnet/Acacia/Editor/Tests/EditorApiSurfaceTests.EnginePackages.cs	-	1
-dotnet/Acacia/Editor/Tests/EditorApiSurfaceTests.FieldDrawers.cs	-	3
+dotnet/Acacia/Editor/Tests/EditorApiSurfaceTests.FieldDrawers.cs	-	1
 dotnet/Acacia/Editor/Tests/EditorApiSurfaceTests.Gizmos.cs	-	3
 dotnet/Acacia/Editor/Tests/EditorApiSurfaceTests.HostAndFacade.cs	-	1
 dotnet/Acacia/Editor/Tests/EditorApiSurfaceTests.InspectorGui.cs	-	2

@@ -12,14 +12,18 @@ namespace Acacia.Editor.Inspection;
 /// </summary>
 public sealed class InspectorGui : EditorGui
 {
-    internal InspectorGui(NodeRef node)
+    internal InspectorGui(IReadOnlyList<NodeRef> nodes)
         : base(EditorApplication.RepaintAll)
     {
-        Node = node;
+        Node = nodes[0];
+        Nodes = nodes;
     }
 
-    /// <summary>The node whose component the section shows.</summary>
+    /// <summary>The primary node whose component the section shows, first in <see cref="Nodes"/>.</summary>
     public NodeRef Node { get; }
+
+    /// <summary>Every node whose component the section shows, in selection order.</summary>
+    public IReadOnlyList<NodeRef> Nodes { get; }
 
     /// <summary>Where the default rows go, or null when they are left out.</summary>
     internal InspectorDefaultFields? DefaultFields { get; private set; }

@@ -18,7 +18,8 @@ internal enum ComponentEditorLevel
 /// component type the editor, and for each inspector attribute the drawer,
 /// declared at the highest level. Each editor is created the first time its
 /// section shows or one of its hooks runs, and kept for the session; each
-/// field a drawer draws gets a drawer of its own.
+/// field a drawer draws gets a drawer of its own. The declarations create one
+/// more of each to ask whether it supports multi-edit.
 /// </summary>
 internal sealed partial class ComponentEditorRegistry
 {
@@ -66,7 +67,8 @@ internal sealed partial class ComponentEditorRegistry
             .Select(chosen => new ComponentEditorDeclaration(
                 chosen.Entry.ComponentType,
                 chosen.Entry.EditorType,
-                LevelName(chosen.Level)))
+                LevelName(chosen.Level),
+                chosen.Entry.Create().MultiEditSupported))
             .ToArray();
 
     public IReadOnlyList<FieldDrawerDeclaration> FieldDrawerDeclarations =>
@@ -75,7 +77,8 @@ internal sealed partial class ComponentEditorRegistry
             .Select(chosen => new FieldDrawerDeclaration(
                 chosen.Entry.Attribute,
                 chosen.Entry.DrawerType,
-                LevelName(chosen.Level)))
+                LevelName(chosen.Level),
+                chosen.Entry.Create().SupportsMultiEdit))
             .ToArray();
 
     /// <summary>The level's name in the declaration document.</summary>
@@ -142,18 +145,22 @@ internal sealed partial class ComponentEditorRegistry
 
 /// <summary>
 /// The <c>ComponentEditor&lt;T&gt;</c> a session uses for one component type, by descriptor key,
-/// and the level (<c>engine</c>, <c>package</c> or <c>project</c>) that declares it.
+/// the level (<c>engine</c>, <c>package</c> or <c>project</c>) that declares it, and whether it
+/// supports multi-edit.
 /// </summary>
 internal sealed record ComponentEditorDeclaration(
     string ComponentType,
     string EditorType,
-    string Level);
+    string Level,
+    bool SupportsMultiEdit);
 
 /// <summary>
 /// The <see cref="FieldDrawer"/> a session uses for one inspector attribute, by descriptor key,
-/// and the level (<c>engine</c>, <c>package</c> or <c>project</c>) that declares it.
+/// the level (<c>engine</c>, <c>package</c> or <c>project</c>) that declares it, and whether it
+/// supports multi-edit.
 /// </summary>
 internal sealed record FieldDrawerDeclaration(
     string Attribute,
     string DrawerType,
-    string Level);
+    string Level,
+    bool SupportsMultiEdit);
