@@ -268,11 +268,7 @@ fn dropping_an_active_case_completes_cleanup_before_releasing_its_world() {
 #[test]
 fn missing_managed_host_rejects_csharp_capability_and_releases_the_started_app() {
     let directory = tempfile::tempdir().unwrap();
-    std::fs::write(
-        directory.path().join("acacia.toml"),
-        "[engine.packages]\nenabled = [\"acacia-script-rs\"]\n",
-    )
-    .unwrap();
+    crate::test_support::write_test_manifest(directory.path(), &["acacia-script-rs"], "");
     let descriptor = native::discover()
         .unwrap()
         .into_iter()
@@ -296,7 +292,7 @@ fn missing_managed_host_rejects_csharp_capability_and_releases_the_started_app()
     let TestSessionResponse::Rejected { failure } = response else {
         panic!("C# requires a loaded managed host");
     };
-    assert_eq!(failure.kind, FailureKind::Capability);
+    assert_eq!(failure.kind, FailureKind::Capability, "{failure:?}");
     assert!(failure.message.contains("csharp"));
     assert!(!backend.is_active());
     assert!(backend.test_session.is_none());

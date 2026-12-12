@@ -1,8 +1,9 @@
 use super::*;
 use acacia_editor::{play::ipc_backend::IpcPlayBackend, presentation::game_view::GameViewScale, state::EditorState};
+use acacia_editor_runtime::test_support::TestProjectDir;
 
 pub(super) fn resizes(render: &RenderCoordinator) {
-    let temp = tempfile::tempdir().unwrap();
+    let temp = TestProjectDir::new();
     let root = temp.path();
     std::fs::write(root.join("acacia.toml"), "[project]\nname = \"view-sizes\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = [\"acacia-rendering\", \"acacia-window\"]\n").unwrap();
     acacia_gpu_test_support::play_project_on_linked_gpu(root);

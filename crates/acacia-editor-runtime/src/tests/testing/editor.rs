@@ -8,11 +8,7 @@ use super::*;
 fn project() -> tempfile::TempDir {
     crate::initialize_editor_registry();
     let root = tempfile::tempdir().unwrap();
-    std::fs::write(
-        root.path().join("acacia.toml"),
-        "[engine.packages]\nenabled = [\"acacia-script-rs\"]\n",
-    )
-    .unwrap();
+    crate::test_support::write_test_manifest(root.path(), &["acacia-script-rs"], "");
     EditorSession::create_project(root.path().join("fixture"), None).unwrap();
     root
 }

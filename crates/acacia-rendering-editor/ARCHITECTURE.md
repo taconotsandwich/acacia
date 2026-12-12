@@ -136,9 +136,9 @@ Package: `acacia-rendering`. Zone: tooling.
 
 ## Testing
 
-- `src/tests/`: viewport drawing, picking, capture, world loading and
-  runtime UI; Play presentation and render errors. `tests/integration/`
-  covers presentation (`runtime`).
+- `src/tests/`: viewport, runtime UI and render errors. The Game View
+  resize fixture publishes an empty editor import manifest for its child.
+  `tests/integration/` covers Play presentation (`runtime`).
 - Steps: `breadth.acacia-rendering-editor` (import-worker and play-child
   fixtures, GPU adapter), `gpu.project-tests-viewport-capture`,
   `gpu.host-play-cpu`, `gpu.render-frame-outcomes`.

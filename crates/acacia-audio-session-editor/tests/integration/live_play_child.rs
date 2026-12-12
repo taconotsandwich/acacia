@@ -14,9 +14,9 @@ use acacia_audio::{
 use acacia_editor::play::backend_contract::minimal_world;
 use acacia_editor::play::ipc_backend::IpcPlayBackend;
 use acacia_editor::play::{PlayModeBackend, PlayRunMode};
+use acacia_editor_runtime::test_support::write_test_manifest;
 use acacia_inspection::InspectionRequest;
 
-const PROJECT: &str = "[engine.packages]\nenabled = [\"acacia-audio\"]\n";
 const PATIENCE: Duration = Duration::from_secs(30);
 const AUTHORED_VOLUME: f32 = 1.0;
 const EDITED_VOLUME: f32 = 0.25;
@@ -48,7 +48,7 @@ fn inspect_child(play: &mut IpcPlayBackend) -> (u64, AudioInspection) {
 #[ignore = "needs the compiled play child: just check --only editor-audio-live-play"]
 fn a_live_edit_reaches_the_audio_of_a_real_play_child() {
     let project = tempfile::tempdir().unwrap();
-    std::fs::write(project.path().join("acacia.toml"), PROJECT).unwrap();
+    write_test_manifest(project.path(), &["acacia-audio"], "");
 
     // Owned here so that a failure anywhere below unwinds through its drop,
     // which asks the child to leave and kills it if it does not.
