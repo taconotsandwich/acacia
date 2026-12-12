@@ -104,7 +104,8 @@ Package: `acacia-ui`. Zone: runtime.
 12. Collection shift-range selection rules live in `src/collection.rs`,
     while the selection anchor is stored on `MountedUiInstance`
     (`selection_anchor` and `set_selection_anchor`). Input passes walk
-    and mutate mounted nodes through `LiveNode`.
+    and mutate mounted nodes through `LiveNode`. Interaction pseudo-state
+    writes notify relational selector readers through the same handle.
 
 ## Dependencies
 

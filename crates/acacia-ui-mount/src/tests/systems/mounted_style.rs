@@ -42,6 +42,34 @@ fn the_runtime_visibility_gate_is_display_none_and_never_defeats_the_author() {
     );
 }
 
+#[test]
+fn has_restyles_relational_subjects_when_a_descendant_or_sibling_changes_state() {
+    let mut state = resolved(
+        r#"<html><head><style>
+          #subject:has(.trigger:hover) { opacity: 0.5; }
+          #before:has(+ #subject .trigger:focus) { opacity: 0.25; }
+        </style></head><body>
+          <div id="before"></div>
+          <div id="subject"><button id="trigger" class="trigger">Go</button></div>
+          <div id="outside"></div>
+        </body></html>"#,
+    );
+    let [subject, before, trigger, outside] =
+        ["#subject", "#before", "#trigger", "#outside"].map(|query| state.dom().query_selector(query).unwrap());
+
+    for (flags, expected) in [
+        (crate::PseudoState::HOVER | crate::PseudoState::FOCUS, [0.5, 0.25]),
+        (crate::PseudoState::empty(), [1.0, 1.0]),
+    ] {
+        state.live_node_mut(trigger).unwrap().set_pseudo_state(flags);
+        crate::test_support::take();
+        resolve_styles_for_canvas(&mut state, MediaEnvironment::default(), 0.0);
+        assert_eq!([state.style(subject).opacity, state.style(before).opacity], expected);
+        let work = crate::test_support::take();
+        assert!(!work.contains(&crate::test_support::Work::Style(outside)));
+    }
+}
+
 /// An external stylesheet arrives long after the mount, and matches whatever it
 /// matches: the restyle it triggers reaches nodes no narrow invalidation path
 /// would have known to mark.

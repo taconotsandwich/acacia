@@ -11,6 +11,7 @@ pub enum Read {
     Children(u32),
     Parent(u32),
     Input(u32),
+    Interaction(u32),
     Selection(u32),
 }
 
@@ -34,6 +35,10 @@ impl RelationIndex {
 
     pub(crate) fn parent_changed(&mut self, node: u32) {
         self.changed(Read::Parent(node));
+    }
+
+    pub(crate) fn changed_interaction(&mut self, node: u32) {
+        self.changed(Read::Interaction(node));
     }
 
     pub fn input_changed(&mut self, node: u32) {
@@ -101,7 +106,7 @@ impl DomAccess for TrackedDom<'_> {
         DomAccess::classes(&self.view, idx)
     }
     fn pseudo_state(&self, idx: u32) -> PseudoState {
-        self.note(Read::Input(idx));
+        self.note(Read::Interaction(idx));
         self.view.pseudo_state(idx)
     }
     fn parent_idx(&self, idx: u32) -> Option<u32> {
@@ -132,6 +137,15 @@ impl DomAccess for TrackedDom<'_> {
     }
     fn is_checked(&self, idx: u32) -> bool {
         self.note(Read::Input(idx));
+        if self.view.tag(idx) == "option" {
+            self.note(Read::Parent(idx));
+            if let Some(parent) = self.view.parent_idx(idx) {
+                self.note(Read::Parent(parent));
+            }
+            if let Some(select) = crate::systems::controls::select::option_owner(self.view, idx) {
+                self.note(Read::Selection(select));
+            }
+        }
         DomAccess::is_checked(&self.view, idx)
     }
     fn is_disabled(&self, idx: u32) -> bool {

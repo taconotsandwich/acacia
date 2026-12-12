@@ -153,9 +153,13 @@ impl<'a> LiveNode<'a, &'a mut MountedUiInstance> {
         self.access.nodes[self.index as usize].dirty.remove(flags);
     }
 
-    /// Replace this node's interaction pseudo-state flags.
+    /// Replace this node's interaction flags and notify relational selector readers.
     pub fn set_pseudo_state(&mut self, state: PseudoState) {
-        self.access.nodes[self.index as usize].pseudo_state = state;
+        let current = &mut self.access.nodes[self.index as usize].pseudo_state;
+        if *current != state {
+            *current = state;
+            self.access.structural_readers.changed_interaction(self.index);
+        }
     }
 
     /// Mutable native `<select>` interaction state for this node.

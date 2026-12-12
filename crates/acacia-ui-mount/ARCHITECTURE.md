@@ -100,6 +100,8 @@ Package: `acacia-ui`. Zone: runtime.
     in `PooledCopy` (fresh generation, `styled = false`, derived state and
     inline copy dropped, epoch-stamped handles); a high-water mark keeps
     adopted ids unique across reloads.
+17. Interaction and select-selection writes notify the selector readers
+    that observed the changed node, including subjects of relative selectors.
 
 ## Dependencies
 

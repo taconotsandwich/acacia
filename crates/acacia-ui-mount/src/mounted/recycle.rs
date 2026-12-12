@@ -107,6 +107,7 @@ impl MountedUiInstance {
     pub(super) fn rebind_item(&mut self, item: &mut ProjectedItem) {
         for node in item.root..item.root + item.length {
             self.structural_readers.input_changed(node);
+            self.structural_readers.changed_interaction(node);
             self.structural_readers.selection_changed(node);
             self.structural_readers.children_changed(node);
             if self.dom.nodes[node as usize].is_text()
@@ -303,6 +304,7 @@ impl MountedUiInstance {
 
     fn park_node_slot(&mut self, node: u32) {
         self.structural_readers.input_changed(node);
+        self.structural_readers.changed_interaction(node);
         self.structural_readers.selection_changed(node);
         self.structural_readers.children_changed(node);
         self.structural_readers.replace(node, Vec::new());
