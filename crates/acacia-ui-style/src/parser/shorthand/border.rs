@@ -79,9 +79,16 @@ fn parse_border_line<'i>(input: &mut Parser<'i>) -> Result<(LengthPercentage, Bo
     if width.is_none() && style.is_none() && color.is_none() {
         return Err(());
     }
+    let resolved_style = style.unwrap_or(BorderStyle::None);
+    // An omitted `<line-width>` resets to `medium` (3px) when the style draws a
+    // border, and computes to 0 when the style is `none` or `hidden`.
+    let default_width = match resolved_style {
+        BorderStyle::None | BorderStyle::Hidden => LengthPercentage::Px(0.0),
+        _ => LengthPercentage::Px(3.0),
+    };
     Ok((
-        width.unwrap_or(LengthPercentage::Px(0.0)),
-        style.unwrap_or(BorderStyle::None),
+        width.unwrap_or(default_width),
+        resolved_style,
         color.unwrap_or(ColorOrCurrent::CurrentColor),
     ))
 }

@@ -49,6 +49,19 @@ impl VisualOrder {
         }
     }
 
+    /// Record an explicit visual child order for `parent`, reporting whether
+    /// it differs from the traversal recorded before.
+    pub fn record_explicit(&mut self, parent: u32, order: Option<Vec<u32>>) -> bool {
+        match order {
+            Some(order) => {
+                let changed = self.reordered.get(&parent) != Some(&order);
+                self.reordered.insert(parent, order);
+                changed
+            }
+            None => self.reordered.remove(&parent).is_some(),
+        }
+    }
+
     /// `parent`'s children in visual order: its derived traversal when it has
     /// one, otherwise the source order it was handed.
     pub fn children<'a>(&'a self, parent: u32, source: &'a [u32]) -> &'a [u32] {

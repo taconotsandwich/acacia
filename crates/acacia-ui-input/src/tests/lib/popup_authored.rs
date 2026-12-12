@@ -416,4 +416,79 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
         activate(&mut world, "#req-close");
         assert!(!up(&world, canvas, req_dlg));
     }
+
+    #[test]
+    fn modal_dialog_backdrop_targets_dialog_and_closedby_any_light_dismisses_outside_box() {
+        let html = r#"<html><head><style>
+html, body { margin: 0; padding: 0; width: 200px; height: 100px; }
+#opener { position: absolute; left: 0; top: 0; width: 40px; height: 20px; }
+#any-dlg, #req-dlg { width: 60px; height: 30px; padding: 0; border: 0; }
+</style></head><body>
+<button id="opener" command="show-modal" commandfor="any-dlg"></button>
+<dialog id="any-dlg" closedby="any" acacia-on="pointerdown click"></dialog>
+<dialog id="req-dlg" acacia-on="pointerdown click"></dialog>
+</body></html>"#;
+        let (mut world, canvas) = navigation_world(html);
+        settle(&mut world);
+        let opener = node_index(&world, canvas, "#opener");
+        let any_dlg = node_index(&world, canvas, "#any-dlg");
+        let req_dlg = node_index(&world, canvas, "#req-dlg");
+
+        // `command="show-modal"` centers the unanchored `<dialog>` in 200x100 -> (70, 35, 60, 30).
+        report_pointer(&mut world, PRIMARY_WINDOW_ID, [10.0, 10.0], &["LeftButton"]);
+        report_pointer(&mut world, PRIMARY_WINDOW_ID, [10.0, 10.0], &[]);
+        settle(&mut world);
+        assert!(up(&world, canvas, any_dlg));
+        let rect = world
+            .resource::<UiDocumentStore>()
+            .get(canvas)
+            .unwrap()
+            .layout_rect(any_dlg)
+            .unwrap();
+        assert_eq!([rect.x, rect.y, rect.width, rect.height], [70.0, 35.0, 60.0, 30.0]);
+
+        // Pressing inside the dialog box keeps it open.
+        report_pointer(&mut world, PRIMARY_WINDOW_ID, [100.0, 50.0], &["LeftButton"]);
+        report_pointer(&mut world, PRIMARY_WINDOW_ID, [100.0, 50.0], &[]);
+        settle(&mut world);
+        assert!(up(&world, canvas, any_dlg));
+
+        // Pressing on the backdrop outside the dialog box targets the dialog and dismisses `closedby="any"`.
+        report_pointer(&mut world, PRIMARY_WINDOW_ID, [10.0, 10.0], &["LeftButton"]);
+        assert_eq!(
+            addressed(&world, (UiEventId::Press, UiEventPhase::Start)),
+            vec![(canvas, any_dlg)],
+            "backdrop press targets the modal dialog"
+        );
+        assert_eq!(closed(&world), vec![(any_dlg, acacia_ui_api::UiPopupReason::ClickAway)]);
+        settle(&mut world);
+        assert!(!up(&world, canvas, any_dlg));
+        report_pointer(&mut world, PRIMARY_WINDOW_ID, [10.0, 10.0], &[]);
+        assert!(
+            addressed(&world, (UiEventId::Click, UiEventPhase::End)).is_empty(),
+            "releasing after backdrop dismiss does not click #opener underneath"
+        );
+
+        // Default modal dialog (`closerequest`): backdrop click targets `<dialog>` without dismissing it.
+        let req_id = world
+            .resource::<UiDocumentStore>()
+            .get(canvas)
+            .unwrap()
+            .element_handle("req-dlg")
+            .unwrap();
+        {
+            let store = world.resource_mut::<UiDocumentStore>();
+            let state = store.get_mut(canvas).unwrap();
+            acacia_ui_mount::try_presentation_open_modal(state, None, canvas, req_id, None).unwrap();
+        }
+        settle(&mut world);
+        report_pointer(&mut world, PRIMARY_WINDOW_ID, [10.0, 10.0], &["LeftButton"]);
+        report_pointer(&mut world, PRIMARY_WINDOW_ID, [10.0, 10.0], &[]);
+        assert!(up(&world, canvas, req_dlg));
+        assert_eq!(
+            addressed(&world, (UiEventId::Click, UiEventPhase::End)),
+            vec![(canvas, req_dlg)]
+        );
+        let _ = opener;
+    }
 }

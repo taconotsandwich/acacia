@@ -419,6 +419,19 @@ fn resolve_dirty_styles(
                         containers: &containers,
                     },
                 )
+            } else if let Some(details) = live.state().default_summary_owner {
+                let mut s = parent_style
+                    .map(acacia_ui_style::ComputedStyle::inherited_from)
+                    .unwrap_or_default();
+                s.display = Display::ListItem;
+                s.list_style_position = acacia_ui_style::ListStylePosition::Inside;
+                s.list_style_type = if crate::systems::controls::panels::expanded(view, details) {
+                    acacia_ui_style::ListStyleType::DisclosureOpen
+                } else {
+                    acacia_ui_style::ListStyleType::DisclosureClosed
+                };
+                s.padding.left = acacia_ui_style::LengthPercentage::Px(s.font_size * 1.25);
+                s
             } else if live.node().is_text() {
                 if let Some(parent) = parent_style {
                     let mut s = acacia_ui_style::ComputedStyle::inherited_from(parent);
@@ -600,6 +613,14 @@ fn resolve_dirty_styles(
                     live.mark_local(DirtyFlags::PAINT_DIRTY);
                     if mark_layout {
                         live.mark_local(DirtyFlags::LAYOUT_DIRTY);
+                    }
+                }
+                if slot == PseudoElement::DetailsContent && state.view().node(idx).tag == "details" {
+                    let children: Vec<u32> = state.view().children(idx).to_vec();
+                    for child in children {
+                        if let Some(mut live) = state.live_node_mut(child) {
+                            live.mark_dirty(DirtyFlags::STYLE_DIRTY);
+                        }
                     }
                 }
             }

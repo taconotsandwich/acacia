@@ -43,8 +43,8 @@ impl Elements {
         for name in [
             "editor",
             "top-bar",
-            "new-project-backdrop",
-            "command-palette-backdrop",
+            "new-project-dialog",
+            "command-palette-dialog",
             "hierarchy",
             "folders",
             "assets",

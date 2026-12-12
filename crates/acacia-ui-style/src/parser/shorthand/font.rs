@@ -91,3 +91,31 @@ pub(super) fn expand_font<'i>(input: &mut Parser<'i>) -> Result<Vec<CssProperty>
         CssProperty::FontFamily(family),
     ])
 }
+
+/// `list-style: <list-style-type> || <list-style-position>`.
+pub(super) fn expand_list_style<'i>(input: &mut Parser<'i>) -> Result<Vec<CssProperty>, ()> {
+    let mut style_type: Option<ListStyleType> = None;
+    let mut position: Option<ListStylePosition> = None;
+    while !input.is_exhausted() {
+        let ident = input.expect_ident().map_err(|_| ())?.to_ascii_lowercase();
+        match ident.as_str() {
+            "disc" if style_type.is_none() => style_type = Some(ListStyleType::Disc),
+            "circle" if style_type.is_none() => style_type = Some(ListStyleType::Circle),
+            "square" if style_type.is_none() => style_type = Some(ListStyleType::Square),
+            "decimal" if style_type.is_none() => style_type = Some(ListStyleType::Decimal),
+            "none" if style_type.is_none() => style_type = Some(ListStyleType::None),
+            "disclosure-closed" if style_type.is_none() => style_type = Some(ListStyleType::DisclosureClosed),
+            "disclosure-open" if style_type.is_none() => style_type = Some(ListStyleType::DisclosureOpen),
+            "outside" if position.is_none() => position = Some(ListStylePosition::Outside),
+            "inside" if position.is_none() => position = Some(ListStylePosition::Inside),
+            _ => return Err(()),
+        }
+    }
+    if style_type.is_none() && position.is_none() {
+        return Err(());
+    }
+    Ok(vec![
+        CssProperty::ListStyleType(style_type.unwrap_or_default()),
+        CssProperty::ListStylePosition(position.unwrap_or_default()),
+    ])
+}

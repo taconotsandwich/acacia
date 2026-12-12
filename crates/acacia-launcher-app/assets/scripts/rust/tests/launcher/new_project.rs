@@ -9,30 +9,29 @@ use super::*;
 #[test]
 fn the_new_project_sheet_opens_and_closes() {
     let mut fixture = Fixture::new();
-    let backdrop = fixture.element("new-project-backdrop");
-    assert!(!fixture.shows(backdrop));
+    let dialog = fixture.element("new-project-sheet");
+    assert!(!fixture.shows(dialog));
     fixture.click(fixture.element("new-project"));
-    assert!(fixture.shows(backdrop));
+    assert!(fixture.shows(dialog));
     assert!(fixture.state().controller.wizard().open);
     let sheet = {
         let store = fixture.app.world.resource::<UiDocumentStore>();
         let document = store.get(fixture.canvas).unwrap();
-        acacia_ui_mount::presentation_element_rect(&fixture.app.world, document, fixture.element("new-project-sheet"))
-            .unwrap()
+        acacia_ui_mount::presentation_element_rect(&fixture.app.world, document, dialog).unwrap()
     };
     assert!(sheet.x > 0.0 && sheet.x + sheet.width.get() < 1120.0, "{sheet:?}");
     assert!(sheet.y > 0.0 && sheet.y + sheet.height.get() < 720.0, "{sheet:?}");
 
     fixture.click(fixture.element("new-project-title"));
-    assert!(fixture.shows(backdrop));
+    assert!(fixture.shows(dialog));
     fixture.click(fixture.element("cancel-create"));
-    assert!(!fixture.shows(backdrop));
+    assert!(!fixture.shows(dialog));
     assert!(!fixture.state().controller.wizard().open);
 
     fixture.click(fixture.element("new-project"));
-    assert!(fixture.shows(backdrop));
+    assert!(fixture.shows(dialog));
     fixture.click_at([sheet.x / 2.0, sheet.y + sheet.height.get() / 2.0]);
-    assert!(!fixture.shows(backdrop));
+    assert!(!fixture.shows(dialog));
     assert_eq!(fixture.state().status, "Create canceled");
 }
 
@@ -44,7 +43,7 @@ fn the_open_sheet_and_its_draft_survive_a_document_reload() {
     fixture.click(fixture.element("new-project"));
     fixture.text("project-name", "draft");
     fixture.reload_document();
-    assert!(fixture.shows(fixture.element("new-project-backdrop")));
+    assert!(fixture.shows(fixture.element("new-project-sheet")));
     let store = fixture.app.world.resource::<UiDocumentStore>();
     let name = acacia_ui_mount::presentation_text(store.get(fixture.canvas).unwrap(), fixture.element("project-name"))
         .unwrap();
@@ -67,11 +66,11 @@ fn pointer_creation_keeps_failed_drafts_and_selects_created_project() {
     assert_eq!(fixture.label(fixture.element("create-caption")), error);
     assert_eq!(fixture.state().project_name, "late-folder");
     assert_eq!(fixture.state().controller.wizard().rows(), choices);
-    assert!(fixture.shows(fixture.element("new-project-backdrop")));
+    assert!(fixture.shows(fixture.element("new-project-sheet")));
     fixture.text("project-name", "new-project");
     fixture.click(fixture.element("create-project"));
     assert!(!fixture.state().controller.wizard().open);
-    assert!(!fixture.shows(fixture.element("new-project-backdrop")));
+    assert!(!fixture.shows(fixture.element("new-project-sheet")));
     assert!(fixture.state().create_error.is_empty());
     let created = fixture.directory.path().join("projects/new-project");
     assert!(created.join("acacia.toml").is_file());

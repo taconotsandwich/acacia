@@ -15,6 +15,7 @@
 
 use std::borrow::Cow;
 use std::fmt;
+use std::sync::LazyLock;
 
 use acacia_ui_api::UiPropertyId;
 use serde::{Deserialize, Serialize};
@@ -22,9 +23,14 @@ use serde::{Deserialize, Serialize};
 use crate::custom::{self, CustomProperties, SubstitutionError};
 use crate::env::{self, EnvError};
 use crate::parser::{CssLocation, PropertyError, parse_property_value};
-use crate::property::CssProperty;
 use crate::property::registry;
+use crate::property::{CssProperty, Direction};
 use crate::units;
+
+static LEFT_INSET: LazyLock<UiPropertyId> =
+    LazyLock::new(|| registry::longhand_id("left").expect("`left` is a longhand"));
+static RIGHT_INSET: LazyLock<UiPropertyId> =
+    LazyLock::new(|| registry::longhand_id("right").expect("`right` is a longhand"));
 
 /// What a declaration sets.
 #[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -451,6 +457,33 @@ impl SpecifiedValue {
         self.apply_to_style_in_cascade(environment, context, style, None)
     }
 
+    /// Whether this declaration came from a flow-relative inline inset
+    /// property whose physical edge (`left` vs `right`) flips under
+    /// `direction: rtl`.
+    pub(crate) fn is_inline_logical_inset(&self) -> bool {
+        matches!(
+            self.shorthand.as_deref(),
+            Some("inset-inline" | "inset-inline-start" | "inset-inline-end")
+        )
+    }
+
+    /// The physical target this declaration competes on for an element with
+    /// `direction`.
+    pub(crate) fn effective_target(&self, direction: Direction) -> Cow<'_, DeclarationTarget> {
+        if direction == Direction::Rtl
+            && self.is_inline_logical_inset()
+            && let DeclarationTarget::Longhand(id) = self.target
+        {
+            if id == *LEFT_INSET {
+                return Cow::Owned(DeclarationTarget::Longhand(*RIGHT_INSET));
+            }
+            if id == *RIGHT_INSET {
+                return Cow::Owned(DeclarationTarget::Longhand(*LEFT_INSET));
+            }
+        }
+        Cow::Borrowed(&self.target)
+    }
+
     pub(crate) fn apply_to_style_in_cascade(
         &self,
         environment: &CustomProperties,
@@ -465,7 +498,16 @@ impl SpecifiedValue {
         match &self.target {
             DeclarationTarget::Longhand(_) => {
                 let computed = self.compute_with_color(environment, context, style.color)?;
-                registry::apply(style, &computed.value);
+                if style.direction == Direction::Rtl && self.is_inline_logical_inset() {
+                    let flipped = match computed.value.as_ref() {
+                        CssProperty::Left(value) => CssProperty::Right(*value),
+                        CssProperty::Right(value) => CssProperty::Left(*value),
+                        other => other.clone(),
+                    };
+                    registry::apply(style, &flipped);
+                } else {
+                    registry::apply(style, &computed.value);
+                }
                 Ok(computed.dependencies)
             }
             DeclarationTarget::MaterialProperty(_) => {
@@ -485,7 +527,7 @@ impl SpecifiedValue {
         style: &mut crate::computed::ComputedStyle,
         parent_style: Option<&crate::computed::ComputedStyle>,
     ) {
-        match &self.target {
+        match self.effective_target(style.direction).as_ref() {
             DeclarationTarget::Longhand(id) => {
                 let Some(descriptor) = registry::descriptor(*id) else {
                     return;

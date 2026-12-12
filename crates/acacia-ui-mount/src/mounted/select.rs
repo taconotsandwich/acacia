@@ -94,12 +94,13 @@ impl MountedUiInstance {
 
 impl<'a> MountedDom<'a> {
     /// `idx`'s element children as selectors count them: every one but the
-    /// internal hint popovers `title` adds, which no author wrote.
+    /// internal hint popovers `title` adds and default `<summary>` nodes,
+    /// which no author wrote.
     fn authored_element_children(self, idx: u32) -> impl Iterator<Item = u32> + 'a {
         let nodes = self.nodes;
-        self.dom
-            .element_children(idx)
-            .filter(move |&child| nodes[child as usize].tooltip_owner.is_none())
+        self.dom.element_children(idx).filter(move |&child| {
+            nodes[child as usize].tooltip_owner.is_none() && nodes[child as usize].default_summary_owner.is_none()
+        })
     }
 }
 
@@ -140,7 +141,9 @@ impl DomAccess for MountedDom<'_> {
                 .is_some_and(|text| !text.is_empty());
         has_own_runtime_text
             || self.dom.nodes[idx as usize].children.iter().any(|child| {
-                (self.dom.nodes[*child as usize].is_element() && self.nodes[*child as usize].tooltip_owner.is_none())
+                (self.dom.nodes[*child as usize].is_element()
+                    && self.nodes[*child as usize].tooltip_owner.is_none()
+                    && self.nodes[*child as usize].default_summary_owner.is_none())
                     || MountedDom::text(*self, *child).is_some_and(|text| !text.is_empty())
             })
     }

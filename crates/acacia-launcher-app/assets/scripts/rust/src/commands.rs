@@ -44,7 +44,7 @@ const COMMANDS: &[&str] = &[
 
 /// Apply one UI action, a command or an edited field, to `state`.
 pub(crate) fn dispatch(state: &mut LauncherState, event: &UiActionEvent) {
-    if event.authored_id() == "new-project-backdrop"
+    if event.authored_id() == "new-project-sheet"
         && event.what() == (UiEventId::Popup, UiEventPhase::End)
         && state.controller.wizard().open
     {

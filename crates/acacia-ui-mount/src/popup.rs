@@ -251,6 +251,17 @@ impl UiPopupLayer {
         popup.arrow = arrow;
         moved
     }
+
+    /// Clear anchor placement for a popup positioned by CSS layout instead.
+    fn clear_placement(&mut self, node: u32) -> bool {
+        let Some(popup) = self.open.iter_mut().find(|popup| popup.node == node) else {
+            return false;
+        };
+        let moved = popup.origin.is_some() || popup.arrow.is_some();
+        popup.origin = None;
+        popup.arrow = None;
+        moved
+    }
 }
 
 impl MountedUiInstance {
@@ -431,8 +442,15 @@ impl MountedUiInstance {
             return;
         }
         let viewport = self.popup_viewport();
+        let root = self.root();
         let popups: Vec<OpenPopup> = self.popups.open.clone();
         for popup in popups {
+            if !authored::uses_anchor_placement(self.view(), popup.node, popup.anchor, root) {
+                if self.popups.clear_placement(popup.node) {
+                    mark_subtree_repaint(self, popup.node);
+                }
+                continue;
+            }
             let Some(size) = self.popup_box_size(popup.node) else {
                 continue;
             };
@@ -469,7 +487,7 @@ impl MountedUiInstance {
     /// draws the two in, not inside its element: a popup is drawn over the
     /// whole window, the way one opened by a component a Slint container
     /// embeds is.
-    pub(crate) fn popup_viewport(&self) -> [f32; 4] {
+    pub fn popup_viewport(&self) -> [f32; 4] {
         if let Some(placement) = self.mount.and_then(|mount| mount.placement) {
             return placement.popup_viewport;
         }

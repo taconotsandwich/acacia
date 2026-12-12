@@ -250,7 +250,7 @@ macro_rules! theme_css_literal {
     () => {
         concat!(
             "\
-html, body {
+:root {
     --bg-window: #0d0e12;
     --bg-status: #0d0e12;
     --bg-canvas: #111218;

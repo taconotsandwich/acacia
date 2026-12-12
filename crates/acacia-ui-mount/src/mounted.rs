@@ -16,6 +16,7 @@
 pub mod collection;
 pub mod compiled;
 mod damage;
+mod default_summary;
 use compiled::{MountSeed, UiBinding, UiBindingSlot, UiCollectionField, UiCollectionView, UiItemTemplate, UiTextSlot};
 pub mod generated;
 mod identity;
@@ -307,6 +308,9 @@ pub struct MountedUiInstance {
     /// Text fields whose selection moved since selection changes were last
     /// published.
     pub(crate) pending_text_selections: Vec<PendingTextSelection>,
+    /// `<details>` elements whose `open` state flipped since `toggle` events
+    /// were last published, paired with the new open state.
+    pub(crate) pending_details_toggles: Vec<(u32, bool)>,
     pub(crate) pending_focus: Option<keyed_focus::PendingFocus>,
     /// Whether the focus that is seated is focus the control should advertise.
     /// Focus that arrived by keyboard or from the platform always is; focus a
@@ -452,6 +456,7 @@ impl MountedUiInstance {
             logical_focus: None,
             pending_selections: Vec::new(),
             pending_text_selections: Vec::new(),
+            pending_details_toggles: Vec::new(),
             pending_focus: None,
             focus_visible: false,
             focus_modality: UiFocusModality::default(),
@@ -480,13 +485,15 @@ impl MountedUiInstance {
                 instance.nodes[binding.element as usize].visible = false;
             }
         }
+        let authored_count = instance.node_count() as u32;
+        for idx in 0..authored_count {
+            instance.refresh_svg_shape_path(idx);
+            instance.sync_tooltip_node(idx);
+            instance.sync_default_summary(idx);
+        }
         crate::systems::controls::radio::initialize(&mut instance);
         crate::systems::controls::select::initialize(&mut instance);
         crate::systems::controls::panels::initialize(&mut instance);
-        for idx in 0..instance.node_count() as u32 {
-            instance.refresh_svg_shape_path(idx);
-            instance.sync_tooltip_node(idx);
-        }
         instance
     }
 

@@ -83,10 +83,25 @@ fn stepped_surfaces_and_radii_match_borderless_hierarchy() {
 
 #[test]
 fn theme_and_package_stylesheets_use_valid_root_and_tokens() {
+    const ALLOWED_WEBKIT: [&str; 4] = [
+        "-webkit-text-stroke",
+        "-webkit-text-stroke-width",
+        "-webkit-text-stroke-color",
+        "-webkit-text-fill-color",
+    ];
     let base = std::hint::black_box(PACKAGE_BASE_CSS);
     assert!(base.starts_with(THEME_CSS));
-    for unsupported in [":root", ":is(", "-webkit-"] {
-        assert!(!base.contains(unsupported), "unsupported selector `{unsupported}`");
+    assert!(THEME_CSS.starts_with(":root {"), "theme tokens must sit on :root");
+    for tail in base.split("-webkit-").skip(1) {
+        let name: String = tail
+            .chars()
+            .take_while(|character| character.is_ascii_alphanumeric() || *character == '-')
+            .collect();
+        let full = format!("-webkit-{name}");
+        assert!(
+            ALLOWED_WEBKIT.contains(&full.as_str()),
+            "unsupported vendor-prefixed name `{full}`"
+        );
     }
     let accent_hex = format!("#{:02x}{:02x}{:02x}", ACCENT.red, ACCENT.green, ACCENT.blue);
     assert!(THEME_CSS.contains(&accent_hex), "missing {accent_hex} in THEME_CSS");

@@ -9,7 +9,7 @@ use std::collections::HashMap;
 use acacia_ecs::World;
 use acacia_ui_layout::LayoutTree;
 use acacia_ui_paint::{ClipId, ClipShape, ClipTree, UiScreenCameraAuthoringPreview, UiViewSpace};
-use acacia_ui_style::Visibility;
+use acacia_ui_style::{Display, PointerEvents, PseudoElement, Visibility};
 use acacia_window::WindowId;
 use glam::{Mat4, Vec3, Vec4};
 
@@ -221,6 +221,50 @@ pub fn on_open_popup(state: &MountedUiInstance, canvas_position: [f32; 2]) -> bo
     false
 }
 
+/// Whether `popup`'s `::backdrop` accepts pointer hit-testing.
+fn backdrop_is_hittable(view: MountedDom<'_>, popup: u32) -> bool {
+    view.parts.get(popup, PseudoElement::Backdrop).is_none_or(|style| {
+        style.display != Display::None
+            && style.visibility != Visibility::Hidden
+            && style.pointer_events != PointerEvents::None
+    })
+}
+
+/// Whether `canvas_position` lands inside `popup`'s own rendered box (or one of
+/// its descendants), excluding its `::backdrop`.
+pub fn on_popup_box(state: &MountedUiInstance, popup: u32, canvas_position: [f32; 2]) -> bool {
+    let view = state.view();
+    if !view.is_displayed(popup) {
+        return false;
+    }
+    let context = HitTestContext {
+        tree: view,
+        layout_tree: &state.layout_tree,
+        inline_layout: &state.inline_layout,
+        coverage: &state.image_coverage,
+        point: canvas_position,
+    };
+    let sources = StackingSources {
+        tree: context.tree,
+        layout_tree: context.layout_tree,
+        inline_layout: context.inline_layout,
+        generated: None,
+        compositor_opacity: Some(&state.compositor_opacity),
+    };
+    let Some(plan) = collect_stacking_context(sources, popup, crate::systems::coordinates::ChildSpace::root(), true)
+    else {
+        return false;
+    };
+    let mut clips = ClipTree::new();
+    let mut hit_box = false;
+    hit_test_stacking_context(&context, &mut clips, ClipId::ROOT, &plan, &mut |_, hittable| {
+        if hittable {
+            hit_box = true;
+        }
+    });
+    hit_box
+}
+
 /// Hand `hit` every box that holds `canvas_position`, bottom first.
 pub fn walk_boxes_at(state: &MountedUiInstance, canvas_position: [f32; 2], mut hit: impl FnMut(u32, bool)) {
     let context = HitTestContext {
@@ -249,11 +293,19 @@ pub fn walk_boxes_at(state: &MountedUiInstance, canvas_position: [f32; 2], mut h
     // The open popups, over the document and over each other in the order they
     // opened. Each starts a walk of its own: a popup is placed in canvas
     // coordinates rather than in its parent's, and it is outside every clip its
-    // ancestors impose, so neither an origin nor a clip carries into it. The
-    // walk reaches the last popup last, so the topmost one is the last answer.
+    // ancestors impose, so neither an origin nor a clip carries into it. A
+    // modal `<dialog>`'s `::backdrop` covers the viewport immediately behind
+    // its dialog and targets the dialog element, as on the web.
+    let viewport = HitTestRect::of(state.popup_viewport());
     for popup in state.popups.iter() {
         if !context.tree.is_displayed(popup.node) {
             continue;
+        }
+        if crate::popup::authored::has_modal_backdrop(context.tree, popup.node)
+            && viewport.contains(canvas_position)
+            && backdrop_is_hittable(context.tree, popup.node)
+        {
+            hit(popup.node, true);
         }
         if let Some(plan) = collect_stacking_context(
             sources(),

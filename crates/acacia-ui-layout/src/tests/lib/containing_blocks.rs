@@ -214,3 +214,184 @@ fn hoisted_absolute_child_rounds_against_containing_block_not_static_parent() {
     assert_eq!(cb_box.x + abs_box.x, 11.0);
     assert_eq!(abs_box.width, 20.0);
 }
+
+#[test]
+fn top_layer_dialog_with_inset_zero_margin_auto_and_fit_content_centers_around_content() {
+    let mut tree = LayoutTree::new();
+    let root = tree.add_node(
+        computed_to_taffy(&ComputedStyle {
+            display: Display::Block,
+            width: LengthPercentageAuto::Px(400.0),
+            height: LengthPercentageAuto::Px(200.0),
+            ..Default::default()
+        }),
+        0,
+    );
+    tree.set_root(root);
+
+    let dialog_style = ComputedStyle {
+        display: Display::Block,
+        position: Position::Fixed,
+        inset: Sides::all(LengthPercentageAuto::Px(0.0)),
+        margin: Sides::all(LengthPercentageAuto::Auto),
+        width: LengthPercentageAuto::FitContent,
+        height: LengthPercentageAuto::FitContent,
+        ..Default::default()
+    };
+    let dialog = tree.add_node(computed_to_taffy(&dialog_style), 1);
+    tree.set_top_layer(dialog, true);
+
+    let body = tree.add_node(
+        computed_to_taffy(&ComputedStyle {
+            display: Display::Block,
+            width: LengthPercentageAuto::Px(100.0),
+            height: LengthPercentageAuto::Px(40.0),
+            ..Default::default()
+        }),
+        2,
+    );
+
+    tree.add_child(root, dialog);
+    tree.add_child(dialog, body);
+    tree.compute(400.0, 200.0);
+
+    let rect = tree.layout(dialog);
+    assert_eq!(rect.width, 100.0);
+    assert_eq!(rect.height, 40.0);
+    assert_eq!(rect.x, 150.0);
+    assert_eq!(rect.y, 80.0);
+}
+
+#[test]
+fn non_modal_dialog_centers_inline_at_static_block_position_with_border_and_padding() {
+    let mut tree = LayoutTree::new();
+    let root = tree.add_node(
+        computed_to_taffy(&ComputedStyle {
+            display: Display::Block,
+            width: LengthPercentageAuto::Px(400.0),
+            height: LengthPercentageAuto::Px(200.0),
+            ..Default::default()
+        }),
+        0,
+    );
+    tree.set_root(root);
+
+    let before = tree.add_node(
+        computed_to_taffy(&ComputedStyle {
+            display: Display::Block,
+            width: LengthPercentageAuto::Px(400.0),
+            height: LengthPercentageAuto::Px(50.0),
+            ..Default::default()
+        }),
+        1,
+    );
+
+    let dialog_style = ComputedStyle {
+        display: Display::Block,
+        position: Position::Absolute,
+        inset: Sides {
+            top: LengthPercentageAuto::Auto,
+            right: LengthPercentageAuto::Px(0.0),
+            bottom: LengthPercentageAuto::Auto,
+            left: LengthPercentageAuto::Px(0.0),
+        },
+        margin: Sides::all(LengthPercentageAuto::Auto),
+        width: LengthPercentageAuto::FitContent,
+        height: LengthPercentageAuto::FitContent,
+        border_width: Sides::all(LengthPercentage::Px(3.0)),
+        padding: Sides::all(LengthPercentage::Px(16.0)),
+        ..Default::default()
+    };
+    let dialog = tree.add_node(computed_to_taffy(&dialog_style), 2);
+    tree.set_top_layer(dialog, true);
+
+    let body = tree.add_node(
+        computed_to_taffy(&ComputedStyle {
+            display: Display::Block,
+            width: LengthPercentageAuto::Px(100.0),
+            height: LengthPercentageAuto::Px(40.0),
+            ..Default::default()
+        }),
+        3,
+    );
+
+    tree.add_child(root, before);
+    tree.add_child(root, dialog);
+    tree.add_child(dialog, body);
+    tree.compute(400.0, 200.0);
+
+    let rect = tree.layout(dialog);
+    // Content 100x40 + 32px padding + 6px border = 138x78; centered inline in 400 -> x=131, static y=50.
+    assert_eq!(rect.width, 138.0);
+    assert_eq!(rect.height, 78.0);
+    assert_eq!(rect.x, 131.0);
+    assert_eq!(rect.y, 50.0);
+}
+
+#[test]
+fn top_layer_modal_dialog_resolves_calc_max_size_against_viewport() {
+    let mut tree = LayoutTree::new();
+    let root = tree.add_node(
+        computed_to_taffy(&ComputedStyle {
+            display: Display::Block,
+            width: LengthPercentageAuto::Px(400.0),
+            height: LengthPercentageAuto::Px(200.0),
+            ..Default::default()
+        }),
+        0,
+    );
+    tree.set_root(root);
+
+    let sheet = acacia_ui_style::parse_stylesheet(
+        "dialog { max-width: calc(100% - 6px - 32px); max-height: calc(100% - 6px - 32px); }",
+    )
+    .unwrap();
+    let mut max_w = LengthPercentageAuto::None;
+    let mut max_h = LengthPercentageAuto::None;
+    for decl in &sheet.rules[0].declarations {
+        match decl.parsed() {
+            Some(acacia_ui_style::CssProperty::MaxWidth(v)) => max_w = *v,
+            Some(acacia_ui_style::CssProperty::MaxHeight(v)) => max_h = *v,
+            _ => {}
+        }
+    }
+
+    let dialog_style = ComputedStyle {
+        display: Display::Block,
+        position: Position::Fixed,
+        inset: Sides::all(LengthPercentageAuto::Px(0.0)),
+        margin: Sides::all(LengthPercentageAuto::Auto),
+        width: LengthPercentageAuto::FitContent,
+        height: LengthPercentageAuto::FitContent,
+        max_width: max_w,
+        max_height: max_h,
+        border_width: Sides::all(LengthPercentage::Px(3.0)),
+        padding: Sides::all(LengthPercentage::Px(16.0)),
+        overflow_x: Overflow::Auto,
+        overflow_y: Overflow::Auto,
+        ..Default::default()
+    };
+    let dialog = tree.add_node(computed_to_taffy(&dialog_style), 1);
+    tree.set_top_layer(dialog, true);
+
+    let big_body = tree.add_node(
+        computed_to_taffy(&ComputedStyle {
+            display: Display::Block,
+            width: LengthPercentageAuto::Px(600.0),
+            height: LengthPercentageAuto::Px(400.0),
+            ..Default::default()
+        }),
+        2,
+    );
+
+    tree.add_child(root, dialog);
+    tree.add_child(dialog, big_body);
+    tree.compute(400.0, 200.0);
+
+    let rect = tree.layout(dialog);
+    // Content-box max-size = (400 - 38, 200 - 38) = (362, 162), plus 38px border+padding = 400x200.
+    assert_eq!(rect.width, 400.0);
+    assert_eq!(rect.height, 200.0);
+    assert_eq!(rect.x, 0.0);
+    assert_eq!(rect.y, 0.0);
+}

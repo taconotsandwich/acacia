@@ -134,6 +134,7 @@ pub struct PooledCopy {
     pub(super) generation: u32,
     pub(super) scaffold_epoch: u64,
     pub(super) hints: Vec<(u32, u32)>,
+    pub(super) default_summaries: Vec<(u32, u32)>,
 }
 
 /// One copy of an item template, attached and live.

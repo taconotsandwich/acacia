@@ -247,13 +247,16 @@ impl MountedUiInstance {
         let had_enabled = select_owner
             .map(|select| crate::systems::controls::select::has_enabled_option(self.view(), select))
             .unwrap_or(false);
+        let was_details_open = self.dom().nodes[idx as usize].tag == "details"
+            && name == "open"
+            && crate::systems::controls::panels::expanded(self.view(), idx);
         let values = &mut self.nodes[idx as usize].values;
         match values.iter_mut().find(|(slot, _)| slot == name) {
             Some(slot) => slot.1 = value.to_owned(),
             None => values.push((name.to_owned(), value.to_owned())),
         }
         self.structural_readers.input_changed(idx);
-        crate::systems::controls::panels::value_changed(self, idx, name);
+        crate::systems::controls::panels::value_changed(self, idx, name, was_details_open);
         crate::systems::controls::split::value_changed(self, idx, name);
         self.nodes[idx as usize].dirty.insert(DirtyFlags::SEMANTICS_DIRTY);
         if (self.dom().nodes[idx as usize].tag == "progress" && matches!(name, "value" | "max"))

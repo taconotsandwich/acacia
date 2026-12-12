@@ -155,7 +155,7 @@ fn escape_in_a_new_project_field_closes_the_dialog() {
             let store = app.world.resource::<UiDocumentStore>();
             let document = store.get(entity).unwrap();
             let dialog = document
-                .resolve(document.element_handle("new-project-backdrop").unwrap())
+                .resolve(document.element_handle("new-project-dialog").unwrap())
                 .unwrap();
             assert!(!document.view().is_open_popup(dialog), "{id}: dialog popup is closed");
         }

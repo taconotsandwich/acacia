@@ -72,7 +72,9 @@ Package: `acacia-ui`. Zone: runtime.
 3. A derived box has no node index, so it is never cached and is
    emitted each time its owner is drawn.
 4. A canvas mounted at an element is drawn only inside its host, under
-   the host's open clips; one with no place there is drawn nowhere.
+   the host's open clips; one with no place there is drawn nowhere. Open
+   popups draw over their canvas; a modal `<dialog>` paints its viewport
+   `::backdrop` immediately before the dialog itself.
 5. Each canvas owns a block of views: its own first, then one per
    distinct transform its batches asked for. Slot zero is always the
    untransformed view.

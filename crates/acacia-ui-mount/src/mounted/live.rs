@@ -315,12 +315,35 @@ impl<'a> LiveNode<'a, &'a mut MountedUiInstance> {
             self.access.queue_layout_subtree(doc_root);
         }
 
+        for (owner, summary) in copy.default_summaries {
+            assert!(
+                owner < summary,
+                "UI details slot {owner} must precede default summary slot {summary}",
+            );
+            set_parent(&mut self.access.dom.nodes, summary, Some(owner));
+            if !self.access.dom.nodes[owner as usize].children.contains(&summary) {
+                self.access.dom.nodes[owner as usize].children.insert(0, summary);
+            }
+            self.access.live.set(summary, true);
+            let entry = &mut self.access.nodes[summary as usize];
+            if stale_scaffold {
+                entry.taffy_node = None;
+            }
+            entry.default_summary_owner = Some(owner);
+            entry.text = Some(super::default_summary::DEFAULT_SUMMARY_TEXT.to_owned());
+            entry.visible = true;
+            entry.styled = false;
+            entry.dirty = DirtyFlags::all();
+            self.access.nodes[owner as usize].default_summary = Some(summary);
+        }
+
         for node in copy.root..copy.root + copy.length {
             if crate::systems::controls::select::is_select(self.access.view(), node) {
                 crate::systems::controls::select::initialize_one(self.access, node);
             }
             self.access.refresh_svg_shape_path(node);
             self.access.sync_tooltip_node(node);
+            self.access.sync_default_summary(node);
         }
 
         ProjectedItem {

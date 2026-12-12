@@ -1,11 +1,16 @@
-use acacia_core::Rect;
-use acacia_ui_api::{UiCommandError, UiFocusDirection};
+use acacia_core::{Entity, Rect};
+use acacia_ui_api::{
+    UiActionModifiers, UiActionPayloadData, UiActionPopup, UiCommandError, UiEventId, UiEventPhase, UiFocusDirection,
+    UiPopupReason,
+};
 use acacia_ui_layout::{DirtyFlags, LayoutTree};
-use acacia_ui_style::{GeneratedContent, ListStyleType, PseudoElement};
+use acacia_ui_style::{Display, GeneratedContent, ListStyleType, PseudoElement, Visibility};
 
 use crate::UiBindingValue;
+use crate::action_events::UiActionSink;
 use crate::geometry_cache::NodeGeometry;
 use crate::mounted::{MountedDom, MountedSelection, MountedUiInstance, UiSelectionKey};
+use crate::systems::{UiActionSource, push_ui_event};
 
 use super::{fill_rect, paint_color};
 
@@ -22,7 +27,7 @@ pub fn tabs_owner(view: MountedDom<'_>, tab: u32) -> Option<u32> {
 
 pub fn details_owner(view: MountedDom<'_>, summary: u32) -> Option<u32> {
     view.parent(summary)
-        .filter(|&parent| view.node(parent).tag == "details")
+        .filter(|&parent| view.node(parent).tag == "details" && details_summary(view, parent) == Some(summary))
 }
 
 /// The `summary` a `details` shows while closed: its first one.
@@ -87,37 +92,70 @@ pub(crate) fn validate_selection(
 }
 
 pub fn initialize(state: &mut MountedUiInstance) {
+    let mut open_groups: Vec<String> = Vec::new();
     let mut cursor = 0u32;
     while let Some(owner) = state.next_live_index(cursor) {
         cursor = owner + 1;
-        if state.view().node(owner).tag != "acacia-tabs" {
-            continue;
-        }
-        let members = tabs(state.view(), owner);
-        let initial = state
-            .value_at(owner, "value")
-            .and_then(|value| {
-                members
-                    .iter()
-                    .copied()
-                    .find(|&tab| state.value_at(tab, "value") == Some(value))
-            })
-            .or_else(|| {
-                members
-                    .iter()
-                    .copied()
-                    .find(|&tab| !super::is_within_disabled_control(state.view(), tab))
-            });
-        if let Some(tab) = initial {
-            let position = members.iter().position(|&node| node == tab).unwrap();
-            if let Some(mut live) = state.live_node_mut(owner) {
-                live.set_selection(MountedSelection {
-                    index: Some(position as i64),
-                    keys: Vec::new(),
-                });
+        match state.view().node(owner).tag.as_str() {
+            "details" => {
+                if expanded(state.view(), owner)
+                    && let Some(group) = details_group_name(state.view(), owner)
+                {
+                    if open_groups.iter().any(|known| known == group) {
+                        set_expanded(state, owner, false);
+                    } else {
+                        open_groups.push(group.to_owned());
+                    }
+                }
             }
+            "acacia-tabs" => {
+                let members = tabs(state.view(), owner);
+                let initial = state
+                    .value_at(owner, "value")
+                    .and_then(|value| {
+                        members
+                            .iter()
+                            .copied()
+                            .find(|&tab| state.value_at(tab, "value") == Some(value))
+                    })
+                    .or_else(|| {
+                        members
+                            .iter()
+                            .copied()
+                            .find(|&tab| !super::is_within_disabled_control(state.view(), tab))
+                    });
+                if let Some(tab) = initial {
+                    let position = members.iter().position(|&node| node == tab).unwrap();
+                    if let Some(mut live) = state.live_node_mut(owner) {
+                        live.set_selection(MountedSelection {
+                            index: Some(position as i64),
+                            keys: Vec::new(),
+                        });
+                    }
+                }
+            }
+            _ => {}
         }
     }
+    state.pending_details_toggles.clear();
+}
+
+/// The non-empty exclusive accordion group name on a `<details>`, if any.
+fn details_group_name(view: MountedDom<'_>, details: u32) -> Option<&str> {
+    view.value(details, "name").filter(|name| !name.is_empty())
+}
+
+/// Other live open `<details>` elements in the same tree sharing `group`.
+fn other_open_in_group(view: MountedDom<'_>, owner: u32, group: &str) -> Vec<u32> {
+    view.live_nodes()
+        .map(|live| live.index())
+        .filter(|&node| {
+            node != owner
+                && view.node(node).tag == "details"
+                && expanded(view, node)
+                && details_group_name(view, node) == Some(group)
+        })
+        .collect()
 }
 
 pub fn is_selected(view: MountedDom<'_>, node: u32) -> Option<bool> {
@@ -145,7 +183,14 @@ pub fn shown(view: MountedDom<'_>, node: u32) -> bool {
     let mut current = node;
     while let Some(parent) = view.parent(current) {
         match view.node(parent).tag.as_str() {
-            "details" if view.node(current).tag != "summary" && !expanded(view, parent) => {
+            "details"
+                if details_summary(view, parent) != Some(current)
+                    && (!expanded(view, parent)
+                        || view
+                            .parts
+                            .get(parent, PseudoElement::DetailsContent)
+                            .is_some_and(|style| style.display == Display::None)) =>
+            {
                 return false;
             }
             "acacia-tabs"
@@ -173,11 +218,12 @@ pub(crate) fn selection_changed(state: &mut MountedUiInstance, owner: u32) {
     restore_hidden_focus(state, owner, fallback);
 }
 
-pub(crate) fn value_changed(state: &mut MountedUiInstance, owner: u32, name: &str) {
+pub(crate) fn value_changed(state: &mut MountedUiInstance, owner: u32, name: &str, was_details_open: bool) {
     match (state.view().node(owner).tag.as_str(), name) {
         ("details", "open") => {
+            let now_open = expanded(state.view(), owner);
             // The body's `::details-content` and the summary's marker are
-            // drawn from the open state, so both repaint with it.
+            // drawn from the open state, so both restyle and repaint with it.
             if let Some(mut live) = state.live_node_mut(owner) {
                 live.mark_dirty(DirtyFlags::STYLE_DIRTY | DirtyFlags::SEMANTICS_DIRTY | DirtyFlags::PAINT_DIRTY);
             }
@@ -185,9 +231,25 @@ pub(crate) fn value_changed(state: &mut MountedUiInstance, owner: u32, name: &st
             if let Some(summary) = summary
                 && let Some(mut live) = state.live_node_mut(summary)
             {
-                live.mark_dirty(DirtyFlags::PAINT_DIRTY);
+                live.mark_dirty(DirtyFlags::STYLE_DIRTY | DirtyFlags::PAINT_DIRTY);
             }
             restore_hidden_focus(state, owner, summary);
+            if was_details_open != now_open {
+                if now_open && let Some(group) = details_group_name(state.view(), owner).map(str::to_owned) {
+                    for other in other_open_in_group(state.view(), owner, &group) {
+                        set_expanded(state, other, false);
+                    }
+                }
+                state.pending_details_toggles.push((owner, now_open));
+            }
+        }
+        ("details", "name") => {
+            if expanded(state.view(), owner)
+                && let Some(group) = details_group_name(state.view(), owner).map(str::to_owned)
+                && !other_open_in_group(state.view(), owner, &group).is_empty()
+            {
+                set_expanded(state, owner, false);
+            }
         }
         ("acacia-tabs", "value") => {
             let selection = MountedSelection {
@@ -201,6 +263,45 @@ pub(crate) fn value_changed(state: &mut MountedUiInstance, owner: u32, name: &st
             }
         }
         _ => {}
+    }
+}
+
+/// Publish every queued `<details>` `toggle` event (`UiEventId::Popup` `Start`
+/// when opened, `End` when closed) in the order the state transitions happened.
+pub fn flush_toggle_events(
+    state: &mut MountedUiInstance,
+    mut stream: Option<&mut UiActionSink<'_>>,
+    canvas: Entity,
+    modifiers: UiActionModifiers,
+) {
+    if state.pending_details_toggles.is_empty() {
+        return;
+    }
+    let window = state.target_window;
+    let toggles = std::mem::take(&mut state.pending_details_toggles);
+    for (details, now_open) in toggles {
+        if !state.is_live(details) {
+            continue;
+        }
+        let phase = if now_open {
+            UiEventPhase::Start
+        } else {
+            UiEventPhase::End
+        };
+        let source = UiActionSource::new(state, details);
+        let popup = source.element;
+        push_ui_event(
+            stream.as_deref_mut(),
+            canvas,
+            source,
+            window,
+            UiEventId::Popup.at(phase),
+            modifiers,
+            UiActionPayloadData::Popup(UiActionPopup {
+                popup,
+                reason: UiPopupReason::Programmatic,
+            }),
+        );
     }
 }
 
@@ -295,15 +396,25 @@ pub(crate) fn append_marker(geo: &mut NodeGeometry, view: MountedDom<'_>, summar
         return;
     };
     let own = view.style(summary);
+    if own.display != Display::ListItem || own.list_style_type == ListStyleType::None {
+        return;
+    }
     let style = view.parts.get(summary, PseudoElement::Marker).unwrap_or(own);
-    if own.list_style_type == ListStyleType::None || matches!(style.content, GeneratedContent::None) {
+    if matches!(style.content, GeneratedContent::None)
+        || style.display == Display::None
+        || style.visibility == Visibility::Hidden
+        || style.opacity <= 0.0
+    {
         return;
     }
     let size = (style.font_size * MARKER_SIZE).round().max(4.0);
     let line = own.line_height.resolve(own.font_size);
     let left = content.x - style.font_size * MARKER_GAP - size;
     let top = content.y + ((line - size) * 0.5).round();
-    let color = paint_color([style.color.r, style.color.g, style.color.b, style.color.a], opacity);
+    let color = paint_color(
+        [style.color.r, style.color.g, style.color.b, style.color.a],
+        opacity * style.opacity,
+    );
     let open = expanded(view, details);
     for row in 0..size as u32 {
         let along = (row as f32 + 0.5) / size;
@@ -337,6 +448,9 @@ pub fn append_details_content(
     let Some(style) = view.parts.get(details, PseudoElement::DetailsContent) else {
         return;
     };
+    if style.display == Display::None || style.visibility == Visibility::Hidden || style.opacity <= 0.0 {
+        return;
+    }
     let Some(node) = view.live_node(details).and_then(|live| live.state().taffy_node) else {
         return;
     };
@@ -357,6 +471,6 @@ pub fn append_details_content(
         top,
         content.width,
         height,
-        paint_color([fill.r, fill.g, fill.b, fill.a], opacity),
+        paint_color([fill.r, fill.g, fill.b, fill.a], opacity * style.opacity),
     ));
 }

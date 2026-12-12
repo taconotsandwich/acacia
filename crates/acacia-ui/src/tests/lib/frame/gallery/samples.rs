@@ -236,6 +236,12 @@ pub(super) const SHORTHANDS: &[(&str, &str)] = &[
     ("margin", "1px"),
     ("padding", "2px"),
     ("inset", "1px 2px"),
+    ("inset-block", "1px 2px"),
+    ("inset-block-start", "1px"),
+    ("inset-block-end", "2px"),
+    ("inset-inline", "1px 2px"),
+    ("inset-inline-start", "1px"),
+    ("inset-inline-end", "2px"),
     ("border", "2px solid red"),
     ("border-style", "solid"),
     ("border-top", "2px dashed blue"),
@@ -263,6 +269,7 @@ pub(super) const SHORTHANDS: &[(&str, &str)] = &[
     ("outline", "2px dashed red"),
     ("-webkit-text-stroke", "2px red"),
     ("interest-delay", "0.5s 0.2s"),
+    ("list-style", "disclosure-closed inside"),
 ];
 
 pub(super) const KEYWORDS: &[&str] = &[
@@ -332,6 +339,8 @@ pub(super) const KEYWORDS: &[&str] = &[
     "dense",
     "difference",
     "disc",
+    "disclosure-closed",
+    "disclosure-open",
     "dotted",
     "double",
     "drag",

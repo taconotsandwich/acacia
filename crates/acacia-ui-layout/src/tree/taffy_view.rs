@@ -254,6 +254,15 @@ where
         }
     }
 
+    fn resolve_oof_candidates_against(&mut self, candidates: &OofCandidates, size: Size<Option<f32>>) {
+        for &candidate in candidates.as_slice() {
+            let entry = self.tree.node_mut(candidate.node);
+            if let Some(calc) = entry.calc.as_deref() {
+                calc.resolve_box(&mut entry.style, size, size.width);
+            }
+        }
+    }
+
     fn resolve_oof_candidates(&mut self, output: &LayoutOutput) {
         let Some(area) = output.oof_positioning_area else {
             return;
@@ -262,12 +271,7 @@ where
             width: Some(area.size.width),
             height: Some(area.size.height),
         };
-        for &candidate in output.oof_candidates.as_slice() {
-            let entry = self.tree.node_mut(candidate.node);
-            if let Some(calc) = entry.calc.as_deref() {
-                calc.resolve_box(&mut entry.style, oof_parent_size, oof_parent_size.width);
-            }
-        }
+        self.resolve_oof_candidates_against(&output.oof_candidates, oof_parent_size);
     }
 
     fn compute_child_layout_inner(
@@ -335,6 +339,16 @@ where
                 compute_oof_layout(view, node_id, &mut output);
                 if !deferred.is_empty() {
                     output.oof_candidates.append(&mut deferred);
+                }
+                if view.tree.root == Some(node_id)
+                    && !output.oof_candidates.is_empty()
+                    && let Some([w, h]) = view.tree.viewport_size
+                {
+                    let viewport = Size {
+                        width: Some(w),
+                        height: Some(h),
+                    };
+                    view.resolve_oof_candidates_against(&output.oof_candidates, viewport);
                 }
             }
 

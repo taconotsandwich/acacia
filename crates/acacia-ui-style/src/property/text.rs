@@ -438,6 +438,8 @@ pub enum ListStyleType {
     Square,
     Decimal,
     None,
+    DisclosureClosed,
+    DisclosureOpen,
 }
 
 /// CSS `list-style-position`: placement of list markers relative to the principal box.

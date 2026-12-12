@@ -241,30 +241,30 @@ pub(super) fn invoke(
         // published -- once, however many members the reduction turned off.
         Some(ControlKind::Radio) => select_radio(state, stream, canvas, window, modifiers, control),
         Some(ControlKind::Tab | ControlKind::Disclosure | ControlKind::SplitView) => {
-            if let Some((owner, value)) = controls::panels::invoke(state, control)
-                && let Some(stream) = stream
-            {
-                let value = if let Some(value) = value.as_bool() {
-                    UiValue::boolean(value)
-                } else if let Some(value) = value.as_number() {
-                    UiValue::new(UiValueData::Number(value))
-                } else if let Some(value) = value.as_text() {
-                    let Some(text) = stream.push_text(value) else {
-                        return;
+            if let Some((owner, value)) = controls::panels::invoke(state, control) {
+                if let Some(stream) = stream.as_deref_mut() {
+                    let value = if let Some(value) = value.as_bool() {
+                        Some(UiValue::boolean(value))
+                    } else if let Some(value) = value.as_number() {
+                        Some(UiValue::new(UiValueData::Number(value)))
+                    } else if let Some(value) = value.as_text() {
+                        stream.push_text(value).map(UiValue::text)
+                    } else {
+                        None
                     };
-                    UiValue::text(text)
-                } else {
-                    return;
-                };
-                push_ui_event(
-                    Some(stream),
-                    canvas,
-                    UiActionSource::new(state, owner),
-                    window,
-                    UiEventKey::change(UiPropertyId::VALUE),
-                    modifiers,
-                    UiActionPayloadData::Value(value),
-                );
+                    if let Some(value) = value {
+                        push_ui_event(
+                            Some(stream),
+                            canvas,
+                            UiActionSource::new(state, owner),
+                            window,
+                            UiEventKey::change(UiPropertyId::VALUE),
+                            modifiers,
+                            UiActionPayloadData::Value(value),
+                        );
+                    }
+                }
+                controls::panels::flush_toggle_events(state, stream, canvas, modifiers);
             }
         }
         _ => {}

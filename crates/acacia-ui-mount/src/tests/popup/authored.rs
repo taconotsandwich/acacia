@@ -298,3 +298,189 @@ fn authored_tags_behaviors_closedby_placements_and_delays_match_web_attributes()
     let full_body = full.elements.iter().find(|el| el.tag == "body").unwrap();
     assert!(full_body.children.contains(&hidden_box_node));
 }
+
+#[test]
+fn unanchored_dialog_centers_and_modal_backdrop_targets_dialog() {
+    use crate::presentation::try_presentation_open_modal;
+    use crate::systems::hit_test::{hit_test_canvas_at, on_popup_box};
+    use crate::test_support::systems::{canvas, input_canvas, node_index};
+
+    let html = r#"<html><head><style>
+        html, body { margin: 0; padding: 0; width: 400px; height: 200px; }
+        #anchor { position: absolute; left: 10px; top: 10px; width: 40px; height: 20px; }
+        #centered { padding: 0; border: 0; }
+        #centered-body { width: 100px; height: 40px; }
+        #anchored { width: 80px; height: 30px; position-area: bottom span-right; position-try-fallbacks: none; }
+        #no-ptr::backdrop { pointer-events: none; }
+        #no-ptr { width: 60px; height: 20px; }
+    </style></head><body>
+        <div id="anchor"></div>
+        <dialog id="centered"><div id="centered-body"></div></dialog>
+        <dialog id="anchored"></dialog>
+        <dialog id="no-ptr"></dialog>
+    </body></html>"#;
+    let (mut world, entity) = input_canvas(html, 400, 200);
+    let centered = node_index(&world, entity, "#centered");
+    let anchored = node_index(&world, entity, "#anchored");
+    let no_ptr = node_index(&world, entity, "#no-ptr");
+    let anchor_id = canvas(&world, entity).element_handle("anchor").unwrap();
+    let centered_id = canvas(&world, entity).element_handle("centered").unwrap();
+    let anchored_id = canvas(&world, entity).element_handle("anchored").unwrap();
+    let no_ptr_id = canvas(&world, entity).element_handle("no-ptr").unwrap();
+
+    {
+        let store = world.resource_mut::<crate::UiDocumentStore>();
+        let state = store.get_mut(entity).unwrap();
+        assert!(try_presentation_open_modal(state, None, entity, centered_id, None).unwrap());
+    }
+    crate::systems::style::ui_style_resolution_system(&mut world);
+    crate::systems::layout::ui_layout_system(&mut world);
+    crate::systems::popup::ui_popup_placement_system(&mut world);
+
+    let state = canvas(&world, entity);
+    let rect = state.layout_rect(centered).unwrap();
+    assert_eq!(
+        [rect.x, rect.y, rect.width, rect.height],
+        [150.0, 80.0, 100.0, 40.0],
+        "unanchored modal dialog centers in 400x200 viewport with fit-content size"
+    );
+    assert_eq!(
+        hit_test_canvas_at(&state, [5.0, 5.0]),
+        Some(centered),
+        "backdrop outside dialog box targets the modal dialog element"
+    );
+    assert!(!on_popup_box(&state, centered, [5.0, 5.0]));
+    assert!(on_popup_box(&state, centered, [200.0, 100.0]));
+    drop(state);
+
+    // Anchored dialog with `position-area` keeps anchor positioning.
+    {
+        let store = world.resource_mut::<crate::UiDocumentStore>();
+        let state = store.get_mut(entity).unwrap();
+        state.close_popup(centered);
+        assert!(try_presentation_open_modal(state, None, entity, anchored_id, Some(anchor_id)).unwrap());
+    }
+    crate::systems::style::ui_style_resolution_system(&mut world);
+    crate::systems::layout::ui_layout_system(&mut world);
+    crate::systems::popup::ui_popup_placement_system(&mut world);
+    let state = canvas(&world, entity);
+    let anchored_rect = state.layout_rect(anchored).unwrap();
+    assert_eq!(
+        [anchored_rect.x, anchored_rect.y],
+        [10.0, 30.0],
+        "anchored dialog keeps anchor placement below #anchor"
+    );
+    drop(state);
+
+    // `::backdrop { pointer-events: none; }` opts out of backdrop hit testing.
+    {
+        let store = world.resource_mut::<crate::UiDocumentStore>();
+        let state = store.get_mut(entity).unwrap();
+        state.close_popup(anchored);
+        assert!(try_presentation_open_modal(state, None, entity, no_ptr_id, None).unwrap());
+    }
+    crate::systems::style::ui_style_resolution_system(&mut world);
+    crate::systems::layout::ui_layout_system(&mut world);
+    crate::systems::popup::ui_popup_placement_system(&mut world);
+    let state = canvas(&world, entity);
+    assert_ne!(hit_test_canvas_at(&state, [5.0, 5.0]), Some(no_ptr));
+}
+
+#[test]
+fn unanchored_dialog_layout_matches_html_rendering_rules() {
+    use crate::presentation::try_presentation_open_modal;
+    use crate::test_support::systems::{canvas, input_canvas, node_index};
+
+    let html = r#"<html><head><style>
+        html, body { margin: 0; padding: 0; width: 400px; height: 200px; }
+        #before { width: 400px; height: 50px; }
+        #body-small { width: 100px; height: 40px; }
+        #body-large { width: 600px; height: 400px; }
+        #body-bare { width: 600px; height: 400px; }
+        #bare-modal { padding: 0; border: 0; }
+    </style></head><body>
+        <div id="before"></div>
+        <dialog id="non-modal" open><div id="body-small"></div></dialog>
+        <dialog id="large-modal"><div id="body-large"></div></dialog>
+        <dialog id="bare-modal"><div id="body-bare"></div></dialog>
+    </body></html>"#;
+    let (mut world, entity) = input_canvas(html, 400, 200);
+    let non_modal = node_index(&world, entity, "#non-modal");
+    let large_modal = node_index(&world, entity, "#large-modal");
+    let bare_modal = node_index(&world, entity, "#bare-modal");
+    let non_modal_id = canvas(&world, entity).element_handle("non-modal").unwrap();
+    let large_modal_id = canvas(&world, entity).element_handle("large-modal").unwrap();
+    let bare_modal_id = canvas(&world, entity).element_handle("bare-modal").unwrap();
+
+    // Non-modal unanchored dialog: centered inline, kept at static block position (y=50),
+    // with default 3px solid border and 1em (16px) padding -> 138x78 at (131, 50).
+    crate::systems::popup::ui_popup_state_system(&mut world);
+    crate::systems::style::ui_style_resolution_system(&mut world);
+    crate::systems::layout::ui_layout_system(&mut world);
+    crate::systems::popup::ui_popup_placement_system(&mut world);
+    let state = canvas(&world, entity);
+    let rect = state.layout_rect(non_modal).unwrap();
+    assert_eq!(
+        [rect.x, rect.y, rect.width, rect.height],
+        [131.0, 50.0, 138.0, 78.0],
+        "non-modal unanchored dialog centers inline at static block position with UA border and padding"
+    );
+    drop(state);
+
+    // Reopen the same dialog as modal: centered in both axes -> 138x78 at (131, 61).
+    {
+        let store = world.resource_mut::<crate::UiDocumentStore>();
+        let state = store.get_mut(entity).unwrap();
+        state.close_popup(non_modal);
+        assert!(try_presentation_open_modal(state, None, entity, non_modal_id, None).unwrap());
+    }
+    crate::systems::style::ui_style_resolution_system(&mut world);
+    crate::systems::layout::ui_layout_system(&mut world);
+    crate::systems::popup::ui_popup_placement_system(&mut world);
+    let state = canvas(&world, entity);
+    let modal_rect = state.layout_rect(non_modal).unwrap();
+    assert_eq!(
+        [modal_rect.x, modal_rect.y, modal_rect.width, modal_rect.height],
+        [131.0, 61.0, 138.0, 78.0],
+        "modal dialog centers in both axes with UA border and padding"
+    );
+    drop(state);
+
+    // Modal size limits: max-width/max-height calc(100% - 6px - 2em) clamps an oversized
+    // default dialog's content box to 362x162 so its border box fits the 400x200 viewport.
+    {
+        let store = world.resource_mut::<crate::UiDocumentStore>();
+        let state = store.get_mut(entity).unwrap();
+        state.close_popup(non_modal);
+        assert!(try_presentation_open_modal(state, None, entity, large_modal_id, None).unwrap());
+    }
+    crate::systems::style::ui_style_resolution_system(&mut world);
+    crate::systems::layout::ui_layout_system(&mut world);
+    crate::systems::popup::ui_popup_placement_system(&mut world);
+    let state = canvas(&world, entity);
+    let large_rect = state.layout_rect(large_modal).unwrap();
+    assert_eq!(
+        [large_rect.x, large_rect.y, large_rect.width, large_rect.height],
+        [0.0, 0.0, 400.0, 200.0],
+        "oversized modal dialog with UA border and padding clamps to the viewport"
+    );
+    drop(state);
+
+    // With border and padding removed, the UA max-width/max-height cap limits the box to 362x162.
+    {
+        let store = world.resource_mut::<crate::UiDocumentStore>();
+        let state = store.get_mut(entity).unwrap();
+        state.close_popup(large_modal);
+        assert!(try_presentation_open_modal(state, None, entity, bare_modal_id, None).unwrap());
+    }
+    crate::systems::style::ui_style_resolution_system(&mut world);
+    crate::systems::layout::ui_layout_system(&mut world);
+    crate::systems::popup::ui_popup_placement_system(&mut world);
+    let state = canvas(&world, entity);
+    let bare_rect = state.layout_rect(bare_modal).unwrap();
+    assert_eq!(
+        [bare_rect.x, bare_rect.y, bare_rect.width, bare_rect.height],
+        [19.0, 19.0, 362.0, 162.0],
+        "oversized modal dialog without border or padding is capped at calc(100% - 6px - 2em)"
+    );
+}

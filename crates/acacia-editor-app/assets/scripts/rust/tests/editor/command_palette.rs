@@ -5,7 +5,7 @@ fn is_open(app: &App, entity: acacia_core::Entity) -> bool {
     let store = app.world.resource::<UiDocumentStore>();
     let document = store.get(entity).unwrap();
     let dialog = document
-        .resolve(document.element_handle("command-palette-backdrop").unwrap())
+        .resolve(document.element_handle("command-palette-dialog").unwrap())
         .unwrap();
     document.view().is_open_popup(dialog)
 }
@@ -53,8 +53,8 @@ fn command_palette_opens_via_trigger_and_shortcut_and_dismisses_cleanly() {
         ],
     );
     assert!(is_open(&app, entity));
-    let scrim = asset_browser::rect(&app, entity, "command-palette-backdrop", None);
-    click_at(&mut app, [scrim.x + 8.0, scrim.y + 8.0]);
+    let dialog = asset_browser::rect(&app, entity, "command-palette-dialog", None);
+    click_at(&mut app, [(dialog.x * 0.5).max(8.0), dialog.y + 8.0]);
     assert!(!is_open(&app, entity));
 
     app.shutdown().unwrap();

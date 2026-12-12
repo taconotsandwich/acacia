@@ -20,7 +20,7 @@ Package: `acacia-ui`. Zone: runtime.
 | Module | Responsibility |
 |---|---|
 | `src/canvas.rs`, `src/canvas_state.rs`, `src/systems/canvas_sync.rs`, `src/systems/mount.rs` | `UICanvas`, `UICanvasMount`, render and scale modes, document and font assets; mounting canvases, canvases mounted at a host element |
-| `src/mounted.rs`, `src/mounted/` | `MountedUiInstance`, `MountedNode`, `MountedDom`, `LiveNode`, `MountedPaint`, `PooledCopy`, liveness bitset, `PartStyles`, collections, selection; `title` hint popover (`src/mounted/tooltip.rs`) |
+| `src/mounted.rs`, `src/mounted/` | `MountedUiInstance`, `MountedNode`, `MountedDom`, `LiveNode`, `MountedPaint`, `PooledCopy`, liveness bitset, `PartStyles`, collections, selection; `title` hint popover (`tooltip.rs`) and default `<summary>` (`default_summary.rs`) |
 | `src/presentation.rs`, `src/presentation/` | typed control, class, state, binding and collection presentation functions |
 | `src/systems/style.rs`, `src/containers.rs`, `src/systems/layout.rs`, `src/systems/inline_layout.rs`, `src/systems/text.rs` | CSS load, restyle, style resolution, container settling; box layout, inline flow, shaping and glyph UVs |
 | `src/systems/focus.rs`, `src/systems/scroll.rs`, `src/systems/controls.rs`, `src/systems/controls/parts.rs` | focus scopes, scroll offsets, `::-acacia-scrollbar*` part styles, native control behaviour (`nearest_activatable_ancestor` for button/`command`/`commandfor` activation), and the parts controls draw: `summary::marker` in the start padding the UA sheet gives a `summary`, `details::details-content` over the open body below the summary, a select's `::picker-icon` as its arrow, `::checkmark` on `base-select`/`base` options and checkbox/radio controls (`:checked` and `:indeterminate`), and laid-out `ControlPartBox` geometry for range input (`::slider-track`, `::slider-fill`, `::slider-thumb`) and `<progress>` (`::slider-track`, `::slider-fill`, indeterminate when `value` is absent or invalid) |
@@ -67,6 +67,11 @@ Package: `acacia-ui`. Zone: runtime.
    handles once, at mount, and a handle from an earlier mount is refused.
 4. A popup is a projection: the layer holds node indices; the subgraph is
    never copied or reparented, and its elements keep their identities.
+   Unanchored `<dialog>` elements keep CSS top-layer positioning (`inset`,
+   `margin: auto`) instead of anchor placement; modal `<dialog>` elements
+   project a viewport `::backdrop` hit target behind the dialog that
+   targets the dialog element (`hit_test::on_popup_box` separates the
+   dialog box from its backdrop).
 5. Focus is one element per window; a `modal` scope keeps focus inside it,
    and how focus arrived (`UiFocusModality`) is kept apart from where it is.
 6. Every scroll offset comes from `src/systems/scroll.rs` and stays
@@ -91,7 +96,11 @@ Package: `acacia-ui`. Zone: runtime.
     among the root's children, and it raises no `toggle`.
 12. A part is resolved into `PartStyles` and drawn by the code that owns
     its element, never laid out, so neither a `summary::marker` nor a
-    `details::details-content` moves a box.
+    `details::details-content` moves a box. `<details>` uses its first
+    direct `<summary>` (or a synthesized `"Details"` summary excluded from
+    selector child counts) laid out first via `VisualOrder`, enforces
+    `name` accordion exclusivity, and queues `toggle` events flushed on
+    disclosure invoke and popup reconciliation.
 13. A select reads its live `<option>` and `<optgroup>` children (authored
     or collection-projected), reconciling selection and fallback when
     options change. A select written with a leading `button` shows that

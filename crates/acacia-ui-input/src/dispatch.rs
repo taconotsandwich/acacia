@@ -160,9 +160,9 @@ pub(super) fn route_step(
                 targets = hit(state, &scrolling);
             }
             let pressed = scrolling.owners(&targets);
-            popups.note_press(&mut presses, state.view(), entity, &pointers.all, &pressed);
+            popups.note_press(&mut presses, state, entity, &pointers.all, &canvas_positions, &pressed);
             let hovering = targets.get(pointers.primary).copied().flatten();
-            popups.take_presses(state.view(), entity, &pointers.all, &mut targets);
+            popups.take_presses(state, entity, &pointers.all, &canvas_positions, &mut targets);
 
             let routed = RoutedFrame {
                 canvas: entity,

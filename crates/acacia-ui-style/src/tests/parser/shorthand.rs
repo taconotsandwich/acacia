@@ -496,6 +496,16 @@ fn border_and_border_side_shorthands_expand_correctly() {
     let omitted = properties(".x { border-top: 2px solid; }");
     assert_eq!(omitted[2], CssProperty::BorderTopColor(ColorOrCurrent::CurrentColor));
 
+    let bare_solid = properties(".x { border: solid; }");
+    assert_eq!(bare_solid.len(), 12);
+    assert_eq!(bare_solid[0], CssProperty::BorderTopWidth(LengthPercentage::Px(3.0)));
+    assert_eq!(bare_solid[4], CssProperty::BorderTopStyle(BorderStyle::Solid));
+    assert_eq!(bare_solid[8], CssProperty::BorderTopColor(ColorOrCurrent::CurrentColor));
+
+    let bare_none = properties(".x { border: none; }");
+    assert_eq!(bare_none[0], CssProperty::BorderTopWidth(LengthPercentage::Px(0.0)));
+    assert_eq!(bare_none[4], CssProperty::BorderTopStyle(BorderStyle::None));
+
     let bstyle = properties(".x { border-style: solid dotted; }");
     assert_eq!(
         bstyle,
@@ -584,6 +594,25 @@ fn layout_shorthands_inset_flow_place_grid_and_container_expand() {
             CssProperty::Left(LengthPercentageAuto::Auto),
         ]
     );
+    assert_eq!(
+        properties(
+            ".x { inset-block: 4px; inset-block-start: 1px; inset-block-end: 2px; \
+             inset-inline: 5px 6px; inset-inline-start: 7px; inset-inline-end: 8px; }"
+        ),
+        vec![
+            CssProperty::Top(LengthPercentageAuto::Px(4.0)),
+            CssProperty::Bottom(LengthPercentageAuto::Px(4.0)),
+            CssProperty::Top(LengthPercentageAuto::Px(1.0)),
+            CssProperty::Bottom(LengthPercentageAuto::Px(2.0)),
+            CssProperty::Left(LengthPercentageAuto::Px(5.0)),
+            CssProperty::Right(LengthPercentageAuto::Px(6.0)),
+            CssProperty::Left(LengthPercentageAuto::Px(7.0)),
+            CssProperty::Right(LengthPercentageAuto::Px(8.0)),
+        ]
+    );
+    assert!(properties(".x { inset-block: 1px 2px 3px; }").is_empty());
+    assert!(properties(".x { inset-inline: 1px 2px 3px; }").is_empty());
+    assert!(properties(".x { inset-inline-start: 1px 2px; }").is_empty());
     assert_eq!(
         properties(".x { flex-flow: wrap column-reverse; }"),
         vec![

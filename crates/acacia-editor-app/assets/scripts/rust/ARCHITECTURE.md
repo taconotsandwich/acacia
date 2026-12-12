@@ -86,7 +86,8 @@ Package: `acacia-editor`. Zone: tooling.
 7. No unsafe code: the crate forbids it.
 8. Menu commands wait while the command palette, a dialog, the project
    creation form or the component picker is open. New Project and the
-   command palette open as managed `<dialog>` popups so Escape dismisses
+   command palette open as unanchored modal `<dialog closedby="any">`
+   popups with styled `::backdrop` so Escape and outside clicks dismiss
    them through the engine, and a frame whose modal dialog or picker was
    open at the start of the frame does not forward keys to the editor's
    shortcut scope.

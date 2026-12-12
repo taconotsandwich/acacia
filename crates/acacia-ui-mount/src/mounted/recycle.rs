@@ -10,13 +10,18 @@ use crate::systems::focus::{FocusHandoff, hand_focus};
 
 impl MountedUiInstance {
     /// Close popups and end in-flight interactions owned by `[root .. root + length)`
-    /// and any tooltip hints belonging to those nodes while their old identities
-    /// still resolve.
+    /// and any tooltip hints or default summaries belonging to those nodes while
+    /// their old identities still resolve.
     pub(super) fn end_item_interactions(&mut self, root: u32, length: u32) {
         let hints: Vec<u32> = (root..root + length)
             .filter_map(|node| self.nodes[node as usize].tooltip_node)
             .collect();
-        let holds = |node: u32| (node >= root && node - root < length) || hints.contains(&node);
+        let default_summaries: Vec<u32> = (root..root + length)
+            .filter_map(|node| self.nodes[node as usize].default_summary)
+            .collect();
+        let holds = |node: u32| {
+            (node >= root && node - root < length) || hints.contains(&node) || default_summaries.contains(&node)
+        };
 
         let popups: Vec<_> = self
             .popups
@@ -85,6 +90,7 @@ impl MountedUiInstance {
         }
         self.pending_selections.retain(|pending| !holds(pending.element));
         self.pending_text_selections.retain(|pending| !holds(pending.control));
+        self.pending_details_toggles.retain(|&(details, _)| !holds(details));
         let split_grabs = std::mem::take(&mut self.split_grabs);
         self.split_grabs = split_grabs
             .into_iter()
@@ -92,6 +98,7 @@ impl MountedUiInstance {
             .collect();
         self.forgotten_gesture_nodes.extend(root..root + length);
         self.forgotten_gesture_nodes.extend(hints);
+        self.forgotten_gesture_nodes.extend(default_summaries);
     }
 
     /// Rebind an outgoing copy directly to an incoming record within the same
@@ -116,6 +123,7 @@ impl MountedUiInstance {
             fresh.taffy_node = previous.taffy_node;
             fresh.computed_style = previous.computed_style;
             fresh.tooltip_node = previous.tooltip_node;
+            fresh.default_summary = previous.default_summary;
             fresh.dirty = DirtyFlags::all();
             fresh.visible = true;
             fresh.styled = false;
@@ -140,11 +148,29 @@ impl MountedUiInstance {
                 self.placements.invalidate(hint);
                 self.parts.clear_node(hint);
             }
+            if let Some(summary) = previous.default_summary {
+                let summary_taffy = self.nodes[summary as usize].taffy_node;
+                self.generated
+                    .remove_owner(&mut self.layout_tree, summary, summary_taffy);
+                self.inline_layout.invalidate_inputs(summary);
+                let prev_summary = std::mem::replace(&mut self.nodes[summary as usize], MountedNode::new());
+                let fresh_summary = &mut self.nodes[summary as usize];
+                fresh_summary.taffy_node = prev_summary.taffy_node;
+                fresh_summary.default_summary_owner = Some(node);
+                fresh_summary.text = Some(super::default_summary::DEFAULT_SUMMARY_TEXT.to_owned());
+                fresh_summary.visible = true;
+                fresh_summary.styled = false;
+                fresh_summary.dirty = DirtyFlags::all();
+                self.geometry_cache.remove(summary);
+                self.placements.invalidate(summary);
+                self.parts.clear_node(summary);
+            }
             if crate::systems::controls::select::is_select(self.view(), node) {
                 crate::systems::controls::select::initialize_one(self, node);
             }
             self.refresh_svg_shape_path(node);
             self.sync_tooltip_node(node);
+            self.sync_default_summary(node);
         }
         item.bound.fill(None);
         item.generation = item
@@ -163,6 +189,13 @@ impl MountedUiInstance {
         let length = item.length;
         let hints: Vec<(u32, u32)> = (root..root + length)
             .filter_map(|owner| self.nodes[owner as usize].tooltip_node.map(|hint| (owner, hint)))
+            .collect();
+        let default_summaries: Vec<(u32, u32)> = (root..root + length)
+            .filter_map(|owner| {
+                self.nodes[owner as usize]
+                    .default_summary
+                    .map(|summary| (owner, summary))
+            })
             .collect();
 
         // Detach the copy root from its view container.
@@ -186,14 +219,23 @@ impl MountedUiInstance {
             }
             super::live::set_parent(&mut self.dom.nodes, hint, None);
         }
+        for &(owner, summary) in &default_summaries {
+            self.dom.nodes[owner as usize]
+                .children
+                .retain(|&child| child != summary);
+            super::live::set_parent(&mut self.dom.nodes, summary, None);
+        }
         if detached_hints && self.nodes[doc_root as usize].taffy_node.is_some() {
             self.queue_layout_subtree(doc_root);
         }
 
-        // Park the copy's slots and its tooltip hints in the liveness bitset.
+        // Park the copy's slots, tooltip hints, and default summaries in the liveness bitset.
         self.live.set_range(root, length, false);
         for &(_, hint) in &hints {
             self.live.set(hint, false);
+        }
+        for &(_, summary) in &default_summaries {
+            self.live.set(summary, false);
         }
 
         // Clear ordinary taffy children before removing derived generated boxes
@@ -213,9 +255,20 @@ impl MountedUiInstance {
             }
             self.generated.remove_owner(&mut self.layout_tree, hint, hint_taffy);
         }
+        for &(_, summary) in &default_summaries {
+            let summary_taffy = self.nodes[summary as usize].taffy_node;
+            if let Some(taffy_id) = summary_taffy {
+                self.layout_tree.set_children(taffy_id, &[]);
+            }
+            self.generated
+                .remove_owner(&mut self.layout_tree, summary, summary_taffy);
+        }
 
-        let holds_all =
-            |node: u32| (node >= root && node - root < length) || hints.iter().any(|&(_, hint)| hint == node);
+        let holds_all = |node: u32| {
+            (node >= root && node - root < length)
+                || hints.iter().any(|&(_, hint)| hint == node)
+                || default_summaries.iter().any(|&(_, summary)| summary == node)
+        };
         self.drop_inline_nodes(holds_all);
         self.measure_cache.retain(|key, _| !holds_all(key.node_index));
 
@@ -224,6 +277,9 @@ impl MountedUiInstance {
         }
         for &(_, hint) in &hints {
             self.park_node_slot(hint);
+        }
+        for &(_, summary) in &default_summaries {
+            self.park_node_slot(summary);
         }
 
         let generation = item
@@ -241,6 +297,7 @@ impl MountedUiInstance {
             generation,
             scaffold_epoch: self.scaffold_epoch,
             hints,
+            default_summaries,
         }
     }
 

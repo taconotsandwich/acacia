@@ -303,6 +303,7 @@ impl MountedUiInstance {
                             if crate::systems::controls::select::is_select(self.view(), node) {
                                 crate::systems::controls::select::initialize_one(self, node);
                             }
+                            self.sync_default_summary(node);
                         }
                         item
                     }
@@ -375,6 +376,7 @@ impl MountedUiInstance {
             while let Some(node) = stack.pop() {
                 self.refresh_svg_shape_path(node);
                 self.sync_tooltip_node(node);
+                self.sync_default_summary(node);
                 stack.extend_from_slice(&self.dom.nodes[node as usize].children);
             }
         }

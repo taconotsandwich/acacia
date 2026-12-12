@@ -89,7 +89,7 @@ pub(super) fn stack(store: &UiDocumentStore, canvases: &[acacia_core::Entity]) -
             }
             let area = authored::context_target(state, popup.node);
             let anchor = match popup.anchor {
-                UiPopupAnchor::Element(node) if Some(node) != area => Some(node),
+                UiPopupAnchor::Element(node) if Some(node) != area && node != state.root() => Some(node),
                 _ => None,
             };
             let tooltip = authored::tag(view, popup.node) == Some(UiPopupTag::Tooltip);
@@ -158,9 +158,10 @@ impl PopupStack {
     /// landed on underneath.
     pub(super) fn take_presses(
         &self,
-        view: MountedDom<'_>,
+        state: &MountedUiInstance,
         canvas: acacia_core::Entity,
         pointers: &[UiInputPointerFrame],
+        positions: &[Option<[f32; 2]>],
         targets: &mut [Option<u32>],
     ) {
         if !self
@@ -170,27 +171,60 @@ impl PopupStack {
         {
             return;
         }
-        for (pointer, target) in pointers.iter().zip(targets.iter_mut()) {
+        let view = state.view();
+        for ((pointer, position), target) in pointers.iter().zip(positions).zip(targets.iter_mut()) {
             if pointer.down.is_none_or(|button| button == UiPointerButton::None) {
                 continue;
             }
-            let kept = target.is_some_and(|node| self.on_popup(view, canvas, node) || self.in_area(view, canvas, node));
+            let kept = target.is_some_and(|node| {
+                self.on_popup(state, canvas, node, *position)
+                    || self.on_modal_backdrop(view, canvas, node)
+                    || self.in_area(view, canvas, node)
+            });
             if !kept {
                 *target = None;
             }
         }
     }
 
-    /// Whether `node` on `canvas` sits on an open popup, on the select one
-    /// belongs to, or on the element a light-dismiss one was opened against: a
-    /// press there is the popup's own, not a press away from it.
-    fn on_popup(&self, view: MountedDom<'_>, canvas: acacia_core::Entity, node: u32) -> bool {
+    /// Whether `node` on `canvas` is a modal `<dialog>` hit through its
+    /// `::backdrop`.
+    fn on_modal_backdrop(&self, view: MountedDom<'_>, canvas: acacia_core::Entity, node: u32) -> bool {
+        self.frames
+            .iter()
+            .any(|frame| frame.canvas == canvas && frame.node == node && authored::has_modal_backdrop(view, frame.node))
+    }
+
+    /// Whether `node` on `canvas` sits on an open popup's own box, on the
+    /// select one belongs to, or on the element a light-dismiss one was opened
+    /// against: a press there is the popup's own, not a press away from it.
+    ///
+    /// A press on a modal `<dialog>`'s `::backdrop` targets the dialog element
+    /// but falls outside its border box, so it counts as a press away from the
+    /// dialog for `closedby="any"` light dismiss.
+    fn on_popup(
+        &self,
+        state: &MountedUiInstance,
+        canvas: acacia_core::Entity,
+        node: u32,
+        position: Option<[f32; 2]>,
+    ) -> bool {
+        let view = state.view();
         self.frames.iter().any(|frame| {
-            frame.canvas == canvas
-                && (focus::contains(view, frame.node, node)
-                    || (frame.takes_presses && frame.anchor.is_some_and(|anchor| focus::contains(view, anchor, node)))
-                    || controls::select::popup_owner(view, frame.node)
-                        .is_some_and(|select| focus::contains(view, select, node)))
+            if frame.canvas != canvas {
+                return false;
+            }
+            if focus::contains(view, frame.node, node) {
+                if node == frame.node && authored::has_modal_backdrop(view, frame.node) {
+                    return position.is_some_and(|point| {
+                        acacia_ui_mount::systems::hit_test::on_popup_box(state, frame.node, point)
+                    });
+                }
+                return true;
+            }
+            (frame.takes_presses && frame.anchor.is_some_and(|anchor| focus::contains(view, anchor, node)))
+                || controls::select::popup_owner(view, frame.node)
+                    .is_some_and(|select| focus::contains(view, select, node))
         })
     }
 
@@ -206,17 +240,18 @@ impl PopupStack {
     pub(super) fn note_press(
         &self,
         witness: &mut PressWitness,
-        view: MountedDom<'_>,
+        state: &MountedUiInstance,
         canvas: acacia_core::Entity,
         pointers: &[UiInputPointerFrame],
+        positions: &[Option<[f32; 2]>],
         targets: &[Option<u32>],
     ) {
-        for (pointer, &target) in pointers.iter().zip(targets) {
+        for ((pointer, position), &target) in pointers.iter().zip(positions).zip(targets) {
             if pointer.down.is_none_or(|button| button == UiPointerButton::None) {
                 continue;
             }
             witness.pressed = true;
-            witness.on_popup |= target.is_some_and(|node| self.on_popup(view, canvas, node));
+            witness.on_popup |= target.is_some_and(|node| self.on_popup(state, canvas, node, *position));
         }
     }
 }
@@ -600,10 +635,11 @@ fn open_invoked(
     } else {
         PopupOpening::authored(state, popup, UiPopupReason::Programmatic)
     };
-    if matches!(
-        state.view().style(popup).position_anchor,
-        acacia_ui_style::PositionAnchor::Auto
-    ) {
+    let view = state.view();
+    let anchor_to_invoker = matches!(view.style(popup).position_anchor, acacia_ui_style::PositionAnchor::Auto)
+        && (authored::tag(view, popup) != Some(UiPopupTag::Dialog)
+            || view.style(popup).position_area != acacia_ui_style::PositionArea::None);
+    if anchor_to_invoker {
         opening.anchor = UiPopupAnchor::Element(invoker);
     }
     opening.within = Some(invoker);

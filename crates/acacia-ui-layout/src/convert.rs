@@ -42,12 +42,11 @@ fn convert_dimension_slot(value: &LengthPercentageAuto) -> (taffy::Dimension, Op
         LengthPercentageAuto::Px(v) => (taffy::Dimension::length(*v), None),
         LengthPercentageAuto::Percent(v) => (taffy::Dimension::percent(*v / 100.0), None),
         LengthPercentageAuto::Calc(id) => (taffy::Dimension::auto(), Some(*id)),
-        LengthPercentageAuto::Auto
-        | LengthPercentageAuto::None
-        | LengthPercentageAuto::MinContent
-        | LengthPercentageAuto::MaxContent
-        | LengthPercentageAuto::FitContent
-        | LengthPercentageAuto::Content => (taffy::Dimension::auto(), None),
+        LengthPercentageAuto::MinContent => (taffy::Dimension::min_content(), None),
+        LengthPercentageAuto::MaxContent => (taffy::Dimension::max_content(), None),
+        LengthPercentageAuto::FitContent => (taffy::Dimension::fit_content(), None),
+        LengthPercentageAuto::Content => (taffy::Dimension::content(), None),
+        LengthPercentageAuto::Auto | LengthPercentageAuto::None => (taffy::Dimension::auto(), None),
     }
 }
 

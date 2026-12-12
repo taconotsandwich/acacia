@@ -60,7 +60,9 @@ Package: `acacia-ui`. Zone: runtime.
    numbers in the reserved `UI_PROPERTY_BLOCKS` ranges, never declaration
    positions.
 2. Shorthands have no identifier: they expand into longhands before the
-   cascade.
+   cascade. Logical inline inset shorthands (`inset-inline`,
+   `inset-inline-start`, `inset-inline-end`) resolve `left` and `right`
+   against the element's computed `direction` during the cascade.
 3. The cascade follows CSS origin order (user-agent then author, reversed
    under `!important`) with bound custom properties flowing through the
    element's inline declarations.

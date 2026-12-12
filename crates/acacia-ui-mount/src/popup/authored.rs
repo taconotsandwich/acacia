@@ -179,6 +179,12 @@ pub fn anchor(state: &MountedUiInstance, node: u32) -> Option<UiPopupAnchor> {
         PositionAnchor::Name(name) => return find_by_anchor_name(state, node, name).map(UiPopupAnchor::Element),
         PositionAnchor::Auto => {}
     }
+    // An unanchored `<dialog>` is positioned via its CSS insets and
+    // `margin: auto` rather than attaching to the button that invoked
+    // `command="show-modal"`.
+    if tag(view, node) == Some(UiPopupTag::Dialog) && view.style(node).position_area == PositionArea::None {
+        return None;
+    }
     for attr in [INTEREST_FOR, CONTEXT_MENU, COMMAND_FOR] {
         for cand in view.live_nodes() {
             if invoker_target(state, cand.index(), attr) == Some(node) {
@@ -187,6 +193,27 @@ pub fn anchor(state: &MountedUiInstance, node: u32) -> Option<UiPopupAnchor> {
         }
     }
     None
+}
+
+/// Whether `node` is placed relative to `anchor` rather than by its own CSS
+/// layout (`inset`, `margin: auto`, etc.).
+///
+/// Unanchored `<dialog>` elements with `position-area: none` are positioned by
+/// CSS layout in the top layer; anchored dialogs (with an explicit anchor or a
+/// non-`none` `position-area`) and popovers keep anchor placement.
+pub(crate) fn uses_anchor_placement(view: MountedDom<'_>, node: u32, anchor: UiPopupAnchor, root: u32) -> bool {
+    match tag(view, node) {
+        Some(UiPopupTag::Dialog) => {
+            view.style(node).position_area != PositionArea::None || anchor != UiPopupAnchor::Element(root)
+        }
+        Some(UiPopupTag::Popover | UiPopupTag::Tooltip) => view.style(node).position_area != PositionArea::None,
+        None => true,
+    }
+}
+
+/// Whether `node` is an open modal `<dialog>` that generates a `::backdrop`.
+pub fn has_modal_backdrop(view: MountedDom<'_>, node: u32) -> bool {
+    view.node(node).tag == "dialog" && view.popups.entry(node).is_some_and(|open| open.behavior.modal)
 }
 
 fn find_by_anchor_name(state: &MountedUiInstance, popup: u32, name: &str) -> Option<u32> {
