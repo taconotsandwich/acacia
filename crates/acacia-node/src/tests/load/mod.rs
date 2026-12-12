@@ -1,4 +1,5 @@
 use crate::NODE_FILE_FORMAT as NODE_FORMAT;
+#[cfg(feature = "dimension-3d")]
 use crate::node_instance::OVERRIDE_SCHEMA;
 
 include!("part_1.rs");

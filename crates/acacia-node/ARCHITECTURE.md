@@ -130,13 +130,13 @@ decodes each component through the registry, and runs the
 
 ## Testing
 
-- `src/tests/`: one directory per module, with `proptest` load tests.
+- `src/tests/`: per-module tests, including `proptest` load tests and
+  dimension-gated save, load and instance expansion fixtures.
 - `tests/integration/main.rs`: dimension boundaries; phase gating and 2D
   nodes with `authoring`; `rust_scripting_boundary` with `scripting` and
   `dimension-2d`.
-- `tests/node_component_diagnostics.rs`: `trybuild` cases under
-  `tests/fixtures/node_component/`, run only by
-  `quality.node-component-diagnostics`.
+- `quality.node-component-diagnostics` runs `node_component_diagnostics.rs`
+  against `tests/fixtures/node_component/` with `trybuild`.
 - `breadth.acacia-node` runs with `authoring`. Feature isolation:
   `isolation.node-featureless-tests`, `isolation.node-scripting-only-tests`,
   `isolation.node-file-users-unified-check`. `net.node-spawn` and
