@@ -688,6 +688,7 @@ impl Formatter<'_> {
                         direction: style.direction,
                         unicode_bidi: style.unicode_bidi,
                         underline_offset: super::super::layout::resolve_underline_offset(style, font_size),
+                        bidi_level: None,
                     })
                 }
                 InlineItem::Wbr { node, .. } => {
@@ -711,6 +712,7 @@ impl Formatter<'_> {
                         direction: style.direction,
                         unicode_bidi: style.unicode_bidi,
                         underline_offset: None,
+                        bidi_level: None,
                     })
                 }
                 InlineItem::Break { .. } | InlineItem::Box { .. } => None,

@@ -31,8 +31,8 @@ Package: `acacia-ui`. Zone: runtime.
 | `font_system`, `font_asset` | `FontSystem`; `Font`, the `acacia.uitext.font` asset, and `FontLoader` |
 | `font_metrics` | `FontMetricsSource`, the `ch`, `ex`, ascent, descent and line gap of a `FontSystem` snapshot |
 | `preparation`, `prepared_text`, `transform` | `prepare_inline_fragments` over `InlineFragment`s; `PreparedText` and its `PreparedRun` source mapping; `text-transform` casing |
-| `shaper`, `shaper_flow`, `source_spans` | `TextShaper` (`shape`, `shape_rich`, `shape_rich_styled`), `TextAttributes`, `ShapingSpan`, `RichSpan`; family runs and indent; buffer offsets back to each prepared text |
-| `line_break`, `direction`, `ellipsis`, `fit` | `BreakPolicy` and `LineBreaks`; bidi wrapping and marks; `LineOverflow`; `fitted_size` |
+| `shaper`, `shaper_flow`, `source_spans` | `TextShaper` (`shape`, `shape_rich`, `shape_rich_styled`), `TextAttributes`, `ShapingSpan`, `RichSpan` and the bidi level it resolved to over a paragraph wider than the text shaped (`bidi_level`): once any span of a call has one, every span is written at exactly its level, the base mark opening each paragraph and one override per level raised and one pop per level dropped only where the level changes, so spans at one level still shape as one run, their own `direction` and `unicode-bidi` unread and a level below the base's laid out at the base; family runs and indent; buffer offsets back to each prepared text |
+| `line_break`, `direction`, `ellipsis`, `fit` | `BreakPolicy` and `LineBreaks`; bidi wrapping and marks, the `unicode-bidi` controls (`bidi_controls`) and spans written at given levels; `LineOverflow`; `fitted_size` |
 | `decoration`, `text_ranges`, `synthesis` | `DecorationRun` placed from font metrics; `ClassedRange`; synthetic bold strength |
 | `shaped_text` | `ShapedText`, `ShapedLine`, `ShapedGlyph`, `GlyphQuad`, and the raster keys a glyph paints under |
 | `atlas`, `shelf_packer` | `GlyphAtlas`, `GlyphKey`, `AtlasRegion`, `GlyphFallback`; SDF glyphs (`src/atlas/sdf.rs`) and outline emboldening (`src/atlas/embolden.rs`) |
