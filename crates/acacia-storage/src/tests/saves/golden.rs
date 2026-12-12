@@ -125,9 +125,8 @@ fn save_fixture_decodes_to_the_golden_document() {
     assert_eq!(document, golden_document());
 }
 
-// The plan's `MasterSave` as a version-1 build left it in a slot: no
-// `$version`, `gold` where `coins` is now and the old `legacyFlags` list. The
-// C# suite reads it out of this document and upgrades it.
+// The application-owned version-one `MasterSave` tree, with its version
+// explicitly stamped. The C# suite extracts and upgrades it.
 fn master_save_v1_document() -> SaveDocument {
     SaveDocument {
         schema_version: SAVE_SCHEMA,
@@ -149,6 +148,6 @@ fn master_save_v1_document_holds_the_version_one_tree() {
     let tree = decode_table(&document.data).unwrap();
     assert_eq!(tree.get("gold"), Some(&Value::Integer(120)));
     assert!(tree.contains_key("legacyFlags"));
-    assert!(!tree.contains_key("$version"));
+    assert!(tree.contains_key("$version"));
     assert!(!tree.contains_key("coins"));
 }

@@ -117,7 +117,7 @@ struct TreeStat {
     bonus: i32,
 }
 
-/// The managed `TreeHero` as an older build stored it, at version 1: the `rank` and
+/// The managed `TreeHero` as an older build stored it, at the default version: the `rank` and
 /// `legacyTitles` the version-3 type upgrades from, around a current `TreeStat`.
 #[serializable(name = "Acacia.Engine.Tests.TreeHero", rename_all = "camelCase")]
 #[derive(Debug, Default, PartialEq)]
