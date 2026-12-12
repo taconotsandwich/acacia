@@ -145,7 +145,7 @@ fn a_mesh_whose_imported_output_does_not_decode_stops_the_bake_naming_its_object
 [node_file]
 id = "00000000-0000-0000-0000-000000000001"
 name = "room"
-format_version = 1
+format_version = {NODE_FORMAT}
 
 [[node]]
 id = "00000000-0000-0000-0000-000000000010"
