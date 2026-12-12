@@ -14,6 +14,7 @@ fn flex_row() -> ComputedStyle {
 
 fn item(order: i32) -> ComputedStyle {
     ComputedStyle {
+        display: Display::Block,
         order,
         width: LengthPercentageAuto::Px(100.0),
         height: LengthPercentageAuto::Px(100.0),

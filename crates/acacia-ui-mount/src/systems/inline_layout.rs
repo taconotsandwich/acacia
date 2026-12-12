@@ -401,9 +401,10 @@ fn discovery_for(state: &MountedUiInstance, nodes: impl IntoIterator<Item = u32>
     let mut discovery = Discovery::default();
     for node in nodes {
         if acacia_ui_style::PseudoElement::BOXES.into_iter().any(|slot| {
-            state.generated.get(node, slot).is_some_and(|generated| {
-                generated.computed_style.display != Display::Inline || !text_sized(&generated.computed_style)
-            })
+            state
+                .generated
+                .get(node, slot)
+                .is_some_and(|generated| generated.computed_style.display != Display::Inline)
         }) {
             discovery.boxed_generated.insert(node);
         }
@@ -773,24 +774,10 @@ fn child_fits_inline_context(view: MountedDom<'_>, child: u32) -> bool {
                 in_flow_element(view, grand)
             })
             .all(|&grand| view.node(grand).is_text() || child_fits_inline_context(view, grand)),
-        Display::Inline => text_sized(style),
+        Display::Inline => true,
         Display::InlineBlock | Display::InlineFlex | Display::InlineGrid | Display::InlineTable => true,
         _ => false,
     }
-}
-
-pub(crate) fn text_sized(style: &acacia_ui_style::ComputedStyle) -> bool {
-    use acacia_ui_style::LengthPercentageAuto::{Auto, None};
-    [
-        style.width,
-        style.height,
-        style.min_width,
-        style.min_height,
-        style.max_width,
-        style.max_height,
-    ]
-    .into_iter()
-    .all(|size| matches!(size, Auto | None))
 }
 
 fn node_depth(view: MountedDom<'_>, mut node: u32) -> usize {

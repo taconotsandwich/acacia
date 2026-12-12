@@ -490,6 +490,7 @@ fn resolve_dirty_styles(
             // closed element as `display: none`.
             if state.popups.is_open(idx) {
                 computed.position = Position::Fixed;
+                computed.display = acacia_ui_style::blockify_display(computed.display);
             }
             (computed, live.node().is_element())
         };
@@ -635,9 +636,7 @@ fn resolve_dirty_styles(
             let is_inline_formatted = state.inline_layout.formats(idx);
             let boxed_for_candidate = !state.inline_layout.manages(idx)
                 && super::inline_layout::span_paragraph_candidate(state.view(), idx)
-                && resolved
-                    .as_ref()
-                    .is_some_and(|style| style.display != Display::Inline || !super::inline_layout::text_sized(style));
+                && resolved.as_ref().is_some_and(|style| style.display != Display::Inline);
             let (generated, inline_pseudo) = if is_inline_formatted && !boxed_for_candidate {
                 let inline = resolved.filter(|style| style.display != Display::None && style.content.text().is_some());
                 (None, inline)

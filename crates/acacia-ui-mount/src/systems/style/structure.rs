@@ -1,5 +1,5 @@
 use acacia_ui_layout::DirtyFlags;
-use acacia_ui_style::{ComputedStyle, StructuralMatches, structural_matches};
+use acacia_ui_style::{ComputedStyle, Display, StructuralMatches, structural_matches};
 
 use super::relations::TrackedDom;
 use crate::mounted::MountedUiInstance;
@@ -41,13 +41,30 @@ pub(super) fn restyle_inherited_inputs(
     let changed = acacia_ui_style::longhands()
         .iter()
         .any(|property| property.is_inherited() && property.changed(old, new));
-    if changed {
-        let mut slot = 0;
-        while let Some(&child) = state.view().children(node).get(slot) {
-            slot += 1;
-            if let Some(mut live) = state.live_node_mut(child) {
-                live.mark_local(DirtyFlags::STYLE_DIRTY);
-            }
+    let blockification_changed = blockifies_children(old.display) != blockifies_children(new.display)
+        || (old.display == Display::Contents) != (new.display == Display::Contents);
+    if changed || blockification_changed {
+        mark_children_style_dirty(state, node, blockification_changed);
+    }
+}
+
+fn blockifies_children(display: Display) -> bool {
+    matches!(
+        display,
+        Display::Flex | Display::InlineFlex | Display::Grid | Display::InlineGrid
+    )
+}
+
+fn mark_children_style_dirty(state: &mut MountedUiInstance, parent: u32, through_contents: bool) {
+    let mut slot = 0;
+    while let Some(&child) = state.view().children(parent).get(slot) {
+        slot += 1;
+        let is_contents = state.style(child).display == Display::Contents;
+        if let Some(mut live) = state.live_node_mut(child) {
+            live.mark_local(DirtyFlags::STYLE_DIRTY);
+        }
+        if through_contents && is_contents {
+            mark_children_style_dirty(state, child, true);
         }
     }
 }

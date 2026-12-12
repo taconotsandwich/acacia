@@ -190,6 +190,7 @@ fn the_two_longhands_are_the_only_source_of_a_sizing_mode_or_ratio() {
     assert_eq!(busy.aspect_ratio, None);
 
     let set = computed_to_taffy(&ComputedStyle {
+        display: Display::Block,
         box_sizing: BoxSizing::BorderBox,
         aspect_ratio: Some(2.5),
         ..Default::default()

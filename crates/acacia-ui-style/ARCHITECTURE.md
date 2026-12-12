@@ -103,6 +103,11 @@ Package: `acacia-ui`. Zone: runtime.
 12. Replaced media elements (`img`, `video`, `svg`, `canvas`) default to
     `display: inline` in the UA stylesheet and stop `text-decoration`
     propagation as atomic inline-level boxes.
+13. `cascade::blockify` applies CSS Display 3 §2.7 blockification at the
+    end of element and `::before`/`::after` resolution for the document
+    root, out-of-flow (`position: absolute | fixed`) boxes, floated boxes,
+    and in-flow children of flex/grid containers (looking through
+    `display: contents` ancestors via `DomAccess::computed_display`).
 
 ## Dependencies
 

@@ -25,7 +25,7 @@
 .animation-preview-sprite { width: 44px; height: 44px; flex-shrink: 0; margin-right: 8px; border-radius: var(--r-sm); background-color: var(--bg-inset); }
 .animation-footer-rows { display: flex; flex-direction: column; justify-content: center; flex-grow: 1; min-width: 0; }
 #animation-ruler { position: relative; height: 24px; flex-shrink: 0; margin: 4px 4px 0; border-width: 0; border-radius: var(--r-xs); background-color: var(--bg-header); overflow: hidden; }
-.animation-ruler-caption { width: 240px; height: 100%; padding: 0 8px; align-content: center; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 10px; font-weight: 600; color: var(--text-2); }
+.animation-ruler-caption { display: block; width: 240px; height: 100%; padding: 0 8px; align-content: center; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 10px; font-weight: 600; color: var(--text-2); }
 #animation-scrub { position: absolute; left: 240px; right: 0; top: 0; height: 100%; cursor: ew-resize; }
 .animation-tick { position: absolute; top: 0; width: 1px; height: 100%; background-color: var(--border-subtle); pointer-events: none; }
 .animation-tick.start { left: 240px; }

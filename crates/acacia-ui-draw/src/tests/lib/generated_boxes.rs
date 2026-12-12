@@ -5,6 +5,7 @@
 /// A style that derives a solid `size`-square box of `color`.
 fn derived_box_style(color: [f32; 3], size: f32) -> acacia_ui_style::ComputedStyle {
     acacia_ui_style::ComputedStyle {
+        display: acacia_ui_style::Display::Block,
         content: acacia_ui_style::GeneratedContent::Text(String::from("x")),
         width: acacia_ui_style::LengthPercentageAuto::Px(size),
         height: acacia_ui_style::LengthPercentageAuto::Px(size),

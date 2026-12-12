@@ -29,12 +29,14 @@ fn basic_flex_column_layout() {
     let container = tree.add_node(computed_to_taffy(&container_style), 0);
 
     let child_a_style = ComputedStyle {
+        display: Display::Block,
         height: LengthPercentageAuto::Px(100.0),
         ..Default::default()
     };
     let child_a = tree.add_node(computed_to_taffy(&child_a_style), 1);
 
     let child_b_style = ComputedStyle {
+        display: Display::Block,
         height: LengthPercentageAuto::Px(150.0),
         ..Default::default()
     };
@@ -134,6 +136,7 @@ fn nested_percent_flex_column_child_fills_parent() {
     let mut tree = LayoutTree::new();
 
     let root_style = ComputedStyle {
+        display: Display::Block,
         width: LengthPercentageAuto::Px(200.0),
         height: LengthPercentageAuto::Px(400.0),
         ..Default::default()
@@ -171,6 +174,7 @@ fn browser_document_shell_percent_child_fills_parent() {
     let mut tree = LayoutTree::new();
 
     let root_style = ComputedStyle {
+        display: Display::Block,
         width: LengthPercentageAuto::Percent(100.0),
         height: LengthPercentageAuto::Percent(100.0),
         ..Default::default()
@@ -178,6 +182,7 @@ fn browser_document_shell_percent_child_fills_parent() {
     let root = tree.add_node(computed_to_taffy(&root_style), 0);
 
     let html_style = ComputedStyle {
+        display: Display::Block,
         width: LengthPercentageAuto::Percent(100.0),
         height: LengthPercentageAuto::Percent(100.0),
         ..Default::default()
@@ -266,6 +271,7 @@ fn flex_wrap_line_count() {
     let container = tree.add_node(computed_to_taffy(&container_style), 0);
 
     let child_style = ComputedStyle {
+        display: Display::Block,
         width: LengthPercentageAuto::Px(100.0),
         height: LengthPercentageAuto::Px(50.0),
         ..Default::default()
@@ -349,6 +355,7 @@ fn display_none_exclusion() {
     let container = tree.add_node(computed_to_taffy(&container_style), 0);
 
     let visible_child_style = ComputedStyle {
+        display: Display::Block,
         width: LengthPercentageAuto::Px(50.0),
         height: LengthPercentageAuto::Px(50.0),
         ..Default::default()
@@ -480,6 +487,7 @@ fn taffy_resolves_mixed_length_percentage_calc_expressions_on_layout() {
     }
 
     let mut child_style = ComputedStyle {
+        display: Display::Block,
         height: LengthPercentageAuto::Px(30.0),
         ..Default::default()
     };
@@ -746,6 +754,7 @@ fn mixed_calc_flex_row_and_column_flex_basis() {
         ..Default::default()
     };
     let mut item_style = ComputedStyle {
+        display: Display::Block,
         width: LengthPercentageAuto::Px(50.0),
         height: LengthPercentageAuto::Px(10.0),
         ..Default::default()
@@ -796,6 +805,7 @@ fn mixed_calc_auto_width_block_uses_definite_available_width() {
         1,
     );
     let mut child_style = ComputedStyle {
+        display: Display::Block,
         height: LengthPercentageAuto::Px(16.0),
         ..Default::default()
     };
@@ -840,6 +850,7 @@ fn mixed_calc_grid_fit_content_and_gap() {
     for idx in 0..2 {
         let piece = tree.add_node(
             computed_to_taffy(&ComputedStyle {
+                display: Display::Block,
                 width: LengthPercentageAuto::Px(110.0),
                 height: LengthPercentageAuto::Px(10.0),
                 ..Default::default()
@@ -850,6 +861,7 @@ fn mixed_calc_grid_fit_content_and_gap() {
     }
     let c2 = tree.add_node(
         computed_to_taffy(&ComputedStyle {
+            display: Display::Block,
             height: LengthPercentageAuto::Px(20.0),
             ..Default::default()
         }),
@@ -857,6 +869,7 @@ fn mixed_calc_grid_fit_content_and_gap() {
     );
     let r2 = tree.add_node(
         computed_to_taffy(&ComputedStyle {
+            display: Display::Block,
             width: LengthPercentageAuto::Px(40.0),
             height: LengthPercentageAuto::Px(20.0),
             ..Default::default()
@@ -918,7 +931,10 @@ fn layout_style_deref_mut_override_drops_calc_for_mutated_field_only() {
         }),
         0,
     );
-    let mut child_css = ComputedStyle::default();
+    let mut child_css = ComputedStyle {
+        display: Display::Block,
+        ..Default::default()
+    };
     apply_inline_css(&mut child_css, "width: calc(50% + 10px); height: calc(50% + 10px);");
     let mut child_style = computed_to_taffy(&child_css);
     child_style.size.width = taffy::Dimension::length(77.0);

@@ -323,8 +323,8 @@ fn structural_specificity_and_generated_content_follow_sibling_changes() {
         r#"
         #inspector, #chart:not(:empty) + #inspector { background-color:red; }
         #inspector { background-color:green; }
-        #inspector::before { content:"empty"; height:10px; }
-        #chart:not(:empty) + #inspector::before { content:"populated"; height:25px; }
+        #inspector::before { display:block; content:"empty"; height:10px; }
+        #chart:not(:empty) + #inspector::before { display:block; content:"populated"; height:25px; }
         "#,
     );
     let (mut world, entity) = fixture_with(&markup, 0);

@@ -6,6 +6,7 @@ fn adjacent_boxes_under_a_fractional_origin_share_their_edge_pixel() {
     let mut tree = LayoutTree::new();
 
     let root_style = ComputedStyle {
+        display: Display::Block,
         width: LengthPercentageAuto::Px(200.0),
         height: LengthPercentageAuto::Px(100.0),
         ..Default::default()
@@ -25,12 +26,14 @@ fn adjacent_boxes_under_a_fractional_origin_share_their_edge_pixel() {
     let frame = tree.add_node(computed_to_taffy(&frame_style), 1);
 
     let first_style = ComputedStyle {
+        display: Display::Block,
         width: LengthPercentageAuto::Px(20.3),
         ..Default::default()
     };
     let first = tree.add_node(computed_to_taffy(&first_style), 2);
 
     let second_style = ComputedStyle {
+        display: Display::Block,
         flex_grow: 1.0,
         ..Default::default()
     };

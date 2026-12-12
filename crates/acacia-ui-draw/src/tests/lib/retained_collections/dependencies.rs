@@ -102,7 +102,7 @@ fn structural_style_changes_settle_container_query_readers_in_the_same_frame() {
         r#"
         #inspector { container-type:inline-size; width:80px; }
         #chart:not(:empty) + #inspector { width:180px; }
-        #reader { width:10px; height:10px; }
+        #reader { display:inline-block; width:10px; height:10px; }
         @container (min-width:100px) { #reader { width:90px; } }
     "#,
     );

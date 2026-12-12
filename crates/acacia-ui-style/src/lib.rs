@@ -33,8 +33,8 @@ pub use authoring::{
 };
 pub use calc::{CalcId, LengthCalc};
 pub use cascade::{
-    StructuralMatches, StyleContext, StyleResolver, any_rule_targets, condition_flip_readers, container_flip_readers,
-    state_flip_reach, structural_matches,
+    StructuralMatches, StyleContext, StyleResolver, any_rule_targets, blockify_display, condition_flip_readers,
+    container_flip_readers, state_flip_reach, structural_matches,
 };
 pub use computed::ComputedStyle;
 pub use custom::{CustomDependencies, CustomProperties};

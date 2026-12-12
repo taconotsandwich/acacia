@@ -9,16 +9,19 @@ fn paragraph(text: &str, class: &str) -> String {
             #paragraph.grid {{ display:grid; grid-template-columns:1fr; gap:12px; }}
             #time {{ font-size:9px; }}
             #paragraph.boxed #time {{ width:81px; height:32px; }}
+            #paragraph.inline-block #time {{ display:inline-block; width:81px; height:32px; }}
         </style>
         <div id="paragraph" class="{class}"><span id="content">{text}</span> <span id="time">18:00</span></div>"#
     )
 }
 
 #[test]
-fn explicitly_sized_spans_keep_their_boxes_after_a_restyle() {
+fn inline_spans_ignore_explicit_dimensions_while_inline_block_honours_them() {
     let (mut world, entity) = input_canvas(&paragraph("Ready", ""), 640, 240);
     let parent = node_index(&world, entity, "#paragraph");
     let time = node_index(&world, entity, "#time");
+
+    // Non-replaced `display: inline` ignores width/height and stays in the IFC (CSS 2.1 §10.2/§10.5).
     for boxed in [true, false, true] {
         world
             .resource_mut::<UiDocumentStore>()
@@ -29,12 +32,30 @@ fn explicitly_sized_spans_keep_their_boxes_after_a_restyle() {
             .write_class("boxed", boxed);
         placeholder_frame(&mut world);
         let state = canvas(&world, entity);
-        assert_eq!(state.inline_layout.contexts.contains_key(&parent), !boxed);
-        if boxed {
-            let bounds = state.layout_rect(time).unwrap();
-            assert_eq!([bounds.width, bounds.height], [81.0, 32.0]);
-        }
+        assert!(state.inline_layout.contexts.contains_key(&parent));
+        let bounds = state.layout_rect(time).unwrap();
+        assert!(
+            bounds.width < 80.0 && bounds.height < 30.0,
+            "inline span ignores explicit 81x32 dimensions: {bounds:?}"
+        );
     }
+
+    // `display: inline-block` honours width/height as an atomic inline box in the IFC.
+    {
+        let mut live = world
+            .resource_mut::<UiDocumentStore>()
+            .get_mut(entity)
+            .unwrap()
+            .live_node_mut(parent)
+            .unwrap();
+        live.write_class("boxed", false);
+        live.write_class("inline-block", true);
+    }
+    placeholder_frame(&mut world);
+    let state = canvas(&world, entity);
+    assert!(state.inline_layout.contexts.contains_key(&parent));
+    let bounds = state.layout_rect(time).unwrap();
+    assert_eq!([bounds.width, bounds.height], [81.0, 32.0]);
 }
 
 #[test]
