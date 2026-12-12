@@ -532,7 +532,7 @@ fn fmt_text_shadow(shadow: TextShadow) -> String {
                 fmt_num(x),
                 fmt_num(y),
                 fmt_num(blur),
-                fmt_color(color)
+                fmt_color_or_current(color)
             )
         }
     }

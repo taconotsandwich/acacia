@@ -743,32 +743,90 @@ pub(crate) fn parse_box_shadow<'i>(input: &mut Parser<'i>) -> Result<Vec<BoxShad
     Ok(shadows)
 }
 
+/// `<shadow> = <color>? && [<length>{2} <length [0,∞]>? <length>?] && inset?`
+/// (CSS Backgrounds and Borders 3 § 7.1).
 pub(crate) fn parse_single_box_shadow<'i>(input: &mut Parser<'i>) -> Result<BoxShadow, ()> {
-    let inset = input.try_parse(|i| i.expect_ident_matching("inset")).is_ok();
+    let mut inset = false;
+    let mut color = None;
+    let mut lengths = None;
 
-    let offset_x = parse_px_value(input)?;
-    let offset_y = parse_px_value(input)?;
-    let blur_radius = input.try_parse(parse_px_value).unwrap_or(0.0);
-    let spread_radius = input.try_parse(parse_px_value).unwrap_or(0.0);
-    let color = input.try_parse(parse_color).unwrap_or(Color::BLACK);
+    loop {
+        if !inset && input.try_parse(|i| i.expect_ident_matching("inset")).is_ok() {
+            inset = true;
+            continue;
+        }
+        if lengths.is_none()
+            && let Ok(parsed) = input.try_parse(parse_box_shadow_lengths)
+        {
+            lengths = Some(parsed);
+            continue;
+        }
+        if color.is_none()
+            && let Ok(parsed) = input.try_parse(parse_color_or_current)
+        {
+            color = Some(parsed);
+            continue;
+        }
+        break;
+    }
 
+    let (offset_x, offset_y, blur_radius, spread_radius) = lengths.ok_or(())?;
     Ok(BoxShadow {
         offset_x,
         offset_y,
         blur_radius,
         spread_radius,
-        color,
+        color: color.unwrap_or(ColorOrCurrent::CurrentColor),
         inset,
     })
 }
 
+fn parse_box_shadow_lengths<'i>(input: &mut Parser<'i>) -> Result<(f32, f32, f32, f32), ()> {
+    let offset_x = parse_px_value(input)?;
+    let offset_y = parse_px_value(input)?;
+    let (blur_radius, spread_radius) = if let Ok(blur) = input.try_parse(parse_nonnegative_px_value) {
+        let spread = input.try_parse(parse_px_value).unwrap_or(0.0);
+        (blur, spread)
+    } else if input.try_parse(parse_px_value).is_ok() {
+        // A third length was present and negative (invalid blur radius).
+        return Err(());
+    } else {
+        (0.0, 0.0)
+    };
+    if input.try_parse(parse_px_value).is_ok() {
+        return Err(());
+    }
+    Ok((offset_x, offset_y, blur_radius, spread_radius))
+}
+
 pub(crate) fn parse_px_value<'i>(input: &mut Parser<'i>) -> Result<f32, ()> {
+    if let Ok(px) = input.try_parse(|input| match crate::calc::parse(input)? {
+        crate::calc::Value::Px(px) if px.is_finite() => Ok(px),
+        _ => Err(()),
+    }) {
+        return Ok(px);
+    }
     let token = input.next().map_err(|_| ())?;
     match *token {
-        Token::Dimension { value, ref unit, .. } => crate::dimension::in_absolute_length_unit(value, unit).ok_or(()),
+        Token::Dimension { value, ref unit, .. } => crate::dimension::in_absolute_length_unit(value, unit)
+            .filter(|px| px.is_finite())
+            .ok_or(()),
         Token::Number { value: 0.0, .. } => Ok(0.0),
         _ => Err(()),
     }
+}
+
+/// Non-negative `<length [0,∞]>` in pixels: literal negative lengths are
+/// invalid, while math functions (`calc()`) clamp to 0 per CSS Values 4 § 10.5.
+pub(crate) fn parse_nonnegative_px_value<'i>(input: &mut Parser<'i>) -> Result<f32, ()> {
+    if let Ok(px) = input.try_parse(|input| match crate::calc::parse(input)? {
+        crate::calc::Value::Px(px) if px.is_finite() => Ok(px.max(0.0)),
+        _ => Err(()),
+    }) {
+        return Ok(px);
+    }
+    let px = parse_px_value(input)?;
+    if px < 0.0 { Err(()) } else { Ok(px) }
 }
 
 fn parse_dashed_ident<'i>(input: &mut Parser<'i>) -> Result<String, ()> {

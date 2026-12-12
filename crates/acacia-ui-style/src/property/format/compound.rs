@@ -324,7 +324,7 @@ pub(super) fn fmt_box_shadows(shadows: &[BoxShadow]) -> String {
                 fmt_num(s.offset_y),
                 fmt_num(s.blur_radius),
                 fmt_num(s.spread_radius),
-                fmt_color(s.color)
+                fmt_color_or_current(s.color)
             )
         })
         .collect::<Vec<_>>()

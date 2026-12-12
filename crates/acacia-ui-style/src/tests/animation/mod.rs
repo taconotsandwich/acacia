@@ -2,8 +2,8 @@ use super::*;
 use crate::dimension::Angle;
 use crate::longhand_id;
 use crate::property::{
-    BackgroundPosition, BackgroundPositionAxis, BoxShadow, ClipPath, FilterList, FilterOp, LengthPercentage,
-    LengthPercentageAuto, LineHeight, ShapeRadius, TextShadow,
+    BackgroundPosition, BackgroundPositionAxis, BoxShadow, ClipPath, ColorOrCurrent, FilterList, FilterOp,
+    LengthPercentage, LengthPercentageAuto, LineHeight, ShapeRadius, TextShadow,
 };
 use crate::transform::{Scale, TransformList, TransformOp, Translate};
 use acacia_core::Color;
@@ -456,7 +456,7 @@ fn filters_shadows_positions_and_clip_path_interpolate() {
         offset_y: 8.0,
         blur_radius: 12.0,
         spread_radius: 2.0,
-        color: Color::new(1.0, 0.0, 0.0, 1.0),
+        color: ColorOrCurrent::Color(Color::new(1.0, 0.0, 0.0, 1.0)),
         inset: false,
     }];
     sample(
@@ -475,7 +475,7 @@ fn filters_shadows_positions_and_clip_path_interpolate() {
             offset_y: 4.0,
             blur_radius: 6.0,
             spread_radius: 1.0,
-            color: Color::new(0.5, 0.0, 0.0, 0.5),
+            color: ColorOrCurrent::Color(Color::new(0.5, 0.0, 0.0, 0.5)),
             inset: false,
         }]
     );
@@ -490,7 +490,7 @@ fn filters_shadows_positions_and_clip_path_interpolate() {
                 x: 6.0,
                 y: 8.0,
                 blur: 4.0,
-                color: Color::new(0.0, 1.0, 0.0, 1.0),
+                color: ColorOrCurrent::Color(Color::new(0.0, 1.0, 0.0, 1.0)),
             }
             .to_animatable()
             .unwrap(),
@@ -503,7 +503,7 @@ fn filters_shadows_positions_and_clip_path_interpolate() {
             x: 3.0,
             y: 4.0,
             blur: 2.0,
-            color: Color::new(0.0, 0.5, 0.0, 0.5),
+            color: ColorOrCurrent::Color(Color::new(0.0, 0.5, 0.0, 0.5)),
         }
     );
 
