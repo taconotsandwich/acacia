@@ -121,7 +121,8 @@ html, body { width: 100%; height: 100%; margin: 0; padding: 0; }
 details, summary, p { width: 200px; margin: 0; }
 summary, p { height: 15px; }
 </style></head><body>"#,
-            r#"<details id="a" name="grp" open><summary id="sa">A</summary><summary id="sa2">Extra</summary><p>Body A</p></details>"#,
+            r#"<details id="a" name="grp" open><summary id="sa">A</summary>"#,
+            r#"<summary id="sa2">Extra</summary><p>Body A</p></details>"#,
             r#"<details id="b" name="grp"><summary id="sb">B</summary><p>Body B</p></details>"#,
             r#"<details id="c"><p id="cp">Body C</p></details>"#,
             r#"</body></html>"#,
