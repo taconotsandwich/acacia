@@ -422,7 +422,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
         let html = r#"<html><head><style>
 html, body { margin: 0; padding: 0; width: 200px; height: 100px; }
 #opener { position: absolute; left: 0; top: 0; width: 40px; height: 20px; }
-#any-dlg, #req-dlg { width: 60px; height: 30px; }
+#any-dlg, #req-dlg { width: 60px; height: 30px; padding: 0; border: 0; }
 </style></head><body>
 <button id="opener" command="show-modal" commandfor="any-dlg"></button>
 <dialog id="any-dlg" closedby="any" acacia-on="pointerdown click"></dialog>

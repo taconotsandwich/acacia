@@ -1,3 +1,4 @@
+use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::sync::{Arc, LazyLock};
 
@@ -32,8 +33,23 @@ optgroup, acacia-tabs, acacia-split-view, dialog,
 acacia-tab, acacia-tab-panel, path, circle, line, rect, option, menu { display: block; }
 [popover] { display: block; position-area: bottom span-right; }
 [popover="hint"] { position-area: top; position-try-fallbacks: flip-block; }
-dialog { position: absolute; inset: 0; width: fit-content; height: fit-content; margin: auto; }
-dialog:modal { position: fixed; overflow: auto; }
+dialog {
+    position: absolute;
+    inset-inline-start: 0;
+    inset-inline-end: 0;
+    width: fit-content;
+    height: fit-content;
+    margin: auto;
+    border: solid;
+    padding: 1em;
+}
+dialog:modal {
+    position: fixed;
+    overflow: auto;
+    inset-block: 0;
+    max-width: calc(100% - 6px - 2em);
+    max-height: calc(100% - 6px - 2em);
+}
 li { display: list-item; }
 details > summary:first-of-type { display: list-item; list-style: disclosure-closed inside; padding-left: 1.25em; }
 details:open > summary:first-of-type { list-style-type: disclosure-open; }
@@ -147,6 +163,10 @@ static COLOR: LazyLock<UiPropertyId> = LazyLock::new(|| registry::longhand_id("c
 /// Controls with `appearance: none` strip replaceable UA control chrome.
 static APPEARANCE: LazyLock<UiPropertyId> =
     LazyLock::new(|| registry::longhand_id("appearance").expect("`appearance` is a longhand"));
+
+/// Inline direction settles before logical inset declarations compete with `left` and `right`.
+static DIRECTION: LazyLock<UiPropertyId> =
+    LazyLock::new(|| registry::longhand_id("direction").expect("`direction` is a longhand"));
 
 static UA_STYLESHEET: LazyLock<Stylesheet> =
     LazyLock::new(|| crate::parser::parse_stylesheet(UA_CSS).expect("UA stylesheet must parse"));
@@ -591,7 +611,7 @@ fn cascade_with_container(
 
     let mut style = parent_style.map(ComputedStyle::inherited_from).unwrap_or_default();
     let mut diagnostics = Vec::new();
-    let mut winners = winning_declarations(&matched);
+    let mut winners = winning_declarations(&matched, Direction::Ltr);
 
     let (mut environment, mut reads, mut declares) = custom_environment(&style.custom_properties, &matched, &winners);
 
@@ -624,9 +644,28 @@ fn cascade_with_container(
         );
         if style.appearance == Appearance::None {
             matched.retain(|declaration| !declaration.replaceable_ua_control);
-            winners = winning_declarations(&matched);
+            winners = winning_declarations(&matched, Direction::Ltr);
             (environment, reads, declares) = custom_environment(&style.custom_properties, &matched, &winners);
         }
+    }
+
+    let direction_winner = winners
+        .iter()
+        .copied()
+        .find(|&index| matched[index].value.longhand() == Some(*DIRECTION));
+    if let Some(index) = direction_winner {
+        apply_declaration(
+            matched[index].value,
+            &environment,
+            &context,
+            &mut style,
+            parent_style,
+            &mut dependencies,
+            &mut diagnostics,
+        );
+    }
+    if style.direction == Direction::Rtl {
+        winners = winning_declarations(&matched, Direction::Rtl);
     }
 
     // `em` is the element's own font size, so the winning `font-size` is
@@ -681,7 +720,10 @@ fn cascade_with_container(
             continue;
         }
         let value = matched[index].value;
-        if value.longhand() == Some(*APPEARANCE) || value.custom_property().is_some() {
+        if value.longhand() == Some(*APPEARANCE)
+            || value.longhand() == Some(*DIRECTION)
+            || value.custom_property().is_some()
+        {
             continue;
         }
         apply_declaration(
@@ -890,16 +932,16 @@ pub fn container_flip_readers(
 /// A declaration a weightier one beats gives its longhand nothing, so the
 /// cascade never reads its value: only the declaration an element actually
 /// takes is turned into a computed value.
-fn winning_declarations(matched: &[MatchedDeclaration<'_>]) -> Vec<usize> {
-    let mut won: HashSet<&DeclarationTarget> = HashSet::with_capacity(matched.len());
-    let mut reverted_below: HashMap<&DeclarationTarget, CascadeOrigin> = HashMap::new();
+fn winning_declarations(matched: &[MatchedDeclaration<'_>], direction: Direction) -> Vec<usize> {
+    let mut won: HashSet<Cow<'_, DeclarationTarget>> = HashSet::with_capacity(matched.len());
+    let mut reverted_below: HashMap<Cow<'_, DeclarationTarget>, CascadeOrigin> = HashMap::new();
     let mut winners = Vec::new();
     for (index, declaration) in matched.iter().enumerate().rev() {
-        let target = declaration.value.target();
-        if won.contains(target) {
+        let target = declaration.value.effective_target(direction);
+        if won.contains(&target) {
             continue;
         }
-        if let Some(ceiling) = reverted_below.get(target)
+        if let Some(ceiling) = reverted_below.get(&target)
             && declaration.origin >= *ceiling
         {
             continue;

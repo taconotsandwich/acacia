@@ -179,8 +179,9 @@ pub fn anchor(state: &MountedUiInstance, node: u32) -> Option<UiPopupAnchor> {
         PositionAnchor::Name(name) => return find_by_anchor_name(state, node, name).map(UiPopupAnchor::Element),
         PositionAnchor::Auto => {}
     }
-    // An unanchored `<dialog>` centers via CSS `inset: 0; margin: auto` rather
-    // than attaching to the button that invoked `command="show-modal"`.
+    // An unanchored `<dialog>` is positioned via its CSS insets and
+    // `margin: auto` rather than attaching to the button that invoked
+    // `command="show-modal"`.
     if tag(view, node) == Some(UiPopupTag::Dialog) && view.style(node).position_area == PositionArea::None {
         return None;
     }

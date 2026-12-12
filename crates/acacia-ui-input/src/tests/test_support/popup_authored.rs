@@ -162,7 +162,7 @@ pub(crate) const PAGE: &str = r#"<html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 #a, #b { position: absolute; width: 50px; height: 20px; }
 #a { left: 0; top: 0; } #b { left: 80px; top: 0; }
-[popover], dialog { width: 60px; height: 30px; background-color: red; }
+[popover], dialog { width: 60px; height: 30px; padding: 0; border: 0; background-color: red; }
 #accept, #cancel { width: 30px; height: 20px; }
 #c { position: absolute; left: 160px; top: 0; width: 50px; height: 20px; }
 #keep { position: absolute; left: 0; top: 0; width: 20px; height: 20px; }

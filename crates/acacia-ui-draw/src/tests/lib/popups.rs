@@ -229,9 +229,9 @@ fn modal_dialog_draws_backdrop_behind_dialog_and_above_document() {
     let html = r#"<html><head><style>
         html, body { margin: 0; padding: 0; width: 200px; height: 100px; }
         #page { width: 120px; height: 50px; background-color: #008000; }
-        #dlg { width: 60px; height: 30px; background-color: #0000ff; }
+        #dlg { width: 60px; height: 30px; padding: 0; border: 0; background-color: #0000ff; }
         #dlg::backdrop { background-color: rgba(255, 0, 0, 0.5); }
-        #hidden-bd { width: 50px; height: 25px; background-color: #00ffff; }
+        #hidden-bd { width: 50px; height: 25px; padding: 0; border: 0; background-color: #00ffff; }
         #hidden-bd::backdrop { display: none; }
     </style></head><body>
         <div id="page"></div>

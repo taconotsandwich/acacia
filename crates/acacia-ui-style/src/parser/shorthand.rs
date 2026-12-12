@@ -119,6 +119,36 @@ pub(crate) const SHORTHANDS: &[Shorthand] = &[
         longhands: &["top", "right", "bottom", "left"],
     },
     Shorthand {
+        name: "inset-block",
+        expand: layout::expand_inset_block,
+        longhands: &["top", "bottom"],
+    },
+    Shorthand {
+        name: "inset-block-start",
+        expand: layout::expand_inset_block_start,
+        longhands: &["top"],
+    },
+    Shorthand {
+        name: "inset-block-end",
+        expand: layout::expand_inset_block_end,
+        longhands: &["bottom"],
+    },
+    Shorthand {
+        name: "inset-inline",
+        expand: layout::expand_inset_inline,
+        longhands: &["left", "right"],
+    },
+    Shorthand {
+        name: "inset-inline-start",
+        expand: layout::expand_inset_inline_start,
+        longhands: &["left"],
+    },
+    Shorthand {
+        name: "inset-inline-end",
+        expand: layout::expand_inset_inline_end,
+        longhands: &["right"],
+    },
+    Shorthand {
         name: "border",
         expand: border::expand_border,
         longhands: &[

@@ -55,9 +55,11 @@ Package: `acacia-ui`. Zone: runtime.
 2. `compute_with_measure` resolves the root's deferred `calc()` against
    the viewport and runs `taffy::compute_root_layout` through
    `LayoutTreeView`. Each node resolves its deferred `calc()` against its
-   containing block before layout and its container lengths (`gap`,
-   `fit-content()` tracks) against its inner size; leaves call the
-   measure closure, which can report a content baseline.
+   containing block before layout (root-level and top-layer out-of-flow
+   boxes resolve against the viewport before root out-of-flow layout) and
+   its container lengths (`gap`, `fit-content()` tracks) against its inner
+   size; leaves call the measure closure, which can report a content
+   baseline.
 3. Rounding walks the tree from the root, snapping every box edge to
    whole pixels of the root's space; hoisted children round against their
    containing block, not their static parent.

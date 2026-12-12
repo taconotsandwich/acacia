@@ -101,6 +101,45 @@ pub(super) fn expand_inset<'i>(input: &mut Parser<'i>) -> Result<Vec<CssProperty
     ])
 }
 
+/// `inset-block: <'top'>{1,2}`. One value sets both block-start and block-end.
+pub(super) fn expand_inset_block<'i>(input: &mut Parser<'i>) -> Result<Vec<CssProperty>, ()> {
+    let start = parse_length_percentage_auto(input)?;
+    let end = if input.is_exhausted() {
+        start
+    } else {
+        parse_length_percentage_auto(input)?
+    };
+    Ok(vec![CssProperty::Top(start), CssProperty::Bottom(end)])
+}
+
+pub(super) fn expand_inset_block_start<'i>(input: &mut Parser<'i>) -> Result<Vec<CssProperty>, ()> {
+    Ok(vec![CssProperty::Top(parse_length_percentage_auto(input)?)])
+}
+
+pub(super) fn expand_inset_block_end<'i>(input: &mut Parser<'i>) -> Result<Vec<CssProperty>, ()> {
+    Ok(vec![CssProperty::Bottom(parse_length_percentage_auto(input)?)])
+}
+
+/// `inset-inline: <'top'>{1,2}`. One value sets both inline-start and inline-end;
+/// the cascade flips `left` and `right` under `direction: rtl`.
+pub(super) fn expand_inset_inline<'i>(input: &mut Parser<'i>) -> Result<Vec<CssProperty>, ()> {
+    let start = parse_length_percentage_auto(input)?;
+    let end = if input.is_exhausted() {
+        start
+    } else {
+        parse_length_percentage_auto(input)?
+    };
+    Ok(vec![CssProperty::Left(start), CssProperty::Right(end)])
+}
+
+pub(super) fn expand_inset_inline_start<'i>(input: &mut Parser<'i>) -> Result<Vec<CssProperty>, ()> {
+    Ok(vec![CssProperty::Left(parse_length_percentage_auto(input)?)])
+}
+
+pub(super) fn expand_inset_inline_end<'i>(input: &mut Parser<'i>) -> Result<Vec<CssProperty>, ()> {
+    Ok(vec![CssProperty::Right(parse_length_percentage_auto(input)?)])
+}
+
 /// `place-items: <'align-items'> <'justify-items'>?`.
 pub(super) fn expand_place_items<'i>(input: &mut Parser<'i>) -> Result<Vec<CssProperty>, ()> {
     let align = parse_align_items(input)?;

@@ -348,12 +348,23 @@ fn pseudo_element_state_matching_uses_part_state_apart_from_owner() {
 fn ua_dialog_rules_centre_unanchored_dialogs_and_fix_modal_dialogs() {
     let dom = PresentationDom::one("dialog");
     let non_modal = resolve_style(&dom, 0, None, &[]);
+    assert_eq!(non_modal.display, Display::Block);
     assert_eq!(non_modal.position, Position::Absolute);
     assert_eq!(non_modal.position_area, PositionArea::None);
-    assert_eq!(non_modal.inset, Sides::all(LengthPercentageAuto::Px(0.0)));
+    assert_eq!(non_modal.inset.left, LengthPercentageAuto::Px(0.0));
+    assert_eq!(non_modal.inset.right, LengthPercentageAuto::Px(0.0));
+    assert_eq!(non_modal.inset.top, LengthPercentageAuto::Auto);
+    assert_eq!(non_modal.inset.bottom, LengthPercentageAuto::Auto);
     assert_eq!(non_modal.margin, Sides::all(LengthPercentageAuto::Auto));
     assert_eq!(non_modal.width, LengthPercentageAuto::FitContent);
     assert_eq!(non_modal.height, LengthPercentageAuto::FitContent);
+    assert_eq!(non_modal.border_style, Sides::all(BorderStyle::Solid));
+    assert_eq!(non_modal.border_width, Sides::all(LengthPercentage::Px(3.0)));
+    assert_eq!(non_modal.padding, Sides::all(LengthPercentage::Px(16.0)));
+    assert_eq!(non_modal.max_width, LengthPercentageAuto::None);
+    assert_eq!(non_modal.max_height, LengthPercentageAuto::None);
+    assert_eq!(non_modal.overflow_x, Overflow::Visible);
+    assert_eq!(non_modal.overflow_y, Overflow::Visible);
 
     struct ModalDialogDom(PresentationDom);
     impl DomAccess for ModalDialogDom {
@@ -387,7 +398,8 @@ fn ua_dialog_rules_centre_unanchored_dialogs_and_fix_modal_dialogs() {
     }
 
     let modal_dom = ModalDialogDom(PresentationDom::one("dialog"));
-    let modal = resolve_style(&modal_dom, 0, None, &[]);
+    let custom_font = parse_stylesheet("dialog { font-size: 20px; }").unwrap();
+    let modal = resolve_style(&modal_dom, 0, None, &[custom_font]);
     assert_eq!(modal.position, Position::Fixed);
     assert_eq!(modal.overflow_x, Overflow::Auto);
     assert_eq!(modal.overflow_y, Overflow::Auto);
@@ -395,6 +407,17 @@ fn ua_dialog_rules_centre_unanchored_dialogs_and_fix_modal_dialogs() {
     assert_eq!(modal.margin, Sides::all(LengthPercentageAuto::Auto));
     assert_eq!(modal.width, LengthPercentageAuto::FitContent);
     assert_eq!(modal.height, LengthPercentageAuto::FitContent);
+    assert_eq!(modal.border_style, Sides::all(BorderStyle::Solid));
+    assert_eq!(modal.border_width, Sides::all(LengthPercentage::Px(3.0)));
+    assert_eq!(modal.padding, Sides::all(LengthPercentage::Px(20.0)));
+    let LengthPercentageAuto::Calc(max_w) = modal.max_width else {
+        panic!("expected calc() max-width on dialog:modal, got {:?}", modal.max_width);
+    };
+    let LengthPercentageAuto::Calc(max_h) = modal.max_height else {
+        panic!("expected calc() max-height on dialog:modal, got {:?}", modal.max_height);
+    };
+    assert_eq!(max_w.evaluate(400.0), 400.0 - 6.0 - 40.0);
+    assert_eq!(max_h.evaluate(200.0), 200.0 - 6.0 - 40.0);
 }
 
 #[test]
@@ -466,4 +489,24 @@ fn ua_details_summary_rules_target_first_direct_summary_and_list_style_shorthand
     let first_open = resolve_style(&open_dom, 2, None, &[]);
     assert_eq!(first_open.display, Display::ListItem);
     assert_eq!(first_open.list_style_type, ListStyleType::DisclosureOpen);
+}
+
+#[test]
+fn logical_inline_insets_flip_under_rtl_and_compete_with_physical_insets() {
+    let sheet = parse_stylesheet(
+        "div { direction: rtl; inset-inline-start: 10px; inset-inline-end: 20px; } \
+         p { direction: rtl; inset-inline: 12px 24px; right: 30px; } \
+         span { inset-inline-start: 8px; left: 16px; }",
+    )
+    .unwrap();
+    let div_style = resolve_style(&PresentationDom::one("div"), 0, None, std::slice::from_ref(&sheet));
+    assert_eq!(div_style.inset.right, LengthPercentageAuto::Px(10.0));
+    assert_eq!(div_style.inset.left, LengthPercentageAuto::Px(20.0));
+
+    let p_style = resolve_style(&PresentationDom::one("p"), 0, None, std::slice::from_ref(&sheet));
+    assert_eq!(p_style.inset.right, LengthPercentageAuto::Px(30.0));
+    assert_eq!(p_style.inset.left, LengthPercentageAuto::Px(24.0));
+
+    let span_style = resolve_style(&PresentationDom::one("span"), 0, None, &[sheet]);
+    assert_eq!(span_style.inset.left, LengthPercentageAuto::Px(16.0));
 }
