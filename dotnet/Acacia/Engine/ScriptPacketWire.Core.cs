@@ -97,7 +97,7 @@ internal static partial class ScriptPacketWire
             throw new InvalidDataException("Script packet header size is not canonical.");
 
         ushort opcodeValue = BinaryPrimitives.ReadUInt16LittleEndian(packet[8..]);
-        if (!Enum.IsDefined((ScriptPacketOpcode)opcodeValue))
+        if (!EnumGuards.IsDefined((ScriptPacketOpcode)opcodeValue))
             throw new InvalidDataException($"Script packet opcode 0x{opcodeValue:X4} is not defined.");
         var flags = (ScriptPacketFlags)BinaryPrimitives.ReadUInt16LittleEndian(packet[10..]);
         if ((flags & ~KnownPacketFlags) != 0)

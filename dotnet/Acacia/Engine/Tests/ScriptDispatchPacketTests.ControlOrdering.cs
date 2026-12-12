@@ -272,6 +272,45 @@ public sealed partial class ScriptDispatchPacketTests {
     }
 
     [Fact]
+    public void UpdatePhaseAllocatesTheSameRightAfterAGarbageCollection()
+    {
+        // A collection drops what the runtime holds only weakly: the constants behind
+        // Enum.IsDefined, and under memory pressure the arrays of the shared ArrayPool. A frame
+        // that rebuilt any of it would cost more right after one than in a steady run.
+        const int warmFrames = 8;
+        var handles = new ulong[16];
+        try
+        {
+            for (int index = 0; index < handles.Length; index++)
+                handles[index] = MarshalHelper.Alloc(new DispatchPacketUpdateStressScript());
+            var packets = new byte[warmFrames + 2][];
+            for (int frame = 0; frame < packets.Length; frame++)
+                packets[frame] = BuildUpdatePhase(handles);
+            for (int frame = 0; frame < warmFrames; frame++)
+                Assert.Equal((uint)ScriptPacketStatus.Ok, Invoke(packets[frame]));
+
+            long before = GC.GetAllocatedBytesForCurrentThread();
+            uint steadyStatus = Invoke(packets[warmFrames]);
+            long steady = GC.GetAllocatedBytesForCurrentThread() - before;
+            GC.Collect();
+            // The runtime trims its pools after a collection on the finalizer thread.
+            GC.WaitForPendingFinalizers();
+            before = GC.GetAllocatedBytesForCurrentThread();
+            uint collectedStatus = Invoke(packets[warmFrames + 1]);
+            long afterCollection = GC.GetAllocatedBytesForCurrentThread() - before;
+
+            Assert.Equal((uint)ScriptPacketStatus.Ok, steadyStatus);
+            Assert.Equal((uint)ScriptPacketStatus.Ok, collectedStatus);
+            Assert.Equal(steady, afterCollection);
+        }
+        finally
+        {
+            foreach (ulong handle in handles)
+                MarshalHelper.Free(handle);
+        }
+    }
+
+    [Fact]
     public void UpdatePhaseCompletesEveryStartBeforeAnyUpdate()
     {
         DispatchPacketStartUpdateOrderScript.Calls.Clear();
