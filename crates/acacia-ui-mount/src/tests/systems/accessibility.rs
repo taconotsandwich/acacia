@@ -345,3 +345,40 @@ fn text_input_and_textarea_publish_text_runs_character_positions_and_selection()
     );
     assert_eq!(secret_run.text_run.as_ref().unwrap().character_lengths, vec![3, 3]);
 }
+
+#[test]
+fn html_aam_dialog_role_and_modality_follow_popup_state() {
+    use crate::popup::{UiPopupAnchor, UiPopupBehavior};
+
+    let (mut world, entity) = accessible_canvas(
+        r#"<button id="background">Behind</button><dialog id="dialog" open><button id="inside">OK</button></dialog>"#,
+        200, 100, 1.0,
+    );
+    let node = node_index(&world, entity, "#dialog");
+    let open = |world: &mut World, behavior| {
+        world.resource_mut::<UiDocumentStore>().get_mut(entity).unwrap().open_popup(
+            node,
+            UiPopupAnchor::Point([0.0, 0.0]),
+            acacia_ui_api::UiPopupPlacement {
+                side: acacia_ui_api::UiPopupSide::Bottom,
+                alignment: acacia_ui_api::UiPopupAlignment::Start,
+                offset: acacia_ui_api::UiLengthPercentage::ZERO,
+            },
+            behavior,
+        );
+    };
+    open(&mut world, UiPopupBehavior::menu());
+    let initial = publish(&mut world).unwrap();
+    let dialog_id = platform_id(&world, entity, "dialog");
+    let dialog = stated(&initial, dialog_id);
+    assert_eq!(dialog.role, WindowAccessibilityRole::Dialog);
+    assert!(!dialog.modal);
+
+    open(&mut world, UiPopupBehavior::modal());
+    let modal = publish(&mut world).unwrap();
+    assert!(stated(&modal, dialog_id).modal);
+
+    open(&mut world, UiPopupBehavior::menu());
+    let menu = publish(&mut world).unwrap();
+    assert!(!stated(&menu, dialog_id).modal);
+}

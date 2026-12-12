@@ -318,7 +318,7 @@ impl MountedUiInstance {
             if modal_changed {
                 self.structural_readers.input_changed(node);
                 if let Some(mut live) = self.live_node_mut(node) {
-                    live.mark_dirty(DirtyFlags::STYLE_DIRTY);
+                    live.mark_dirty(DirtyFlags::STYLE_DIRTY | DirtyFlags::SEMANTICS_DIRTY);
                 }
             }
             return changed;

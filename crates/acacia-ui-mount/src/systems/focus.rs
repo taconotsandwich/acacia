@@ -153,6 +153,11 @@ pub(crate) fn default_focus(view: MountedDom<'_>, scope: u32) -> Option<u32> {
     fallback
 }
 
+/// The topmost visible modal popup, shared by focus and accessibility.
+pub(crate) fn modal_popup(view: MountedDom<'_>) -> Option<u32> {
+    view.modal_popups().rev().find(|&node| shown(view, node))
+}
+
 /// The modal scope nothing outside may take focus from.
 ///
 /// A modal popup that is open outranks every authored scope, because it was
@@ -167,7 +172,7 @@ pub fn active_trap(view: MountedDom<'_>) -> Option<u32> {
     // says about the boxes underneath it. It is the same trap either way: what
     // makes a subtree own focus is that it is modal and up, and a popup that
     // is open is up wherever it was written.
-    if let Some(popup) = view.modal_popups().rev().find(|&node| shown(view, node)) {
+    if let Some(popup) = modal_popup(view) {
         return Some(popup);
     }
     let mut trapped: Option<(usize, u32)> = None;

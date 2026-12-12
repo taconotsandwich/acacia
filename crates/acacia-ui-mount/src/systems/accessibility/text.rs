@@ -303,6 +303,7 @@ fn text_run_node(
         bounds,
         children: Vec::new(),
         active_descendant: None,
+        modal: false,
         disabled: false,
         read_only: false,
         selected: false,

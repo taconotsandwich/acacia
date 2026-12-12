@@ -298,6 +298,7 @@ fn window_tree(window: WindowId, frame_context: &UiFrameContext) -> WindowAccess
             bounds: [0.0, 0.0, width * scale, height * scale],
             children: Vec::new(),
             active_descendant: None,
+            modal: false,
             disabled: false,
             read_only: false,
             selected: false,
@@ -341,6 +342,7 @@ fn append_canvas(
     let vertical = rect[3] / layout_height * scale;
     let origin = [rect[0] * scale, rect[1] * scale];
 
+    let modal = super::focus::modal_popup(state.view());
     for node in semantics.iter() {
         let bounds = [
             origin[0] + node.bounds[0] * horizontal,
@@ -349,6 +351,7 @@ fn append_canvas(
             node.bounds[3] * vertical,
         ];
         let mut published = published_node(entity, node, bounds, ids);
+        published.modal = published.role == WindowAccessibilityRole::Dialog && modal == Some(node.node);
         if controls::is_text_input(state.view(), node.node) {
             let field = text::build_field_text_runs(
                 state,
@@ -408,6 +411,7 @@ fn published_node(
             .map(|child| ids.id_for(entity, child))
             .collect(),
         active_descendant: node.active_descendant.map(|active| ids.id_for(entity, active)),
+        modal: false,
         disabled: node.state.disabled,
         read_only: node.state.read_only,
         selected: node.state.selected,
@@ -423,6 +427,7 @@ fn published_role(role: UiSemanticRole) -> WindowAccessibilityRole {
     match role {
         // A document is one canvas inside a window, not a window of its own.
         UiSemanticRole::Document | UiSemanticRole::Group => WindowAccessibilityRole::Group,
+        UiSemanticRole::Dialog => WindowAccessibilityRole::Dialog,
         UiSemanticRole::Label => WindowAccessibilityRole::Label,
         UiSemanticRole::Image => WindowAccessibilityRole::Image,
         UiSemanticRole::Button => WindowAccessibilityRole::Button,

@@ -80,6 +80,7 @@ Package: `acacia-ui`. Zone: runtime.
 9. Semantics share paint/hit-test `display` and `visibility` gating. Each
    `UiElementId` maps to an opaque `WindowAccessibilityNodeId` on
    `UiDocumentStore`, retired with its generation so stale ids never hit.
+   The topmost shown modal popup, if a dialog, is published modal.
 10. Paint never samples an element's render texture directly: it is copied
     once a frame before paint and paint reads the copy.
 11. A non-empty `title` creates one internal `popover="hint"` under the

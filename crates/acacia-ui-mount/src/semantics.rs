@@ -50,6 +50,8 @@ pub enum UiSemanticRole {
     Document,
     /// A box that arranges other elements and means nothing on its own.
     Group,
+    /// A dialog box, such as `<dialog>`.
+    Dialog,
     /// Text a reader announces.
     Label,
     /// A picture.
@@ -98,6 +100,7 @@ impl UiSemanticRole {
     pub const ALL: &'static [Self] = &[
         Self::Document,
         Self::Group,
+        Self::Dialog,
         Self::Label,
         Self::Image,
         Self::Button,
@@ -135,6 +138,7 @@ impl UiSemanticRole {
         match self {
             Self::Document => "document",
             Self::Group => "group",
+            Self::Dialog => "dialog",
             Self::Label => "label",
             Self::Image => "img",
             Self::Button => "button",

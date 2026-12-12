@@ -230,6 +230,7 @@ fn role_of(instance: &MountedUiInstance, index: u32) -> UiSemanticRole {
 
 fn html_semantic_role(view: MountedDom<'_>, index: u32) -> Option<UiSemanticRole> {
     match view.node(index).tag.as_str() {
+        "dialog" => Some(UiSemanticRole::Dialog),
         "h1" | "h2" | "h3" | "h4" | "h5" | "h6" => Some(UiSemanticRole::Heading),
         "a" if view.value(index, "href").is_some() => Some(UiSemanticRole::Link),
         "nav" => Some(UiSemanticRole::Navigation),

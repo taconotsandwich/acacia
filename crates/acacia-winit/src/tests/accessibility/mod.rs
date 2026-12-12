@@ -14,6 +14,7 @@ fn node(id: u64, role: WindowAccessibilityRole) -> WindowAccessibilityNode {
         bounds: [0.0, 0.0, 0.0, 0.0],
         active_descendant: None,
         children: Vec::new(),
+        modal: false,
         disabled: false,
         read_only: false,
         selected: false,
@@ -145,6 +146,19 @@ fn table_indices_and_sort_direction_reach_the_platform_reader() {
         sent.nodes[2].1.sort_direction(),
         Some(accesskit::SortDirection::Descending)
     );
+}
+
+#[test]
+fn a_modal_dialog_reaches_the_platform_reader_as_modal() {
+    let mut modal = node(1, WindowAccessibilityRole::Dialog);
+    modal.modal = true;
+    modal.children = vec![WindowAccessibilityNodeId(2)];
+    let open = node(2, WindowAccessibilityRole::Dialog);
+    let sent = tree_update(&update(vec![modal, open])).unwrap();
+    assert_eq!(sent.nodes[0].1.role(), Role::Dialog);
+    assert!(sent.nodes[0].1.is_modal());
+    assert_eq!(sent.nodes[1].1.role(), Role::Dialog);
+    assert!(!sent.nodes[1].1.is_modal());
 }
 
 #[test]
