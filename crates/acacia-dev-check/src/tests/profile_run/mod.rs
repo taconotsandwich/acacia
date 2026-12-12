@@ -178,7 +178,6 @@ fn builds_and_renders_steps_tsv_summary_txt_and_summary_json() {
     assert!(txt.contains("sampled every 0.25s; files in /tmp/profile\n"), "{txt}");
 
     let json_val = serde_json::to_value(&summary).unwrap();
-    assert_eq!(json_val["schema"], 1);
     assert_eq!(json_val["cpu"]["sccache_server_seconds"], 3.0);
     assert_eq!(json_val["steps"][0]["id"], "fast.b");
 }

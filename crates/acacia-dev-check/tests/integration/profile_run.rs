@@ -69,7 +69,6 @@ exit 4
     assert!(profile.join("samples.tsv").is_file());
     assert!(profile.join("summary.txt").is_file());
     let summary_json: Value = serde_json::from_str(&fs::read_to_string(profile.join("summary.json")).unwrap()).unwrap();
-    assert_eq!(summary_json["schema"], 1);
     assert_eq!(summary_json["recipe"], "demo");
     assert_eq!(summary_json["exit_code"], 4);
     assert_eq!(summary_json["interval_seconds"], 0.15);

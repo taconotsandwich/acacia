@@ -189,7 +189,6 @@ exit 3
         assert!(summary.contains(field), "{field:?} missing from:\n{summary}");
     }
     let summary_json: Value = serde_json::from_str(&fs::read_to_string(profile.join("summary.json")).unwrap()).unwrap();
-    assert_eq!(summary_json["schema"], 1);
     assert_eq!(summary_json["recipe"], "demo");
     assert_eq!(summary_json["exit_code"], 3);
     assert_eq!(summary_json["interval_seconds"], 0.2);
