@@ -620,7 +620,8 @@ fn retired_ui_property_tracks_are_reserved_non_editable_and_keep_source() {
     assert!(!BUILTIN_TRACK_TYPES.contains(&"UiProperty"));
     assert!(register_timeline_track(Arc::new(CueTrack("UiProperty"))).is_err());
 
-    let (_temp, mut session, id, source, _) = session_with_timeline();
+    let (_temp, mut session, id, project, path) = session_with_timeline();
+    let source = project.join(&path);
     assert!(!session.timeline_add_track_of_type("UiProperty").is_success());
 
     let retired_source = r##"type = "TimelineAsset"
