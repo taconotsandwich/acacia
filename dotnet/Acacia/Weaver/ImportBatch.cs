@@ -13,7 +13,7 @@ namespace Acacia.Weaver;
 /// Prebuilt reference DLLs to consider (MSBuild <c>@(ReferencePath)</c> after a
 /// coarse pre-filter). The batch itself applies the authoritative
 /// qualification: references the engine, is not the engine, contains game script
-/// or data types, and either needs weaving or already carries exact-v1 shipped
+/// or data types, and either needs weaving or already carries current shipped
 /// metadata. An existing facade does not skip validation.
 /// </param>
 /// <param name="ReferencePaths">
@@ -30,7 +30,7 @@ namespace Acacia.Weaver;
 /// </param>
 /// <param name="OriginalsOut">Plan file listing the originals that were retargeted.</param>
 /// <param name="WovensOut">Plan file listing the parallel woven copies.</param>
-/// <param name="MetadataOut">Plan file listing every exact-v1 metadata input.</param>
+/// <param name="MetadataOut">Plan file listing every accepted metadata input.</param>
 public sealed record ImportBatchOptions(
     IReadOnlyList<string> Candidates,
     IReadOnlyList<string> ReferencePaths,
@@ -129,7 +129,7 @@ public static class ImportBatch
 
     /// <summary>
     /// The authoritative import-qualification test for generatorless imports,
-    /// source-built references, and exact-v1 woven metadata inputs.
+    /// source-built references, and current woven metadata inputs.
     /// </summary>
     private static ImportCandidateKind Classify(
         string path,

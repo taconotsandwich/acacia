@@ -92,7 +92,7 @@ public static class Weaver
                 throw new WeaverException(
                     $"target assembly '{module.Assembly.Name.Name}' carries " +
                     $"{MarkerPass.MarkerFullName}: unsupported version {existingVersion}; expected {Version}. " +
-                    "Rebuild from an unweaved original so the v1 weaver can " +
+                    "Rebuild from an unweaved original so the weaver can " +
                     "validate and rewrite the complete assembly.");
             }
 

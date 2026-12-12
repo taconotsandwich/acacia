@@ -139,7 +139,7 @@ public sealed partial class Tier1FieldWeavePass
                 {
                     throw new WeaverException(
                         $"aggregate root '{rootField.FullName}' is inherited from another assembly; " +
-                        "v1 aggregate roots must be declared in the assembly being woven.");
+                        "aggregate roots must be declared in the assembly being woven.");
                 }
                 ValidateAggregateNodeShape(rootField.FieldType, rootManifest, rootField.FullName);
 

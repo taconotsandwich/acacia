@@ -151,7 +151,7 @@ public sealed partial class Tier1FieldWeavePass
                                 throw UnsupportedReferenceCollectionRole(
                                     manifestType,
                                     dynamicField,
-                                    "a top-level array with a supported v1 role");
+                                    "a top-level array with a supported role");
                             }
                             if (effectiveFieldType is not ArrayType arrayType || arrayType.Rank != 1)
                             {
@@ -203,7 +203,7 @@ public sealed partial class Tier1FieldWeavePass
                                 throw UnsupportedReferenceCollectionRole(
                                     manifestType,
                                     dynamicField,
-                                    "a top-level list with a supported v1 role");
+                                    "a top-level list with a supported role");
                             }
                             if (effectiveFieldType is not GenericInstanceType listType ||
                                 listType.ElementType.FullName != ListOpenTypeFullName ||
@@ -257,7 +257,7 @@ public sealed partial class Tier1FieldWeavePass
                                     manifestType,
                                     dynamicField,
                                     "a top-level dictionary with a supported scalar/string/aggregate " +
-                                    "key and v1 value role");
+                                    "key and supported value role");
                             }
                             if (effectiveFieldType is not GenericInstanceType dictionaryType ||
                                 dictionaryType.ElementType.FullName != DictionaryOpenTypeFullName ||
@@ -338,7 +338,7 @@ public sealed partial class Tier1FieldWeavePass
                                 throw UnsupportedReferenceCollectionRole(
                                     manifestType,
                                     dynamicField,
-                                    "a top-level hash set with a supported v1 role");
+                                    "a top-level hash set with a supported role");
                             }
                             if (effectiveFieldType is not GenericInstanceType setType ||
                                 setType.ElementType.FullName != HashSetOpenTypeFullName ||
@@ -388,7 +388,7 @@ public sealed partial class Tier1FieldWeavePass
                             manifestType,
                             dynamicField,
                             "a top-level dynamic string, array, list, dictionary, or hash set with " +
-                            "supported v1 roles");
+                            "supported roles");
                 }
             }
             var aggregates = new List<WovenAggregateField>();
