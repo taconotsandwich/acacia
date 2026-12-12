@@ -370,6 +370,26 @@ fn disabled_pseudo_class_matches_disabled_control() {
 }
 
 #[test]
+fn option_disabled_depends_on_its_attribute_or_parent_optgroup() {
+    let mut builder = TestDom::multi();
+    let select = builder.add_node("select", None, &[], None);
+    let option = builder.add_node("option", None, &[], Some(select));
+    let own_disabled = builder.add_node("option", None, &[], Some(select));
+    let group = builder.add_node("optgroup", None, &[], Some(select));
+    let grouped = builder.add_node("option", None, &[], Some(group));
+    for node in [select, own_disabled, group] {
+        builder.set_control(node, false, true);
+    }
+    let dom = builder.build();
+    let matches = |node, selector| match_selector_text(&dom, node, selector).unwrap().is_some();
+    assert!(matches(select, ":disabled"));
+    assert!(matches(option, ":enabled"));
+    assert!(!matches(option, ":disabled"));
+    assert!(matches(own_disabled, ":disabled"));
+    assert!(matches(grouped, ":disabled"));
+}
+
+#[test]
 fn checked_and_disabled_compose_with_combinators() {
     // DOM: form > input(checked, disabled)
     let mut b = TestDom::multi();

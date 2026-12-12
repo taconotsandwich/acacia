@@ -100,6 +100,8 @@ Package: `acacia-ui`. Zone: runtime.
     pseudo-element parts.
 11. `apply_changed` compares a row's field and writes it in place so
     unchanged or repeated declarations keep existing storage.
+12. Option selectors read disabled state from the option and its parent
+    optgroup. The select's disabled state controls its own matching.
 
 ## Dependencies
 

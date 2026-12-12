@@ -188,8 +188,9 @@ fn attribute_is_enabled_flag(value: Option<&str>) -> bool {
 }
 
 /// Evaluate HTML disabled inheritance (`disabled` attribute, `<fieldset disabled>`
-/// exempting descendants of its first `<legend>` element child, `<optgroup>` /
-/// `<select>` on `<option>`, and `<acacia-tabs>` on `<acacia-tab>`).
+/// exempting descendants of its first `<legend>` element child, and
+/// `<acacia-tabs>` on `<acacia-tab>`). An option only inherits disabled state
+/// from its parent `<optgroup>`.
 pub fn is_control_disabled<D: DomAccess + ?Sized>(dom: &D, idx: u32, own_disabled: impl Fn(&D, u32) -> bool) -> bool {
     let tag = dom.tag(idx);
     if !can_be_disabled(tag) {
@@ -197,6 +198,11 @@ pub fn is_control_disabled<D: DomAccess + ?Sized>(dom: &D, idx: u32, own_disable
     }
     if own_disabled(dom, idx) {
         return true;
+    }
+    if tag == "option" {
+        return dom
+            .parent_idx(idx)
+            .is_some_and(|parent| dom.tag(parent) == "optgroup" && own_disabled(dom, parent));
     }
     let mut child = idx;
     let mut current = dom.parent_idx(idx);
@@ -209,9 +215,6 @@ pub fn is_control_disabled<D: DomAccess + ?Sized>(dom: &D, idx: u32, own_disable
             if first_legend != Some(child) {
                 return true;
             }
-        }
-        if tag == "option" && matches!(parent_tag, "optgroup" | "select") && own_disabled(dom, parent) {
-            return true;
         }
         if tag == "acacia-tab" && parent_tag == "acacia-tabs" && own_disabled(dom, parent) {
             return true;
