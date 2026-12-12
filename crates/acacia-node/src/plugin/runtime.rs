@@ -200,22 +200,6 @@ pub fn mark_node_subtree(world: &mut World, root: Entity) {
     }
 }
 
-pub fn remove_loaded_node_owner_subtree(world: &mut World, root: Entity) {
-    let mut stack = vec![root];
-    while let Some(entity) = stack.pop() {
-        if !world.is_alive(entity) {
-            continue;
-        }
-
-        let children = world
-            .get_component::<Children>(entity)
-            .map(|children| children.0.iter().copied().collect::<Vec<_>>())
-            .unwrap_or_default();
-        world.remove_component::<LoadedNodeOwner>(entity);
-        stack.extend(children);
-    }
-}
-
 pub fn is_node_entity(world: &World, entity: Entity) -> bool {
     world.is_alive(entity) && world.get_component::<NodeMarker>(entity).is_some()
 }

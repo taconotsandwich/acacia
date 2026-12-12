@@ -117,9 +117,9 @@ fn node_unload_rejects_duplicate_request() {
 }
 
 #[test]
-fn node_clone_strips_loaded_owner_from_clone() {
+fn node_clone_keeps_the_loaded_owner_on_the_copy() {
     let mut world = setup_node_world();
-    let (root, _child, _node_id) = add_loaded_graph(&mut world);
+    let (root, _child, node_id) = add_loaded_graph(&mut world);
     let (out, status) = enter_world(&mut world, |_| {
         let (status, out) = clone_node(root, None);
         (out, status)
@@ -129,18 +129,28 @@ fn node_clone_strips_loaded_owner_from_clone() {
     assert_eq!(status, StatusCode::Ok);
     let cloned = acacia_core::Entity::from(out);
     assert!(acacia_node::is_node_entity(&world, cloned));
-    assert!(world.get_component::<LoadedNodeOwner>(cloned).is_none());
-    assert!(acacia_node::loaded_node_id_for_root(&world, cloned).is_none());
-
     let cloned_child = world
         .get_component::<acacia_ecs::hierarchy::Children>(cloned)
         .and_then(|children| children.0.first().copied())
         .expect("clone should preserve child hierarchy");
-    assert!(
-        world
-            .get_component::<LoadedNodeOwner>(cloned_child)
-            .is_none()
-    );
+    for copy in [cloned, cloned_child] {
+        let owner = world.get_component::<LoadedNodeOwner>(copy).map(|owner| owner.0);
+        assert_eq!(owner, Some(node_id));
+    }
+
+    let (is_loaded_root, root_id_status, destroy_status) = enter_world(&mut world, |_| {
+        let mut id = [0u8; 16];
+        let is_loaded_root = acacia_node_is_loaded_root(out);
+        let root_id_status = acacia_node_get_loaded_root_id(out, Out::from(&mut id));
+        (is_loaded_root, root_id_status, acacia_node_destroy(out))
+    })
+    .expect("no world is bound");
+
+    assert_eq!(is_loaded_root, FfiBool::FALSE);
+    assert_eq!(root_id_status, StatusCode::ComponentNotFound);
+    assert_eq!(destroy_status, StatusCode::Ok);
+    assert!(!world.is_alive(cloned) && !world.is_alive(cloned_child));
+    assert!(world.is_alive(acacia_core::Entity::from(root)));
 }
 
 #[test]

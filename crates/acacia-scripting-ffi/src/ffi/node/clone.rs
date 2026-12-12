@@ -128,7 +128,6 @@ pub extern "C" fn acacia_node_clone(
         match cloned {
             Some(cloned) => {
                 acacia_node::mark_node_subtree(world, cloned);
-                acacia_node::remove_loaded_node_owner_subtree(world, cloned);
                 out_entity.write(FfiEntity::from(cloned));
                 StatusCode::Ok
             }
