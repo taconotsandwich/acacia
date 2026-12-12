@@ -22,6 +22,7 @@ include!("window_routing.rs");
 mod context_menu;
 mod double_click;
 pub(crate) mod event_delivery;
+mod forms;
 mod input_change;
 mod input_port;
 pub(crate) mod key_claims;

@@ -12,22 +12,6 @@ use crate::mounted::{MountedDom, MountedUiInstance};
 
 use super::{ControlKind, control_kind, is_within_disabled_control};
 
-/// The tag an author groups form controls with.
-const FORM_TAG: &str = "form";
-
-/// The nearest ancestor `<form>` `node` was written in, or `None` when it was
-/// written outside any `<form>`.
-fn form_owner(view: MountedDom<'_>, node: u32) -> Option<u32> {
-    let mut current = view.parent(node);
-    while let Some(idx) = current {
-        if view.node(idx).tag == FORM_TAG {
-            return Some(idx);
-        }
-        current = view.parent(idx);
-    }
-    None
-}
-
 /// Every radio in the same group as `radio`, in document order.
 ///
 /// A group is the radios under the nearest ancestor `<form>` -- or under the
@@ -37,7 +21,7 @@ pub fn members(view: MountedDom<'_>, radio: u32) -> Vec<u32> {
     let Some(name) = view.value(radio, "name").filter(|name| !name.is_empty()) else {
         return vec![radio];
     };
-    let scope = form_owner(view, radio).unwrap_or_else(|| view.root());
+    let scope = super::form::owner(view, radio).unwrap_or_else(|| view.root());
     let mut found = Vec::new();
     collect(view, scope, name, &mut found);
     found
@@ -45,7 +29,7 @@ pub fn members(view: MountedDom<'_>, radio: u32) -> Vec<u32> {
 
 fn collect(view: MountedDom<'_>, node: u32, name: &str, out: &mut Vec<u32>) {
     for &child in view.children(node) {
-        if view.node(child).tag == FORM_TAG {
+        if view.node(child).tag == super::form::FORM_TAG {
             continue;
         }
         if control_kind(view, child) == Some(ControlKind::Radio) {

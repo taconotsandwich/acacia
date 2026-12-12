@@ -681,6 +681,11 @@ pub(super) fn submit_or_cancel(
         return false;
     };
     let owner = controls::nearest_activatable_ancestor(state.view(), target).unwrap_or(target);
+    // A button in a form answers to the form, as HTML's do; only one outside
+    // any form submits or cancels the popup it sits in.
+    if controls::form::owner(state.view(), owner).is_some() {
+        return false;
+    }
     let Some((key, reason)) = submission(state, popup, owner) else {
         return false;
     };

@@ -170,6 +170,9 @@ pub(super) fn keyboard(
                 field_variant::finish_number(state, focused);
                 commit(state, focused, stream.as_deref_mut(), canvas, window, modifiers);
                 submit(state, focused, stream.as_deref_mut(), canvas, window, modifiers);
+                if !field_variant::is_multiline(state.view(), focused) {
+                    submit_implicitly(state, focused, stream.as_deref_mut(), canvas, window, modifiers);
+                }
                 number_handled = true;
             }
         }
@@ -275,6 +278,38 @@ fn submit(
             argument: UiOptionValue::some(UiValue::text(text)),
         }),
     );
+}
+
+/// Enter in a single-line field of a form submits the form implicitly (HTML
+/// §4.10.21.2): through its default button, which hears a synthetic `click`
+/// as a key activation does, or straight away when the form has no submit
+/// button and this is its only field.
+fn submit_implicitly(
+    state: &mut MountedUiInstance,
+    focused: u32,
+    mut stream: Option<&mut UiActionSink<'_>>,
+    canvas: acacia_core::Entity,
+    window: WindowId,
+    modifiers: acacia_ui_api::UiActionModifiers,
+) {
+    match controls::form::implicit_submission(state.view(), focused) {
+        Some(controls::form::ImplicitSubmission::Activate(button)) => {
+            super::publish::push_keyboard_click(state, stream.as_deref_mut(), canvas, window, modifiers, button);
+            super::publish::invoke(state, stream, canvas, window, modifiers, button, None);
+        }
+        Some(controls::form::ImplicitSubmission::Submit(form)) => {
+            super::publish::push_form_submit(
+                state,
+                stream,
+                canvas,
+                window,
+                modifiers,
+                form,
+                acacia_ui_api::UiActionId::ZERO,
+            );
+        }
+        None => {}
+    }
 }
 
 fn clear(

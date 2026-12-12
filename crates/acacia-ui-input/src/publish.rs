@@ -98,6 +98,59 @@ fn activatable_by_keys(state: &MountedUiInstance, target: u32) -> bool {
         && view.is_displayed(target)
 }
 
+/// What a submit or reset button with a form owner does to that form (HTML
+/// §4.10.6): a submit button reports `submit` at the form, naming the
+/// button's own command when it has one, and a reset button puts the form's
+/// controls back as they were written. Answers whether `button` was one.
+fn submit_or_reset_form(
+    state: &mut MountedUiInstance,
+    stream: Option<&mut UiActionSink<'_>>,
+    canvas: acacia_core::Entity,
+    window: acacia_window::WindowId,
+    modifiers: UiActionModifiers,
+    button: u32,
+) -> bool {
+    let view = state.view();
+    let Some(form) = controls::form::owner(view, button) else {
+        return false;
+    };
+    if controls::form::is_reset_button(view, button) {
+        controls::form::reset(state, form);
+        return true;
+    }
+    if !controls::form::is_submit_button(view, button) {
+        return false;
+    }
+    let action = command_action_at(view, button).unwrap_or(UiActionId::ZERO);
+    push_form_submit(state, stream, canvas, window, modifiers, form, action);
+    true
+}
+
+/// Report `submit` at `form`, carrying `action`: the command of the button
+/// that submitted it, or none when the form submitted itself.
+pub(super) fn push_form_submit(
+    state: &MountedUiInstance,
+    stream: Option<&mut UiActionSink<'_>>,
+    canvas: acacia_core::Entity,
+    window: acacia_window::WindowId,
+    modifiers: UiActionModifiers,
+    form: u32,
+    action: UiActionId,
+) {
+    push_ui_event(
+        stream,
+        canvas,
+        UiActionSource::new(state, form),
+        window,
+        UiEventId::Submit.at(UiEventPhase::End),
+        modifiers,
+        UiActionPayloadData::Command(UiActionCommand {
+            action,
+            argument: UiOptionValue::none(),
+        }),
+    );
+}
+
 /// Report `click` at `target` for an activation by keys. HTML fires it as a
 /// synthetic click: no pointer and no button, at no position, with a
 /// `detail` (click count) of 0.
@@ -262,6 +315,11 @@ pub(super) fn invoke(
         }
     }
     if super::popup::invoke_command(state, stream.as_deref_mut(), canvas, modifiers, target) {
+        return;
+    }
+    if let Some(button) = activatable
+        && submit_or_reset_form(state, stream.as_deref_mut(), canvas, window, modifiers, button)
+    {
         return;
     }
     // A popup submitted or cancelled by what was invoked inside it says so and

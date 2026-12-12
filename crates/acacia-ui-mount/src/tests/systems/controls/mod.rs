@@ -1,6 +1,7 @@
 use super::*;
 
 mod field_lines;
+mod forms;
 mod radio_groups;
 
 #[test]

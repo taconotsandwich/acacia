@@ -21,6 +21,7 @@ pub mod field;
 pub mod field_edit;
 pub mod field_scroll;
 pub mod field_variant;
+pub mod form;
 use field::text_input_shape;
 pub use field::{
     caret_offset_x, display_caret, is_text_input, placeholder_color, placeholder_display_text, text_input_caret_rect,
