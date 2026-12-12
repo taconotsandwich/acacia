@@ -2,11 +2,11 @@
 // Text selection: where a field's caret is, and the verb that types over it
 // -----------------------------------------------------------------------
 
-/// A field holding "aéb", a read-only one, a digits-only one, and an element
+/// A field holding "aéb", a read-only one, a number field, and an element
 /// that is not a field.
 fn selection_state() -> MountedUiInstance {
     mounted(
-        r#"<html><body><input id="f" type="text" value="aéb"></input><input id="ro" type="text" value="aéb" readonly></input><input id="digits" type="text" value="12" inputmode="numeric"></input><div id="plain">aéb</div></body></html>"#,
+        r#"<html><body><input id="f" type="text" value="aéb"></input><input id="ro" type="text" value="aéb" readonly></input><input id="digits" type="number" value="12"></input><div id="plain">aéb</div></body></html>"#,
     )
 }
 

@@ -198,12 +198,9 @@ pub fn text_field_policy(state: &MountedUiInstance, idx: u32) -> TextFieldPolicy
             || matches!(view.value(idx, "readonly"), Some(value) if value != "false"),
         secret: field_variant::is_password(view, idx),
         multiline: field_variant::is_multiline(view, idx),
-        filter: if view
-            .value(idx, "inputmode")
-            .is_some_and(|value| value.trim().eq_ignore_ascii_case("numeric"))
-        {
-            TextInputFilter::Digits
-        } else if field_variant::is_numeric(view, idx) {
+        // `inputmode` only hints which keyboard to show (HTML §6.8.6); what
+        // a field accepts is its type's.
+        filter: if field_variant::is_numeric(view, idx) {
             TextInputFilter::Decimal
         } else {
             TextInputFilter::Unrestricted

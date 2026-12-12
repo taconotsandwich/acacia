@@ -33,8 +33,6 @@ pub enum TextInputFilter {
     Unrestricted,
     /// Accept finite decimal numbers and incomplete numeric drafts.
     Decimal,
-    /// Accept ASCII digits, including an empty draft while editing.
-    Digits,
 }
 
 impl TextInputFilter {
@@ -43,7 +41,6 @@ impl TextInputFilter {
         match self {
             Self::Unrestricted => true,
             Self::Decimal => super::numeric_draft(text),
-            Self::Digits => text.bytes().all(|byte| byte.is_ascii_digit()),
         }
     }
 }

@@ -322,51 +322,36 @@ fn read_only_binding_preserves_copy_and_applies_to_pending_paste() {
     assert_eq!(field_text(&world, entity, input), "changed");
 }
 
+/// `inputmode` only says which virtual keyboard suits a field (HTML §6.8.6):
+/// a field written or bound `numeric` takes whatever is pasted or typed.
 #[test]
-fn digit_only_fields_filter_typing_and_pending_paste_after_a_binding_change() {
+fn inputmode_hints_a_keyboard_without_filtering_typing_or_paste() {
     for attribute in ["inputmode=\"numeric\"", "acacia-bind-inputmode=\"digits\""] {
         let doc = READONLY_DOC.replace("readonly=\"true\"", attribute);
         let (mut world, entity, input) = seeded_field(&doc, "42");
-        let bind = |world: &mut World, digits| {
+        if attribute.starts_with("acacia-bind") {
             acacia_ui_mount::set_presentation_binding(
                 world
                     .resource_mut::<UiDocumentStore>()
                     .get_mut(entity)
                     .unwrap(),
                 acacia_ui_api::UiBindingId::from_name("digits"),
-                acacia_ui_mount::UiBindingValue::text((if digits { "numeric" } else { "text" }).to_owned()),
+                acacia_ui_mount::UiBindingValue::text("numeric".to_owned()),
             )
             .unwrap();
-        };
-        let dynamic = attribute.starts_with("acacia-bind");
+        }
+        assert_eq!(canvas(&world, entity).value_at(input, "inputmode"), Some("numeric"));
         select_all(&mut world);
         tap_keys(&mut world, &[EDIT_ACCELERATOR], &["KeyV"]);
         let request = only_read(&world);
-        if dynamic {
-            bind(&mut world, true);
-        }
         answer_clipboard(
             &mut world,
             request,
             acacia_window::WindowClipboardOutcome::Text("-12".into()),
         );
-        assert_eq!(field_text(&world, entity, input), "42");
-        type_frame(&mut world, IN_FIELD, "12.5");
-        assert_eq!(field_text(&world, entity, input), "42");
-        assert_eq!(canvas(&world, entity).selection().range(), 0..2);
-        type_frame(&mut world, IN_FIELD, "18446744073709551615");
-        assert_eq!(field_text(&world, entity, input), "18446744073709551615");
-        select_all(&mut world);
-        tap_keys(&mut world, &[EDIT_ACCELERATOR], &["KeyC"]);
-        assert_eq!(clipboard_writes(&world), vec!["18446744073709551615"]);
-        if dynamic {
-            bind(&mut world, false);
-            type_frame(&mut world, IN_FIELD, "-7");
-            assert_eq!(field_text(&world, entity, input), "-7");
-        } else {
-            tap_keys(&mut world, &[], &["Backspace"]);
-            assert_eq!(field_text(&world, entity, input), "");
-        }
+        assert_eq!(field_text(&world, entity, input), "-12", "{attribute}");
+        type_frame(&mut world, IN_FIELD, ".5x");
+        assert_eq!(field_text(&world, entity, input), "-12.5x", "{attribute}");
     }
 }
 

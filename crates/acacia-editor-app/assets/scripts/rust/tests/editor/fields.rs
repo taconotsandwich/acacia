@@ -9,8 +9,11 @@ pub(super) fn panel(thread: &SessionThread) -> InspectorPanel {
     InspectorPanel::from_snapshot(&snapshot, &AssetStructurePanel::from_snapshot(&snapshot))
 }
 
+/// `inputmode` only hints the keyboard (HTML §6.8.6): an unsigned field takes
+/// whatever is typed, and the session refuses a value it cannot hold when the
+/// draft commits.
 #[test]
-fn unsigned_inspector_fields_filter_drafts_without_restricting_signed_fields() {
+fn unsigned_inspector_fields_refuse_a_signed_commit_without_restricting_drafts() {
     crate::initialize_editor_registry();
     use acacia_api_desc::{ComponentCategory, ComponentClassification, ComponentDimension, DescriptorKey, FieldType};
     let thread = SessionThread::spawn(|| {
@@ -54,16 +57,19 @@ fn unsigned_inspector_fields_filter_drafts_without_restricting_signed_fields() {
             [rect.x + rect.width.get() / 2.0, rect.y + rect.height.get() / 2.0]
         };
         click_at(&mut app, point);
-        viewport::keys(&mut app, &[("End", true), ("End", false)]);
-        viewport::keys(
-            &mut app,
-            &[
-                ("ShiftLeft", true),
-                ("Home", true),
-                ("Home", false),
-                ("ShiftLeft", false),
-            ],
-        );
+        let select_all = |app: &mut App| {
+            viewport::keys(app, &[("End", true), ("End", false)]);
+            viewport::keys(
+                app,
+                &[
+                    ("ShiftLeft", true),
+                    ("Home", true),
+                    ("Home", false),
+                    ("ShiftLeft", false),
+                ],
+            );
+        };
+        select_all(&mut app);
         let type_text = |app: &mut App, text: &str| {
             let frames = app.world.resource_mut::<acacia_window::WindowInputFrames>();
             frames.begin_frame();
@@ -79,11 +85,21 @@ fn unsigned_inspector_fields_filter_drafts_without_restricting_signed_fields() {
         };
         if digits {
             type_text(&mut app, "-2.5");
-            let store = app.world.resource::<UiDocumentStore>();
-            assert_eq!(
-                acacia_ui_mount::presentation_text(store.get(entity).unwrap(), field).unwrap(),
-                row.value
-            );
+            {
+                let store = app.world.resource::<UiDocumentStore>();
+                assert_eq!(
+                    acacia_ui_mount::presentation_text(store.get(entity).unwrap(), field).unwrap(),
+                    "-2.5"
+                );
+            }
+            viewport::keys(&mut app, &[("Enter", true), ("Enter", false)]);
+            let refused = panel(&thread)
+                .rows
+                .into_iter()
+                .find(|row| row.field_key == key)
+                .unwrap();
+            assert_eq!(refused.value, row.value);
+            select_all(&mut app);
         }
         type_text(&mut app, draft);
         viewport::keys(&mut app, &[("Enter", true), ("Enter", false)]);
