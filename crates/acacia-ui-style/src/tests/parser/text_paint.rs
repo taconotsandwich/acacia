@@ -171,7 +171,7 @@ fn a_text_shadow_takes_a_blur_radius_after_its_offsets() {
 
 #[test]
 fn box_shadow_follows_web_grammar_order_color_blur_and_calc() {
-    // Omitted color defaults to `currentcolor` (CSS Backgrounds 3 § 7.1).
+    // Omitted color defaults to `currentcolor` (CSS Backgrounds 3 § 6.1).
     let CssProperty::BoxShadow(shadows) = single_property(".x { box-shadow: 2px 4px; }") else {
         panic!("expected box-shadow");
     };

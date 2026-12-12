@@ -59,7 +59,7 @@ pub(crate) fn expand_text_stroke<'i>(input: &mut Parser<'i>) -> Result<Vec<CssPr
 /// (CSS Text Decoration 3 § 4).
 ///
 /// One shadow: the third length is a blur radius, which may not be negative
-/// (with `calc()` clamped to 0 per CSS Values 4 § 10.5), and a comma would
+/// (with `calc()` clamped to 0 per CSS Values 4 § 10.12), and a comma would
 /// start a second shadow, which the grammar does not take. A shadow with no
 /// blur is hard, and one with no colour defaults to `currentcolor`.
 pub(crate) fn parse_text_shadow<'i>(input: &mut Parser<'i>) -> Result<TextShadow, ()> {

@@ -297,7 +297,7 @@ fn only_the_background_keeps_the_three_value_position() {
         properties(".x { mask: url(\"m.png\") right 10px top 4px; }").contains(&CssProperty::MaskPosition(four))
     );
 
-    // `<position>` (CSS Values 4 § 9.1) has no three-value form.
+    // `<position>` (CSS Values 4 § 8.3) has no three-value form.
     for css in [
         ".x { object-position: right 10px center; }",
         ".x { object-position: left top 10px; }",

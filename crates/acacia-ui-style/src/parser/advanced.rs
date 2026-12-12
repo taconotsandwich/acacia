@@ -513,7 +513,7 @@ pub(crate) fn parse_background_position_list<'i>(input: &mut Parser<'i>) -> Resu
     parse_comma_list(input, parse_bg_position)
 }
 
-/// `<bg-position>` (CSS Backgrounds 3 § 3.6): every `<position>`, and the
+/// `<bg-position>` (CSS Backgrounds 3 § 2.6): every `<position>`, and the
 /// three-value forms the background properties alone keep.
 pub(crate) fn parse_bg_position<'i>(input: &mut Parser<'i>) -> Result<BackgroundPosition, ()> {
     match position_tokens(input).as_slice() {
@@ -522,7 +522,7 @@ pub(crate) fn parse_bg_position<'i>(input: &mut Parser<'i>) -> Result<Background
     }
 }
 
-/// `<position>` (CSS Values 4 § 9.1): one, two or four values, read as one
+/// `<position>` (CSS Values 4 § 8.3): one, two or four values, read as one
 /// value inside a larger one.
 ///
 /// A property that is only a position may check that nothing follows it; a
@@ -608,7 +608,7 @@ fn parse_one_background_position(token: BackgroundPositionToken) -> Result<Backg
     Ok(BackgroundPosition { x, y: centered_axis() })
 }
 
-/// Two-value `<position>` (CSS Values 4 § 9.1): horizontal-then-vertical
+/// Two-value `<position>` (CSS Values 4 § 8.3): horizontal-then-vertical
 /// with keywords or lengths, or vertical-then-horizontal only when both are
 /// keywords.
 fn parse_two_background_positions(
@@ -640,7 +640,7 @@ fn edge_axis(edge: BackgroundPositionToken, offset: LengthPercentage) -> Backgro
     }
 }
 
-/// Three-value `<bg-position>` (CSS Backgrounds 3 § 3.6): one axis is an edge
+/// Three-value `<bg-position>` (CSS Backgrounds 3 § 2.6): one axis is an edge
 /// keyword plus offset and the other is an edge keyword or `center`, in either
 /// axis order.
 fn parse_three_background_positions(
@@ -670,7 +670,7 @@ fn parse_three_background_positions(
     }
 }
 
-/// Four-value `<position>` (CSS Values 4 § 9.1): one horizontal edge plus
+/// Four-value `<position>` (CSS Values 4 § 8.3): one horizontal edge plus
 /// offset and one vertical edge plus offset, in either axis order.
 fn parse_four_background_positions(
     a: BackgroundPositionToken,
@@ -771,7 +771,7 @@ pub(crate) fn parse_box_shadow<'i>(input: &mut Parser<'i>) -> Result<Vec<BoxShad
 }
 
 /// `<shadow> = <color>? && [<length>{2} <length [0,∞]>? <length>?] && inset?`
-/// (CSS Backgrounds and Borders 3 § 7.1).
+/// (CSS Backgrounds and Borders 3 § 6.1).
 pub(crate) fn parse_single_box_shadow<'i>(input: &mut Parser<'i>) -> Result<BoxShadow, ()> {
     let mut inset = false;
     let mut color = None;
@@ -844,7 +844,7 @@ pub(crate) fn parse_px_value<'i>(input: &mut Parser<'i>) -> Result<f32, ()> {
 }
 
 /// Non-negative `<length [0,∞]>` in pixels: literal negative lengths are
-/// invalid, while math functions (`calc()`) clamp to 0 per CSS Values 4 § 10.5.
+/// invalid, while math functions (`calc()`) clamp to 0 per CSS Values 4 § 10.12.
 pub(crate) fn parse_nonnegative_px_value<'i>(input: &mut Parser<'i>) -> Result<f32, ()> {
     if let Ok(px) = input.try_parse(|input| match crate::calc::parse(input)? {
         crate::calc::Value::Px(px) if px.is_finite() => Ok(px.max(0.0)),

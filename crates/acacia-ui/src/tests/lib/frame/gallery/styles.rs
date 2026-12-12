@@ -109,7 +109,7 @@ fn declaration(name: &str, value: &str) {
 }
 
 /// A border side's computed width is zero where its style draws nothing (CSS
-/// Backgrounds 3 § 3.3), and so is the outline's (CSS Basic UI 4 § 4.2): the
+/// Backgrounds 3 § 3.3), and so is the outline's (CSS Basic UI 4 § 3.2): the
 /// width an author wrote, or the initial `medium`, takes no space until a
 /// style draws it.
 fn settle_line_widths(style: &mut ComputedStyle) {

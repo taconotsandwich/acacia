@@ -2,7 +2,7 @@
 //!
 //! A math function parses into an expression tree whose leaves carry the
 //! dimension they were written with, and the tree is evaluated in that typed
-//! form (CSS Values 4 § 10.7): `+`, `-`, `min()`, `max()` and `clamp()` take
+//! form (CSS Values 4 § 10.9): `+`, `-`, `min()`, `max()` and `clamp()` take
 //! terms of one type, `*` adds the powers of its operands' types and `/`
 //! subtracts them, so `calc(10px / 2px)` is the number 5 and
 //! `calc(10px * 10px / 5px)` a length. Only the whole function must come out
@@ -67,7 +67,7 @@ pub enum MathError {
     NotFinite,
 }
 
-/// The type of a math expression (CSS Values 4 § 10.7.1): the power each
+/// The type of a math expression (CSS Values 4 § 10.9): the power each
 /// base type is raised to in it. A number has none, `10px` is a length to the
 /// first power and `10px * 10px` to the second.
 ///

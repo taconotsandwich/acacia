@@ -149,7 +149,7 @@ macro_rules! rows_box_and_stacking {
 
         // What a pointer may select here. Routing reads this live when a press
         // lands, so a change rebuilds nothing. Not inherited (CSS Basic UI 4
-        // § 5.1): `auto` on an editable element is `contain`, so a field
+        // § 6.1): `auto` on an editable element is `contain`, so a field
         // keeps its own selection inside a panel that refuses one.
         13, "user-select", UserSelect -> user_select,
             grammar keywords!(CssProperty::UserSelect {

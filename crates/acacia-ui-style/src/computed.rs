@@ -241,7 +241,7 @@ pub struct ComputedStyle {
     /// CSS `appearance`: whether native controls paint their default parts.
     /// Not inherited, so an authored container does not restyle nested controls.
     pub appearance: Appearance,
-    /// CSS `user-select`. Not inherited (CSS Basic UI 4 § 5.1): the element
+    /// CSS `user-select`. Not inherited (CSS Basic UI 4 § 6.1): the element
     /// the pointer pressed states the whole answer, and `auto` on a field,
     /// which is editable, selects its text even inside a panel that refuses
     /// selection.
@@ -701,7 +701,7 @@ impl ComputedStyle {
 
     /// Zero computed border widths on sides whose `border-*-style` is `none`
     /// or `hidden` (CSS Backgrounds and Borders 3 § 3.3) and `outline_width`
-    /// when `outline_style` is `none` (CSS Basic UI 4 § 4.2).
+    /// when `outline_style` is `none` (CSS Basic UI 4 § 3.2).
     pub(crate) fn collapse_unstyled_line_widths(&mut self) {
         if !self.border_style.top.draws() {
             self.border_width.top = LengthPercentage::Px(0.0);

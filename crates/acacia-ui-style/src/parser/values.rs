@@ -374,7 +374,7 @@ pub(crate) fn parse_text_decoration_line<'i>(input: &mut Parser<'i>) -> Result<T
 }
 
 /// CSS `outline-width`: `<line-width>` = `<length [0,∞]> | thin | medium | thick`
-/// (CSS Basic UI 4 § 4.2).
+/// (CSS Basic UI 4 § 3.2).
 ///
 /// An outline is drawn outside the border box, where a percentage has no box
 /// edge to resolve against, so percentages are refused.

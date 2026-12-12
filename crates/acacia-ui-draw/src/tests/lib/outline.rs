@@ -60,7 +60,7 @@ fn a_box_nobody_outlined_draws_no_ring() {
 }
 
 /// An outline whose width is omitted uses the CSS initial width `medium` (3px)
-/// (CSS Basic UI 4 § 4.2).
+/// (CSS Basic UI 4 § 3.2).
 #[test]
 fn an_outline_without_a_width_defaults_to_medium() {
     let ring = the_ring("outline: solid red;");

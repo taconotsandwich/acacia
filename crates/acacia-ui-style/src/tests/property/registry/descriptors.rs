@@ -306,7 +306,7 @@ fn damage_classes_match_documented_css_behavior() {
 /// CSS inherits visibility, text, `pointer-events`, `cursor`, `image-rendering`,
 /// SVG fill/stroke, and `scrollbar-color` (while `scrollbar-width` and
 /// `user-select` are not inherited per CSS Scrollbars 1 § 3 and CSS Basic UI 4
-/// § 5.1).
+/// § 6.1).
 ///
 /// The engine's `-acacia-scrollbar-*` properties inherit so an author decides
 /// once, at the top of a screen, how every list under it configures scrollbar
