@@ -107,9 +107,10 @@ Package: `acacia-ui`. Zone: runtime.
 15. `cascade::blockify` blockifies (CSS Display 3 § 2.7) the root,
     out-of-flow and floated boxes and flex/grid children, `::before` and
     `::after` too, through `display: contents` (`computed_display`).
-16. Tables follow the HTML UA sheet. `border-collapse`, `border-spacing`
-    (animating), `caption-side` and `empty-cells` inherit, `table-layout`
-    does not; `visibility: collapse` acts as `hidden` outside table tracks.
+16. Tables follow the HTML UA sheet (§15.3.8: 2px `border-spacing`, 1px
+    cell `padding`). `border-collapse`, `border-spacing` (animating),
+    `caption-side` and `empty-cells` inherit, `table-layout` does not;
+    `visibility: collapse` acts as `hidden` outside table tracks.
 17. Option selectors read disabled state from the option and its parent
     optgroup. The select's disabled state controls its own matching.
 18. Specificity compares independent ID, class and type counts in order.

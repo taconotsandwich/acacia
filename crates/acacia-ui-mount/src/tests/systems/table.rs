@@ -34,7 +34,8 @@ fn table_fractional_columns_resize_with_the_viewport() {
 fn static_html_table_lays_out_sections_colspan_and_rowspan_by_table_layout() {
     let markup = r#"<html><head><style>
         html, body { margin: 0; padding: 0; }
-        table { width: 200px; }
+        table { width: 200px; border-spacing: 0; }
+        td, th { padding: 0; }
         #side { width: 80px; }
         #banner, #f1, #f2 { height: 20px; }
         #a, #b { height: 30px; }
@@ -92,7 +93,8 @@ fn static_html_table_lays_out_sections_colspan_and_rowspan_by_table_layout() {
 #[test]
 fn changing_table_cell_spans_replans_layout() {
     let markup = r#"<html><head><style>
-        table { width:200px; }
+        table { width:200px; border-spacing:0; }
+        td { padding:0; }
         td:not(#tall) { height:30px; }
     </style></head><body>
         <table><tbody>
@@ -128,7 +130,7 @@ fn static_html_table_places_captions_and_rows_only_a_rowspan_covers() {
         html, body { margin: 0; padding: 0; }
         table { border-spacing: 0; }
         caption { height: 12px; }
-        td { height: 10px; }
+        td { height: 10px; padding: 0; }
         #tall { width: 30px; }
         #wide { width: 50px; }
     </style></head><body>

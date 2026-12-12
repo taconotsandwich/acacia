@@ -26,7 +26,7 @@ fn a_table_paints_its_background_on_its_grid_box_not_its_caption() {
 html, body { margin: 0; padding: 0; }
 table { border-spacing: 0; background-color: rgba(255, 0, 0, 1); }
 caption { height: 12px; }
-td { width: 40px; height: 20px; }
+td { width: 40px; height: 20px; padding: 0; }
 </style></head><body><table><caption></caption><tr><td></td></tr></table></body></html>"#;
     let (mut world, _entity) = input_canvas(markup, 200, 200);
     ui_paint_system(&mut world);
