@@ -561,8 +561,8 @@ impl Plugin for InputPlugin {
             app.add_event::<InputUnpairedDeviceUse>();
             app.add_event::<crate::InputRebindFinished>();
         }
-        const INPUT_EARLY_SYNC_KEY: ScheduleNodeKey = ScheduleNodeKey::new(u64::from_be_bytes(*b"ACINPUT1"), 0);
-        const INPUT_LATE_SYNC_KEY: ScheduleNodeKey = ScheduleNodeKey::new(u64::from_be_bytes(*b"ACINPUT1"), 1);
+        const INPUT_EARLY_SYNC_KEY: ScheduleNodeKey = ScheduleNodeKey::new(u64::from_be_bytes(*b"ACINPUT\0"), 0);
+        const INPUT_LATE_SYNC_KEY: ScheduleNodeKey = ScheduleNodeKey::new(u64::from_be_bytes(*b"ACINPUT\0"), 1);
 
         app.schedule
             .add_system_to_set(Phase::EarlyUpdate, INPUT_POLL_SET, input_poll);
