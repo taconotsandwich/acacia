@@ -344,7 +344,12 @@ fn emit_cached_node_geometry(
             selected,
         );
         if let Some(table) = table {
-            geometry.rects.extend(table.segments);
+            for (segment, border) in table.segments {
+                if let Some(border) = border {
+                    geometry.rect_borders.insert(geometry.rects.len(), border);
+                }
+                geometry.rects.push(segment);
+            }
         }
         super::path::append_path(&mut geometry, view, layout_tree, idx, absolute_layout, opacity);
         super::draw::append_draw_list(&mut geometry, view, idx, absolute_layout, opacity);
