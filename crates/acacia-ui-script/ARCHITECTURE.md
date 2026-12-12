@@ -88,7 +88,11 @@ Package: `acacia-ui`. Zone: runtime.
 5. The proxy refuses a whole batch that reads live presentation
    (`UiProxyError::NeedsWorld`) instead of guessing; a write the owner
    later refuses is logged where it is decided.
-6. The crate forbids `unsafe` code.
+6. A window command meets the window's canvases in the order
+   `acacia-ui-mount`'s `routing_order` gives, topmost first and a mounted
+   canvas just ahead of its host: focus clears and moves, and a hit test
+   lands, on the canvas a click there would reach.
+7. The crate forbids `unsafe` code.
 
 ## Dependencies
 

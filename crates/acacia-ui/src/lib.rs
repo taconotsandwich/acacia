@@ -52,7 +52,7 @@ pub use acacia_ui_mount::presentation::{
     DRAW_ELEMENT, UiBindingValue, UiBindingWrite, UiDrawItem, action_id_for_node, apply_presentation_bindings,
     apply_presentation_collection_diff, clear_presentation_focus, move_presentation_focus, presentation_binding,
     presentation_checked, presentation_collection, presentation_draw_list, presentation_element_rect,
-    presentation_enabled, presentation_focus_within, presentation_hit_test, presentation_number,
+    presentation_enabled, presentation_focus_within, presentation_hit_test_window, presentation_number,
     presentation_selected_index, presentation_selected_key, presentation_selected_keys, presentation_state,
     presentation_text, presentation_text_selection, presentation_tree_expanded, presentation_visible,
     replace_presentation_collection, replace_presentation_draw_list, set_presentation_binding,

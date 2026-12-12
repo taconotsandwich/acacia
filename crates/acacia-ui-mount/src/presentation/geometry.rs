@@ -13,9 +13,13 @@
 use acacia_ecs::World;
 use acacia_ui_api::{UiCommandError, UiElementId, UiElementRect, UiExtent, UiHitTestResult, UiOptionElementId};
 
+use acacia_window::WindowId;
+
 use super::element_of;
 use crate::MountedUiInstance;
-use crate::systems::{hit_test_canvas_from_window, node_window_rect};
+use crate::mounted::UiDocumentStore;
+use crate::systems::node_window_rect;
+use crate::systems::window_hit::{UiCanvasTarget, hit_test_window, window_canvases};
 
 /// The box an element occupies on its window, in logical window coordinates.
 ///
@@ -47,30 +51,44 @@ pub fn presentation_element_rect(
     })
 }
 
-/// The element under a point on the window, with the point in both spaces.
+/// What a press at a point on a window lands on, with the point in both spaces.
 ///
-/// A point that hits nothing is an answer, not a refusal: the record carries no
-/// element and repeats the point it was asked about. The local coordinates are
-/// measured from the hit element's own box, in the same logical window units,
-/// so a consumer can offset a drag by them without converting anything.
-pub fn presentation_hit_test(world: &World, state: &MountedUiInstance, window_position: [f32; 2]) -> UiHitTestResult {
+/// The point lands where input would land it, among the canvases of `store`
+/// the window holds: past mounted canvases and the host boxes, scrollbars and
+/// popups drawn over them, and nowhere a modal popup keeps out of reach. A
+/// scrollbar names the box it scrolls. A point that hits nothing is an answer,
+/// not a refusal: the record carries no element and repeats the point it was
+/// asked about. The local coordinates are measured from the hit element's own
+/// box, in the same logical window units, so a consumer can offset a drag by
+/// them without converting anything. `None` when the window holds no canvas.
+pub fn presentation_hit_test_window(
+    world: &World,
+    store: &UiDocumentStore,
+    window: WindowId,
+    window_position: [f32; 2],
+) -> Option<UiHitTestResult> {
+    window_canvases(store, window)?;
     let [window_x, window_y] = window_position;
-    let hit = (window_x.is_finite() && window_y.is_finite())
-        .then(|| hit_test_canvas_from_window(world, state, window_position))
-        .flatten();
+    let hit = hit_test_window(world, store, window, window_position).and_then(|hit| {
+        let node = match hit.target {
+            UiCanvasTarget::Element(node) => node,
+            UiCanvasTarget::Scrollbar(bar) => bar.node,
+        };
+        Some((store.get(hit.canvas)?, node))
+    });
     // Nothing hit means no box to measure from, so the local point is the
     // origin rather than the window point restated under another name.
     let [local_x, local_y] = hit
-        .and_then(|node| node_window_rect(world, state, node))
+        .and_then(|(state, node)| node_window_rect(world, state, node))
         .map_or([0.0, 0.0], |rect| [window_x - rect[0], window_y - rect[1]]);
-    UiHitTestResult {
-        window: state.target_window.0,
-        element: hit.map_or_else(UiOptionElementId::none, |node| {
+    Some(UiHitTestResult {
+        window: window.0,
+        element: hit.map_or_else(UiOptionElementId::none, |(state, node)| {
             UiOptionElementId::some(state.identify(node))
         }),
         window_x,
         window_y,
         local_x,
         local_y,
-    }
+    })
 }

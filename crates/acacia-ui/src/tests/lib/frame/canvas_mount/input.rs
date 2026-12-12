@@ -17,11 +17,11 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 pub(super) const ON_TARGET: [f32; 2] = [300.0, 200.0];
 pub(super) const ON_FIELD: [f32; 2] = [102.0, 82.0];
 /// On `#cover`, which the host draws after the panel.
-const ON_COVER: [f32; 2] = [120.0, 120.0];
+pub(super) const ON_COVER: [f32; 2] = [120.0, 120.0];
 /// In the panel's padding, outside its content box.
-const ON_PADDING: [f32; 2] = [86.0, 66.0];
+pub(super) const ON_PADDING: [f32; 2] = [86.0, 66.0];
 /// Past the panel altogether.
-const PAST_PANEL: [f32; 2] = [700.0, 500.0];
+pub(super) const PAST_PANEL: [f32; 2] = [700.0, 500.0];
 
 /// [`host_world`] with everything routing reads.
 pub(super) fn input_world() -> (World, acacia_core::Entity) {
@@ -65,7 +65,7 @@ pub(super) fn mount_controls(
 
 /// Route one frame in which the window's pointer is at `position` holding
 /// exactly `buttons`.
-fn pointer(world: &mut World, position: [f32; 2], buttons: &[&str]) {
+pub(super) fn pointer(world: &mut World, position: [f32; 2], buttons: &[&str]) {
     let frames = world.resource_mut::<acacia_window::WindowInputFrames>();
     frames.begin_frame();
     frames.drive_pointer(PRIMARY_WINDOW_ID, position, buttons);

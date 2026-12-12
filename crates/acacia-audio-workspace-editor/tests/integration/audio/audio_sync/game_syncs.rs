@@ -2,7 +2,7 @@
 
 use super::*;
 use acacia_ui_api::{UiElementId, UiScrollAlignment};
-use acacia_ui_mount::{presentation_element_rect, presentation_hit_test, try_presentation_scroll_into_view};
+use acacia_ui_mount::{presentation_element_rect, presentation_hit_test_window, try_presentation_scroll_into_view};
 
 const STATE_GROUP_PATH: &str = "assets/audio/combat.acaciadata";
 
@@ -469,7 +469,8 @@ fn a_long_list_scrolls_and_its_last_row_can_be_reached() {
     let last_row = [shown.x + shown.width.get() / 2.0, shown.y + shown.height.get() - 4.0];
     let hit = {
         let store = editor.app.world.resource::<UiDocumentStore>();
-        presentation_hit_test(&editor.app.world, store.get(canvas).unwrap(), last_row)
+        let window = store.get(canvas).unwrap().target_window;
+        presentation_hit_test_window(&editor.app.world, &store, window, last_row).unwrap()
     };
     assert_eq!(hit.element.get(), Some(list), "the last row at {last_row:?}");
 

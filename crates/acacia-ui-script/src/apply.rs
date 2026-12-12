@@ -27,6 +27,7 @@ use acacia_ui_api::{
     UiCommandResultValueData, UiDocumentInstanceId, UiElementId, UiFocusDirection, UiHitTestResult,
     UiPresentationCommand, UiPresentationCommandData, UiPropertyId, UiSliceRef, UiValue,
 };
+use acacia_window::WindowId;
 
 use super::arena::{UiMessageArena, arena_slice};
 use super::collection::{apply_collection_diff, replace_collection};
@@ -36,20 +37,23 @@ use acacia_ui_mount::mounted::{MountedUiInstance, UiDocumentStore, UiHandleRefus
 pub(super) use acacia_ui_mount::presentation::element_owner as owner;
 use acacia_ui_mount::presentation::{
     UiBindingWrite, apply_presentation_bindings, clear_presentation_focus, move_presentation_focus,
-    presentation_binding, presentation_hit_test, set_presentation_binding, set_presentation_class,
+    presentation_binding, presentation_hit_test_window, set_presentation_binding, set_presentation_class,
     try_presentation_close_popup, try_presentation_focus, try_presentation_open_modal, try_presentation_open_popup,
     try_presentation_scroll_into_view,
 };
 
 /// Apply `commands` and answer one result per command, in the same order.
 ///
-/// `arena` holds the bytes the commands' references name; anything a result
-/// carries that is not fixed-size is written into `out`, which is the arena the
-/// published snapshot will own.
+/// `order` is each window's canvases in the order routing visits them, as
+/// `routing_order` read it before `store` was borrowed. `arena` holds the
+/// bytes the commands' references name; anything a result carries that is not
+/// fixed-size is written into `out`, which is the arena the published snapshot
+/// will own.
 pub(super) fn apply_commands(
     world: &World,
     store: &mut UiDocumentStore,
     stream: Option<&mut UiActionSink<'_>>,
+    order: &[(WindowId, Vec<Entity>)],
     commands: &[UiPresentationCommand],
     arena: &[u8],
     out: &mut UiMessageArena,
@@ -64,7 +68,7 @@ pub(super) fn apply_commands(
             continue;
         };
         let outcome = match command.data() {
-            Ok(data) => apply_one(world, store, stream.as_deref_mut(), arena, out, data),
+            Ok(data) => apply_one(world, store, stream.as_deref_mut(), order, arena, out, data),
             Err(_) => Err(UiCommandError::WrongValueKind),
         };
         results.push(match outcome {
@@ -108,6 +112,7 @@ fn apply_one(
     world: &World,
     store: &mut UiDocumentStore,
     stream: Option<&mut UiActionSink<'_>>,
+    order: &[(WindowId, Vec<Entity>)],
     arena: &[u8],
     out: &mut UiMessageArena,
     data: UiPresentationCommandData,
@@ -153,8 +158,10 @@ fn apply_one(
             set_presentation_class(state, args.element, arena_text(arena, args.class)?, args.enabled.get())
         })),
         Command::TryFocus(args) => focus_element(store, stream, args.element),
-        Command::ClearFocus(args) => clear_window_focus(store, stream, args.window),
-        Command::MoveFocus(args) => move_window_focus(store, stream, args.window, args.direction),
+        Command::ClearFocus(args) => clear_window_focus(store, stream, window_canvases(order, args.window)),
+        Command::MoveFocus(args) => {
+            move_window_focus(store, stream, window_canvases(order, args.window), args.direction)
+        }
         Command::TrySetBinding(args) => set_binding(store, args.document_instance, args.binding, args.value, arena),
         Command::TryGetBinding(args) => get_binding(store, args.document_instance, args.binding, out),
         Command::ApplyBindings(args) => apply_binding_batch(store, args.document_instance, args.updates, arena),
@@ -210,20 +217,16 @@ fn write<T>(
     write(state)
 }
 
-/// The canvases mounted on `window`, topmost first.
+/// The canvases `window` holds in `order`, topmost first.
 ///
-/// This is the order the pointer meets them in: `sort_order` ascending is the
-/// order a window draws its canvases, so reversing it puts the canvas drawn
-/// over the others first. A window command therefore reaches the same canvas a
-/// click on that window would.
-fn window_canvases(store: &UiDocumentStore, window: u64) -> Vec<Entity> {
-    let mut canvases: Vec<(u8, i16, Entity)> = store
+/// This is the order the pointer meets them in, a canvas mounted at an element
+/// just ahead of the host it is drawn in, so a window command reaches the same
+/// canvas a click on that window would.
+fn window_canvases(order: &[(WindowId, Vec<Entity>)], window: u64) -> &[Entity] {
+    order
         .iter()
-        .filter(|(_, state)| state.target_window.0 == window)
-        .map(|(&canvas, state)| (state.sort_layer, state.sort_order, canvas))
-        .collect();
-    canvases.sort_by(|left, right| right.cmp(left));
-    canvases.into_iter().map(|(_, _, canvas)| canvas).collect()
+        .find(|(routed, _)| routed.0 == window)
+        .map_or(&[], |(_, canvases)| canvases)
 }
 
 /// Focus the element, publishing the focus change on the stream.
@@ -272,21 +275,20 @@ fn close_popup(
     try_presentation_close_popup(state, stream, canvas, element).map(|_| UiCommandResultValue::none())
 }
 
-/// Clear focus on every canvas the window holds.
+/// Clear focus on each of a window's `canvases`.
 ///
 /// A window holds its canvases together: focus is seated on one of them, and
 /// clearing the window's focus is clearing it wherever it sits.
 fn clear_window_focus(
     store: &mut UiDocumentStore,
     stream: Option<&mut UiActionSink<'_>>,
-    window: u64,
+    canvases: &[Entity],
 ) -> Result<UiCommandResultValue, UiCommandError> {
-    let canvases = window_canvases(store, window);
     if canvases.is_empty() {
         return Err(UiCommandError::UnknownElement);
     }
     let mut stream = stream;
-    for canvas in canvases {
+    for &canvas in canvases {
         if let Some(state) = store.get_mut(canvas) {
             clear_presentation_focus(state, stream.as_deref_mut(), canvas);
         }
@@ -294,20 +296,19 @@ fn clear_window_focus(
     Ok(UiCommandResultValue::none())
 }
 
-/// Move focus on the topmost canvas of the window that has somewhere to move
-/// it to, answering the element that now holds it.
+/// Move focus on the first of a window's `canvases`, topmost first, that has
+/// somewhere to move it to, answering the element that now holds it.
 fn move_window_focus(
     store: &mut UiDocumentStore,
     stream: Option<&mut UiActionSink<'_>>,
-    window: u64,
+    canvases: &[Entity],
     direction: UiFocusDirection,
 ) -> Result<UiCommandResultValue, UiCommandError> {
-    let canvases = window_canvases(store, window);
     if canvases.is_empty() {
         return Err(UiCommandError::UnknownElement);
     }
     let mut stream = stream;
-    for canvas in canvases {
+    for &canvas in canvases {
         let Some(state) = store.get_mut(canvas) else {
             continue;
         };
@@ -318,30 +319,17 @@ fn move_window_focus(
     Ok(UiCommandResultValue::none())
 }
 
-/// What is under a point on a window.
+/// What a press at a point on a window lands on, the way input lands it.
 ///
-/// The topmost canvas that has something under the point answers; when none
-/// does, the topmost canvas answers that nothing was hit, which is an answer
-/// about the window rather than a refusal.
+/// A point that lands on nothing is an answer about the window rather than a
+/// refusal; a window holding no canvas is refused.
 fn hit_test(
     world: &World,
     store: &UiDocumentStore,
     window: u64,
     position: [f32; 2],
 ) -> Result<UiHitTestResult, UiCommandError> {
-    let canvases = window_canvases(store, window);
-    let mut empty = None;
-    for canvas in canvases {
-        let Some(state) = store.get(canvas) else {
-            continue;
-        };
-        let hit = presentation_hit_test(world, state, position);
-        if hit.element.is_present() {
-            return Ok(hit);
-        }
-        empty.get_or_insert(hit);
-    }
-    empty.ok_or(UiCommandError::UnknownElement)
+    presentation_hit_test_window(world, store, WindowId(window), position).ok_or(UiCommandError::UnknownElement)
 }
 
 /// The explicitly requested mounted document, if it declares `binding`.

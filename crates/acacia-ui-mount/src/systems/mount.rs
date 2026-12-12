@@ -121,9 +121,13 @@ pub(super) fn layout_order(store: &UiDocumentStore) -> Vec<Entity> {
 /// canvas mounted at an element is drawn inside its host, over the element,
 /// so it is met just ahead of the host it is drawn in.
 pub fn routing_order(world: &World) -> Vec<(WindowId, Vec<acacia_core::Entity>)> {
-    let Some(store) = world.get_resource::<UiDocumentStore>() else {
-        return Vec::new();
-    };
+    world
+        .get_resource::<UiDocumentStore>()
+        .map_or_else(Vec::new, |store| store_routing_order(&store))
+}
+
+/// [`routing_order`] of the canvases in `store`.
+pub(crate) fn store_routing_order(store: &UiDocumentStore) -> Vec<(WindowId, Vec<acacia_core::Entity>)> {
     let mut windows: BTreeMap<WindowId, Vec<(u8, i16, acacia_core::Entity)>> = BTreeMap::new();
     // The placed canvases mounted in each host.
     let mut mounted: BTreeMap<acacia_core::Entity, Vec<acacia_core::Entity>> = BTreeMap::new();
@@ -141,7 +145,6 @@ pub fn routing_order(world: &World) -> Vec<(WindowId, Vec<acacia_core::Entity>)>
                 .push((state.sort_layer, state.sort_order, entity)),
         }
     }
-    drop(store);
     windows
         .into_iter()
         .map(|(window, mut canvases)| {

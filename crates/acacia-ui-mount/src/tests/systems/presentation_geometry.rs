@@ -82,8 +82,13 @@ fn a_hit_test_names_the_element_and_measures_from_its_own_box() {
     let (world, entity) = input_canvas_scaled(GEOMETRY_DOC, 400, 400, 2.0);
     let far = node_index(&world, entity, "#far");
     let state = canvas(&world, entity);
+    let store = world.resource::<UiDocumentStore>();
+    let hit_test = |point| {
+        crate::presentation_hit_test_window(&world, &store, PRIMARY_WINDOW_ID, point)
+            .expect("the window holds a canvas")
+    };
 
-    let hit = crate::presentation_hit_test(&world, &state, [20.0, 20.0]);
+    let hit = hit_test([20.0, 20.0]);
     assert_eq!(hit.window, PRIMARY_WINDOW_ID.0);
     assert_eq!(hit.element.get(), Some(state.identify(far)));
     assert_eq!([hit.window_x, hit.window_y], [20.0, 20.0]);
@@ -95,7 +100,7 @@ fn a_hit_test_names_the_element_and_measures_from_its_own_box() {
 
     // Past the edge of a 200x200 logical canvas, so not even the body is under
     // it: a point inside the document would hit whatever fills it.
-    let miss = crate::presentation_hit_test(&world, &state, [220.0, 220.0]);
+    let miss = hit_test([220.0, 220.0]);
     assert_eq!(miss.element.get(), None);
     assert_eq!([miss.window_x, miss.window_y], [220.0, 220.0]);
     assert_eq!(
@@ -104,10 +109,15 @@ fn a_hit_test_names_the_element_and_measures_from_its_own_box() {
         "nothing hit means no box to measure from"
     );
 
-    let nowhere = crate::presentation_hit_test(&world, &state, [f32::NAN, 0.0]);
+    let nowhere = hit_test([f32::NAN, 0.0]);
     assert_eq!(
         nowhere.element.get(),
         None,
         "a point that is not a number hits nothing rather than being tested"
+    );
+    assert_eq!(
+        crate::presentation_hit_test_window(&world, &store, acacia_window::WindowId(9), [20.0, 20.0]),
+        None,
+        "a window holding no canvas is not asked"
     );
 }

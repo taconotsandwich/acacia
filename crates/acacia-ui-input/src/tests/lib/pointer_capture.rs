@@ -111,6 +111,74 @@ fn a_press_the_canvas_on_top_took_never_reaches_the_canvas_under_it() {
     );
 }
 
+/// A window with a canvas of `front` drawn over a canvas of [`routing_doc`],
+/// and the two canvases, the one on top first.
+fn over_a_field(front: &str) -> (World, acacia_core::Entity, acacia_core::Entity) {
+    let (mut world, on_top, _) = two_window_input_world(front, front);
+    let underneath = mount_routed_canvas(&mut world, &routing_doc("crosshair"), PRIMARY_WINDOW_ID, -1);
+    settle_documents(&mut world);
+    (world, on_top, underneath)
+}
+
+/// A disabled field where [`routing_doc`] has its field, on a canvas that
+/// takes no pointer anywhere else.
+const DISABLED_FIELD: &str = r#"<html><head><style>
+html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; pointer-events: none; }
+#off { width: 200px; height: 40px; pointer-events: auto; }
+</style></head><body><input id="off" type="text" disabled></input></body></html>"#;
+
+/// A box whose bar is over the top of [`routing_doc`]'s field, on a canvas that
+/// takes no pointer anywhere else.
+const SCROLLER_OVER_FIELD: &str = r#"<html><head><style>
+html, body { margin: 0; padding: 0; width: 100%; height: 100%; pointer-events: none; }
+#view { position: absolute; left: 0; top: 0; width: 100px; height: 50px; overflow: scroll; pointer-events: auto; }
+#tall { width: 100px; height: 100px; }
+</style></head><body><div id="view"><div id="tall"></div></div></body></html>"#;
+
+/// On the thumb of [`SCROLLER_OVER_FIELD`]'s bar, over [`routing_doc`]'s field.
+const ON_THUMB: [f32; 2] = [94.0, 12.0];
+
+#[test]
+fn a_press_on_a_disabled_control_stops_at_the_canvas_drawing_it() {
+    let (mut world, on_top, underneath) = over_a_field(DISABLED_FIELD);
+
+    report_pointer(&mut world, PRIMARY_WINDOW_ID, ON_FIELD, &["LeftButton"]);
+
+    assert!(
+        held_on(&world, PRIMARY_WINDOW_ID).is_empty(),
+        "the disabled field takes the press and does nothing with it"
+    );
+    assert_eq!(
+        canvas(&world, underneath).focused_node,
+        None,
+        "the field drawn under it is not offered the press"
+    );
+    assert_eq!(canvas(&world, on_top).focused_node, None);
+}
+
+#[test]
+fn a_press_on_a_scrollbar_stops_at_the_canvas_drawing_it() {
+    let (mut world, on_top, underneath) = over_a_field(SCROLLER_OVER_FIELD);
+    let view = node_index(&world, on_top, "#view");
+
+    report_pointer(&mut world, PRIMARY_WINDOW_ID, ON_THUMB, &["LeftButton"]);
+
+    assert_eq!(
+        canvas(&world, on_top).scrollbar_grab.map(|grab| grab.node),
+        Some(view),
+        "the press takes hold of the bar's thumb"
+    );
+    assert!(
+        held_on(&world, PRIMARY_WINDOW_ID).is_empty(),
+        "and binds no element on any canvas"
+    );
+    assert_eq!(
+        canvas(&world, underneath).focused_node,
+        None,
+        "the field drawn under the bar is not offered the press"
+    );
+}
+
 #[test]
 fn two_contacts_hold_two_elements_at_once() {
     let (mut world, canvas_entity, _) = two_window_input_world(TWO_PANELS, TWO_PANELS);

@@ -1,5 +1,6 @@
 use acacia_script_rs::NodeRef;
 use acacia_test::{FailureKind, TestCommand, TestFailure, UiTestAction, UiTestCanvas, UiTestKey, UiTestTarget};
+use acacia_ui_mount::systems::window_hit::{UiCanvasTarget, hit_test_window};
 use acacia_ui_mount::{UiDocumentStore, presentation::*};
 use std::collections::BTreeMap;
 
@@ -134,23 +135,14 @@ pub fn resolve(
         action,
         UiTestAction::Click | UiTestAction::PointerDown | UiTestAction::Scroll { .. }
     ) {
-        // The canvases in the order the engine routes the pointer through
-        // them, so a canvas mounted at a host element is met ahead of its host.
-        let order = acacia_ui_mount::systems::mount::routing_order(world);
-        let hit = order
-            .iter()
-            .filter(|(window, _)| *window == document.target_window)
-            .flat_map(|(_, canvases)| canvases)
-            .find_map(|&entity| {
-                let state = store.get(entity)?;
-                presentation_hit_test(world, state, [x, y])
-                    .element
-                    .get()
-                    .map(|hit| (entity, state, hit))
-            });
-        if !hit
-            .is_some_and(|(entity, state, hit)| entity == canvas && within(state, state.resolve(hit).ok(), target_node))
-        {
+        // Where the engine lands a press there: past mounted canvases and the
+        // host boxes, scrollbars and popups drawn over them, as input does.
+        let hit = hit_test_window(world, &store, document.target_window, [x, y]);
+        let reached = hit.is_some_and(|hit| match hit.target {
+            UiCanvasTarget::Element(node) => hit.canvas == canvas && within(document, Some(node), target_node),
+            UiCanvasTarget::Scrollbar(_) => false,
+        });
+        if !reached {
             return Err(TestFailure::assertion(
                 "UI element center is occluded or not hit-testable",
             ));

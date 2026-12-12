@@ -21,6 +21,7 @@ use super::snapshot::{UiPresentationSnapshot, UiScriptCommandResults};
 use acacia_events::EngineEventQueue;
 use acacia_ui_mount::action_events::{UiActionQueueExt, UiActionSink};
 use acacia_ui_mount::mounted::UiDocumentStore;
+use acacia_ui_mount::systems::mount::routing_order;
 
 /// Publish the actions the stream has produced since this consumer last read
 /// it, as ECS events a script reads in the same frame.
@@ -88,6 +89,7 @@ pub fn ui_script_command_system(world: &mut World) {
     };
     let (now, reads) = defer_reads(commands);
     let mut out = UiMessageArena::new();
+    let order = routing_order(world);
     let results = {
         let resources = world.resources();
         let Some(mut store) = resources.borrow_mut::<UiDocumentStore>() else {
@@ -95,7 +97,15 @@ pub fn ui_script_command_system(world: &mut World) {
         };
         let mut queue = resources.borrow_mut::<EngineEventQueue>();
         let mut actions = queue.as_deref_mut().map(UiActionSink::new);
-        apply_commands(world, &mut store, actions.as_mut(), &now, arena.bytes(), &mut out)
+        apply_commands(
+            world,
+            &mut store,
+            actions.as_mut(),
+            &order,
+            &now,
+            arena.bytes(),
+            &mut out,
+        )
     };
     if let Some(mut pending) = world.resources().borrow_mut::<UiScriptCommandResults>() {
         pending.hold(results, out, reads);
@@ -141,6 +151,7 @@ fn answer_reads(
         return results;
     }
     let (positions, commands): (Vec<usize>, Vec<UiPresentationCommand>) = reads.into_iter().unzip();
+    let order = routing_order(world);
     let answers = {
         let resources = world.resources();
         let Some(mut store) = resources.borrow_mut::<UiDocumentStore>() else {
@@ -148,7 +159,7 @@ fn answer_reads(
         };
         let mut queue = resources.borrow_mut::<EngineEventQueue>();
         let mut actions = queue.as_deref_mut().map(UiActionSink::new);
-        apply_commands(world, &mut store, actions.as_mut(), &commands, &[], arena)
+        apply_commands(world, &mut store, actions.as_mut(), &order, &commands, &[], arena)
     };
     let mut answers = positions.into_iter().zip(answers).peekable();
     let mut merged = Vec::with_capacity(results.len() + commands.len());

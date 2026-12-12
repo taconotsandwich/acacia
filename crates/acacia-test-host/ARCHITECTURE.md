@@ -67,9 +67,10 @@ same worker listens on loopback TCP instead of stdio.
    stops listening.
 4. A worker that loses its client still calls `shutdown_test_worker`, so a
    broken pipe never leaks a running world.
-5. A UI click, press or scroll is refused unless its target is the first
-   hit at its centre among the window's canvases in `acacia-ui-mount`'s
-   `routing_order`, so the test host keeps no canvas order of its own.
+5. A UI click, press or scroll is refused unless a press at its target's
+   centre lands on the target, as `acacia-ui-mount`'s `hit_test_window`
+   lands it the way input does, so the test host keeps no rule of its own
+   for mounted canvases, host popups, scrollbars or modal popups.
 
 ## Dependencies
 

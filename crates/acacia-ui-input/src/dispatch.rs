@@ -1,10 +1,15 @@
 //! One ordered input step, routed through the canvases of the window it
 //! happened on: what each pointer is over, what the primary pointer does
 //! there, and what the keys do.
+//!
+//! A pointer on a mounted canvas stays there for direct input. Hover reaches
+//! the host elements it is mounted at as it reaches the parents of a hovered
+//! item, as does a wheel none of the canvas's own boxes takes.
 
 use acacia_ui_api::UiPointerButton;
 use acacia_ui_api::input_port::{UiInputDeviceKind, UiTextInputPurpose};
 use acacia_ui_mount::screen_flow::UiScreenStack;
+use acacia_ui_mount::systems::window_hit::{UiCanvasTarget, UiWindowPointing, canvas_target_at};
 
 use super::publish::invoke_pointer;
 use super::reduce;
@@ -37,7 +42,18 @@ pub(super) fn route_step(
     let scale = frame_context.window_scale(window);
     let pointer = pointers.primary_frame();
 
-    let pointing = super::mounting::Pointing::read(world, frame_context, window, pointers, canvases);
+    let pointing = {
+        let captures = world.get_resource::<UiPointerCapture>();
+        let held = |pointer| {
+            captures
+                .as_deref()
+                .and_then(|captures| captures.canvas_holding(window, pointer))
+        };
+        world
+            .get_resource::<UiDocumentStore>()
+            .map(|store| UiWindowPointing::read(world, frame_context, &store, canvases, &pointers.all, held))
+            .unwrap_or_default()
+    };
 
     let mut answer = WindowAnswer {
         window,
@@ -122,6 +138,11 @@ pub(super) fn route_step(
         let mut carried = super::scrolling::Carried::new();
         captures.travel(window, &pointers.all);
         let macos = cfg!(target_os = "macos");
+        // Which pointers pressed on something on a canvas earlier in this
+        // step. A press stops at the first canvas where it reaches something,
+        // a scrollbar or a disabled control included, so no canvas behind is
+        // offered it.
+        let mut stopped = vec![false; pointers.all.len()];
 
         for &entity in canvases {
             let covered = focus::settle::covered_with_screens(&store, screens_ref, entity);
@@ -132,9 +153,16 @@ pub(super) fn route_step(
             let modifiers = keyboard.modifiers;
             focus::settle::drop_unfocusable(state, stream.as_mut(), entity, window, modifiers);
             let canvas_positions = pointing.positions(entity);
-            let mut scrolling = Scrolling::read(state, &canvas_positions, &popups, entity, &mut carried, now);
+            // Where this canvas may meet each pointer: nowhere for a press an
+            // earlier canvas stopped, on a box or on a bar.
+            let reachable: Vec<Option<[f32; 2]>> = canvas_positions
+                .iter()
+                .zip(&stopped)
+                .map(|(position, &stopped)| position.filter(|_| !stopped))
+                .collect();
+            let mut scrolling = Scrolling::read(state, &reachable, popups.modal(), entity, &mut carried, now);
             let hit = |state: &MountedUiInstance, scrolling: &Scrolling<'_>| -> Vec<Option<u32>> {
-                canvas_positions
+                reachable
                     .iter()
                     .zip(&pointers.all)
                     .enumerate()
@@ -145,8 +173,10 @@ pub(super) fn route_step(
                         if scrolling.takes(state, index, frame.pointer) {
                             return None;
                         }
-                        let target = position.and_then(|position| hit_test_canvas_at(state, position));
-                        popups.reached(state.view(), entity, target)
+                        match canvas_target_at(state, entity, (*position)?, popups.modal())? {
+                            UiCanvasTarget::Element(node) => Some(node),
+                            UiCanvasTarget::Scrollbar(_) => None,
+                        }
                     })
                     .collect()
             };
@@ -172,10 +202,13 @@ pub(super) fn route_step(
                 continue;
             };
             if turned {
-                scrolling.reread(state, &canvas_positions);
+                scrolling.reread(state, &reachable);
                 targets = hit(state, &scrolling);
             }
             let pressed = scrolling.owners(&targets);
+            for ((stopped, frame), reached) in stopped.iter_mut().zip(&pointers.all).zip(&pressed) {
+                *stopped |= frame.down.is_some() && reached.is_some();
+            }
             popups.note_press(&mut presses, state, entity, &pointers.all, &canvas_positions, &pressed);
             let hovering = targets.get(pointers.primary).copied().flatten();
             popups.take_presses(state, entity, &pointers.all, &canvas_positions, &mut targets);
@@ -190,7 +223,9 @@ pub(super) fn route_step(
             };
             let canvas_position = canvas_positions.get(pointers.primary).copied().flatten();
             let hovered_node = targets.get(pointers.primary).copied().flatten();
-            let host_hover = popups.reached(state.view(), entity, pointing.hovered_host(entity, primary_index));
+            let host_hover = pointing
+                .hovered_host(entity, primary_index)
+                .filter(|&node| popups.modal().reaches(state.view(), entity, node));
 
             scrolling.bar(state, &pointer, pointers.primary, canvas_position);
             scrolling.hover(state, pointers.primary);

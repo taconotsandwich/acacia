@@ -11,6 +11,7 @@ use acacia_ui_api::{
 use acacia_ui_mount::{
     UiDocumentStore,
     action_events::{UiActionSink, rewrite_key, rewrite_keys, rewrite_str, rewrite_value},
+    systems::mount::routing_order,
 };
 
 /// Execute one validated batch exactly once and return its owned canonical result message.
@@ -55,6 +56,7 @@ fn execute(world: &World, input: &[u8]) -> Result<(Vec<UiCommandResult>, UiMessa
     let message = UiMessage::parse(input)?;
     let commands = message.presentation_commands()?;
     let mut arena = UiMessageArena::new();
+    let order = routing_order(world);
     let resources = world.resources();
     let mut store = resources.borrow_mut::<UiDocumentStore>();
     let mut empty = UiDocumentStore::default();
@@ -64,6 +66,7 @@ fn execute(world: &World, input: &[u8]) -> Result<(Vec<UiCommandResult>, UiMessa
         world,
         store.as_deref_mut().unwrap_or(&mut empty),
         actions.as_mut(),
+        &order,
         &commands,
         input,
         &mut arena,

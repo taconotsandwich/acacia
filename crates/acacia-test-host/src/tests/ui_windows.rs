@@ -340,11 +340,27 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 #site-search { position: absolute; left: 8px; top: 8px; width: 120px; height: 24px; }
 </style></head><body><input id="site-search"></body></html>"#;
 
+/// [`CHROME`] with a menu written inside `#browser-content` that it can open
+/// below `#address`, over the page, holding a checkbox.
+const CHROME_WITH_MENU: &str = r#"<html><head><style>
+html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
+#address { position: absolute; left: 0; top: 0; width: 200px; height: 20px; }
+#browser-content { position: absolute; left: 0; top: 40px; width: 200px; height: 160px; }
+#menu { width: 160px; height: 60px; }
+#remember { display: block; margin: 0; width: 160px; height: 60px; }
+</style></head><body><input id="address"><div id="browser-content">
+<div id="menu"><input id="remember" type="checkbox"></div></div></body></html>"#;
+
 /// The [`CHROME`] canvas as `Chrome` at sort order 11, and the [`PAGE`]
 /// canvas as `Page` at sort order 10, mounted at the chrome's
 /// `#browser-content`.
 fn mounted_page() -> (World, BTreeMap<String, NodeRef>) {
-    let (mut world, aliases) = fixture_markup(1.0, CHROME);
+    mounted_page_in(CHROME)
+}
+
+/// [`mounted_page`] with the chrome written as `chrome`.
+fn mounted_page_in(chrome: &str) -> (World, BTreeMap<String, NodeRef>) {
+    let (mut world, aliases) = fixture_markup(1.0, chrome);
     let chrome = world.lookup_by_id(aliases["Hud"].uuid()).unwrap();
     let content = {
         let store = world.resource_mut::<UiDocumentStore>();
@@ -427,4 +443,46 @@ fn a_canvas_mounted_in_a_host_drawn_above_it_takes_clicks_and_text_at_its_elemen
         },
     )
     .unwrap();
+}
+
+#[test]
+fn a_host_popup_over_a_mounted_page_covers_its_element_and_takes_the_click() {
+    let (mut world, aliases) = mounted_page_in(CHROME_WITH_MENU);
+    let search = UiTestTarget::fixture("Page", "site-search");
+    let remember = UiTestTarget::fixture("Chrome", "remember");
+    resolve(&world, &aliases, &search, UiTestAction::Click).unwrap();
+
+    let chrome = world.lookup_by_id(aliases["Chrome"].uuid()).unwrap();
+    {
+        let store = world.resource_mut::<UiDocumentStore>();
+        let state = store.get_mut(chrome).unwrap();
+        let menu = state.dom().query_selector("#menu").unwrap();
+        let address = state.dom().query_selector("#address").unwrap();
+        let below = acacia_ui_api::UiPopupPlacement {
+            side: acacia_ui_api::UiPopupSide::Bottom,
+            alignment: acacia_ui_api::UiPopupAlignment::Start,
+            offset: acacia_ui_api::UiLengthPercentage {
+                value: 0.0,
+                unit: acacia_ui_api::UiLengthPercentageUnit::Px,
+            },
+        };
+        assert!(state.open_popup(
+            menu,
+            acacia_ui_mount::UiPopupAnchor::Element(address),
+            below,
+            acacia_ui_mount::UiPopupBehavior::default(),
+        ));
+    }
+    ui_style_resolution_system(&mut world);
+    ui_layout_system(&mut world);
+    ui_popup_placement_system(&mut world);
+
+    let covered = resolve(&world, &aliases, &search, UiTestAction::Click).unwrap_err();
+    assert!(
+        covered.message.contains("occluded"),
+        "the menu over the page covers its field: {covered:?}"
+    );
+    let mut pending = PendingInput::default();
+    perform(&mut world, &aliases, &remember, UiTestAction::Click, &mut pending);
+    resolve(&world, &aliases, &remember, UiTestAction::ExpectChecked { value: true }).unwrap();
 }

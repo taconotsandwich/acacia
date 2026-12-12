@@ -28,8 +28,7 @@ Package: `acacia-ui`. Zone: runtime.
 | Module | Responsibility |
 |---|---|
 | `src/system.rs` | `ui_input_system`, `publish_ui_context_claims` |
-| `src/routing.rs`, `src/dispatch.rs` | one window's ordered steps across its canvases |
-| `src/mounting.rs`, `src/hit_test.rs` | pointer positions per canvas, click targets |
+| `src/routing.rs`, `src/dispatch.rs`, `src/hit_test.rs` | one window's ordered steps across its canvases, at the positions and targets `acacia-ui-mount`'s `systems::window_hit` reads; click targets |
 | `src/capture.rs` | `UiPointerCapture`: the element each pressed pointer belongs to, and whether its press asked for a context menu and stayed within the drag slop |
 | `src/reduce.rs`, `src/publish.rs` | the shared state changes (`::slider-thumb` hover/active part states) and published actions; button/`command`/`commandfor` activation resolves through the nearest activatable ancestor while `click` targets the clicked child and bubbles, a label's then fires at its control; keys activate with a synthetic `click` (a link on Enter, a button on Enter down or Space up); a submit button reports `submit` at its form, a reset button resets it, and Enter in a single-line field submits implicitly |
 | `src/navigate.rs`, `src/shortcut.rs` | focus movement from keys, `aria-keyshortcuts` chords |
@@ -37,8 +36,7 @@ Package: `acacia-ui`. Zone: runtime.
 | `src/select.rs`, `src/collection.rs`, `src/tree.rs`, `src/panels.rs`, `src/split.rs` | selects, collections, trees, tabs, split views |
 | `src/scrolling.rs`, `src/drag.rs` | wheel, pan, scrollbar and key scrolling; drag and drop |
 | `src/popup.rs` | which popup owns the pointer and what closes one; the hint shown after resting on an `interestfor` invoker or an element with `title`, or keyboard focus on an `interestfor` invoker; the `command` event a built-in command fires at its target before it runs; the authored context menu raised after `contextmenu` |
-| `src/window.rs`, `src/cancel.rs` | cursor requests; what a window losing focus lets go of |
-| `src/platform.rs` | `ui_accessibility_action_system` |
+| `src/window.rs`, `src/cancel.rs`, `src/platform.rs` | cursor requests; what a window losing focus lets go of; `ui_accessibility_action_system` |
 | `src/osk.rs`, `build.rs` | `UiOnScreenKeyboard` and its compiled layouts |
 
 ## Key types
@@ -66,21 +64,24 @@ Package: `acacia-ui`. Zone: runtime.
 2. The UI never writes window cursor commands. It claims cursor
    ownership in its report, and `cursor: auto` over anything but a
    splitter leaves the cursor to lower-priority contexts.
-3. Capture is per pointer, not per canvas: a pressed pointer reports to
-   the element it pressed until it lifts or ends in `pointercancel`.
+3. Capture is per pointer, not per canvas: a pressed pointer reports to the
+   element it pressed until it lifts or ends in `pointercancel`. A press
+   stops at the first canvas where it reaches something, a scrollbar or a
+   disabled control included, so no canvas behind binds it.
 4. A pointer, a key and an accessibility client end in the same
    reducers, text selection included, so a client cannot change what an
    ordinary interaction cannot. Node ids and text run positions resolve
    through `acacia-ui-mount`'s opaque table to generation-checked
    `UiElementId` handles; retired ids, inert nodes and a modal popup's
    background take no request.
-5. The modal rule is read in one place: a menu takes the press that
-   closes it and never takes hover; a modal dialog takes everything on
-   every canvas of its window, with presses on its `::backdrop` targeting
-   the `<dialog>` element and light-dismissing `closedby="any"` when
-   outside the dialog's own box. Escape routes once, to the top surface,
-   in order: an active IME composition on a focused text field, then a
-   dismissable dialog or popover, then a focused text field cancel.
+5. The modal rule is read in one place, `src/popup.rs` over the reach
+   `systems::window_hit` gives: a menu takes the press that closes it and
+   never takes hover; a modal dialog takes everything on every canvas of
+   its window, with presses on its `::backdrop` targeting the `<dialog>`
+   element and light-dismissing `closedby="any"` when outside the dialog's
+   own box. Escape routes once, to the top surface, in order: an active
+   IME composition on a focused text field, then a dismissable dialog or
+   popover, then a focused text field cancel.
 6. A shortcut publishes the same command as activating its element. A
    chord naming a modifier or key no device reports matches nothing.
 7. A drop target accepts only the kinds its `acacia-drop` lists, split on
@@ -139,9 +140,8 @@ Package: `acacia-ui`. Zone: runtime.
   scrolling, popups, drag, shortcuts, on-screen keyboard and more);
   `mounted_wheel.rs` mounts a canvas at a host element without paint;
   `select_keys.rs` and `split_drag.rs` drive a select and a splitter.
-- What this crate routes is tested here and not only through `acacia-ui`,
-  so the crate's mutation sample is caught by its own tests.
-- Step: `breadth.acacia-ui-input`.
+- Routing is tested here, not only through `acacia-ui`, so the crate's
+  mutation sample is caught by its own tests: `breadth.acacia-ui-input`.
 
 ## Entry points
 
