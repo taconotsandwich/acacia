@@ -128,11 +128,11 @@ and manifest as one store generation and republishes morph bindings.
 
 ## Testing
 
-- `src/tests/` covers planning, claims, the batch graph, scheduling,
-  the action cache, stale cache retry, state and evaluation; worker
-  startup, cleanup, supervisor control, request hooks, catalog scoping
-  and capabilities; the service and failed loads, the built-in
-  importers, morph bindings, the watcher and rename detection.
+- `src/tests/` covers planning, claims, batch graphs, scheduling, action
+  cache, stale cache retry, state, evaluation, worker startup and cleanup,
+  supervisor control, request hooks, catalog scoping, capabilities, the
+  service and failed loads, built-in importers, morph bindings, the watcher
+  and rename detection. `test_dir.rs` removes temp directories on drop.
 - `tests/integration/` imports through a real worker: selective
   reimport, ids kept on identical content, deletion cleanup, corrupt and
   large files, the strict catalog contract, and a native importer built
