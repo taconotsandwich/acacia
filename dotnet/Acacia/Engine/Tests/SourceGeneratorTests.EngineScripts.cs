@@ -25,7 +25,7 @@ public partial class SourceGeneratorTests
                     "namespace MyGame { public class Player : Acacia.Engine.AcaciaScript { } }",
                     cancellationToken: TestContext.Current.CancellationToken),
             },
-            ProviderReferences(),
+            PlatformReferences(),
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
         var optionsProvider = new TestAnalyzerConfigOptionsProvider(
             new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)

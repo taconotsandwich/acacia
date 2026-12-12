@@ -21,7 +21,7 @@ public class BehaviorTaskGeneratorTests
     private const string Tick = "protected override LayerStatus Tick(BehaviorTaskContext context) => LayerStatus.Running;";
 
     private static readonly MetadataReference[] ReferenceSet =
-        [.. TrustedPlatformReferences.WithoutAcacia(), MetadataReference.CreateFromFile(typeof(BehaviorTask).Assembly.Location)];
+        [.. TrustedPlatformReferences.Framework, MetadataReference.CreateFromFile(typeof(BehaviorTask).Assembly.Location)];
 
     private static IEnumerable<MetadataReference> References() => ReferenceSet;
 

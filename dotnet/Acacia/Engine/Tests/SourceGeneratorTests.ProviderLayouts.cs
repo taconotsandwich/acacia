@@ -86,7 +86,7 @@ controls = [{ name = "Paddle", value = "button", usages = ["Launch"] }]
     [InlineData("type='InputDeviceLayoutAsset'\nname='Pad'\ncontrols=[{name='Paddle',value='button',usage=['Launch']}]", "usage")]
     public void ProviderLayoutErrorsAreBuildDiagnostics(string layout, string detail)
     {
-        var compilation = CSharpCompilation.Create("InvalidLayout", references: ProviderReferences(),
+        var compilation = CSharpCompilation.Create("InvalidLayout", references: PlatformReferences(),
             options: new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
         GeneratorDriver driver = CSharpGeneratorDriver.Create(new[] { new BehaviourRegistrationGenerator().AsSourceGenerator() },
             additionalTexts: new[] { new InMemoryAdditionalText("/provider/layouts/Pad.acaciadata", layout) },
@@ -155,7 +155,7 @@ public class Pad : InputDeviceProvider
 }
 """;
         var compilation = CSharpCompilation.Create("ProviderLayoutAssembly", new[] { CSharpSyntaxTree.ParseText(code) },
-            ProviderReferences(), new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary).WithAllowUnsafe(true));
+            PlatformReferences(), new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary).WithAllowUnsafe(true));
         var options = new Dictionary<string, string>
         {
             ["build_property.AcaciaGameAssembly"] = "true",

@@ -102,7 +102,7 @@ internal static class Consumer
                         controls.Gameplay.FixedStep += handler;
                 }
                 """, cancellationToken: cancellationToken)],
-            TrustedPlatformReferences.WithoutAcacia().Append(MetadataReference.CreateFromFile(enginePath)),
+            TrustedPlatformReferences.Framework.Append(MetadataReference.CreateFromFile(enginePath)),
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
         Assert.NotNull(compilation.GetTypeByMetadataName("Acacia.Engine.InputUser"));
         Assert.Null(compilation.GetTypeByMetadataName("Acacia.Engine.Networking.PostcardWriter"));
@@ -148,7 +148,7 @@ internal static class Consumer
         var cancellationToken = TestContext.Current.CancellationToken;
         CSharpCompilation compilation = CSharpCompilation.Create(
             "MissingPackageConsumer",
-            references: TrustedPlatformReferences.WithoutAcacia(),
+            references: TrustedPlatformReferences.Framework,
             options: new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
         GeneratorDriver driver = CSharpGeneratorDriver.Create(
             [

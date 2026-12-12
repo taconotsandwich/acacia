@@ -60,16 +60,11 @@ public sealed partial class HttpFoundationTests
 
     private static byte[] CompileCollectibleFixture()
     {
-        string? trustedPlatformAssemblies =
-            (string?)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES");
-        if (string.IsNullOrWhiteSpace(trustedPlatformAssemblies))
-            throw new InvalidOperationException("Trusted platform assemblies are unavailable.");
-
-        List<MetadataReference> references = trustedPlatformAssemblies
-            .Split(Path.PathSeparator)
-            .Select(path => MetadataReference.CreateFromFile(path))
-            .ToList<MetadataReference>();
-        references.Add(MetadataReference.CreateFromFile(typeof(AcaciaHttp).Assembly.Location));
+        MetadataReference[] references =
+        [
+            .. TrustedPlatformReferences.Framework,
+            MetadataReference.CreateFromFile(typeof(AcaciaHttp).Assembly.Location),
+        ];
         SyntaxTree syntaxTree = CSharpSyntaxTree.ParseText(
             CollectibleFixtureSource,
             new CSharpParseOptions(LanguageVersion.Latest));

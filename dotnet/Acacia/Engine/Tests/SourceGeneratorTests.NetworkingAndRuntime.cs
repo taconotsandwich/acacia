@@ -160,7 +160,7 @@ public partial class SourceGeneratorTests
             """;
 
         SyntaxTree tree = CSharpSyntaxTree.ParseText(userCode, cancellationToken: TestContext.Current.CancellationToken);
-        MetadataReference[] references = ProviderReferences();
+        MetadataReference[] references = PlatformReferences();
         CSharpCompilation compilation = CSharpCompilation.Create(
             "BehaviourRegistrationGeneratorBootstrapTest",
             new[] { tree },
