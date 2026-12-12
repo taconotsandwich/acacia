@@ -18,7 +18,8 @@ Package: none. Zone: tooling.
   formats: a signed macOS `.app`, Windows and Linux folders, an Android
   Gradle project, an iOS Xcode project, a Web bundle, a bare-metal host.
 - Owns `validate_dlc`, which checks a DLC catalog against its base.
-- Never produces an editor build: `ImportRole::Editor` is refused.
+- Refuses `ImportRole::Editor` for player builds. App-host project tests
+  compile scripts into the editor's script output directory.
 - Reads no user override from the environment: the binary entry point
   reads `EnvOverrides` (`ACACIA_CODESIGN_IDENTITY`,
   `ACACIA_NOTARIZE_PROFILE`) and passes the values in.
@@ -75,11 +76,10 @@ measure the bundle. The import service shuts down after node packing.
    `first_uncompiled_package` before any work.
 2. Every std runtime compiles through one generated `acacia-runtime-host`
    crate (`embedded_host`) on `acacia-runtime` without default features.
-   Embedded plugins join that graph, so the engine links once; a plugin
-   anchored to another engine checkout fails `validate_generated_host_graph`.
-   Host graphs are judged without proc-macros, which run on the build host,
-   against the build's `GeneratedHostPolicy`: only a dev build that reloads
-   plugin libraries admits the `hot-reload` chain and its `notify` watcher.
+   Embedded plugins join that graph so the engine links once; a plugin on
+   another engine checkout fails `validate_generated_host_graph`. Host
+   graphs are judged without proc-macros against `GeneratedHostPolicy`:
+   only a dev build that reloads plugin libraries admits `hot-reload`.
 3. Runtime features come from the content, not from guesses: the package
    set (`runtime_cargo_features_for_build`), node reference support from
    the packed nodes (`PackedNodeCapabilities`) and the lz4 or zstd
@@ -93,10 +93,12 @@ measure the bundle. The import service shuts down after node packing.
    (`release_paths`). `wasm-bindgen` runs at the version in the
    workspace `Cargo.lock`.
 7. The size report is read-only and best-effort: it never fails a build.
-8. A managed engine build passes the root `EngineBuildSettings` names as
-   `AcaciaDotnetOutputRoot` and holds its `.lock` for the run
-   (`acacia-scripting-build` owns the rule); `DotnetOutput` is the guard.
-   Only the plain editor build of the whole engine uses `target/dotnet`.
+8. A managed engine build passes the `EngineBuildSettings` root as
+   `AcaciaDotnetOutputRoot` and holds its `.lock` (`DotnetOutput`); only
+   the plain editor build of the whole engine uses `target/dotnet`.
+9. `compile_managed_project_tests` uses the editor's assembly list and
+   weaver output paths from `acacia-paths`, so an editor session opens
+   the managed outputs of an App-host test build.
 
 ## Dependencies
 
@@ -122,10 +124,9 @@ measure the bundle. The import service shuts down after node packing.
   adds the shader library and `package_shaders`, the particle features
   the emitter check, `acacia-input` the input asset check. `acacia-cli`,
   `acacia-run` and `acacia-test-runner` forward their package features.
-- `dotnet-sdk-acceptance` forwards to `acacia-scripting-build`, which
-  then lets acceptance runs replace the pinned .NET SDK through
-  `ACACIA_ACCEPTANCE_DOTNET_SDK_SPEC` and
-  `ACACIA_ACCEPTANCE_DOTNET_SDK_CACHE`; `acacia-cli` forwards it.
+- `dotnet-sdk-acceptance` forwards to `acacia-scripting-build` for
+  `ACACIA_ACCEPTANCE_DOTNET_SDK_SPEC` and `ACACIA_ACCEPTANCE_DOTNET_SDK_CACHE`
+  overrides; `acacia-cli` forwards it.
 
 ## Testing
 
@@ -144,7 +145,6 @@ measure the bundle. The import service shuts down after node packing.
 ## Entry points
 
 - `cmd_build`, `cmd_build_with_options`, `build_project` and
-  `build_project_report_outcome`, for `acacia-cli` and `acacia-run`.
-- `build_packaged_project_tests` and `compile_managed_project_tests`, for
-  `acacia-test-runner`; `prepare_sdk`, for `acacia internal prepare-sdk`;
-  `validate_dlc`, for `acacia check`.
+  `build_project_report_outcome` (`acacia-cli`, `acacia-run`);
+  `build_packaged_project_tests` and `compile_managed_project_tests`
+  (`acacia-test-runner`); `prepare_sdk` and `validate_dlc`.

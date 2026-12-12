@@ -15,10 +15,43 @@ fn project() -> tempfile::TempDir {
     directory
 }
 
+#[cfg(feature = "scripting")]
+#[test]
+fn managed_test_build_publishes_editor_script_metadata() {
+    let directory = tempfile::tempdir().unwrap();
+    let project_dir = dunce::canonicalize(directory.path()).unwrap();
+    std::fs::write(
+        project_dir.join("acacia.toml"),
+        "[project]\nname = \"managed-tests\"\n[engine]\nversion = \"0.1.0\"\n\
+         [engine.packages]\nenabled = [\"acacia-script-cs\"]\n",
+    )
+    .unwrap();
+    let csproj = acacia_project::scaffold::ensure_csproj(&project_dir, "managed-tests").unwrap();
+
+    let scripts = compile_managed_project_tests(
+        &project_dir,
+        &Arc::new(AtomicBool::new(false)),
+        Instant::now() + Duration::from_secs(300),
+    )
+    .unwrap();
+
+    assert_eq!(scripts, acacia_paths::editor_scripts_native_dir(&project_dir));
+    let list = acacia_paths::editor_script_metadata_assembly_list(&project_dir);
+    let entries = std::fs::read_to_string(&list)
+        .unwrap_or_else(|error| panic!("could not read editor assembly list {}: {error}", list.display()));
+    let entry_assembly = acacia_project::scaffold::csproj_assembly_name(&csproj);
+    let dll = scripts.join(format!("{entry_assembly}.dll"));
+    assert!(entries.lines().any(|entry| Path::new(entry) == dll));
+    assert!(scripts.join("script_fields.rs").is_file());
+    let cache_dir = acacia_paths::project_cache_dir(&project_dir);
+    assert!(!cache_dir.join("script-metadata/game-assemblies.txt").exists());
+    assert!(!cache_dir.join("script-metadata/rust/script_fields.rs").exists());
+}
+
 #[test]
 fn native_only_test_build_clears_stale_managed_payload_without_a_managed_project() {
     let directory = project();
-    let output = directory.path().join("builds/editor/debug/scripts-native");
+    let output = acacia_paths::editor_scripts_native_dir(directory.path());
     std::fs::create_dir_all(&output).unwrap();
     std::fs::write(output.join("Acacia.Testing.dll"), "old test SDK").unwrap();
     std::fs::write(output.join("Game.dll"), "old gameplay assembly").unwrap();
@@ -48,7 +81,7 @@ fn cancellation_preserves_the_previous_managed_payload_before_setup() {
         ),
     ] {
         let directory = project();
-        let output = directory.path().join("builds/editor/debug/scripts-native");
+        let output = acacia_paths::editor_scripts_native_dir(directory.path());
         std::fs::create_dir_all(&output).unwrap();
         let previous = output.join("Game.dll");
         std::fs::write(&previous, "previous complete assembly").unwrap();

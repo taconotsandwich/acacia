@@ -123,8 +123,8 @@ fn package_script_projects_join_the_single_entry_build_graph() {
         );
     }
     assert!(
-        managed_src.contains("refresh_project_directory_build_props")
-            && managed_src.contains("&package_script_projects"),
+        managed_src.contains("package_script_projects: &package_script_projects")
+            && managed_src.contains("\"AcaciaPackageScriptProjects\""),
         "the entry build must receive resolved package project references"
     );
     assert!(

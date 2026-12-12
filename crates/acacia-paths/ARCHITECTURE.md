@@ -21,7 +21,7 @@ Package: none. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| crate root (`src/lib.rs`) | `AcaciaPaths` (settings, state, data, cache and logs directories), the project folders under `PROJECT_MACHINE_LOCAL_DIR` (`project_cache_dir`, `project_packages_dir`, `project_bindings_dir`), `editor_scripts_native_dir`, `project_path_key`, `engine_workspace_root`, `find_workspace_root` |
+| crate root (`src/lib.rs`) | `AcaciaPaths` (settings, state, data, cache and logs directories), the project folders under `PROJECT_MACHINE_LOCAL_DIR` (`project_cache_dir`, `project_packages_dir`, `project_bindings_dir`), `editor_scripts_native_dir`, `editor_script_metadata_assembly_list`, `project_path_key`, `engine_workspace_root`, `find_workspace_root` |
 | `install`, `bundle` | `InstallLayout`, `Bundle` and `Tool`: each engine executable, the managed runtime (`dotnet_dir`, `dotnet_sdk_source_dir`), the shared native libraries (`native_libs_dir`) with the run-path entry each tool needs to find them (`native_rpath`), and the resources of a macOS app bundle, a prefix tree or loose Cargo output; `outer_macos_contents_dir_from_helper_executable` |
 | `runtime` | The per-user runtime directory (`runtime_dir`, `ensure_runtime_dir`) and the editor control socket names (`editor_control_socket`, `editor_control_sockets`) |
 | `durable_fs` | `atomic_write`, `write_exclusive_synced`, `rename`, `replace`, `sync_directory` |
@@ -54,6 +54,9 @@ Package: none. Zone: runtime.
    because a `dotnet clean` wipes the build cache and the generators read
    these files, and outside the asset root, where the watcher would
    import them.
+   `editor_script_metadata_assembly_list` names the list shared by editor
+   script builds, App-host test builds and managed importers.
+   `editor_scripts_native_dir` names both builds' weaver output directory.
 3. On Unix `ensure_runtime_dir` creates the directory mode 0700 and
    refuses one that is not a directory, belongs to another user or is
    open to others, so a directory planted by another local user cannot

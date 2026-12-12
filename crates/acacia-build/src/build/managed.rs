@@ -3,6 +3,7 @@ use std::path::{Path, PathBuf};
 use acacia_project::scaffold::{EntryProjectError, resolve_entry_csproj};
 use acacia_scripting_build::{DotnetSdk, ensure_acacia_sdk_source, msbuild_property_arg};
 
+use super::context::TestBuildHost;
 use super::dotnet_command::build_failure;
 use super::dotnet_output::{DotnetOutput, script_engine_settings};
 use super::managed_coreclr::{build_coreclr_project, publish_coreclr_self_contained};
@@ -131,8 +132,11 @@ pub(super) fn step_compile_csharp(ctx: &BuildContext) -> Result<ManagedBuildOutp
     )
     .entered();
     let project_tests = ctx.test_host.is_some();
+    let editor_test_build = ctx.test_host == Some(TestBuildHost::App);
     let output_dir = if ctx.target == TargetPlatform::Web {
         ctx.build_dir.join("scripts-web")
+    } else if editor_test_build {
+        acacia_paths::editor_scripts_native_dir(&ctx.project_dir)
     } else {
         ctx.build_dir.join(acacia_paths::SCRIPTS_NATIVE_SUBDIR)
     };
@@ -198,7 +202,17 @@ pub(super) fn step_compile_csharp(ctx: &BuildContext) -> Result<ManagedBuildOutp
     let dotnet_output = DotnetOutput::acquire(ctx, &script_engine_settings(&package_defines, ctx.test_host))?;
     let player_engine_dll = build_managed_engine_dll(ctx, configuration, &dotnet_output)?;
     drop(dotnet_output);
-    let metadata_assembly_list = ctx.cache_dir.join("script-metadata/game-assemblies.txt");
+    let (metadata_assembly_list, rust_output_dir) = if editor_test_build {
+        (
+            acacia_paths::editor_script_metadata_assembly_list(&ctx.project_dir),
+            output_dir.clone(),
+        )
+    } else {
+        (
+            ctx.cache_dir.join("script-metadata/game-assemblies.txt"),
+            ctx.cache_dir.join("script-metadata/rust"),
+        )
+    };
     let test_assemblies = if project_tests {
         Some(prepare_test_assemblies(ctx, &player_engine_dll, &package_defines)?)
     } else {
@@ -274,7 +288,7 @@ pub(super) fn step_compile_csharp(ctx: &BuildContext) -> Result<ManagedBuildOutp
         ctx,
         &weaver_dll,
         &[metadata_assembly_list],
-        &ctx.cache_dir.join("script-metadata/rust"),
+        &rust_output_dir,
         &output_dir,
     )?;
 
