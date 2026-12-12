@@ -167,6 +167,36 @@ fn graph_ports_show_compatibility_and_expire_rejection_feedback_without_authorin
     thread.stop().unwrap();
 }
 
+/// `node.slint` rings a port in a 1.5 px stroke: the dot's border style is
+/// `solid`, so the ring has width, and so has the node's own border.
+#[test]
+fn graph_port_dots_and_nodes_paint_their_border_ring() {
+    let (_temp, mut app, thread, entity, _source) = project_fixture();
+    let ring = |app: &App, key: String, local: &str| {
+        let element = item(app, entity, "graph-items", &key, local);
+        let store = app.world.resource::<UiDocumentStore>();
+        let document = store.get(entity).unwrap();
+        let style = document.style(document.resolve(element).unwrap());
+        (
+            format!("{:?}", style.border_width.left),
+            format!("{:?}", style.border_style.left),
+        )
+    };
+    for port in [INPUT, OUTPUT] {
+        assert_eq!(
+            ring(&app, format!("port:{port}"), "graph-port-dot"),
+            ("Px(1.5)".to_owned(), "Solid".to_owned()),
+            "{port}"
+        );
+    }
+    assert_eq!(
+        ring(&app, format!("node:{SOURCE}"), "graph-node"),
+        ("Px(1.0)".to_owned(), "Solid".to_owned())
+    );
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}
+
 #[test]
 fn graph_zoomed_out_ports_keep_ten_pixel_targets_for_connection_drops() {
     let (_temp, mut app, thread, entity, _source) = project_fixture();
