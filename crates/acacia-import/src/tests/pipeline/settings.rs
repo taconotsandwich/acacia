@@ -19,8 +19,6 @@ fn complete_importer_settings_reach_analysis_and_execution() {
         fs::read(output_path).expect("read settings probe output"),
         settings_probe_schema().defaults().canonical_bytes()
     );
-    fs::remove_dir_all(&asset_dir).ok();
-    fs::remove_dir_all(&cache_dir).ok();
 }
 
 #[test]
@@ -64,8 +62,6 @@ fn stored_custom_settings_reach_analysis_and_execution_with_defaults() {
         &materialized
     );
 
-    fs::remove_dir_all(&asset_dir).ok();
-    fs::remove_dir_all(&cache_dir).ok();
 }
 
 #[test]
@@ -181,5 +177,4 @@ quality = 25
     };
     assert_eq!(stable_generation, committed_generation);
 
-    fs::remove_dir_all(&project_dir).ok();
 }

@@ -8,8 +8,6 @@ fn import_all_empty_dir() {
     let imported = pipeline.import_all().expect("import_all failed");
     assert!(imported.is_empty());
 
-    fs::remove_dir_all(&asset_dir).ok();
-    fs::remove_dir_all(&cache_dir).ok();
 }
 
 #[test]
@@ -54,7 +52,6 @@ fn import_all_executes_a_claimed_source_only_through_its_owner() {
     assert!(pipeline.manifest().get(&source_key).is_some());
     assert!(pipeline.manifest().get(&sidecar_key).is_none());
 
-    fs::remove_dir_all(&project_root).ok();
 }
 
 #[test]
@@ -85,8 +82,6 @@ fn import_plan_orders_referenced_image_before_acaciadata() {
         "declared asset dependencies must order producers before consumers"
     );
 
-    fs::remove_dir_all(&asset_dir).ok();
-    fs::remove_dir_all(&cache_dir).ok();
 }
 
 #[test]
@@ -109,8 +104,6 @@ fn copy_importer_copies_to_cache() {
     let cached_content = fs::read(&expected_cache_file).expect("read cache");
     assert_eq!(cached_content, b"hello world");
 
-    fs::remove_dir_all(&asset_dir).ok();
-    fs::remove_dir_all(&cache_dir).ok();
 }
 
 #[test]
@@ -134,8 +127,6 @@ fn import_rejects_an_output_outside_its_savepoint() {
         .generation_sha256()
         .is_none());
 
-    fs::remove_dir_all(&asset_dir).ok();
-    fs::remove_dir_all(&cache_dir).ok();
 }
 #[test]
 fn import_all_skips_hidden_files_and_directories() {
@@ -160,8 +151,6 @@ fn import_all_skips_hidden_files_and_directories() {
         .expect("visible file registered");
     assert_eq!(entry.id(), imported[0].asset_id);
 
-    fs::remove_dir_all(&asset_dir).ok();
-    fs::remove_dir_all(&cache_dir).ok();
 }
 
 #[test]
@@ -204,8 +193,6 @@ fn import_file_records_typed_subasset_outputs() {
     );
     assert!(pipeline.stale_assets().expect("stale assets").is_empty());
 
-    fs::remove_dir_all(&asset_dir).ok();
-    fs::remove_dir_all(&cache_dir).ok();
 }
 
 #[test]
@@ -236,8 +223,6 @@ fn skipped_import_preserves_importer_output_type() {
         Some("acacia.mesh.mesh")
     );
 
-    fs::remove_dir_all(&asset_dir).ok();
-    fs::remove_dir_all(&cache_dir).ok();
 }
 
 #[test]
@@ -296,8 +281,6 @@ fn reimport_reconciles_disappearing_subassets_after_all_outputs_validate() {
     assert!(pipeline.manifest().output(unrelated_child_id).is_some());
     assert!(unrelated_cache.exists(), "unrelated source cache survives");
 
-    fs::remove_dir_all(&asset_dir).ok();
-    fs::remove_dir_all(&cache_dir).ok();
 }
 
 #[test]
@@ -358,7 +341,6 @@ labels = []
     assert!(resolved_output_path(&pipeline, subasset_id).exists());
 
     drop(pipeline);
-    fs::remove_dir_all(&project_dir).ok();
 }
 
 #[test]
@@ -401,8 +383,6 @@ fn import_all_preregisters_paths_for_dependency_resolution() {
         vec![texture_id]
     );
 
-    fs::remove_dir_all(&asset_dir).ok();
-    fs::remove_dir_all(&cache_dir).ok();
 }
 
 #[test]
@@ -442,8 +422,6 @@ fn reimport_skipped_when_action_unchanged() {
         "the complete action must remain equal for unchanged inputs"
     );
 
-    fs::remove_dir_all(&asset_dir).ok();
-    fs::remove_dir_all(&cache_dir).ok();
 }
 
 #[test]
@@ -484,8 +462,6 @@ fn reimport_triggered_when_source_changed() {
     let cached = fs::read(resolved_output_path(&pipeline, id)).expect("read cache");
     assert_eq!(cached, b"modified content");
 
-    fs::remove_dir_all(&asset_dir).ok();
-    fs::remove_dir_all(&cache_dir).ok();
 }
 
 #[test]
@@ -531,8 +507,6 @@ fn missing_and_tampered_objects_are_rebuilt_from_trusted_output() {
         .expect("reuse repaired output")
         .is_skipped());
 
-    fs::remove_dir_all(&asset_dir).ok();
-    fs::remove_dir_all(&cache_dir).ok();
 }
 
 #[test]
@@ -590,8 +564,6 @@ fn changing_output_content_for_same_asset_keeps_immutable_old_object() {
             && artifact.output_path == new_path
     }));
 
-    fs::remove_dir_all(&asset_dir).ok();
-    fs::remove_dir_all(&cache_dir).ok();
 }
 
 #[test]
@@ -619,8 +591,6 @@ fn relative_asset_path_rejects_non_canonical_inputs() {
         "{unnormalized}"
     );
 
-    fs::remove_dir_all(&asset_dir).ok();
-    fs::remove_dir_all(&cache_dir).ok();
 }
 
 #[test]
@@ -644,8 +614,6 @@ fn import_file_preserves_unselected_baseline_entries_and_manifest_outputs() {
     assert!(pipeline.manifest().output(first_outcome.asset_id).is_some());
     assert!(pipeline.registry().lookup(second_outcome.asset_id).is_some());
 
-    fs::remove_dir_all(&asset_dir).ok();
-    fs::remove_dir_all(&cache_dir).ok();
 }
 
 #[test]
@@ -676,5 +644,4 @@ fn import_file_drops_manifest_record_of_newly_claimed_sidecar() {
         "claimed sidecar manifest entry must be dropped when selected owner imports"
     );
 
-    fs::remove_dir_all(&project_root).ok();
 }

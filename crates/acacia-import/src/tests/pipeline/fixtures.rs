@@ -4,13 +4,8 @@ use std::path::PathBuf;
 
 use crate::worker::test_importers;
 
-fn make_temp_dir() -> PathBuf {
-    let id = acacia_core::AssetId::new();
-    let dir = std::env::temp_dir()
-        .join(format!("acacia-test-{id}"))
-        .join("assets");
-    fs::create_dir_all(&dir).expect("create temp dir");
-    dir.canonicalize().expect("canonical temp dir")
+fn make_temp_dir() -> crate::test_dir::TestDir {
+    crate::test_dir::TestDir::with_subdirectory("acacia-test-", "assets")
 }
 
 trait WorkerFixture {

@@ -401,6 +401,7 @@ fn a_source_change_resets_the_transport() {
 #[test]
 fn a_seek_moves_the_clock_before_it_moves_the_picture() {
     let video = write_temp_video("seek-order");
+    let _cleanup = RemoveOnDrop(video.clone());
     let markup = format!(
         "<div><Video src=\"{}\" autoplay=\"true\"/></div>",
         video.to_string_lossy()

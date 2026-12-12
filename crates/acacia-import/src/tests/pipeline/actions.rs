@@ -1,8 +1,6 @@
 #[test]
 fn import_record_contains_the_exact_materialized_action() {
-    let asset_dir = make_temp_dir()
-        .canonicalize()
-        .expect("canonical asset root");
+    let asset_dir = make_temp_dir();
     let project_root = asset_dir.parent().expect("project root");
     let source = asset_dir.join("identity.txt");
     fs::write(&source, b"identity source").expect("write source");
@@ -31,14 +29,11 @@ fn import_record_contains_the_exact_materialized_action() {
         "acacia-test-engine"
     );
 
-    fs::remove_dir_all(project_root).ok();
 }
 
 #[test]
 fn unchanged_import_skips_only_when_the_complete_action_matches() {
-    let asset_dir = make_temp_dir()
-        .canonicalize()
-        .expect("canonical asset root");
+    let asset_dir = make_temp_dir();
     let project_root = asset_dir.parent().expect("project root");
     let source = asset_dir.join("stable.txt");
     fs::write(&source, b"stable source").expect("write source");
@@ -63,7 +58,6 @@ fn unchanged_import_skips_only_when_the_complete_action_matches() {
             .executed
     );
 
-    fs::remove_dir_all(project_root).ok();
 }
 
 #[test]
@@ -93,7 +87,6 @@ fn skip_revalidation_executes_when_an_input_changes_before_return() {
     );
     assert_eq!(fs::read(sidecar).unwrap(), b"changed before skip");
 
-    fs::remove_dir_all(project_root).ok();
 }
 
 #[test]
@@ -119,14 +112,11 @@ fn import_rejects_declarations_that_change_after_planning() {
     assert!(pipeline.registry().all_entries().is_empty());
     assert!(pipeline.manifest().is_empty());
 
-    fs::remove_dir_all(project_root).ok();
 }
 
 #[test]
 fn action_records_present_and_missing_claimed_source_inputs() {
-    let asset_dir = make_temp_dir()
-        .canonicalize()
-        .expect("canonical asset root");
+    let asset_dir = make_temp_dir();
     let project_root = asset_dir.parent().expect("project root");
     let source = asset_dir.join("hero.sidecared");
     let sidecar = asset_dir.join("hero.sidecared.sidecar");
@@ -165,14 +155,11 @@ fn action_records_present_and_missing_claimed_source_inputs() {
     assert_eq!(missing.content_sha256(), None);
     assert!(missing.is_claimed());
 
-    fs::remove_dir_all(project_root).ok();
 }
 
 #[test]
 fn import_aborts_when_a_declared_input_changes_during_execute() {
-    let asset_dir = make_temp_dir()
-        .canonicalize()
-        .expect("canonical asset root");
+    let asset_dir = make_temp_dir();
     let project_root = asset_dir.parent().expect("project root");
     let source = asset_dir.join("changing.race");
     let input = asset_dir.join("changing.race.input");
@@ -200,14 +187,11 @@ fn import_aborts_when_a_declared_input_changes_during_execute() {
         .lookup_by_path("assets/changing.race")
         .is_none());
 
-    fs::remove_dir_all(project_root).ok();
 }
 
 #[test]
 fn analyze_request_rejects_primary_path_outside_asset_root() {
-    let asset_dir = make_temp_dir()
-        .canonicalize()
-        .expect("canonical asset root");
+    let asset_dir = make_temp_dir();
     let project_root = asset_dir.parent().expect("project root");
     let outside_source = project_root.join("outside.probe");
     fs::write(&outside_source, b"outside").expect("write outside source");
@@ -228,15 +212,11 @@ fn analyze_request_rejects_primary_path_outside_asset_root() {
         acacia_asset::ImportAnalyzeRequestError::InvalidSourcePath { .. }
     ));
 
-    fs::remove_dir_all(project_root).ok();
 }
 
 #[test]
 fn action_rejects_a_manifest_for_a_different_target() {
-    let asset_dir = make_temp_dir()
-        .canonicalize()
-        .expect("canonical asset root");
-    let project_root = asset_dir.parent().expect("project root");
+    let asset_dir = make_temp_dir();
     let source = asset_dir.join("target.txt");
     fs::write(&source, b"target").expect("write source");
     let asset_id = AssetId::new();
@@ -265,7 +245,6 @@ fn action_rejects_a_manifest_for_a_different_target() {
     );
     assert!(error.to_string().contains("does not match manifest target"));
 
-    fs::remove_dir_all(project_root).ok();
 }
 
 #[test]
@@ -315,7 +294,6 @@ fn discovery_rejects_symlinked_asset_inputs() {
     assert!(error.to_string().contains("rejects noncanonical symlink"));
     assert!(pipeline.registry().all_entries().is_empty());
 
-    fs::remove_dir_all(project_root).ok();
 }
 
 #[cfg(unix)]
@@ -383,7 +361,6 @@ fn exact_targets_can_share_an_identical_artifact_object() {
         resolved_output_path(&android, asset_id)
     );
 
-    fs::remove_dir_all(project_dir).ok();
 }
 
 #[test]
@@ -423,7 +400,6 @@ fn changing_the_analyzed_action_variant_reimports() {
         b"second importer"
     );
 
-    fs::remove_dir_all(project_dir).ok();
 }
 
 #[test]
@@ -519,8 +495,6 @@ fn action_records_current_dependency_object_digest_and_propagates_changes() {
                 .all(|artifact| artifact.kind == ArtifactChangeKind::Unchanged)
     }));
 
-    fs::remove_dir_all(asset_dir).ok();
-    fs::remove_dir_all(cache_dir).ok();
 }
 
 #[test]
@@ -555,8 +529,6 @@ fn aggregate_dependency_propagation_runs_upstream_before_downstream() {
         b"downstream:middle:upstream-v1"
     );
 
-    fs::remove_dir_all(asset_dir).ok();
-    fs::remove_dir_all(cache_dir).ok();
 }
 
 #[test]
@@ -601,6 +573,4 @@ fn dependency_cycle_is_rejected_before_publication() {
         .lookup_by_path("assets/z-last.cycle")
         .is_none());
 
-    fs::remove_dir_all(asset_dir).ok();
-    fs::remove_dir_all(cache_dir).ok();
 }

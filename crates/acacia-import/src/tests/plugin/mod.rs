@@ -41,12 +41,8 @@ fn copy_service(asset_dir: impl Into<std::path::PathBuf>) -> ProjectImportServic
 /// reports strip cleanly against the service's `asset_dir`, keeping the
 /// re-imported asset id equal to the one loaded up front.
 #[cfg(feature = "import-worker-fixtures")]
-fn canonical_temp_dir(tag: &str) -> std::path::PathBuf {
-    let dir = std::env::temp_dir()
-        .join(format!("acacia-watcher-plugin-{tag}-{}", AssetId::new()))
-        .join("assets");
-    std::fs::create_dir_all(&dir).expect("create temp dir");
-    std::fs::canonicalize(&dir).unwrap_or(dir)
+fn canonical_temp_dir(tag: &str) -> crate::test_dir::TestDir {
+    crate::test_dir::TestDir::with_subdirectory(&format!("acacia-watcher-plugin-{tag}-"), "assets")
 }
 
 #[cfg(feature = "import-worker-fixtures")]
@@ -103,8 +99,6 @@ fn no_op_without_asset_server() {
         app.world.get_resource::<AssetWatcher>().is_none(),
         "watcher must not start without an AssetServer"
     );
-
-    std::fs::remove_dir_all(&asset_dir).ok();
 }
 
 #[test]
@@ -126,8 +120,6 @@ fn starts_watcher_and_ticks_when_prerequisites_present() {
     // A tick must run poll_watcher_system + hot_reload_system without
     // panicking (all required resources are present).
     app.update();
-
-    std::fs::remove_dir_all(&asset_dir).ok();
 }
 
 #[test]
@@ -202,6 +194,4 @@ fn on_disk_change_reloads_asset_and_emits_reloaded_event() {
         event_ok,
         "expected an AssetEvent::Reloaded for the changed asset to reach the ECS event queue"
     );
-
-    std::fs::remove_dir_all(&asset_dir).ok();
 }

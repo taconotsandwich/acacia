@@ -44,5 +44,4 @@ fn discovery_never_reads_a_script_crate_below_the_assets() {
         .collect::<Vec<_>>();
     assert_eq!(imported, ["assets/scripts/rust.txt"]);
 
-    fs::remove_dir_all(project_root).ok();
 }

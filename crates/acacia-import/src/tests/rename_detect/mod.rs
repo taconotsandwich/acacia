@@ -2,11 +2,8 @@ use super::*;
 use acacia_asset::AssetRegistry;
 use std::fs;
 
-fn make_temp_dir() -> PathBuf {
-    let id = acacia_core::AssetId::new();
-    let dir = std::env::temp_dir().join(format!("acacia-rename-test-{}", id));
-    fs::create_dir_all(&dir).expect("create temp dir");
-    dir
+fn make_temp_dir() -> crate::test_dir::TestDir {
+    crate::test_dir::TestDir::new("acacia-rename-test-")
 }
 
 #[test]
@@ -39,8 +36,6 @@ fn detects_rename_by_content_hash() {
     assert_eq!(renames.len(), 1);
     assert_eq!(renames[0].0, id);
     assert_eq!(renames[0].1, "assets/original.txt");
-
-    fs::remove_dir_all(&asset_dir).ok();
 }
 
 #[test]
@@ -64,8 +59,6 @@ fn no_false_positives_when_file_exists() {
     let detector = RenameDetector::with_known_hashes(&registry, &asset_dir, &known_hashes);
     // File exists, so it should not be in the missing set.
     assert!(!detector.has_missing());
-
-    fs::remove_dir_all(&asset_dir).ok();
 }
 
 #[test]

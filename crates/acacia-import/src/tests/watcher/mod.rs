@@ -2,12 +2,8 @@ use super::*;
 use std::fs;
 use std::time::Duration;
 
-fn make_temp_dir() -> PathBuf {
-    let id = acacia_core::AssetId::new();
-    let dir = std::env::temp_dir().join(format!("acacia-watcher-test-{}", id));
-    fs::create_dir_all(&dir).expect("create temp dir");
-    // Canonicalize to resolve symlinks (e.g. /var -> /private/var on macOS).
-    fs::canonicalize(&dir).unwrap_or(dir)
+fn make_temp_dir() -> crate::test_dir::TestDir {
+    crate::test_dir::TestDir::new("acacia-watcher-test-")
 }
 
 fn canon(p: &PathBuf) -> PathBuf {
@@ -27,7 +23,6 @@ fn watcher_detects_file_create() {
     wait_for_change(&watcher, &expected);
     assert_eq!(fs::read(&new_file).expect("read created file"), b"new file content");
     drop(watcher);
-    fs::remove_dir_all(&watch_dir).ok();
 }
 
 #[test]
@@ -47,7 +42,6 @@ fn watcher_detects_file_modify() {
     wait_for_change(&watcher, &expected);
     assert_eq!(fs::read(&file).expect("read modified file"), b"modified content");
     drop(watcher);
-    fs::remove_dir_all(&watch_dir).ok();
 }
 
 fn wait_for_change(watcher: &AssetWatcher, expected: &PathBuf) {

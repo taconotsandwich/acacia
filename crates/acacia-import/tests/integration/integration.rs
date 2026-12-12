@@ -9,14 +9,36 @@ use acacia_import::ProjectImportService;
 
 use crate::support;
 
-// Generate a unique temp directory path using a random AssetId.
-fn make_temp_dir(label: &str) -> PathBuf {
-    let id = AssetId::new();
-    let dir = std::env::temp_dir()
-        .join(format!("acacia-integ-{}-{}", label, id))
-        .join("assets");
-    fs::create_dir_all(&dir).expect("create temp dir");
-    dir.canonicalize().expect("canonical temp dir")
+/// The project assets directory of a fresh project under the system temp
+/// directory, removed with the project when the value drops.
+struct TestDir {
+    path: PathBuf,
+    _root: tempfile::TempDir,
+}
+
+impl std::ops::Deref for TestDir {
+    type Target = PathBuf;
+
+    fn deref(&self) -> &PathBuf {
+        &self.path
+    }
+}
+
+impl AsRef<Path> for TestDir {
+    fn as_ref(&self) -> &Path {
+        &self.path
+    }
+}
+
+fn make_temp_dir(label: &str) -> TestDir {
+    let root = tempfile::Builder::new()
+        .prefix(&format!("acacia-integ-{label}-"))
+        .tempdir()
+        .expect("create temp dir");
+    let dir = root.path().join("assets");
+    fs::create_dir_all(&dir).expect("create assets dir");
+    let path = dir.canonicalize().expect("canonical temp dir");
+    TestDir { path, _root: root }
 }
 
 fn test_service(asset_dir: &Path) -> ProjectImportService {

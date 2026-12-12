@@ -270,15 +270,16 @@ fn hide_video(world: &mut World, entity: acacia_core::Entity, hidden: bool) {
 }
 
 /// A world holding one autoplaying `<video>`, with a clock to drive it.
-fn video_world(tag: &str) -> (World, acacia_core::Entity) {
+fn video_world(tag: &str) -> (World, acacia_core::Entity, RemoveOnDrop) {
     let video = write_temp_video(tag);
+    let cleanup = RemoveOnDrop(video.clone());
     let markup = format!(
         "<div><Video src=\"{}\" autoplay=\"true\" /></div>",
         video.to_string_lossy()
     );
     let (mut world, entity) = world_with_video(&markup);
     world.insert_resource(Time::new());
-    (world, entity)
+    (world, entity, cleanup)
 }
 
 /// Read something off the world's one session. A closure rather than a
@@ -293,7 +294,7 @@ fn with_session<R>(world: &World, read: impl FnOnce(&PlaybackSession) -> R) -> R
 /// Its clock runs regardless: hiding an element is not a transport command.
 #[test]
 fn an_element_hidden_before_it_plays_never_opens_a_decoder() {
-    let (mut world, entity) = video_world("hidden-before-play");
+    let (mut world, entity, _cleanup) = video_world("hidden-before-play");
     hide_video(&mut world, entity, true);
 
     advance(&mut world, 6);
@@ -318,7 +319,7 @@ fn an_element_hidden_before_it_plays_never_opens_a_decoder() {
 /// everything else alone.
 #[test]
 fn hiding_a_playing_element_stops_the_pictures_and_not_the_clock() {
-    let (mut world, entity) = video_world("hidden-mid-play");
+    let (mut world, entity, _cleanup) = video_world("hidden-mid-play");
     settle(&mut world, |world| {
         with_session(world, |session| session.presented().is_some())
     });
@@ -353,7 +354,7 @@ fn hiding_a_playing_element_stops_the_pictures_and_not_the_clock() {
 /// ordinary playback, and a frame per hidden frame after a spell offscreen.
 #[test]
 fn showing_it_again_resumes_at_the_clock_rather_than_where_it_stopped() {
-    let (mut world, entity) = video_world("shown-again");
+    let (mut world, entity, _cleanup) = video_world("shown-again");
     settle(&mut world, |world| {
         with_session(world, |session| session.presented().is_some())
     });

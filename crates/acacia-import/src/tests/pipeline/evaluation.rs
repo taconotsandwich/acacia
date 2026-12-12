@@ -1,8 +1,6 @@
 #[test]
 fn centralized_evaluation_returns_status_with_the_exact_action() {
-    let asset_dir = make_temp_dir()
-        .canonicalize()
-        .expect("canonical asset root");
+    let asset_dir = make_temp_dir();
     let project_root = asset_dir.parent().expect("project root");
     let source = asset_dir.join("evaluation.txt");
     fs::write(&source, b"current source").expect("write source");
@@ -66,5 +64,4 @@ fn centralized_evaluation_returns_status_with_the_exact_action() {
         "action mismatch must short-circuit store validation"
     );
 
-    fs::remove_dir_all(project_root).ok();
 }

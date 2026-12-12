@@ -63,5 +63,4 @@ fn skipped_import_reconciles_registry_with_current_manifest() {
         "registry subassets absent from the current manifest must be pruned"
     );
 
-    fs::remove_dir_all(&project_root).ok();
 }

@@ -22,7 +22,6 @@ fn configured_cache_fetch_failure_clears_the_entry_and_imports_from_source() {
     );
     assert!(retried[0].first_attempt.message().contains("forced fetch failure"));
 
-    fs::remove_dir_all(&project_root).ok();
 }
 
 #[test]
@@ -47,7 +46,6 @@ fn configured_cache_fetch_transport_failure_fails_without_a_retry() {
     assert_eq!(action_cache.counts(), (1, 0));
     assert!(pipeline.manifest().is_empty());
 
-    fs::remove_dir_all(&project_root).ok();
 }
 
 #[test]
@@ -77,7 +75,6 @@ fn configured_cache_mismatched_hit_clears_the_entry_and_imports_from_source() {
         acacia_import_protocol::ImportFailureKind::InvalidOutput
     );
 
-    fs::remove_dir_all(&project_root).ok();
 }
 
 #[test]
@@ -110,7 +107,6 @@ fn configured_cache_store_beside_a_stale_entry_clears_it_and_imports_from_source
             .contains("already exists with different content")
     );
 
-    fs::remove_dir_all(&project_root).ok();
 }
 
 #[test]
@@ -142,7 +138,6 @@ fn configured_cache_seed_beside_a_stale_entry_clears_it_and_imports_from_source(
             .contains("already exists with different content")
     );
 
-    fs::remove_dir_all(&project_root).ok();
 }
 
 #[test]
@@ -173,13 +168,12 @@ fn configured_cache_store_beside_a_stale_entry_fails_when_retry_is_off() {
         manifest
     );
 
-    fs::remove_dir_all(&project_root).ok();
 }
 
 /// A project of `leaf.fmt`, `lone.fmt`, `root.fmt`, which reads the leaf's
 /// object, and `twin.fmt`, whose object is the leaf's, imported and
 /// committed in format `v1`.
-fn stale_format_project() -> (PathBuf, PathBuf) {
+fn stale_format_project() -> (crate::test_dir::TestDir, PathBuf) {
     let asset_dir = make_temp_dir();
     let project_root = asset_dir.parent().expect("project root").to_path_buf();
     fs::write(asset_dir.join("leaf.fmt"), b"leaf").expect("write leaf");
@@ -279,7 +273,6 @@ fn dependency_written_in_an_older_format_is_imported_again_once() {
             .all(|retried| retried.first_attempt.message().contains("leaf object is not in format v2"))
     );
 
-    fs::remove_dir_all(&project_root).ok();
 }
 
 #[test]
@@ -297,7 +290,6 @@ fn dependency_written_in_an_older_format_fails_when_retry_is_off() {
     assert_eq!(stale_format_runs(&project_root), ["root.fmt"]);
     assert_eq!(published_bytes(&pipeline, "leaf.fmt"), b"v1:leaf");
 
-    fs::remove_dir_all(&project_root).ok();
 }
 
 #[test]
@@ -316,7 +308,6 @@ fn source_failing_on_its_own_runs_twice_and_reports_both_attempts() {
     assert!(error.to_string().contains("its import cache was cleared"));
     assert_eq!(published_bytes(&pipeline, "leaf.fmt"), b"v1:leaf");
 
-    fs::remove_dir_all(&project_root).ok();
 }
 
 #[test]
@@ -349,7 +340,6 @@ fn dependency_reader_timing_out_runs_once() {
     assert_eq!(stale_format_runs(&project_root), ["root.fmt"]);
     assert_eq!(published_bytes(&pipeline, "leaf.fmt"), b"v1:leaf");
 
-    fs::remove_dir_all(&project_root).ok();
 }
 
 #[test]
@@ -364,5 +354,4 @@ fn source_failing_without_reading_a_cache_entry_runs_once() {
     assert!(error.message().contains("lone.fmt is broken"));
     assert!(error.first_attempt().is_none());
 
-    fs::remove_dir_all(&project_root).ok();
 }

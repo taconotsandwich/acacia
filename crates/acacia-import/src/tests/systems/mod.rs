@@ -16,8 +16,7 @@ use crate::test_support::fixture_worker_path;
 
 #[test]
 fn applies_changes_for_every_recorded_artifact_path() {
-    let test_dir = std::env::temp_dir().join(format!("acacia-import-system-artifacts-{}", AssetId::new()));
-    std::fs::create_dir_all(&test_dir).expect("create test cache");
+    let test_dir = crate::test_dir::TestDir::new("acacia-import-system-artifacts-");
     let added_path = test_dir.join("added.custom");
     let updated_path = test_dir.join("updated.data");
     std::fs::write(&added_path, b"added").expect("write added artifact");
@@ -68,8 +67,6 @@ fn applies_changes_for_every_recorded_artifact_path() {
             .any(|reload| reload.asset_id == updated_id && reload.new_bytes == b"updated")
     );
     assert_eq!(removed_handle.state(), AssetState::Missing);
-
-    std::fs::remove_dir_all(test_dir).ok();
 }
 
 #[cfg(feature = "import-worker-fixtures")]

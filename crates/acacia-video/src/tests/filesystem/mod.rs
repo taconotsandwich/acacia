@@ -1,10 +1,14 @@
 use super::*;
 
-/// A directory under the system temporary directory, created and canonical.
-fn root(tag: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("acacia-fs-policy-{tag}-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).expect("create the test root");
-    std::fs::canonicalize(&dir).expect("canonicalize the test root")
+/// A canonical directory under the system temporary directory, removed with the
+/// returned guard when the test ends.
+fn root(tag: &str) -> (tempfile::TempDir, PathBuf) {
+    let scratch = tempfile::Builder::new()
+        .prefix(&format!("acacia-fs-policy-{tag}-"))
+        .tempdir()
+        .expect("create the test root");
+    let dir = std::fs::canonicalize(scratch.path()).expect("canonicalize the test root");
+    (scratch, dir)
 }
 
 fn file(dir: &Path, name: &str) -> PathBuf {
@@ -15,7 +19,7 @@ fn file(dir: &Path, name: &str) -> PathBuf {
 
 #[test]
 fn nothing_is_readable_by_default() {
-    let dir = root("default");
+    let (_dir_scratch, dir) = root("default");
     let clip = file(&dir, "clip.webm");
     assert_eq!(
         FilesystemSources::deny_all().resolve(&clip.to_string_lossy()),
@@ -27,7 +31,7 @@ fn nothing_is_readable_by_default() {
 
 #[test]
 fn an_approved_root_admits_what_is_under_it() {
-    let dir = root("approved");
+    let (_dir_scratch, dir) = root("approved");
     let clip = file(&dir, "clip.webm");
     let nested = dir.join("shots");
     std::fs::create_dir_all(&nested).expect("create the nested directory");
@@ -47,7 +51,7 @@ fn an_approved_root_admits_what_is_under_it() {
 /// Approving `/media` must not admit `/media-private`. A string prefix would.
 #[test]
 fn a_sibling_whose_name_starts_the_same_is_not_inside() {
-    let dir = root("sibling");
+    let (_dir_scratch, dir) = root("sibling");
     let inside = dir.join("keep");
     let beside = dir.join("keep-private");
     std::fs::create_dir_all(&inside).expect("create");
@@ -62,7 +66,7 @@ fn a_sibling_whose_name_starts_the_same_is_not_inside() {
 /// approved root is refused rather than admitted by the text it was written as.
 #[test]
 fn a_path_that_climbs_out_of_a_root_is_refused() {
-    let dir = root("climb");
+    let (_dir_scratch, dir) = root("climb");
     let inside = dir.join("in");
     std::fs::create_dir_all(&inside).expect("create");
     let outside = file(&dir, "outside.webm");
@@ -80,7 +84,7 @@ fn a_path_that_climbs_out_of_a_root_is_refused() {
 /// is missing rather than told the policy refused it.
 #[test]
 fn a_missing_file_inside_a_root_is_still_the_root_s() {
-    let dir = root("missing");
+    let (_dir_scratch, dir) = root("missing");
     let policy = FilesystemSources::deny_all().allow_root(&dir);
     let absent = dir.join("never-written.webm");
     assert!(!absent.exists());
@@ -91,7 +95,7 @@ fn a_missing_file_inside_a_root_is_still_the_root_s() {
 
 #[test]
 fn a_root_is_recorded_once_however_it_is_spelled() {
-    let dir = root("dedupe");
+    let (_dir_scratch, dir) = root("dedupe");
     let policy = FilesystemSources::deny_all()
         .allow_root(&dir)
         .allow_root(dir.join("."))
@@ -101,7 +105,7 @@ fn a_root_is_recorded_once_however_it_is_spelled() {
 
 #[test]
 fn the_refusal_says_which_of_the_two_reasons_it_was() {
-    let dir = root("refusal");
+    let (_dir_scratch, dir) = root("refusal");
     assert!(
         FilesystemSources::deny_all()
             .refusal("clip.webm")
@@ -153,7 +157,7 @@ fn world_with_state() -> World {
 
 #[test]
 fn an_authored_root_is_what_a_video_is_answered_from() {
-    let dir = root("setting");
+    let (_dir_scratch, dir) = root("setting");
     let clip = file(&dir, "clip.webm");
     let mut world = world_with_state();
     assert_eq!(
@@ -180,7 +184,7 @@ fn an_authored_root_is_what_a_video_is_answered_from() {
 /// is the same answer as shipping no file at all.
 #[test]
 fn a_setting_that_names_no_root_approves_none() {
-    let dir = root("setting-empty");
+    let (_dir_scratch, dir) = root("setting-empty");
     let clip = file(&dir, "clip.webm");
     let mut world = world_with_state();
     apply(&mut world, &[]).expect("an empty list is a valid policy");
@@ -234,8 +238,8 @@ fn a_root_that_is_not_a_path_is_refused() {
 /// of the two runs first does not decide what is readable.
 #[test]
 fn the_setting_adds_to_a_root_the_host_approved() {
-    let host = root("setting-host");
-    let authored = root("setting-authored");
+    let (_host_scratch, host) = root("setting-host");
+    let (_authored_scratch, authored) = root("setting-authored");
     let host_clip = file(&host, "clip.webm");
     let authored_clip = file(&authored, "clip.webm");
 

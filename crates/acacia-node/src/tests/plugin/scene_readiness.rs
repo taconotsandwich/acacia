@@ -14,6 +14,27 @@ use core::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Condvar, Mutex};
 use tracing_subscriber::{Layer, layer::SubscriberExt};
 
+/// A scene file under the system temp directory, removed when the test ends.
+struct SceneFile(std::path::PathBuf);
+
+impl SceneFile {
+    fn write(stem: &str, file: &NodeFile) -> Self {
+        let path = std::env::temp_dir().join(format!("{stem}-{}.acacia", file.header.id));
+        std::fs::write(&path, crate::binary::write_binary(file).unwrap()).unwrap();
+        Self(path)
+    }
+
+    fn path(&self) -> &str {
+        self.0.to_str().unwrap()
+    }
+}
+
+impl Drop for SceneFile {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_file(&self.0);
+    }
+}
+
 struct SceneData;
 impl Resource for SceneData {}
 impl Asset for SceneData {
@@ -317,9 +338,8 @@ fn runtime_scene_activation_waits_and_accepts_failed_references() {
     let (root, child) = (AssetId::new(), AssetId::new());
     let mut app = app(root, child, true);
     let file = scene(&app, root);
-    let path = std::env::temp_dir().join(format!("ready-scene-{}.acacia", file.header.id));
-    std::fs::write(&path, crate::binary::write_binary(&file).unwrap()).unwrap();
-    let op = load_node_async(&mut app.world, path.to_str().unwrap());
+    let path = SceneFile::write("ready-scene", &file);
+    let op = load_node_async(&mut app.world, path.path());
     let deadline = std::time::Instant::now() + core::time::Duration::from_secs(5);
     while !op.is_ready() && !op.has_failed() {
         assert!(std::time::Instant::now() < deadline);
@@ -358,9 +378,8 @@ fn a_runtime_scene_change_keeps_the_old_scene_until_the_new_closure_settles() {
             root_entities: initial.root_entities,
         });
     let new = scene(&app, root);
-    let path = std::env::temp_dir().join(format!("ready-transition-{}.acacia", new.header.id));
-    std::fs::write(&path, crate::binary::write_binary(&new).unwrap()).unwrap();
-    let operation = load_node_async(&mut app.world, path.to_str().unwrap());
+    let path = SceneFile::write("ready-transition", &new);
+    let operation = load_node_async(&mut app.world, path.path());
     let deadline = std::time::Instant::now() + core::time::Duration::from_secs(5);
     while !gate.started.load(Ordering::SeqCst) && std::time::Instant::now() < deadline {
         app.update();
