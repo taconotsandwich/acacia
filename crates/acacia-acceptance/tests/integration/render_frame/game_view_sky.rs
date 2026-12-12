@@ -93,7 +93,7 @@ rotation = 0.0
 /// and the one mip's byte length before its texel.
 fn green_face() -> ImportedAsset {
     let mut bytes = b"ATEX".to_vec();
-    for value in [1u32, 1, 1, 0, 1, 4] {
+    for value in [acacia_image::ATEX_VERSION, 1, 1, 0, 1, 4] {
         bytes.extend_from_slice(&value.to_le_bytes());
     }
     bytes.extend_from_slice(&[0, 255, 0, 255]);

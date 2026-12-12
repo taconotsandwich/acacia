@@ -247,7 +247,7 @@ fn fixture_assets() -> Vec<ImportedAsset> {
     // ATEX v1: magic, then version, width, height, the RGBA8 format's stable
     // id (0), the mip count, and the one mip's byte length before its texels.
     let mut texture = b"ATEX".to_vec();
-    for value in [1u32, 2, 2, 0, 1, 16] {
+    for value in [acacia_image::ATEX_VERSION, 2, 2, 0, 1, 16] {
         texture.extend_from_slice(&value.to_le_bytes());
     }
     texture.extend(TEXELS.iter().flatten());

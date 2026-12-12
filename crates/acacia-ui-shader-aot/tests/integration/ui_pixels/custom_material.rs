@@ -81,7 +81,7 @@ struct MaterialFixture {
 
 fn solid_atex(rgba: [u8; 4]) -> Vec<u8> {
     let mut bytes = b"ATEX".to_vec();
-    for val in [1u32, 2, 2, ImageFormat::Rgba8.stable_id(), 1, 16] {
+    for val in [acacia_image::ATEX_VERSION, 2, 2, ImageFormat::Rgba8.stable_id(), 1, 16] {
         bytes.extend_from_slice(&val.to_le_bytes());
     }
     for _ in 0..4 {

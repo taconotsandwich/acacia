@@ -21,7 +21,14 @@ pub const GREEN: [u8; 4] = [0, 255, 0, 255];
 pub fn publish_green_sprite(project: &Path) -> AssetId {
     let (texture_id, atlas_id, sprite_id) = (AssetId::new(), AssetId::new(), AssetId::new());
     let mut image = b"ATEX".to_vec();
-    for value in [1u32, 1, 1, acacia_image::ImageFormat::Rgba8.stable_id(), 1, 4] {
+    for value in [
+        acacia_image::ATEX_VERSION,
+        1,
+        1,
+        acacia_image::ImageFormat::Rgba8.stable_id(),
+        1,
+        4,
+    ] {
         image.extend_from_slice(&value.to_le_bytes());
     }
     image.extend_from_slice(&GREEN);
