@@ -224,7 +224,7 @@ fn read_timeline_tracks(source_file: &Path) -> (Vec<TimelineTrackView>, Vec<Time
 fn sample_timeline_table_evaluates_transform_position_curve() {
     let document = r#"
 type = "TimelineAsset"
-schema = "acacia.timeline.v1"
+schema = "acacia.timeline"
 duration = 4.0
 bindings = [{ id = "Cube", kind = "Entity", required = true }]
 
@@ -278,7 +278,7 @@ keyframes = [{ time = 0.0, value = [0.0, 0.0, 0.0] }, { time = 4.0, value = [0.0
 fn sample_timeline_table_skips_muted_and_unbound_tracks() {
     let document = r#"
 type = "TimelineAsset"
-schema = "acacia.timeline.v1"
+schema = "acacia.timeline"
 duration = 2.0
 
 [[tracks]]
@@ -316,7 +316,7 @@ keyframes = [{ time = 0.0, value = [1.0, 1.0, 1.0] }, { time = 2.0, value = [2.0
 fn sample_timeline_table_evaluates_rotation_quaternion() {
     let document = r#"
 type = "TimelineAsset"
-schema = "acacia.timeline.v1"
+schema = "acacia.timeline"
 duration = 2.0
 
 [[tracks]]

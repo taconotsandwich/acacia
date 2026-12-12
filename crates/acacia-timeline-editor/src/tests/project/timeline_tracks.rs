@@ -458,7 +458,7 @@ fn a_sampled_track_moves_no_transform() {
         header: NodeHeader {
             id: Uuid::from_u128(0x1),
             name: "Scene".to_string(),
-            format_version: 1,
+            format_version: acacia_node::NODE_FILE_FORMAT,
             settings: NodeSettings::default(),
         },
         nodes: vec![scene_node("Cube", Some(transform.clone()))],
@@ -625,7 +625,7 @@ fn retired_ui_property_tracks_are_reserved_non_editable_and_keep_source() {
     assert!(!session.timeline_add_track_of_type("UiProperty").is_success());
 
     let retired_source = r##"type = "TimelineAsset"
-schema = "acacia.timeline.v1"
+schema = "acacia.timeline"
 duration = 4.0
 
 [[bindings]]

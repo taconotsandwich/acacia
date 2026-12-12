@@ -69,7 +69,7 @@ public class TimelineLiveEngineTests
 
         const string toml = """
             [timeline]
-            schema = "acacia.timeline.v1"
+            schema = "acacia.timeline"
             duration = 2.0
 
             [[timeline.bindings]]

@@ -50,7 +50,7 @@ public class TimelineClipBuilderRegistryTests
 
         var asset = TimelineTomlText.LoadAsset("""
             [timeline]
-            schema = "acacia.timeline.v1"
+            schema = "acacia.timeline"
             duration = 1.0
 
             [[timeline.bindings]]
@@ -127,7 +127,7 @@ public class TimelineClipBuilderRegistryTests
         // No builder registered for "TransformPosition"; the built-in switch handles it.
         var asset = TimelineTomlText.LoadAsset("""
             [timeline]
-            schema = "acacia.timeline.v1"
+            schema = "acacia.timeline"
             duration = 1.0
 
             [[timeline.bindings]]

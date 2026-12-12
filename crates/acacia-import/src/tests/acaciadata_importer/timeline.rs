@@ -14,7 +14,7 @@ const MUSIC: &str = "project://audio/music.ogg";
 const GLOW: &str = "project://textures/glow.png";
 
 const AUDIO: &str = r#"type = "TimelineAsset"
-schema = "acacia.timeline.v1"
+schema = "acacia.timeline"
 duration = 4
 markers = []
 
@@ -61,7 +61,7 @@ tracks = ["track-music"]
 "#;
 
 const PLAIN: &str = r#"type = "TimelineAsset"
-schema = "acacia.timeline.v1"
+schema = "acacia.timeline"
 duration = 4
 
 [[bindings]]
@@ -124,7 +124,7 @@ tracks = ["track-position", "track-mode"]
 fn keyframes(spark: &str) -> String {
     format!(
         r#"type = "TimelineAsset"
-schema = "acacia.timeline.v1"
+schema = "acacia.timeline"
 duration = 2
 
 [[bindings]]
@@ -404,7 +404,7 @@ fn timelines_without_references_bake_like_generic_typed_data() {
 #[test]
 fn timeline_clip_arrays_other_than_keyframes_are_not_scanned_as_references() {
     let source = r#"type = "TimelineAsset"
-schema = "acacia.timeline.v1"
+schema = "acacia.timeline"
 duration = 4
 
 [[bindings]]
@@ -430,7 +430,7 @@ notes = [{ value = "project://assets/missing.txt" }]
 #[test]
 fn retired_ui_property_track_beside_valid_tracks_fails_analysis_and_execution() {
     let document = r##"type = "TimelineAsset"
-schema = "acacia.timeline.v1"
+schema = "acacia.timeline"
 duration = 4
 
 [[bindings]]
@@ -508,7 +508,7 @@ keyframes = [{ time = 0.0, value = 1.0 }]
 #[test]
 fn empty_and_unnamed_retired_ui_property_tracks_report_explicit_diagnostics() {
     let document = r#"type = "TimelineAsset"
-schema = "acacia.timeline.v1"
+schema = "acacia.timeline"
 duration = 2
 
 [[tracks]]

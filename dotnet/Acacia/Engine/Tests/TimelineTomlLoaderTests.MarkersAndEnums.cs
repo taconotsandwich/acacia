@@ -368,7 +368,7 @@ public partial class TimelineTomlLoaderTests
     public void Load_PingPongExtrapolation_LoadsFromTomlText()
     {
         var document = TimelineTomlText.Parse("""
-            schema = "acacia.timeline.v1"
+            schema = "acacia.timeline"
             duration = 4.0
 
             [[bindings]]

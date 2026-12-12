@@ -20,7 +20,7 @@ public sealed class TimelineDefinition
     private readonly TrackGroup[] _groups;
     private readonly TimelineBindingSlot[] _bindings;
 
-    public const string V1Schema = "acacia.timeline.v1";
+    public const string SchemaId = "acacia.timeline";
 
     /// <summary>Construct an asset from its tracks, markers, and groups.</summary>
     public TimelineDefinition(
@@ -31,8 +31,8 @@ public sealed class TimelineDefinition
         IEnumerable<TimelineMarker>? markers = null,
         IEnumerable<TrackGroup>? groups = null)
     {
-        if (!string.Equals(schema, V1Schema, StringComparison.Ordinal))
-            throw new ArgumentException($"Timeline schema must be '{V1Schema}'.", nameof(schema));
+        if (!string.Equals(schema, SchemaId, StringComparison.Ordinal))
+            throw new ArgumentException($"Timeline schema must be '{SchemaId}'.", nameof(schema));
         if (float.IsNaN(duration) || float.IsInfinity(duration) || duration < 0f)
             throw new ArgumentException("Duration must be finite and non-negative.", nameof(duration));
         ArgumentNullException.ThrowIfNull(bindings);
@@ -51,7 +51,7 @@ public sealed class TimelineDefinition
         Groups = new ReadOnlyCollection<TrackGroup>(_groups);
     }
 
-    /// <summary>Serialized timeline schema id. v1 assets must be <c>acacia.timeline.v1</c>.</summary>
+    /// <summary>The schema id carried by the timeline document.</summary>
     public string Schema { get; }
 
     /// <summary>Total length of the timeline in seconds. Bounds wrap and clamp behavior.</summary>

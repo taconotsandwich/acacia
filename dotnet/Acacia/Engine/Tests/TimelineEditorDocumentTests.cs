@@ -97,7 +97,7 @@ public sealed class TimelineEditorDocumentTests : IDisposable
     {
         TimelineDefinition timeline = TimelineRuntimeLoadTests.AssertLoadsLikeTomlText("""
             type = "TimelineAsset"
-            schema = "acacia.timeline.v1"
+            schema = "acacia.timeline"
             duration = 8
             """);
 
@@ -114,7 +114,7 @@ public sealed class TimelineEditorDocumentTests : IDisposable
         PropertyTrackLamps.Placed[_lampEntity] = lamp;
         TimelineDefinition timeline = TimelineRuntimeLoadTests.AssertLoadsLikeTomlText("""
             type = "TimelineAsset"
-            schema = "acacia.timeline.v1"
+            schema = "acacia.timeline"
             duration = 2
 
             [[bindings]]

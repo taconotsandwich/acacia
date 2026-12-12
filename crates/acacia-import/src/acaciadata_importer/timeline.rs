@@ -12,7 +12,7 @@ use acacia_import_core::typed::write_typed_acaciadata;
 use acacia_import_core::typed_data::{FieldReference, TypedDataImporter, resolved_reference};
 
 pub(super) const TIMELINE_TYPE_NAME: &str = "TimelineAsset";
-pub(super) const TIMELINE_IMPORTER_ACTION: &str = "type:TimelineAsset:tracks-v2";
+pub(super) const TIMELINE_IMPORTER_ACTION: &str = "type:TimelineAsset:tracks";
 const RETIRED_UI_PROPERTY_TRACK: &str = "UiProperty";
 
 pub(super) struct TimelineImporter;

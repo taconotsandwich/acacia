@@ -1,5 +1,5 @@
 type = "TimelineAsset"
-schema = "acacia.timeline.v1"
+schema = "acacia.timeline"
 duration = 8
 groups = []
 
