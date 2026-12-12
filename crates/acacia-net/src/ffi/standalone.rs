@@ -278,7 +278,7 @@ pub(super) fn shutdown_and_drop_standalone_session(
 
 /// Bootstrap an idle standalone networking session. On success returns a
 /// handle via `out_handle` and sets the thread-local world pointer. Call an
-/// authenticated QUIC v1 entry point to start its client or server transport.
+/// authenticated QUIC entry point to start its client or server transport.
 ///
 /// Calling this from a thread that already has a world pointer installed
 /// returns `net_status::Conflict` and does not allocate.

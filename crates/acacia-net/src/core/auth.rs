@@ -15,7 +15,7 @@ use crate::core::join_ticket::{
     JoinTicketAuthenticator, JoinTicketIdentity, MAX_JOIN_TICKET_BYTES, MIN_JOIN_TICKET_BYTES,
 };
 
-/// The only credential kind accepted by the ACJT v1 admission protocol.
+/// The only credential kind accepted by the ACJT admission protocol.
 pub const JOIN_TICKET_CREDENTIAL_KIND: u8 = 1;
 
 #[derive(Debug, Error, Clone, PartialEq, Eq)]
