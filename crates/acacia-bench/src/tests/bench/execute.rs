@@ -257,6 +257,31 @@ cases=["native.case"]
 }
 
 #[test]
+fn callgrind_never_inherits_debuginfod_urls() {
+    let registry = crate::test_support::registry(
+        r#"
+schema_version=1
+sets=["fixture"]
+[[targets]]
+id="native"
+sets=["fixture"]
+runner="cargo-instructions"
+package="fixture"
+bench="fixture"
+cases=["native.case"]
+"#,
+    )
+    .unwrap();
+    let command = callgrind(&registry.targets["native"], Path::new("raw"), Path::new("program"));
+    assert!(
+        command
+            .get_envs()
+            .any(|(name, value)| name == "DEBUGINFOD_URLS" && value.is_none()),
+        "valgrind must run with DEBUGINFOD_URLS removed from its environment"
+    );
+}
+
+#[test]
 fn reduce_time_observations_distinguishes_passing_values_from_minimum_breaches() {
     let metric = crate::test_support::metric("nanoseconds");
     let mut target = crate::test_support::registry(
