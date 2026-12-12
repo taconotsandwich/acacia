@@ -12,26 +12,16 @@ use super::ProjectImportStore;
 use super::layout::{
     GENERATION_FILE, GENERATIONS_DIR, HEAD_FILE, LOCK_FILE, MANIFESTS_DIR, OBJECTS_DIR, REGISTRY_FILE, SHA256_DIR,
     STAGING_DIR, StoreLayout, WRITE_FENCE_MARKER_FILE, is_ignorable_os_metadata, object_path, optional_metadata,
-    require_directory, require_file, validate_optional_directory,
+    require_directory, require_file,
 };
 use super::schema::{GenerationFile, HeadFile};
 use super::secure_fs::{FileAccess, open_confined_regular_file};
 
-pub(super) enum Head {
-    Missing,
-    Stale,
-    Current(HeadFile),
-}
-
 pub(super) fn load_current(layout: &StoreLayout) -> Result<ProjectImportStore, AssetRegistryError> {
-    load_selected(layout, load_head(layout)?)
-}
-
-pub(super) fn load_selected(layout: &StoreLayout, live_head: Head) -> Result<ProjectImportStore, AssetRegistryError> {
-    let (current, head) = resolve_current(layout, live_head)?;
+    let (current, head) = resolve_current(layout)?;
     match head {
         Some(head) => load_generation(&current, &head.generation_sha256),
-        None => Ok(fresh(&current)),
+        None => Ok(fresh(layout)),
     }
 }
 
@@ -39,13 +29,7 @@ pub(super) fn load_exact(
     layout: &StoreLayout,
     generation_sha256: &Sha256Digest,
 ) -> Result<ProjectImportStore, AssetRegistryError> {
-    let (current, head) = resolve_current(layout, load_head(layout)?)?;
-    if head.is_none() && current.live_objects_stale {
-        return Err(AssetRegistryError::Import(format!(
-            "project import store {} has no usable generation",
-            current.root.display()
-        )));
-    }
+    let (current, _) = resolve_current(layout)?;
     if optional_metadata(&current.root)?.is_none() {
         return Err(AssetRegistryError::Import(format!(
             "project import store {} does not exist",
@@ -55,22 +39,22 @@ pub(super) fn load_exact(
     load_generation(&current, generation_sha256)
 }
 
-/// The live HEAD takes precedence. A missing or foreign HEAD hands over to
-/// the tracked baseline. A corrupt HEAD or generation of the current format
-/// fails so a baseline cannot mask damage to the live store.
-fn resolve_current(
-    layout: &StoreLayout,
-    live_head: Head,
-) -> Result<(StoreLayout, Option<HeadFile>), AssetRegistryError> {
-    if let Head::Current(head) = live_head {
+/// The tree holding the current state, and the HEAD selecting its generation.
+///
+/// The live store answers as soon as it has a HEAD. Until then -- a fresh
+/// clone, or a project never imported on this machine -- the tracked baseline
+/// is what the project is at, and a generation is addressed inside whichever
+/// tree that turns out to be. Only an absent live HEAD hands over: a live store
+/// that exists and is malformed fails here rather than letting a stale baseline
+/// stand in for it.
+fn resolve_current(layout: &StoreLayout) -> Result<(StoreLayout, Option<HeadFile>), AssetRegistryError> {
+    if let Some(head) = load_head(layout)? {
         return Ok((layout.clone(), Some(head)));
     }
-    let mut live = layout.clone();
-    live.live_objects_stale = matches!(live_head, Head::Stale);
-    let baseline = live.baseline();
+    let baseline = layout.baseline();
     match load_head(&baseline)? {
-        Head::Current(head) => Ok((baseline, Some(head))),
-        Head::Missing | Head::Stale => Ok((live, None)),
+        Some(head) => Ok((baseline, Some(head))),
+        None => Ok((layout.clone(), None)),
     }
 }
 
@@ -79,15 +63,13 @@ pub(super) fn baseline_selects(
     layout: &StoreLayout,
     generation_sha256: &Sha256Digest,
 ) -> Result<bool, AssetRegistryError> {
-    Ok(matches!(
-        load_head(&layout.baseline())?,
-        Head::Current(head) if &head.generation_sha256 == generation_sha256
-    ))
+    Ok(load_head(&layout.baseline())?.is_some_and(|head| &head.generation_sha256 == generation_sha256))
 }
 
-pub(super) fn load_head(layout: &StoreLayout) -> Result<Head, AssetRegistryError> {
+/// The HEAD a store root selects, or `None` when the root or its HEAD is absent.
+pub(super) fn load_head(layout: &StoreLayout) -> Result<Option<HeadFile>, AssetRegistryError> {
     match optional_metadata(&layout.root)? {
-        None => return Ok(Head::Missing),
+        None => return Ok(None),
         Some(metadata) if metadata.file_type().is_dir() => {}
         Some(_) => {
             return Err(AssetRegistryError::Import(format!(
@@ -96,27 +78,25 @@ pub(super) fn load_head(layout: &StoreLayout) -> Result<Head, AssetRegistryError
             )));
         }
     }
-
-    let head_path = layout.head();
-    let head = if optional_metadata(&head_path)?.is_some() {
-        let mut source = String::new();
-        open_confined_regular_file(
-            &layout.project_root,
-            &head_path,
-            "project import HEAD",
-            FileAccess::Read,
-        )?
-        .read_to_string(&mut source)?;
-        match HeadFile::parse(&source)? {
-            Some(head) => Head::Current(head),
-            None => return Ok(Head::Stale),
-        }
-    } else {
-        Head::Missing
-    };
-
+    let head = read_head(layout)?;
     validate_root_entries(layout)?;
     Ok(head)
+}
+
+pub(super) fn read_head(layout: &StoreLayout) -> Result<Option<HeadFile>, AssetRegistryError> {
+    let head_path = layout.head();
+    if optional_metadata(&head_path)?.is_none() {
+        return Ok(None);
+    }
+    let mut source = String::new();
+    open_confined_regular_file(
+        &layout.project_root,
+        &head_path,
+        "project import HEAD",
+        FileAccess::Read,
+    )?
+    .read_to_string(&mut source)?;
+    Ok(Some(HeadFile::parse(&source, &layout.root)?))
 }
 
 pub(super) fn load_generation(
@@ -191,18 +171,17 @@ pub(super) fn load_generation(
                 entry.target_key
             )));
         }
-        if !layout.live_objects_stale {
-            for record in manifest.all_records() {
-                for output in &record.outputs {
-                    validate_output_reference(&layout.live_root, output)?;
-                }
+        for record in manifest.all_records() {
+            for output in &record.outputs {
+                validate_output_reference(&layout.live_root, output)?;
             }
         }
         manifests.insert(entry.target_key, manifest);
     }
 
     Ok(ProjectImportStore::from_parts(
-        layout,
+        layout.root.clone(),
+        layout.live_root.clone(),
         Some(generation_sha256.clone()),
         registry,
         manifests,
@@ -273,7 +252,13 @@ pub(super) fn read_output_bytes(root: &Path, output: &ManifestOutput) -> Result<
 
 /// An empty store rooted at the live tree, which is where its first write lands.
 fn fresh(layout: &StoreLayout) -> ProjectImportStore {
-    ProjectImportStore::from_parts(layout, None, AssetRegistry::new(), BTreeMap::new())
+    ProjectImportStore::from_parts(
+        layout.live_root.clone(),
+        layout.live_root.clone(),
+        None,
+        AssetRegistry::new(),
+        BTreeMap::new(),
+    )
 }
 
 fn validate_root_entries(layout: &StoreLayout) -> Result<(), AssetRegistryError> {
@@ -299,11 +284,8 @@ fn validate_root_entries(layout: &StoreLayout) -> Result<(), AssetRegistryError>
             entry.path().display()
         )));
     }
-    validate_optional_directory(&layout.generations(), "project import generations")?;
-    if layout.live_objects_stale {
-        return Ok(());
-    }
     for (path, name) in [
+        (layout.generations(), "project import generations"),
         (layout.objects(), "project import objects"),
         (layout.staging(), "project import staging"),
     ] {

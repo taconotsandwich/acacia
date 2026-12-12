@@ -1,3 +1,5 @@
+use std::path::Path;
+
 use serde::{Deserialize, Serialize};
 
 use crate::{AssetRegistryError, ImportTarget, Sha256Digest, hash_bytes};
@@ -35,15 +37,18 @@ impl HeadFile {
         }
     }
 
-    pub(super) fn parse(source: &str) -> Result<Option<Self>, AssetRegistryError> {
+    pub(super) fn parse(source: &str, store_root: &Path) -> Result<Self, AssetRegistryError> {
         #[derive(Deserialize)]
         struct HeadSchema {
             schema: u32,
         }
 
-        // A foreign HEAD only needs to identify its format.
-        if toml::from_str::<HeadSchema>(source)?.schema != STORE_SCHEMA {
-            return Ok(None);
+        let version = toml::from_str::<HeadSchema>(source)?.schema;
+        if version != STORE_SCHEMA {
+            return Err(AssetRegistryError::Import(format!(
+                "project import store {} has unsupported schema version {version}, expected {STORE_SCHEMA}",
+                store_root.display()
+            )));
         }
 
         let head: Self = toml::from_str(source)?;
@@ -52,7 +57,7 @@ impl HeadFile {
                 "project import HEAD is not canonical".to_owned(),
             ));
         }
-        Ok(Some(head))
+        Ok(head)
     }
 
     pub(super) fn canonical_bytes(&self) -> Result<Vec<u8>, AssetRegistryError> {

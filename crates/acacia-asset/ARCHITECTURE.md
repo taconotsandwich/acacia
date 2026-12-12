@@ -79,11 +79,11 @@ runs the same three actions behind `ImporterRequest` and
 ## Invariants and decisions
 
 1. The machine-local import tree holds writes, objects, locks and staging.
-   The tracked baseline supplies the generation when the live HEAD is
-   missing or foreign. A foreign baseline also reads as absent. The
-   writer discards stale live files under its lease and readers ignore
-   their objects. Current-format corruption is an error. Only
-   `publish_baseline` writes the tracked baseline.
+   The tracked baseline supplies the generation only when the live HEAD is
+   absent. A malformed store is an error. A HEAD with an unsupported schema
+   is refused without changing its tree, because the registry holds asset
+   IDs and importer settings. Store migrations run outside the engine.
+   Only `publish_baseline` writes the tracked baseline.
 2. A generation is immutable and content-addressed; HEAD moves by an
    atomic replace, so readers see the old or the complete one. A failed
    commit restores HEAD and removes its published generation.
@@ -132,9 +132,9 @@ runs the same three actions behind `ImporterRequest` and
 ## Testing
 
 - `src/tests/`: one directory per module; `src/tests/project_import_store/`
-  covers baselines, the fence, garbage collection, integrity, OS metadata
-  files, history rebasing, and durability and recovery after injected
-  commit faults, and `src/tests/registry/` pins the TOML form with an
+  covers baselines, schema refusal, the fence, garbage collection, integrity,
+  OS metadata files, history rebasing, and durability and recovery after
+  injected commit faults. `src/tests/registry/` pins the TOML form with an
   `insta` snapshot.
 - `breadth.acacia-asset` runs the tests with the default features.
 - The feature-coverage rows also check it without default features on

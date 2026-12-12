@@ -309,119 +309,59 @@ fn a_malformed_live_store_never_falls_back_to_the_baseline() {
 }
 
 #[test]
-fn an_outdated_live_store_without_a_baseline_is_absent() {
+fn a_foreign_live_store_is_refused_without_changing_its_files() {
     let fixture = BaselineProject::publish_first_import();
-    std::fs::remove_dir_all(fixture.baseline()).expect("remove baseline");
-    write_stale_head(&fixture.live());
-    let before = tree_snapshot(&fixture.live());
+    let live = fixture.live();
+    write_foreign_head(&live);
+    std::fs::write(live.join("old-layout"), b"foreign payload").expect("write foreign file");
+    let baseline_before = tree_snapshot(&fixture.baseline());
 
-    let store = ProjectImportStore::open(fixture.path()).expect("open without a usable HEAD");
-
-    assert!(!store.is_baseline());
-    assert!(store.generation_sha256().is_none());
-    assert!(store.registry().all_entries().is_empty());
-    assert!(!store.has_manifests());
-    assert!(ProjectImportStore::open_generation(fixture.path(), &fixture.generation).is_err());
-    assert_eq!(tree_snapshot(&fixture.live()), before);
-}
-
-#[test]
-fn an_outdated_live_store_falls_back_to_the_current_baseline_without_its_objects() {
-    let fixture = BaselineProject::publish_first_import();
-    write_stale_head(&fixture.live());
-    // A foreign object layout must not be validated against the current schema.
-    std::fs::create_dir(fixture.live().join("objects/old-algorithm")).expect("old object directory");
-    let before = tree_snapshot(&fixture.live());
-
-    let store = ProjectImportStore::open(fixture.path()).expect("open baseline");
-    let record = store
-        .manifest(&fixture.target)
-        .expect("baseline manifest")
-        .record_for_output(fixture.asset_id)
-        .expect("baseline record");
-
-    assert!(store.is_baseline());
-    assert_eq!(store.generation_sha256(), Some(&fixture.generation));
-    assert!(!store.record_outputs_are_valid(record).expect("check baseline objects"));
-    assert!(store.output_path(&fixture.target, fixture.asset_id).is_err());
-    assert!(store.read_output(&fixture.target, fixture.asset_id).is_err());
-    assert!(
-        ProjectImportStore::open_generation(fixture.path(), &fixture.generation)
-            .expect("open exact baseline generation")
-            .is_baseline()
+    let before = tree_snapshot(&live);
+    assert_schema_refused(ProjectImportStore::open(fixture.path()), &live);
+    assert_schema_refused(ProjectImportStore::open_immutable(fixture.path()), &live);
+    assert_schema_refused(
+        ProjectImportStore::open_generation(fixture.path(), &fixture.generation),
+        &live,
     );
-    assert_eq!(tree_snapshot(&fixture.live()), before);
+    assert_schema_refused(ProjectImportStore::begin_write(fixture.path()), &live);
+    assert_schema_refused(ProjectImportStore::acquire_write_fence(fixture.path()), &live);
+    assert_eq!(tree_snapshot(&live), before);
+
+    std::fs::remove_file(live.join(layout::LOCK_FILE)).expect("remove the writer lock");
+    let before = tree_snapshot(&live);
+    assert_schema_refused(ProjectImportStore::open(fixture.path()), &live);
+    assert_eq!(tree_snapshot(&live), before);
+    assert_schema_refused(ProjectImportStore::begin_write(fixture.path()), &live);
+    assert_eq!(tree_snapshot(&live), before);
+    assert_eq!(tree_snapshot(&fixture.baseline()), baseline_before);
 }
 
 #[test]
-fn an_outdated_baseline_is_absent_until_explicitly_published_again() {
+fn a_foreign_baseline_is_refused_without_changing_its_files() {
     let fixture = BaselineProject::create();
-    write_stale_head(&fixture.baseline());
-    let before = tree_snapshot(&fixture.baseline());
+    let baseline = fixture.baseline();
+    write_foreign_head(&baseline);
+    let before = tree_snapshot(&baseline);
 
-    let store = ProjectImportStore::open(fixture.path()).expect("open without a usable baseline");
-    assert!(!store.is_baseline());
-    assert!(store.generation_sha256().is_none());
-    assert!(store.registry().all_entries().is_empty());
-    assert!(!store.has_manifests());
-
-    let current = ProjectImportStore::begin_write(fixture.path())
-        .expect("begin import")
-        .commit()
-        .expect("commit a current generation");
-    assert_eq!(tree_snapshot(&fixture.baseline()), before);
-    let published = ProjectImportStore::publish_baseline(fixture.path()).expect("replace the stale baseline");
-    assert_eq!(current.generation_sha256(), Some(published.generation_sha256()));
-
-    std::fs::remove_dir_all(fixture.live()).expect("remove live store");
-    let store = ProjectImportStore::open(fixture.path()).expect("open republished baseline");
-    assert!(store.is_baseline());
-    assert_eq!(store.generation_sha256(), Some(published.generation_sha256()));
-    assert_eq!(
-        entries(&fixture.baseline().join("generations")),
-        [published.generation_sha256().as_str()]
+    assert_schema_refused(ProjectImportStore::open(fixture.path()), &baseline);
+    assert_schema_refused(ProjectImportStore::open_immutable(fixture.path()), &baseline);
+    assert_schema_refused(
+        ProjectImportStore::open_generation(fixture.path(), &fixture.generation),
+        &baseline,
     );
+    assert_schema_refused(ProjectImportStore::begin_write(fixture.path()), &baseline);
+    assert_eq!(tree_snapshot(&baseline), before);
 }
 
 #[test]
-fn an_import_replaces_the_entire_outdated_live_payload() {
+fn publishing_refuses_to_replace_a_foreign_baseline() {
     let fixture = BaselineProject::publish_first_import();
-    let old_store = ProjectImportStore::open(fixture.path()).expect("open first generation");
-    let old_object = old_store
-        .output_path(&fixture.target, fixture.asset_id)
-        .expect("resolve old object")
-        .expect("old object");
-    let stale_entry = fixture.live().join("old-layout");
-    std::fs::write(&stale_entry, b"obsolete").expect("old root entry");
-    write_stale_head(&fixture.live());
-    let baseline = tree_snapshot(&fixture.baseline());
+    let baseline = fixture.baseline();
+    write_foreign_head(&baseline);
+    let before = tree_snapshot(&baseline);
 
-    let mut write = ProjectImportStore::begin_write(fixture.path()).expect("begin rebuild");
-    assert_eq!(write.base_generation_sha256(), Some(&fixture.generation));
-    assert!(!old_object.exists());
-    assert!(!stale_entry.exists());
-    assert!(!fixture.live().join("assets.registry").exists());
-    assert!(!fixture.live().join("generations").exists());
-    add_output(
-        &mut write,
-        &fixture.target,
-        "assets/data/item.bin",
-        fixture.asset_id,
-        b"reimported",
-    );
-    let committed = write.commit().expect("commit rebuild");
-
-    let store = ProjectImportStore::open(fixture.path()).expect("reopen rebuilt store");
-    assert!(!store.is_baseline());
-    assert_eq!(store.generation_sha256(), committed.generation_sha256());
-    assert_ne!(store.generation_sha256(), Some(&fixture.generation));
-    assert_eq!(
-        store
-            .read_output(&fixture.target, fixture.asset_id)
-            .expect("read rebuilt object"),
-        Some(b"reimported".to_vec())
-    );
-    assert_eq!(tree_snapshot(&fixture.baseline()), baseline);
+    assert_schema_refused(ProjectImportStore::publish_baseline(fixture.path()), &baseline);
+    assert_eq!(tree_snapshot(&baseline), before);
 }
 
 #[test]
@@ -445,9 +385,21 @@ fn a_current_head_with_invalid_fields_is_neither_ignored_nor_removed() {
     assert_eq!(tree_snapshot(&fixture.live()), before);
 }
 
-fn write_stale_head(root: &Path) {
-    std::fs::write(root.join("assets.registry"), "schema = 1\nold_pointer = 42\n")
-        .expect("outdated HEAD with different fields");
+fn write_foreign_head(root: &Path) {
+    std::fs::write(root.join("assets.registry"), "schema = 1\nold_pointer = 42\n").expect("write a foreign HEAD");
+}
+
+fn assert_schema_refused<T>(result: Result<T, AssetRegistryError>, root: &Path) {
+    let Err(error) = result else {
+        panic!("foreign store should be refused");
+    };
+    assert_eq!(
+        error.to_string(),
+        format!(
+            "import error: project import store {} has unsupported schema version 1, expected 0",
+            canonical(root).display()
+        )
+    );
 }
 
 #[test]
