@@ -27,6 +27,7 @@ use acacia_ui_api::{
     UiCommandResultValueData, UiDocumentInstanceId, UiElementId, UiFocusDirection, UiHitTestResult,
     UiPresentationCommand, UiPresentationCommandData, UiPropertyId, UiSliceRef, UiValue,
 };
+use acacia_window::WindowId;
 
 use super::arena::{UiMessageArena, arena_slice};
 use super::collection::{apply_collection_diff, replace_collection};
@@ -36,7 +37,7 @@ use acacia_ui_mount::mounted::{MountedUiInstance, UiDocumentStore, UiHandleRefus
 pub(super) use acacia_ui_mount::presentation::element_owner as owner;
 use acacia_ui_mount::presentation::{
     UiBindingWrite, apply_presentation_bindings, clear_presentation_focus, move_presentation_focus,
-    presentation_binding, presentation_hit_test, set_presentation_binding, set_presentation_class,
+    presentation_binding, presentation_hit_test_window, set_presentation_binding, set_presentation_class,
     try_presentation_close_popup, try_presentation_focus, try_presentation_open_modal, try_presentation_open_popup,
     try_presentation_scroll_into_view,
 };
@@ -318,30 +319,17 @@ fn move_window_focus(
     Ok(UiCommandResultValue::none())
 }
 
-/// What is under a point on a window.
+/// What a press at a point on a window lands on, the way input lands it.
 ///
-/// The topmost canvas that has something under the point answers; when none
-/// does, the topmost canvas answers that nothing was hit, which is an answer
-/// about the window rather than a refusal.
+/// A point that lands on nothing is an answer about the window rather than a
+/// refusal; a window holding no canvas is refused.
 fn hit_test(
     world: &World,
     store: &UiDocumentStore,
     window: u64,
     position: [f32; 2],
 ) -> Result<UiHitTestResult, UiCommandError> {
-    let canvases = window_canvases(store, window);
-    let mut empty = None;
-    for canvas in canvases {
-        let Some(state) = store.get(canvas) else {
-            continue;
-        };
-        let hit = presentation_hit_test(world, state, position);
-        if hit.element.is_present() {
-            return Ok(hit);
-        }
-        empty.get_or_insert(hit);
-    }
-    empty.ok_or(UiCommandError::UnknownElement)
+    presentation_hit_test_window(world, store, WindowId(window), position).ok_or(UiCommandError::UnknownElement)
 }
 
 /// The explicitly requested mounted document, if it declares `binding`.

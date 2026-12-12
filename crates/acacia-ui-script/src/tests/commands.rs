@@ -239,3 +239,88 @@ fn a_collection_is_written_through_the_mount_that_declares_it() {
     assert_eq!(count.data(), Ok(UiValueData::Integer(1)));
     assert_eq!(refused(&world, unknown), UiCommandError::UnknownElement);
 }
+
+/// A host with a panel to mount a page at, and a menu written inside the
+/// panel that it can open below `#anchor`, over the page.
+const MOUNT_HOST: &str = concat!(
+    r#"<html><head><style>"#,
+    r#"html, body { margin: 0; padding: 0; width: 100%; height: 100%; }"#,
+    r#"#anchor { position: absolute; left: 20px; top: 20px; width: 40px; height: 10px; }"#,
+    r#"#panel { position: absolute; left: 20px; top: 40px; width: 100px; height: 100px; }"#,
+    r#"#menu { width: 60px; height: 30px; }"#,
+    r#"</style></head><body><div id="anchor"></div>"#,
+    r#"<div id="panel"><div id="menu"></div></div></body></html>"#,
+);
+
+/// A page filling whatever it is mounted at.
+const MOUNT_PAGE: &str = concat!(
+    r#"<html><head><style>"#,
+    r#"html, body { margin: 0; padding: 0; width: 100%; height: 100%; }"#,
+    r#"#target { width: 100%; height: 100%; }"#,
+    r#"</style></head><body><div id="target"></div></body></html>"#,
+);
+
+/// What a hit test queued for `at` on the primary window answers after a
+/// frame: the element, and the point measured from its box.
+fn hit_at(world: &mut World, at: [f32; 2]) -> (Option<UiElementId>, [f32; 2]) {
+    let command = queue(world, |commands| {
+        commands.hit_test_window(PRIMARY_WINDOW_ID.0, at[0], at[1])
+    });
+    frame(world);
+    let UiCommandResultValueData::HitTest(hit) = served(world, command) else {
+        panic!("a hit test answers a hit");
+    };
+    (hit.element.get(), [hit.local_x, hit.local_y])
+}
+
+#[test]
+fn hit_test_window_answers_for_a_mounted_canvas_and_a_host_popup_over_it() {
+    let (mut world, host) = world(MOUNT_HOST);
+    let page = add_canvas(&mut world, MOUNT_PAGE, PRIMARY_WINDOW_ID, 0);
+    let panel = element(&world, host, "panel");
+    {
+        let state = world
+            .resource_mut::<UiDocumentStore>()
+            .get_mut(page)
+            .expect("the page is mounted");
+        state.mount = Some(acacia_ui_mount::systems::mount::CanvasMount::new(
+            acacia_ui_mount::UICanvasMount { host, element: panel },
+        ));
+        acacia_ui_mount::systems::canvas_sync::mark_canvas_layout_dirty(state);
+    }
+    frame(&mut world);
+    let target = element(&world, page, "target");
+    let menu = element(&world, host, "menu");
+    assert_ne!(target, menu, "the two elements are told apart by their identity");
+
+    assert_eq!(hit_at(&mut world, [50.0, 50.0]), (Some(target), [30.0, 10.0]));
+
+    {
+        let store = world.resource_mut::<UiDocumentStore>();
+        let state = store.get_mut(host).expect("the host is mounted");
+        let anchor = state.dom().query_selector("#anchor").expect("authored");
+        let menu = state.dom().query_selector("#menu").expect("authored");
+        let below = acacia_ui_api::UiPopupPlacement {
+            side: acacia_ui_api::UiPopupSide::Bottom,
+            alignment: acacia_ui_api::UiPopupAlignment::Start,
+            offset: acacia_ui_api::UiLengthPercentage {
+                value: 0.0,
+                unit: acacia_ui_api::UiLengthPercentageUnit::Px,
+            },
+        };
+        assert!(state.open_popup(
+            menu,
+            acacia_ui_mount::UiPopupAnchor::Element(anchor),
+            below,
+            acacia_ui_mount::UiPopupBehavior::default(),
+        ));
+    }
+    frame(&mut world);
+
+    assert_eq!(
+        hit_at(&mut world, [50.0, 50.0]),
+        (Some(menu), [30.0, 20.0]),
+        "the menu is written inside the panel, and still drawn over the page mounted there"
+    );
+    assert_eq!(hit_at(&mut world, [70.0, 100.0]), (Some(target), [50.0, 60.0]));
+}
