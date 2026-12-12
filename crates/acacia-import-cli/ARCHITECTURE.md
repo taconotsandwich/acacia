@@ -97,8 +97,9 @@ force-imports the model and commits.
 - `src/tests/` covers role to target mapping, a whole project import,
   staging with dependencies, rejection of missing, unsafe, colliding
   and out-of-folder dependencies, unsupported extensions, the model
-  settings table, a service for another project, and publishing to the
-  import store. `import_external_fbx_from_env_path` is ignored and runs
+  settings table, a service for another project, publishing to the
+  import store, and the cache retry an import runs with: the one the
+  command names, else the project's setting. `import_external_fbx_from_env_path` is ignored and runs
   only on a file named by `ACACIA_TEST_FBX`.
 - `tests/integration/` imports FBX, OBJ, glTF and GLB fixtures with
   their textures, keeps registry settings on rerun, and rejects path

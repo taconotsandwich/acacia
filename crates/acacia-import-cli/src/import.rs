@@ -67,10 +67,7 @@ pub fn cmd_import_report(
         host_plugin_role(role),
         &target,
         RegistryValidationMode::Strict,
-        ImportPreparationControl {
-            cache_retry,
-            ..ImportPreparationControl::default()
-        },
+        preparation_control(cache_retry),
     )?;
     let (_, report) = import_service.import_all_report()?;
     for retried in &report.retried {
@@ -88,6 +85,16 @@ pub fn cmd_import_report(
         );
     }
     Ok(report)
+}
+
+/// The preparation an import runs with: `cache_retry` when the command names
+/// one, else `None`, so the service reads `[assets] import_cache_retry` from
+/// the project manifest.
+fn preparation_control(cache_retry: Option<ImportCacheRetry>) -> ImportPreparationControl {
+    ImportPreparationControl {
+        cache_retry,
+        ..ImportPreparationControl::default()
+    }
 }
 
 fn host_plugin_role(role: ImportRole) -> HostPluginRole {
