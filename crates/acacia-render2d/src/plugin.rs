@@ -34,16 +34,22 @@ pub struct SpritePlugin;
 impl Plugin for SpritePlugin {
     fn build(&self, app: &mut App) {
         acacia_render::render_texture_asset::register_render_texture_assets::<Camera2D>(app);
-        // ECS component registration.
-        app.world.register_component::<LocalTransform2D>("LocalTransform2D");
-        app.world.register_component::<GlobalTransform2D>("GlobalTransform2D");
-        app.world.register_component::<Camera2D>("Camera2D");
+        // ECS component registration. Every component here is plain data
+        // (asset handles are shared, not owned), so each is clonable and a
+        // node carrying them can be cloned.
+        app.world
+            .register_clonable_component::<LocalTransform2D>("LocalTransform2D");
+        app.world
+            .register_clonable_component::<GlobalTransform2D>("GlobalTransform2D");
+        app.world.register_clonable_component::<Camera2D>("Camera2D");
         crate::camera_viewports::register(app);
-        app.world.register_component::<YSort>("YSort");
-        app.world.register_component::<IsometricSort>("IsometricSort");
-        app.world.register_component::<ParallaxLayer>("ParallaxLayer");
-        app.world.register_component::<ParallaxOffset>("ParallaxOffset");
-        app.world.register_component::<SpriteRenderer>("SpriteRenderer");
+        app.world.register_clonable_component::<YSort>("YSort");
+        app.world.register_clonable_component::<IsometricSort>("IsometricSort");
+        app.world.register_clonable_component::<ParallaxLayer>("ParallaxLayer");
+        app.world
+            .register_clonable_component::<ParallaxOffset>("ParallaxOffset");
+        app.world
+            .register_clonable_component::<SpriteRenderer>("SpriteRenderer");
 
         // Node-file descriptor registration (silently no-op when the
         // NodeComponentRegistry resource isn't present — e.g., headless tests
@@ -105,3 +111,7 @@ impl Plugin for SpritePlugin {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "tests/plugin/mod.rs"]
+mod tests;
