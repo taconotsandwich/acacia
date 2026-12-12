@@ -34,6 +34,7 @@ li { display: list-item; }
 details > summary:first-of-type { display: list-item; list-style: disclosure-closed inside; padding-left: 1.25em; }
 details:open > summary:first-of-type { list-style-type: disclosure-open; }
 progress, button, input, select, textarea { display: inline-block; }
+input[type="hidden" i] { display: none; }
 kbd[acacia-input-action] { display: inline-block; }
 head, style, script, link, meta, title, template { display: none; }
 [hidden]:not([hidden="false"]) { display: none; }
@@ -97,7 +98,7 @@ th[acacia-sortable] { cursor: pointer; }
 "#;
 
 const UA_CONTROL_DEFAULTS_CSS: &str = r#"
-button {
+button, input[type="button" i], input[type="submit" i], input[type="reset" i] {
     box-sizing: border-box;
     background-color: #efefef;
     border-width: 1px;
