@@ -58,8 +58,10 @@ fn command_chord(app: &mut App, key: &str) {
 fn palette_open(app: &App, entity: acacia_core::Entity) -> bool {
     let store = app.world.resource::<UiDocumentStore>();
     let document = store.get(entity).unwrap();
-    acacia_ui_mount::presentation_visible(document, document.element_handle("command-palette-backdrop").unwrap())
-        .unwrap()
+    let dialog = document
+        .resolve(document.element_handle("command-palette-dialog").unwrap())
+        .unwrap();
+    document.view().is_open_popup(dialog)
 }
 
 #[test]

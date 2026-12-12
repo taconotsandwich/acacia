@@ -132,8 +132,8 @@ Package: `acacia-editor`. Zone: tooling.
   `inspector_redesign.rs`.
 - The editor driver these tests share routes menu shortcuts with Control
   as the primary modifier on every host; `tests/macos_menu_bar.rs` routes
-  them with Command, as the macOS menu bar does. The macOS step
-  `fast.editor-ui-macos-menu-bar` runs it, and no other step does.
+  Cmd+K as the macOS menu bar does and checks the palette dialog's open
+  state. Only `fast.editor-ui-macos-menu-bar` runs it.
 - `examples/editor_perf/`: the editor-perf harness; its checks in
   `examples/editor_perf/tests.rs` run as the `editor_perf` test.
 - Steps: `breadth.acacia-editor-ui`, `breadth.acacia-editor-ui.doc`,
