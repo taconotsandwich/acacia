@@ -7,8 +7,12 @@
 //! them as XSETTINGS, KDE keeps them in its own file, and Android's
 //! `ViewConfiguration` answers them. On Wayland, GNOME's settings portal
 //! reports the interval once and then each change as it happens. Where
-//! none is set, and on the web, which keeps its own where this crate does
-//! not reach, the common default stands.
+//! none is set the common default stands.
+//!
+//! The web always keeps the common default: a browser exposes neither the
+//! user's interval nor a click count on pointer events, whose `detail` the
+//! Pointer Events specification leaves at 0, so no page can learn the
+//! limits.
 
 use acacia_window::WindowDoubleClickConfig;
 use winit::event_loop::ActiveEventLoop;
