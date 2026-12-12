@@ -6,7 +6,6 @@ use {acacia_ui_input::test_support::keyed, acacia_ui_input::test_support::tree};
 pub(super) fn document_structure() {
     for tag in [
         "div",
-        "span",
         "section",
         "header",
         "footer",
@@ -41,6 +40,23 @@ pub(super) fn document_structure() {
         let layout = state.layout_rect(node).unwrap();
         assert_eq!([layout.width, layout.height], [81.0, 32.0], "{tag}");
         assert_eq!(state.element_handle("identity"), state.element_handle("box"));
+    }
+    {
+        // A span is inline: CSS 2.1 §10.3.1 and §10.6.1 leave width and height
+        // without effect on it, and an inline-block span takes both.
+        let markup = concat!(
+            r#"<html><head><style>.box { width: 81px; height: 32px; }</style></head><body>"#,
+            r#"<span id="inline" class="box"></span>"#,
+            r#"<span id="atomic" class="box" style="display: inline-block"></span>"#,
+            r#"</body></html>"#,
+        );
+        let (world, entity) = input_canvas(markup, 200, 100);
+        let state = canvas(&world, entity);
+        let inline = node_index(&world, entity, "#inline");
+        assert_eq!(state.style(inline).display, acacia_ui_style::Display::Inline);
+        assert_eq!(state.layout_rect(inline).unwrap().width, 0.0, "span");
+        let atomic = state.layout_rect(node_index(&world, entity, "#atomic")).unwrap();
+        assert_eq!([atomic.width, atomic.height], [81.0, 32.0], "inline-block span");
     }
     {
         let markup = concat!(
