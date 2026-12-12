@@ -111,7 +111,7 @@ pub struct EnginePackageSpec {
 }
 
 const CATALOG_TOML: &str = include_str!("../catalog/packages.toml");
-const ENGINE_PACKAGE_CATALOG_SCHEMA_V1: u32 = 1;
+const ENGINE_PACKAGE_CATALOG_SCHEMA: u32 = 0;
 
 #[derive(Debug, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -192,7 +192,7 @@ fn parsed_catalog() -> &'static [EnginePackageSpec] {
         let file = toml::from_str::<EnginePackageCatalogFile>(CATALOG_TOML)
             .unwrap_or_else(|err| panic!("failed to parse engine package catalog: {err}"));
         assert_eq!(
-            file.schema, ENGINE_PACKAGE_CATALOG_SCHEMA_V1,
+            file.schema, ENGINE_PACKAGE_CATALOG_SCHEMA,
             "engine package catalog schema mismatch"
         );
         validate_raw_catalog(&file.packages);

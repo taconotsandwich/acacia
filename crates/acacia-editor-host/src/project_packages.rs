@@ -4,7 +4,7 @@ use std::{
 };
 
 use acacia_engine_packages::{
-    EDITOR_BUILD_MANIFEST_FILE, EditorPackageBuildManifest, parse_editor_package_build_manifest_v1,
+    EDITOR_BUILD_MANIFEST_FILE, EditorPackageBuildManifest, parse_editor_package_build_manifest,
 };
 use acacia_paths::install::InstallLayout;
 use acacia_project::manifest::ProjectManifest;
@@ -29,7 +29,7 @@ fn startup_editor_package_manifest() -> Result<Option<EditorPackageBuildManifest
     if let Some(path) = std::env::var_os("ACACIA_EDITOR_PACKAGE_MANIFEST").map(PathBuf::from) {
         let text = std::fs::read_to_string(&path).map_err(|err| format!("read {}: {err}", path.display()))?;
         let manifest =
-            parse_editor_package_build_manifest_v1(&text).map_err(|err| format!("parse {}: {err}", path.display()))?;
+            parse_editor_package_build_manifest(&text).map_err(|err| format!("parse {}: {err}", path.display()))?;
         return Ok(Some(manifest));
     }
 
@@ -39,7 +39,7 @@ fn startup_editor_package_manifest() -> Result<Option<EditorPackageBuildManifest
     };
     let text = std::fs::read_to_string(&path).map_err(|err| format!("read {}: {err}", path.display()))?;
     let manifest =
-        parse_editor_package_build_manifest_v1(&text).map_err(|err| format!("parse {}: {err}", path.display()))?;
+        parse_editor_package_build_manifest(&text).map_err(|err| format!("parse {}: {err}", path.display()))?;
     Ok(Some(manifest))
 }
 

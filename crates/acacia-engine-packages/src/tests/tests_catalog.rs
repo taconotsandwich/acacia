@@ -423,33 +423,31 @@ fn editor_package_build_manifest_reports_missing_packages() {
 }
 
 #[test]
-fn editor_package_build_manifest_parser_accepts_only_v1() {
+fn editor_package_build_manifest_parser_requires_the_current_schema() {
     let core = resolve_engine_packages(std::iter::empty::<&str>()).unwrap();
     let manifest = EditorPackageBuildManifest::new("core", &core);
     let text = serde_json::to_string(&manifest).unwrap();
-    assert_eq!(
-        parse_editor_package_build_manifest_v1(&text).unwrap(),
-        manifest
-    );
+    assert_eq!(parse_editor_package_build_manifest(&text).unwrap(), manifest);
 
+    let unsupported_schema = EDITOR_BUILD_MANIFEST_SCHEMA + 1;
     let mut unsupported = serde_json::to_value(&manifest).unwrap();
-    unsupported["schema"] = serde_json::json!(u32::MAX);
+    unsupported["schema"] = serde_json::json!(unsupported_schema);
     assert!(matches!(
-        parse_editor_package_build_manifest_v1(&unsupported.to_string()),
-        Err(EditorPackageBuildManifestV1ParseError::UnsupportedSchema { actual: u32::MAX })
+        parse_editor_package_build_manifest(&unsupported.to_string()),
+        Err(EditorPackageBuildManifestParseError::UnsupportedSchema { actual }) if actual == unsupported_schema
     ));
 
     let mut missing = serde_json::to_value(&manifest).unwrap();
     missing.as_object_mut().unwrap().remove("schema");
     assert!(matches!(
-        parse_editor_package_build_manifest_v1(&missing.to_string()),
-        Err(EditorPackageBuildManifestV1ParseError::InvalidJson(_))
+        parse_editor_package_build_manifest(&missing.to_string()),
+        Err(EditorPackageBuildManifestParseError::InvalidJson(_))
     ));
 
     let mut inexact = serde_json::to_value(&manifest).unwrap();
     inexact["unexpected"] = serde_json::json!(true);
     assert!(matches!(
-        parse_editor_package_build_manifest_v1(&inexact.to_string()),
-        Err(EditorPackageBuildManifestV1ParseError::InvalidJson(_))
+        parse_editor_package_build_manifest(&inexact.to_string()),
+        Err(EditorPackageBuildManifestParseError::InvalidJson(_))
     ));
 }

@@ -97,7 +97,8 @@ them when asked. It then adds the contracts: `editor-build-profiles`,
    a dedicated server; `managed-server-headlessness` checks the resolved
    graphs.
 7. `catalog_hash` covers the package catalog and the managed source
-   catalog, so an editor build manifest goes stale with either.
+   catalog, so an editor build manifest goes stale with either. The catalog,
+   editor build profiles and editor build manifests each check their schema.
 8. Managed props conditions must select exactly the files
    `ManagedProjectSources::selected_files` selects, for every bundled
    profile and single-package closure, so one define cannot match

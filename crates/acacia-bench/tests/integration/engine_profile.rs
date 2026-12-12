@@ -87,7 +87,10 @@ fn main() {
     .unwrap();
     fs::write(
         root.join("crates/acacia-engine-packages/profiles/editor/core.toml"),
-        "schema = 1\nid = \"core\"\nname = \"Core\"\npackages = []\n",
+        format!(
+            "schema = {}\nid = \"core\"\nname = \"Core\"\npackages = []\n",
+            acacia_engine_packages::EDITOR_BUILD_PROFILE_SCHEMA
+        ),
     )
     .unwrap();
     fs::write(

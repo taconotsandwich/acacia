@@ -33,7 +33,10 @@ fn requested_profile_resolves_bundled_comma_list_and_toml_paths() {
     let profile_path = directory.path().join("custom.toml");
     write_file(
         &profile_path,
-        "schema = 1\nid = \"custom\"\nname = \"Custom\"\npackages = [\"acacia-rendering2d\"]\n",
+        &format!(
+            "schema = {}\nid = \"custom\"\nname = \"Custom\"\npackages = [\"acacia-rendering2d\"]\n",
+            acacia_engine_packages::EDITOR_BUILD_PROFILE_SCHEMA
+        ),
     );
     let from_file = resolve_requested(&root, Some(profile_path.to_str().unwrap()))
         .unwrap()
@@ -317,7 +320,10 @@ fn main() {}
     );
     write_file(
         &root.join("crates/acacia-engine-packages/profiles/editor/core.toml"),
-        "schema = 1\nid = \"core\"\nname = \"Core\"\npackages = []\n",
+        &format!(
+            "schema = {}\nid = \"core\"\nname = \"Core\"\npackages = []\n",
+            acacia_engine_packages::EDITOR_BUILD_PROFILE_SCHEMA
+        ),
     );
     write_file(
         &root.join("benchmarks.toml"),

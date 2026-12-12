@@ -1,4 +1,4 @@
-schema = 1
+schema = 0
 id = "editor-core"
 name = "Editor UI + Core"
 packages = ["acacia-editor"]

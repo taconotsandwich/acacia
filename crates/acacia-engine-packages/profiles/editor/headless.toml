@@ -1,4 +1,4 @@
-schema = 1
+schema = 0
 id = "headless"
 name = "Headless"
 # The full engine toolchain without the editor GUI: every optional non-editor

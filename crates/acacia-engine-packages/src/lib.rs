@@ -31,15 +31,15 @@ pub use features::{
 };
 pub use managed::{is_editor_managed_engine_assembly, managed_engine_package_define, managed_engine_package_defines};
 pub use manifest::{
-    EDITOR_BUILD_MANIFEST_FILE, EDITOR_BUILD_MANIFEST_SCHEMA_V1, EditorPackageBuildManifest,
-    EditorPackageBuildManifestV1ParseError, parse_editor_package_build_manifest_v1,
+    EDITOR_BUILD_MANIFEST_FILE, EDITOR_BUILD_MANIFEST_SCHEMA, EditorPackageBuildManifest,
+    EditorPackageBuildManifestParseError, parse_editor_package_build_manifest,
 };
 pub use platform::{
     PLATFORM_BUILD_PACKAGE, PLATFORM_BUILD_TARGETS, PlatformBuildTargetSpec, enabled_platform_build_targets,
     host_platform_package_id, platform_build_target, platform_build_targets,
 };
 pub use profiles::{
-    EDITOR_BUILD_PROFILE_DIR, EDITOR_BUILD_PROFILE_SCHEMA_V1, EditorBuildProfile, EditorBuildProfileError,
+    EDITOR_BUILD_PROFILE_DIR, EDITOR_BUILD_PROFILE_SCHEMA, EditorBuildProfile, EditorBuildProfileError,
     ResolvedEditorBuildProfile, editor_build_profile_root, list_bundled_editor_build_profiles,
     list_editor_build_profiles, load_bundled_editor_build_profile, load_editor_build_profile,
     load_named_editor_build_profile, resolve_bundled_editor_build_profile, resolve_custom_editor_build_packages,

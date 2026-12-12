@@ -1,4 +1,4 @@
-schema = 1
+schema = 0
 id = "2d"
 name = "2D Editor"
 packages = [
