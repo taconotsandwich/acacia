@@ -140,7 +140,7 @@ fn analysis_accepts_complete_audio_settings() {
     )
     .unwrap();
     let analysis = AudioImporter.analyze(&request).expect("analyze audio");
-    assert_eq!(analysis.action_variant(), importer.metadata().algorithm_version);
+    assert_eq!(analysis.action_variant(), AudioImporter.metadata().algorithm_version);
 }
 
 #[test]
