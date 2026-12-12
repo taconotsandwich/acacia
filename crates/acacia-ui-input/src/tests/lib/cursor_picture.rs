@@ -25,7 +25,14 @@ const PICTURE_PIXELS: [u8; 16] = [
 /// `format`, holding `pixels`.
 fn atex(width: u32, height: u32, format: acacia_image::ImageFormat, pixels: &[u8]) -> Vec<u8> {
     let mut bytes = acacia_image::ATEX_MAGIC.to_vec();
-    for value in [1, width, height, format.stable_id(), 1, pixels.len() as u32] {
+    for value in [
+        acacia_image::ATEX_VERSION,
+        width,
+        height,
+        format.stable_id(),
+        1,
+        pixels.len() as u32,
+    ] {
         bytes.extend_from_slice(&value.to_le_bytes());
     }
     bytes.extend_from_slice(pixels);
