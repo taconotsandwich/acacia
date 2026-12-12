@@ -41,11 +41,22 @@ pub fn role(state: &MountedUiInstance, node: u32) -> Option<UiSemanticRole> {
     None
 }
 
-/// The role HTML-AAM gives a static table's `th`, by the HTML table model's
-/// header rule (HTML §4.9.12): a column header when no data cell covers its
-/// rows, else a row header when none covers its columns, else a cell. Before
-/// the table is laid out its grid is unknown, and a header is a column header.
+/// The role HTML-AAM gives a static table's `th`. Its `scope` (HTML §4.9.10)
+/// names a row or row group header, or a column or column group header,
+/// outright. A missing or unknown keyword is the automatic state, where the
+/// HTML table model's header rule decides (HTML §4.9.12): a column header
+/// when no data cell covers its rows, else a row header when none covers its
+/// columns, else a cell. Before the table is laid out its grid is unknown,
+/// and such a header is a column header.
 fn header_role(state: &MountedUiInstance, node: u32) -> UiSemanticRole {
+    let scope = state.view().value(node, "scope").unwrap_or_default();
+    let scope_is = |keywords: [&str; 2]| keywords.iter().any(|keyword| scope.eq_ignore_ascii_case(keyword));
+    if scope_is(["row", "rowgroup"]) {
+        return UiSemanticRole::RowHeader;
+    }
+    if scope_is(["col", "colgroup"]) {
+        return UiSemanticRole::ColumnHeader;
+    }
     let tree = &state.layout_tree;
     let placed = state
         .view()

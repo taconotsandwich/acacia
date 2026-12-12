@@ -512,6 +512,31 @@ pub(super) fn collections() {
     }
 }
 
+pub(super) fn table_header_scope() {
+    let (mut world, entity) = input_canvas(
+        concat!(
+            r#"<html><body><table>"#,
+            r#"<tr><th></th><th>A</th></tr>"#,
+            r#"<tr><th>Column</th><td>1</td></tr>"#,
+            r#"<tr><td>2</td><th scope="ROW">Row</th></tr>"#,
+            r#"<tr><td>3</td><th scope="sideways">Plain</th></tr>"#,
+            r#"<tr><th scope="col">Scoped</th><td>4</td></tr>"#,
+            r#"</table></body></html>"#,
+        ),
+        200,
+        200,
+    );
+    let tree = semantics(&mut world, entity);
+    let role = |name| named(&tree, name).role;
+    assert_eq!(role("Row"), acacia_ui_mount::UiSemanticRole::RowHeader);
+    assert_eq!(role("Scoped"), acacia_ui_mount::UiSemanticRole::ColumnHeader);
+    assert_eq!(
+        role("Plain"),
+        acacia_ui_mount::UiSemanticRole::Cell,
+        "an unknown scope leaves the header rule, and data shares its row and column"
+    );
+}
+
 pub(super) fn components() {
     let markup = r#"<html><head><acacia-component name="x-card"><acacia-param name="title" default="Fallback"></acacia-param><label class="title">$title</label></acacia-component></head><body><div id="one"><x-card></x-card></div><div id="two"><x-card title="Ready"></x-card></div></body></html>"#;
     let (mut world, entity) = input_canvas(markup, 200, 100);

@@ -268,7 +268,8 @@ const SLOT_ATTRIBUTES: &[&str] = &["slot"];
 /// Attributes the collection projection surface reads: the collection an
 /// element repeats, the template it repeats, and the key that names each
 /// repetition. The key stands on the template's own root because it identifies
-/// one record, not the element the records are projected into.
+/// one record, not the element the records are projected into. The table
+/// attributes give a cell's spans and a header's `scope`.
 const COLLECTION_ATTRIBUTES: &[&str] = &[
     "acacia-items",
     "acacia-item-template",
@@ -279,6 +280,7 @@ const COLLECTION_ATTRIBUTES: &[&str] = &[
     "colspan",
     "rowspan",
     "span",
+    "scope",
 ];
 
 /// What the engine does with an authored element.

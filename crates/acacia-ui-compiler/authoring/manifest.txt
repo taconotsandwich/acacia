@@ -192,6 +192,7 @@ entry 3ad7fc50-6999-519b-82df-267f200c32d4 property scroll-snap-type acacia-ui-s
 entry 3b08a785-1a44-5904-b455-41963b6dd797 element s acacia-ui-core.element.s coverage=ui_document_text
 entry 3b333bb3-b11c-51bf-a65b-845781a45821 keyword padding-box acacia-ui-style.keyword.padding-box coverage=ui_style_cascade
 entry 3c00c8c4-fb37-50e9-8a7c-28ac657e9abe keyword pinch-zoom acacia-ui-style.keyword.pinch-zoom coverage=ui_style_cascade
+entry 3cd20ef5-b9cc-594e-bd11-27ab49df5567 attribute scope acacia-ui-core.attribute.scope coverage=ui_collections
 entry 3d781f12-6978-5f42-9209-7c58c6e92e63 keyword base-select acacia-ui-style.keyword.base-select coverage=ui_style_cascade
 entry 3dca4b14-5c14-5454-a29b-a2a0ecbbb18a element selectedcontent acacia-ui-core.element.selectedcontent coverage=ui_controls
 entry 3eaa63ff-d93c-5c63-9fb9-219e195e291f attribute rel acacia-ui-core.attribute.rel coverage=ui_document_structure
