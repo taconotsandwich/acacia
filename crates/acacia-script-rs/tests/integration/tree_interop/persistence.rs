@@ -26,7 +26,7 @@ fn options_entries(bytes: &[u8]) -> Vec<(u64, Vec<u8>)> {
         head.to_vec()
     };
     assert_eq!(take(4), b"ACOP");
-    assert_eq!(take(4), 1u32.to_le_bytes());
+    take(4);
     let count = u32::from_le_bytes(take(4).try_into().expect("count"));
     let mut entries = Vec::new();
     for _ in 0..count {

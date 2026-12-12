@@ -99,8 +99,7 @@ public partial class SerializationGoldenTests
     private static byte[] RawNestedArrays(int arrays)
     {
         var bytes = new List<byte>();
-        bytes.AddRange("AVAL"u8.ToArray());
-        bytes.AddRange(new byte[] { 1, 0, BinaryValueReader.TagTable });
+        bytes.AddRange(TableHeader());
         AddU32(bytes, 1);
         AddU32(bytes, 1);
         bytes.Add((byte)'v');
@@ -117,8 +116,7 @@ public partial class SerializationGoldenTests
     private static byte[] RawTable(params (string Key, long Value)[] entries)
     {
         var bytes = new List<byte>();
-        bytes.AddRange("AVAL"u8.ToArray());
-        bytes.AddRange(new byte[] { 1, 0, BinaryValueReader.TagTable });
+        bytes.AddRange(TableHeader());
         AddU32(bytes, (uint)entries.Length);
         foreach ((string key, long value) in entries)
         {
@@ -132,6 +130,15 @@ public partial class SerializationGoldenTests
         }
 
         return bytes.ToArray();
+    }
+
+    private static byte[] TableHeader()
+    {
+        var header = new byte[7];
+        BinaryValueReader.Magic.CopyTo(header);
+        BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(4, 2), BinaryValueReader.Format);
+        header[6] = BinaryValueReader.TagTable;
+        return header;
     }
 
     private static void AddU32(List<byte> bytes, uint value)

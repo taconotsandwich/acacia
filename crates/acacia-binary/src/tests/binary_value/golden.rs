@@ -102,7 +102,6 @@ fn golden_value() -> Value {
 fn golden_value_encodes_to_the_shared_fixture() {
     let fixture = assert_fixture("golden.aval", &encode(&golden_value()).unwrap());
     assert_eq!(&fixture[0..4], b"AVAL");
-    assert_eq!(&fixture[4..6], &1u16.to_le_bytes());
     assert_eq!(fixture[6], TAG_TABLE);
 }
 

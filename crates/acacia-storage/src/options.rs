@@ -6,7 +6,7 @@ use super::{PersistenceError, PersistenceManager, clock::now_unix_seconds, expec
 
 const OPTIONS_KEY: &str = "options.bin";
 const MAGIC: &[u8; 4] = b"ACOP";
-const FORMAT: u32 = 1;
+const FORMAT: u32 = 0;
 
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct OptionsDocument {

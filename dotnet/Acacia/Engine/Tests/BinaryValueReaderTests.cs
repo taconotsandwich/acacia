@@ -162,10 +162,12 @@ public class BinaryValueReaderTests
     {
         byte[] binary = Aval.Document(a => a.Table(("type", v => v.Str("T"))));
         // The u16 version sits directly after the 4-byte magic.
-        binary[4] = 0xFF;
-        binary[5] = 0xFF;
+        const ushort unsupported = BinaryValueReader.Format + 1;
+        BinaryPrimitives.WriteUInt16LittleEndian(binary.AsSpan(4, 2), unsupported);
         var error = Assert.Throws<FormatException>(() => BinaryValueReader.Parse(binary));
-        Assert.Equal($"Binary value: unsupported version {ushort.MaxValue}; expected 1.", error.Message);
+        Assert.Equal(
+            $"Binary value: unsupported version {unsupported}; expected {BinaryValueReader.Format}.",
+            error.Message);
     }
 
     [Fact]
@@ -265,8 +267,10 @@ public class BinaryValueReaderTests
 
     private static byte[] Header()
     {
-        // Magic + little-endian u16 version 1.
-        return new byte[] { (byte)'A', (byte)'V', (byte)'A', (byte)'L', 1, 0 };
+        var bytes = new byte[6];
+        BinaryValueReader.Magic.CopyTo(bytes);
+        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(4, 2), BinaryValueReader.Format);
+        return bytes;
     }
 
     private static byte[] U32(uint value)

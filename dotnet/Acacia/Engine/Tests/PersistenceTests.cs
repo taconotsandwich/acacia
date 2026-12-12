@@ -130,11 +130,11 @@ public class PersistenceTests
     [Fact]
     public void SaveSystem_Accepts_Only_Current_Schema()
     {
-        Assert.Equal(1, SaveSystem.SaveSchema);
         SaveSystem.RequireSaveSchema(SaveSystem.SaveSchema);
+        const int unsupported = SaveSystem.SaveSchema + 1;
         var error = Assert.Throws<InvalidOperationException>(() =>
-            SaveSystem.RequireSaveSchema(long.MaxValue));
-        Assert.Equal($"Save data: unsupported version {long.MaxValue}; expected 1.", error.Message);
+            SaveSystem.RequireSaveSchema(unsupported));
+        Assert.Equal($"Save data: unsupported version {unsupported}; expected {SaveSystem.SaveSchema}.", error.Message);
     }
 
     [Serializable]

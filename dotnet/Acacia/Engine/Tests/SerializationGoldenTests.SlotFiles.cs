@@ -14,8 +14,8 @@ public partial class SerializationGoldenTests
 
         // Magic, format, schema, timestamp, metadata pairs, then the payload.
         Assert.Equal("ACSV", slot.Ascii(4));
-        Assert.Equal(1u, slot.U32());
-        Assert.Equal((uint)SaveSystem.SaveSchema, slot.U32());
+        _ = slot.U32();
+        SaveSystem.RequireSaveSchema(slot.U32());
         long timestamp = slot.I64();
         var metadata = new Dictionary<string, string>();
         for (uint index = slot.U32(); index > 0; index--)

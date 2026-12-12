@@ -418,8 +418,8 @@ fn a_defaults_key_without_a_declared_field_is_rejected() {
 fn a_repeated_defaults_key_is_rejected() {
     // A `Table` holds each key once, so the writer cannot produce this blob:
     // spell out the AVAL bytes of a root table that carries `speed` twice.
-    let mut bytes = b"AVAL".to_vec();
-    bytes.extend_from_slice(&1u16.to_le_bytes());
+    let mut bytes = acacia_binary::binary_value::encode_table(&acacia_binary::Table::new()).unwrap();
+    bytes.truncate(6);
     bytes.push(6); // table
     bytes.extend_from_slice(&2u32.to_le_bytes());
     for value in [1.0f64, 2.0] {

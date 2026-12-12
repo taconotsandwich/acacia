@@ -19,7 +19,7 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 
 const MAGIC: [u8; 4] = *b"ATYP";
-const FORMAT_VERSION: u16 = 1;
+const FORMAT_VERSION: u16 = 0;
 
 /// Encode a typed value into the `.acaciadata` payload envelope.
 ///

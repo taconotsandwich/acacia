@@ -13,14 +13,13 @@ use crate::{
 const REVIEWED_STATE: &str =
     "level=forest-temple; score=4200; health=87; inventory=[bronze-key,healing-herb,moon-shard]";
 const REVIEWED_METADATA: &str = "character=Aria; checkpoint=forest-gate";
-const REVIEWED_CONTAINER: &str =
-    "ACSV format=1 schema=1 with timestamp inside the captured save-call wall-clock bounds";
+const REVIEWED_CONTAINER: &str = "ACSV with a supported header and a timestamp inside the save-call bounds";
 const SAVE_LIVE_UNCHANGED: &str = "equals the recorded pre-save live-state projection digest";
 const LOAD_LIVE_UNCHANGED: &str = "equals the recorded pre-load live-state projection digest";
 const CORRUPT_SLOT_UNCHANGED: &str = "equals recorded corrupt payload digest D";
-const MAXIMUM_SCHEMA_SLOT_UNCHANGED: &str = "equals recorded maximum-schema container digest D";
+const NEWER_SCHEMA_SLOT_UNCHANGED: &str = "equals recorded newer-schema container digest D";
 const INVALID_DATA_ERROR: &str = "PersistenceError::InvalidData";
-const UNSUPPORTED_SCHEMA_ERROR: &str = "typed unsupported-schema error with actual schema version u32::MAX";
+const UNSUPPORTED_SCHEMA_ERROR: &str = "typed unsupported-schema error with a newer schema";
 
 impl AcceptanceWorld {
     pub fn record_reviewed_persistence_then(&mut self, assertion: ReviewedPersistenceAssertion) -> Result<(), String> {
@@ -90,7 +89,7 @@ impl AcceptanceWorld {
                     if observation.load_outcome
                         == (RollbackLoadOutcome::UnsupportedSchema {
                             expected: REVIEWED_SCHEMA,
-                            actual: u32::MAX,
+                            actual: REVIEWED_SCHEMA + 1,
                         })
                     {
                         UNSUPPORTED_SCHEMA_ERROR.to_owned()
@@ -120,7 +119,7 @@ impl AcceptanceWorld {
                     .ok_or_else(|| "reviewed persistence scenario was not installed".to_owned())?;
                 let expected = match scenario {
                     PersistenceScenario::CorruptRollback => CORRUPT_SLOT_UNCHANGED,
-                    PersistenceScenario::UnsupportedSchemaRollback => MAXIMUM_SCHEMA_SLOT_UNCHANGED,
+                    PersistenceScenario::UnsupportedSchemaRollback => NEWER_SCHEMA_SLOT_UNCHANGED,
                     _ => {
                         return Err(format!("slot rollback assertion does not belong to {scenario:?}"));
                     }
@@ -176,15 +175,15 @@ impl AcceptanceWorld {
                 [
                     ("load.error-class", UNSUPPORTED_SCHEMA_ERROR),
                     ("live-state.projection-digest", LOAD_LIVE_UNCHANGED),
-                    ("save-slot.digest", MAXIMUM_SCHEMA_SLOT_UNCHANGED),
+                    ("save-slot.digest", NEWER_SCHEMA_SLOT_UNCHANGED),
                 ],
                 RollbackExpectation::UnsupportedSchema {
                     expected: REVIEWED_SCHEMA,
-                    actual: u32::MAX,
+                    actual: REVIEWED_SCHEMA + 1,
                 },
                 RollbackLoadOutcome::UnsupportedSchema {
                     expected: REVIEWED_SCHEMA,
-                    actual: u32::MAX,
+                    actual: REVIEWED_SCHEMA + 1,
                 },
             ),
             _ => return Ok(()),
@@ -350,9 +349,9 @@ fn corrupt_controls() -> [ControlAttempt; 3] {
 fn unsupported_schema_controls() -> [ControlAttempt; 3] {
     [
         ControlAttempt {
-            id: "control.persistence-unsupported-schema-rollback.accepts-maximum-schema",
+            id: "control.persistence-unsupported-schema-rollback.accepts-newer-schema",
             observation_id: "load.error-class",
-            mutated_value: "accepted maximum-schema save slot",
+            mutated_value: "accepted newer-schema save slot",
             mutation: RollbackMutation::AcceptsInput,
             detected_as: RollbackViolation::UnexpectedLoadOutcome,
         },
