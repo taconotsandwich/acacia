@@ -234,90 +234,30 @@ public sealed partial class WeaverTests
         Assert.Contains("maps to tag 1", error.Message);
     }
 
-    [Fact]
-    public void Tier47_weaves_math_struct_collection_tags_through_value_forwarders_and_shims()
+    [Theory]
+    [InlineData(CollectionFixtureFlaw.DictionaryLdflda, "managed address")]
+    [InlineData(CollectionFixtureFlaw.SetLdflda, "managed address")]
+    [InlineData(CollectionFixtureFlaw.ConcreteDictionarySink, "concrete Dictionary")]
+    [InlineData(CollectionFixtureFlaw.ConcreteProjectionSink, "Keys")]
+    [InlineData(CollectionFixtureFlaw.CollectionsMarshal, "CollectionsMarshal")]
+    [InlineData(CollectionFixtureFlaw.CustomComparer, "custom comparer")]
+    [InlineData(CollectionFixtureFlaw.UnsupportedMember, "no live-view equivalent")]
+    [InlineData(CollectionFixtureFlaw.ObjectSink, "concrete Dictionary")]
+    [InlineData(CollectionFixtureFlaw.ReferenceEqualsNull, "System.Object::ReferenceEquals")]
+    [InlineData(CollectionFixtureFlaw.GetType, "System.Object::GetType")]
+    [InlineData(CollectionFixtureFlaw.SetObjectSink, "concrete HashSet")]
+    [InlineData(CollectionFixtureFlaw.MixedProjectionProducer, "mixed or non-woven projection producers")]
+    [InlineData(CollectionFixtureFlaw.MixedDictionaryEnumeratorProducer, "mixed or non-woven collection producers")]
+    [InlineData(CollectionFixtureFlaw.MixedSetEnumeratorProducer, "mixed or non-woven collection producers")]
+    [InlineData(CollectionFixtureFlaw.MixedCompoundDictionaryLocal, "concrete Dictionary")]
+    [InlineData(CollectionFixtureFlaw.CompoundDictionaryLocalAddress, "concrete Dictionary")]
+    public void Tier45_collection_misuse_is_rejected_loudly(
+        CollectionFixtureFlaw flaw, string expected)
     {
-        var dll = BuildTier47MathCollectionFixtureAssembly();
-        Weaver.Run(new WeaveOptions(dll, ReferencePaths));
-
-        using var woven = AssemblyDefinition.ReadAssembly(dll);
-        var type = woven.MainModule.GetType(MathCollectionScriptFqn);
-        Assert.NotNull(type);
-        Assert.DoesNotContain(type.Fields, field =>
-            field.Name is "V2Array" or "V3List" or "V4ToQuaternion" or "QuaternionSet");
-
-        var arrayGet = Assert.Single(type.Methods, method => method.Name == "<V2Array>k__ArrayGet");
-        var arraySet = Assert.Single(type.Methods, method => method.Name == "<V2Array>k__ArraySet");
-        var arrayLength = Assert.Single(type.Methods, method => method.Name == "<V2Array>k__ArrayLen");
-        var arraySetAll = Assert.Single(
-            type.Methods, method => method.Name == "<V2Array>k__ArraySetAll");
-        Assert.Equal(1, CountCalls(arrayGet.Body.Instructions, "ReadArrayElementValue"));
-        Assert.Equal(1, CountCalls(arraySet.Body.Instructions, "WriteArrayElementValue"));
-        Assert.Equal(1, CountCalls(arrayLength.Body.Instructions, "ReadArrayLength"));
-        Assert.Equal(1, CountCalls(arraySetAll.Body.Instructions, "WriteArrayValue"));
-        Assert.Equal("System.Numerics.Vector2", arrayGet.ReturnType.FullName);
-        Assert.Equal("System.Numerics.Vector2", arraySet.Parameters[1].ParameterType.FullName);
-        Assert.True(HasLdcI4(arrayGet.Body.Instructions, 8));
-        Assert.True(HasLdcI4(arraySet.Body.Instructions, 8));
-
-        var listShim = Assert.Single(type.Methods, method => method.Name == "<V3List>k__ListShim");
-        var listSetAll = Assert.Single(
-            type.Methods, method => method.Name == "<V3List>k__ListSetAll");
-        Assert.Single(type.Fields, field => field.Name == "<V3List>k__ListShimCache");
-        Assert.Equal(1, CountCalls(listShim.Body.Instructions, "CreateListShim"));
-        Assert.Equal(1, CountCalls(listSetAll.Body.Instructions, "WriteWholeListValue"));
-        Assert.True(HasLdcI4(listShim.Body.Instructions, 9));
-        Assert.True(HasLdcI4(listSetAll.Body.Instructions, 9));
-        var listShimType = Assert.IsType<GenericInstanceType>(listShim.ReturnType);
-        Assert.Equal("System.Numerics.Vector3", Assert.Single(listShimType.GenericArguments).FullName);
-
-        var dictionaryShim = Assert.Single(
-            type.Methods, method => method.Name == "<V4ToQuaternion>k__DictionaryShim");
-        var dictionarySetAll = Assert.Single(
-            type.Methods, method => method.Name == "<V4ToQuaternion>k__DictionarySetAll");
-        Assert.Single(
-            type.Fields, field => field.Name == "<V4ToQuaternion>k__DictionaryShimCache");
-        Assert.Equal(1, CountCalls(dictionaryShim.Body.Instructions, "CreateDictionaryShim"));
-        Assert.Equal(1, CountCalls(
-            dictionarySetAll.Body.Instructions, "WriteWholeDictionaryValue"));
-        Assert.True(HasLdcI4(dictionaryShim.Body.Instructions, 10));
-        Assert.True(HasLdcI4(dictionaryShim.Body.Instructions, 11));
-        Assert.True(HasLdcI4(dictionarySetAll.Body.Instructions, 10));
-        Assert.True(HasLdcI4(dictionarySetAll.Body.Instructions, 11));
-        var dictionaryShimType = Assert.IsType<GenericInstanceType>(dictionaryShim.ReturnType);
-        Assert.Equal("System.Numerics.Vector4", dictionaryShimType.GenericArguments[0].FullName);
-        Assert.Equal("System.Numerics.Quaternion", dictionaryShimType.GenericArguments[1].FullName);
-
-        var setShim = Assert.Single(
-            type.Methods, method => method.Name == "<QuaternionSet>k__HashSetShim");
-        var setSetAll = Assert.Single(
-            type.Methods, method => method.Name == "<QuaternionSet>k__HashSetSetAll");
-        Assert.Single(type.Fields, field => field.Name == "<QuaternionSet>k__HashSetShimCache");
-        Assert.Equal(1, CountCalls(setShim.Body.Instructions, "CreateHashSetShim"));
-        Assert.Equal(1, CountCalls(setSetAll.Body.Instructions, "WriteWholeHashSetValue"));
-        Assert.True(HasLdcI4(setShim.Body.Instructions, 11));
-        Assert.True(HasLdcI4(setSetAll.Body.Instructions, 11));
-        var setShimType = Assert.IsType<GenericInstanceType>(setShim.ReturnType);
-        Assert.Equal("System.Numerics.Quaternion", Assert.Single(setShimType.GenericArguments).FullName);
-
-        var exercise = type.Methods.Single(method => method.Name == "Exercise");
-        Assert.Equal(1, CountCalls(exercise.Body.Instructions, "<V2Array>k__ArrayGet"));
-        Assert.Equal(1, CountCalls(exercise.Body.Instructions, "<V2Array>k__ArraySet"));
-        Assert.Equal(1, CountCalls(exercise.Body.Instructions, "<V2Array>k__ArrayLen"));
-        Assert.Equal(1, CountCalls(exercise.Body.Instructions, "<V3List>k__ListShim"));
-        Assert.Equal(1, CountCalls(exercise.Body.Instructions, "<V4ToQuaternion>k__DictionaryShim"));
-        Assert.Equal(1, CountCalls(exercise.Body.Instructions, "<QuaternionSet>k__HashSetShim"));
-        Assert.DoesNotContain(exercise.Body.Instructions, instruction =>
-            instruction.Operand is MethodReference method &&
-            method.DeclaringType.Resolve()?.FullName is
-                "System.Collections.Generic.List`1" or
-                DictionaryOpenTypeFullName or HashSetOpenTypeFullName);
-
-        var replace = type.Methods.Single(method => method.Name == "Replace");
-        Assert.DoesNotContain(replace.Body.Instructions, instruction => instruction.OpCode == OpCodes.Stfld);
-        Assert.Equal(1, CountCalls(replace.Body.Instructions, "<V2Array>k__ArraySetAll"));
-        Assert.Equal(1, CountCalls(replace.Body.Instructions, "<V3List>k__ListSetAll"));
-        Assert.Equal(1, CountCalls(replace.Body.Instructions, "<V4ToQuaternion>k__DictionarySetAll"));
-        Assert.Equal(1, CountCalls(replace.Body.Instructions, "<QuaternionSet>k__HashSetSetAll"));
+        var dll = BuildTier45CollectionFixtureAssembly(flaw: flaw);
+        var error = Assert.Throws<WeaverException>(
+            () => Weaver.Run(new WeaveOptions(dll, ReferencePaths)));
+        Assert.Contains(expected, error.Message);
+        Assert.Contains(CollectionScriptFqn, error.Message);
     }
 }

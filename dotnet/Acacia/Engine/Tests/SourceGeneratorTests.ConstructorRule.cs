@@ -2,7 +2,6 @@ using System.Collections.Immutable;
 using System.Text.Json;
 using Acacia.SourceGenerator;
 using Microsoft.CodeAnalysis;
-using Microsoft.CodeAnalysis.CSharp;
 using Xunit;
 
 namespace Acacia.Engine.Tests;
@@ -175,45 +174,5 @@ public partial class SourceGeneratorTests
         Assert.Equal("ACASER001", error.Id);
         Assert.Contains("Field 'Head' on 'Probe.Panel' uses 'Probe.Node', which editor window state cannot store", error.GetMessage(), StringComparison.Ordinal);
         Assert.Contains("needs an accessible parameterless constructor", error.GetMessage(), StringComparison.Ordinal);
-    }
-
-    private static void AssertNoErrors(ImmutableArray<Diagnostic> diagnostics, Compilation output)
-    {
-        Assert.DoesNotContain(diagnostics, d => d.Severity == DiagnosticSeverity.Error);
-        Assert.DoesNotContain(
-            output.GetDiagnostics(TestContext.Current.CancellationToken),
-            d => d.Severity == DiagnosticSeverity.Error);
-    }
-
-    /// <summary>
-    /// Runs <paramref name="generator"/> on <paramref name="userCode"/> that references an
-    /// assembly built from <paramref name="librarySource"/>. The library is referenced as a
-    /// compilation, the way the IDE references a project, so its internal members are
-    /// visible to the generator without being accessible to the consumer.
-    /// </summary>
-    private static GeneratorRunResult RunGeneratorWithLibrary(
-        IIncrementalGenerator generator,
-        string librarySource,
-        string userCode,
-        out Compilation outputCompilation,
-        out ImmutableArray<Diagnostic> diagnostics)
-    {
-        CSharpCompilation library = CSharpCompilation.Create(
-            "ExternalLibrary",
-            new[] { CSharpSyntaxTree.ParseText(librarySource) },
-            PlatformReferences(),
-            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
-        Assert.DoesNotContain(
-            library.GetDiagnostics(TestContext.Current.CancellationToken),
-            d => d.Severity == DiagnosticSeverity.Error);
-        CSharpCompilation compilation = CSharpCompilation.Create(
-            "LibraryConsumer",
-            new[] { CSharpSyntaxTree.ParseText(userCode) },
-            PlatformReferences().Append(library.ToMetadataReference()),
-            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary).WithAllowUnsafe(true));
-
-        GeneratorDriver driver = CSharpGeneratorDriver.Create(new[] { generator.AsSourceGenerator() });
-        driver = driver.RunGeneratorsAndUpdateCompilation(compilation, out outputCompilation, out diagnostics);
-        return Assert.Single(driver.GetRunResult().Results);
     }
 }

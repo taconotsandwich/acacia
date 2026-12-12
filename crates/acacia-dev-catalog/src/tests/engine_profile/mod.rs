@@ -16,6 +16,7 @@ use crate::{
     test_support::{catalog_step, owned},
 };
 
+mod managed;
 mod scoped_hosts;
 
 fn workspace_inventory() -> CargoInventory {

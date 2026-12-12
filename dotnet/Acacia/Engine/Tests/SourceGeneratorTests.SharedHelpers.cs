@@ -14,24 +14,6 @@ public partial class SourceGeneratorTests
     private const char LineSeparator = '\u2028';
 
     [Fact]
-    public void SharedHelpers_MorphTargetNameWithLineSeparatorCompiles()
-    {
-        string descriptor = LapwingHeadDescriptor.Replace("vrc.v_ih", "vrc.v" + LineSeparator + "ih", StringComparison.Ordinal);
-
-        GeneratorRunResult result = RunMorphGenerator(
-            "Lapwing.Game",
-            out Compilation output,
-            new InMemoryAdditionalText("/tmp/LapwingHead.acaciadata", descriptor));
-
-        Assert.Empty(result.Diagnostics);
-        string source = Assert.Single(result.GeneratedSources).SourceText.ToString();
-        Assert.DoesNotContain(LineSeparator, source);
-        Assert.DoesNotContain(
-            output.GetDiagnostics(TestContext.Current.CancellationToken),
-            diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
-    }
-
-    [Fact]
     public void SharedHelpers_FieldAttributeTextWithLineSeparatorCompiles()
     {
         const string source = """

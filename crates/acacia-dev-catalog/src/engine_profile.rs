@@ -10,14 +10,17 @@ use std::{
 use acacia_dev_support::process::{VERIFIER_HELPER_TIMEOUT, run_captured_command};
 use acacia_engine_packages::{
     CargoFeatureContext, EDITOR_CORE_PACKAGE, REQUIRED_ENGINE_PACKAGE, ResolvedEnginePackages,
-    cargo_features_for_package, catalog, editor_build_profile_root, managed_engine_package_defines, package_spec,
-    resolve_bundled_editor_build_profile, resolve_editor_build_plan, resolve_editor_engine_packages,
+    cargo_features_for_package, catalog, editor_build_profile_root, managed_engine_package_defines,
+    managed_sources::ManagedSourceCatalog, package_spec, resolve_bundled_editor_build_profile,
+    resolve_editor_build_plan, resolve_editor_engine_packages,
 };
 use cargo_metadata::Metadata;
 use serde::Serialize;
 
 use crate::covering;
 
+#[path = "engine_profile/managed.rs"]
+mod managed;
 #[path = "engine_profile/rewrite.rs"]
 mod rewrite;
 
@@ -190,12 +193,22 @@ pub fn derive_profile_from_paths(
             roots.insert(EDITOR_CORE_PACKAGE);
         }
     }
+    match managed_reach(root, &members, paths)? {
+        managed::Reach::Packages(packages) => roots.extend(packages),
+        managed::Reach::Full => {
+            let full = resolve_bundled_editor_build_profile("full").map_err(|error| error.to_string())?;
+            return Ok(build_plan(root, "derived", "full".to_owned(), &full.packages));
+        }
+    }
     for path in paths {
         let full_path = root.join(path);
         if full_path.is_file()
             && let Ok(text) = std::fs::read_to_string(&full_path)
         {
             roots.extend(feature_gate_packages(&text));
+            if path.ends_with(".cs") {
+                roots.extend(managed::define_packages(&text));
+            }
         }
     }
     let optional = roots
@@ -211,6 +224,31 @@ pub fn derive_profile_from_paths(
         "derived".to_owned()
     };
     Ok(build_plan(root, "derived", label, &resolved))
+}
+
+/// What the C# files among `paths` reach together: the paths a C# project
+/// outside the workspace holds.
+fn managed_reach(root: &Path, members: &[(PathBuf, String)], paths: &[String]) -> Result<managed::Reach, String> {
+    let mut packages = BTreeSet::new();
+    let outside = paths
+        .iter()
+        .filter(|path| covering::owner(members, Path::new(path)).is_none())
+        .collect::<Vec<_>>();
+    if outside.is_empty() {
+        return Ok(managed::Reach::Packages(packages));
+    }
+    let projects = covering::managed::projects(root, members)?;
+    let sources = ManagedSourceCatalog::load(root)?;
+    for path in outside {
+        if covering::managed::holders(&projects, path).is_empty() {
+            continue;
+        }
+        match managed::reach(&sources, Path::new(path)) {
+            managed::Reach::Packages(reached) => packages.extend(reached),
+            managed::Reach::Full => return Ok(managed::Reach::Full),
+        }
+    }
+    Ok(managed::Reach::Packages(packages))
 }
 
 /// Non-optional workspace reverse dependencies (normal, build and dev).

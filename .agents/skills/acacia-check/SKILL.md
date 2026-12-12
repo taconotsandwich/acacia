@@ -41,8 +41,17 @@ gate.
   relative to the repository root: every step whose cargo command builds or
   tests the workspace member holding it, or a member whose code depends on
   it directly. A member whose tests alone use it (a dev-dependency) is
-  checked only by steps that compile its tests. A path no member holds is
-  named on stderr and selects nothing.
+  checked only by steps that compile its tests. A path a C# project holds
+  also keeps every step that builds that project. A C# project is a
+  tracked `*.csproj` no member holds; it holds its folder (the innermost
+  project wins), the files its items and imports link from outside it,
+  and `Directory.Build.props`, `Directory.Build.targets` and `global.json`
+  at or above it. A step builds the project its `dotnet build` or `dotnet
+  test` names; a cargo step with `needs=dotnet` builds every library
+  (neither a test project nor an executable); a step builds what its
+  producers build, and every project those reference. A path no member or
+  C# project holds, or whose C# projects no step builds, is named on
+  stderr.
 - `--step`, `--only` and `--covering` together keep the union.
 - `--kind libtest|nextest|dotnet` keeps the steps of that test runner,
   after the tier and id filters.
@@ -79,8 +88,11 @@ their fixture producers, `just lint` and dotnet steps to an engine profile:
   paths and their transitive non-optional dependents, their owning catalog
   packages, any package named by a `feature = "<id>"` or
   `feature = "editor-package-<id>"` gate in a changed file, and the
-  `requires` closure. With no changed paths, or when asked with
-  `--engine-profile full`, the profile is `full`.
+  `requires` closure. A C# path no member owns adds the packages its
+  `managed-sources.toml` group requires and those its
+  `ACACIA_ENGINE_PACKAGE_<ID>` guards name; an engine or editor common
+  file, or an unmapped path, derives `full`. With no changed paths, or
+  when asked with `--engine-profile full`, the profile is `full`.
 - `just plan` prints the resolved profile, whether it was given or derived,
   and the enabled packages behind it.
 - Steps at default features on a scoped host are rewritten to
@@ -160,8 +172,8 @@ Linux (`any any-dev-only-host host dev-only-host linux web no-std`) and
 every platform tier on macOS and Windows, and the host gates leave out
 what this machine can't run.
 
-For paths no workspace member holds, run `just check` with `--only` or
-`--step` filters naming the steps of that area instead.
+For the paths `--covering` names on stderr, run `just check` with
+`--only` or `--step` filters naming the steps of that area instead.
 
 ## Single-crate clippy
 

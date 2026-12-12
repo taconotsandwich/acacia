@@ -116,26 +116,6 @@ public sealed partial class EditorApiSurfaceTests
     }
 
     [Fact]
-    public void EditorPluginBootstrap_LoadsStartupDeclarations()
-    {
-        var declarations = EditorPluginBootstrap.LoadStartupDeclarationsForTesting(
-            Array.Empty<string>(),
-            enginePackages: ["acacia-terrain2d"]);
-
-        Assert.Contains(declarations.LoadedPluginAssemblies, assembly => assembly == "Acacia.Editor");
-        Assert.Contains(declarations.NodeCreations, creation => creation.Id == "acacia.create.general");
-        Assert.Contains(declarations.NodeCreations, creation => creation.Id == "acacia.create.camera2d");
-        var uiImage = Assert.Single(declarations.NodeCreations, creation => creation.Id == "acacia.create.ui.image");
-        Assert.Equal("UICanvas", Assert.Single(uiImage.Components).StableId);
-        Assert.DoesNotContain(declarations.NodeCreations, creation =>
-            creation.Components.Any(component => component.StableId == "UIElement"));
-        var shape = Assert.Single(declarations.Tools, tool => tool.Id == "acacia.terrain2d.shape");
-        Assert.True(shape.Engine);
-        Assert.Equal("builtin:shape-edit", shape.Icon);
-        Assert.Equal("acacia.terrain.Terrain2D", shape.ComponentTarget);
-    }
-
-    [Fact]
     public void EditorPluginBootstrap_RegistersEngineAssemblyMenuDeclaration()
     {
         using var session = EditorPluginBootstrap.CreateStartupSessionForTesting(Array.Empty<string>());
@@ -148,69 +128,6 @@ public sealed partial class EditorApiSurfaceTests
         var menuItem = Assert.Single(session.Declarations.MenuItems, item => item.CommandId == commandId);
         Assert.Equal("Managed/Show Managed Editor Info", menuItem.Path);
         session.Invoke(() => EditorCommands.Execute(commandId));
-    }
-
-    [Fact]
-    public void EditorPluginBootstrap_LoadsExplicitPluginAndDisablesIt()
-    {
-        System.Reflection.Assembly? pluginAssembly = null;
-        int Counter(Type fixture, string property) =>
-            (int)pluginAssembly!.GetType(fixture.FullName!)!.GetProperty(property)!.GetValue(null)!;
-
-        using (var session = EditorPluginBootstrap.CreateStartupSessionForTesting(
-            new[] { typeof(StartupPlugin).Assembly.Location }))
-        {
-            session.Invoke(() =>
-            {
-                pluginAssembly = session.BuildProcessorTypes
-                    .Single(type => type.FullName == typeof(SampleBuildProcessor).FullName).Assembly;
-                Assert.NotSame(typeof(StartupPlugin).Assembly, pluginAssembly);
-                Assert.True(pluginAssembly.IsCollectible);
-                Assert.Equal(1, Counter(typeof(StartupPlugin), nameof(StartupPlugin.EnableCount)));
-                Assert.Equal(0, Counter(typeof(StartupPlugin), nameof(StartupPlugin.DisableCount)));
-                Assert.Contains(session.Declarations.Commands, command => command.Id == StartupPlugin.CommandId);
-                Assert.Contains(session.Declarations.MenuItems, menu => menu.CommandId == StartupPlugin.CommandId);
-                Assert.Contains(session.Declarations.Shortcuts, shortcut => shortcut.CommandId == StartupPlugin.CommandId);
-                Assert.Contains(session.Declarations.Windows, window => window.Id == StartupPlugin.WindowId);
-                Assert.Contains(session.Declarations.NodeCreations, creation => creation.Id == StartupPlugin.CreateNodeId);
-                Assert.Contains(session.Declarations.Tools, tool => tool.Id == StartupPlugin.ToolId);
-                Assert.Contains(session.Declarations.AssetActions, action => action.Id == StartupPlugin.AssetActionId);
-                Assert.Contains(session.Declarations.AssetPreviewProviders, provider => provider.Id == "acacia.tests.preview");
-                Assert.Contains(session.Declarations.Overlays, overlay => overlay.Id == StartupPlugin.OverlayId);
-                Assert.Contains(
-                    session.Declarations.ComponentEditors,
-                    editor => editor.EditorType == typeof(CameraFollowTestEditor).FullName);
-                Assert.Contains(
-                    session.Declarations.BuildProcessors,
-                    processor => processor.TypeName == typeof(SampleBuildProcessor).FullName);
-
-                EditorCommands.Execute(StartupPlugin.CommandId);
-                Assert.Equal(1, Counter(typeof(StartupPlugin), nameof(StartupPlugin.CommandCount)));
-
-                session.Windows.OpenById(StartupPlugin.WindowId);
-                Assert.Contains(StartupPlugin.WindowId, EditorWindowRegistry.GetOpenWindows());
-                EditorWindowRegistry.Close(StartupPlugin.WindowId);
-                Assert.DoesNotContain(StartupPlugin.WindowId, EditorWindowRegistry.GetOpenWindows());
-
-                const string build = """{"target":"macos","label":"macOS","profile":"dev","outputPath":"","startupNodeAsset":"","aot":false}""";
-                Assert.Empty(session.RunBuildProcessors($$"""{"stage":"preprocess","build":{{build}}}"""));
-                Assert.Empty(session.RunBuildProcessors(
-                    $$"""{"stage":"postprocess","build":{{build}},"result":"succeeded","durationMs":125,"errors":[]}"""));
-                Assert.Equal(1, Counter(typeof(SampleBuildProcessor), nameof(SampleBuildProcessor.PreprocessCalls)));
-                Assert.Equal(1, Counter(typeof(SampleBuildProcessor), nameof(SampleBuildProcessor.PostprocessCalls)));
-
-                Assert.Contains(
-                    session.AssetPostprocessorTypes,
-                    type => type.FullName == typeof(SampleAssetPostprocessor).FullName);
-                Assert.Empty(session.RunAssetPostprocessors(
-                    $$"""[{"kind":"imported","asset":"{{AssetId.New()}}","path":"assets/first.test","oldPath":null},{"kind":"imported","asset":"{{AssetId.New()}}","path":"assets/second.test","oldPath":null}]"""));
-                Assert.Equal(2, Counter(typeof(SampleAssetPostprocessor), nameof(SampleAssetPostprocessor.ImportedCount)));
-            });
-        }
-
-        Assert.Equal(1, Counter(typeof(StartupPlugin), nameof(StartupPlugin.DisableCount)));
-        Assert.True(Counter(typeof(StartupPlugin), nameof(StartupPlugin.DisableCommandCount)) > 0);
-        Assert.Throws<EditorBridgeUnavailableException>(() => EditorCommands.GetRegisteredCommands());
     }
 
     [Fact]

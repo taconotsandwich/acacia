@@ -101,4 +101,105 @@ public partial class SourceGeneratorTests
             context.Unload();
         }
     }
+
+    private const string SnapshotWindowSource = """
+        using System;
+        using System.Collections.Generic;
+        using System.Globalization;
+        using System.Linq;
+        using Acacia.Editor.Windows;
+        using Acacia.Engine.Serialization;
+
+        namespace SnapshotEditor;
+
+        public enum Tab { Scene, Assets = 3 }
+
+        [Serializable]
+        public struct Cursor
+        {
+            public int Line;
+            public float Column;
+        }
+
+        [Serializable]
+        public sealed class Node
+        {
+            public string Label = "";
+            public List<double> Weights = new();
+        }
+
+        public sealed class Inspector : EditorWindow
+        {
+            public int Count;
+            public string Title = "";
+            public Tab Tab;
+            public int? Pinned;
+            public Guid Selection;
+            public int[] Recent = Array.Empty<int>();
+            public List<string> History = new();
+            public Dictionary<string, int> Widths = new(StringComparer.OrdinalIgnoreCase);
+            public HashSet<Tab> Open = new();
+            public Cursor Cursor;
+            public Node? Head;
+            [NonSerialized] public int Transient;
+        }
+
+        public static class InspectorPins
+        {
+            public static void Fill(Inspector window)
+            {
+                window.Count = -12;
+                window.Title = "Insp\u00e9cteur \u4e16";
+                window.Tab = Tab.Assets;
+                window.Pinned = 7;
+                window.Selection = new Guid("0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0");
+                window.Recent = new[] { 3, 1, 2 };
+                window.History = new List<string> { "b", "a" };
+                window.Widths = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase)
+                {
+                    ["Name"] = 120,
+                    ["Type"] = 80,
+                };
+                window.Open = new HashSet<Tab> { Tab.Scene, Tab.Assets };
+                window.Cursor = new Cursor { Line = 4, Column = 2.5f };
+                window.Head = new Node { Label = "root", Weights = new List<double> { 0.5, -1.25 } };
+                window.Transient = 99;
+            }
+
+            public static byte[] Save()
+            {
+                var window = new Inspector();
+                Fill(window);
+                return TreeSerializer.Write(window);
+            }
+
+            public static string Load(byte[] bytes)
+            {
+                var window = new Inspector();
+                TreeSerializer.ReadInto(ref window, bytes, TreeLoadMode.Strict);
+                return Describe(window);
+            }
+
+            public static string Describe(Inspector window) => string.Join("|", new[]
+            {
+                window.Count.ToString(CultureInfo.InvariantCulture),
+                window.Title,
+                window.Tab.ToString(),
+                window.Pinned?.ToString(CultureInfo.InvariantCulture) ?? "null",
+                window.Selection.ToString(),
+                string.Join(",", window.Recent),
+                string.Join(",", window.History),
+                ReferenceEquals(window.Widths.Comparer, StringComparer.OrdinalIgnoreCase) ? "ignore-case" : "ordinal",
+                string.Join(",", window.Widths.OrderBy(entry => entry.Key, StringComparer.Ordinal)
+                    .Select(entry => entry.Key + "=" + entry.Value)),
+                string.Join(",", window.Open.OrderBy(tab => tab)),
+                window.Cursor.Line + "," + window.Cursor.Column.ToString(CultureInfo.InvariantCulture),
+                window.Head is null
+                    ? "null"
+                    : window.Head.Label + ":" + string.Join(
+                        ",", window.Head.Weights.Select(w => w.ToString(CultureInfo.InvariantCulture))),
+                "transient=" + window.Transient,
+            });
+        }
+        """;
 }

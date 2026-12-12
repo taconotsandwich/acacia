@@ -546,13 +546,6 @@ public partial class ProjectSettingsTests
         Assert.Equal(4, diagnostics.Count);
     }
 
-    private static void LoadDataAsset(string id, string toml)
-    {
-        var assetId = id.StartsWith("settings://", StringComparison.Ordinal)
-            ? AssetId.FromStableName(id)
-            : AssetId.Parse(id);
-        Assert.Equal(0, DataBridge.CacheDataAsset(assetId, TestDataPayload.Encode(toml)));
-    }
     [Fact]
     public void MotionBlur_AuthorsItsAmountAndRejectsInvalidSettings()
     {

@@ -11,6 +11,7 @@ acacia-dev-support = { path = "../acacia-dev-support" }
 acacia-engine-packages = { path = "../acacia-engine-packages" }
 acacia-module-files = { path = "../acacia-module-files" }
 cargo_metadata = { workspace = true }
+roxmltree = "=0.21.2"
 serde.workspace = true
 serde_json.workspace = true
 syn = { version = "=3.0.9", features = ["full", "visit"] }
@@ -18,7 +19,6 @@ toml = { workspace = true, features = ["parse"] }
 
 [dev-dependencies]
 toml = { workspace = true, features = ["display"] }
-roxmltree = "=0.21.2"
 tempfile.workspace = true
 
 [lints]

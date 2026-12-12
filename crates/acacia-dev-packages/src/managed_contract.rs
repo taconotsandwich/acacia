@@ -89,7 +89,13 @@ pub(crate) fn run(args: Vec<String>) -> Result<(), String> {
 fn contract_input(root: &Path) -> Result<ContractInput, String> {
     let sources = ManagedSourceCatalog::load(root)?;
     let mut inputs = Vec::new();
-    for project in sources.projects {
+    // The contract compiles the assemblies; their test projects build
+    // against them, so the assemblies' sources are what it checks.
+    let assemblies = sources
+        .projects
+        .into_iter()
+        .filter(|project| PROJECTS.contains(&project.project.as_str()));
+    for project in assemblies {
         let directory = root.join(&project.project).parent().unwrap().to_path_buf();
         for group in project.groups {
             let mut requirements = group.requirements;

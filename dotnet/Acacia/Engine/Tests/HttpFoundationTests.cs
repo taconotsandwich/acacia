@@ -571,9 +571,6 @@ public sealed partial class HttpFoundationTests
     }
 }
 
-[CollectionDefinition("Acacia HTTP", DisableParallelization = true)]
-public sealed class AcaciaHttpCollection;
-
 internal sealed record HttpClientRequestDto(
     [property: JsonPropertyName("playerId")] string PlayerId);
 

@@ -1,5 +1,6 @@
 //! The steps that check a change: those that build or test a member the
-//! change touches, or a member that depends on one directly.
+//! change touches, or a member that depends on one directly, and those that
+//! build a C# project holding a changed path.
 
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -12,6 +13,8 @@ use crate::{
     package_steps::request,
     step_catalog::{CatalogStep, catalog_steps},
 };
+
+pub mod managed;
 
 /// The workspace members a step builds or tests.
 #[derive(Debug, Eq, PartialEq)]
@@ -127,33 +130,53 @@ pub fn owner<'a>(members: &'a [(PathBuf, String)], path: &Path) -> Option<&'a st
         .map(|(_, name)| name.as_str())
 }
 
-/// The steps that check a change to `paths`, and the paths no member holds.
+/// The steps that check a change to `paths`, and the paths they leave to be
+/// checked by hand.
 #[derive(Debug, Eq, PartialEq)]
 pub struct Covering {
     /// Step ids, in catalog order.
     pub steps: Vec<String>,
+    /// The paths no member and no C# project holds.
     pub unowned: Vec<String>,
+    /// The paths held by C# projects, none of which a step builds.
+    pub unbuilt: Vec<String>,
 }
 
 /// The steps among `steps` that build or test a member holding one of
 /// `paths`, or the whole workspace; that build a member whose code depends
-/// on one directly; or that test a member whose tests do.
+/// on one directly; that test a member whose tests do; or that build a C#
+/// project among `projects` holding one of `paths`.
 pub fn covering(
     steps: &[CatalogStep],
     members: &[(PathBuf, String)],
     dependents: &BTreeMap<String, BTreeMap<String, Use>>,
+    projects: &[managed::Project],
     paths: &[String],
 ) -> Result<Covering, String> {
     let mut changed = BTreeSet::new();
+    let mut held = Vec::new();
     let mut unowned = Vec::new();
     for path in paths {
-        match owner(members, Path::new(path)) {
-            Some(name) => {
-                changed.insert(name);
-            }
-            None => unowned.push(path.clone()),
+        let member = owner(members, Path::new(path));
+        let holders = managed::holders(projects, path);
+        if let Some(name) = member {
+            changed.insert(name);
+        } else if holders.is_empty() {
+            unowned.push(path.clone());
+        }
+        if !holders.is_empty() {
+            held.push((path, holders));
         }
     }
+    let changed_projects = held
+        .iter()
+        .flat_map(|(_, holders)| holders.iter().copied())
+        .collect::<BTreeSet<_>>();
+    let by_id = steps
+        .iter()
+        .map(|step| (step.id.as_str(), step))
+        .collect::<BTreeMap<_, _>>();
+    let mut built = BTreeSet::new();
     // Each member the change reaches, with the least of it a step must
     // compile to check the change.
     let mut reached = BTreeMap::<&str, Use>::new();
@@ -168,6 +191,7 @@ pub fn covering(
     }
     let mut ids = Vec::new();
     for step in steps {
+        let builds = managed::reach(step, &by_id, projects);
         let covers = match reach(step)? {
             Reach::Workspace => !changed.is_empty(),
             Reach::Members { packages, tests } => packages.iter().any(|name| match reached.get(name.as_str()) {
@@ -175,31 +199,47 @@ pub fn covering(
                 Some(Use::Tests) => tests,
                 None => false,
             }),
-        };
+        } || !builds.is_disjoint(&changed_projects);
         if covers {
             ids.push(step.id.clone());
         }
+        built.extend(builds);
     }
-    Ok(Covering { steps: ids, unowned })
+    let unbuilt = held
+        .into_iter()
+        .filter(|(_, holders)| holders.is_disjoint(&built))
+        .map(|(path, _)| path.clone())
+        .collect();
+    Ok(Covering {
+        steps: ids,
+        unowned,
+        unbuilt,
+    })
 }
 
 /// `acacia-dev-catalog covering <paths>`: `paths` is a JSON array of paths
 /// relative to the workspace root. Prints the id of each step that checks a
-/// change to them, one per line in catalog order, and names each path no
-/// member holds on stderr.
+/// change to them, one per line in catalog order, and names on stderr each
+/// path no member or C# project holds and each whose C# projects no step
+/// builds.
 pub fn print(paths: &str) -> Result<(), String> {
     let paths = serde_json::from_str::<Vec<String>>(paths)
         .map_err(|error| format!("covering takes a JSON array of paths: {error}"))?;
     let root = acacia_dev_support::workspace_root()?;
     let metadata = acacia_dev_support::workspace_metadata(&root)?;
+    let members = members(&root, &metadata)?;
     let covering = covering(
         &catalog_steps(&root)?,
-        &members(&root, &metadata)?,
+        &members,
         &dependents(&metadata),
+        &managed::projects(&root, &members)?,
         &paths,
     )?;
     for path in &covering.unowned {
-        eprintln!("covering: no workspace member holds {path}; choose the steps that check it by hand");
+        eprintln!("covering: no workspace member or C# project holds {path}; choose the steps that check it by hand");
+    }
+    for path in &covering.unbuilt {
+        eprintln!("covering: no step builds the C# project that holds {path}; choose the steps that check it by hand");
     }
     for id in &covering.steps {
         println!("{id}");

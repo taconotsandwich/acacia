@@ -121,10 +121,11 @@ whose selector this checkout no longer resolves as `outdated`.
 | Command | Checks or generates |
 |---|---|
 | `just packages [--json]` | Compile/ownership contracts across workspace `Cargo.toml`s (15 feature contexts), all 6 bundled profiles, `crate-ownership-closure`, `engine-dependency-model`, `managed-server-headlessness` and `edge-feature-purity` |
-| `just packages sync [--write] [--json]` | Verifies (or with `--write`, regenerates) package Cargo features, editor links and `dotnet/Acacia/{Engine,Editor}/Acacia.{Engine,Editor}.PackageSources.props` from `catalog/{packages,managed-sources}.toml` |
+| `just packages sync [--write] [--json]` | Verifies (or with `--write`, regenerates) package Cargo features, editor links and `dotnet/Acacia/{Engine,Editor}/Acacia.{Engine,Editor}.PackageSources.props`, and the `.PackageSources.props` beside each C# test project, from `catalog/{packages,managed-sources}.toml` |
 | `just packages managed` | Runs `Acacia.PackageContract` to check C# references across every dependency-valid package selection; accepts no profile filter |
 | `just check fast --only fast.engine-package-sync` | Runs `just packages` plus `acacia-dev-catalog package-steps` so verifier steps stay scoped to tested packages |
 
 Never hand-edit generated feature lists in composition-root `Cargo.toml`s
-or `Acacia.{Engine,Editor}.PackageSources.props`; edit `packages.toml` or
-`managed-sources.toml` and run `just packages sync --write`.
+or `Acacia.{Engine,Editor}.PackageSources.props`, and the
+`.PackageSources.props` beside each C# test project; edit `packages.toml`
+or `managed-sources.toml` and run `just packages sync --write`.

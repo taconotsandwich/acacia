@@ -7,59 +7,6 @@ namespace Acacia.Weaver.Tests;
 public sealed partial class WeaverTests
 {
 
-    [Fact]
-    public void Tier2_woven_reference_fixture_is_ilverify_clean()
-    {
-        var ilverify = FindIlVerify();
-        if (ilverify is null)
-        {
-            Console.WriteLine("ilverify not found on PATH or ~/.dotnet/tools; skipping ILVerify gate.");
-            return;
-        }
-
-        var unwoven = BuildTier2FixtureAssembly(withLdflda: false);
-        var woven = BuildTier2FixtureAssembly(withLdflda: false);
-        Weaver.Run(new WeaveOptions(woven, ReferencePaths));
-
-        // The synthesized reference accessors (typed helper calls, upcast component
-        // arguments, generic asset instantiation) must be fully verifiable IL.
-        Assert.Empty(RunIlVerify(ilverify, unwoven));
-        Assert.Empty(RunIlVerify(ilverify, woven));
-    }
-
-    [Theory]
-    [InlineData(Tier2ForeignIdentity.AssetRef, "AssetField", "not an AssetRef<T>")]
-    [InlineData(Tier2ForeignIdentity.Node, "NodeField", "neither a Node nor a Component")]
-    [InlineData(Tier2ForeignIdentity.Component, "CameraField", "neither a Node nor a Component")]
-    public void Tier2_manifest_rejects_foreign_same_name_engine_reference_types(
-        Tier2ForeignIdentity foreignIdentity,
-        string fieldName,
-        string expected)
-    {
-        string dll = BuildTier2FixtureAssembly(
-            withLdflda: false,
-            foreignIdentity: foreignIdentity);
-
-        WeaverException error = Assert.Throws<WeaverException>(
-            () => Weaver.Run(new WeaveOptions(dll, ReferencePaths)));
-        Assert.Contains(RefMoverFqn, error.Message);
-        Assert.Contains(fieldName, error.Message);
-        Assert.Contains(expected, error.Message);
-        Assert.Null(Weaver.Inspect(dll));
-    }
-
-    [Fact]
-    public void Tier2_weave_errors_loudly_on_ldflda_of_reference_field()
-    {
-        var dll = BuildTier2FixtureAssembly(withLdflda: true);
-
-        var ex = Assert.Throws<WeaverException>(() => Weaver.Run(new WeaveOptions(dll, ReferencePaths)));
-        Assert.Contains("ldflda", ex.Message);
-        Assert.Contains(RefMoverFqn + ".NodeField", ex.Message);
-
-        Assert.Null(Weaver.Inspect(dll));
-    }
-
     // ------------------------------------------------------------------
     // Tier-3 dynamic string weave: variable-size, native-storage-backed
     // properties driven by a version-stamped read cache

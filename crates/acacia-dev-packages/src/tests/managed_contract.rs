@@ -28,9 +28,11 @@ fn contract_input_covers_owned_sources_and_catalog_dependencies() {
         sources
             .projects
             .iter()
+            .filter(|project| PROJECTS.contains(&project.project.as_str()))
             .map(|project| project.all_files().len())
             .sum::<usize>()
     );
+    assert!(input.sources.iter().all(|source| !source.path.contains("/Tests/")));
     for package in catalog() {
         let projected = input
             .packages

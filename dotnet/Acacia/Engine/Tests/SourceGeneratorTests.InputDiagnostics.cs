@@ -8,18 +8,6 @@ namespace Acacia.Engine.Tests;
 
 public partial class SourceGeneratorTests
 {
-    private const string DiagnosticKeyboardLayout = """
-type = "InputDeviceLayoutAsset"
-name = "Keyboard"
-controls = [
-    { name = "Space", value = "button", usages = ["Submit"] },
-    { name = "KeyW", value = "button" },
-    { name = "KeyS", value = "button" },
-    { name = "KeyA", value = "button" },
-    { name = "KeyD", value = "button" },
-]
-""";
-
     [Fact]
     public void UnknownControlPathIsABuildError() =>
         AssertInputAssetError(BoundJump("path = \"Keyboard/Spcae\""), "Keyboard/Spcae");

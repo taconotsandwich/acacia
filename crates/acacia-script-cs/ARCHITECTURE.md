@@ -88,9 +88,9 @@ pointers with `re_resolve_callbacks`, and restores the state.
 7. `src/package_ffi.rs` and the package features are generated from
    `crates/acacia-engine-packages/catalog/packages.toml` by
    `just packages sync --write`.
-8. On a Linux target, `build.rs` exports the `acacia_*` symbols from test
-   binaries, so managed `DllImport` calls resolve through the main program
-   handle, as `acacia-runtime` does for its binaries.
+8. On Linux, `build.rs` exports `acacia_*` from test binaries for `DllImport`.
+   NativeAOT test hosts keep their managed imports through
+   `bindings/output/ffi_retain.rs`, with `acacia-core` for core exports.
 
 ## Dependencies
 

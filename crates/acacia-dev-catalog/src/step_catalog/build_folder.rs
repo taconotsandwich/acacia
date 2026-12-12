@@ -95,7 +95,6 @@ const CONSUMED: &[&str] = &[
     "target/acacia-dev/managed-network-api",
     "target/acacia-dev/managed-network-browser-contract",
     "target/acacia-dev/managed-browser-network-contract",
-    "target/acacia-dev/managed-testing",
 ];
 
 // These steps build inside their tools or tests, so their recipe does not

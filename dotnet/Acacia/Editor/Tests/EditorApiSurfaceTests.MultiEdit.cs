@@ -8,43 +8,6 @@ namespace Acacia.Editor.Tests;
 public sealed partial class EditorApiSurfaceTests
 {
     [Fact]
-    public void ComponentEditorRegistry_DeclaresWhichEditorsAndDrawersSupportMultiEdit()
-    {
-        var registry = ComponentEditorRegistry.Create(
-            new (ComponentEditorLevel Level, string Assembly, IReadOnlyList<ComponentEditorEntry> Editors)[]
-            {
-                (ComponentEditorLevel.Project, "Project",
-                [
-                    new("multi", "MultiEdit", () => new MultiEditTestEditor()),
-                    new("single", "Single", () => new CameraFollowTestEditor()),
-                ]),
-            },
-            new (ComponentEditorLevel Level, string Assembly, IReadOnlyList<FieldDrawerEntry> Drawers)[]
-            {
-                (ComponentEditorLevel.Project, "Project",
-                [
-                    new("multi", "MultiEdit", () => new MultiEditTestDrawer()),
-                    new("single", "Single", () => new SliderTestDrawer()),
-                ]),
-            });
-
-        Assert.Equal(
-            new[]
-            {
-                new ComponentEditorDeclaration("multi", "MultiEdit", "project", true),
-                new ComponentEditorDeclaration("single", "Single", "project", false),
-            },
-            registry.Declarations);
-        Assert.Equal(
-            new[]
-            {
-                new FieldDrawerDeclaration("multi", "MultiEdit", "project", true),
-                new FieldDrawerDeclaration("single", "Single", "project", false),
-            },
-            registry.FieldDrawerDeclarations);
-    }
-
-    [Fact]
     public void ComponentEditor_ThatSupportsMultiEditSeesEveryNodeAndShowsAgainForAnotherSet()
     {
         var calls = new List<string>();

@@ -3,9 +3,11 @@
 #   covering.sh [base] [tier...]
 # The base defaults to main. Every changed path, uncommitted and untracked
 # files included, becomes a --covering filter: the steps that build or test
-# the workspace member holding it, or a member that depends on it directly.
-# The check names each path no member holds (recipes, containers, scripts,
-# root files); choose the steps that check those by hand.
+# the workspace member holding it, or a member that depends on it directly,
+# and the steps that build a C# project holding it. The check names each
+# path no member or C# project holds (recipes, containers, scripts, other
+# root files), and each whose C# projects no step builds; choose the steps
+# that check those by hand.
 # Every run also checks the engine package contract
 # (fast.engine-package-sync) whenever its tier is selected: it is the one
 # step that sees which packages every crate and every step reaches, so a

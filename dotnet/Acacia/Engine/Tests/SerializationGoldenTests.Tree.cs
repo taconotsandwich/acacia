@@ -15,10 +15,6 @@ public partial class SerializationGoldenTests
 {
     private const string TreeTextureId = "6f9619ff-8b86-d011-b42d-00cf4fc964ff";
 
-    private static Dictionary<string, object> TreeNull() => Table(("$null", true));
-
-    private static Dictionary<string, object> TreeRef(long id) => Table(("$ref", id));
-
     [Fact]
     public void TreeLeaves_MatchTheFixture()
     {
@@ -282,7 +278,4 @@ public partial class SerializationGoldenTests
         "enum_undeclared" or "unknown_key" => TreeSerializer.Read<TreeAction>(bytes, mode),
         _ => throw new ArgumentOutOfRangeException(nameof(name), name, null),
     };
-
-    private static void AssertRewritesTo<T>(byte[] fixture, T value) =>
-        Assert.Equal(Convert.ToHexString(fixture), Convert.ToHexString(TreeSerializer.Write(value)));
 }

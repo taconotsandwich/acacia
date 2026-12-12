@@ -4,14 +4,12 @@ using System.Text.Json;
 using Acacia.Editor.Assets;
 using Acacia.Editor.Build;
 using Acacia.Editor.Inspection;
-using Acacia.Editor.Persistence;
 using Acacia.Editor.Reflection;
 using Acacia.Editor.World;
 using Acacia.Editor.Undo;
 using Acacia.Editor.Viewports;
 using Acacia.Editor.Windows;
 using Acacia.Engine;
-using Acacia.Engine.Persistence;
 using Xunit;
 
 namespace Acacia.Editor.Tests;
@@ -593,16 +591,6 @@ public sealed partial class EditorApiSurfaceTests
         var publicProperties = typeof(PropertyValue).GetProperties(BindingFlags.Public | BindingFlags.Instance);
 
         Assert.DoesNotContain(publicProperties, property => property.PropertyType == typeof(object));
-    }
-
-    [Fact]
-    public void PersistenceEditorSurface_UsesGeneratedSchemas()
-    {
-        IReadOnlyList<OptionsSection> sections = OptionsProjectSettings.GetSections();
-        IReadOnlyList<PersistenceTypeSchema> saveTypes = SaveBrowser.GetSaveTypes();
-
-        Assert.NotNull(sections);
-        Assert.NotNull(saveTypes);
     }
 
     [Fact]

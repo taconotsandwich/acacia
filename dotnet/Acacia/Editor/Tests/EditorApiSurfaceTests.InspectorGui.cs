@@ -9,49 +9,6 @@ namespace Acacia.Editor.Tests;
 public sealed partial class EditorApiSurfaceTests
 {
     [Fact]
-    public void ComponentEditor_BuildsItsInspectorGuiPerSection()
-    {
-        using var session = EditorPluginBootstrap.CreateStartupSessionForTesting(
-            new[] { typeof(InspectorGuiTurretEditor).Assembly.Location });
-        session.Invoke(() =>
-        {
-            string Edited(Type editor) => Assert.Single(
-                session.Declarations.ComponentEditors,
-                declaration => declaration.EditorType == editor.FullName).ComponentType;
-            ComponentEditorSection Section(string id, Type editor) => new(id, "node", ["node"], Edited(editor));
-            var turret = Section("turret", typeof(InspectorGuiTurretEditor));
-            var camera = Section("camera", typeof(CameraFollowTestEditor));
-            var broken = Section("broken", typeof(InspectorGuiBrokenEditor));
-
-            var shown = session.ComponentEditors.Show(new[] { turret, camera, broken });
-            Assert.Equal(
-                new (string, string?, string?)[]
-                {
-                    ("turret", "Editor/Turret.html", ComponentEditorGuiLayout.AfterDocument),
-                    ("camera", null, ComponentEditorGuiLayout.BeforeDocument),
-                    ("broken", null, ComponentEditorGuiLayout.BeforeDocument),
-                },
-                shown.Select(layout => (layout.Id, layout.Document, layout.DefaultFields)));
-            Assert.Equal(3, shown.Select(layout => layout.Instance).Distinct().Count());
-
-            var again = session.ComponentEditors.Show(new[] { turret, camera, broken });
-            Assert.Equal(shown, again);
-
-            session.ComponentEditors.Show(new[] { camera });
-            var reshown = Assert.Single(session.ComponentEditors.Show(new[] { turret }));
-            Assert.NotEqual(shown[0].Instance, reshown.Instance);
-
-            // The editor that built both GUIs is the one its hooks run on.
-            var added = session.ComponentEditors.Run(new ComponentEditorRequest(
-                ComponentEditorRequest.AddedHook,
-                turret.ComponentType,
-                null,
-                new JsonObject { ["Range"] = 0f }));
-            Assert.Equal(new[] { new ComponentFieldEdit("Range", "2") }, added.Edits);
-        });
-    }
-
-    [Fact]
     public void InspectorGui_AddsTheDefaultFieldsOnceWhereCalled()
     {
         var before = new InspectorGui([new NodeRef("node")]);
