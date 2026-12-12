@@ -22,6 +22,7 @@ use crate::error::NodeError;
 use crate::instance::NodeAssetLoader;
 use crate::instance::{NodeInstance, NodeInstanceSource};
 use crate::plugin::descriptors::{register_disabled_node_descriptor, register_render_layers_node_descriptor};
+use crate::plugin::lifecycle::take_parent_owner;
 use crate::plugin::registry::{LoadedNodeOwner, LoadedNodeRegistry, NodeDimension, NodeMarker};
 use crate::registry::NodeComponentRegistry;
 
@@ -50,7 +51,9 @@ pub fn register_node_runtime_components(world: &mut World) {
     // Give this world the authoritative dimension lookup and edge rule so the
     // scripting-core write paths (deferred flush, immediate transform/parent
     // setters) consult the marker before inserting a transform or wiring a
-    // parent edge. Preserve the command owner's pending lookup on repeated setup.
+    // parent edge, and have every `set_parent` hand the moved subtree its new
+    // parent's loaded-file owner. Preserve the command owner's pending lookup
+    // on repeated setup.
     let pending_dimension_lookup = world
         .get_resource::<acacia_ecs::node_guard::NodeGuardHooks>()
         .and_then(|hooks| hooks.pending_dimension_lookup);
@@ -58,6 +61,7 @@ pub fn register_node_runtime_components(world: &mut World) {
         dimension_lookup: lookup_node_dimension_code,
         edge_rule: dimension_edge_allowed,
         pending_dimension_lookup,
+        on_set_parent: take_parent_owner,
     });
 }
 

@@ -38,7 +38,7 @@ Package: `acacia-core`. Zone: runtime.
 | `schedule` | `Schedule`, phases, sets, the dependency graph, `run_frame`, panic cleanup; `ReadyExecutor` (`src/schedule/ready.rs`) and `src/schedule/executor/` with sequential and `parallel` runners |
 | `world_access` | `WorldAccess`, `ComponentRow`, `ComponentRowMut`, split borrows of one entity |
 | `command`, `event`, `resource`, `change_detection`, `dynamic` | Deferred commands, events, resources, change stamps, runtime-typed components |
-| `hierarchy`, `disable`, `multi_instance`, `node_guard` | Parent links, activity, extra component instances, the node dimension hooks |
+| `hierarchy`, `disable`, `multi_instance`, `node_guard` | Parent links, activity, extra component instances, the node hooks |
 | `tags`, `layers` | `Tags`, `TagRegistry`, `TagQuery`, `Name`; `CollisionFilter`, `RenderLayers` |
 | `transform2d` (`dimension-2d`), `transform3d` (`dimension-3d`), `transform_propagation`, `transform_depth`, `transform_motion` | Transform components, propagation, teleport resets |
 | `src/proofs/` | Kani proofs of the activity, layer, policy and tag bit rules, compiled only under `cfg(kani)` |
@@ -62,8 +62,8 @@ Package: `acacia-core`. Zone: runtime.
   `ReadyRoute::Worker` lanes and reused per-run scratch storage.
 - `FixedTimestep`: fixed step (`DEFAULT_FIXED_DELTA_SECS`), iteration cap,
   accumulator and `in_fixed_update` flag.
-- `NodeGuardHooks`: hooks `acacia-node` installs for scripting crates to
-  look up node dimensions and check parent edges.
+- `NodeGuardHooks`: what `acacia-node` installs: node dimension lookups and
+  the parent edge rule, and `on_set_parent`, run by every `set_parent`.
 
 ## Flow
 

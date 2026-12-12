@@ -164,6 +164,67 @@ fn remove_parent_noop_no_parent() {
     assert!(world.get_component::<Parent>(entity).is_none());
 }
 
+/// The parent a node hook saw the child placed under.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, crate::Component)]
+#[component(clone = skip)]
+struct PlacedUnder(Entity);
+
+fn record_placement(world: &mut World, child: Entity) {
+    let parent = world.get_component::<Parent>(child).map(|parent| parent.0);
+    if let Some(parent) = parent {
+        world.add_component(child, PlacedUnder(parent));
+    }
+}
+
+fn world_with_set_parent_hook() -> World {
+    let mut world = setup_world();
+    world.register_component::<PlacedUnder>("PlacedUnder");
+    world.insert_resource(crate::node_guard::NodeGuardHooks {
+        dimension_lookup: |_, _| None,
+        edge_rule: |_, _| true,
+        pending_dimension_lookup: None,
+        on_set_parent: record_placement,
+    });
+    world
+}
+
+/// The node hooks see every edge `set_parent` places, directly or from a
+/// command, once the child hangs under its new parent; removing a parent
+/// runs nothing.
+#[test]
+fn set_parent_runs_the_node_hook_on_the_placed_child() {
+    use crate::command::{CommandQueue, Commands};
+    use crate::world_access::WorldAccess;
+
+    let mut world = world_with_set_parent_hook();
+    let first = world.spawn();
+    let second = world.spawn();
+    let child = world.spawn();
+
+    world.set_parent(child, first);
+    assert_eq!(
+        world.get_component::<PlacedUnder>(child).as_deref(),
+        Some(&PlacedUnder(first))
+    );
+    assert!(world.get_component::<PlacedUnder>(first).is_none());
+
+    let mut queue = CommandQueue::new();
+    Commands::new(&mut queue, WorldAccess::from_world(&mut world)).set_parent(child, second);
+    assert_eq!(
+        world.get_component::<PlacedUnder>(child).as_deref(),
+        Some(&PlacedUnder(first))
+    );
+    assert!(queue.apply(&mut world));
+    assert_eq!(
+        world.get_component::<PlacedUnder>(child).as_deref(),
+        Some(&PlacedUnder(second))
+    );
+
+    world.remove_component::<PlacedUnder>(child);
+    world.remove_parent(child);
+    assert!(world.get_component::<PlacedUnder>(child).is_none());
+}
+
 #[test]
 fn direct_child_despawn_removes_parent_back_reference() {
     let mut world = setup_world();

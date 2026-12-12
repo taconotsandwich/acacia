@@ -77,19 +77,25 @@ impl NodeDimension {
 /// Runtime-only component that tags an entity with the loaded node it belongs to.
 /// Not serialized -- purely a runtime ownership marker.
 ///
+/// Ownership follows the hierarchy: `World::set_parent` gives the moved node
+/// and its whole subtree the new parent's owner, or takes theirs away when the
+/// parent has none, as moving a node under another scene's node moves it into
+/// that scene. A node moved to the root keeps its owner.
+///
 /// Unloading the file despawns every entity it owns together with its whole
-/// subtree, as destroying a parent destroys its children: a runtime node
-/// parented under one of them goes too, and so does a node of another loaded
-/// file. An entity survives the unload only when neither it nor an ancestor
-/// belongs to the file.
+/// subtree, as destroying a parent destroys its children, whatever owner a
+/// descendant carries. An entity survives the unload only when neither it nor
+/// an ancestor belongs to the file.
 ///
 /// A file whose roots all die, with an unload of another file or with any
-/// destroyed parent, is unloaded too: each run of the loaded-node system drops
-/// dead roots from [`LoadedNode::root_entities`] and unloads a file left with
-/// none.
+/// destroyed parent, or move under a parent outside the file, is unloaded
+/// too: each run of the loaded-node system drops from
+/// [`LoadedNode::root_entities`] every root that is dead or no longer the
+/// file's, and unloads a file left with none.
 ///
 /// A clone copies it: a copy of a loaded node belongs to the same file and
-/// goes when the file unloads. A copy is never a loaded root, since
+/// goes when the file unloads, unless the clone is placed under a parent, whose
+/// owner it takes. A copy is never a loaded root, since
 /// [`LoadedNode::root_entities`] lists only the entities the load spawned.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, acacia_ecs::Component)]
 pub struct LoadedNodeOwner(pub Uuid);
@@ -101,7 +107,7 @@ pub struct LoadedNode {
     pub name: String,
     pub path: String,
     /// The roots the load spawned. Each run of the loaded-node system drops
-    /// the ones no longer alive.
+    /// the ones that died or no longer belong to the file.
     pub root_entities: Vec<Entity>,
 }
 
