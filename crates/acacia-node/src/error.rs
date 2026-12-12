@@ -78,6 +78,9 @@ pub enum NodeError {
     #[error("NodeComponentRegistry missing")]
     ComponentRegistryMissing,
 
+    #[error("LoadedNodeRegistry missing")]
+    LoadedNodeRegistryMissing,
+
     #[error("node instantiation targets must cover every source node exactly once")]
     InvalidInstantiationTargets,
 

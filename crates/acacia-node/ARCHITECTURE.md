@@ -90,13 +90,13 @@ decodes each component through the registry, and runs the
    or `scripting`, a file carrying those tables is refused.
 7. No `unsafe` code (`forbid(unsafe_code)`); `no_std` with `alloc`
    without `std`.
-8. `load_registered_node_file`, which the player, Play, asynchronous
-   loads and the console use, tags each spawned entity with the file's
-   `LoadedNodeOwner` and records its roots. Ownership follows the
-   hierarchy: `World::set_parent` runs the `on_set_parent` hook of
-   `NodeGuardHooks`, giving the moved subtree its new parent's owner or
-   none; a node moved to the root keeps its own. Unloading a file
-   despawns each entity it owns with its subtree; each
+8. `load_registered_node_file`, which the player, Play, scripts,
+   asynchronous loads and the console use, tags each spawned entity
+   with the file's `LoadedNodeOwner` and records its roots. Ownership
+   follows the hierarchy: `World::set_parent` runs the `on_set_parent`
+   hook of `NodeGuardHooks`, giving the moved subtree its new parent's
+   owner or none; a node moved to the root keeps its own. Unloading a
+   file despawns each entity it owns with its subtree; each
    `loaded_node_system` run drops roots that died or left the file and
    unloads a file left with none. A copy made at the root keeps its
    source's owner, and no copy is a loaded root.

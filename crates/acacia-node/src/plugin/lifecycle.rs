@@ -133,19 +133,24 @@ pub(super) fn take_parent_owner(world: &mut World, child: Entity) {
 /// [`LoadedNodeRegistry`] records under `path`: every entity the load spawns
 /// carries the file's [`LoadedNodeOwner`] and its roots become the entry's
 /// roots, so [`unload_node`] and the loaded-node system unload it. The
-/// player's startup node, Play, asynchronous loads and the console load
-/// through it. `path` names the file the bytes came from, or is empty for a
-/// world handed over in memory.
+/// player's startup node, Play, scripts, asynchronous loads and the console
+/// load through it. `path` names the file the bytes came from, or is empty
+/// for a world handed over in memory.
 ///
-/// A file already loaded fails with [`NodeError::DuplicateNodeId`] and
-/// spawns nothing.
+/// A world without a [`LoadedNodeRegistry`] fails with
+/// [`NodeError::LoadedNodeRegistryMissing`], and a file already loaded with
+/// [`NodeError::DuplicateNodeId`]; neither spawns anything.
 pub fn load_registered_node_file(
     world: &mut World,
     path: &str,
     node_file: &NodeFile,
 ) -> Result<NodeLoadResult, NodeError> {
     let node_id = node_file.header.id;
-    if world.resource::<LoadedNodeRegistry>().is_loaded(node_id) {
+    let already_loaded = world
+        .get_resource::<LoadedNodeRegistry>()
+        .ok_or(NodeError::LoadedNodeRegistryMissing)?
+        .is_loaded(node_id);
+    if already_loaded {
         return Err(NodeError::DuplicateNodeId(node_id));
     }
 

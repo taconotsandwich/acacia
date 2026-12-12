@@ -2,7 +2,7 @@ use std::sync::OnceLock;
 
 use dashmap::DashMap;
 
-use acacia_node::{LoadedNodeOwner, NodeLoadOperation};
+use acacia_node::{NodeError, NodeLoadOperation};
 use acacia_scripting_core::abi::{ArgError, IdIn, IdOut, Out, out_slice, required, utf8};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
@@ -50,7 +50,7 @@ pub unsafe extern "C" fn acacia_node_load(
     };
 
     let node_file = match std::fs::read(path_str)
-        .map_err(acacia_node::NodeError::from)
+        .map_err(NodeError::from)
         .and_then(|bytes| acacia_node::binary::read_binary(&bytes))
     {
         Ok(node_file) => node_file,
@@ -60,79 +60,33 @@ pub unsafe extern "C" fn acacia_node_load(
         }
     };
 
+    // The registered load every scene host shares: the nodes carry the file's
+    // `LoadedNodeOwner` and the registry records the file, so it unloads.
     match with_world_mut(|world| {
-        let tree_id = node_file.header.id;
-        let manager = match world.get_resource::<acacia_node::LoadedNodeRegistry>() {
-            Some(manager) => manager,
-            None => {
-                set_last_error("loaded node registry not found");
-                return StatusCode::InternalError;
-            }
-        };
-        let already_loaded = manager.is_loaded(tree_id);
-        drop(manager);
-        if already_loaded {
-            set_last_error(&format!("duplicate node ID: {tree_id}"));
-            return StatusCode::InvalidArgument;
-        }
-
-        let registry = match world.remove_resource::<acacia_node::NodeComponentRegistry>() {
-            Some(r) => r,
-            None => {
-                set_last_error("NodeComponentRegistry not found");
-                return StatusCode::InternalError;
-            }
-        };
         let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            acacia_node::load_node_file_into_world(world, &node_file)
+            acacia_node::load_registered_node_file(world, path_str, &node_file)
         }));
-        world.insert_resource(registry);
-        let result = match result {
-            Ok(result) => result,
+        let load = match result {
+            Ok(Ok(load)) => load,
+            Ok(Err(error)) => {
+                set_last_error(&format!("node load failed: {error}"));
+                return match error {
+                    NodeError::DuplicateNodeId(_) => StatusCode::InvalidArgument,
+                    _ => StatusCode::InternalError,
+                };
+            }
             Err(_) => {
                 set_last_error("node load panicked");
                 return StatusCode::InternalError;
             }
         };
-        match result {
-            Ok(load_result) => {
-                let Some(&root) = load_result.root_entities.first() else {
-                    set_last_error("loaded node has no root entity");
-                    return StatusCode::InternalError;
-                };
-
-                acacia_node::mark_node_entities(world, &load_result.all_entities);
-                world.register_component::<LoadedNodeOwner>("LoadedNodeOwner");
-                for &entity in &load_result.all_entities {
-                    world.add_component(entity, LoadedNodeOwner(load_result.node_id));
-                }
-
-                let mut manager = match world.remove_resource::<acacia_node::LoadedNodeRegistry>() {
-                    Some(m) => m,
-                    None => {
-                        set_last_error("loaded node registry not found");
-                        return StatusCode::InternalError;
-                    }
-                };
-
-                manager.register_node(acacia_node::LoadedNode {
-                    node_id: load_result.node_id,
-                    name: load_result.node_name,
-                    path: path_str.to_string(),
-                    root_entities: load_result.root_entities,
-                });
-                world.insert_resource(manager);
-
-                out_root_entity.write(FfiEntity::from(root));
-                out_node_id.write(*load_result.node_id.as_bytes());
-
-                StatusCode::Ok
-            }
-            Err(e) => {
-                set_last_error(&format!("node load failed: {e}"));
-                StatusCode::InternalError
-            }
-        }
+        let Some(&root) = load.root_entities.first() else {
+            set_last_error("loaded node has no root entity");
+            return StatusCode::InternalError;
+        };
+        out_root_entity.write(FfiEntity::from(root));
+        out_node_id.write(*load.node_id.as_bytes());
+        StatusCode::Ok
     }) {
         Some(status) => status,
         None => {

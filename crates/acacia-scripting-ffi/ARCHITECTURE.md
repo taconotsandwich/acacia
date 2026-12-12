@@ -55,15 +55,14 @@ Package: `acacia-core`. Zone: runtime.
 the observers, then `install_script_schedule` and
 `reconcile_managed_lifecycle_graph`. Per frame, EarlyUpdate runs
 `script_network_pump` and `script_active_transitions`. Update runs
-`acacia::managed::update::prepare`, the Start nodes for unstarted
-scripts, `acacia::managed::update::start-checkpoint`, the Update nodes,
-then `acacia::managed::update::finish`; FixedUpdate and LateUpdate follow
-the same prepare, nodes, finish shape. A node whose type declares its
-access is a `ManagedDeclaredSystem` that runs on any worker; a
-`WorldExclusive` type runs `run_fallback_stage` with the world. Script
-writes made through the exports defer as script and domain commands;
-`finish_lifecycle_phase` flushes them. `script_application_signals`
-runs at `Phase::PostRender`.
+`acacia::managed::update::prepare`, the Start nodes for unstarted scripts,
+`acacia::managed::update::start-checkpoint`, the Update nodes, then
+`acacia::managed::update::finish`; FixedUpdate and LateUpdate follow the
+same prepare, nodes, finish shape. A node whose type declares its access
+is a `ManagedDeclaredSystem` that runs on any worker; a `WorldExclusive`
+type runs `run_fallback_stage` with the world. Script writes made through
+the exports defer as script and domain commands; `finish_lifecycle_phase`
+flushes them. `script_application_signals` runs at `Phase::PostRender`.
 
 ## Invariants and decisions
 
@@ -102,6 +101,7 @@ runs at `Phase::PostRender`.
     the same owner does nothing.
 13. The managed asset catalog request table recognizes wrapper keys in
     every build. Package matchers handle the shared material request.
+14. `acacia_node_load` uses the shared `load_registered_node_file`.
 
 ## Dependencies
 
