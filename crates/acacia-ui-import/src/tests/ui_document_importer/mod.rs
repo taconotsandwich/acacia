@@ -100,12 +100,13 @@ fn the_algorithm_version_follows_the_stored_declarations() {
     let committed = algorithm_version(acacia_ui_core::COMPILED_UI_DECLARATIONS);
     assert_eq!(UIDocumentImporter.metadata().algorithm_version, committed);
 
-    let before = algorithm_version("schema_version 1\ncolor color 1\n");
-    let moved = algorithm_version("schema_version 1\ncolor color 2\n");
+    let schema = acacia_ui_core::compiled::COMPILED_UI_DOCUMENT_SCHEMA_VERSION;
+    let before = algorithm_version(&format!("schema_version {schema}\ncolor color 1\n"));
+    let moved = algorithm_version(&format!("schema_version {schema}\ncolor color 2\n"));
     assert_ne!(before, moved);
     for key in [&committed, &before, &moved] {
         let digest = key
-            .strip_prefix("source-composition-2/declarations-")
+            .strip_prefix("source-composition/declarations-")
             .unwrap_or_else(|| panic!("unexpected algorithm version {key}"));
         assert_eq!(digest.len(), 16, "{key}");
         assert!(digest.bytes().all(|byte| byte.is_ascii_hexdigit()), "{key}");

@@ -86,7 +86,7 @@ impl Importer for UIDocumentImporter {
 /// first 16 hex characters of its SHA-256.
 fn algorithm_version(declarations: &str) -> String {
     let digest = acacia_asset::hash_bytes(declarations.as_bytes());
-    format!("source-composition-2/declarations-{}", &digest.as_str()[..16])
+    format!("source-composition/declarations-{}", &digest.as_str()[..16])
 }
 
 /// The project key of `path`, a canonical file the composition read.
