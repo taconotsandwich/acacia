@@ -24,9 +24,23 @@ pub(super) fn refresh_visual_order(state: &mut MountedUiInstance) {
             let owns_children = owns_its_children(state, parent);
             let children = view.children(parent);
             let style = live.style();
-            let changed = visual.record(parent, style, children, |child| {
-                if owns_children { view.style(child).order } else { 0 }
-            });
+            let changed = if live.node().tag == "details" {
+                let summary = crate::systems::controls::panels::details_summary(view, parent);
+                let reordered = summary.and_then(|summary| {
+                    if !owns_children || children.first() == Some(&summary) {
+                        return None;
+                    }
+                    let mut order = Vec::with_capacity(children.len());
+                    order.push(summary);
+                    order.extend(children.iter().copied().filter(|&child| child != summary));
+                    Some(order)
+                });
+                visual.record_explicit(parent, reordered)
+            } else {
+                visual.record(parent, style, children, |child| {
+                    if owns_children { view.style(child).order } else { 0 }
+                })
+            };
             if changed && owns_children {
                 moved.push(parent);
             }

@@ -263,6 +263,7 @@ pub(super) const SHORTHANDS: &[(&str, &str)] = &[
     ("outline", "2px dashed red"),
     ("-webkit-text-stroke", "2px red"),
     ("interest-delay", "0.5s 0.2s"),
+    ("list-style", "disclosure-closed inside"),
 ];
 
 pub(super) const KEYWORDS: &[&str] = &[
@@ -332,6 +333,8 @@ pub(super) const KEYWORDS: &[&str] = &[
     "dense",
     "difference",
     "disc",
+    "disclosure-closed",
+    "disclosure-open",
     "dotted",
     "double",
     "drag",

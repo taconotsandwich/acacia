@@ -110,6 +110,10 @@ pub struct MountedNode {
     pub(crate) tooltip_node: Option<u32>,
     /// Owning element when this node is an internal `title` hint popover.
     pub(crate) tooltip_owner: Option<u32>,
+    /// Internal default `<summary>` node created when a `<details>` has no authored direct `<summary>`.
+    pub(crate) default_summary: Option<u32>,
+    /// Owning `<details>` when this node is an internal default `<summary>`.
+    pub(crate) default_summary_owner: Option<u32>,
 }
 
 /// How the selected run of one element's text is drawn.
@@ -193,6 +197,8 @@ impl MountedNode {
             text_ranges: Vec::new(),
             tooltip_node: None,
             tooltip_owner: None,
+            default_summary: None,
+            default_summary_owner: None,
         }
     }
 }

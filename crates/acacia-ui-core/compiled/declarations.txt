@@ -527,6 +527,8 @@ schema_version 1
 512 list-style-type 800402 square
 512 list-style-type 800403 decimal
 512 list-style-type 800404 none
+512 list-style-type 800405 disclosure-closed
+512 list-style-type 800406 disclosure-open
 513 list-style-position 810400 outside
 513 list-style-position 810401 inside
 514 unicode-bidi 820400 normal

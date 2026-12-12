@@ -112,4 +112,69 @@ crate::test_support::panels::details_summary_activation_and_boolean_binding_shar
     pub(crate) fn tabs_use_only_the_authored_orientation_and_report_accessibility_selection() {
 crate::test_support::panels::tabs_use_only_the_authored_orientation_and_report_accessibility_selection();
 }
+
+    #[test]
+    fn details_toggles_fire_toggle_event_honor_exclusive_name_and_default_summary() {
+        let html = concat!(
+            r#"<html><head><style>
+html, body { width: 100%; height: 100%; margin: 0; padding: 0; }
+details, summary, p { width: 200px; margin: 0; }
+summary, p { height: 15px; }
+</style></head><body>"#,
+            r#"<details id="a" name="grp" open><summary id="sa">A</summary><summary id="sa2">Extra</summary><p>Body A</p></details>"#,
+            r#"<details id="b" name="grp"><summary id="sb">B</summary><p>Body B</p></details>"#,
+            r#"<details id="c"><p id="cp">Body C</p></details>"#,
+            r#"</body></html>"#,
+        );
+        let (mut world, entity) = navigation_world(html);
+        let a = node_index(&world, entity, "#a");
+        let b = node_index(&world, entity, "#b");
+        let c = node_index(&world, entity, "#c");
+        let default_sum = {
+            let state = canvas(&world, entity);
+            let view = state.view();
+            view.children(c)
+                .iter()
+                .copied()
+                .find(|&n| view.node(n).tag == "summary")
+                .expect("default summary exists")
+        };
+
+        let toggles = |world: &acacia_ecs::World| -> Vec<(u32, UiEventPhase)> {
+            acacia_ui_mount::UiActionQueueExt::ui_actions(&*world.resource::<acacia_events::EngineEventQueue>())
+                .into_iter()
+                .filter(|action| action.event.event == UiEventId::Popup)
+                .map(|action| (action.node, action.event.phase))
+                .collect()
+        };
+
+        // Clicking a second `<summary>` inside `<details>` does not toggle `<details>`.
+        click(&mut world, entity, "#sa2");
+        assert!(controls::panels::expanded(canvas(&world, entity).view(), a));
+        assert!(toggles(&world).is_empty());
+
+        // Clicking `<details name="grp">` B opens B, closes A, and fires `toggle` End on A and Start on B.
+        click(&mut world, entity, "#sb");
+        assert!(!controls::panels::expanded(canvas(&world, entity).view(), a));
+        assert!(controls::panels::expanded(canvas(&world, entity).view(), b));
+        assert_eq!(toggles(&world), vec![(a, UiEventPhase::End), (b, UiEventPhase::Start)]);
+
+        // Clicking the default `<summary>` opens C and fires `toggle` Start on C.
+        settle_documents(&mut world);
+        let default_rect = canvas(&world, entity).layout_rect(default_sum).unwrap();
+        let point = [
+            default_rect.x + default_rect.width * 0.5,
+            default_rect.y + default_rect.height * 0.5,
+        ];
+        click_at(&mut world, point);
+        assert!(controls::panels::expanded(canvas(&world, entity).view(), c));
+        assert_eq!(
+            toggles(&world),
+            vec![
+                (a, UiEventPhase::End),
+                (b, UiEventPhase::Start),
+                (c, UiEventPhase::Start),
+            ]
+        );
+    }
 }

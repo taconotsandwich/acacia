@@ -26,6 +26,8 @@ macro_rules! rows_typography {
                 "square" => ListStyleType::Square,
                 "decimal" => ListStyleType::Decimal,
                 "none" => ListStyleType::None,
+                "disclosure-closed" => ListStyleType::DisclosureClosed,
+                "disclosure-open" => ListStyleType::DisclosureOpen,
             }),
             initial "disc",
             inherit yes,

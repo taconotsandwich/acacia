@@ -396,3 +396,74 @@ fn ua_dialog_rules_centre_unanchored_dialogs_and_fix_modal_dialogs() {
     assert_eq!(modal.width, LengthPercentageAuto::FitContent);
     assert_eq!(modal.height, LengthPercentageAuto::FitContent);
 }
+
+#[test]
+fn ua_details_summary_rules_target_first_direct_summary_and_list_style_shorthand() {
+    let sheet = parse_stylesheet(
+        "li { list-style: disclosure-open inside; } \
+         p { list-style: none; }",
+    )
+    .expect("list-style shorthand parses");
+    let li = PresentationDom::one("li");
+    let li_style = resolve_style(&li, 0, None, std::slice::from_ref(&sheet));
+    assert_eq!(li_style.list_style_type, ListStyleType::DisclosureOpen);
+    assert_eq!(li_style.list_style_position, ListStylePosition::Inside);
+    let p = PresentationDom::one("p");
+    let p_style = resolve_style(&p, 0, None, &[sheet]);
+    assert_eq!(p_style.list_style_type, ListStyleType::None);
+
+    struct DetailsDom {
+        base: PresentationDom,
+        open: bool,
+    }
+    impl DomAccess for DetailsDom {
+        fn tag(&self, idx: u32) -> &str {
+            self.base.tag(idx)
+        }
+        fn id(&self, idx: u32) -> Option<&str> {
+            self.base.id(idx)
+        }
+        fn classes(&self, idx: u32) -> &[String] {
+            self.base.classes(idx)
+        }
+        fn pseudo_state(&self, idx: u32) -> PseudoState {
+            self.base.pseudo_state(idx)
+        }
+        fn parent_idx(&self, idx: u32) -> Option<u32> {
+            self.base.parent_idx(idx)
+        }
+        fn child_count(&self, idx: u32) -> usize {
+            self.base.child_count(idx)
+        }
+        fn child_at(&self, idx: u32, position: usize) -> Option<u32> {
+            self.base.child_at(idx, position)
+        }
+        fn is_open(&self, idx: u32) -> bool {
+            idx == 0 && self.open
+        }
+    }
+
+    let mut base = PresentationDom::one("details");
+    base.nodes.push(PresentationNode::new("p", Some(0)));
+    base.nodes.push(PresentationNode::new("summary", Some(0)));
+    base.nodes.push(PresentationNode::new("summary", Some(0)));
+    base.nodes[0].children = vec![1, 2, 3];
+
+    let closed_dom = DetailsDom { base, open: false };
+    let first_closed = resolve_style(&closed_dom, 2, None, &[]);
+    let second_closed = resolve_style(&closed_dom, 3, None, &[]);
+    assert_eq!(first_closed.display, Display::ListItem);
+    assert_eq!(first_closed.list_style_type, ListStyleType::DisclosureClosed);
+    assert_eq!(first_closed.list_style_position, ListStylePosition::Inside);
+    assert!(matches!(first_closed.padding.left, LengthPercentage::Px(px) if px > 0.0));
+    assert_eq!(second_closed.display, Display::Block);
+    assert_eq!(second_closed.padding.left, LengthPercentage::Px(0.0));
+
+    let open_dom = DetailsDom {
+        base: closed_dom.base,
+        open: true,
+    };
+    let first_open = resolve_style(&open_dom, 2, None, &[]);
+    assert_eq!(first_open.display, Display::ListItem);
+    assert_eq!(first_open.list_style_type, ListStyleType::DisclosureOpen);
+}

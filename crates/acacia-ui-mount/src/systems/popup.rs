@@ -82,6 +82,7 @@ fn reconcile(state: &mut MountedUiInstance, mut stream: Option<&mut UiActionSink
             _ => {}
         }
     }
+    crate::systems::controls::panels::flush_toggle_events(state, stream, canvas, UiActionModifiers::default());
 }
 
 /// What one open asks for: where the popup goes, what it belongs to, why it is

@@ -42,8 +42,10 @@ Package: `acacia-ui`. Zone: runtime.
 - `UiNodeData`: the per-node context the measure closure sees: the DOM
   index, `DirtyFlags`, and the explicit, measured and resolved first
   baselines with revision counters for size and baseline.
-- `VisualOrder`: the children of every flex or grid box whose `order`
-  values reorder them; a box with none keeps no entry.
+- `VisualOrder`: the children of boxes whose visual order differs from
+  source order (`order` on flex/grid containers, or explicit overrides
+  such as `<details>` placing its first `<summary>` first); a box in
+  source order keeps no entry.
 
 ## Flow
 
@@ -78,10 +80,10 @@ Package: `acacia-ui`. Zone: runtime.
 4. Rounding works in the root's space, not per parent: each edge is
    rounded where it lies, and a size is the distance between rounded
    edges, so boxes that meet in exact layout still meet after rounding.
-5. `VisualOrder` sorts by `(order, source index)` and only for flex and
-   grid boxes. Layout, paint and hit testing walk the derived list; the
-   document keeps its authored order for queries, selectors,
-   accessibility and serialization.
+5. `VisualOrder` sorts by `(order, source index)` on flex and grid boxes
+   and accepts explicit per-parent traversals (`record_explicit`). Layout,
+   paint and hit testing walk the derived list; the document keeps its
+   authored order for queries, selectors, accessibility and serialization.
 6. A transform, `translate`, `scale`, `rotate`, `perspective`, `filter`
    or `backdrop-filter` makes a box the containing block of its fixed
    descendants. A top-layer box (`set_top_layer`) is passed over every

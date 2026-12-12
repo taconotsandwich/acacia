@@ -226,3 +226,95 @@ option::checkmark { color: #00ff00; font-size: 10px; }
         );
     }
 }
+
+#[test]
+fn details_default_summary_ordering_extra_summary_parts_and_accordion_name() {
+    use crate::geometry_cache::NodeGeometry;
+    use crate::systems::controls::{self, ControlKind, panels};
+
+    let html = concat!(
+        r#"<html><head><style>
+html, body { margin: 0; }
+#no-sum > p:first-child { color: #00ff00; }
+#flex-sum { display: flex; }
+#hidden-body::details-content { display: none; }
+</style></head><body>"#,
+        r#"<details id="no-sum"><p id="p1">Body</p></details>"#,
+        r#"<details id="reordered" open><p id="before" style="height: 20px;">Before</p>"#,
+        r#"<summary id="first" style="height: 20px;">First</summary>"#,
+        r#"<summary id="second" style="height: 20px;">Second</summary></details>"#,
+        r#"<details id="flex-details" open><summary id="flex-sum">Flex</summary><p>B</p></details>"#,
+        r#"<details id="hidden-body" open><summary>Head</summary><p id="hidden-p">Hidden</p></details>"#,
+        r#"<details id="acc-a" name="grp" open><summary>A</summary><p>Body A</p></details>"#,
+        r#"<details id="acc-b" name="grp" open><summary>B</summary><p>Body B</p></details>"#,
+        r#"</body></html>"#,
+    );
+    let (mut world, entity) = input_canvas(html, 300, 300);
+    let [no_sum, p1, reordered, before, first, second, flex_sum, hidden_p, acc_a, acc_b] = [
+        "#no-sum",
+        "#p1",
+        "#reordered",
+        "#before",
+        "#first",
+        "#second",
+        "#flex-sum",
+        "#hidden-p",
+        "#acc-a",
+        "#acc-b",
+    ]
+    .map(|sel| node_index(&world, entity, sel));
+
+    {
+        let state = canvas(&world, entity);
+        let view = state.view();
+        // A `<details>` with no authored `<summary>` gets a default "Details" summary
+        // without disturbing authored `:first-child` matching.
+        let default_sum = panels::details_summary(view, no_sum).expect("default summary synthesized");
+        assert_eq!(view.direct_text_content(default_sum).as_deref(), Some("Details"));
+        assert_eq!(controls::control_kind(view, default_sum), Some(ControlKind::Disclosure));
+        assert!(state.style(p1).color.g > 0.99, "p1 still matches :first-child");
+        assert_eq!(state.style(p1).display, acacia_ui_style::Display::None);
+
+        // First direct `<summary>` renders above preceding content; second `<summary>` is ordinary content.
+        let first_rect = state.layout_rect(first).unwrap();
+        let before_rect = state.layout_rect(before).unwrap();
+        assert!(
+            first_rect.y < before_rect.y,
+            "first summary ({first_rect:?}) must lay out above preceding content ({before_rect:?})"
+        );
+        assert_eq!(controls::control_kind(view, first), Some(ControlKind::Disclosure));
+        assert_eq!(controls::control_kind(view, second), None);
+
+        // `display: flex` on summary suppresses its `::marker`.
+        let content = acacia_core::Rect {
+            x: 40.0,
+            y: 10.0,
+            width: 60.0,
+            height: 20.0,
+        };
+        let mut geo = NodeGeometry::default();
+        panels::append_marker(&mut geo, view, flex_sum, &content, 1.0);
+        assert!(geo.control_rects.is_empty(), "non-list-item summary draws no marker");
+
+        // `::details-content { display: none }` hides the open body.
+        assert_eq!(state.style(hidden_p).display, acacia_ui_style::Display::None);
+
+        // Initial `name` exclusivity keeps only the first open `<details>` open.
+        assert!(panels::expanded(view, acc_a));
+        assert!(!panels::expanded(view, acc_b));
+    }
+
+    // Closing `reordered` hides the second `<summary>` too; opening `acc-b` closes `acc-a`.
+    {
+        let store = world.resource_mut::<crate::mounted::UiDocumentStore>();
+        let state = store.get_mut(entity).unwrap();
+        panels::set_expanded(state, reordered, false);
+        panels::set_expanded(state, acc_b, true);
+        crate::systems::style::settle_pending_styles(state);
+    }
+    let state = canvas(&world, entity);
+    assert_eq!(state.style(first).display, acacia_ui_style::Display::ListItem);
+    assert_eq!(state.style(second).display, acacia_ui_style::Display::None);
+    assert!(!panels::expanded(state.view(), acc_a));
+    assert!(panels::expanded(state.view(), acc_b));
+}

@@ -266,6 +266,11 @@ pub(crate) const SHORTHANDS: &[Shorthand] = &[
         longhands: &["font-style", "font-weight", "font-size", "line-height", "font-family"],
     },
     Shorthand {
+        name: "list-style",
+        expand: font::expand_list_style,
+        longhands: &["list-style-type", "list-style-position"],
+    },
+    Shorthand {
         name: "transition",
         expand: paint::expand_transition,
         longhands: &[

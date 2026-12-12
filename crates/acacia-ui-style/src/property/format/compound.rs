@@ -256,6 +256,8 @@ pub(super) fn fmt_list_style_type(v: ListStyleType) -> &'static str {
         ListStyleType::Square => "square",
         ListStyleType::Decimal => "decimal",
         ListStyleType::None => "none",
+        ListStyleType::DisclosureClosed => "disclosure-closed",
+        ListStyleType::DisclosureOpen => "disclosure-open",
     }
 }
 

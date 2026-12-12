@@ -386,6 +386,7 @@ fn every_shorthand_declares_the_longhands_its_expansion_writes() {
         ("background", "url(\"bg.png\") center / cover no-repeat white"),
         ("mask", "url(\"mask.png\") center / contain no-repeat alpha"),
         ("font", "italic bold 16px/1.5 \"Inter\", sans-serif"),
+        ("list-style", "disclosure-closed inside"),
         ("transition", "opacity 1s ease-in 2s"),
         ("animation", "fade 1s ease-in 2s 3 reverse both paused"),
         ("text-decoration", "underline wavy 2px red"),

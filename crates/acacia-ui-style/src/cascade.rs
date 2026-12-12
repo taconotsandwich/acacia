@@ -35,7 +35,8 @@ acacia-tab, acacia-tab-panel, path, circle, line, rect, option, menu { display: 
 dialog { position: absolute; inset: 0; width: fit-content; height: fit-content; margin: auto; }
 dialog:modal { position: fixed; overflow: auto; }
 li { display: list-item; }
-summary { padding-left: 1.25em; }
+details > summary:first-of-type { display: list-item; list-style: disclosure-closed inside; padding-left: 1.25em; }
+details:open > summary:first-of-type { list-style-type: disclosure-open; }
 img, video, svg, canvas,
 progress, button, input, select, textarea { display: inline-block; }
 kbd[acacia-input-action] { display: inline-block; }

@@ -9,8 +9,6 @@ fn tab_keys_and_disclosure_headers_are_unambiguous() {
         "<acacia-tabs><acacia-tab value='a'>A</acacia-tab>\
          <div value='a'>B</div></acacia-tabs>", // legacy-rejected-in-test
         "<acacia-tabs value='missing'><acacia-tab value='a'>A</acacia-tab></acacia-tabs>",
-        "<details><p>Body</p></details>",
-        "<details><summary>A</summary><summary>B</summary></details>",
         "<acacia-split-view><div></div></acacia-split-view>",
         "<acacia-split-view><div></div><div></div><div></div></acacia-split-view>",
         "<acacia-split-view>stray text<div></div><div></div></acacia-split-view>",
@@ -23,6 +21,20 @@ fn tab_keys_and_disclosure_headers_are_unambiguous() {
                 .any(|error| matches!(error.kind, UiCompileErrorKind::InvalidPanel { .. })),
             "{markup}: {errors}"
         );
+    }
+}
+
+#[test]
+fn details_compiles_with_zero_one_or_multiple_summaries_and_name() {
+    for markup in [
+        "<details><p>Body</p></details>",
+        "<details name='faq'><summary>A</summary><p>Body</p></details>",
+        "<details><summary>A</summary><summary>B</summary><p>Body</p></details>",
+        "<details><p>Before</p><summary>Mid</summary><p>After</p></details>",
+    ] {
+        let document = compile(markup).unwrap_or_else(|error| panic!("{markup}: {error}"));
+        let bytes = document.to_bytes();
+        acacia_ui_core::CompiledUiDocument::from_bytes(&bytes).unwrap();
     }
 }
 
