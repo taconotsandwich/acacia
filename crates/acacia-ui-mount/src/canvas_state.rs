@@ -205,6 +205,9 @@ pub struct InlineLayoutState {
     pub(crate) pending_order: HashSet<u32>,
     pub(crate) managed_by: HashMap<u32, u32>,
     pub(crate) box_owner: HashMap<u32, u32>,
+    /// The box of each element whose layout node hangs off an anonymous box,
+    /// an inline context's or an anonymous table's, relative to the element
+    /// it is a child of.
     pub(crate) node_boxes: HashMap<u32, Rect>,
     pub fragments: HashMap<u32, Vec<Rect>>,
     /// What each context was last formatted into, kept until something it

@@ -855,6 +855,7 @@ impl<'a> CollectorContext<'a> {
             pos_stacking,
         );
         scope.inlines.push(InlineEntry::OwnerDirectText(placement));
+        let first_child_block = scope.blocks.len();
         self.collect_children_into(
             idx,
             child_space,
@@ -866,6 +867,9 @@ impl<'a> CollectorContext<'a> {
             neg_stacking,
             pos_stacking,
         );
+        if matches!(self.tree.style(idx).display, Display::Table | Display::InlineTable) {
+            crate::systems::layout::order_table_layers(self.tree, idx, &mut scope.blocks[first_child_block..]);
+        }
         self.push_pseudo(
             idx,
             PseudoElement::After,

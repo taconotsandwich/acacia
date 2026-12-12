@@ -20,7 +20,9 @@ pub(in crate::systems) use text::{
 };
 use text::{reshape_control_display_text, reshape_generated_content, reshape_text_at_final_widths};
 pub use text::{text_direction, text_measure_key, width_bucket};
+pub(crate) mod anonymous_tables;
 mod table_boxes;
+pub(in crate::systems) use table_boxes::{order_table_layers, repaint_collapsed_cells};
 mod tables;
 mod viewport;
 mod visual_order;
@@ -119,6 +121,7 @@ pub fn ui_layout_system(world: &mut World) {
                 collections::prepare(state);
                 compute_canvas_layout(state, font_system.as_deref_mut(), canvas_w, canvas_h);
                 super::inline_layout::install_inline_layout(state);
+                anonymous_tables::place(state);
                 if let Some(b) = batch.as_deref_mut() {
                     b.clock = state.clock;
                     b.reduced_motion = media.reduced_motion;

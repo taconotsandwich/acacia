@@ -596,6 +596,9 @@ fn resolve_dirty_styles(
                 entry.mark(DirtyFlags::LAYOUT_DIRTY | DirtyFlags::PAINT_DIRTY);
             }
         }
+        if is_element {
+            super::layout::repaint_collapsed_cells(state, idx, &old_style);
+        }
 
         for &(slot, authored) in &parts_authored {
             let part_state = state.parts.state(idx, slot);

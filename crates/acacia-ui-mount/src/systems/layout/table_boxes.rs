@@ -27,6 +27,54 @@ pub(super) fn sync(state: &mut MountedUiInstance) {
     for (taffy, part) in changes {
         state.layout_tree.set_table_box(taffy, part);
     }
+    super::anonymous_tables::sync(state);
+}
+
+/// Repaint every cell of the table the part at `index` is in, when the
+/// part's border colours or styles change in the collapsing border model:
+/// a cell paints the grid line segments along its edges, whichever box's
+/// border won each of them (CSS 2.1 §17.6.2).
+pub(in crate::systems) fn repaint_collapsed_cells(
+    state: &mut MountedUiInstance,
+    index: u32,
+    old: &acacia_ui_style::ComputedStyle,
+) {
+    let style = state.style(index);
+    let collapsed =
+        |style: &acacia_ui_style::ComputedStyle| style.border_collapse == acacia_ui_style::BorderCollapse::Collapse;
+    if !is_table_part(style.display)
+        || !(collapsed(style) || collapsed(old))
+        || (style.border_color == old.border_color && style.border_style == old.border_style)
+    {
+        return;
+    }
+    // The table the part is in, or for parts in an anonymous table the
+    // element that holds it.
+    let view = state.view();
+    let mut table = index;
+    while !matches!(view.style(table).display, Display::Table | Display::InlineTable)
+        && is_table_part(view.style(table).display)
+        && let Some(parent) = view.parent(table)
+    {
+        table = parent;
+    }
+    let mut cells = Vec::new();
+    let mut pending = vec![table];
+    while let Some(node) = pending.pop() {
+        for &child in view.children(node) {
+            if view.node(child).is_element() {
+                if view.style(child).display == Display::TableCell {
+                    cells.push(child);
+                }
+                pending.push(child);
+            }
+        }
+    }
+    for cell in cells {
+        if let Some(mut live) = state.live_node_mut(cell) {
+            live.mark_local(acacia_ui_layout::DirtyFlags::PAINT_DIRTY);
+        }
+    }
 }
 
 fn is_table_part(display: Display) -> bool {
@@ -79,4 +127,42 @@ fn spans(state: &MountedUiInstance, index: u32, display: Display) -> TableSpans 
         },
         _ => TableSpans::default(),
     }
+}
+
+/// Put the backgrounds of a table's parts in the layers CSS 2.1 §17.5.1
+/// paints them in: column groups, then columns, row groups, rows and last
+/// the cells, each cell with what is inside it. Within a layer the parts
+/// keep their tree order, so a cell spanning rows paints over every row it
+/// spans.
+pub(in crate::systems) fn order_table_layers(
+    tree: crate::mounted::MountedDom<'_>,
+    table: u32,
+    blocks: &mut [crate::systems::geometry::stacking::BlockEntry],
+) {
+    use crate::systems::geometry::stacking::BlockEntry;
+
+    let layer = |entry: &BlockEntry| {
+        let node = match entry {
+            BlockEntry::Element(placement) => placement.idx,
+            BlockEntry::Generated(placed) => placed.owner,
+        };
+        // A cell and everything inside it are in the top layer.
+        let mut inside = Some(node);
+        while let Some(part) = inside
+            && part != table
+        {
+            if tree.style(part).display == Display::TableCell {
+                return 4;
+            }
+            inside = tree.parent(part);
+        }
+        match tree.style(node).display {
+            Display::TableColumnGroup => 0,
+            Display::TableColumn => 1,
+            Display::TableHeaderGroup | Display::TableRowGroup | Display::TableFooterGroup => 2,
+            Display::TableRow => 3,
+            _ => 4,
+        }
+    };
+    blocks.sort_by_key(layer);
 }

@@ -446,6 +446,9 @@ fn ownership_moved(state: &MountedUiInstance, node: u32) -> bool {
     if !attached(view, node) {
         return false;
     }
+    if crate::systems::layout::anonymous_tables::moved(state, node) {
+        return true;
+    }
     let read = std::iter::once(node).chain(view.element_children(node));
     let discovery = discovery_for(state, read);
     let plan = partition_block_container(view, node, &discovery);

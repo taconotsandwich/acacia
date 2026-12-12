@@ -284,3 +284,40 @@ fn a_header_scope_names_its_role_and_an_unknown_one_leaves_the_header_rule() {
     );
     assert_eq!(role("row-scoped"), UiSemanticRole::RowHeader);
 }
+
+/// Cells with no table around them are wrapped in an anonymous table and
+/// row, so they sit side by side in one row rather than stack as blocks;
+/// a box that becomes a cell joins the row (CSS 2.1 §17.2.1).
+#[test]
+fn css21_17_2_1_cells_outside_a_table_lay_out_in_an_anonymous_table() {
+    let markup = r#"<html><head><style>
+        html, body { margin: 0; padding: 0; }
+        #host { padding: 5px; }
+        #a, #b { width: 30px; height: 10px; }
+        .cell { display: table-cell; }
+    </style></head><body><div id="host"><div id="a" class="cell"></div><div id="b"></div></div></body></html>"#;
+    let (mut world, entity) = input_canvas(markup, 400, 300);
+    ui_style_resolution_system(&mut world);
+    ui_layout_system(&mut world);
+    let rect = |world: &acacia_ecs::World, id: &str| {
+        let store = world.resource::<UiDocumentStore>();
+        let state = store.get(entity).unwrap();
+        let handle = state.element_handle(id).unwrap();
+        state.layout_rect(state.resolve(handle).unwrap()).unwrap()
+    };
+    let a = rect(&world, "a");
+    assert_eq!((a.x, a.y, a.width, a.height), (5.0, 5.0, 30.0, 10.0));
+    let b = rect(&world, "b");
+    assert_eq!((b.x, b.y), (5.0, 15.0), "a block after the table stacks below it");
+
+    {
+        let state = world.resource_mut::<UiDocumentStore>().get_mut(entity).unwrap();
+        let b = state.resolve(state.element_handle("b").unwrap()).unwrap();
+        assert!(state.live_node_mut(b).unwrap().write_class("cell", true));
+    }
+    ui_style_resolution_system(&mut world);
+    ui_layout_system(&mut world);
+    let b = rect(&world, "b");
+    assert_eq!((b.x, b.y), (35.0, 5.0), "the new cell joins the anonymous row");
+    assert_eq!(rect(&world, "host").height, 20.0);
+}
