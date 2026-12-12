@@ -228,6 +228,7 @@ fn every_published_event_pair_is_named_by_its_web_event() {
         "change",
         "command",
         "submit",
+        "reset",
         "cancel",
         "dragstart",
         "drag",

@@ -223,7 +223,7 @@ fn actions_stay_readable_for_the_rest_of_the_producing_frame() {
     assert_eq!(
         command.event.payload.data().expect("command payload decodes"),
         UiActionPayloadData::Command(UiActionCommand {
-            action: UiActionId::from_name("play"),
+            action: UiActionId::from_name("--play"),
             argument: UiOptionValue::none(),
         }),
         "the command names the authored action, not a DOM position"

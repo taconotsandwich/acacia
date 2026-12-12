@@ -36,7 +36,7 @@ impl Projects {
     }
 
     pub fn command(action: UiActionId, window: u64, platform: &mut EditorPlatform, session: &SessionHandle) -> bool {
-        let is = |name| action == UiActionId::from_name(name);
+        let is = |name: &str| action == UiActionId::from_name(&format!("--{name}"));
         if is("new-project") && !platform.dialog_open {
             let snapshot = session.read();
             let path = &snapshot.snapshot.project_path;

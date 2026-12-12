@@ -490,6 +490,9 @@ html, body { margin: 0; padding: 0; width: 400px; height: 300px; }
         ":active propagates from pressed child to button"
     );
     release_at(&mut world, [20.0, 15.0]);
+    // The button listens to its click, so what the click does waits for
+    // that listener: here, the late half of the same frame.
+    ui_default_action_system(&mut world);
     assert!(
         !canvas(&world, entity)
             .view()
@@ -514,11 +517,12 @@ html, body { margin: 0; padding: 0; width: 400px; height: 300px; }
             other => panic!("expected command payload, got {other:?}"),
         })
         .collect();
-    assert_eq!(commands, vec![(go, acacia_ui_api::UiActionId::from_name("go"))]);
+    assert_eq!(commands, vec![(go, acacia_ui_api::UiActionId::from_name("--go"))]);
 
     // 2. Pressing one child and releasing on a sibling child inside the same button still activates it.
     press_at(&mut world, [20.0, 15.0]);
     release_at(&mut world, [60.0, 15.0]);
+    ui_default_action_system(&mut world);
     assert_eq!(
         addressed(&world, (UiEventId::Command, UiEventPhase::End)),
         vec![(entity, go)]
@@ -551,7 +555,7 @@ html, body { margin: 0; padding: 0; width: 400px; height: 300px; }
         .collect();
     assert_eq!(
         target_cmds,
-        vec![(panel, acacia_ui_api::UiActionId::from_name("refresh"))]
+        vec![(panel, acacia_ui_api::UiActionId::from_name("--refresh"))]
     );
 
     // 6. Clicking child of a disabled button suppresses :active, Click, and Command.

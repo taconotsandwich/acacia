@@ -33,7 +33,7 @@ impl EditorWorkflow {
             "show-texel-density",
         ]
         .into_iter()
-        .find(|name| UiActionId::from_name(name) == action)?;
+        .find(|name| UiActionId::from_name(&format!("--{name}")) == action)?;
         let source = if name.starts_with("bake-") || name == "create-lighting-profile" {
             "lighting"
         } else if name == "build-scripts" {

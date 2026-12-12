@@ -383,6 +383,9 @@ public sealed record UiActionEvent(
     /// <summary>How the action reached its source during dispatch.</summary>
     public UiDispatchPhase DispatchPhase { get; init; } = UiDispatchPhase.Target;
 
+    /// <summary>Whether a listener can cancel what the action goes on to do.</summary>
+    public bool Cancelable => Event.Cancelable(Phase);
+
     /// <summary>The property edited by an input or a change action.</summary>
     public UiPropertyId? Edited => Event is UiEventId.Input or UiEventId.Change ? (UiPropertyId)Subject : null;
 

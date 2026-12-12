@@ -15,7 +15,7 @@ use acacia_ui_api::{UiActionModifiers, UiElementId};
 use acacia_ui_text::TextAffinity;
 use acacia_window::{WindowAccessibility, WindowAccessibilityAction, WindowAccessibilityRequest};
 
-use super::publish::{invoke, push_number_changed, push_number_input};
+use super::publish::{activate_without_pointer, clicks_when_activated, push_number_changed, push_number_input};
 use super::reduce;
 use super::*;
 
@@ -145,7 +145,10 @@ fn apply(
             }
         }
         WindowAccessibilityRequest::Invoke => {
-            invoke(state, stream, entity, window, modifiers, node, select_host);
+            // An invoke is a click, as a browser makes one for assistive
+            // technology: a listener of that click can cancel what it does.
+            let click = clicks_when_activated(state.view(), node);
+            activate_without_pointer(state, stream, entity, window, modifiers, node, click, select_host);
         }
         WindowAccessibilityRequest::SetValue(value) => {
             let Some(control) = nearest_interactive_control(state.view(), node) else {

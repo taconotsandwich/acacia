@@ -180,9 +180,9 @@ pub fn command(
     session: &SessionHandle,
     workflow: &mut EditorWorkflow,
 ) -> Option<Result<(), String>> {
-    let run = if action == UiActionId::from_name("build-player") {
+    let run = if action == UiActionId::from_name("--build-player") {
         false
-    } else if action == UiActionId::from_name("build-player-run") {
+    } else if action == UiActionId::from_name("--build-player-run") {
         true
     } else {
         return None;

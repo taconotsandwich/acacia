@@ -29,7 +29,7 @@ Package: `acacia-ui`. Zone: runtime.
 | `src/system.rs` | `ui_paint_system`: the per-frame walk over canvases |
 | `src/builder.rs` | `DrawListBuilder`: open clips and layers, view slots, gradients |
 | `src/stacking.rs` | Appendix E paint order, stacking contexts, layer isolation |
-| `src/cache.rs` | per-node geometry caching, full-box `ControlPartGeometry` emission, content sources, mask and effect chains, the edges of a sliced inline box (`box-decoration-break: slice`) on its first and last fragments only, and the surfaces of the inline boxes an element's `::before`/`::after` forms in its lines, emitted with the element's own |
+| `src/cache.rs` | per-node geometry caching, a field's text and selection at the scroll its caret derives, across and down, the selection cut to the field's clip, full-box `ControlPartGeometry` emission, content sources, mask and effect chains, the edges of a sliced inline box (`box-decoration-break: slice`) on its first and last fragments only, and the surfaces of the inline boxes an element's `::before`/`::after` forms in its lines, emitted with the element's own |
 | `src/geometry.rs` | node geometry emission and replay with opacity |
 | `src/background.rs`, `src/border.rs`, `src/nine_slice.rs` | backgrounds, borders, border images |
 | `src/table.rs` | table painting: the table's background and borders on its grid box, no borders of their own on rows, row groups and columns, collapsed border segments painted by the cells in the winning side's colour and style, and nothing around an empty cell under `empty-cells: hide` |

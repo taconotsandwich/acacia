@@ -45,11 +45,12 @@ Package: none. Zone: runtime.
 - `UiMessage` / `UiMessageWriter`: one wire message and its builder.
 - `UiActionBatch`, `UiActionEvent`, `UiActionPayload`: what happened,
   keyed by `UiEventId` and `UiEventPhase` through `UI_EVENT_TABLE`,
-  with bubbling and composed metadata on each row, and
+  with bubbling, composed and cancelable metadata on each row, and
   the dispatch phase on each record. Wheel actions preserve pointer
   facts and the unit of their signed deltas. `UiEventSet` addresses `(id, phase)` pairs by bit.
 - `UiPresentationCommand` and `UiCommandResult`: control, class, state,
-  binding, collection and query operations a script asks of the UI and
+  binding, collection and query operations a script asks of the UI,
+  and `PreventDefault` naming a published action by sequence, and
   their answers.
 - `UiValue`, `UiPropertyValue`: runtime binding/collection values and
   wire control-property payloads.

@@ -6,6 +6,7 @@ use super::*;
 
 const SUBMIT: (UiEventId, UiEventPhase) = (UiEventId::Submit, UiEventPhase::End);
 const CLICK: (UiEventId, UiEventPhase) = (UiEventId::Click, UiEventPhase::End);
+const RESET: (UiEventId, UiEventPhase) = (UiEventId::Reset, UiEventPhase::End);
 
 const PAGE: &str = r#"<html><head><style>
 html, body { margin: 0; width: 300px; height: 300px; }
@@ -24,7 +25,7 @@ input, button { display: block; width: 60px; height: 20px; }
 </div>
 </body></html>"#;
 
-fn focus(world: &mut World, canvas: acacia_core::Entity, selector: &str) -> u32 {
+pub(super) fn focus(world: &mut World, canvas: acacia_core::Entity, selector: &str) -> u32 {
     let node = node_index(world, canvas, selector);
     let store = world.resource_mut::<UiDocumentStore>();
     let state = store.get_mut(canvas).unwrap();
@@ -59,7 +60,7 @@ fn a_submit_button_reports_submit_at_its_form_after_its_click() {
     let form = node_index(&world, canvas, "#signin");
     assert_eq!(
         submits(&world),
-        [(form, acacia_ui_api::UiActionId::from_name("sign-in"))]
+        [(form, acacia_ui_api::UiActionId::from_name("--sign-in"))]
     );
     let kinds = frame_kinds(&world);
     let click = kinds.iter().position(|kind| *kind == CLICK).unwrap();
@@ -83,7 +84,7 @@ fn enter_in_a_field_submits_its_form_implicitly() {
         .into_iter()
         .filter(|(node, _)| *node == signin)
         .collect();
-    assert_eq!(at_form, [(signin, acacia_ui_api::UiActionId::from_name("sign-in"))]);
+    assert_eq!(at_form, [(signin, acacia_ui_api::UiActionId::from_name("--sign-in"))]);
     assert!(
         submits(&world).iter().any(|(node, _)| *node == field),
         "the field still reports its own submit"
@@ -102,16 +103,35 @@ fn enter_in_a_field_submits_its_form_implicitly() {
     assert!(!submits(&world).iter().any(|(node, _)| *node == pair));
 }
 
+/// HTML §4.10.21.4: a reset button's click reports `reset` at its form,
+/// which then goes back as written without reporting a change.
 #[test]
-fn a_reset_button_puts_its_form_back_as_written() {
+fn a_reset_button_reports_reset_at_its_form_and_puts_it_back_as_written() {
     let (mut world, canvas) = navigation_world(PAGE);
     let on = focus(&mut world, canvas, "#on");
     tap_key(&mut world, &[], "Space");
     assert!(!self::canvas(&world, canvas).is_checked(on));
-    focus(&mut world, canvas, "#clear");
+    let clear = focus(&mut world, canvas, "#clear");
+    let cursor = world.resource::<acacia_events::EngineEventQueue>().ui_next_cursor();
     tap_key(&mut world, &[], "Space");
     assert!(self::canvas(&world, canvas).is_checked(on));
-    assert!(submits(&world).is_empty(), "a reset submits nothing");
+    let settings = node_index(&world, canvas, "#settings");
+    let watched = [
+        UiEventId::Click,
+        UiEventId::Reset,
+        UiEventId::Submit,
+        UiEventId::Change,
+        UiEventId::Input,
+    ];
+    let fired: Vec<_> = world
+        .resource::<acacia_events::EngineEventQueue>()
+        .ui_actions()
+        .iter()
+        .filter(|record| record.event.sequence >= cursor)
+        .filter(|record| watched.contains(&record.event.what().0))
+        .map(|record| (record.node, record.event.what()))
+        .collect();
+    assert_eq!(fired, [(clear, CLICK), (settings, RESET)]);
 }
 
 /// A submit button in a form inside a popup submits the form and leaves the

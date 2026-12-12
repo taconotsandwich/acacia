@@ -72,6 +72,7 @@ fn ui_edits_and_wheels_are_discrete_while_dragover_coalesces() {
         (Id::UI_WHEEL, Kind::UiWheel),
         (Id::UI_FOCUS_IN, Kind::UiFocus),
         (Id::UI_FOCUS_OUT, Kind::UiFocus),
+        (Id::UI_RESET, Kind::None),
     ];
     for (offset, (id, kind)) in (19..).zip(entries) {
         assert_eq!(EventBlock::offset(id), offset);

@@ -8,8 +8,8 @@
 # file changes whenever the bytes on the wire change.
 
 schema_version 1
-types 163
-events 52
+types 164
+events 53
 
 primitive u8 size=1 align=1 lifetime=inline
 
@@ -694,6 +694,7 @@ enum UiEventId size=4 align=4 repr=u32 lifetime=inline
   variant Wheel = 22
   variant FocusIn = 23
   variant FocusOut = 24
+  variant Reset = 25
 
 enum UiEventPhase size=4 align=4 repr=u32 lifetime=inline
   variant Start = 0
@@ -898,6 +899,10 @@ record UiCommandFindAll size=24 align=8 lifetime=arena
   field document_instance: UiDocumentInstanceId offset=8 size=8 align=8 lifetime=inline
   field selector: UiStringRef offset=16 size=8 align=4 lifetime=arena
 
+record UiCommandSequence size=16 align=8 lifetime=inline
+  field command: UiCommandId offset=0 size=8 align=8 lifetime=inline
+  field sequence: u64 offset=8 size=8 align=8 lifetime=inline
+
 enum UiPresentationCommandKind size=4 align=4 repr=u32 lifetime=inline
   variant ReadControlProperty = 0
   variant WriteControlProperty = 1
@@ -929,6 +934,7 @@ enum UiPresentationCommandKind size=4 align=4 repr=u32 lifetime=inline
   variant TryReplaceSelection = 27
   variant FindAll = 28
   variant TryOpenModal = 32
+  variant PreventDefault = 33
 
 union UiPresentationCommand size=152 align=8 discriminant=UiPresentationCommandKind payload_offset=8 payload_size=144 lifetime=arena
   variant ReadControlProperty = 0 payload=UiCommandTargetProperty
@@ -961,6 +967,7 @@ union UiPresentationCommand size=152 align=8 discriminant=UiPresentationCommandK
   variant TryReplaceSelection = 27 payload=UiCommandTargetText
   variant FindAll = 28 payload=UiCommandFindAll
   variant TryOpenModal = 32 payload=UiCommandPopupAnchor
+  variant PreventDefault = 33 payload=UiCommandSequence
 
 enum UiCommandError size=4 align=4 repr=u32 lifetime=inline
   variant UnknownElement = 0
@@ -1100,3 +1107,4 @@ event ContextMenu End payload=Pointer
 event Wheel End payload=Wheel
 event FocusIn End payload=Focus
 event FocusOut End payload=Focus
+event Reset End payload=None

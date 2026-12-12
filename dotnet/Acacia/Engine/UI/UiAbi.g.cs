@@ -982,6 +982,7 @@ internal static class UiAbi
         internal const uint Wheel = 22;
         internal const uint FocusIn = 23;
         internal const uint FocusOut = 24;
+        internal const uint Reset = 25;
     }
     internal static class UiEventPhase
     {
@@ -1295,6 +1296,13 @@ internal static class UiAbi
         internal const int @document_instance = 8;
         internal const int @selector = 16;
     }
+    internal static class UiCommandSequence
+    {
+        internal const int Size = 16;
+        internal const int Align = 8;
+        internal const int @command = 0;
+        internal const int @sequence = 8;
+    }
     internal static class UiPresentationCommandKind
     {
         internal const int Size = 4;
@@ -1329,6 +1337,7 @@ internal static class UiAbi
         internal const uint TryReplaceSelection = 27;
         internal const uint FindAll = 28;
         internal const uint TryOpenModal = 32;
+        internal const uint PreventDefault = 33;
     }
     internal static class UiPresentationCommand
     {
@@ -1365,6 +1374,7 @@ internal static class UiAbi
         internal const uint TryReplaceSelection = 27;
         internal const uint FindAll = 28;
         internal const uint TryOpenModal = 32;
+        internal const uint PreventDefault = 33;
     }
     internal static class UiCommandError
     {
@@ -1540,6 +1550,7 @@ internal static class UiAbi
             case (22, 2): payload = 10; return true;
             case (23, 2): payload = 5; return true;
             case (24, 2): payload = 5; return true;
+            case (25, 2): payload = 0; return true;
             default: payload = 0; return false;
         }
     }
@@ -1573,6 +1584,7 @@ public enum UiEventId : uint
     Wheel = 22,
     FocusIn = 23,
     FocusOut = 24,
+    Reset = 25,
 }
 
 /// <summary>Which stage of an event an action reports.</summary>
@@ -1760,6 +1772,7 @@ public static class UiEventIdExtensions
         (UiEventId.Wheel, UiEventPhase.End) => true,
         (UiEventId.FocusIn, UiEventPhase.End) => true,
         (UiEventId.FocusOut, UiEventPhase.End) => true,
+        (UiEventId.Reset, UiEventPhase.End) => true,
         _ => false,
     };
 
@@ -1806,6 +1819,18 @@ public static class UiEventIdExtensions
         (UiEventId.Wheel, UiEventPhase.End) => true,
         (UiEventId.FocusIn, UiEventPhase.End) => true,
         (UiEventId.FocusOut, UiEventPhase.End) => true,
+        _ => false,
+    };
+
+    /// <summary>Whether the published event at <paramref name="phase"/> is cancelable.</summary>
+    public static bool Cancelable(this UiEventId id, UiEventPhase phase) => (id, phase) switch
+    {
+        (UiEventId.Click, UiEventPhase.End) => true,
+        (UiEventId.Command, UiEventPhase.End) => true,
+        (UiEventId.Submit, UiEventPhase.End) => true,
+        (UiEventId.Key, UiEventPhase.Start) => true,
+        (UiEventId.Key, UiEventPhase.End) => true,
+        (UiEventId.Reset, UiEventPhase.End) => true,
         _ => false,
     };
 }

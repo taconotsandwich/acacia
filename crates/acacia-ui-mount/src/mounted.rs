@@ -355,6 +355,9 @@ pub struct MountedUiInstance {
     /// The button Space went down on. HTML activates a button as Space comes
     /// back up, and only if it is still the button focus is on.
     pub space_activation: Option<u32>,
+    /// The defaults of cancelable events whose listeners have not had their
+    /// frame yet, in the order the events were published.
+    pub held_defaults: Vec<interaction::HeldDefault>,
     /// Nodes recycled since the last gesture sync so `acacia-input` forgets them.
     pub forgotten_gesture_nodes: Vec<u32>,
     /// The drag this canvas is following: what it carries, and what it is over.
@@ -493,6 +496,7 @@ impl MountedUiInstance {
             slider_drag_commit: None,
             last_click: None,
             space_activation: None,
+            held_defaults: Vec::new(),
             forgotten_gesture_nodes: Vec::new(),
             drag: DragState::default(),
             scrollbar_grab: None,

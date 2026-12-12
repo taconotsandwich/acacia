@@ -91,6 +91,10 @@ pub struct TextInputPaintState<'a> {
     /// Selected bytes of the displayed text, empty for a plain caret.
     pub selection: std::ops::Range<usize>,
     pub composition_range: Option<std::ops::Range<usize>>,
+    /// Where the field shows its text ([`crate::systems::coordinates::field_clip_rect`]):
+    /// the selection and the preedit underline of text scrolled past it are
+    /// not drawn. `None` clips nothing.
+    pub clip: Option<Rect>,
 }
 
 /// The interactive control kinds recognised by the native input path, mapping
@@ -484,7 +488,10 @@ pub fn append_control_parts(
             let baseline_shaped = shaped.or(text_input.display_shaped);
             let line_height = style.line_height.resolve(style.font_size);
             let line = text_input_line(layout, style.text_align, line_height, shaped);
-            let mut push_text_rect = |rect: UiRectInstance, top: f32| {
+            let mut push_text_rect = |rect: UiRectInstance, top: f32, clip: Option<&Rect>| {
+                let Some(rect) = clip_rect(rect, clip) else {
+                    return;
+                };
                 let baseline = baseline_shaped
                     .and_then(|shaped| {
                         shaped
@@ -523,6 +530,7 @@ pub fn append_control_parts(
                             paint_color(highlight, opacity),
                         ),
                         rect.y,
+                        text_input.clip.as_ref(),
                     );
                 }
             }
@@ -545,9 +553,12 @@ pub fn append_control_parts(
                             paint_color([color.r, color.g, color.b, alpha * 0.65], opacity),
                         ),
                         rect.y,
+                        text_input.clip.as_ref(),
                     );
                 }
             }
+            // The caret is left unclipped: the scroll keeps it in the field, and
+            // at the end of a right-aligned line it stands just past the box.
             if text_input.caret_shown && !selecting {
                 let caret = text_input_caret(&line, shaped, text_input.text, text_input.caret);
                 push_text_rect(
@@ -559,11 +570,31 @@ pub fn append_control_parts(
                         paint_color([color.r, color.g, color.b, alpha], opacity),
                     ),
                     caret.y - layout.y,
+                    None,
                 );
             }
         }
         _ => {}
     }
+}
+
+/// The part of `rect` inside `clip`, or `None` when none of it is.
+fn clip_rect(mut rect: UiRectInstance, clip: Option<&Rect>) -> Option<UiRectInstance> {
+    let Some(clip) = clip else {
+        return Some(rect);
+    };
+    let [x, y] = rect.position;
+    let [width, height] = rect.size;
+    let left = x.max(clip.x);
+    let top = y.max(clip.y);
+    let right = (x + width).min(clip.x + clip.width);
+    let bottom = (y + height).min(clip.y + clip.height);
+    if right <= left || bottom <= top {
+        return None;
+    }
+    rect.position = [left, top];
+    rect.size = [right - left, bottom - top];
+    Some(rect)
 }
 
 fn paint_color(mut color: [f32; 4], opacity: f32) -> [f32; 4] {

@@ -77,7 +77,7 @@ impl Keys {
             }
             _ => {
                 if let Some(UiActionPayloadData::Command(command)) = event.payload()
-                    && command.action == UiActionId::from_name("focus-filter")
+                    && command.action == UiActionId::from_name("--focus-filter")
                 {
                     self.find = true;
                 }

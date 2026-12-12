@@ -68,6 +68,11 @@ impl UiActionEvent {
         self.action.what()
     }
 
+    /// Whether a listener can cancel what the action goes on to do.
+    pub fn cancelable(&self) -> bool {
+        self.action.event.cancelable(self.action.phase)
+    }
+
     /// How the action reached its source during dispatch.
     pub fn dispatch_phase(&self) -> acacia_ui_api::UiDispatchPhase {
         self.action.dispatch_phase

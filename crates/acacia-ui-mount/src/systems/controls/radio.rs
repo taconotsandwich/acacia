@@ -14,32 +14,21 @@ use super::{ControlKind, control_kind, is_within_disabled_control};
 
 /// Every radio in the same group as `radio`, in document order.
 ///
-/// A group is the radios under the nearest ancestor `<form>` -- or under the
-/// document root when there is no `<form>` -- that carry the same non-empty
-/// `name`. Nameless radios do not group.
+/// A group is the radios that carry the same non-empty `name` and have the
+/// same form owner, one `<form>` or none (HTML §4.10.5.1.18). Nameless radios
+/// do not group.
 pub fn members(view: MountedDom<'_>, radio: u32) -> Vec<u32> {
     let Some(name) = view.value(radio, "name").filter(|name| !name.is_empty()) else {
         return vec![radio];
     };
-    let scope = super::form::owner(view, radio).unwrap_or_else(|| view.root());
-    let mut found = Vec::new();
-    collect(view, scope, name, &mut found);
-    found
-}
-
-fn collect(view: MountedDom<'_>, node: u32, name: &str, out: &mut Vec<u32>) {
-    for &child in view.children(node) {
-        if view.node(child).tag == super::form::FORM_TAG {
-            continue;
-        }
-        if control_kind(view, child) == Some(ControlKind::Radio) {
-            if view.value(child, "name") == Some(name) {
-                out.push(child);
-            }
-            continue;
-        }
-        collect(view, child, name, out);
-    }
+    let owner = super::form::owner(view, radio);
+    super::form::tree_order(view)
+        .filter(|&idx| {
+            control_kind(view, idx) == Some(ControlKind::Radio)
+                && view.value(idx, "name") == Some(name)
+                && super::form::owner(view, idx) == owner
+        })
+        .collect()
 }
 
 pub fn initialize(state: &mut MountedUiInstance) {
@@ -73,8 +62,8 @@ pub fn initialize(state: &mut MountedUiInstance) {
 ///
 /// The whole group is reduced at once -- the pressed radio is on and every
 /// other member is off -- so what a press produces is the newly selected
-/// `<input type="radio">` in its `name` group (and only within its enclosing
-/// `<form>` when inside one). Nameless radios act individually.
+/// `<input type="radio">` in its `name` group (and only among radios of the
+/// same form owner). Nameless radios act individually.
 pub fn select(state: &mut MountedUiInstance, radio: u32) -> Option<(u32, String)> {
     let view = state.view();
     let members = members(view, radio);

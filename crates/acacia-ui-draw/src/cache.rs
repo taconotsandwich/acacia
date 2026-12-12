@@ -4,7 +4,7 @@ use acacia_ui_mount::systems::geometry::clip_path::transform_clip_shape;
 use acacia_ui_api::UiBlendMode;
 
 use acacia_ui_mount::systems::controls::field_scroll;
-use acacia_ui_mount::systems::coordinates::{NodeCoordinates, field_text_rect};
+use acacia_ui_mount::systems::coordinates::{NodeCoordinates, field_clip_rect, field_text_rect};
 
 /// What the node at `idx` presents as its own content.
 ///
@@ -314,7 +314,7 @@ fn emit_cached_node_geometry(
     opacity: f32,
     text_color: Option<Color>,
     selected: Option<&SelectedRun>,
-    scroll: f32,
+    scroll: [f32; 2],
 ) -> NodeGeometry {
     let node = view.node(idx);
     let replaced = replaced_image(view, idx);
@@ -515,6 +515,10 @@ pub(super) fn prepare_node_geometry(
             caret_shown: ctx.caret_shown,
             selection: control_selection,
             composition_range,
+            clip: live
+                .state()
+                .taffy_node
+                .and_then(|node| field_clip_rect(view, layout_tree, idx, node, absolute_layout)),
         };
 
         let emitted_at = if has_material || promoted.is_some() || style.opacity < 1.0 {

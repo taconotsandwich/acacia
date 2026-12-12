@@ -49,7 +49,7 @@ html, body { margin: 0; padding: 0; }
     assert_eq!(
         commands[0].event.payload.data().unwrap(),
         UiActionPayloadData::Command(UiActionCommand {
-            action: UiActionId::from_name("open"),
+            action: UiActionId::from_name("--open"),
             argument: UiOptionValue::none(),
         })
     );

@@ -68,6 +68,61 @@ impl Default for UiActionSource {
     }
 }
 
+/// Whether a listener hears `key` dispatched at `node`, on the path
+/// [`UiActionSink::push_node`] walks: an ancestor naming it in
+/// `acacia-on-capture` before a capture stop, `node` itself naming it, or,
+/// when the event bubbles, an ancestor naming it in `acacia-on` before a stop.
+///
+/// Naming an event there is what registers a listener for it, as
+/// `addEventListener` does on the web, and only a listener can cancel what a
+/// cancelable event goes on to do. A record reaches its target whether or
+/// not one is named, but nothing that merely reads the stream cancels it.
+pub fn has_listener(instance: &crate::mounted::MountedUiInstance, node: u32, key: UiEventKey) -> bool {
+    let dom = instance.dom();
+    let (id, phase) = (key.id, key.phase);
+    if !dom.any_on_events.contains(id, phase) && !dom.any_capture_events.contains(id, phase) {
+        return false;
+    }
+    let view = instance.view();
+    let mut ancestors = Vec::new();
+    let mut ancestor = view.live_node(node).and_then(|live| live.parent());
+    while let Some(index) = ancestor {
+        let Some(live) = view.live_node(index) else {
+            break;
+        };
+        if !live.node().is_select_picker {
+            ancestors.push(index);
+        }
+        ancestor = live.parent();
+    }
+    for &index in ancestors.iter().rev() {
+        let authored = &dom.nodes[index as usize];
+        if authored.capture_events.contains(id, phase) {
+            return true;
+        }
+        if authored.capture_stop_events.contains(id, phase) {
+            return false;
+        }
+    }
+    let target = &dom.nodes[node as usize];
+    if target.on_events.contains(id, phase) || target.capture_events.contains(id, phase) {
+        return true;
+    }
+    if !id.bubbles(phase) || target.stop_events.contains(id, phase) {
+        return false;
+    }
+    for &index in &ancestors {
+        let authored = &dom.nodes[index as usize];
+        if authored.on_events.contains(id, phase) {
+            return true;
+        }
+        if authored.stop_events.contains(id, phase) {
+            return false;
+        }
+    }
+    false
+}
+
 /// The sequences a reader can be served: from `oldest`, produced in
 /// `oldest_frame`, up to but not including `next`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

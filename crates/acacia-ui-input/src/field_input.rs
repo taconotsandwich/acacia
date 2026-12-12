@@ -1,6 +1,10 @@
+use std::borrow::Cow;
+
+use super::default_action::{self, KeysHeard};
 use super::publish::push_number_input;
 use super::*;
 use acacia_ui_api::{UiActionCommand, UiActionPayloadData, UiOptionValue, UiValue};
+use acacia_ui_mount::mounted::interaction::DefaultAction;
 use controls::field_variant;
 
 /// Whether an active IME composition on `focused` owns Escape in this step.
@@ -33,6 +37,7 @@ pub(super) fn keyboard(
     window: WindowId,
     mut frames: Option<&mut acacia_window::WindowInputFrames>,
     commands: Option<&mut acacia_window::WindowCommands>,
+    keys_heard: &KeysHeard,
 ) -> bool {
     let mut escape_consumed = false;
     let modifiers = keyboard.modifiers;
@@ -44,10 +49,27 @@ pub(super) fn keyboard(
         edits.down = false;
     }
     let cancel_composition = keyboard.cancel && is_composing_for_escape(state, focused, keyboard);
+    // The text the step's key types and the edits it makes are its
+    // `keydown`'s default, so they wait while a listener of that `keydown`
+    // may cancel them; what a composition commits applies now, as browsers
+    // never let `keydown` cancel a composition. They are held where they
+    // stand, ahead of anything the rest of the step holds.
+    let typing = !keys_heard.down.is_empty() && !cancel_composition;
+    let (events, mut typed) = if typing {
+        split_typed(state, focused, &keyboard.text_events)
+    } else {
+        (Cow::Borrowed(keyboard.text_events.as_slice()), String::new())
+    };
+    let typed_edits = if typing {
+        std::mem::take(&mut edits)
+    } else {
+        TextEditKeys::default()
+    };
+    let typing_slot = state.held_defaults.len();
     let changed = text_edit::apply_text_input_frame(
         state,
         focused,
-        &keyboard.text_events,
+        &events,
         &keyboard.composition,
         edits,
         cancel_composition,
@@ -152,7 +174,9 @@ pub(super) fn keyboard(
                     .text_events
                     .iter()
                     .any(|event| matches!(event, UiInputTextEvent::Committed(text) if text.contains(['\r', '\n'])));
-                if !delivered {
+                if !delivered && typing {
+                    typed.push('\n');
+                } else if !delivered {
                     let changed = field_edit::edit(state, focused, TextFieldOp::Commit("\n"));
                     report_text_input(
                         state,
@@ -166,16 +190,34 @@ pub(super) fn keyboard(
                 }
             } else {
                 // Enter commits a single-line field, and Control+Enter a
-                // multi-line one: `change` first, then `submit`.
+                // multi-line one: `change` first, then `submit`. Submitting
+                // the form is the default of the key and of that `submit`,
+                // held while a listener of either may cancel it.
                 field_variant::finish_number(state, focused);
                 commit(state, focused, stream.as_deref_mut(), canvas, window, modifiers);
+                let from = super::default_action::cursor(stream.as_deref());
                 submit(state, focused, stream.as_deref_mut(), canvas, window, modifiers);
                 if !field_variant::is_multiline(state.view(), focused) {
-                    submit_implicitly(state, focused, stream.as_deref_mut(), canvas, window, modifiers);
+                    let key = UiEventId::Submit.at(UiEventPhase::End);
+                    let mut heard = keys_heard.all.clone();
+                    heard.extend(default_action::listened(state, stream.as_deref(), focused, key, from));
+                    if heard.is_empty() {
+                        submit_implicitly(state, focused, stream.as_deref_mut(), canvas, window, modifiers);
+                    } else {
+                        let field = state.identify(focused);
+                        default_action::hold(state, heard, modifiers, DefaultAction::ImplicitSubmit { field });
+                    }
                 }
                 number_handled = true;
             }
         }
+    }
+    if typing && (!typed.is_empty() || makes_an_edit(typed_edits)) {
+        let action = DefaultAction::TypeText {
+            text: typed,
+            edits: typed_edits,
+        };
+        default_action::hold_at(state, typing_slot, keys_heard.down.clone(), modifiers, action);
     }
     if !number_handled && let Some(before) = number_before {
         let after = controls::control_value(state.view(), focused);
@@ -191,6 +233,84 @@ pub(super) fn keyboard(
         }
     }
     escape_consumed
+}
+
+/// Split a step's text events into those that apply now and the text its
+/// key types: what it commits outside an IME composition. What a composition
+/// commits, and the composition itself, apply now.
+fn split_typed<'e>(
+    state: &MountedUiInstance,
+    focused: u32,
+    events: &'e [UiInputTextEvent],
+) -> (Cow<'e, [UiInputTextEvent]>, String) {
+    let mut composing = state.text_field(focused).is_some_and(TextFieldState::is_composing);
+    let mut now = Vec::new();
+    let mut typed = String::new();
+    for event in events {
+        match event {
+            UiInputTextEvent::Committed(text) if !composing => {
+                typed.push_str(text);
+                continue;
+            }
+            UiInputTextEvent::CompositionStarted | UiInputTextEvent::CompositionUpdated { .. } => composing = true,
+            UiInputTextEvent::CompositionEnded => composing = false,
+            UiInputTextEvent::Committed(_) => {}
+        }
+        now.push(event.clone());
+    }
+    (Cow::Owned(now), typed)
+}
+
+/// Whether `keys` delete or move anything, rather than only carrying the
+/// held Shift and Control that shape an edit.
+fn makes_an_edit(keys: TextEditKeys) -> bool {
+    keys != TextEditKeys {
+        extend: keys.extend,
+        word: keys.word,
+        ..TextEditKeys::default()
+    }
+}
+
+/// Type `text` and make `edits` in the text field that has focus: the
+/// default of a key's `keydown` no listener canceled. Browsers type into the
+/// element focused once the `keydown`'s listeners ran, so a field a listener
+/// moved focus away from types nothing.
+pub(super) fn type_into_focus(
+    state: &mut MountedUiInstance,
+    mut stream: Option<&mut UiActionSink<'_>>,
+    canvas: acacia_core::Entity,
+    window: WindowId,
+    modifiers: acacia_ui_api::UiActionModifiers,
+    text: &str,
+    mut edits: TextEditKeys,
+) {
+    let Some(field) = state.focused_node else {
+        return;
+    };
+    if control_kind(state.view(), field) != Some(ControlKind::TextInput) || state.is_disabled(field) {
+        return;
+    }
+    if !field_variant::is_multiline(state.view(), field) {
+        edits.up = false;
+        edits.down = false;
+    }
+    let number_before =
+        field_variant::is_numeric(state.view(), field).then(|| controls::control_value(state.view(), field));
+    let changed = text_edit::apply_typed(state, field, text, edits);
+    report_text_input(state, field, stream.as_deref_mut(), canvas, window, modifiers, changed);
+    if let Some(before) = number_before {
+        let after = controls::control_value(state.view(), field);
+        if before != after {
+            push_number_input(
+                stream,
+                canvas,
+                UiActionSource::new(state, field),
+                window,
+                modifiers,
+                after,
+            );
+        }
+    }
 }
 
 fn report_text_input(
@@ -284,18 +404,17 @@ fn submit(
 /// §4.10.21.2): through its default button, which hears a synthetic `click`
 /// as a key activation does, or straight away when the form has no submit
 /// button and this is its only field.
-fn submit_implicitly(
+pub(super) fn submit_implicitly(
     state: &mut MountedUiInstance,
     focused: u32,
-    mut stream: Option<&mut UiActionSink<'_>>,
+    stream: Option<&mut UiActionSink<'_>>,
     canvas: acacia_core::Entity,
     window: WindowId,
     modifiers: acacia_ui_api::UiActionModifiers,
 ) {
     match controls::form::implicit_submission(state.view(), focused) {
         Some(controls::form::ImplicitSubmission::Activate(button)) => {
-            super::publish::push_keyboard_click(state, stream.as_deref_mut(), canvas, window, modifiers, button);
-            super::publish::invoke(state, stream, canvas, window, modifiers, button, None);
+            super::publish::activate_without_pointer(state, stream, canvas, window, modifiers, button, true, None);
         }
         Some(controls::form::ImplicitSubmission::Submit(form)) => {
             super::publish::push_form_submit(

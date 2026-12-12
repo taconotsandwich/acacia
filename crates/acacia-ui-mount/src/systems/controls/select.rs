@@ -242,7 +242,11 @@ pub fn initialize(state: &mut MountedUiInstance) {
     }
 }
 
-pub(crate) fn initialize_one(state: &mut MountedUiInstance, select: u32) {
+/// Give `select` its default selection (HTML §4.10.7, selectedness setting
+/// algorithm): every option carrying `selected`, or in a single select the
+/// last of them, else its first enabled option. Answers whether the
+/// selection changed.
+pub(crate) fn initialize_one(state: &mut MountedUiInstance, select: u32) -> bool {
     let selection = {
         let view = state.view();
         let options = options(view, select);
@@ -263,9 +267,9 @@ pub(crate) fn initialize_one(state: &mut MountedUiInstance, select: u32) {
             keys: selected.into_iter().map(|node| key(view, node)).collect(),
         }
     };
-    if let Some(mut live) = state.live_node_mut(select) {
-        live.set_selection(selection);
-    }
+    state
+        .live_node_mut(select)
+        .is_some_and(|mut live| live.set_selection(selection))
 }
 
 /// Sync a select's displayed label, `<selectedcontent>`, and semantics after

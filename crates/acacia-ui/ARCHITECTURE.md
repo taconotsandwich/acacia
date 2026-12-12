@@ -45,8 +45,8 @@ Package: `acacia-ui`. Zone: runtime.
    `ui_accessibility_action_system`, then the script action publish,
    so actions reach every reader before `Update`.
 2. `LateUpdate`, before style: mount, extensions, script commands,
-   popup state and CSS loads; tweens advance between this set and
-   style.
+   the cancelable defaults no script canceled, popup state and CSS
+   loads; tweens advance between this set and style.
 3. `LateUpdate`: style, layout, shaping, popup placement, context
    claims and cursor sync, then semantics, the accessibility publish,
    the script snapshot, audio cues and motion requests.

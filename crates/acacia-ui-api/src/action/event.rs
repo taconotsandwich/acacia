@@ -65,6 +65,8 @@ crate::abi_enum! {
         FocusIn = 23,
         /// Focus left an element and bubbles.
         FocusOut = 24,
+        /// A form is about to be reset (HTML §4.10.21.4).
+        Reset = 25,
     }
 }
 
@@ -111,6 +113,9 @@ pub struct UiEventRow {
     pub bubbles: bool,
     /// Whether the event is composed according to its DOM event type.
     pub composed: bool,
+    /// Whether a listener can cancel what the event would go on to do, as
+    /// its DOM event type can (DOM §2.10, the canceled flag).
+    pub cancelable: bool,
 }
 
 const fn row(id: UiEventId, phase: UiEventPhase, payload: UiActionPayloadKind) -> UiEventRow {
@@ -126,9 +131,13 @@ const fn row(id: UiEventId, phase: UiEventPhase, payload: UiActionPayloadKind) -
     let composed = !matches!(
         (id, phase),
         (
-            Id::Mount | Id::Scroll | Id::Change | Id::Submit | Id::Popup | Id::Layout,
+            Id::Mount | Id::Scroll | Id::Change | Id::Submit | Id::Reset | Id::Popup | Id::Layout,
             _
         ) | (Id::Hover, Phase::Start | Phase::End)
+    );
+    let cancelable = matches!(
+        (id, phase),
+        (Id::Click | Id::Submit | Id::Reset | Id::Command, Phase::End) | (Id::Key, Phase::Start | Phase::End)
     );
     UiEventRow {
         id,
@@ -136,6 +145,7 @@ const fn row(id: UiEventId, phase: UiEventPhase, payload: UiActionPayloadKind) -
         payload,
         bubbles,
         composed,
+        cancelable,
     }
 }
 
@@ -166,6 +176,7 @@ const fn ui_event_id_from_offset(offset: u8) -> Option<UiEventId> {
         22 => Some(UiEventId::Wheel),
         23 => Some(UiEventId::FocusIn),
         24 => Some(UiEventId::FocusOut),
+        25 => Some(UiEventId::Reset),
         _ => None,
     }
 }
@@ -310,6 +321,7 @@ pub const UI_EVENT_NAMES: &[UiEventNameRow] = &[
     name_row("wheel", UiEventId::Wheel, UiEventPhase::End),
     name_row("focusin", UiEventId::FocusIn, UiEventPhase::End),
     name_row("focusout", UiEventId::FocusOut, UiEventPhase::End),
+    name_row("reset", UiEventId::Reset, UiEventPhase::End),
 ];
 
 /// A set of `(UiEventId, UiEventPhase)` pairs, with bit `id * 4 + phase`.
@@ -376,7 +388,7 @@ impl core::ops::BitOrAssign for UiEventSet {
 }
 
 const _: () = {
-    assert!((UiEventId::FocusOut as u32) * 4 + (UiEventPhase::Cancel as u32) < 128);
+    assert!((UiEventId::Reset as u32) * 4 + (UiEventPhase::Cancel as u32) < 128);
 };
 
 /// What one action reports: an event, the stage of it, and what it names.
@@ -463,6 +475,15 @@ impl UiEventId {
     pub const fn composed(self, phase: UiEventPhase) -> bool {
         match self.payload_kind(phase) {
             Some(payload) => row(self, phase, payload).composed,
+            None => false,
+        }
+    }
+
+    /// Whether a listener can cancel the published event at this phase:
+    /// `click`, `submit`, `reset`, `command`, `keydown` and `keyup`.
+    pub const fn cancelable(self, phase: UiEventPhase) -> bool {
+        match self.payload_kind(phase) {
+            Some(payload) => row(self, phase, payload).cancelable,
             None => false,
         }
     }

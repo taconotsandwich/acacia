@@ -14,9 +14,9 @@ pub fn result(result: acacia_editor::session::EditorCommandResult) -> Result<(),
 
 pub fn request(action: UiActionId) -> Option<EditorHostRequest> {
     [
-        ("save", api::EDITOR_APPLICATION_SAVE_CURRENT_WORLD),
-        ("undo", api::UNDO_EDITOR_UNDO_UNDO),
-        ("redo", api::UNDO_EDITOR_UNDO_REDO),
+        ("--save", api::EDITOR_APPLICATION_SAVE_CURRENT_WORLD),
+        ("--undo", api::UNDO_EDITOR_UNDO_UNDO),
+        ("--redo", api::UNDO_EDITOR_UNDO_REDO),
     ]
     .into_iter()
     .find(|(name, _)| action == UiActionId::from_name(name))
@@ -34,7 +34,7 @@ pub fn execute(
             Some(error) => Err(error.message),
         });
     }
-    if action == UiActionId::from_name("clear-recent") {
+    if action == UiActionId::from_name("--clear-recent") {
         return Some(
             session
                 .with_session(|session| {
@@ -46,7 +46,7 @@ pub fn execute(
                 .unwrap_or_else(|| Err("The editor services are unavailable.".into())),
         );
     }
-    if action == UiActionId::from_name("project-settings") {
+    if action == UiActionId::from_name("--project-settings") {
         return Some(
             session
                 .command(|session| session.select_project_settings())
@@ -54,8 +54,8 @@ pub fn execute(
                 .unwrap_or_else(|| Err("The editor services are unavailable.".into())),
         );
     }
-    let duplicate = action == UiActionId::from_name("duplicate");
-    if !duplicate && action != UiActionId::from_name("delete") {
+    let duplicate = action == UiActionId::from_name("--duplicate");
+    if !duplicate && action != UiActionId::from_name("--delete") {
         return None;
     }
     Some(

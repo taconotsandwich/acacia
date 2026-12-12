@@ -24,7 +24,7 @@ pub fn blank_click(event: &UiActionEvent, session: &SessionHandle) -> Option<Res
 
 /// Edit > Rename always renames the world node, as in Slint.
 pub fn command(action: UiActionId, session: &SessionHandle) -> Option<Result<(), String>> {
-    if action != UiActionId::from_name("rename") {
+    if action != UiActionId::from_name("--rename") {
         return None;
     }
     let snapshot = session.read().snapshot;

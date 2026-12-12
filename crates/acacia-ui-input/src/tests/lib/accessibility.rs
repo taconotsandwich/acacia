@@ -126,7 +126,7 @@ fn what_the_platform_asks_is_what_an_ordinary_interaction_does() {
     );
 
     // Every change published the action an ordinary interaction publishes, and
-    // no action of its own.
+    // no action of its own: an invoke is the click a key's activation is.
     let published: Vec<_> = world
         .resource::<acacia_events::EngineEventQueue>()
         .ui_actions()
@@ -139,6 +139,7 @@ fn what_the_platform_asks_is_what_an_ordinary_interaction_does() {
         vec![
             ((UiEventId::Focus, UiEventPhase::Start), None),
             ((UiEventId::FocusIn, UiEventPhase::End), None),
+            ((UiEventId::Click, UiEventPhase::End), None),
             ((UiEventId::Command, UiEventPhase::End), None),
             ((UiEventId::Input, UiEventPhase::End), Some(UiPropertyId::VALUE)),
             ((UiEventId::Change, UiEventPhase::End), Some(UiPropertyId::VALUE)),

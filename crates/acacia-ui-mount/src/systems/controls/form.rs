@@ -9,9 +9,20 @@ use super::{ControlKind, control_kind, is_within_disabled_control};
 /// The tag an author groups form controls with.
 pub(crate) const FORM_TAG: &str = "form";
 
-/// The form `control` belongs to: the nearest `<form>` it is written in
-/// (HTML §4.10.18.3, form owner), or `None` when it was written outside any.
+/// The attribute naming a control's form by id, wherever the control is.
+pub(crate) const FORM_ATTRIBUTE: &str = "form";
+
+/// The form `control` belongs to (HTML §4.10.18.3, reset the form owner).
+/// A control with a `form` attribute belongs to the first element in tree
+/// order whose id it names when that element is a `<form>`, and to no form
+/// otherwise; a control without one belongs to the nearest `<form>` it is
+/// written in, or to none.
 pub fn owner(view: MountedDom<'_>, control: u32) -> Option<u32> {
+    if let Some(id) = view.value(control, FORM_ATTRIBUTE) {
+        return tree_order(view)
+            .find(|&idx| view.node(idx).id.as_deref() == Some(id))
+            .filter(|&idx| view.node(idx).tag == FORM_TAG);
+    }
     let mut current = view.parent(control);
     while let Some(idx) = current {
         if view.node(idx).tag == FORM_TAG {
@@ -20,6 +31,16 @@ pub fn owner(view: MountedDom<'_>, control: u32) -> Option<u32> {
         current = view.parent(idx);
     }
     None
+}
+
+/// Every node of the document in tree order.
+pub(crate) fn tree_order(view: MountedDom<'_>) -> impl Iterator<Item = u32> + '_ {
+    let mut stack = vec![view.root()];
+    std::iter::from_fn(move || {
+        let idx = stack.pop()?;
+        stack.extend(view.children(idx).iter().rev().copied());
+        Some(idx)
+    })
 }
 
 /// Whether `idx` is a submit button (HTML §4.10.6): a `<button>` whose `type`
@@ -105,23 +126,20 @@ fn blocks_implicit_submission(view: MountedDom<'_>, idx: u32) -> bool {
     )
 }
 
-/// The controls `form` owns, in tree order.
+/// The controls `form` owns, in tree order: those written in it and those
+/// anywhere else whose `form` attribute names it.
 fn owned_controls(view: MountedDom<'_>, form: u32) -> Vec<u32> {
-    let mut owned = Vec::new();
-    let mut stack: Vec<u32> = view.children(form).iter().rev().copied().collect();
-    while let Some(idx) = stack.pop() {
-        if control_kind(view, idx).is_some() && owner(view, idx) == Some(form) {
-            owned.push(idx);
-        }
-        stack.extend(view.children(idx).iter().rev().copied());
-    }
-    owned
+    tree_order(view)
+        .filter(|&idx| control_kind(view, idx).is_some() && owner(view, idx) == Some(form))
+        .collect()
 }
 
 /// Reset `form` (HTML §4.10.21.4): every checkbox and radio it owns goes back
 /// to its written `checked`, every range input and text field to its written
-/// `value`, and every textarea to its written text. Answers whether anything
-/// changed. A reset fires no `input` or `change`, as in HTML.
+/// `value`, every textarea to its written text, and every select to the
+/// options carrying `selected`, a single select without one to its first
+/// enabled option. Answers whether anything changed. A reset fires no `input`
+/// or `change`, as in HTML.
 pub fn reset(state: &mut MountedUiInstance, form: u32) -> bool {
     let owned = owned_controls(state.view(), form);
     let written = |state: &MountedUiInstance, control: u32, name: &str| {
@@ -169,6 +187,7 @@ pub fn reset(state: &mut MountedUiInstance, form: u32) -> bool {
                 }
                 super::field_edit::sync_committed_baseline(state, control);
             }
+            Some(ControlKind::Select) => changed |= super::select::initialize_one(state, control),
             _ => {}
         }
     }

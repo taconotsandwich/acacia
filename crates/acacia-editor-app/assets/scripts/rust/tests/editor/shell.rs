@@ -251,7 +251,7 @@ fn authored_editor_mounts_and_tracks_the_session() {
         acacia_ui_api::UiActionModifiers::EMPTY,
         acacia_ui_api::UiActionPayload::new(acacia_ui_api::UiActionPayloadData::Command(
             acacia_ui_api::UiActionCommand {
-                action: acacia_ui_api::UiActionId::from_name("undo"),
+                action: acacia_ui_api::UiActionId::from_name("--undo"),
                 argument: acacia_ui_api::UiOptionValue::none(),
             }
         )),

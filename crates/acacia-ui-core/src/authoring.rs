@@ -213,6 +213,7 @@ const EVENT_ATTRIBUTES: &[&str] = &[
 /// Attributes the control surface reads.
 const CONTROL_ATTRIBUTES: &[&str] = &[
     "name",
+    "form",
     "type",
     "value",
     "checked",

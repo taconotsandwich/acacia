@@ -204,7 +204,7 @@ fn presentation_reads_semantic_actions_without_exposing_dom_handles() {
                 acacia_ui_api::UiActionModifiers::EMPTY,
                 acacia_ui_api::UiActionPayload::new(acacia_ui_api::UiActionPayloadData::Command(
                     acacia_ui_api::UiActionCommand {
-                        action: acacia_ui_api::UiActionId::from_name("play"),
+                        action: acacia_ui_api::UiActionId::from_name("--play"),
                         argument: acacia_ui_api::UiOptionValue::none(),
                     }
                 )),
@@ -221,7 +221,7 @@ fn presentation_reads_semantic_actions_without_exposing_dom_handles() {
         match events[0].payload.data().expect("the payload decodes") {
             acacia_ui_api::UiActionPayloadData::Command(command) => assert_eq!(
                 command.action,
-                acacia_ui_api::UiActionId::from_name("play"),
+                acacia_ui_api::UiActionId::from_name("--play"),
                 "the authored action name survives the crossing"
             ),
             other => panic!("a command carries command facts, got {other:?}"),
@@ -254,7 +254,7 @@ fn presentation_action_read_reports_the_length_it_needs_before_writing() {
                 acacia_ui_api::UiActionModifiers::EMPTY,
                 acacia_ui_api::UiActionPayload::new(acacia_ui_api::UiActionPayloadData::Command(
                     acacia_ui_api::UiActionCommand {
-                        action: acacia_ui_api::UiActionId::from_name("play"),
+                        action: acacia_ui_api::UiActionId::from_name("--play"),
                         argument: acacia_ui_api::UiOptionValue::none(),
                     }
                 )),
@@ -410,7 +410,7 @@ fn presentation_actions_read_sees_this_frame_input_from_update() {
         "the click must reach a managed Update in its own frame, with no \
          actions carried over from the press frame"
     );
-    let play = acacia_ui_api::UiActionId::from_name("play");
+    let play = acacia_ui_api::UiActionId::from_name("--play");
     drop(reads);
     enter_world(&mut app.world, |_| {
         let (events, _) = read_decoded_actions(FfiEntity::from(canvas), 0);

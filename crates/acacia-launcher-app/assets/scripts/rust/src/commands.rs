@@ -76,7 +76,7 @@ pub(crate) fn dispatch(state: &mut LauncherState, event: &UiActionEvent) {
         Some(UiActionPayloadData::Command(command)) => {
             if let Some(name) = COMMANDS
                 .iter()
-                .find(|name| command.action == UiActionId::from_name(name))
+                .find(|name| command.action == UiActionId::from_name(&format!("--{name}")))
             {
                 if *name == "project-select" {
                     if let Some(key) = event.item_text_key() {

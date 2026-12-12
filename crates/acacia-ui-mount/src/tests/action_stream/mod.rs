@@ -654,3 +654,100 @@ fn focus_change_emits_blur_focusout_focus_focusin_in_web_order_and_bubbles_only_
         ]
     );
 }
+
+/// A listener is an element on the path naming the event: the target in
+/// `acacia-on`, an ancestor in `acacia-on-capture`, or an ancestor in
+/// `acacia-on` when the event bubbles. A sibling's listener, the target's
+/// own descendants', or one past where the event stops is on no path to it.
+#[test]
+fn a_listener_on_the_path_is_what_hears_an_event() {
+    let html = concat!(
+        r#"<html><body><div id="outer" acacia-on="click focus" acacia-on-capture="keydown">"#,
+        r#"<div id="middle"><button id="inner"><span id="child" acacia-on="submit"></span></button></div></div>"#,
+        r#"<div id="aside" acacia-on="reset"><p id="note"></p></div><p id="loose"></p>"#,
+        r#"<div id="walled" acacia-on="click" acacia-on-capture="keyup">"#,
+        r#"<div id="wall" acacia-on-stop="click"><p id="behind"></p></div></div>"#,
+        r#"<div id="gate" acacia-on-stop-capture="keydown"><div acacia-on-capture="keydown"><p id="deep"></p></div>"#,
+        r#"</div></body></html>"#,
+    );
+    let state = mounted(html);
+    let node = |id: &str| {
+        state
+            .dom()
+            .nodes
+            .iter()
+            .position(|node| node.id.as_deref() == Some(id))
+            .unwrap() as u32
+    };
+    let heard = |id: &str, event: UiEventId, phase: UiEventPhase| {
+        crate::action_events::has_listener(&state, node(id), event.at(phase))
+    };
+    assert!(heard("inner", UiEventId::Click, UiEventPhase::End), "a bubbling click");
+    assert!(
+        heard("outer", UiEventId::Click, UiEventPhase::End),
+        "at the listener itself"
+    );
+    assert!(
+        !heard("inner", UiEventId::Focus, UiEventPhase::Start),
+        "focus does not bubble"
+    );
+    assert!(
+        heard("outer", UiEventId::Focus, UiEventPhase::Start),
+        "focus at its target"
+    );
+    assert!(
+        heard("inner", UiEventId::Key, UiEventPhase::Start),
+        "a capture listener"
+    );
+    assert!(!heard("inner", UiEventId::Key, UiEventPhase::End), "keyup is not named");
+    assert!(
+        !heard("inner", UiEventId::Submit, UiEventPhase::End),
+        "a descendant hears nothing above it"
+    );
+    assert!(heard("note", UiEventId::Reset, UiEventPhase::End));
+    assert!(
+        !heard("loose", UiEventId::Reset, UiEventPhase::End),
+        "a sibling's listener"
+    );
+    assert!(
+        !heard("loose", UiEventId::Command, UiEventPhase::End),
+        "no element names it"
+    );
+    assert!(
+        !heard("behind", UiEventId::Click, UiEventPhase::End),
+        "a stop ends the way up before the listener"
+    );
+    assert!(
+        heard("behind", UiEventId::Key, UiEventPhase::End),
+        "a capture listener outside the stop hears it first"
+    );
+    assert!(
+        !heard("deep", UiEventId::Key, UiEventPhase::Start),
+        "a capture stop ends the way down before the listener"
+    );
+}
+
+/// A cancel naming any record a held default's events published cancels
+/// that default once; a record it does not follow cancels nothing.
+#[test]
+fn a_cancel_names_a_held_default_by_any_record_of_its_events() {
+    use crate::mounted::interaction::{DefaultAction, HeldDefault};
+    let mut state = mounted(r#"<html><body><form id="f"></form></body></html>"#);
+    let form = state.identify(1);
+    let held = |events: Vec<std::ops::Range<u64>>| HeldDefault {
+        events,
+        canceled: false,
+        modifiers: UiActionModifiers::EMPTY,
+        action: DefaultAction::ResetForm { form },
+    };
+    state.held_defaults = vec![held(vec![3..5, 9..10]), held(std::iter::once(5..7).collect())];
+    assert!(!state.prevent_default(2), "before every record");
+    assert!(!state.prevent_default(7), "past the second default's records");
+    assert!(state.prevent_default(9), "the first default's later event");
+    assert!(!state.prevent_default(4), "already canceled");
+    assert!(state.prevent_default(5), "where the second default's records start");
+    assert_eq!(
+        state.held_defaults.iter().map(|held| held.canceled).collect::<Vec<_>>(),
+        [true, true]
+    );
+}

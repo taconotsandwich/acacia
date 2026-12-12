@@ -24,12 +24,12 @@ impl EditorShell {
                     // Slint's name field creates on Enter (`new_project_dialog.slint`
                     // 70-73).
                     ((UiEventId::Submit, UiEventPhase::End), _) if event.authored_id() == "new-project-name" => {
-                        Some(acacia_ui_api::UiActionId::from_name("new-project-confirm"))
+                        Some(acacia_ui_api::UiActionId::from_name("--new-project-confirm"))
                     }
                     _ => None,
                 };
                 if let Some(action) = action.filter(|action| {
-                    ["new-project-cancel", "new-project-confirm", "new-project-browse"]
+                    ["--new-project-cancel", "--new-project-confirm", "--new-project-browse"]
                         .iter()
                         .any(|name| acacia_ui_api::UiActionId::from_name(name) == *action)
                 }) {
@@ -57,7 +57,7 @@ impl EditorShell {
         }
         if self.inspector.take_picker_build(event, session) {
             return self.command(
-                acacia_ui_api::UiActionId::from_name("build-scripts"),
+                acacia_ui_api::UiActionId::from_name("--build-scripts"),
                 cx,
                 session,
                 metrics,
