@@ -235,7 +235,10 @@ fn wasm_tools_install_is_private_exact_and_idempotent() {
     );
     assert_eq!(
         std::fs::read_to_string(sdk.root().join(super::workload::WASM_TOOLS_MARKER)).unwrap(),
-        "schema=1\nsdk_version=10.0.403\nworkload=wasm-tools\n"
+        format!(
+            "schema={}\nsdk_version=10.0.403\nworkload=wasm-tools\n",
+            super::workload::WORKLOAD_MARKER_SCHEMA
+        )
     );
 
     sdk.ensure_wasm_tools(&Default::default()).unwrap();
@@ -263,7 +266,8 @@ fn failed_wasm_tools_install_does_not_publish_completion() {
 
 fn fixture_manifest(url: &str, sha512: &str) -> String {
     format!(
-        "schema = 1\nsdk_version = \"10.0.403\"\n\n[[archives]]\nhost = \"linux-x64\"\nformat = \"tar-gz\"\nurl = \"{url}\"\nsha512 = \"{sha512}\"\n"
+        "schema = {schema}\nsdk_version = \"10.0.403\"\n\n[[archives]]\nhost = \"linux-x64\"\nformat = \"tar-gz\"\nurl = \"{url}\"\nsha512 = \"{sha512}\"\n",
+        schema = manifest::SDK_MANIFEST_SCHEMA
     )
 }
 

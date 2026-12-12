@@ -14,6 +14,8 @@ use ureq::http::Uri;
 
 use super::DotnetSdkError;
 
+pub const SDK_MANIFEST_SCHEMA: u32 = 0;
+
 const MANIFEST_BYTES: &[u8] = include_bytes!("../../dotnet-sdk.toml");
 const GLOBAL_JSON: &str = include_str!("../../../../global.json");
 const SUPPORTED_HOSTS: [&str; 6] = [
@@ -188,9 +190,9 @@ fn load_bytes(bytes: &[u8], host: Host, policy: ManifestPolicy) -> Result<Resolv
         .map_err(|error| DotnetSdkError::Manifest(format!("manifest is not UTF-8: {error}")))?;
     let parsed: ManifestFile =
         toml::from_str(source).map_err(|error| DotnetSdkError::Manifest(format!("TOML parse failed: {error}")))?;
-    if parsed.schema != 1 {
+    if parsed.schema != SDK_MANIFEST_SCHEMA {
         return Err(DotnetSdkError::Manifest(format!(
-            "schema must be 1, found {}",
+            "schema must be {SDK_MANIFEST_SCHEMA}, found {}",
             parsed.schema
         )));
     }

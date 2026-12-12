@@ -199,7 +199,7 @@ impl Fixture {
             pins += &format!("{tool} = \"1.0.0\"\n{tool}-source-sha256 = \"{}\"\n", "0".repeat(64));
         }
         fs::write(fixture.path("workspace/.config/dev-tools.toml"), pins).unwrap();
-        let mut sdk = "schema = 1\nsdk_version = \"1.0.0\"\n".to_owned();
+        let mut sdk = "sdk_version = \"1.0.0\"\n".to_owned();
         for (host, archive) in [
             ("linux-x64", "dotnet-sdk-1.0.0-linux-x64.tar.gz"),
             ("win-x64", "dotnet-sdk-1.0.0-win-x64.zip"),

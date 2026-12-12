@@ -15,6 +15,7 @@ pub use control::DotnetSdkControl;
 mod install;
 #[path = "dotnet_sdk/manifest.rs"]
 mod manifest;
+pub use manifest::SDK_MANIFEST_SCHEMA;
 #[path = "dotnet_sdk/workload.rs"]
 mod workload;
 
