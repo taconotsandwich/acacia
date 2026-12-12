@@ -81,7 +81,6 @@ fn importer_updates_reach_the_batch_callback_in_order_between_start_and_completi
         ]
     );
 
-    fs::remove_dir_all(&project_root).ok();
 }
 
 #[test]
@@ -118,7 +117,6 @@ fn scheduler_overlaps_ready_actions_and_preserves_outcome_order() {
         .collect::<std::collections::BTreeSet<_>>();
     assert_eq!(worker_pids.len(), 2);
 
-    fs::remove_dir_all(&project_root).ok();
 }
 
 #[test]
@@ -167,5 +165,4 @@ fn scheduler_restores_nonempty_prebatch_state_after_parallel_failure() {
     assert!(asset_dir.join("m.completed").exists());
     assert!(asset_dir.join("z.attempts").exists());
 
-    fs::remove_dir_all(&project_root).ok();
 }

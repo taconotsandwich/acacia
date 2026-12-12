@@ -48,5 +48,4 @@ fn fresh_write_collects_orphan_object_and_preserves_retained_output() {
         );
     }
 
-    fs::remove_dir_all(&project_root).ok();
 }

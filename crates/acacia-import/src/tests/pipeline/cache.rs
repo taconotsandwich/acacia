@@ -243,7 +243,6 @@ fn configured_cache_miss_executes_and_force_bypasses_fetch() {
     assert!(forced.executed);
     assert_eq!(action_cache.counts(), (1, 2));
 
-    fs::remove_dir_all(&project_root).ok();
 }
 
 #[test]
@@ -265,7 +264,6 @@ fn configured_cache_store_aligns_canonical_multi_output_paths() {
     assert_eq!(imported.artifacts.len(), 2);
     assert_eq!(action_cache.counts(), (1, 1));
 
-    fs::remove_dir_all(&project_root).ok();
 }
 
 #[test]
@@ -302,7 +300,6 @@ fn configured_cache_seeds_and_hits_a_current_local_record() {
         assert_eq!(action_cache.counts(), (2, 1));
     }
 
-    fs::remove_dir_all(&project_root).ok();
 }
 
 #[test]
@@ -336,7 +333,6 @@ fn configured_cache_rejects_a_result_that_differs_from_its_record() {
     );
     assert_eq!(action_cache.counts(), (2, 1));
 
-    fs::remove_dir_all(&project_root).ok();
 }
 
 #[test]
@@ -364,7 +360,6 @@ fn configured_cache_fetch_failure_has_no_execution_fallback() {
     assert!(pipeline.registry().all_entries().is_empty());
     assert!(pipeline.manifest().is_empty());
 
-    fs::remove_dir_all(&project_root).ok();
 }
 
 #[test]
@@ -406,7 +401,6 @@ fn configured_cache_store_failure_after_worker_has_no_publication_or_retry() {
     assert!(snapshot.generation_sha256().is_none());
     assert!(!project_root.join("caches/imports/objects/sha256").exists());
 
-    fs::remove_dir_all(&project_root).ok();
 }
 
 #[test]
@@ -492,5 +486,4 @@ fn configured_cache_seed_store_failure_preserves_local_baseline_without_executio
         acacia_asset::ProjectImportStore::open(&project_root).expect("open preserved import store");
     assert_eq!(snapshot.generation_sha256(), Some(&baseline_generation));
 
-    fs::remove_dir_all(&project_root).ok();
 }

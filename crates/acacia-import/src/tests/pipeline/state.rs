@@ -16,8 +16,6 @@ fn import_all_discovers_uppercase_extension_through_catalog() {
     assert_eq!(entry.id(), id);
     assert_eq!(entry.path(), "assets/asset.TXT");
 
-    fs::remove_dir_all(&asset_dir).ok();
-    fs::remove_dir_all(&cache_dir).ok();
 }
 #[test]
 fn registry_construction_rejects_duplicate_extension_ownership() {
@@ -79,8 +77,6 @@ fn unsupported_extension_rejection_has_no_source_key() {
         "unsupported import should not register the source path"
     );
 
-    fs::remove_dir_all(&asset_dir).ok();
-    fs::remove_dir_all(&cache_dir).ok();
 }
 #[test]
 fn import_file_with_options_reports_importer_and_skips_unchanged() {
@@ -105,8 +101,6 @@ fn import_file_with_options_reports_importer_and_skips_unchanged() {
     assert_eq!(second.importer_id, "copy");
     assert!(second.is_skipped());
 
-    fs::remove_dir_all(&asset_dir).ok();
-    fs::remove_dir_all(&cache_dir).ok();
 }
 
 #[test]
@@ -154,8 +148,6 @@ fn failed_import_restores_registry_manifest_and_cache_outputs() {
         .generation_sha256()
         .is_none());
 
-    fs::remove_dir_all(&asset_dir).ok();
-    fs::remove_dir_all(&cache_dir).ok();
 }
 
 #[test]
@@ -188,8 +180,6 @@ fn failed_reimport_keeps_last_published_object_unchanged() {
         "failed reimport must leave the last published object intact"
     );
 
-    fs::remove_dir_all(&asset_dir).ok();
-    fs::remove_dir_all(&cache_dir).ok();
 }
 
 #[test]
@@ -233,7 +223,6 @@ fn load_save_state_round_trip() {
         "the persisted complete action should remain current after loading state"
     );
 
-    fs::remove_dir_all(&project_dir).ok();
 }
 
 #[test]
@@ -281,7 +270,6 @@ fn malformed_current_manifest_is_rejected() {
         }
     );
 
-    fs::remove_dir_all(project_root).ok();
 }
 
 #[test]
@@ -330,7 +318,6 @@ importer_id = "unavailable"
     );
     assert!(failure.message().contains("unavailable"));
 
-    fs::remove_dir_all(project_root).ok();
 }
 
 #[test]
@@ -347,7 +334,6 @@ fn stale_assets_returns_sources_with_changed_primary_inputs() {
     fs::write(&source, b"changed content").expect("change source");
     assert_eq!(pipeline.stale_assets().expect("changed action").len(), 1);
 
-    fs::remove_dir_all(project_root).ok();
 }
 
 #[test]
@@ -385,8 +371,6 @@ base_color = [1.0, 0.0, 0.0, 1.0]
         .and_then(acacia_binary::Value::as_table)
         .is_some_and(|properties| properties.contains_key("base_color")));
 
-    fs::remove_dir_all(&asset_dir).ok();
-    fs::remove_dir_all(&cache_dir).ok();
 }
 
 #[test]

@@ -11,10 +11,8 @@ fn make_ctx(cache_dir: &Path, source: &Path) -> ImportExecuteRequest {
     )
 }
 
-fn temp() -> std::path::PathBuf {
-    let p = std::env::temp_dir().join(format!("node-importer-test-{}", uuid::Uuid::new_v4().simple()));
-    std::fs::create_dir_all(&p).expect("mkdir tempdir");
-    p
+fn temp() -> crate::test_dir::TestDir {
+    crate::test_dir::TestDir::new("node-importer-test-")
 }
 
 #[test]
@@ -36,9 +34,6 @@ fn packs_acacia_source_and_tags_node() {
     let cached = fs::read(&output.output_path).expect("read cache");
     let packed = acacia_node::binary::read_binary(&cached).expect("read packed node");
     assert_eq!(packed.header.id, uuid::Uuid::nil());
-
-    let _ = fs::remove_dir_all(&asset_dir);
-    let _ = fs::remove_dir_all(&cache_dir);
 }
 
 #[test]
