@@ -2,6 +2,7 @@
 name = "acacia-animation3d-editor"
 version = "0.1.0"
 edition = "2024"
+license = "MPL-2.0"
 publish = false
 
 # The acacia-animation3d package's editor. `host` is the in-process editor:

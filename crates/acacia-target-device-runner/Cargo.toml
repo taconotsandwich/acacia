@@ -2,6 +2,7 @@
 name = "acacia-target-device-runner"
 version = "0.1.0"
 edition = "2024"
+license = "MPL-2.0"
 publish = false
 description = "Installs, launches, and observes exported Acacia Android APKs and iOS Simulator app bundles on a leased device."
 

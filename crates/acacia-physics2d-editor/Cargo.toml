@@ -2,6 +2,7 @@
 name = "acacia-physics2d-editor"
 version = "0.1.0"
 edition = "2024"
+license = "MPL-2.0"
 publish = false
 
 # The acacia-physics2d package's editor, linked into the editor for projects that enable the
