@@ -144,7 +144,9 @@ effect = "3f1a2b4c-5d6e-4f80-9123-456789abcdef"
 #[test]
 fn a_sprite_sheet_without_a_grid_is_one_cell_played_once() {
     // An authored sheet may omit its grid: the whole texture is one cell.
-    let effect = decode_ok("schema = 1\n[[modifiers]]\ntype = \"TextureSheetAnimation\"\n");
+    let effect = decode_ok(&format!(
+        "schema = {CURRENT_SCHEMA}\n[[modifiers]]\ntype = \"TextureSheetAnimation\"\n"
+    ));
     let [ModifierDesc::TextureSheetAnimation(sheet)] = effect.modifiers.as_slice() else {
         panic!("one sheet modifier: {:?}", effect.modifiers);
     };
@@ -174,16 +176,14 @@ fn a_full_effect_round_trips_through_toml_json_and_binary() {
 #[test]
 fn written_documents_lead_with_the_current_schema() {
     let text = toml::to_string(&ParticleEffect::default()).expect("serialize");
-    assert!(text.starts_with("schema = 1\n"), "{text}");
+    assert!(text.starts_with(&format!("schema = {CURRENT_SCHEMA}\n")), "{text}");
     assert_eq!(decode_ok(&text), ParticleEffect::default());
 }
 
 #[test]
 fn values_read_bare_numbers_and_tagged_tables() {
-    let effect = decode_ok(
-        r#"
+    let body = r#"
 type = "acacia.vfx.particleeffect"
-schema = 1
 
 [[parameters]]
 name = "power"
@@ -204,8 +204,8 @@ color = [1.0, 0.0, 0.0, 1.0]
 [[modifiers]]
 type = "SizeOverLifetime"
 size = { mode = "Curve", curve = { keys = [{ time = 0.0, value = 0.2 }, { time = 1.0, value = 0.8 }] } }
-"#,
-    );
+"#;
+    let effect = decode_ok(&format!("schema = {CURRENT_SCHEMA}\n{body}"));
     assert_eq!(effect.initial.lifetime, ParticleValue::Constant(0.8));
     assert_eq!(
         effect.initial.speed,
@@ -240,16 +240,18 @@ size = { mode = "Curve", curve = { keys = [{ time = 0.0, value = 0.2 }, { time =
 #[test]
 fn documents_reject_unknown_keys_at_every_level() {
     let cases = [
-        "schema = 1\nspawn_rate = 1.0\n",
-        "schema = 1\n[lifecycle]\nloop = true\n",
-        "schema = 1\n[[modifiers]]\ntype = \"Gravity\"\nstrength = 1.0\n",
-        "schema = 1\n[initial]\nspeed = { mode = \"Range\", min = 1.0, max = 2.0, seed = 3 }\n",
-        "schema = 1\n[collision]\nmode = \"World\"\nbounciness = 1.0\n",
-        "schema = 1\n[render.trail]\nlength = 1.0\n",
+        "spawn_rate = 1.0\n",
+        "[lifecycle]\nloop = true\n",
+        "[[modifiers]]\ntype = \"Gravity\"\nstrength = 1.0\n",
+        "[initial]\nspeed = { mode = \"Range\", min = 1.0, max = 2.0, seed = 3 }\n",
+        "[collision]\nmode = \"World\"\nbounciness = 1.0\n",
+        "[render.trail]\nlength = 1.0\n",
     ];
     for case in cases {
-        match decode(case) {
-            Err(EffectDecodeError::Malformed { schema: 1, .. }) => {}
+        match decode(&format!("schema = {CURRENT_SCHEMA}\n{case}")) {
+            Err(EffectDecodeError::Malformed {
+                schema: CURRENT_SCHEMA, ..
+            }) => {}
             other => panic!("{case:?} must be refused, got {other:?}"),
         }
     }
@@ -258,13 +260,18 @@ fn documents_reject_unknown_keys_at_every_level() {
 #[test]
 fn unsupported_schemas_are_refused() {
     assert_eq!(
-        decode(&format!("schema = {}\n", u32::MAX)),
+        decode_ok(&format!("schema = {CURRENT_SCHEMA}\n")),
+        ParticleEffect::default()
+    );
+    let unsupported = CURRENT_SCHEMA + 1;
+    assert_eq!(
+        decode(&format!("schema = {unsupported}\n")),
         Err(EffectDecodeError::UnsupportedSchema {
-            found: i64::from(u32::MAX)
+            found: i64::from(unsupported)
         })
     );
     assert!(matches!(
-        decode("schema = \"1\"\n"),
+        decode(&format!("schema = \"{CURRENT_SCHEMA}\"\n")),
         Err(EffectDecodeError::InvalidSchema(_))
     ));
     assert_eq!(
@@ -277,7 +284,13 @@ fn unsupported_schemas_are_refused() {
 fn a_document_without_a_schema_is_refused_naming_the_key() {
     let error = decode("[lifecycle]\nmax_particles = 8\n").expect_err("schema is required");
     assert!(
-        matches!(error, EffectDecodeError::Malformed { schema: 1, .. }),
+        matches!(
+            error,
+            EffectDecodeError::Malformed {
+                schema: CURRENT_SCHEMA,
+                ..
+            }
+        ),
         "{error:?}"
     );
     assert!(error.to_string().contains("`schema`"), "{error}");

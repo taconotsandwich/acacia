@@ -1,8 +1,7 @@
 //! Reading and writing effect documents.
 //!
-//! A document must carry `schema = 1` and is read strictly: an unknown key
-//! anywhere is an error, so a typo cannot silently fall back to a default. A
-//! document without `schema`, or with any other version, is refused.
+//! A document must declare the current schema in its schema field. The reader
+//! rejects unknown keys so a typo cannot silently fall back to a default.
 //!
 //! Every effect is written with the current schema.
 
@@ -21,7 +20,7 @@ use crate::lod::LodConfig;
 use crate::parameters::ParameterDecl;
 
 /// The schema version this build reads and writes.
-pub const CURRENT_SCHEMA: u32 = 1;
+pub const CURRENT_SCHEMA: u32 = 0;
 
 /// Why an effect document could not be read.
 #[derive(Debug, Clone, PartialEq)]

@@ -99,8 +99,8 @@ Package: `acacia-rendering`. Zone: runtime.
 6. Components serialize only authored fields, through the `...Authored`
    shadow; `EmitterCore` is rebuilt at runtime. Sub-emitters never write
    the child asset and stop at one level (`SUB_EMITTER_CHAIN_LIMIT`).
-7. Documents are strict: an unknown key is an error, only
-   `CURRENT_SCHEMA` loads, and the loader refuses an effect with errors.
+7. Documents require a schema field matching `CURRENT_SCHEMA`. The
+   loader refuses both unknown keys and effects with validation errors.
 8. The crate root is the supported API; `unstable` is `#[doc(hidden)]`
    engine plumbing that changes with its callers.
 9. `authoring`, `shader-authoring` and `ui-authoring` are tooling features

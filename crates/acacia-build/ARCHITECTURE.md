@@ -133,8 +133,8 @@ measure the bundle. The import service shuts down after node packing.
 - `src/tests/` mirrors the modules; `src/tests/build` builds fixture
   projects end to end (NativeAOT, no-std, embedded Rust, Web) through the
   import worker staged beside the test (`fixture_import_worker_path`).
-- Tests and helpers that need an engine package are gated on its feature,
-  so the suite passes under any engine profile the verifier scopes it to.
+- Package tests follow their feature gates. Particle pack tests take the
+  effect schema from `acacia-vfx`.
 - Steps: `breadth.acacia-build` (needs node and the sibling import
   worker); `breadth.acacia-build.nativeaot`, which runs
   `desktop_nativeaot_payload_is_a_single_native_library_without_runtimeconfig`

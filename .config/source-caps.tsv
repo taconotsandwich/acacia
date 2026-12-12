@@ -303,7 +303,7 @@ crates/acacia-build/src/tests/build/project_web_tests.rs	-	2
 crates/acacia-build/src/tests/build/release_profile/mod.rs	-	3
 crates/acacia-build/src/tests/build/renderer_pipeline_tests.rs	-	2
 crates/acacia-build/src/tests/build/runtime_manifest_tests.rs	-	1
-crates/acacia-build/src/tests/build/shader_validation_tests.rs	-	3
+crates/acacia-build/src/tests/build/shader_validation_tests.rs	-	2
 crates/acacia-build/src/tests/build/wasm/control.rs	-	2
 crates/acacia-build/src/tests/bundle/windows/mod.rs	-	1
 crates/acacia-build/src/tests/dlc/mod.rs	-	1

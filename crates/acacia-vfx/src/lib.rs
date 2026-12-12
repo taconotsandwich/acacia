@@ -304,7 +304,7 @@
 //! # Effect documents
 //!
 //! An effect is a `.acaciadata` document with
-//! `type = "acacia.vfx.particleeffect"` and `schema = 1`; [`ParticleEffect`]
+//! `type = "acacia.vfx.particleeffect"` and a schema field equal to [`CURRENT_SCHEMA`]; [`ParticleEffect`]
 //! lists its sections and [`decode_effect`] reads it. A value that can vary
 //! ([`ParticleValue`], [`ParticleColor`]) is a bare constant or a table with
 //! a `mode`:

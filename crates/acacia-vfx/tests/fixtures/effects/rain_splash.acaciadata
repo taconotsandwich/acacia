@@ -3,7 +3,7 @@
 # targets: cpu-3d
 # rejects: gpu-3d
 type = "acacia.vfx.particleeffect"
-schema = 1
+schema = 0
 
 [lifecycle]
 looping = true

@@ -7,8 +7,8 @@
 //! `.acaciadata` document whose catalog `type_name` is
 //! `"acacia.vfx.particleeffect"`.
 //!
-//! Decoding goes through [`decode_effect`], so a document without
-//! `schema = 1` is refused. An effect the validator reports errors for fails
+//! Decoding goes through [`decode_effect`], so a document with a missing or
+//! unsupported schema is refused. An effect the validator reports errors for fails
 //! to load, naming every error.
 //!
 //! The effect's asset dependencies, all registered here so the asset system
