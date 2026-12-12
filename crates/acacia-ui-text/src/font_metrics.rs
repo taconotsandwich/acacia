@@ -111,7 +111,16 @@ fn face_unit_metrics(data: &[u8], index: u32) -> Option<FontUnitMetrics> {
         .then(|| font.glyph_metrics(&[]).advance_width(zero) / em)
         .filter(|advance| *advance > 0.0);
     let x_height = (metrics.x_height > 0.0).then(|| metrics.x_height / em);
-    Some(FontUnitMetrics { zero_advance, x_height })
+    let ascent = (metrics.ascent + metrics.descent > 0.0).then(|| metrics.ascent / em);
+    let descent = ascent.map(|_| metrics.descent / em);
+    let line_gap = ascent.map(|_| metrics.leading / em);
+    Some(FontUnitMetrics {
+        zero_advance,
+        x_height,
+        ascent,
+        descent,
+        line_gap,
+    })
 }
 
 #[cfg(test)]

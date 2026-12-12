@@ -195,6 +195,7 @@ fn ch_and_ex_measure_the_first_available_font() {
         font_metrics: FontUnitMetrics {
             zero_advance: Some(0.625),
             x_height: Some(0.375),
+            ..FontUnitMetrics::default()
         },
         ..context(20.0, 10.0)
     };
@@ -208,6 +209,7 @@ fn ch_and_ex_are_half_an_em_in_a_font_that_states_neither() {
         font_metrics: FontUnitMetrics {
             zero_advance: None,
             x_height: Some(0.375),
+            ..FontUnitMetrics::default()
         },
         ..context(20.0, 10.0)
     };

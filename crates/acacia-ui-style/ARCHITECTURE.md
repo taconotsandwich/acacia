@@ -47,12 +47,11 @@ Package: `acacia-ui`. Zone: runtime.
   initial value, inheritance, `UiDamage`, interpolation and editor
   control.
 - `CanonicalSelector`: a compiled selector matched through `DomAccess`.
-- `StyleResolver` with `StyleContext`: the cascade; `ComputedStyle` is
-  its result. `StyleContext` carries the media environment, the query
-  containers and the `units::FontMetrics` that measures `ch` and `ex`.
-- `Declaration`, `SpecifiedValue`, `SpecifiedOrigin`: what a rule or
-  inline `style` says before the cascade reads it; bound numeric inputs
-  update custom properties in place through `set_custom_property_number`.
+- `StyleResolver` with `StyleContext`: the cascade into `ComputedStyle`,
+  with the media environment, query containers and `units::FontMetrics`
+  (`ch`, `ex`, and the ascent, descent and line gap line layout reads).
+- `Declaration`, `SpecifiedValue`, `SpecifiedOrigin`: a rule's or inline
+  `style`'s value before the cascade (`set_custom_property_number`).
 
 ## Invariants and decisions
 

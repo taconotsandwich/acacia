@@ -1,26 +1,33 @@
 use super::*;
 use crate::FontSystem;
 
-/// A Noto Serif subset: 2048 units per em, an x-height of 1098 units, and no
-/// `0` among its glyphs.
+/// A Noto Serif subset: 2048 units per em, an x-height of 1098 units, an
+/// ascent of 2189 and a descent of 600 with no line gap, and no `0` among
+/// its glyphs.
 const NOTO_SERIF: &[u8] = include_bytes!("../fixtures/font-face/NotoSerif-Regular.ttf");
 
 /// What the Noto Serif subset measures: no `0` to give `ch`, an `ex` of
-/// 1098 / 2048 em.
+/// 1098 / 2048 em, and its vertical metrics in ems.
 const NOTO_SERIF_UNITS: FontUnitMetrics = FontUnitMetrics {
     zero_advance: None,
     x_height: Some(1098.0 / 2048.0),
+    ascent: Some(2189.0 / 2048.0),
+    descent: Some(600.0 / 2048.0),
+    line_gap: Some(0.0),
 };
 
 #[cfg(feature = "embedded-font")]
 #[test]
 fn ch_and_ex_are_the_first_available_fonts_zero_advance_and_x_height() {
     let fonts = FontSystem::new().metrics_source();
-    // JetBrains Mono: 1000 units per em, a `0` 600 units wide and an x-height
-    // of 550 units.
+    // JetBrains Mono: 1000 units per em, a `0` 600 units wide, an x-height
+    // of 550 units, an ascent of 1020 and a descent of 300 with no line gap.
     let jetbrains_mono = FontUnitMetrics {
         zero_advance: Some(0.6),
         x_height: Some(0.55),
+        ascent: Some(1.02),
+        descent: Some(0.3),
+        line_gap: Some(0.0),
     };
 
     assert_eq!(
