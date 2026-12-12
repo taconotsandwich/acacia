@@ -222,6 +222,44 @@ pub(super) fn paint_backdrop_in_rect(
     builder.pop_clip();
 }
 
+/// The style the fragment of an inline box on one of its lines is painted
+/// with, when it differs from the box's: under `box-decoration-break:
+/// slice` the box is drawn unbroken and cut at its line breaks, so only its
+/// first fragment has its start edge and only its last its end edge (CSS
+/// Fragmentation 3 §5.4).
+fn sliced_fragment_style(
+    style: &acacia_ui_style::ComputedStyle,
+    first: bool,
+    last: bool,
+) -> Option<acacia_ui_style::ComputedStyle> {
+    if style.box_decoration_break != acacia_ui_style::BoxDecorationBreak::Slice || (first && last) {
+        return None;
+    }
+    let (keeps_left, keeps_right) = match style.direction {
+        acacia_ui_style::Direction::Ltr => (first, last),
+        acacia_ui_style::Direction::Rtl => (last, first),
+    };
+    let zero = acacia_ui_style::LengthPercentage::Px(0.0);
+    let mut sliced = style.clone();
+    if !keeps_left {
+        sliced.border_width.left = zero;
+        sliced.padding.left = zero;
+        sliced.border_radius.top_left = zero;
+        sliced.border_radius.bottom_left = zero;
+        sliced.border_radius_y.top_left = zero;
+        sliced.border_radius_y.bottom_left = zero;
+    }
+    if !keeps_right {
+        sliced.border_width.right = zero;
+        sliced.padding.right = zero;
+        sliced.border_radius.top_right = zero;
+        sliced.border_radius.bottom_right = zero;
+        sliced.border_radius_y.top_right = zero;
+        sliced.border_radius_y.bottom_right = zero;
+    }
+    Some(sliced)
+}
+
 #[allow(clippy::too_many_arguments)]
 fn emit_cached_node_geometry(
     view: MountedDom<'_>,
@@ -249,15 +287,18 @@ fn emit_cached_node_geometry(
             cb_width,
             ..NodeGeometry::default()
         };
-        for fragment in fragments {
+        let style = view.style(idx);
+        let last = fragments.len() - 1;
+        for (index, fragment) in fragments.iter().enumerate() {
             let fragment_layout = acacia_core::Rect {
                 x: absolute_layout.x + fragment.x,
                 y: absolute_layout.y + fragment.y,
                 width: fragment.width,
                 height: fragment.height,
             };
+            let sliced = sliced_fragment_style(style, index == 0, index == last);
             geometry.append(emit_node_geometry_with_opacity(
-                view.style(idx),
+                sliced.as_ref().unwrap_or(style),
                 &fragment_layout,
                 cb_width,
                 None,
