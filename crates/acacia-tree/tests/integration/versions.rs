@@ -1,4 +1,4 @@
-//! The managed `TreeSerializerTests.Versions` cases: a type whose version is not 1 stores it
+//! The managed `TreeSerializerTests.Versions` cases: a type with a nondefault version stores it
 //! in `$version`, a newer stored version fails a Strict read and leaves a Lenient one as it
 //! was, and the upgrade runs after the known fields with every stored key.
 
@@ -193,11 +193,9 @@ fn lenient<T: TreeObject>(stored: &Table) -> T {
 }
 
 #[test]
-fn a_version_one_type_stores_no_version() {
+fn a_default_version_type_stores_no_version() {
     let quiet = acacia_tree::write_table(&mut TreeQuiet::default()).expect("writes");
-    let keeper = acacia_tree::write_table(&mut TreeKeeper::default()).expect("writes");
     assert!(!quiet.contains_key("$version"));
-    assert!(!keeper.contains_key("$version"));
 }
 
 #[test]
@@ -257,8 +255,8 @@ fn a_newer_nested_version_keeps_the_nested_value_in_lenient_mode() {
 }
 
 #[test]
-fn a_version_is_a_positive_integer() {
-    for version in [Value::Integer(0), text("2")] {
+fn a_version_is_a_nonnegative_integer() {
+    for version in [Value::Integer(-1), text("number")] {
         let error = strict_error::<TreeHero>(&table(vec![("$version", version)]));
         assert_eq!(error.path(), "$version");
     }
@@ -266,19 +264,31 @@ fn a_version_is_a_positive_integer() {
 
 #[test]
 fn an_unversioned_type_rejects_a_newer_stored_version() {
-    let stored = table(vec![("$version", Value::Integer(2)), ("value", Value::Integer(1))]);
+    let current = acacia_tree::DEFAULT_TREE_VERSION;
+    let unsupported = current + 1;
+    let stored = table(vec![
+        ("$version", Value::Integer(i64::from(unsupported))),
+        ("value", Value::Integer(1)),
+    ]);
     let error = strict_error::<TreeQuiet>(&stored);
     assert_eq!(
         (error.path(), error.detail()),
-        ("$version", "version 2 is newer than 1, the newest this build reads.")
+        (
+            "$version",
+            format!("version {unsupported} is newer than {current}, the newest this build reads.").as_str()
+        )
     );
     let quiet: TreeQuiet = lenient(&stored);
     assert_eq!(quiet.value, 1);
 }
 
 #[test]
-fn a_stored_version_one_reads_on_any_type() {
-    let stored = table(vec![("$version", Value::Integer(1)), ("value", Value::Integer(3))]);
+fn the_explicit_default_version_reads_on_an_unversioned_type() {
+    let version = i64::from(acacia_tree::DEFAULT_TREE_VERSION);
+    let stored = table(vec![
+        ("$version", Value::Integer(version)),
+        ("value", Value::Integer(3)),
+    ]);
     assert_eq!(strict::<TreeQuiet>(&stored).value, 3);
 }
 
@@ -299,7 +309,13 @@ fn an_older_version_without_upgrade_still_rejects_unknown_keys() {
 #[test]
 fn upgrade_runs_after_the_known_fields_and_before_after_load() {
     let hero: TreeHero = strict(&table(vec![("level", Value::Integer(5))]));
-    assert_eq!(hero.calls, ["upgrade 1 level 5", "load"]);
+    assert_eq!(
+        hero.calls,
+        [
+            format!("upgrade {} level 5", acacia_tree::DEFAULT_TREE_VERSION),
+            String::from("load")
+        ]
+    );
 }
 
 #[test]

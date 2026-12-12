@@ -2,7 +2,7 @@
 //!
 //! Reserved keys start with `$`, which no field name can: `{"$null": true}` is null, a
 //! reference object's first occurrence carries `$id` and `$type`, a later one is
-//! `{"$ref": id}`, and a type whose version is not 1 stores it in `$version`. A dictionary
+//! `{"$ref": id}`, and a type with a nondefault version stores it in `$version`. A dictionary
 //! key that starts with `$` is written with one more `$` in front.
 
 use crate::codec::TreeCodec;
@@ -117,9 +117,9 @@ impl TreeWriter {
     }
 }
 
-/// Adds `$version` when the type's version is not 1.
+/// Adds `$version` when the type has a nondefault version.
 pub fn version(table: &mut Table, version: i32) {
-    if version != 1 {
+    if version != crate::DEFAULT_TREE_VERSION {
         table.insert(VERSION_KEY.to_string(), Value::Integer(i64::from(version)));
     }
 }

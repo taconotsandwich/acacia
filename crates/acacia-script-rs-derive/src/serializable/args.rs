@@ -23,7 +23,7 @@ pub struct Serializable {
     pub ident: syn::Ident,
     pub name: Option<LitStr>,
     pub former_names: Vec<LitStr>,
-    pub version: i32,
+    pub version: Option<i32>,
     pub shape: Shape,
 }
 
@@ -89,14 +89,14 @@ impl Serializable {
             return Err(unstorable(&input.generics, &owner, "a generic type has no codec"));
         }
         let version = match args.version {
-            Some((version, span)) if version < 1 => {
+            Some((version, span)) if version < 0 => {
                 return Err(syn::Error::new(
                     span,
-                    unstorable_message(&owner, "the type's version must be at least 1"),
+                    unstorable_message(&owner, "the type's version must be non-negative"),
                 ));
             }
-            Some((version, _)) => version,
-            None => 1,
+            Some((version, _)) => Some(version),
+            None => None,
         };
         let rename = args.rename.map_or(Rename::AsWritten, |(rename, _)| rename);
         let shape = match (&mut input.data, args.reference) {

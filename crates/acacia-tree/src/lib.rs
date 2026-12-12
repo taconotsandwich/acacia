@@ -32,6 +32,9 @@ use alloc::string::ToString;
 use alloc::vec::Vec;
 
 pub use acacia_binary::{Table, Value};
+
+/// The version implied by a value tree without a stored version.
+pub const DEFAULT_TREE_VERSION: i32 = 0;
 pub use codec::{TreeCodec, TreeKey, TreeObject, read_new_object, read_object, simple_name, type_id, write_object};
 pub use collections::TreeSetElement;
 pub use enums::{TreeEnum, decode_enum_key, encode_enum_key, read_enum, write_enum};

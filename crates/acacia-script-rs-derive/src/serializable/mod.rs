@@ -71,7 +71,7 @@ pub(crate) struct ObjectCodec<'a> {
     /// The canonical name, as an expression of type `&'static str`.
     pub name: TokenStream,
     pub former_names: &'a [syn::LitStr],
-    pub version: i32,
+    pub version: Option<i32>,
     /// The stored fields, in UTF-8 key order.
     pub fields: &'a [StoredField],
 }
@@ -87,6 +87,7 @@ pub(crate) fn object_codec(codec: &ObjectCodec<'_>) -> TokenStream {
         version,
         fields,
     } = codec;
+    let version = version.map(|value| quote!(const VERSION: ::core::primitive::i32 = #value;));
     let writes = fields.iter().map(write_field);
     let reads = fields.iter().map(read_field);
     let keys = fields.iter().map(|field| &field.key);
@@ -107,7 +108,7 @@ pub(crate) fn object_codec(codec: &ObjectCodec<'_>) -> TokenStream {
                 const NAME: &'static ::core::primitive::str = #name;
                 const FORMER_NAMES: &'static [&'static ::core::primitive::str] =
                     &[#(#former_type_names),*];
-                const VERSION: ::core::primitive::i32 = #version;
+                #version
                 const KEYS: &'static [&'static ::core::primitive::str] = &[#(#keys),*];
 
                 fn write_fields(

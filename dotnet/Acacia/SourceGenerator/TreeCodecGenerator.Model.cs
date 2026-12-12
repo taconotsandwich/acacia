@@ -204,7 +204,7 @@ namespace Acacia.SourceGenerator
             public bool Callbacks =>
                 Symbol.AllInterfaces.Any(type => GeneratorTypes.IsExactEngineType(type, "ISerializationCallbacks"));
 
-            /// <summary>The <c>[Version]</c> of the type, 1 without one.</summary>
+            /// <summary>The <c>[Version]</c> of the type, or the default without one.</summary>
             public int Version => GeneratorTypes.VersionOf(Symbol);
 
             /// <summary>

@@ -52,22 +52,22 @@ impl<'a> TreeReader<'a> {
         self.data_asset
     }
 
-    /// The version `table` was written at: 1 when it has no `$version`. A version that is
-    /// not a positive integer, or newer than `current`, fails a Strict read; a Lenient read
+    /// The version `table` was written at: the default when it has no `$version`. A version that is
+    /// not a non-negative integer, or newer than `current`, fails a Strict read; a Lenient read
     /// gets `None` and leaves the object as it is.
     pub fn version(&self, table: &Table, current: i32) -> Result<Option<i32>, TreeError> {
         let Some(stored) = table.get(VERSION_KEY) else {
-            return Ok(Some(1));
+            return Ok(Some(crate::DEFAULT_TREE_VERSION));
         };
         let problem = match stored {
-            Value::Integer(number) if *number >= 1 => {
+            Value::Integer(number) if *number >= i64::from(crate::DEFAULT_TREE_VERSION) => {
                 if *number > i64::from(current) {
                     format!("version {number} is newer than {current}, the newest this build reads.")
                 } else {
                     return Ok(Some(i32::try_from(*number).unwrap_or(current)));
                 }
             }
-            other => format!("Expected a positive integer, found {}.", kind(other)),
+            other => format!("Expected a non-negative integer, found {}.", kind(other)),
         };
         match self.mode {
             LoadMode::Lenient => Ok(None),

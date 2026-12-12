@@ -49,7 +49,7 @@ Package: none. Zone: runtime.
   the XXH64 of `NAME` with seed 0, the id the managed side derives from
   the same name; `write_fields` and `read_fields`.
 - `TreeReader`: one read in a `LoadMode`, with the reference graph of the
-  tree; `version` reads `$version` (1 when absent).
+  tree; `version` reads `$version` (the default when absent).
 - `TreeWriter`: one write, with the ids handed to reference objects and
   the nesting depth.
 - `Shared<T>`: a reference object behind an `Arc` and `RwLock`; clones
@@ -59,7 +59,7 @@ Package: none. Zone: runtime.
 
 `write` calls `write_fields` on the root: each field's `TreeCodec`
 writes its value, object fields land in UTF-8 key order, `$version` is
-added when the version is not 1, and a reference object is written in
+added for a nondefault version, and a reference object is written in
 full with `$id` and `$type` the first time and as `$ref` after. `read`
 decodes the table and calls `read_fields` on a default value: the version
 check, the known fields by current or former name, the upgrade, then the

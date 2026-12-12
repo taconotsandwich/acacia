@@ -300,7 +300,7 @@ fn data_codec(input: &DataInput) -> TokenStream {
         ident: &input.ident,
         name,
         former_names: &[],
-        version: 1,
+        version: None,
         fields: &fields,
     })
 }

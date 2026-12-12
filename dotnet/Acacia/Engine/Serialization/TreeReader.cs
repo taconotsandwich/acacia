@@ -17,6 +17,8 @@ namespace Acacia.Engine.Serialization;
 [EditorBrowsable(EditorBrowsableState.Never)]
 public sealed class TreeReader
 {
+    internal const int DefaultVersion = 0;
+
     /// <summary>The key that names a <c>[Reference]</c> object's implementation in a data asset.</summary>
     internal const string DataTypeKey = "type";
 
@@ -60,14 +62,14 @@ public sealed class TreeReader
         where T : IUpgradable => value.Upgrade(fromVersion, new StoredFields(table, this, readers, reference));
 
     /// <summary>
-    /// The version a type's <paramref name="table"/> was stored at: its <c>$version</c>, or 1
-    /// when none is stored. A version that is not a positive integer, or one newer than
+    /// The version a type's <paramref name="table"/> was stored at: its <c>$version</c>, or the default
+    /// when none is stored. A version that is not a non-negative integer, or one newer than
     /// <paramref name="current"/>, fails a strict read at <c>$version</c>; a lenient read
     /// returns false, and the value keeps what it held.
     /// </summary>
     public bool Version(Dictionary<string, object> table, int current, out int version)
     {
-        version = 1;
+        version = DefaultVersion;
         if (!table.TryGetValue(TreeWriter.VersionKey, out object? stored))
             return true;
         string? problem = VersionProblem(stored, current, out version);
@@ -147,9 +149,9 @@ public sealed class TreeReader
 
     private static string? VersionProblem(object stored, int current, out int version)
     {
-        version = 1;
-        if (stored is not long number || number < 1)
-            return $"Expected a positive integer, found {Kind(stored)}.";
+        version = DefaultVersion;
+        if (stored is not long number || number < DefaultVersion)
+            return $"Expected a non-negative integer, found {Kind(stored)}.";
         if (number > current)
             return $"version {number.ToString(CultureInfo.InvariantCulture)} is newer than {current.ToString(CultureInfo.InvariantCulture)}, the newest this build reads.";
         version = (int)number;
