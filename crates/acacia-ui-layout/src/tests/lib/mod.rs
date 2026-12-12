@@ -1,8 +1,8 @@
 use super::*;
 use acacia_core::Rect;
 use acacia_ui_style::{
-    AlignContent, BoxSizing, ComputedStyle, Display, FlexDirection, FlexWrap, GridAutoFlow, GridLine, LengthPercentage,
-    LengthPercentageAuto, Overflow, Position, Sides, TrackBreadth, TrackComponent, TrackSize,
+    AlignContent, BorderStyle, BoxSizing, ComputedStyle, Display, FlexDirection, FlexWrap, GridAutoFlow, GridLine,
+    LengthPercentage, LengthPercentageAuto, Overflow, Position, Sides, TrackBreadth, TrackComponent, TrackSize,
 };
 
 include!("auto_placement.rs");

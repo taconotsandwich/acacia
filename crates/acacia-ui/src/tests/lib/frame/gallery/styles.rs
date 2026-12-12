@@ -60,8 +60,15 @@ fn declaration(name: &str, value: &str) {
         generated_content(value);
         return;
     }
+    let companion = match name {
+        "border-top-width" | "border-right-width" | "border-bottom-width" | "border-left-width" | "border-width" => {
+            "border-style: solid; "
+        }
+        "outline-width" => "outline-style: solid; ",
+        _ => "",
+    };
     let html = format!(
-        "<html><head><style>#sample {{ {name}: {value}; }}</style></head><body><div id=\"sample\">Ag</div></body></html>"
+        "<html><head><style>#sample {{ {companion}{name}: {value}; }}</style></head><body><div id=\"sample\">Ag</div></body></html>"
     );
     let state = resolved(&html);
     let node = state.dom().query_selector("#sample").unwrap();

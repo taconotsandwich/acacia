@@ -503,8 +503,52 @@ fn border_and_border_side_shorthands_expand_correctly() {
     assert_eq!(bare_solid[8], CssProperty::BorderTopColor(ColorOrCurrent::CurrentColor));
 
     let bare_none = properties(".x { border: none; }");
-    assert_eq!(bare_none[0], CssProperty::BorderTopWidth(LengthPercentage::Px(0.0)));
+    assert_eq!(bare_none[0], CssProperty::BorderTopWidth(LengthPercentage::Px(3.0)));
     assert_eq!(bare_none[4], CssProperty::BorderTopStyle(BorderStyle::None));
+
+    let width_keywords = properties(".x { border-width: thin medium thick 2px; }");
+    assert_eq!(
+        width_keywords,
+        vec![
+            CssProperty::BorderTopWidth(LengthPercentage::Px(1.0)),
+            CssProperty::BorderRightWidth(LengthPercentage::Px(3.0)),
+            CssProperty::BorderBottomWidth(LengthPercentage::Px(5.0)),
+            CssProperty::BorderLeftWidth(LengthPercentage::Px(2.0)),
+        ]
+    );
+    assert_eq!(
+        single_property(".x { border-top-width: thin; }"),
+        CssProperty::BorderTopWidth(LengthPercentage::Px(1.0))
+    );
+    assert_eq!(
+        single_property(".x { border-right-width: medium; }"),
+        CssProperty::BorderRightWidth(LengthPercentage::Px(3.0))
+    );
+    assert_eq!(
+        single_property(".x { border-bottom-width: thick; }"),
+        CssProperty::BorderBottomWidth(LengthPercentage::Px(5.0))
+    );
+    assert_eq!(
+        single_property(".x { border-left-width: calc(1px + 3px); }"),
+        CssProperty::BorderLeftWidth(LengthPercentage::Px(4.0))
+    );
+    assert_eq!(
+        single_property(".x { border-left-width: calc(1px - 5px); }"),
+        CssProperty::BorderLeftWidth(LengthPercentage::Px(0.0))
+    );
+    for invalid in [
+        ".x { border-top-width: -1px; }",
+        ".x { border-top-width: 10%; }",
+        ".x { border-top-width: calc(50% + 2px); }",
+        ".x { border-width: -2px; }",
+        ".x { border-width: 10%; }",
+        ".x { border: -1px solid red; }",
+        ".x { border: 10% solid red; }",
+        ".x { border-left: -1px solid red; }",
+        ".x { border-left: 10% solid red; }",
+    ] {
+        assert!(properties(invalid).is_empty(), "`{invalid}` must be rejected");
+    }
 
     let bstyle = properties(".x { border-style: solid dotted; }");
     assert_eq!(

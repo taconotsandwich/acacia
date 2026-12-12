@@ -405,7 +405,29 @@ pub fn computed_to_taffy_with_scrollbar(
     let (max_height, calc_max_height) = convert_lpa_slot(&style.max_height, taffy::LengthPercentageAuto::auto());
     let (taffy_margin, calc_margin) = convert_sides_lpa_slots(&style.margin, taffy::LengthPercentageAuto::length(0.0));
     let (mut taffy_padding, calc_padding_ids) = convert_sides_lp_slots(&padding);
-    let (taffy_border, calc_border) = convert_sides_lp_slots(&style.border_width);
+    let effective_border = Sides {
+        top: if style.border_style.top.draws() {
+            style.border_width.top
+        } else {
+            LengthPercentage::Px(0.0)
+        },
+        right: if style.border_style.right.draws() {
+            style.border_width.right
+        } else {
+            LengthPercentage::Px(0.0)
+        },
+        bottom: if style.border_style.bottom.draws() {
+            style.border_width.bottom
+        } else {
+            LengthPercentage::Px(0.0)
+        },
+        left: if style.border_style.left.draws() {
+            style.border_width.left
+        } else {
+            LengthPercentage::Px(0.0)
+        },
+    };
+    let (taffy_border, calc_border) = convert_sides_lp_slots(&effective_border);
     let (taffy_inset, calc_inset) = convert_sides_lpa_slots(&style.inset, taffy::LengthPercentageAuto::auto());
     let (column_gap, calc_column_gap) = convert_lp_slot(&style.column_gap);
     let (row_gap, calc_row_gap) = convert_lp_slot(&style.row_gap);

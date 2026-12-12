@@ -20,6 +20,7 @@ fn framed_scroller() -> ComputedStyle {
         width: LengthPercentageAuto::Px(200.0),
         height: LengthPercentageAuto::Px(100.0),
         border_width: px_sides(2.0, 3.0, 4.0, 5.0),
+        border_style: Sides::all(BorderStyle::Solid),
         padding: px_sides(6.0, 7.0, 8.0, 9.0),
         overflow_x: Overflow::Scroll,
         overflow_y: Overflow::Scroll,

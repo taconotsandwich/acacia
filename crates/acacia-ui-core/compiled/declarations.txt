@@ -5,7 +5,7 @@
 # it, and its commit states the break; a new row does not.
 #
 # <property id> <css name> <stored bytes> <authored value>
-schema_version 1
+schema_version 2
 1 display 0104 inline
 1 display 0102 block
 1 display 0100 flex
@@ -230,10 +230,18 @@ schema_version 1
 101 padding-right 650000000000 0px
 102 padding-bottom 660000000000 0px
 103 padding-left 670000000000 0px
-110 border-top-width 6e0000000000 0px
-111 border-right-width 6f0000000000 0px
-112 border-bottom-width 700000000000 0px
-113 border-left-width 710000000000 0px
+110 border-top-width 6e0000004040 medium
+110 border-top-width 6e000000803f thin
+110 border-top-width 6e000000a040 thick
+111 border-right-width 6f0000004040 medium
+111 border-right-width 6f000000803f thin
+111 border-right-width 6f000000a040 thick
+112 border-bottom-width 700000004040 medium
+112 border-bottom-width 70000000803f thin
+112 border-bottom-width 70000000a040 thick
+113 border-left-width 710000004040 medium
+113 border-left-width 71000000803f thin
+113 border-left-width 71000000a040 thick
 120 border-top-color 7800 currentcolor
 121 border-right-color 7900 currentcolor
 122 border-bottom-color 7a00 currentcolor
@@ -333,7 +341,9 @@ schema_version 1
 232 translate e80100000000000000000000 none
 233 scale e9010000803f0000803f none
 234 rotate ea0100000000 none
-240 outline-width f00100000000 0px
+240 outline-width f00100004040 medium
+240 outline-width f0010000803f thin
+240 outline-width f0010000a040 thick
 241 outline-color f10100 currentcolor
 242 outline-style f20100 none
 242 outline-style f20101 solid

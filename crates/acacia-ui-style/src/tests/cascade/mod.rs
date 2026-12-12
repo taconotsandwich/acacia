@@ -430,3 +430,64 @@ fn currentcolor_resolves_across_color_properties_and_custom_mixes() {
     let _ = Color::BLACK;
     let _ = ColorOrCurrent::CurrentColor;
 }
+
+#[test]
+fn border_and_outline_widths_default_to_medium_and_collapse_when_unstyled() {
+    use crate::parser::parse_inline_style;
+
+    let resolve_inline = |css: &str| {
+        let decls = parse_inline_style(css);
+        let matched = decls
+            .iter()
+            .enumerate()
+            .map(|(i, d)| MatchedDeclaration {
+                value: &d.value,
+                important: d.important,
+                specificity: 10,
+                source_order: i,
+                origin: CascadeOrigin::Author,
+                replaceable_ua_control: false,
+            })
+            .collect();
+        cascade(matched, None, StyleContext::on(MediaEnvironment::default())).0
+    };
+
+    // Unstyled element: border-style and outline-style are `none`, so widths collapse to 0.
+    let plain = resolve_inline("");
+    assert_eq!(plain.border_width, Sides::all(LengthPercentage::Px(0.0)));
+    assert_eq!(plain.outline_width, 0.0);
+
+    // Explicit width with `none` or `hidden` style collapses to 0.
+    let no_style = resolve_inline("border-width: 8px; outline-width: 6px;");
+    assert_eq!(no_style.border_width, Sides::all(LengthPercentage::Px(0.0)));
+    assert_eq!(no_style.outline_width, 0.0);
+
+    let hidden = resolve_inline("border: 8px hidden red;");
+    assert_eq!(hidden.border_width, Sides::all(LengthPercentage::Px(0.0)));
+
+    // Style without width takes initial `medium` (3px).
+    let style_only = resolve_inline("border-style: solid; outline-style: solid;");
+    assert_eq!(style_only.border_width, Sides::all(LengthPercentage::Px(3.0)));
+    assert_eq!(style_only.outline_width, 3.0);
+
+    // Shorthand without width takes `medium` (3px).
+    let shorthands = resolve_inline("border: solid red; outline: dashed blue;");
+    assert_eq!(shorthands.border_width, Sides::all(LengthPercentage::Px(3.0)));
+    assert_eq!(shorthands.outline_width, 3.0);
+
+    // Shorthand with `none` followed by a side style restores `medium` on that side only.
+    let overridden = resolve_inline("border: none; border-top-style: solid; outline: red; outline-style: solid;");
+    assert_eq!(overridden.border_width.top, LengthPercentage::Px(3.0));
+    assert_eq!(overridden.border_width.right, LengthPercentage::Px(0.0));
+    assert_eq!(overridden.border_width.bottom, LengthPercentage::Px(0.0));
+    assert_eq!(overridden.border_width.left, LengthPercentage::Px(0.0));
+    assert_eq!(overridden.outline_width, 3.0);
+
+    // `initial` resets to `medium` (3px) when styled.
+    let reset = resolve_inline(
+        "border: 10px solid red; border-top-width: initial; outline: 10px solid red; outline-width: initial;",
+    );
+    assert_eq!(reset.border_width.top, LengthPercentage::Px(3.0));
+    assert_eq!(reset.border_width.right, LengthPercentage::Px(10.0));
+    assert_eq!(reset.outline_width, 3.0);
+}

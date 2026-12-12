@@ -513,7 +513,7 @@ impl Default for ComputedStyle {
 
             margin: Sides::all(LengthPercentageAuto::Px(0.0)),
             padding: Sides::all(LengthPercentage::Px(0.0)),
-            border_width: Sides::all(LengthPercentage::Px(0.0)),
+            border_width: Sides::all(LengthPercentage::Px(3.0)),
             border_style: Sides::all(BorderStyle::None),
 
             color: Color::BLACK,
@@ -614,7 +614,7 @@ impl Default for ComputedStyle {
             border_image: BorderImage::default(),
 
             content: GeneratedContent::Normal,
-            outline_width: 0.0,
+            outline_width: 3.0,
             outline_color: ColorOrCurrent::CurrentColor,
             outline_style: OutlineStyle::None,
             outline_offset: 0.0,
@@ -691,6 +691,27 @@ impl ComputedStyle {
     /// answer rather than from the two fields separately.
     pub fn overflow(&self) -> OverflowAxes {
         OverflowAxes::used(self.overflow_x, self.overflow_y)
+    }
+
+    /// Zero computed border widths on sides whose `border-*-style` is `none`
+    /// or `hidden` (CSS Backgrounds and Borders 3 § 3.3) and `outline_width`
+    /// when `outline_style` is `none` (CSS Basic UI 4 § 4.2).
+    pub(crate) fn collapse_unstyled_line_widths(&mut self) {
+        if !self.border_style.top.draws() {
+            self.border_width.top = LengthPercentage::Px(0.0);
+        }
+        if !self.border_style.right.draws() {
+            self.border_width.right = LengthPercentage::Px(0.0);
+        }
+        if !self.border_style.bottom.draws() {
+            self.border_width.bottom = LengthPercentage::Px(0.0);
+        }
+        if !self.border_style.left.draws() {
+            self.border_width.left = LengthPercentage::Px(0.0);
+        }
+        if self.outline_style == OutlineStyle::None {
+            self.outline_width = 0.0;
+        }
     }
 
     /// Resolve any border sides still tracking `currentcolor` to `self.color`.

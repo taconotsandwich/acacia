@@ -2,7 +2,17 @@ use super::super::*;
 use super::{expand_four, parse_shorthand_lp, sides_from_four};
 
 pub(super) fn expand_border_width<'i>(input: &mut Parser<'i>) -> Result<Vec<CssProperty>, ()> {
-    let (t, r, b, l) = expand_four(parse_shorthand_lp(input)?)?;
+    let mut values = Vec::with_capacity(4);
+    for _ in 0..4 {
+        match input.try_parse(parse_line_width) {
+            Ok(v) => values.push(v),
+            Err(()) => break,
+        }
+    }
+    if values.is_empty() {
+        return Err(());
+    }
+    let (t, r, b, l) = expand_four(values)?;
     Ok(vec![
         CssProperty::BorderTopWidth(t),
         CssProperty::BorderRightWidth(r),
@@ -79,16 +89,11 @@ fn parse_border_line<'i>(input: &mut Parser<'i>) -> Result<(LengthPercentage, Bo
     if width.is_none() && style.is_none() && color.is_none() {
         return Err(());
     }
-    let resolved_style = style.unwrap_or(BorderStyle::None);
-    // An omitted `<line-width>` resets to `medium` (3px) when the style draws a
-    // border, and computes to 0 when the style is `none` or `hidden`.
-    let default_width = match resolved_style {
-        BorderStyle::None | BorderStyle::Hidden => LengthPercentage::Px(0.0),
-        _ => LengthPercentage::Px(3.0),
-    };
+    // An omitted `<line-width>` resets to `medium` (3px); the cascade zeroes
+    // computed border widths whose style is `none` or `hidden`.
     Ok((
-        width.unwrap_or(default_width),
-        resolved_style,
+        width.unwrap_or(LengthPercentage::Px(3.0)),
+        style.unwrap_or(BorderStyle::None),
         color.unwrap_or(ColorOrCurrent::CurrentColor),
     ))
 }
@@ -341,8 +346,10 @@ pub(super) fn expand_outline<'i>(input: &mut Parser<'i>) -> Result<Vec<CssProper
     if width.is_none() && style.is_none() && color.is_none() {
         return Err(());
     }
+    // An omitted `outline-width` resets to `medium` (3px); the cascade zeroes
+    // computed `outline-width` when `outline-style` is `none`.
     Ok(vec![
-        CssProperty::OutlineWidth(width.unwrap_or_default()),
+        CssProperty::OutlineWidth(width.unwrap_or(3.0)),
         CssProperty::OutlineColor(color.unwrap_or_default()),
         CssProperty::OutlineStyle(style.unwrap_or_default()),
     ])

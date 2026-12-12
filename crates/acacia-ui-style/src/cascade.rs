@@ -737,6 +737,7 @@ fn cascade_with_container(
         );
     }
 
+    style.collapse_unstyled_line_widths();
     style.sync_current_border_colors();
     style.text_align = style.text_align_spec.resolve(style.direction);
     style.custom_properties = environment;
