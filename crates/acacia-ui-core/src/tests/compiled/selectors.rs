@@ -65,14 +65,14 @@ fn custom_states_serialize_names_and_pseudo_targets_keep_specificity() {
     );
     let restored = typed_payload::decode::<CanonicalSelector>("selector", &bytes).unwrap();
     assert_eq!(restored.pseudo_element(), Some(PseudoElement::Before));
-    assert_eq!(restored.specificity(), 2 * (1 << 10) + 1);
+    assert_eq!(restored.specificity(), [0, 2, 1]);
     assert!(!restored.matches(&DomTree::new(), 0));
-    assert_eq!(decoded("#target:not(.a, #b)").specificity(), 2 << 20);
-    assert_eq!(decoded("*|*").specificity(), 0);
-    assert_eq!(decoded(":is(#a, .b)").specificity(), 1 << 20);
-    assert_eq!(decoded(":where(#a, .b)").specificity(), 0);
-    assert_eq!(decoded("li:nth-child(2n of .item)").specificity(), (2 << 10) + 1);
-    assert_eq!(decoded("ul:has(> li)").specificity(), 2);
+    assert_eq!(decoded("#target:not(.a, #b)").specificity(), [2, 0, 0]);
+    assert_eq!(decoded("*|*").specificity(), [0; 3]);
+    assert_eq!(decoded(":is(#a, .b)").specificity(), [1, 0, 0]);
+    assert_eq!(decoded(":where(#a, .b)").specificity(), [0; 3]);
+    assert_eq!(decoded("li:nth-child(2n of .item)").specificity(), [0, 2, 1]);
+    assert_eq!(decoded("ul:has(> li)").specificity(), [0, 0, 2]);
     assert_eq!(
         decoded("input::placeholder").pseudo_element(),
         Some(PseudoElement::Placeholder)
@@ -83,8 +83,10 @@ fn custom_states_serialize_names_and_pseudo_targets_keep_specificity() {
     );
     let stateful = decoded("dialog::backdrop:hover:active");
     assert_eq!(stateful.pseudo_element(), Some(PseudoElement::Backdrop));
-    assert_eq!(stateful.pseudo_states().len(), 2);
-    assert_eq!(stateful.specificity(), (2 << 10) + 2);
+    let picker = decoded("select:open::picker(select):not(:popover-open)");
+    assert_eq!(picker.pseudo_element(), Some(PseudoElement::Picker));
+    assert_eq!(picker.specificity(), [0, 2, 2]);
+    assert_eq!(stateful.specificity(), [0, 2, 2]);
 }
 
 #[test]

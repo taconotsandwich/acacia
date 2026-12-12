@@ -99,6 +99,21 @@ impl ToCss for PseudoClass {
 use crate::pseudo::PseudoState;
 
 impl PseudoClass {
+    pub(super) fn attribute_inputs(self) -> &'static [&'static str] {
+        match self {
+            Self::Checked => &["checked", "value"],
+            Self::Indeterminate => &["checked", "value", "max"],
+            Self::Disabled | Self::Enabled => &["disabled"],
+            Self::ReadOnly | Self::ReadWrite => &["type", "readonly", "disabled"],
+            Self::InRange | Self::OutOfRange => &["type", "value", "min", "max"],
+            Self::Open => &["open"],
+            Self::PopoverOpen => &["popover"],
+            Self::PlaceholderShown => &["placeholder", "type", "value"],
+            Self::Default => &["type"],
+            _ => &[],
+        }
+    }
+
     /// The interaction state this class reads, for the classes the input pass
     /// answers rather than the tree.
     pub(super) fn interaction(self) -> Option<PseudoState> {
@@ -302,8 +317,16 @@ impl ToCss for PseudoElement {
 }
 
 impl parser::PseudoElement for PseudoElement {
+    /// Selectors 4 §3.6.3 lets the user action pseudo-classes, and the logical
+    /// combinations of them, follow any pseudo-element.
     fn accepts_state_pseudo_classes(&self) -> bool {
         true
+    }
+
+    /// CSS Pseudo-Elements 4 §5 and the HTML rendering section make these two
+    /// element-backed: every pseudo-class may follow them.
+    fn parses_as_element_backed(&self) -> bool {
+        matches!(self, Self::Picker | Self::DetailsContent)
     }
 }
 

@@ -30,7 +30,7 @@ Package: `acacia-ui`. Zone: runtime.
 | `src/selector.rs`, `src/selector/` | `CanonicalSelector` (`reads_style_attribute`), authored pseudo-classes, compile and match |
 | `src/cascade.rs`, `src/cascade/` | `StyleResolver`, `StyleContext`, structural matches, state reach, the user-agent stylesheets (`user_agent.rs`) |
 | `src/computed.rs` | `ComputedStyle` |
-| `src/style_rules.rs` | `StyleRules`: immutable rules, selector candidates, and structural/`[style]` candidate index |
+| `src/style_rules.rs` | `StyleRules`: immutable rules, selector candidates, attribute reads and relational candidate index |
 | `src/media.rs`, `src/media/` | media and container conditions, `MediaEnvironment` |
 | `src/units.rs`, `src/calc.rs`, `src/dimension.rs`, `src/env.rs` | element-dependent lengths and the `FontMetrics` they measure fonts through, math functions, angles and times, safe area |
 | `src/custom.rs`, `src/custom_state.rs` | custom properties and `:state()` names |
@@ -60,9 +60,8 @@ Package: `acacia-ui`. Zone: runtime.
    numbers in the reserved `UI_PROPERTY_BLOCKS` ranges, never declaration
    positions.
 2. Shorthands have no identifier: they expand into longhands before the
-   cascade. Logical inline inset shorthands (`inset-inline`,
-   `inset-inline-start`, `inset-inline-end`) resolve `left` and `right`
-   against the element's computed `direction` during the cascade.
+   cascade. `inset-inline`, `inset-inline-start` and `inset-inline-end`
+   resolve `left` and `right` by the element's computed `direction`.
 3. The cascade follows CSS origin order (user-agent then author, reversed
    under `!important`) with bound custom properties flowing through the
    element's inline declarations.
@@ -72,10 +71,13 @@ Package: `acacia-ui`. Zone: runtime.
    `resolve_with_diagnostics`.
 5. A pseudo-element inherits only from its element and is reached only
    by authored rules (`::-acacia-tooltip` layers them over user-agent
-   tooltip defaults); a slot no rule names has no style at all. State
-   pseudo-classes after a pseudo-element match the part's own state.
-   `::picker(select)` alone styles a real box: the cascade adds the rules
-   a select matches with it to the node `select_picker_owner` names.
+   tooltip defaults); a slot no rule names has no style. User action
+   pseudo-classes, and `:is()`, `:not()` and `:where()` of them, after
+   any pseudo-element match the part's own state. Every pseudo-class may
+   follow `::picker(select)` and `::details-content`, but tree-structural
+   ones never match there; a second pseudo-element is refused.
+   `::picker(select)` alone styles a real box: its prefix matches the
+   owner `DomAccess::select_picker_owner` names, its suffix the picker.
 6. Pseudo-classes and pseudo-elements are closed sets: an unknown name
    is refused at the parse with a diagnostic, never left unmatched.
 7. A `@container` query reads only sizes, and a query no container
@@ -90,20 +92,17 @@ Package: `acacia-ui`. Zone: runtime.
    `lang=""` marks it unknown. A change to it damages layout and paint.
 10. `appearance` is `none` initially, as on the web; the UA sheet sets
     `auto` on form controls and `acacia-split-view`. A winning `none`
-    drops the replaceable UA control defaults, so a restyled control
-    starts bare. `base-select` keeps what `auto` keeps and lets options
-    show `::checkmark`; `base` renders controls from styleable parts.
+    drops the replaceable UA control defaults. `base-select` keeps what
+    `auto` keeps plus `::checkmark`; `base` renders styleable parts.
 11. `apply_changed` compares a row's field and writes it in place so
     unchanged or repeated declarations keep existing storage.
-12. Font-relative units follow CSS Values 4 § 6.1.1: font size, family,
-    weight, style and line height resolve first, so `em`, `ch`, `ex` and
-    `lh` measure the element's own (the parent's in `font-size`, and `lh`
-    in `line-height`). `ch` and `ex` come from `StyleContext::fonts` (or
-    half an em); `rem` and `rlh` from the root values each style carries.
-13. Math functions are typed per CSS Values 4 § 10.9: `*` and `/` combine
-    types, other operators take one type, and only the whole function must
-    be a simple type. A `<length-percentage>` tree that needs its basis
-    stays an interned `LengthCalc`; the rest folds where it is parsed.
+12. Font-relative units follow CSS Values 4 § 6.1.1: font properties and
+    line height resolve first, so `em`, `ch`, `ex` and `lh` measure the
+    element's own (the parent's in `font-size`, `lh` in `line-height`).
+    `ch`/`ex` come from `StyleContext::fonts` (else half an em).
+13. Math functions are typed per CSS Values 4 § 10.9. A
+    `<length-percentage>` tree that needs its basis stays an interned
+    `LengthCalc`; the rest folds where it is parsed.
 14. `img`, `video`, `svg` and `canvas` are inline by default and, as
     atomic inline boxes, stop `text-decoration` propagation.
 15. `cascade::blockify` blockifies (CSS Display 3 § 2.7) the root,
@@ -112,6 +111,9 @@ Package: `acacia-ui`. Zone: runtime.
 16. Tables follow the HTML UA sheet. `border-collapse`, `border-spacing`,
     `caption-side` and `empty-cells` inherit, `table-layout` does not;
     `visibility: collapse` acts as `hidden` outside table tracks.
+17. Option selectors read disabled state from the option and its parent
+    optgroup. The select's disabled state controls its own matching.
+18. Specificity compares independent ID, class and type counts in order.
 
 ## Dependencies
 
@@ -119,10 +121,9 @@ Package: `acacia-ui`. Zone: runtime.
   `acacia-core`, `acacia-curve`, `acacia-value`.
 - `cssparser` and `selectors` (with `precomputed-hash`) for the CSS
   grammar; `glam`, `serde`, `thiserror`, `uuid`, `bitflags`.
-- Dependents: `acacia-ui`, `acacia-ui-core`, `acacia-ui-compiler`,
-  `acacia-ui-layout`, `acacia-ui-text`, `acacia-ui-mount`, `acacia-ui-draw`,
-  `acacia-ui-input`, `acacia-ui-script`, `acacia-ui-ffi`, `acacia-ui-editor`;
-  also `acacia-editor-host`, `acacia-editor-app`, `acacia-graph-view-ui`,
+- Dependents: `acacia-ui` and its `core`, `compiler`, `layout`, `text`,
+  `mount`, `draw`, `input`, `script`, `ffi` and `editor` crates;
+  `acacia-editor-host`, `acacia-editor-app`, `acacia-graph-view-ui`,
   `acacia-tween`, `acacia-video`, `acacia-bindgen`, `acacia-dev-docs` and
   several editor crates.
 
@@ -135,8 +136,7 @@ Package: `acacia-ui`. Zone: runtime.
 ## Testing
 
 - `src/tests/<module>/`: unit tests per module; `src/tests/lib/` covers
-  the cascade end to end (selectors, container queries, custom
-  properties, font-relative units, safe area, presentation states).
+  the cascade end to end.
 - Step: `breadth.acacia-ui-style`.
 
 ## Entry points

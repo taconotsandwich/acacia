@@ -133,7 +133,7 @@ fn background_fitting_longhands_reach_computed_style() {
             .map(|(i, d)| MatchedDeclaration {
                 value: &d.value,
                 important: false,
-                specificity: 10,
+                specificity: [0, 0, 10],
                 source_order: i,
                 origin: CascadeOrigin::Author,
                 replaceable_ua_control: false,
@@ -258,7 +258,7 @@ fn important_inverts_user_agent_and_author() {
     let decl = |value, origin, important, specificity, source_order| MatchedDeclaration {
         value,
         important,
-        specificity,
+        specificity: [0, 0, specificity],
         source_order,
         origin,
         replaceable_ua_control: false,
@@ -285,7 +285,7 @@ fn revert_rolls_back_to_lower_origin_or_unsets() {
     let decl = |value, specificity, source_order, origin| MatchedDeclaration {
         value,
         important: false,
-        specificity,
+        specificity: [0, 0, specificity],
         source_order,
         origin,
         replaceable_ua_control: false,
@@ -320,7 +320,7 @@ fn currentcolor_resolves_across_color_properties_and_custom_mixes() {
             .map(|(i, d)| MatchedDeclaration {
                 value: &d.value,
                 important: false,
-                specificity: 10,
+                specificity: [0, 0, 10],
                 source_order: i,
                 origin: CascadeOrigin::Author,
                 replaceable_ua_control: false,
@@ -348,7 +348,7 @@ fn currentcolor_resolves_across_color_properties_and_custom_mixes() {
             .map(|(i, d)| MatchedDeclaration {
                 value: &d.value,
                 important: false,
-                specificity: 10,
+                specificity: [0, 0, 10],
                 source_order: i,
                 origin: CascadeOrigin::Author,
                 replaceable_ua_control: false,
@@ -387,7 +387,7 @@ fn currentcolor_resolves_across_color_properties_and_custom_mixes() {
             .map(|(i, d)| MatchedDeclaration {
                 value: &d.value,
                 important: false,
-                specificity: 10,
+                specificity: [0, 0, 10],
                 source_order: i,
                 origin: CascadeOrigin::Author,
                 replaceable_ua_control: false,
@@ -404,7 +404,7 @@ fn currentcolor_resolves_across_color_properties_and_custom_mixes() {
             .map(|(i, d)| MatchedDeclaration {
                 value: &d.value,
                 important: false,
-                specificity: 10,
+                specificity: [0, 0, 10],
                 source_order: i,
                 origin: CascadeOrigin::Author,
                 replaceable_ua_control: false,

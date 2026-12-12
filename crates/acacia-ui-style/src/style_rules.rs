@@ -1,8 +1,8 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::ops::Deref;
 
 use crate::parser::StyleRule;
-use crate::selector::{DomAccess, SelectorKey};
+use crate::selector::{DomAccess, PseudoElement, SelectorKey};
 
 type SelectorIndex = (usize, usize);
 
@@ -12,6 +12,7 @@ pub struct StyleRules {
     rules: Vec<StyleRule>,
     candidates: CandidateIndex,
     structural: CandidateIndex,
+    attribute_reads: HashSet<String>,
 }
 
 #[derive(Debug, Default, Clone, PartialEq)]
@@ -28,12 +29,23 @@ impl From<Vec<StyleRule>> for StyleRules {
             rules,
             candidates: CandidateIndex::default(),
             structural: CandidateIndex::default(),
+            attribute_reads: HashSet::new(),
         };
         for (rule_index, rule) in indexed.rules.iter().enumerate() {
             for (selector_index, selector) in rule.selectors.iter().enumerate() {
                 let position = (rule_index, selector_index);
                 indexed.candidates.insert(selector.key(), position);
-                if selector.reads_structure() || selector.reads_style_attribute() {
+                let mut reads_attributes = false;
+                selector.visit_attribute_reads(&mut |name| {
+                    reads_attributes = true;
+                    if !indexed.attribute_reads.contains(name) {
+                        indexed.attribute_reads.insert(name.to_owned());
+                    }
+                });
+                if selector.reads_structure()
+                    || reads_attributes
+                    || selector.pseudo_element() == Some(PseudoElement::Picker)
+                {
                     indexed.structural.insert(selector.key(), position);
                 }
             }
@@ -43,6 +55,10 @@ impl From<Vec<StyleRule>> for StyleRules {
 }
 
 impl StyleRules {
+    pub(crate) fn reads_attribute(&self, name: &str) -> bool {
+        self.attribute_reads.contains(name)
+    }
+
     pub(crate) fn candidates(&self, dom: &dyn DomAccess, node: u32) -> Vec<SelectorIndex> {
         self.candidates.get(dom, node)
     }

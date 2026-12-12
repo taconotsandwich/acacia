@@ -74,15 +74,12 @@ fn compile_selector(selector: &Selector<AcaciaSelector>) -> Result<CanonicalSele
                 continue;
             }
             Component::PseudoElement(slot) => {
-                pseudo = Some(*slot);
+                if pseudo.replace(*slot).is_some() {
+                    return Err(());
+                }
                 in_pseudo = true;
                 continue;
             }
-            Component::NonTSPseudoClass(state) if in_pseudo => {
-                pseudo_states.push(*state);
-                continue;
-            }
-            _ if in_pseudo => return Err(()),
             Component::LocalName(name) => Simple::Type(name.name.as_str().to_ascii_lowercase()),
             Component::ID(name) => Simple::Id(name.as_str().to_owned()),
             Component::Class(name) => Simple::Class(name.as_str().to_owned()),
@@ -143,15 +140,17 @@ fn compile_selector(selector: &Selector<AcaciaSelector>) -> Result<CanonicalSele
             Component::Invalid(raw) => Simple::Invalid(raw.as_ref().clone()),
             _ => return Err(()),
         };
-        simple.push(value);
+        if in_pseudo {
+            pseudo_states.push(value);
+        } else {
+            simple.push(value);
+        }
     }
     if simple.is_empty() {
         simple.push(Simple::Universal);
     }
     compounds.push(Compound { simple, relation: None });
-    let compiled = CanonicalSelector::new(compounds, pseudo, pseudo_states).map_err(|_| ())?;
-    debug_assert_eq!(compiled.specificity(), selector.specificity());
-    Ok(compiled)
+    CanonicalSelector::new(compounds, pseudo, pseudo_states).map_err(|_| ())
 }
 
 fn operation(operator: AttrSelectorOperator, value: &str, case: ParsedCaseSensitivity) -> AttributeOperation {

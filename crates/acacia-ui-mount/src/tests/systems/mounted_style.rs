@@ -42,6 +42,69 @@ fn the_runtime_visibility_gate_is_display_none_and_never_defeats_the_author() {
     );
 }
 
+#[test]
+fn has_restyles_relational_subjects_when_a_descendant_or_sibling_changes_state() {
+    let mut state = resolved(
+        r#"<html><head><style>
+          #subject:has(.trigger:hover) { opacity: 0.5; }
+          #before:has(+ #subject .trigger:focus) { opacity: 0.25; }
+        </style></head><body>
+          <div id="before"></div>
+          <div id="subject"><button id="trigger" class="trigger">Go</button></div>
+          <div id="outside"></div>
+        </body></html>"#,
+    );
+    let [subject, before, trigger, outside] =
+        ["#subject", "#before", "#trigger", "#outside"].map(|query| state.dom().query_selector(query).unwrap());
+
+    for (flags, expected) in [
+        (crate::PseudoState::HOVER | crate::PseudoState::FOCUS, [0.5, 0.25]),
+        (crate::PseudoState::empty(), [1.0, 1.0]),
+    ] {
+        state.live_node_mut(trigger).unwrap().set_pseudo_state(flags);
+        crate::test_support::take();
+        resolve_styles_for_canvas(&mut state, MediaEnvironment::default(), 0.0);
+        assert_eq!([state.style(subject).opacity, state.style(before).opacity], expected);
+        let work = crate::test_support::take();
+        assert!(!work.contains(&crate::test_support::Work::Style(outside)));
+    }
+}
+
+#[test]
+fn changed_attributes_restyle_subjects_siblings_descendants_and_ua_rules() {
+    let mut state = resolved(
+        r#"<html><head><style>
+          #subject:has([data-mode=on]) { opacity: 0.5; }
+          [data-mode=on][aria-selected=true] + #after { opacity: 0.25; }
+          [data-mode=on] span { opacity: 0.75; }
+        </style></head><body>
+          <div id="subject">
+            <div id="trigger"><span id="child"></span></div>
+            <div id="after"></div>
+          </div>
+          <div id="outside"></div>
+        </body></html>"#,
+    );
+    let selectors = ["#subject", "#trigger", "#child", "#after", "#outside"];
+    let [subject, trigger, child, after, outside] = selectors.map(|query| state.dom().query_selector(query).unwrap());
+    let mut node = state.live_node_mut(trigger).unwrap();
+    for (name, value) in [("data-mode", "on"), ("aria-selected", "true"), ("dir", "rtl"), ("lang", "ar")] {
+        assert!(node.set_value(name, value));
+    }
+    assert!(state.live_node_mut(outside).unwrap().set_value("hidden", ""));
+    resolve_styles_for_canvas(&mut state, MediaEnvironment::default(), 0.0);
+    assert_eq!([subject, child, after].map(|node| state.style(node).opacity), [0.5, 0.75, 0.25]);
+    assert_eq!(state.style(child).direction, acacia_ui_style::Direction::Rtl);
+    assert_eq!(state.style(child).language.as_deref(), Some("ar"));
+    assert_eq!(state.style(outside).display, acacia_ui_style::Display::None);
+
+    assert!(state.live_node_mut(trigger).unwrap().set_value("data-mode", "off"));
+    assert!(state.live_node_mut(outside).unwrap().set_value("hidden", "false"));
+    resolve_styles_for_canvas(&mut state, MediaEnvironment::default(), 0.0);
+    assert_eq!([subject, child, after].map(|node| state.style(node).opacity), [1.0; 3]);
+    assert_eq!(state.style(outside).display, acacia_ui_style::Display::Block);
+}
+
 /// An external stylesheet arrives long after the mount, and matches whatever it
 /// matches: the restyle it triggers reaches nodes no narrow invalidation path
 /// would have known to mark.
@@ -216,4 +279,65 @@ fn open_popover_open_and_modal_restyle_on_state_and_popup_transitions() {
     assert_eq!(state.style(pop).z_index, acacia_ui_style::ZIndex::Integer(1));
     assert_eq!(state.style(sel).z_index, acacia_ui_style::ZIndex::Integer(1));
     assert_eq!(state.style(opt).opacity, 1.0);
+}
+
+/// A `::picker(select)` rule reads the select before the pseudo-element and
+/// the picker after it, so a change on either side restyles the picker.
+#[test]
+fn picker_rules_restyle_the_picker_when_its_select_or_the_picker_changes() {
+    use crate::{UiPopupAnchor, UiPopupBehavior};
+    use acacia_ui_api::{UiLengthPercentage, UiPopupAlignment, UiPopupPlacement, UiPopupSide};
+    use acacia_ui_style::ZIndex;
+
+    let mut state = resolved(
+        r#"<html><head><style>
+            select.fancy::picker(select) { opacity: 0.5; }
+            select:open::picker(select) { z-index: 2; }
+            select::picker(select):hover { z-index: 3; }
+        </style></head><body><select id="sel"><option>One</option></select></body></html>"#,
+    );
+    let sel = state.dom().query_selector("#sel").unwrap();
+    let picker = crate::systems::controls::select::popup(state.view(), sel).unwrap();
+    assert_eq!(state.style(picker).opacity, 1.0);
+    assert_eq!(state.style(picker).z_index, ZIndex::Auto);
+
+    assert!(state.live_node_mut(sel).unwrap().write_class("fancy", true));
+    resolve_styles_for_canvas(&mut state, MediaEnvironment::default(), 0.0);
+    assert_eq!(state.style(picker).opacity, 0.5);
+
+    let placement = UiPopupPlacement {
+        side: UiPopupSide::Bottom,
+        alignment: UiPopupAlignment::Start,
+        offset: UiLengthPercentage::ZERO,
+    };
+    state.open_popup_owned(
+        picker,
+        UiPopupAnchor::Element(sel),
+        placement,
+        UiPopupBehavior::menu(),
+        Some(sel),
+    );
+    resolve_styles_for_canvas(&mut state, MediaEnvironment::default(), 0.0);
+    assert_eq!(state.style(picker).z_index, ZIndex::Integer(2));
+
+    state.live_node_mut(picker).unwrap().set_pseudo_state(crate::PseudoState::HOVER);
+    resolve_styles_for_canvas(&mut state, MediaEnvironment::default(), 0.0);
+    assert_eq!(state.style(picker).z_index, ZIndex::Integer(3));
+}
+
+/// `:default` reads an input's `type`, so writing one restyles the elements
+/// whose selectors asked about it, a `:has()` subject included.
+#[test]
+fn a_type_write_restyles_default_readers() {
+    let mut state = resolved(
+        r#"<html><head><style>
+            #box:has(input:default) { opacity: 0.5; }
+        </style></head><body><div id="box"><input id="chk" type="checkbox" checked></div></body></html>"#,
+    );
+    let [boxed, chk] = ["#box", "#chk"].map(|query| state.dom().query_selector(query).unwrap());
+    assert_eq!(state.style(boxed).opacity, 0.5);
+
+    assert!(state.live_node_mut(chk).unwrap().set_value("type", "text"));
+    resolve_styles_for_canvas(&mut state, MediaEnvironment::default(), 0.0);
+    assert_eq!(state.style(boxed).opacity, 1.0);
 }

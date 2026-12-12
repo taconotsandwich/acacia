@@ -2,6 +2,7 @@ use std::path::Path;
 use std::{collections::HashMap, ops::Range};
 
 use acacia_ui_compiler::UiSourceDocument;
+use acacia_ui_style::selector::Specificity;
 
 use super::{UiDocumentError, element_children, element_with_local_id, html_spans, local_id};
 
@@ -206,7 +207,7 @@ pub fn resolve_element_style_properties(
                 rule_index: None,
                 declaration_index: Some(index),
                 important: css_value_is_important(&declaration.value),
-                specificity: u32::MAX,
+                specificity: [usize::MAX; 3],
                 order: usize::MAX,
             };
             set_style_candidate(&mut candidates, declaration.property, candidate);
@@ -395,7 +396,7 @@ struct StyleCandidate {
     rule_index: Option<usize>,
     declaration_index: Option<usize>,
     important: bool,
-    specificity: u32,
+    specificity: Specificity,
     order: usize,
 }
 

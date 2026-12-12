@@ -135,7 +135,7 @@ fn canonical_text_matcher_supports_all_attribute_operations() {
         assert_eq!(
             match_selector_text(&dom, 0, selector),
             Ok(Some(SelectorMatch {
-                specificity: 1 << 10
+                specificity: [0, 1, 0],
             })),
             "selector {selector}"
         );
@@ -367,6 +367,26 @@ fn disabled_pseudo_class_matches_disabled_control() {
         "enabled input must NOT match :disabled, got {}",
         style.opacity
     );
+}
+
+#[test]
+fn option_disabled_depends_on_its_attribute_or_parent_optgroup() {
+    let mut builder = TestDom::multi();
+    let select = builder.add_node("select", None, &[], None);
+    let option = builder.add_node("option", None, &[], Some(select));
+    let own_disabled = builder.add_node("option", None, &[], Some(select));
+    let group = builder.add_node("optgroup", None, &[], Some(select));
+    let grouped = builder.add_node("option", None, &[], Some(group));
+    for node in [select, own_disabled, group] {
+        builder.set_control(node, false, true);
+    }
+    let dom = builder.build();
+    let matches = |node, selector| match_selector_text(&dom, node, selector).unwrap().is_some();
+    assert!(matches(select, ":disabled"));
+    assert!(matches(option, ":enabled"));
+    assert!(!matches(option, ":disabled"));
+    assert!(matches(own_disabled, ":disabled"));
+    assert!(matches(grouped, ":disabled"));
 }
 
 #[test]

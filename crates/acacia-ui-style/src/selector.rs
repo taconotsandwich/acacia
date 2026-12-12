@@ -11,8 +11,8 @@ use crate::specified::Declaration;
 use acacia_ui_api::UiStateId;
 pub use atoms::{AcaciaSelector, AtomIdent, AtomNs, AttrValue};
 pub use authored::{PseudoClass, PseudoElement, SelectorParser};
-pub use canonical::CanonicalSelector;
 pub(crate) use canonical::SelectorKey;
+pub use canonical::{CanonicalSelector, Specificity};
 pub(crate) use compile::parse_selectors;
 use cssparser::Parser;
 pub use matching::StateReach;
@@ -73,8 +73,9 @@ pub trait DomAccess {
     }
 
     /// Whether the node's control is disabled, surfacing `DomNode::is_disabled`
-    /// and ancestor `<fieldset disabled>` / `<optgroup disabled>` / `<select disabled>`
-    /// inheritance to the `:disabled` selector. Defaults to `false`.
+    /// and the inheritance [`is_control_disabled`] applies (an ancestor
+    /// `<fieldset disabled>`, an option's parent `<optgroup disabled>`) to the
+    /// `:disabled` selector. Defaults to `false`.
     fn is_disabled(&self, _idx: u32) -> bool {
         false
     }
@@ -194,8 +195,9 @@ fn attribute_is_enabled_flag(value: Option<&str>) -> bool {
 }
 
 /// Evaluate HTML disabled inheritance (`disabled` attribute, `<fieldset disabled>`
-/// exempting descendants of its first `<legend>` element child, `<optgroup>` /
-/// `<select>` on `<option>`, and `<acacia-tabs>` on `<acacia-tab>`).
+/// exempting descendants of its first `<legend>` element child, and
+/// `<acacia-tabs>` on `<acacia-tab>`). An option only inherits disabled state
+/// from its parent `<optgroup>`.
 pub fn is_control_disabled<D: DomAccess + ?Sized>(dom: &D, idx: u32, own_disabled: impl Fn(&D, u32) -> bool) -> bool {
     let tag = dom.tag(idx);
     if !can_be_disabled(tag) {
@@ -203,6 +205,11 @@ pub fn is_control_disabled<D: DomAccess + ?Sized>(dom: &D, idx: u32, own_disable
     }
     if own_disabled(dom, idx) {
         return true;
+    }
+    if tag == "option" {
+        return dom
+            .parent_idx(idx)
+            .is_some_and(|parent| dom.tag(parent) == "optgroup" && own_disabled(dom, parent));
     }
     let mut child = idx;
     let mut current = dom.parent_idx(idx);
@@ -215,9 +222,6 @@ pub fn is_control_disabled<D: DomAccess + ?Sized>(dom: &D, idx: u32, own_disable
             if first_legend != Some(child) {
                 return true;
             }
-        }
-        if tag == "option" && matches!(parent_tag, "optgroup" | "select") && own_disabled(dom, parent) {
-            return true;
         }
         if tag == "acacia-tab" && parent_tag == "acacia-tabs" && own_disabled(dom, parent) {
             return true;
@@ -322,7 +326,7 @@ pub fn has_open_attribute<D: DomAccess + ?Sized>(dom: &D, idx: u32) -> bool {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SelectorMatch {
-    pub specificity: u32,
+    pub specificity: Specificity,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]

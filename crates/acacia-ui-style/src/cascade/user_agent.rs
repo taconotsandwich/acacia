@@ -36,7 +36,7 @@ details:open > summary:first-of-type { list-style-type: disclosure-open; }
 progress, button, input, select, textarea { display: inline-block; }
 kbd[acacia-input-action] { display: inline-block; }
 head, style, script, link, meta, title, template { display: none; }
-[hidden] { display: none; }
+[hidden]:not([hidden="false"]) { display: none; }
 
 body { margin: 8px; }
 h1 { font-size: 2em; font-weight: 700; margin: 0.67em 0; }

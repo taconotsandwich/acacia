@@ -18,7 +18,7 @@ use crate::media::container::QueryContainers;
 use crate::parser::{StyleRule, Stylesheet};
 use crate::property::*;
 use crate::pseudo::PseudoState;
-use crate::selector::{DomAccess, PseudoElement, StateReach};
+use crate::selector::{DomAccess, PseudoElement, Specificity, StateReach};
 use crate::specified::{CssWideKeyword, Declaration, DeclarationTarget, SpecifiedValue, StyleDiagnostic};
 use crate::units;
 
@@ -108,7 +108,7 @@ impl StyleContext<'_> {
 struct MatchedDeclaration<'a> {
     value: &'a SpecifiedValue,
     important: bool,
-    specificity: u32,
+    specificity: Specificity,
     source_order: usize,
     origin: CascadeOrigin,
     replaceable_ua_control: bool,
@@ -116,7 +116,7 @@ struct MatchedDeclaration<'a> {
 
 impl MatchedDeclaration<'_> {
     /// What the cascade orders this declaration by, weakest first.
-    fn weight(&self) -> (u8, u8, u32, usize) {
+    fn weight(&self) -> (u8, u8, Specificity, usize) {
         let origin_rank = match (self.origin, self.important) {
             (CascadeOrigin::UserAgent, false) => 0,
             (CascadeOrigin::Author, false) => 1,
@@ -198,7 +198,7 @@ impl StyleResolver {
             matched.push(MatchedDeclaration {
                 value: &decl.value,
                 important: false,
-                specificity: 0,
+                specificity: [0; 3],
                 source_order: order,
                 origin: CascadeOrigin::Author,
                 replaceable_ua_control: false,
@@ -222,14 +222,14 @@ impl StyleResolver {
                 &mut matched,
                 &mut order,
             );
-            if let Some(select) = picker_owner {
+            if picker_owner.is_some() {
                 Self::collect_matches(
                     stylesheet,
                     CascadeOrigin::Author,
                     false,
                     dom,
-                    select,
-                    Some((PseudoElement::Picker, dom.pseudo_state(node_index))),
+                    node_index,
+                    Some((PseudoElement::Picker, PseudoState::empty())),
                     scope,
                     &mut matched,
                     &mut order,
@@ -383,17 +383,25 @@ impl StyleResolver {
         matched: &mut Vec<MatchedDeclaration<'a>>,
         order: &mut usize,
     ) {
-        for (rule_index, selector_index) in stylesheet.rules.candidates(dom, node_index) {
+        let picker_owner = match slot {
+            Some((PseudoElement::Picker, _)) => dom.select_picker_owner(node_index),
+            _ => None,
+        };
+        let subject = picker_owner.unwrap_or(node_index);
+        for (rule_index, selector_index) in stylesheet.rules.candidates(dom, subject) {
             let rule = &stylesheet.rules[rule_index];
             // A rule written under a condition reaches the cascade only while
             // that condition holds, so a block that is not in force matches
             // nothing rather than losing to something later.
-            if !rule.applies_in(scope.media) || !rule.applies_to(scope.containers, node_index) {
+            if !rule.applies_in(scope.media) || !rule.applies_to(scope.containers, subject) {
                 continue;
             }
             let selector = &rule.selectors[selector_index];
-            let matched_here = selector
-                .matches_pseudo(dom, node_index, slot)
+            let matched_here = picker_owner
+                .map_or_else(
+                    || selector.matches_pseudo(dom, node_index, slot),
+                    |owner| selector.matches_picker(dom, owner, node_index),
+                )
                 .then(|| selector.specificity());
             if let Some(spec) = matched_here {
                 for declaration in &rule.declarations {
@@ -425,7 +433,7 @@ impl StyleResolver {
             matched.push(MatchedDeclaration {
                 value: &declaration.value,
                 important: declaration.important,
-                specificity: u32::MAX,
+                specificity: [usize::MAX; 3],
                 source_order: *order,
                 origin,
                 replaceable_ua_control: false,
@@ -706,6 +714,15 @@ fn custom_environment<'a>(
         .map(|(name, _)| (*name).to_owned())
         .collect();
     (environment, reads, declares)
+}
+
+/// Whether an attribute feeds the cascade or a selector in the UA or author stylesheets.
+pub fn attribute_affects_style(stylesheets: &[Stylesheet], name: &str) -> bool {
+    name == LANG_ATTRIBUTE
+        || ua_stylesheets()
+            .into_iter()
+            .chain(stylesheets)
+            .any(|sheet| sheet.rules.reads_attribute(name))
 }
 
 /// Whether any rule in these stylesheets is written for one pseudo-element.

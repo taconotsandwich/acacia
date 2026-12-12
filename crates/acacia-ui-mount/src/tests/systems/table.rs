@@ -88,6 +88,37 @@ fn static_html_table_lays_out_sections_colspan_and_rowspan_by_table_layout() {
     assert_eq!(r2.width, 200.0);
 }
 
+#[test]
+fn changing_table_cell_spans_replans_layout() {
+    let markup = r#"<html><head><style>
+        table { width:200px; }
+        td:not(#tall) { height:30px; }
+    </style></head><body>
+        <table><tbody>
+            <tr><td id="wide" colspan="2"></td></tr>
+            <tr><td id="tall"></td><td></td></tr>
+            <tr><td id="last"></td><td></td></tr>
+        </tbody></table>
+    </body></html>"#;
+    let (mut world, entity) = input_canvas(markup, 400, 300);
+    let [wide, tall, last] = ["#wide", "#tall", "#last"].map(|sel| super::node_index(&world, entity, sel));
+    let rect = |world: &acacia_ecs::World, node| super::canvas(world, entity).layout_rect(node).unwrap();
+    assert_eq!(rect(&world, wide).width, 200.0);
+    assert_eq!(rect(&world, tall).height, 30.0);
+    assert_eq!(rect(&world, last).x, rect(&world, tall).x);
+
+    {
+        let store = world.resource_mut::<UiDocumentStore>();
+        let state = store.get_mut(entity).unwrap();
+        assert!(state.live_node_mut(wide).unwrap().set_value("colspan", "1"));
+        assert!(state.live_node_mut(tall).unwrap().set_value("rowspan", "2"));
+    }
+    ui_layout_system(&mut world);
+    assert!(rect(&world, wide).width < 200.0);
+    assert_eq!(rect(&world, tall).height, 60.0);
+    assert!(rect(&world, last).x > rect(&world, tall).x);
+}
+
 use crate::test_support::systems::table::{MARKUP, fill, key, record};
 
 #[test]

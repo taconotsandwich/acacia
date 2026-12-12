@@ -1,3 +1,35 @@
+/// Selectors 4 counts the child-indexed pseudo-classes among an element's
+/// inclusive siblings, so an element without a parent is its own only child.
+#[test]
+fn selectors_4_child_indexed_pseudo_classes_match_a_parentless_element() {
+    let dom = TestDom::single("html");
+    for selector in [
+        ":root:first-child",
+        ":last-child",
+        ":only-child",
+        ":nth-child(1)",
+        ":nth-last-of-type(1)",
+        ":only-of-type",
+    ] {
+        assert!(match_selector_text(&dom, 0, selector).unwrap().is_some(), "{selector}");
+    }
+    assert!(match_selector_text(&dom, 0, ":nth-child(2)").unwrap().is_none());
+}
+
+#[test]
+fn specificity_counts_above_1023_win_and_compare_lexicographically() {
+    let dom = TestDom::single("div").with_class("item");
+    let more_classes = ".item".repeat(1025);
+    let fewer_classes = ".item".repeat(1024);
+    let css = format!(":is({more_classes}) {{ width: 25px; }} div{fewer_classes} {{ width: 24px; }}");
+    let sheet = parse_stylesheet(&css).unwrap();
+    assert_eq!(sheet.rules[0].selectors[0].specificity(), [0, 1025, 0]);
+    assert_eq!(
+        resolve_style(&dom, 0, None, &[sheet]).width,
+        LengthPercentageAuto::Px(25.0)
+    );
+}
+
 #[test]
 fn enabled_and_inherited_disabled_follow_html_fieldset_and_optgroup_rules() {
     let mut b = TestDom::multi();
@@ -202,7 +234,11 @@ fn picker_rules_style_the_picker_its_select_matches() {
         r#"
         menu { z-index: 1; }
         select.fancy::picker(select) { z-index: 5; }
-        select::picker(select):hover { opacity: 0.5; }
+        select::picker(select):is(:hover, :focus) { opacity: 0.5; }
+        select:open::picker(select) { min-width: 45px; }
+        select::picker(select):not(:popover-open) { max-width: 160px; }
+        select::picker(select):popover-open { max-width: 240px; }
+        select::picker(select):first-child { z-index: 9; }
         "#,
     )
     .expect("stylesheet should parse");
@@ -214,19 +250,84 @@ fn picker_rules_style_the_picker_its_select_matches() {
     let plain_picker = builder.add_node("menu", None, &[], Some(plain));
     let loose = builder.add_node("menu", None, &["fancy"], None);
     builder.set_pseudo(plain_picker, PseudoState::HOVER);
+    builder.nodes[plain as usize].open = true;
+    builder.nodes[plain_picker as usize].popover_open = true;
+    builder.nodes[plain_picker as usize]
+        .attributes
+        .push(("popover".into(), "auto".into()));
     let dom = builder.build();
 
     let styled = resolve_style(&dom, picker, None, sheets);
-    assert_eq!(styled.z_index, property::ZIndex::Integer(5));
+    assert_eq!(
+        styled.z_index,
+        property::ZIndex::Integer(5),
+        "a tree-structural pseudo-class never matches an element-backed pseudo-element"
+    );
     assert_eq!(styled.opacity, 1.0);
+    assert_eq!(styled.max_width, LengthPercentageAuto::Px(160.0));
     let hovered = resolve_style(&dom, plain_picker, None, sheets);
     assert_eq!(hovered.z_index, property::ZIndex::Integer(1));
     assert_eq!(hovered.opacity, 0.5, "the picker's own state follows the pseudo-element");
+    assert_eq!(hovered.min_width, LengthPercentageAuto::Px(45.0));
+    assert_eq!(hovered.max_width, LengthPercentageAuto::Px(240.0));
     assert_eq!(resolve_style(&dom, loose, None, sheets).z_index, property::ZIndex::Integer(1));
     assert_eq!(resolve_style(&dom, fancy, None, sheets).z_index, property::ZIndex::Auto);
 
     assert!(parse_stylesheet("select::picker(option) { z-index: 2; }").unwrap().rules.is_empty());
     assert_eq!(PseudoElement::Picker.css_name(), "::picker(select)");
+}
+
+/// Selectors 4 §3.6.3 and CSS Pseudo-Elements 4 §5.
+#[test]
+fn pseudo_classes_follow_pseudo_elements_as_selectors_4_allows() {
+    let parses = |selector: &str| crate::parse_selector_list(selector).is_ok();
+    // User action pseudo-classes, and logical combinations of them, follow
+    // any pseudo-element.
+    for selector in [
+        "div:hover::before",
+        "div::before:hover",
+        "p::selection:focus",
+        "input::placeholder:is(:hover, :active)",
+        "div::after:not(:focus-within)",
+        "dialog::backdrop:where(:hover)",
+    ] {
+        assert!(parses(selector), "{selector}");
+    }
+    // No other pseudo-class, simple selector or pseudo-element does.
+    for selector in [
+        "div::before:checked",
+        "dialog::backdrop:open",
+        "div::before:not(:checked)",
+        "div::before.a",
+        "div::before[title]",
+        "div::before::after",
+    ] {
+        assert!(!parses(selector), "{selector}");
+    }
+    // Every pseudo-class follows an element-backed pseudo-element, and
+    // nothing else does.
+    for selector in [
+        "select:open::picker(select)",
+        "select::picker(select):open",
+        "select::picker(select):popover-open",
+        "select::picker(select):state(busy)",
+        "select::picker(select):first-child",
+        "details::details-content:first-child",
+    ] {
+        assert!(parses(selector), "{selector}");
+    }
+    assert!(!parses("select::picker(select)[open]"));
+    assert!(!parses("select::picker(select).a"));
+}
+
+#[test]
+fn conditions_after_a_pseudo_element_count_as_selector_inputs() {
+    let sheet = parse_stylesheet("select::picker(select):is(:disabled, :state(loading)) { z-index: 1; }").unwrap();
+    assert!(sheet.rules.reads_attribute("disabled"));
+    assert_eq!(
+        sheet.rules[0].custom_states(),
+        [crate::custom_state::intern_custom_state("loading")]
+    );
 }
 
 #[test]
@@ -311,4 +412,49 @@ fn slider_parts_resolve_on_range_inputs_and_progress_bars() {
         assert!(PseudoElement::PARTS.contains(&slot));
         assert_eq!(slot.box_index(), None);
     }
+}
+
+/// Every attribute a selector reads, directly or through a pseudo-class that
+/// answers from one, is an input the stylesheet records.
+#[test]
+fn stylesheets_record_the_attributes_their_selectors_read() {
+    let check = |selector: &str, reads: &[&str]| {
+        let sheet = parse_stylesheet(&format!("{selector} {{ opacity: 0.5; }}")).unwrap();
+        assert_eq!(sheet.rules.len(), 1, "{selector}");
+        for name in [
+            "data-a",
+            "data-b",
+            "data-c",
+            "checked",
+            "value",
+            "max",
+            "min",
+            "disabled",
+            "type",
+            "readonly",
+            "open",
+            "popover",
+            "placeholder",
+        ] {
+            assert_eq!(sheet.rules.reads_attribute(name), reads.contains(&name), "{selector} reads {name}");
+        }
+    };
+    check("[data-a]", &["data-a"]);
+    check(
+        ":is([data-a]) :has(> [data-b]) ~ :nth-child(odd of [data-c])",
+        &["data-a", "data-b", "data-c"],
+    );
+    check(":checked", &["checked", "value"]);
+    check(":indeterminate", &["checked", "value", "max"]);
+    check(":disabled", &["disabled"]);
+    check(":enabled", &["disabled"]);
+    check(":read-only", &["type", "readonly", "disabled"]);
+    check(":read-write", &["type", "readonly", "disabled"]);
+    check(":in-range", &["type", "value", "min", "max"]);
+    check(":out-of-range", &["type", "value", "min", "max"]);
+    check(":default", &["type"]);
+    check(":open", &["open"]);
+    check(":popover-open", &["popover"]);
+    check(":placeholder-shown", &["placeholder", "type", "value"]);
+    check(":hover:focus:active", &[]);
 }

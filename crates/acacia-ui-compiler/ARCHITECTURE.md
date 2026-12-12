@@ -78,6 +78,7 @@ Package: `acacia-ui`. Zone: runtime.
    `<link rel="acacia-component">`, as HTML Imports place them, and
    each `<link rel="stylesheet">` records its place among the inline
    styles. The loader keeps which link loaded which file for this.
+   Each member of a selector list retains its own specificity.
 
 ## Dependencies
 
