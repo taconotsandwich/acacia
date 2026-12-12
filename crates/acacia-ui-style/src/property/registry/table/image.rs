@@ -37,6 +37,7 @@ macro_rules! rows_image {
                 "pixelated" => UiImageSampler::Pixelated,
             }),
             initial "auto",
+            inherit yes,
             kinds [Keyword], editor control::KEYWORD, damage PAINT;
 
         }

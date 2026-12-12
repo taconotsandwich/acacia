@@ -777,11 +777,17 @@ fn aim1_new_properties_and_enums_cascade_and_inherit() {
     assert_eq!(child_style.text_decoration_skip_ink, TextDecorationSkipInk::None);
     assert_eq!(child_style.list_style_type, ListStyleType::Decimal);
     assert_eq!(child_style.list_style_position, ListStylePosition::Inside);
-    assert_eq!(child_style.scrollbar_width, ScrollbarWidth::Thin);
+    assert_eq!(child_style.scrollbar_width, ScrollbarWidth::Auto);
     assert_eq!(child_style.scrollbar_color, parent_style.scrollbar_color);
     assert_eq!(child_style.text_underline_offset, LengthPercentageAuto::Px(4.0));
     assert_eq!(child_style.scrollbar_gutter, ScrollbarGutter::Auto);
     assert_eq!(child_style.float, Float::None);
+
+    let ui_parent_dom = TestDom::single("div").with_inline_style("image-rendering: pixelated; user-select: none;");
+    let ui_parent = resolve_style(&ui_parent_dom, 0, None, &[]);
+    let ui_child = resolve_style(&child_dom, 0, Some(&ui_parent), &[]);
+    assert_eq!(ui_child.image_rendering, acacia_ui_api::UiImageSampler::Pixelated);
+    assert_eq!(ui_child.user_select, UserSelect::Auto);
 }
 
 #[test]
