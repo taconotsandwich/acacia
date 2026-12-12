@@ -14,7 +14,7 @@ use crate::compiled::binding_attributes;
 pub const CORE_AUTHORING_OWNER: &str = "acacia-ui-core";
 
 /// The version of the core authoring schema.
-pub const CORE_AUTHORING_SCHEMA_VERSION: u32 = 1;
+pub const CORE_AUTHORING_SCHEMA_VERSION: u32 = 0;
 
 /// Coverage owner of the document structure surface.
 const STRUCTURE_SCENARIO: &str = "ui_document_structure";
