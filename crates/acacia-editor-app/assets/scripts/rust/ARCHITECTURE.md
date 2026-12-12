@@ -105,6 +105,10 @@ Package: `acacia-editor`. Zone: tooling.
 11. The asset browser requests each asset's tile (`asset-entry`) into
     the presentation snapshot: `AssetDrag` cancels a drag whose source
     tile is missing from the snapshot or hidden.
+12. A canvas of a document editor code presents leaves a switch to another
+    document to the canvas sync, which unmounts the old one and mounts the
+    new one; a new revision of its document replaces it in place, as a hot
+    reload does.
 
 ## Dependencies
 

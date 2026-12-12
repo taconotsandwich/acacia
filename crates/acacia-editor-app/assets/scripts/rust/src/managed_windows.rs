@@ -18,6 +18,7 @@ use {
     acacia_ui_core::CompiledUiDocument,
     acacia_ui_mount::{
         CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas, UICanvasMount, UiDocumentStore, UiSelectionKey,
+        systems::replace_canvas_state_document,
     },
 };
 
@@ -310,14 +311,21 @@ impl<K: CanvasOwner> Mounted<K> {
 
 /// Show `document` on the canvas `id` names to the editor code: `canvas`
 /// when it has one, or a new one handed to the session thread to present.
+/// A canvas given another document leaves it to the canvas sync, which
+/// unmounts the old one and mounts the new one afresh; a new revision of the
+/// document it shows replaces that document in place, as a hot reload does.
 /// The canvas is drawn where it is mounted.
 fn present_document(world: &mut World, canvas: Option<Entity>, asset: AssetId, document: CompiledUiDocument) -> Entity {
     let handle = Handle::new(asset);
     assert!(handle.set_loading());
     assert!(handle.set_loaded(document));
     if let Some(canvas) = canvas {
-        world.resource_mut::<UiDocumentStore>().remove(canvas);
-        world.get_component_mut::<UICanvas>(canvas).unwrap().document = handle;
+        let component = world.get_component_mut::<UICanvas>(canvas).unwrap();
+        let revision = component.document.id() == asset;
+        component.document = handle.clone();
+        if revision && let Some(state) = world.resource_mut::<UiDocumentStore>().get_mut(canvas) {
+            replace_canvas_state_document(state, &handle.get().expect("the handle was loaded above"));
+        }
         return canvas;
     }
     let canvas = world.spawn();
@@ -349,4 +357,97 @@ fn present_document(world: &mut World, canvas: Option<Entity>, asset: AssetId, d
 fn withdraw_canvas(world: &mut World, canvas: Entity) {
     world.resource_mut::<UiPresentationForwarder>().withdraw(canvas);
     world.despawn(canvas);
+}
+
+#[cfg(test)]
+mod tests {
+    //! A window's canvas given another document, and given a new revision of
+    //! the one it shows, as the editor code it is presented to sees them.
+
+    use acacia_core::{AssetId, Entity};
+    use acacia_ecs::World;
+    use acacia_events::EngineEventQueue;
+    use acacia_ui_mount::systems::ui_canvas_sync_system;
+    use acacia_ui_mount::test_support::document;
+    use acacia_ui_mount::{UiDocumentStore, UiEventId, UiEventPhase};
+    use acacia_ui_script::UiPresentationForwarder;
+
+    use super::present_document;
+
+    const PALETTE: &str = r#"<html><body><p id="palette-status">idle</p></body></html>"#;
+
+    /// [`PALETTE`] with its status renamed: the same nodes, another id.
+    const PALETTE_REVISED: &str = r#"<html><body><p id="palette-applied">idle</p></body></html>"#;
+
+    const SWATCH: &str = r#"<html><body><p id="swatch-status">idle</p></body></html>"#;
+
+    /// A world presenting [`PALETTE`] on a window canvas that has mounted it,
+    /// with the canvas and the document's asset.
+    fn palette_window() -> (World, Entity, AssetId) {
+        let mut world = World::new();
+        acacia_ui_mount::canvas::register_canvas_components(&mut world);
+        world.insert_resource(EngineEventQueue::new());
+        world.insert_resource(UiDocumentStore::new());
+        world.insert_resource(UiPresentationForwarder::default());
+        let palette = AssetId::new();
+        let canvas = present_document(&mut world, None, palette, document(PALETTE));
+        assert_eq!(sync(&mut world, canvas), [UiEventPhase::Start]);
+        (world, canvas, palette)
+    }
+
+    /// Run the canvas sync in a frame of its own, and return the mount
+    /// actions the forwarder hands the editor code for `canvas`, in order.
+    fn sync(world: &mut World, canvas: Entity) -> Vec<UiEventPhase> {
+        world.resource_mut::<EngineEventQueue>().begin_frame();
+        ui_canvas_sync_system(world);
+        let world = &*world;
+        let forward = world
+            .resources()
+            .borrow_mut::<UiPresentationForwarder>()
+            .expect("the forwarder is a resource")
+            .forward(world);
+        forward
+            .map(|forward| {
+                forward
+                    .actions()
+                    .iter()
+                    .filter(|action| action.canvas == canvas && action.what().0 == UiEventId::Mount)
+                    .map(|action| action.what().1)
+                    .collect()
+            })
+            .unwrap_or_default()
+    }
+
+    #[test]
+    fn a_window_given_another_document_unmounts_the_old_one_and_mounts_the_new_one() {
+        let (mut world, canvas, _) = palette_window();
+        let shown = present_document(&mut world, Some(canvas), AssetId::new(), document(SWATCH));
+        assert_eq!(shown, canvas, "the window keeps its canvas");
+        assert_eq!(
+            sync(&mut world, canvas),
+            [UiEventPhase::End, UiEventPhase::Start],
+            "the old document unmounts before the new one mounts"
+        );
+        let store = world.resource::<UiDocumentStore>();
+        let state = store.get(canvas).unwrap();
+        assert_eq!(state.element_handle("palette-status"), None);
+        assert!(state.element_handle("swatch-status").is_some());
+    }
+
+    #[test]
+    fn a_new_revision_of_a_windows_document_replaces_it_in_place() {
+        let (mut world, canvas, palette) = palette_window();
+        let instance = world
+            .resource::<UiDocumentStore>()
+            .get(canvas)
+            .unwrap()
+            .document_instance();
+        present_document(&mut world, Some(canvas), palette, document(PALETTE_REVISED));
+        assert_eq!(sync(&mut world, canvas), [], "a revision does not remount");
+        let store = world.resource::<UiDocumentStore>();
+        let state = store.get(canvas).unwrap();
+        assert_eq!(state.document_instance(), instance);
+        assert_eq!(state.element_handle("palette-status"), None);
+        assert!(state.element_handle("palette-applied").is_some());
+    }
 }
