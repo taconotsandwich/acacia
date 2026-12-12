@@ -156,18 +156,16 @@ fn malformed_scaffolds_are_rejected() {
     assert!(world_with_script("[node_file]\nname = \"empty\"\n").is_err());
     let wrong_dimension = scaffold_world().replacen("dimension = \"2d\"", "dimension = \"3d\"", 2);
     assert!(world_with_script(&wrong_dimension).is_err());
-    let duplicate_camera = format!(
-        "{}\n[[node]]{}",
-        &scaffold_world()
-            .split("[[node]]")
-            .nth(2)
-            .expect("camera node fixture")
-            .replace(
-                "00000000-0000-0000-0000-000000000003",
-                "00000000-0000-0000-0000-000000000004"
-            )
+    let world = scaffold_world();
+    let camera = world.split("[[node]]").nth(2).expect("camera node fixture").replace(
+        "00000000-0000-0000-0000-000000000003",
+        "00000000-0000-0000-0000-000000000004",
     );
-    assert!(world_with_script(&duplicate_camera).is_err());
+    let duplicate_camera = format!("{world}\n[[node]]{camera}");
+    assert_eq!(
+        world_with_script(&duplicate_camera).unwrap_err(),
+        "scaffold world has more than one Camera2D node"
+    );
 }
 
 #[test]

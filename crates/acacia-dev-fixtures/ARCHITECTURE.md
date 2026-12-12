@@ -105,6 +105,8 @@ Package: none. Zone: dev.
 - Unit tests in `src/tests/`, one folder per module; the examples
   mount their tests from `src/tests/bundle_size/`, `src/tests/ci.rs` and
   `src/tests/ci/` and are built with `test = true`.
+- The bundle-size fixture tests validate the scaffold manifest, script
+  attachment to a single 2D camera, and the generated Rust plugin.
 - Steps: `fast.dev-tests-fixtures`. The crate is in
   `NAMED_STEP_PACKAGES`, so it has no breadth step.
 - Producer steps that run the binary: `import.fixture-worker`,
