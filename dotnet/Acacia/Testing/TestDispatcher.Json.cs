@@ -20,7 +20,7 @@ public sealed partial class TestDispatcher
             WriteStrings(writer, "covers", descriptor.Covers);
             writer.WriteStartArray("parameters");
             foreach (object? parameter in descriptor.Parameters)
-                TestCommandJson.WriteValue(writer, parameter);
+                TestCommandJson.WriteValue(writer, parameter, nonFiniteAsNames: true);
             writer.WriteEndArray();
             writer.WriteEndObject();
         }

@@ -77,6 +77,10 @@ active case is thread-local: one native test per engine thread.
    `Box<TestResult>`, so no variant dwarfs its siblings or `WorkerRequest`
    on any host (a Windows `PathBuf` is 32 bytes). Boxing leaves the JSON
    unchanged.
+6. `TestDescriptor::parameters` holds plain JSON values. JSON has no
+   number for NaN or the infinities, so the C# host writes a non-finite
+   case parameter as the string `NaN`, `Infinity` or `-Infinity`; the
+   descriptor keeps it as that string.
 
 ## Dependencies
 

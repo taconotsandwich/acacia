@@ -70,6 +70,8 @@ the latest current-source run against a named baseline and, with
 7. Instruction runners always build with the Callgrind shim of
    `acacia-benchmark-support`; without it every instruction measurement
    fails.
+   Every `valgrind` process the runner starts has `DEBUGINFOD_URLS`
+   removed, so a measurement never reaches a debuginfod server.
 8. Cargo targets in crates whose `CargoFeatureContext` generates a
    `default` build with `--no-default-features` and `scoped_cargo_features`
    (defaulting to the target's own `required-features` closure when no

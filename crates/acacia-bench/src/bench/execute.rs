@@ -131,6 +131,9 @@ fn collect_inner(target: &BenchmarkTarget, program: &Program, case: Option<&str>
 
 fn callgrind(target: &BenchmarkTarget, raw: &Path, executable: &Path) -> Command {
     let mut command = Command::new("valgrind");
+    // Fedora sets DEBUGINFOD_URLS, which makes valgrind query a debuginfod
+    // server for every object it loads. A benchmark never reaches the network.
+    command.env_remove("DEBUGINFOD_URLS");
     command.args(["--tool=callgrind", "--instr-atstart=no", "--error-exitcode=3"]);
     if target.runner == Runner::DotnetCallgrind {
         // With W^X the .NET runtime patches code through a second, file-backed

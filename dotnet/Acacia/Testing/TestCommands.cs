@@ -95,7 +95,10 @@ internal static class TestCommandJson
         return document.RootElement.Clone();
     }
 
-    internal static void WriteValue(Utf8JsonWriter writer, object? value)
+    /// Writes `value` as JSON. A non-finite float or double throws, so a command
+    /// never carries one to the host, unless `nonFiniteAsNames` asks for the
+    /// named literals `NaN`, `Infinity` and `-Infinity` (discovery metadata).
+    internal static void WriteValue(Utf8JsonWriter writer, object? value, bool nonFiniteAsNames = false)
     {
         switch (value)
         {
@@ -113,7 +116,13 @@ internal static class TestCommandJson
             case uint number: writer.WriteNumberValue(number); break;
             case long number: writer.WriteNumberValue(number); break;
             case ulong number: writer.WriteNumberValue(number); break;
+            case float number when nonFiniteAsNames && !float.IsFinite(number):
+                writer.WriteStringValue(NonFiniteName(number));
+                break;
             case float number: writer.WriteNumberValue(number); break;
+            case double number when nonFiniteAsNames && !double.IsFinite(number):
+                writer.WriteStringValue(NonFiniteName(number));
+                break;
             case double number: writer.WriteNumberValue(number); break;
             case decimal number: writer.WriteNumberValue(number); break;
             case System.Collections.IDictionary dictionary:
@@ -123,17 +132,23 @@ internal static class TestCommandJson
                     if (item.Key is not string key)
                         throw new ArgumentException("Structured test values require string dictionary keys.");
                     writer.WritePropertyName(key);
-                    WriteValue(writer, item.Value);
+                    WriteValue(writer, item.Value, nonFiniteAsNames);
                 }
                 writer.WriteEndObject();
                 break;
             case System.Collections.IEnumerable sequence:
                 writer.WriteStartArray();
                 foreach (object? item in sequence)
-                    WriteValue(writer, item);
+                    WriteValue(writer, item, nonFiniteAsNames);
                 writer.WriteEndArray();
                 break;
             default: throw new ArgumentException("Use an overload accepting generated JsonTypeInfo for custom structured test values.");
         }
     }
+
+    /// JSON has no number for NaN or the infinities, so discovery writes them as the
+    /// strings `NaN`, `Infinity` and `-Infinity`, the spelling System.Text.Json
+    /// uses for named floating-point literals.
+    private static string NonFiniteName(double value) =>
+        double.IsNaN(value) ? "NaN" : value > 0 ? "Infinity" : "-Infinity";
 }

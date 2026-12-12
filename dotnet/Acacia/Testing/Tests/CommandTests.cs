@@ -39,6 +39,15 @@ public sealed class CommandTests
     }
 
     [Fact]
+    public void NonFiniteNumbersCannotBeQueuedInACommand()
+    {
+        TestContext context = TestExecutionTests.Context();
+        Assert.Throws<ArgumentException>(() => context.Observe("value", double.NaN));
+        Assert.Throws<ArgumentException>(() => context.Observe("value", new object?[] { float.PositiveInfinity }));
+        Assert.Empty(context.DrainCommands());
+    }
+
+    [Fact]
     public void CustomValuesUseAnExplicitGeneratedSerializationContract()
     {
         TestContext context = TestExecutionTests.Context();
