@@ -40,8 +40,8 @@ public sealed class EditorWindowStateProvidersTests : IDisposable
         using (var output = new BinaryWriter(File.Create(file), Encoding.UTF8))
         {
             output.Write("AEWS"u8);
-            output.Write((ushort)1);
-            output.Write((ushort)1);
+            output.Write(EditorWindowStateStore.Version);
+            output.Write(EditorWindowStateStore.CodecVersion);
             output.Write(body.Length);
             output.Write(body);
             output.Write(SHA256.HashData(body));

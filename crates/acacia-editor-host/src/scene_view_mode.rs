@@ -11,7 +11,7 @@ use acacia_paths::AcaciaPaths;
 
 use crate::viewport_contract::ViewportViewMode;
 
-const SCENE_VIEW_SCHEMA_V1: i64 = 1;
+pub(crate) const SCENE_VIEW_SCHEMA: i64 = 0;
 
 /// The mode a project's scene view opens in before the user picks one: 2D
 /// for a project that enables 2D rendering without 3D, the rule that also
@@ -40,11 +40,11 @@ pub fn load(paths: &AcaciaPaths, project_root: &Path) -> io::Result<Option<Viewp
     };
     let table: toml::Table = toml::from_str(&text).map_err(|error| invalid(error.to_string()))?;
     match table.get("schema").map(toml::Value::as_integer) {
-        Some(Some(SCENE_VIEW_SCHEMA_V1)) => {}
+        Some(Some(SCENE_VIEW_SCHEMA)) => {}
         None => return Err(invalid("version is missing".to_string())),
         Some(Some(found)) => {
             return Err(invalid(format!(
-                "unsupported version {found}; expected {SCENE_VIEW_SCHEMA_V1}"
+                "unsupported version {found}; expected {SCENE_VIEW_SCHEMA}"
             )));
         }
         Some(None) => return Err(invalid("version must be an integer".to_string())),
@@ -71,5 +71,5 @@ pub fn save(paths: &AcaciaPaths, project_root: &Path, mode: ViewportViewMode) ->
         ViewportViewMode::D2 => "2d",
         ViewportViewMode::D3 => "3d",
     };
-    fs::write(path, format!("schema = {SCENE_VIEW_SCHEMA_V1}\nmode = \"{mode}\"\n"))
+    fs::write(path, format!("schema = {SCENE_VIEW_SCHEMA}\nmode = \"{mode}\"\n"))
 }

@@ -267,10 +267,12 @@ fn a_scene_view_file_of_another_version_is_refused() {
     let root = project.path().canonicalize().unwrap();
     let saved = paths.scene_view_file(&root);
     std::fs::create_dir_all(saved.parent().unwrap()).unwrap();
+    use crate::scene_view_mode::SCENE_VIEW_SCHEMA;
+    let unsupported = SCENE_VIEW_SCHEMA + 1;
     for (text, detail) in [
         (
-            format!("schema = {}\nmode = \"3d\"\n", i64::MAX),
-            format!("unsupported version {}; expected 1", i64::MAX),
+            format!("schema = {unsupported}\nmode = \"3d\"\n"),
+            format!("unsupported version {unsupported}; expected {SCENE_VIEW_SCHEMA}"),
         ),
         ("mode = \"3d\"\n".to_string(), "version is missing".to_string()),
     ] {

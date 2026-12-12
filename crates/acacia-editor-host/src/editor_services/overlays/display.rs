@@ -8,7 +8,7 @@ use std::path::Path;
 
 use acacia_paths::AcaciaPaths;
 
-const VIEWPORT_OVERLAYS_SCHEMA_V1: i64 = 1;
+const VIEWPORT_OVERLAYS_SCHEMA: i64 = 0;
 
 /// The choices the user made for the project, by overlay id; empty before
 /// any. A file that is not a v1 overlay file is an error.
@@ -27,11 +27,11 @@ pub(super) fn load(paths: &AcaciaPaths, project_root: &Path) -> io::Result<BTree
     };
     let mut table: toml::Table = toml::from_str(&text).map_err(|error| invalid(error.to_string()))?;
     match table.remove("schema").map(|value| value.as_integer()) {
-        Some(Some(VIEWPORT_OVERLAYS_SCHEMA_V1)) => {}
+        Some(Some(VIEWPORT_OVERLAYS_SCHEMA)) => {}
         None => return Err(invalid("version is missing".to_string())),
         Some(Some(found)) => {
             return Err(invalid(format!(
-                "unsupported version {found}; expected {VIEWPORT_OVERLAYS_SCHEMA_V1}"
+                "unsupported version {found}; expected {VIEWPORT_OVERLAYS_SCHEMA}"
             )));
         }
         Some(None) => return Err(invalid("version must be an integer".to_string())),
@@ -60,7 +60,7 @@ pub(super) fn save(paths: &AcaciaPaths, project_root: &Path, displayed: &BTreeMa
         fs::create_dir_all(dir)?;
     }
     let mut table = toml::Table::new();
-    table.insert("schema".to_string(), toml::Value::Integer(VIEWPORT_OVERLAYS_SCHEMA_V1));
+    table.insert("schema".to_string(), toml::Value::Integer(VIEWPORT_OVERLAYS_SCHEMA));
     table.insert(
         "displayed".to_string(),
         toml::Value::Table(

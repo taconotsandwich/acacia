@@ -95,7 +95,8 @@ fn corrupt_or_unsupported_rust_window_state_is_dropped_once_with_one_console_rep
     let file = std::path::Path::new(&location.file);
     crate::managed_editor::write_rust_window_state(&location, "Rust", &serde_json::json!({"windows": []})).unwrap();
     let mut unsupported_version = std::fs::read(file).unwrap();
-    unsupported_version[4..6].copy_from_slice(&u16::MAX.to_le_bytes());
+    let version = u16::from_le_bytes(unsupported_version[4..6].try_into().unwrap());
+    unsupported_version[4..6].copy_from_slice(&(version + 1).to_le_bytes());
     // The last pass keeps the file the previous session saved over the
     // unsupported one, so a dropped layout is reported only once.
     for bytes in [Some(b"corrupt".to_vec()), Some(unsupported_version), None] {
