@@ -445,7 +445,7 @@ fn border_and_outline_widths_default_to_medium_and_collapse_when_unstyled() {
             .map(|(i, d)| MatchedDeclaration {
                 value: &d.value,
                 important: d.important,
-                specificity: 10,
+                specificity: [0, 0, 10],
                 source_order: i,
                 origin: CascadeOrigin::Author,
                 replaceable_ua_control: false,
@@ -507,7 +507,7 @@ fn var_resolving_to_css_wide_keywords_acts_as_keyword_including_revert_and_all()
             matched.push(MatchedDeclaration {
                 value: &d.value,
                 important: d.important,
-                specificity: 1,
+                specificity: [0, 0, 1],
                 source_order: order,
                 origin: CascadeOrigin::UserAgent,
                 replaceable_ua_control: false,
@@ -518,7 +518,7 @@ fn var_resolving_to_css_wide_keywords_acts_as_keyword_including_revert_and_all()
             matched.push(MatchedDeclaration {
                 value: &d.value,
                 important: d.important,
-                specificity: 10,
+                specificity: [0, 0, 10],
                 source_order: order,
                 origin: CascadeOrigin::Author,
                 replaceable_ua_control: false,
