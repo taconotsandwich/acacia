@@ -50,7 +50,7 @@ public sealed class ZoneFieldSchema
         void Invalid(string message) => throw new ZoneError(ZoneErrorCode.InvalidSchema, message, field: Name);
         if (string.IsNullOrEmpty(Name) || Name.Any(c => !(c is >= 'a' and <= 'z' or >= '0' and <= '9' or '_')))
             Invalid("A field name must be canonical snake case.");
-        if (!Enum.IsDefined(ValueKind) || !Enum.IsDefined(Blend)) Invalid("Unknown field kind or blend.");
+        if (!EnumGuards.IsDefined(ValueKind) || !EnumGuards.IsDefined(Blend)) Invalid("Unknown field kind or blend.");
         if (Blend == ZoneBlend.Lerp && ValueKind is not (ZoneValueKind.F32 or ZoneValueKind.Vec2 or ZoneValueKind.Vec3
             or ZoneValueKind.Vec4 or ZoneValueKind.Color)) Invalid("Lerp requires a floating field.");
         if ((ValueKind == ZoneValueKind.NameReference) != !string.IsNullOrEmpty(NameScope)
@@ -117,7 +117,7 @@ public sealed class ZoneSchema
     }
     public void Validate()
     {
-        if (string.IsNullOrWhiteSpace(TypeName) || !Enum.IsDefined(ResolveMode))
+        if (string.IsNullOrWhiteSpace(TypeName) || !EnumGuards.IsDefined(ResolveMode))
         {
             throw new ZoneError(
                 ZoneErrorCode.InvalidSchema,

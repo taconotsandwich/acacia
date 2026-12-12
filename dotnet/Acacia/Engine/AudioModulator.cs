@@ -29,7 +29,7 @@ public readonly record struct AudioModulationTarget
     public static AudioModulationTarget EffectParameter(int slot, AudioEffectType effect, int parameter, float amount)
     {
         AudioModulator.ValidateSlot(slot);
-        if (!Enum.IsDefined(effect)) throw new ArgumentOutOfRangeException(nameof(effect));
+        if (!EnumGuards.IsDefined(effect)) throw new ArgumentOutOfRangeException(nameof(effect));
         if (parameter < 0 || parameter > ushort.MaxValue || (effect == AudioEffectType.Limiter && parameter == 1)
             || (effect == AudioEffectType.Custom && parameter >= 64))
             throw new ArgumentOutOfRangeException(nameof(parameter));
@@ -56,7 +56,7 @@ public abstract record AudioModulator
 
     internal FfiAudioModulator ToNative()
     {
-        if (!Enum.IsDefined(Combination)) throw new ArgumentOutOfRangeException(nameof(Combination));
+        if (!EnumGuards.IsDefined(Combination)) throw new ArgumentOutOfRangeException(nameof(Combination));
         var value = SourceToNative();
         value.Combination = (byte)Combination;
         value.TargetSlot = (byte)Target.Slot;
@@ -74,7 +74,7 @@ public abstract record AudioModulator
         switch (this)
         {
             case AudioLfoModulator lfo:
-                if (!Enum.IsDefined(lfo.Waveform)) throw new ArgumentOutOfRangeException(nameof(lfo.Waveform));
+                if (!EnumGuards.IsDefined(lfo.Waveform)) throw new ArgumentOutOfRangeException(nameof(lfo.Waveform));
                 Range(lfo.FrequencyHz, 0, 1000, nameof(lfo.FrequencyHz));
                 if (lfo.FrequencyHz == 0) throw new ArgumentOutOfRangeException(nameof(lfo.FrequencyHz));
                 Range(lfo.Phase, 0, 1, nameof(lfo.Phase));

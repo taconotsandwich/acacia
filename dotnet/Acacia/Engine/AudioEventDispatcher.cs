@@ -144,7 +144,7 @@ internal static class AudioEventDispatcher
                 break;
             case EngineEventId.AudioInputPermission:
                 var permission = (AudioInputPermission)checked((byte)evt.U320);
-                if (!Enum.IsDefined(permission))
+                if (!EnumGuards.IsDefined(permission))
                     throw new InvalidOperationException($"Unknown native audio input permission {evt.U320}.");
                 foreach (var callback in InputPermissions.ToArray())
                     callback.Invoke(permission);

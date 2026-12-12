@@ -18,7 +18,7 @@ public sealed partial class AudioEventInstance
         ValidateEffectSlot(slot);
         ThrowIfReleased();
         int kind = NativeMethods.acacia_audio_event_get_effect_type(Id, (uint)slot);
-        if (kind < 0 || kind > byte.MaxValue || !Enum.IsDefined((AudioEffectType)kind))
+        if (kind < 0 || kind > byte.MaxValue || !EnumGuards.IsDefined((AudioEffectType)kind))
             throw new InvalidOperationException(NativeErrors.Describe("Event effect type read failed"));
         return (AudioEffectType)kind;
     }

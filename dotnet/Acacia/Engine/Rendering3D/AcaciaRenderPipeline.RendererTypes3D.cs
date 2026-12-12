@@ -68,7 +68,7 @@ public sealed class AcaciaRendererAsset3D : AcaciaRendererAsset
 
     protected override void ValidateRendererSettings(List<AcaciaRenderPipelineDiagnostic> diagnostics)
     {
-        if (!Enum.IsDefined(typeof(RenderingPath), rendering_path))
+        if (!EnumGuards.IsDefined(rendering_path))
         {
             diagnostics.Add(new AcaciaRenderPipelineDiagnostic(
                 RenderPipelineDiagnosticSeverity.Error,

@@ -70,7 +70,7 @@ internal static class AssetServerAssetInterop
         where TEnum : struct, Enum
     {
         var typed = (TEnum)Enum.ToObject(typeof(TEnum), value);
-        if (!Enum.IsDefined(typeof(TEnum), typed))
+        if (!EnumGuards.IsDefined(typed))
             throw new InvalidOperationException(message);
         return typed;
     }

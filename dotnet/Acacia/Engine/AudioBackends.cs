@@ -67,7 +67,7 @@ public static unsafe class AudioBackends
     internal static AudioBackend Decode(byte value)
     {
         var backend = (AudioBackend)value;
-        if (!Enum.IsDefined(backend))
+        if (!EnumGuards.IsDefined(backend))
             throw new InvalidOperationException($"Unknown native audio backend {value}.");
         return backend;
     }

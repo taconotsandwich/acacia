@@ -202,7 +202,7 @@ public readonly record struct AudioBank(ulong Id)
         fixed (byte* text = utf8)
             AudioInterop.Check(NativeMethods.acacia_audio_bank_get_asset_kind(id, (IntPtr)text, utf8.Length, (IntPtr)(&kind)), "Audio bank asset kind read failed");
         var result = (AudioBankAssetKind)kind;
-        if (!Enum.IsDefined(result)) throw new InvalidOperationException("Unknown bank asset kind.");
+        if (!EnumGuards.IsDefined(result)) throw new InvalidOperationException("Unknown bank asset kind.");
         return result;
     }
 

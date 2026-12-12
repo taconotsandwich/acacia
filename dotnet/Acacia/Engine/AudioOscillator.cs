@@ -13,7 +13,7 @@ public readonly record struct AudioOscillatorOptions
 
     internal FfiAudioOscillatorOptions ToNative()
     {
-        if (!Enum.IsDefined(Waveform)) throw new ArgumentOutOfRangeException(nameof(Waveform));
+        if (!EnumGuards.IsDefined(Waveform)) throw new ArgumentOutOfRangeException(nameof(Waveform));
         if (!double.IsFinite(Frequency) || Frequency <= 0)
             throw new ArgumentOutOfRangeException(nameof(Frequency));
         return new FfiAudioOscillatorOptions {

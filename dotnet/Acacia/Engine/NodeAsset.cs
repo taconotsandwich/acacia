@@ -152,7 +152,7 @@ public sealed class NodeAsset : Asset, IDisposable
             throw new InvalidOperationException(NativeErrors.Describe("Node asset root dimension failed", status));
 
         var nodeDimension = (NodeDimension)dimension;
-        if (!Enum.IsDefined(nodeDimension))
+        if (!EnumGuards.IsDefined(nodeDimension))
             throw new InvalidOperationException($"Native node asset root dimension returned invalid value {dimension}.");
         return nodeDimension;
     }

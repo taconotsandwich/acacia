@@ -29,7 +29,7 @@ public readonly record struct AudioGranularOptions
     internal FfiAudioGranularOptions ToNative()
     {
         if (MaxGrains is < 1 or > 1024) throw new ArgumentOutOfRangeException(nameof(MaxGrains));
-        if (!Enum.IsDefined(Envelope)) throw new ArgumentOutOfRangeException(nameof(Envelope));
+        if (!EnumGuards.IsDefined(Envelope)) throw new ArgumentOutOfRangeException(nameof(Envelope));
         Range(GrainsPerSecond, 0f, 1000f, nameof(GrainsPerSecond));
         Range(GrainSeconds, 0.001f, 10f, nameof(GrainSeconds));
         Range(DurationSpread, 0f, 1f, nameof(DurationSpread));

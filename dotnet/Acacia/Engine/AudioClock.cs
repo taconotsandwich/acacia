@@ -180,7 +180,7 @@ public static class AudioClock
 
     internal static void Validate(Quantization quantization, byte beatMultiple)
     {
-        if (!Enum.IsDefined(quantization))
+        if (!EnumGuards.IsDefined(quantization))
             throw new ArgumentOutOfRangeException(nameof(quantization));
         if (quantization is Quantization.NextBeatMultiple or Quantization.NextNoteDivision)
             ArgumentOutOfRangeException.ThrowIfZero(beatMultiple);

@@ -14,8 +14,8 @@ public sealed class TagQuery
     public TagQuery(IEnumerable<string> names, TagQueryMode mode, TagMatch matching = TagMatch.Exact)
     {
         ArgumentNullException.ThrowIfNull(names);
-        if (!Enum.IsDefined(mode)) throw new ArgumentOutOfRangeException(nameof(mode));
-        if (!Enum.IsDefined(matching)) throw new ArgumentOutOfRangeException(nameof(matching));
+        if (!EnumGuards.IsDefined(mode)) throw new ArgumentOutOfRangeException(nameof(mode));
+        if (!EnumGuards.IsDefined(matching)) throw new ArgumentOutOfRangeException(nameof(matching));
         _names = names.ToArray();
         foreach (string name in _names) ValidateName(name);
         Names = Array.AsReadOnly(_names);

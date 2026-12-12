@@ -6,7 +6,7 @@ public readonly record struct AudioAutomationPoint(ulong DspSample, float Value,
     internal FfiAudioAutomationPoint ToNative()
     {
         RuntimeReferenceGuards.RequireFinite(Value, nameof(Value));
-        if (!Enum.IsDefined(Shape)) throw new ArgumentOutOfRangeException(nameof(Shape));
+        if (!EnumGuards.IsDefined(Shape)) throw new ArgumentOutOfRangeException(nameof(Shape));
         return new FfiAudioAutomationPoint { DspSample = DspSample, Value = Value, Shape = (byte)Shape };
     }
 }

@@ -114,11 +114,11 @@ public sealed class AcaciaShadowFeature : AcaciaRendererFeatureAsset3D
             AddInvalidSetting(assetId, diagnostics, nameof(slope_bias), "must be finite and non-negative.");
         if (!IsFinite(NormalBias) || NormalBias < 0.0f)
             AddInvalidSetting(assetId, diagnostics, nameof(normal_bias), "must be finite and non-negative.");
-        if (!Enum.IsDefined(typeof(ShadowFilter), Filter))
+        if (!EnumGuards.IsDefined(Filter))
             AddInvalidSetting(assetId, diagnostics, nameof(filter), "must be Hard, Pcf, or Pcss.");
         if (!IsFinite(CascadeSplitLambda) || CascadeSplitLambda < 0.0f || CascadeSplitLambda > 1.0f)
             AddInvalidSetting(assetId, diagnostics, nameof(cascade_split_lambda), "must be finite and between 0 and 1.");
-        if (!Enum.IsDefined(typeof(ShadowQuality), Quality))
+        if (!EnumGuards.IsDefined(Quality))
             AddInvalidSetting(assetId, diagnostics, nameof(quality), "must be Low, Medium, High, or Ultra.");
     }
 }
@@ -416,7 +416,7 @@ public sealed class AcaciaTemporalAntiAliasingFeature : AcaciaRendererFeatureAss
         string assetId,
         IList<AcaciaRenderPipelineDiagnostic> diagnostics)
     {
-        if (!Enum.IsDefined(Quality))
+        if (!EnumGuards.IsDefined(Quality))
             AddInvalidSetting(assetId, diagnostics, nameof(quality), "must be Low, Medium, or High.");
         if (!IsFinite(Sharpness) || Sharpness < 0.0f || Sharpness > 1.0f)
             AddInvalidSetting(assetId, diagnostics, nameof(sharpness), "must be finite and between 0 and 1.");
@@ -489,9 +489,9 @@ public sealed class AcaciaSkyFeature : AcaciaRendererFeatureAsset3D
     {
         if (AerialSlices < 1 || AerialSlices > 128)
             AddInvalidSetting(assetId, diagnostics, nameof(aerial_slices), "must be between 1 and 128.");
-        if (!Enum.IsDefined(EnvironmentUpdate))
+        if (!EnumGuards.IsDefined(EnvironmentUpdate))
             AddInvalidSetting(assetId, diagnostics, nameof(environment_update), "must be OnChange or EveryFrame.");
-        if (!Enum.IsDefined(CloudsQuality))
+        if (!EnumGuards.IsDefined(CloudsQuality))
             AddInvalidSetting(assetId, diagnostics, nameof(clouds_quality), "must be Reference, Low, Medium, or High.");
     }
 }

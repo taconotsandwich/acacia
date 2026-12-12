@@ -24,6 +24,14 @@ internal static class EnumGuards
         where TEnum : struct, Enum =>
         Array.IndexOf(DefinedValues<TEnum>.All, value) >= 0;
 
+    /// <summary>
+    /// Looks <paramref name="name"/> up among the names <typeparamref name="TEnum"/> declares,
+    /// case-sensitively, without allocating.
+    /// </summary>
+    internal static bool TryGetDeclared<TEnum>(string name, out TEnum value)
+        where TEnum : struct, Enum =>
+        DefinedValues<TEnum>.ByName.TryGetValue(name, out value);
+
     internal static void ThrowIfUndefinedFlags<TEnum>(TEnum value, TEnum validMask, string paramName)
         where TEnum : struct, Enum
     {
@@ -40,5 +48,16 @@ internal static class EnumGuards
         where TEnum : struct, Enum
     {
         internal static readonly TEnum[] All = Enum.GetValues<TEnum>();
+
+        internal static readonly Dictionary<string, TEnum> ByName = CreateByName();
+
+        private static Dictionary<string, TEnum> CreateByName()
+        {
+            string[] names = Enum.GetNames<TEnum>();
+            var byName = new Dictionary<string, TEnum>(names.Length, StringComparer.Ordinal);
+            for (int i = 0; i < names.Length; i++)
+                byName[names[i]] = Enum.Parse<TEnum>(names[i]);
+            return byName;
+        }
     }
 }

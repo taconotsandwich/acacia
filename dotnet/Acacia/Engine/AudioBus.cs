@@ -209,7 +209,7 @@ public sealed class AudioBus : IEquatable<AudioBus>
 
     public unsafe AudioEffect AddEffect(AudioEffectType type)
     {
-        if (!Enum.IsDefined(type))
+        if (!EnumGuards.IsDefined(type))
             throw new ArgumentOutOfRangeException(nameof(type));
         FfiAudioEffectHandle handle;
         AudioInterop.Check(NativeMethods.acacia_audio_bus_add_effect(Id.Value, (byte)type, (IntPtr)(&handle)), "Audio effect creation failed");
