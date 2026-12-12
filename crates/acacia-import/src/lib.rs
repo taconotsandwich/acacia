@@ -15,6 +15,7 @@ mod registry;
 pub mod rename_detect;
 pub mod systems;
 #[cfg(test)]
+#[path = "tests/test_dir.rs"]
 pub(crate) mod test_dir;
 #[cfg(all(test, feature = "import-worker-fixtures"))]
 #[path = "tests/test_support/mod.rs"]
