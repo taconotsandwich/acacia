@@ -14,10 +14,11 @@ fn make_ctx(cache_dir: &Path, source: &Path) -> ImportExecuteRequest {
     )
 }
 
-fn temp() -> std::path::PathBuf {
-    let p = std::env::temp_dir().join(format!("copy-importer-test-{}", uuid::Uuid::new_v4().simple()));
-    std::fs::create_dir_all(&p).expect("mkdir tempdir");
-    p
+fn temp() -> tempfile::TempDir {
+    tempfile::Builder::new()
+        .prefix("copy-importer-test-")
+        .tempdir()
+        .expect("create temp dir")
 }
 
 fn importer() -> CopyImporter {
@@ -29,13 +30,15 @@ fn importer() -> CopyImporter {
 #[test]
 fn copied_fonts_are_validated_typed_and_keep_their_source_id() {
     let importer = importer();
-    let asset_dir = temp();
-    let cache_dir = temp();
+    let asset = temp();
+    let asset_dir = asset.path();
+    let cache = temp();
+    let cache_dir = cache.path();
     let bytes = include_bytes!("../../../../acacia-ui-text/fonts/JetBrainsMono-Regular.ttf");
     for name in ["font.ttf", "FONT.OTF"] {
         let source = asset_dir.join(name);
         fs::write(&source, bytes).unwrap();
-        let ctx = make_ctx(&cache_dir, &source);
+        let ctx = make_ctx(cache_dir, &source);
         let result = importer.execute(&ctx, &mut ()).unwrap();
         assert_eq!(result.outputs[0].type_name, "acacia.uitext.font");
         assert_eq!(result.outputs[0].asset_id, ctx.asset_id());
@@ -73,8 +76,10 @@ fn stylesheet_sources_are_discovered_and_load_as_runtime_stylesheets() {
 #[test]
 fn linked_stylesheets_are_imported_with_the_runtime_loader_type() {
     let importer = importer();
-    let asset_dir = temp();
-    let cache_dir = temp();
+    let asset = temp();
+    let asset_dir = asset.path();
+    let cache = temp();
+    let cache_dir = cache.path();
     let source = asset_dir.join("editor.css");
     let css = b"body { color: white; }";
     fs::write(&source, css).unwrap();
@@ -85,7 +90,7 @@ fn linked_stylesheets_are_imported_with_the_runtime_loader_type() {
             .iter()
             .any(|extension| extension == "css")
     );
-    let ctx = make_ctx(&cache_dir, &source);
+    let ctx = make_ctx(cache_dir, &source);
     let result = importer.execute(&ctx, &mut ()).unwrap();
     assert_eq!(result.outputs[0].type_name, "acacia.uicore.cascadingstylesheets");
     assert_eq!(result.outputs[0].asset_id, ctx.asset_id());
