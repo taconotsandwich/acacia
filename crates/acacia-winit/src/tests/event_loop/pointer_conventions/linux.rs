@@ -1,5 +1,8 @@
 use acacia_window::WindowDoubleClickConfig;
 
+use zbus::zvariant::Value;
+
+use crate::event_loop::pointer_conventions::linux::portal::interval;
 use crate::event_loop::pointer_conventions::linux::{kdeglobals_double_click, xsettings_double_click};
 
 /// One XSETTINGS setting in `big_endian` order, as a manager writes it.
@@ -140,4 +143,12 @@ fn kdeglobals_states_the_interval_in_its_kde_group() {
     assert_eq!(kdeglobals_double_click("[KDE]\nDoubleClickInterval=0\n"), None);
     assert_eq!(kdeglobals_double_click("[KDE]\nDoubleClickInterval=soon\n"), None);
     assert_eq!(kdeglobals_double_click("[KDE][Other]\nDoubleClickInterval=400\n"), None);
+}
+
+#[test]
+fn the_portal_states_the_interval_as_milliseconds_in_an_int32() {
+    assert_eq!(interval(&Value::I32(400)), Some(0.4));
+    for value in [Value::I32(0), Value::I32(-1), Value::U32(400), Value::from("400")] {
+        assert_eq!(interval(&value), None, "{value:?}");
+    }
 }

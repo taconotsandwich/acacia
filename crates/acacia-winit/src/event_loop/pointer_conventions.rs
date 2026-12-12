@@ -5,9 +5,10 @@
 //! they are read when the app starts or resumes and whenever one of its
 //! windows gains focus: macOS and Windows state them, an X11 desktop serves
 //! them as XSETTINGS, KDE keeps them in its own file, and Android's
-//! `ViewConfiguration` answers them. Where none is set, and on the web,
-//! which keeps its own where this crate does not reach, the common default
-//! stands.
+//! `ViewConfiguration` answers them. On Wayland, GNOME's settings portal
+//! reports the interval once and then each change as it happens. Where
+//! none is set, and on the web, which keeps its own where this crate does
+//! not reach, the common default stands.
 
 use acacia_window::WindowDoubleClickConfig;
 use winit::event_loop::ActiveEventLoop;
@@ -68,25 +69,44 @@ pub(super) struct PointerConventions {
     /// The XSETTINGS of the X server the event loop connects to.
     #[cfg(all(target_os = "linux", feature = "x11"))]
     xsettings: Option<linux::x11::XSettings>,
+    /// The interval, in seconds, the settings portal last reported.
+    #[cfg(target_os = "linux")]
+    portal_interval: Option<f64>,
 }
 
 impl PointerConventions {
-    /// The conventions of the display `event_loop` connects to.
-    #[cfg(all(target_os = "linux", feature = "x11"))]
-    pub(super) fn watch(event_loop: &impl winit::raw_window_handle::HasDisplayHandle) -> Self {
+    /// The conventions of the display `event_loop` connects to. On Wayland
+    /// the settings portal hands each interval it reports to the event loop
+    /// through `proxy`.
+    #[cfg(target_os = "linux")]
+    pub(super) fn watch(
+        event_loop: &impl winit::raw_window_handle::HasDisplayHandle,
+        proxy: &winit::event_loop::EventLoopProxy<super::AcaciaEvent>,
+    ) -> Self {
         use winit::raw_window_handle::RawDisplayHandle;
-        let xsettings = match event_loop.display_handle().map(|handle| handle.as_raw()) {
-            Ok(RawDisplayHandle::Xlib(display)) => display.display.and_then(|pointer| {
-                // SAFETY: the display is the event loop's, and the app reads
-                // it only on the event loop's thread while the loop runs.
-                unsafe { linux::x11::XSettings::new(pointer, display.screen) }
-            }),
-            _ => None,
-        };
+        let display = event_loop.display_handle().map(|handle| handle.as_raw());
+        if matches!(display, Ok(RawDisplayHandle::Wayland(_))) {
+            linux::portal::watch(proxy.clone());
+        }
         Self {
-            xsettings,
+            #[cfg(feature = "x11")]
+            xsettings: match display {
+                Ok(RawDisplayHandle::Xlib(display)) => display.display.and_then(|pointer| {
+                    // SAFETY: the display is the event loop's, and the app
+                    // reads it only on the event loop's thread while the
+                    // loop runs.
+                    unsafe { linux::x11::XSettings::new(pointer, display.screen) }
+                }),
+                _ => None,
+            },
             ..Self::default()
         }
+    }
+
+    /// Takes the interval the settings portal reported.
+    #[cfg(target_os = "linux")]
+    pub(super) fn set_portal_interval(&mut self, interval_secs: Option<f64>) {
+        self.portal_interval = interval_secs;
     }
 
     /// Reads the platform's limits again: the app started or resumed, or
@@ -120,14 +140,23 @@ impl PointerConventions {
     }
 
     /// The X server's XSETTINGS, which every X11 desktop serves, then KDE's
-    /// own file, which also serves a KDE session on Wayland.
+    /// own file, which also serves a KDE session on Wayland, then the
+    /// interval the settings portal reported.
     #[cfg(target_os = "linux")]
     fn linux_double_click(&self) -> Option<DoubleClickSetting> {
         #[cfg(feature = "x11")]
         let served = self.xsettings.as_ref().and_then(linux::x11::XSettings::double_click);
         #[cfg(not(feature = "x11"))]
         let served = None;
-        served.or_else(linux::kde_double_click).map(DoubleClickSetting::logical)
+        served
+            .or_else(linux::kde_double_click)
+            .map(DoubleClickSetting::logical)
+            .or_else(|| {
+                self.portal_interval.map(|interval_secs| DoubleClickSetting {
+                    interval_secs,
+                    ..DoubleClickSetting::default()
+                })
+            })
     }
 }
 

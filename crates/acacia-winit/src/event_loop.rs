@@ -90,6 +90,10 @@ enum AcaciaEvent {
     /// winit does not report.
     #[cfg(target_arch = "wasm32")]
     WebPointer(WindowEventKind),
+    /// The desktop's settings portal stated its double-click interval, in
+    /// seconds; None when it states none.
+    #[cfg(target_os = "linux")]
+    DoubleClickInterval(Option<f64>),
     /// A platform accessibility client woke up, or asked something of a window.
     #[cfg(feature = "accessibility")]
     Accessibility(AccessKitEvent),

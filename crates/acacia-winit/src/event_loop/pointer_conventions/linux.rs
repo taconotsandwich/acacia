@@ -1,9 +1,12 @@
 //! A Linux desktop's double-click limits: the XSETTINGS an X11 desktop
-//! serves, and KDE's own `kdeglobals`.
+//! serves, KDE's own `kdeglobals`, and the interval GNOME's settings portal
+//! reports.
 
 use std::path::PathBuf;
 
 use acacia_window::WindowDoubleClickConfig;
+
+pub(in crate::event_loop) mod portal;
 
 /// KDE's double-click interval, when the session is KDE's and its user
 /// file states one. KDE keeps no drift limit, so the common one stands.

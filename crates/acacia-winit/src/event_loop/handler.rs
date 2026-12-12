@@ -547,6 +547,11 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
                     }
                 }
             }
+            #[cfg(target_os = "linux")]
+            AcaciaEvent::DoubleClickInterval(interval) => {
+                self.pointer_conventions.set_portal_interval(interval);
+                self.pointer_conventions.refresh(_event_loop);
+            }
             #[cfg(target_arch = "wasm32")]
             AcaciaEvent::WebPointer(event) => {
                 self.push_window_event(PRIMARY_WINDOW_ID, event);
