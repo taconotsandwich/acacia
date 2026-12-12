@@ -235,7 +235,7 @@ impl AssetBrowser {
             "asset-tile-h",
             f64::from(preview + 2.0 * theme::SPACING_TIGHT + theme::ASSET_TILE_CAPTION_BLOCK),
         );
-        presentation::number(commands, document, "asset-preview-h", f64::from(preview));
+        presentation::number(commands, document, "asset-thumbnail-h", f64::from(preview));
         if let Some(window) = self.clear_focus.take() {
             commands.clear_focus(window);
         }
@@ -295,7 +295,13 @@ impl AssetBrowser {
         if let Some(content) = elements.get("assets") {
             commands.set_class(content, "asset-list", list);
             for key in keys.iter().filter(|key| key.starts_with("asset:")) {
-                for (slot, local) in [("preview", "asset-thumbnail"), ("image", "asset-thumbnail-image")] {
+                // The tile is the drag source `AssetDrag` watches; the
+                // thumbnail and its image are where `thumbnails` draws.
+                for (slot, local) in [
+                    ("tile", "asset-entry"),
+                    ("preview", "asset-thumbnail"),
+                    ("image", "asset-thumbnail-image"),
+                ] {
                     self.items
                         .request(commands, content, format!("{slot}:{key}"), key, local, changed);
                 }

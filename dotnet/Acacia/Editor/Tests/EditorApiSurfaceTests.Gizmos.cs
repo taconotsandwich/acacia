@@ -10,6 +10,10 @@ namespace Acacia.Editor.Tests;
 
 public sealed partial class EditorApiSurfaceTests
 {
+    // The color EditorGizmos draws in when none is given: the editor
+    // theme's text color, #ececf2.
+    private const string ThemeTextRgba = "[0.9254902,0.9254902,0.9490196,1]";
+
     [Fact]
     public void StartupSession_DeclaresGizmoDrawersAndRunsOneBatchInItsOrder()
     {
@@ -50,7 +54,7 @@ public sealed partial class EditorApiSurfaceTests
             "[" +
             """{"kind":"line","color":[0,1,0,1],"from":[1,2,3],"to":[1,3,3]},""" +
             """{"kind":"line","color":[0,1,0,1],"from":[5,0,0],"to":[6,0,0]},""" +
-            """{"kind":"wireSphere","color":[1,1,1,1],"center":[1,2,3],"radius":4.5}""" +
+            $$"""{"kind":"wireSphere","color":{{ThemeTextRgba}},"center":[1,2,3],"radius":4.5}""" +
             "]",
             result.RootElement.GetProperty("shapes").GetRawText());
         Assert.Equal(
@@ -91,9 +95,9 @@ public sealed partial class EditorApiSurfaceTests
 
         Assert.Equal(
             "[" +
-            """{"kind":"wireBox","color":[1,1,1,1],"center":[1,2,3],"size":[1,2,3],"rotation":[0,0,0,1]},""" +
-            """{"kind":"wireDisc","color":[1,1,1,1],"center":[1,2,3],"radius":0.5,"normal":[0,0,1]},""" +
-            """{"kind":"wireRect","color":[1,1,1,1],"center":[1,2,3],"size":[2,1],"rotation":[0,0,0,1]},""" +
+            $$"""{"kind":"wireBox","color":{{ThemeTextRgba}},"center":[1,2,3],"size":[1,2,3],"rotation":[0,0,0,1]},""" +
+            $$"""{"kind":"wireDisc","color":{{ThemeTextRgba}},"center":[1,2,3],"radius":0.5,"normal":[0,0,1]},""" +
+            $$"""{"kind":"wireRect","color":{{ThemeTextRgba}},"center":[1,2,3],"size":[2,1],"rotation":[0,0,0,1]},""" +
             """{"kind":"point","color":[0,0,1,1],"position":[1,2,3]}""" +
             "]",
             result.RootElement.GetProperty("shapes").GetRawText());

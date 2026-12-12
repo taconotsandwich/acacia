@@ -102,6 +102,9 @@ Package: `acacia-editor`. Zone: tooling.
     directly with `acacia-bind-value` and style `::slider-track`,
     `::slider-fill` and `::slider-thumb`; finite states and pointer
     cursors use classes.
+11. The asset browser requests each asset's tile (`asset-entry`) into
+    the presentation snapshot: `AssetDrag` cancels a drag whose source
+    tile is missing from the snapshot or hidden.
 
 ## Dependencies
 

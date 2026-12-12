@@ -79,6 +79,10 @@ Package: `acacia-editor`. Zone: tooling.
 7. An editor started without `ACACIA_EDITOR_STARTUP_DIR`, as from the
    command line, reports nothing and takes no lock. One whose report
    cannot open logs a warning and starts anyway.
+8. Asset tile thumbnails in `assets/ui/editor.html` take their height
+   from `asset-thumbnail-h`, which follows the browser zoom; the Asset
+   Preview panel's image and overlay take `asset-preview-x`, `-y`, `-w`
+   and `-h` from the panel's own rectangle. The two share no binding.
 
 ## Dependencies
 

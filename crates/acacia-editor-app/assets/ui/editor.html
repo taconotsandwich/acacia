@@ -328,7 +328,7 @@
             <div id="asset-body">
               <acacia-list-view id="folders" acacia-items="folders" acacia-item-template="folder-row" acacia-overscan="3" style="--w: 150" acacia-bind-style="--w: folders-w"></acacia-list-view>
               <div id="asset-content">
-                <div id="asset-scroll" acacia-contextmenu="asset-context"><div id="assets" acacia-items="assets" acacia-item-template="asset-row" style="--tile-w: 88; --tile-h: 90; --preview-h: 56" acacia-bind-style="--tile-w: asset-tile-w; --tile-h: asset-tile-h; --preview-h: asset-preview-h"></div></div>
+                <div id="asset-scroll" acacia-contextmenu="asset-context"><div id="assets" acacia-items="assets" acacia-item-template="asset-row" style="--tile-w: 88; --tile-h: 90; --preview-h: 56" acacia-bind-style="--tile-w: asset-tile-w; --tile-h: asset-tile-h; --preview-h: asset-thumbnail-h"></div></div>
                 <div class="asset-footer"><label acacia-bind-text="asset-path"></label><editor-flat-slider id="asset-zoom" minimum="0.7" maximum="2" binding="asset-zoom" sliding="asset-zoom-sliding" editing="asset-zoom-editing" draft="asset-zoom-draft" label="Asset thumbnail size"></editor-flat-slider></div>
               </div>
               <div id="asset-splitter" acacia-focusable="false" style="--x: 144" acacia-bind-style="--x: asset-splitter-x"><div class="asset-splitter-bar"></div></div>
