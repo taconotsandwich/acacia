@@ -395,8 +395,8 @@ fn inspector_override_menu_reverts_applies_and_unpacks_the_displayed_instance() 
 }
 
 /// An overridden instance's section header shows its modified mark clear of
-/// the enable toggle and the component menu beside it, for one selected node
-/// and for several, whose header shows the toggle alone.
+/// the enable toggle and the component menu. The shared section for multiple
+/// selected nodes keeps both controls visible and hides the instance mark.
 #[test]
 fn a_modified_section_header_keeps_its_mark_clear_of_the_enable_toggle() {
     let (_temp, mut app, thread, entity) = asset_preview::project_fixture();
@@ -421,7 +421,7 @@ fn a_modified_section_header_keeps_its_mark_clear_of_the_enable_toggle() {
         })
         .unwrap();
     run_until_idle(&mut app);
-    let clear = |app: &App, controls: &[&str]| {
+    let check_header = |app: &App, modified| {
         let header = fields::panel(&thread)
             .rows
             .into_iter()
@@ -429,28 +429,31 @@ fn a_modified_section_header_keeps_its_mark_clear_of_the_enable_toggle() {
             .unwrap();
         let store = app.world.resource::<UiDocumentStore>();
         let document = store.get(entity).unwrap();
-        let shown = |id: &str| {
-            let element = fields::element(app, entity, &header, id);
-            assert!(
-                acacia_ui_mount::presentation_visible(document, element).unwrap(),
-                "{id}"
-            );
+        let element = |id| fields::element(app, entity, &header, id);
+        let visible = |element| acacia_ui_mount::presentation_visible(document, element).unwrap();
+        let bounds = |element| {
             let rect = acacia_ui_mount::presentation_element_rect(&app.world, document, element).unwrap();
             (rect.x, rect.x + rect.width.get())
         };
-        let mark = shown("field-modified");
-        for id in controls {
-            let control = shown(id);
-            assert!(mark.1 <= control.0 || control.1 <= mark.0, "{id}: {mark:?} {control:?}");
+        let mark = element("field-modified");
+        assert_eq!(visible(mark), modified, "field-modified");
+        for id in ["field-section-enabled", "field-menu"] {
+            let control = element(id);
+            assert!(visible(control), "{id}");
+            if modified {
+                let mark = bounds(mark);
+                let control = bounds(control);
+                assert!(mark.1 <= control.0 || control.1 <= mark.0, "{id}: {mark:?} {control:?}");
+            }
         }
     };
-    clear(&app, &["field-section-enabled", "field-menu"]);
+    check_header(&app, true);
     thread
         .handle()
         .command(move |session| session.select_nodes(&ids))
         .unwrap();
     run_until_idle(&mut app);
-    clear(&app, &["field-section-enabled"]);
+    check_header(&app, false);
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }
