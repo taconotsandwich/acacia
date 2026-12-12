@@ -310,6 +310,7 @@ pub(super) const KEYWORDS: &[&str] = &[
     "absolute",
     "all",
     "alpha",
+    "always",
     "anywhere",
     "auto",
     "base",
