@@ -83,7 +83,7 @@ features and active engine profile of the packages it names.
 6. The module walk cannot expand macros, so it refuses an item macro that
    may add tests or modules unless every rule it reaches adds neither.
 7. `supports_windows` is exhaustive: a workspace member needs an explicit
-   choice.
+   choice. The download tooling uses the macOS/Linux feature lanes.
 8. A red step names every test that failed: a cargo test step that runs
    tests under nextest, or more than one target under `cargo test`, has
    `--no-fail-fast`, and every libtest row gets it. `build-groups` lists

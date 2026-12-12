@@ -46,7 +46,7 @@ pub(crate) fn discover_cargo_tests(
     }
 
     let nextest =
-        tool::resolve(nextest_override).map_err(|error| TestFailure::new(FailureKind::Setup, error.to_string()))?;
+        tool::resolve_with_control(nextest_override, Some(deadline), Some(canceled)).map_err(nextest_failure)?;
     let plugins = resolve_native_plugins(project, &manifest, Some(deadline), &should_cancel)
         .map_err(|error| TestFailure::new(FailureKind::Setup, error.to_string()))?;
 
@@ -140,7 +140,7 @@ pub(crate) fn run_cargo_tests(
         return Ok(Vec::new());
     }
     let nextest =
-        tool::resolve(nextest_override).map_err(|error| TestFailure::new(FailureKind::Setup, error.to_string()))?;
+        tool::resolve_with_control(nextest_override, Some(deadline), Some(canceled)).map_err(nextest_failure)?;
 
     let mut groups: BTreeMap<PackageGroupKey, Vec<(usize, &CargoTestCase)>> = BTreeMap::new();
     for (offset, case) in selected.iter().enumerate() {
@@ -445,6 +445,13 @@ fn project_relative_manifest(project: &Path, manifest_abs: &Path) -> Result<Stri
         )
     })?;
     Ok(relative.to_string_lossy().replace('\\', "/"))
+}
+
+fn nextest_failure(error: tool::NextestToolError) -> TestFailure {
+    match error {
+        tool::NextestToolError::Interrupted(error) => process_failure(error),
+        _ => TestFailure::new(FailureKind::Setup, error.to_string()),
+    }
 }
 
 fn process_failure(error: acacia_process_supervisor::ProcessRunError) -> TestFailure {

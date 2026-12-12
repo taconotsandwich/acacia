@@ -23,7 +23,7 @@ Package: none. Zone: tooling.
 | Module | Responsibility |
 |---|---|
 | `target`, `request` | `TestTarget`, `TestRuntime`, `TestSuite`, `TestBuildRequest`, `TestImage`; `TestRunRequest` and its selection (`matches`) |
-| `nextest` | Pinned `cargo-nextest` lookup (`tool`, `ACACIA_NEXTEST_PATH`, version from `.config/nextest.toml`), stable `cargo:<manifest>#<binary>#<case>` ids and JSON parsers (`protocol`), and Cargo script test discovery/execution with `--retries 0` and `--no-fail-fast` (`exec`, feature `build`) |
+| `nextest` | Exact-version `cargo-nextest` lookup (`tool`, `ACACIA_NEXTEST_PATH`), managed installation on a miss (`install`, version and digests from `.config/nextest.toml` and `.config/dev-tools.toml`), stable `cargo:<manifest>#<binary>#<case>` ids and JSON parsers (`protocol`), and Cargo script test discovery/execution with `--retries 0` and `--no-fail-fast` (`exec`, feature `build`) |
 | `build`, `import_worker` | `project_image`: prepares the editor import target, runs host `dev` `[build.native.<id>]` steps once per test image before compiling or publishing the editor-style play image for discovery (including before discovery on Player-filtered runs), and builds the packaged Player image for `TestHost::Player`; `import_worker`: the installed import worker an Editor case starts its project with, and `stage_import_worker` for tests |
 | `runner` | `TestRunner`: discovery, `run` (`src/runner/execution.rs`), one case per worker (`src/runner/case.rs`), `run_image_case` for prebuilt device images |
 | `worker` | `WorkerClient`: the line channel to one worker and the lease (native process, browser or device) it runs under |
@@ -52,7 +52,8 @@ Package: none. Zone: tooling.
    image worker (`TestSessionRequest::Discover`) when `engine` is selected,
    and `cargo-nextest` (`nextest list --message-format json`, no doctests)
    for declared `[native_plugins]` Rust crates when `cargo` is selected. A
-   cargo-only run never builds an engine image.
+   cargo-only run never builds an engine image. Discovery and execution
+   resolve the same pinned nextest version within the run budget.
 2. Discovered ids must validate and be unique; the request selects
    cases, and an empty selection or an unknown requested id fails setup.
 3. Each case gets its own worker, spawned for the image's target. A case
@@ -84,12 +85,18 @@ Package: none. Zone: tooling.
    after the caller cancels.
 6. Coverage correlates authored covers claims with passing cases only;
    it does not qualify the catalog's evidence policies.
+7. A nextest override is strict. Other candidates must report the pin
+   before they can be used. The installer checks the archive's SHA-256
+   and stages the executable under a per-host, per-version cache lock.
+   An atomic rename publishes the validated binary. Offline operation
+   uses an existing exact-version executable.
 
 ## Dependencies
 
 - `acacia-test` (protocol and types), `acacia-validation` (catalogs),
   `acacia-process-supervisor` (channels, containment, cancellation),
-  `acacia-file-lock`, `acacia-chrome-for-testing`, `acacia-paths` (the
+  `acacia-file-lock`, `acacia-chrome-for-testing`, `acacia-download`
+  (pinned nextest archives), `acacia-paths` (the
   installed tools' layout); optional
   `acacia-build`, `acacia-import`, `acacia-project`,
   `acacia-gpu-test-support`.
@@ -111,6 +118,7 @@ Package: none. Zone: tooling.
 - `src/tests/`: discovery, execution, build budget, cancellation,
   evidence, coverage, import worker staging, browser server and device
   leases over fake `adb` and `xcrun` scripts in `src/device/fixtures/`.
+  `src/tests/nextest_tool.rs` exercises installation over loopback HTTP.
 - `tests/integration/`, one binary: ignored project suites
   (`native_project`, `managed_project`, `managed_editor_project`,
   `player_project`, `managed_player_project`, `managed_web_project`,

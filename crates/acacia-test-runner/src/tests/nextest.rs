@@ -3,8 +3,8 @@ use std::path::Path;
 use acacia_test::{FailureKind, TestHost, TestLanguage};
 
 use crate::nextest::{
-    CargoCaseOutcome, NextestRunEvent, NextestToolError, build_exact_filter_expression, format_cargo_test_id,
-    is_cargo_test_id, parse_cargo_test_id, protocol, tool,
+    CargoCaseOutcome, NextestRunEvent, build_exact_filter_expression, format_cargo_test_id, is_cargo_test_id,
+    parse_cargo_test_id, protocol, tool,
 };
 use crate::{TestRunRequest, TestRunner, TestSuite, TestTarget};
 
@@ -137,43 +137,6 @@ fn pinned_nextest_version_matches_repo_config() {
         tool::parse_nextest_version("cargo-nextest 0.9.151 (6b3f99457 2026-11-02)\nrelease: 0.9.151\n"),
         Some("0.9.151")
     );
-}
-
-#[cfg(unix)]
-#[test]
-fn pinned_nextest_resolver_enforces_exact_version_and_reports_missing() {
-    use std::os::unix::fs::PermissionsExt;
-
-    let temp = tempfile::tempdir().unwrap();
-    let good = temp.path().join("good-nextest");
-    std::fs::write(&good, "#!/bin/sh\necho 'cargo-nextest 0.9.151 (abc)'\n").unwrap();
-    std::fs::set_permissions(&good, std::fs::Permissions::from_mode(0o755)).unwrap();
-
-    let wrong = temp.path().join("wrong-nextest");
-    std::fs::write(&wrong, "#!/bin/sh\necho 'cargo-nextest 0.9.99 (old)'\n").unwrap();
-    std::fs::set_permissions(&wrong, std::fs::Permissions::from_mode(0o755)).unwrap();
-
-    let resolved = tool::resolve_with(Some(&good), None, None, None, None, None, "0.9.151").unwrap();
-    assert_eq!(resolved.version(), "0.9.151");
-
-    let env_resolved = tool::resolve_with(
-        None,
-        Some(good.as_os_str().to_os_string()),
-        None,
-        None,
-        None,
-        None,
-        "0.9.151",
-    )
-    .unwrap();
-    assert_eq!(env_resolved.version(), "0.9.151");
-
-    let wrong_err = tool::resolve_with(Some(&wrong), None, None, None, None, None, "0.9.151").unwrap_err();
-    assert!(matches!(wrong_err, NextestToolError::Misconfigured(ref msg) if msg.contains("0.9.99")));
-
-    let missing_err = tool::resolve_with(None, None, None, None, None, None, "0.9.151").unwrap_err();
-    assert!(matches!(missing_err, NextestToolError::NotInstalled { .. }));
-    assert!(missing_err.to_string().contains(tool::NEXTEST_PATH_ENV));
 }
 
 #[test]

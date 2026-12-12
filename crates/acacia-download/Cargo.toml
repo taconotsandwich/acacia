@@ -1,0 +1,20 @@
+[package]
+name = "acacia-download"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+acacia-process-supervisor = { path = "../acacia-process-supervisor" }
+sha2.workspace = true
+thiserror.workspace = true
+ureq.workspace = true
+flate2 = "=1.1.10"
+tar = "=0.4.46"
+zip = { version = "=9.4.0", default-features = false, features = ["deflate"] }
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true

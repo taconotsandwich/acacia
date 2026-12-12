@@ -5,10 +5,12 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use sha2::{Digest, Sha256};
 
-use super::archive;
-use super::download;
 use super::manifest::{ResolvedManifest, encode_lower_hex};
 use super::{DotnetSdk, DotnetSdkControl, DotnetSdkError, sync_directory};
+use acacia_download::{
+    DownloadControl, DownloadError, archive,
+    download::{self, DownloadRequest, ExpectedDigest},
+};
 
 const COMPLETION_MARKER: &str = ".acacia-dotnet-sdk-complete";
 static NEXT_TEMP_INSTALL: AtomicU64 = AtomicU64::new(1);
@@ -49,14 +51,46 @@ pub(crate) fn ensure(
 
     control.check()?;
     remove_existing(&root)?;
-    let downloaded = download::fetch(&manifest, &identity_dir, control)?;
+    let download_control = DownloadControl::new(".NET SDK preparation", control.deadline, control.cancellation.clone());
+    let downloaded = download::fetch(
+        &DownloadRequest {
+            url: &manifest.url,
+            digest: ExpectedDigest::Sha512(&manifest.sha512),
+            allow_loopback_http: manifest.allow_loopback_http,
+            max_https_redirects: 0,
+        },
+        &identity_dir,
+        &download_control,
+    )
+    .map_err(download_error)?;
     let mut temporary = TemporaryInstall::create(&identity_dir)?;
-    archive::extract(downloaded.path(), manifest.format, temporary.path(), control)?;
+    archive::extract(downloaded.path(), manifest.format, temporary.path(), &download_control)
+        .map_err(download_error)?;
     resolved_sdk(temporary.path(), &cli_home, &manifest, control)?;
     control.check()?;
     write_completion_marker(temporary.path(), marker.as_bytes())?;
     temporary.publish(&root)?;
     resolved_sdk(&root, &cli_home, &manifest, control)
+}
+
+fn download_error(error: DownloadError) -> DotnetSdkError {
+    match error {
+        DownloadError::Interrupted(source) => DotnetSdkError::Process(source),
+        DownloadError::InvalidUrl => DotnetSdkError::Manifest("SDK download URL is outside the approved origin".into()),
+        DownloadError::Network { url, detail } => DotnetSdkError::Network { url, detail },
+        DownloadError::HttpStatus { url, status } => DotnetSdkError::HttpStatus { url, status },
+        DownloadError::DownloadTooLarge { limit_bytes } => DotnetSdkError::DownloadTooLarge { limit_bytes },
+        DownloadError::ChecksumMismatch { expected, actual, .. } => {
+            DotnetSdkError::ChecksumMismatch { expected, actual }
+        }
+        DownloadError::Archive(detail) => DotnetSdkError::Archive(detail),
+        DownloadError::TemporaryArchive => DotnetSdkError::InvalidInstall(error.to_string()),
+        DownloadError::Io {
+            operation,
+            path,
+            source,
+        } => DotnetSdkError::io(operation, path, source),
+    }
 }
 
 pub(super) fn cache_identity(manifest: &ResolvedManifest) -> String {

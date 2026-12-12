@@ -4,12 +4,11 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
-use sha2::{Digest, Sha512};
+use sha2::{Digest, Sha256, Sha512};
 use ureq::http::header::{ACCEPT_ENCODING, CONTENT_ENCODING, CONTENT_LENGTH};
 
 use super::download_transport::{BodyIdleTimeout, DownloadConnector};
-use super::manifest::ResolvedManifest;
-use super::{DotnetSdkControl, DotnetSdkError};
+use super::{DownloadControl, DownloadError};
 
 const MAX_ARCHIVE_BYTES: u64 = 1024 * 1024 * 1024;
 const IO_CHUNK_BYTES: usize = 64 * 1024;
@@ -18,12 +17,30 @@ const IDLE_TIMEOUT: Duration = Duration::from_secs(60);
 const TOTAL_TIMEOUT: Duration = Duration::from_secs(30 * 60);
 static NEXT_TEMP_ARCHIVE: AtomicU64 = AtomicU64::new(1);
 
-pub(crate) struct DownloadedArchive {
+/// A pinned archive digest in lowercase hexadecimal.
+#[derive(Clone, Copy, Debug)]
+pub enum ExpectedDigest<'a> {
+    Sha256(&'a str),
+    Sha512(&'a str),
+}
+
+/// A caller-selected archive source and its transport policy.
+#[derive(Clone, Copy, Debug)]
+pub struct DownloadRequest<'a> {
+    pub url: &'a str,
+    pub digest: ExpectedDigest<'a>,
+    pub allow_loopback_http: bool,
+    pub max_https_redirects: u32,
+}
+
+/// A verified temporary archive whose file is removed when dropped.
+#[derive(Debug)]
+pub struct DownloadedArchive {
     path: PathBuf,
 }
 
 impl DownloadedArchive {
-    pub(crate) fn path(&self) -> &Path {
+    pub fn path(&self) -> &Path {
         &self.path
     }
 }
@@ -34,23 +51,23 @@ impl Drop for DownloadedArchive {
     }
 }
 
-pub(crate) fn fetch(
-    manifest: &ResolvedManifest,
+pub fn fetch(
+    request: &DownloadRequest<'_>,
     directory: &Path,
-    control: &DotnetSdkControl,
-) -> Result<DownloadedArchive, DotnetSdkError> {
-    fetch_with_idle_timeout(manifest, directory, control, IDLE_TIMEOUT)
+    control: &DownloadControl,
+) -> Result<DownloadedArchive, DownloadError> {
+    fetch_with_idle_timeout(request, directory, control, IDLE_TIMEOUT)
 }
 
 /// Downloads the archive, waiting at most `idle_timeout` for more body bytes.
 pub(super) fn fetch_with_idle_timeout(
-    manifest: &ResolvedManifest,
+    request: &DownloadRequest<'_>,
     directory: &Path,
-    control: &DotnetSdkControl,
+    control: &DownloadControl,
     idle_timeout: Duration,
-) -> Result<DownloadedArchive, DotnetSdkError> {
+) -> Result<DownloadedArchive, DownloadError> {
     control.check()?;
-    validate_download_url(manifest)?;
+    let https = validate_download_url(request)?;
     let total_timeout = control.deadline.map_or(TOTAL_TIMEOUT, |end| {
         TOTAL_TIMEOUT.min(end.saturating_duration_since(std::time::Instant::now()))
     });
@@ -61,7 +78,8 @@ pub(super) fn fetch_with_idle_timeout(
         .timeout_resolve(Some(SETUP_TIMEOUT))
         .timeout_connect(Some(SETUP_TIMEOUT))
         .timeout_send_body(Some(SETUP_TIMEOUT))
-        .max_redirects(0)
+        .https_only(https)
+        .max_redirects(if https { request.max_https_redirects } else { 0 })
         .http_status_as_error(false)
         .build();
     let body_idle = BodyIdleTimeout::new(idle_timeout);
@@ -74,24 +92,24 @@ pub(super) fn fetch_with_idle_timeout(
         ureq::unversioned::resolver::DefaultResolver::default(),
     );
     let mut response = agent
-        .get(&manifest.url)
+        .get(request.url)
         .header(ACCEPT_ENCODING, "identity")
         .call()
         .map_err(|error| {
-            control.check().err().unwrap_or_else(|| DotnetSdkError::Network {
-                url: manifest.url.clone(),
+            control.check().err().unwrap_or_else(|| DownloadError::Network {
+                url: request.url.to_owned(),
                 detail: error.to_string(),
             })
         })?;
     body_idle.arm();
     let status = response.status().as_u16();
     if status != 200 {
-        return Err(DotnetSdkError::HttpStatus {
-            url: manifest.url.clone(),
+        return Err(DownloadError::HttpStatus {
+            url: request.url.to_owned(),
             status,
         });
     }
-    validate_response_headers(&response, &manifest.url)?;
+    validate_response_headers(&response, request.url)?;
     if response
         .headers()
         .get(CONTENT_LENGTH)
@@ -99,49 +117,69 @@ pub(super) fn fetch_with_idle_timeout(
         .and_then(|value| value.parse::<u64>().ok())
         .is_some_and(|length| length > MAX_ARCHIVE_BYTES)
     {
-        return Err(DotnetSdkError::DownloadTooLarge {
+        return Err(DownloadError::DownloadTooLarge {
             limit_bytes: MAX_ARCHIVE_BYTES,
         });
     }
 
     let (archive, mut file) = create_temp_archive(directory)?;
-    let actual = stream_archive(response.body_mut().as_reader(), &mut file, control)?;
+    let (actual, expected, algorithm) = match request.digest {
+        ExpectedDigest::Sha256(expected) => (
+            stream_archive::<Sha256>(&mut response, &mut file, control)?,
+            expected,
+            "SHA-256",
+        ),
+        ExpectedDigest::Sha512(expected) => (
+            stream_archive::<Sha512>(&mut response, &mut file, control)?,
+            expected,
+            "SHA-512",
+        ),
+    };
     file.flush()
-        .map_err(|source| DotnetSdkError::io("flush SDK archive", archive.path(), source))?;
+        .map_err(|source| DownloadError::io("flush archive", archive.path(), source))?;
     file.sync_all()
-        .map_err(|source| DotnetSdkError::io("sync SDK archive", archive.path(), source))?;
+        .map_err(|source| DownloadError::io("sync archive", archive.path(), source))?;
     drop(file);
-    if actual != manifest.sha512 {
-        return Err(DotnetSdkError::ChecksumMismatch {
-            expected: manifest.sha512.clone(),
+    if actual != expected {
+        return Err(DownloadError::ChecksumMismatch {
+            algorithm,
+            expected: expected.to_owned(),
             actual,
         });
     }
     Ok(archive)
 }
 
-fn validate_download_url(manifest: &ResolvedManifest) -> Result<(), DotnetSdkError> {
-    if manifest.url.starts_with("https://builds.dotnet.microsoft.com/") {
-        return Ok(());
+fn validate_download_url(request: &DownloadRequest<'_>) -> Result<bool, DownloadError> {
+    if request.url.starts_with("https://") {
+        return Ok(true);
     }
-    if manifest.allow_loopback_http
-        && (manifest.url.starts_with("http://127.0.0.1:") || manifest.url.starts_with("http://[::1]:"))
+    if request.allow_loopback_http
+        && (request.url.starts_with("http://127.0.0.1:") || request.url.starts_with("http://[::1]:"))
     {
-        return Ok(());
+        let uri = request
+            .url
+            .parse::<ureq::http::Uri>()
+            .map_err(|_| DownloadError::InvalidUrl)?;
+        if matches!(uri.host(), Some("127.0.0.1" | "[::1]"))
+            && uri
+                .authority()
+                .is_some_and(|authority| !authority.as_str().contains('@'))
+        {
+            return Ok(false);
+        }
     }
-    Err(DotnetSdkError::Manifest(
-        "SDK download URL is outside the approved origin".to_owned(),
-    ))
+    Err(DownloadError::InvalidUrl)
 }
 
-fn validate_response_headers(response: &ureq::http::Response<ureq::Body>, url: &str) -> Result<(), DotnetSdkError> {
+fn validate_response_headers(response: &ureq::http::Response<ureq::Body>, url: &str) -> Result<(), DownloadError> {
     if let Some(encoding) = response
         .headers()
         .get(CONTENT_ENCODING)
         .and_then(|value| value.to_str().ok())
         && encoding != "identity"
     {
-        return Err(DotnetSdkError::Network {
+        return Err(DownloadError::Network {
             url: url.to_owned(),
             detail: format!("unexpected content encoding {encoding}"),
         });
@@ -149,12 +187,13 @@ fn validate_response_headers(response: &ureq::http::Response<ureq::Body>, url: &
     Ok(())
 }
 
-fn stream_archive(
-    mut reader: impl Read,
+fn stream_archive<D: Digest>(
+    response: &mut ureq::http::Response<ureq::Body>,
     destination: &mut File,
-    control: &DotnetSdkControl,
-) -> Result<String, DotnetSdkError> {
-    let mut hasher = Sha512::new();
+    control: &DownloadControl,
+) -> Result<String, DownloadError> {
+    let mut reader = response.body_mut().as_reader();
+    let mut hasher = D::new();
     let mut total = 0_u64;
     let mut chunk = [0_u8; IO_CHUNK_BYTES];
     loop {
@@ -163,47 +202,40 @@ fn stream_archive(
             control
                 .check()
                 .err()
-                .unwrap_or_else(|| DotnetSdkError::io("read SDK download", "<network>", source))
+                .unwrap_or_else(|| DownloadError::io("read download", "<network>", source))
         })?;
         if count == 0 {
             break;
         }
-        total = total
-            .checked_add(count as u64)
-            .ok_or(DotnetSdkError::DownloadTooLarge {
-                limit_bytes: MAX_ARCHIVE_BYTES,
-            })?;
+        total = total.checked_add(count as u64).ok_or(DownloadError::DownloadTooLarge {
+            limit_bytes: MAX_ARCHIVE_BYTES,
+        })?;
         if total > MAX_ARCHIVE_BYTES {
-            return Err(DotnetSdkError::DownloadTooLarge {
+            return Err(DownloadError::DownloadTooLarge {
                 limit_bytes: MAX_ARCHIVE_BYTES,
             });
         }
         destination
             .write_all(&chunk[..count])
-            .map_err(|source| DotnetSdkError::io("write SDK archive", "<temporary>", source))?;
+            .map_err(|source| DownloadError::io("write archive", "<temporary>", source))?;
         hasher.update(&chunk[..count]);
     }
     Ok(encode_lower_hex(&hasher.finalize()))
 }
 
-fn create_temp_archive(directory: &Path) -> Result<(DownloadedArchive, File), DotnetSdkError> {
+fn create_temp_archive(directory: &Path) -> Result<(DownloadedArchive, File), DownloadError> {
     for _ in 0..64 {
         let sequence = NEXT_TEMP_ARCHIVE.fetch_add(1, Ordering::Relaxed);
-        let path = directory.join(format!(
-            ".acacia-dotnet-sdk-archive-{}-{sequence}.tmp",
-            std::process::id()
-        ));
+        let path = directory.join(format!(".acacia-download-{}-{sequence}.tmp", std::process::id()));
         match OpenOptions::new().write(true).create_new(true).open(&path) {
             Ok(file) => return Ok((DownloadedArchive { path }, file)),
             Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {}
             Err(source) => {
-                return Err(DotnetSdkError::io("create temporary SDK archive", path, source));
+                return Err(DownloadError::io("create temporary archive", path, source));
             }
         }
     }
-    Err(DotnetSdkError::InvalidInstall(
-        "could not allocate a unique temporary SDK archive".to_owned(),
-    ))
+    Err(DownloadError::TemporaryArchive)
 }
 
 fn encode_lower_hex(bytes: &[u8]) -> String {
@@ -217,6 +249,10 @@ fn encode_lower_hex(bytes: &[u8]) -> String {
 }
 
 #[cfg(test)]
-pub(super) fn sha512(bytes: &[u8]) -> String {
+fn sha512(bytes: &[u8]) -> String {
     encode_lower_hex(&Sha512::digest(bytes))
 }
+
+#[cfg(test)]
+#[path = "tests/download.rs"]
+mod tests;

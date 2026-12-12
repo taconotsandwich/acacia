@@ -2031,6 +2031,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-download"
+version = "0.1.0"
+dependencies = [
+ "acacia-process-supervisor",
+ "flate2",
+ "sha2",
+ "tar",
+ "tempfile",
+ "thiserror 2.0.21",
+ "ureq",
+ "zip",
+]
+
+[[package]]
 name = "acacia-dylib"
 version = "0.1.0"
 dependencies = [
@@ -5149,6 +5163,7 @@ dependencies = [
 name = "acacia-scripting-build"
 version = "0.1.0"
 dependencies = [
+ "acacia-download",
  "acacia-file-lock",
  "acacia-fs",
  "acacia-paths",
@@ -5156,16 +5171,13 @@ dependencies = [
  "acacia-scripting-core",
  "clap",
  "dunce",
- "flate2",
  "serde",
  "serde_json",
  "sha2",
- "tar",
  "tempfile",
  "thiserror 2.0.21",
  "toml",
  "ureq",
- "zip",
 ]
 
 [[package]]
@@ -5576,6 +5588,7 @@ dependencies = [
  "acacia-benchmark-support",
  "acacia-build",
  "acacia-chrome-for-testing",
+ "acacia-download",
  "acacia-file-lock",
  "acacia-fs",
  "acacia-gpu-test-support",

@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 #[cfg(any(test, feature = "dotnet-sdk-acceptance"))]
 use std::str::FromStr;
 
+use acacia_download::archive::ArchiveFormat;
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
 #[cfg(any(test, feature = "dotnet-sdk-acceptance"))]
@@ -28,22 +29,6 @@ const SUPPORTED_HOSTS: [&str; 6] = [
 const ACCEPTANCE_SPEC_ENV: &str = "ACACIA_ACCEPTANCE_DOTNET_SDK_SPEC";
 #[cfg(feature = "dotnet-sdk-acceptance")]
 const ACCEPTANCE_CACHE_ENV: &str = "ACACIA_ACCEPTANCE_DOTNET_SDK_CACHE";
-
-#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq)]
-#[serde(rename_all = "kebab-case")]
-pub(crate) enum ArchiveFormat {
-    TarGz,
-    Zip,
-}
-
-impl ArchiveFormat {
-    fn extension(self) -> &'static str {
-        match self {
-            Self::TarGz => "tar.gz",
-            Self::Zip => "zip",
-        }
-    }
-}
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct Host(String);
@@ -122,7 +107,7 @@ struct ManifestFile {
 #[serde(deny_unknown_fields)]
 struct ArchiveFile {
     host: String,
-    format: ArchiveFormat,
+    format: String,
     url: String,
     sha512: String,
 }
@@ -227,8 +212,8 @@ fn load_bytes(bytes: &[u8], host: Host, policy: ManifestPolicy) -> Result<Resolv
         .ok_or_else(|| DotnetSdkError::Manifest(format!("manifest has no {} archive", host.as_str())))?;
     Ok(ResolvedManifest {
         version: parsed.sdk_version,
+        format: host.archive_format(),
         host,
-        format: archive.format,
         url: archive.url,
         sha512: archive.sha512,
         identity_sha256: encode_lower_hex(&Sha256::digest(bytes)),
@@ -277,7 +262,11 @@ fn validate_archive_set(archives: &[ArchiveFile], policy: ManifestPolicy) -> Res
 
 fn validate_archive(version: &str, archive: &ArchiveFile, policy: ManifestPolicy) -> Result<(), DotnetSdkError> {
     let host = Host(archive.host.clone());
-    if !SUPPORTED_HOSTS.contains(&archive.host.as_str()) || archive.format != host.archive_format() {
+    let (format, extension) = match host.archive_format() {
+        ArchiveFormat::TarGz => ("tar-gz", "tar.gz"),
+        ArchiveFormat::Zip => ("zip", "zip"),
+    };
+    if !SUPPORTED_HOSTS.contains(&archive.host.as_str()) || archive.format != format {
         return Err(DotnetSdkError::Manifest(format!(
             "archive {} has an unsupported host or format",
             archive.host
@@ -297,9 +286,8 @@ fn validate_archive(version: &str, archive: &ArchiveFile, policy: ManifestPolicy
     match policy {
         ManifestPolicy::Official => {
             let expected = format!(
-                "https://builds.dotnet.microsoft.com/dotnet/Sdk/{version}/dotnet-sdk-{version}-{}.{}",
-                archive.host,
-                archive.format.extension()
+                "https://builds.dotnet.microsoft.com/dotnet/Sdk/{version}/dotnet-sdk-{version}-{}.{extension}",
+                archive.host
             );
             if archive.url != expected {
                 return Err(DotnetSdkError::Manifest(format!(
