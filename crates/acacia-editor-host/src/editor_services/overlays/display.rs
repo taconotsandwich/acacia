@@ -11,7 +11,7 @@ use acacia_paths::AcaciaPaths;
 const VIEWPORT_OVERLAYS_SCHEMA: i64 = 0;
 
 /// The choices the user made for the project, by overlay id; empty before
-/// any. A file that is not a v1 overlay file is an error.
+/// any. An unsupported overlay schema is an error.
 pub(super) fn load(paths: &AcaciaPaths, project_root: &Path) -> io::Result<BTreeMap<String, bool>> {
     let path = paths.viewport_overlays_file(project_root);
     let text = match fs::read_to_string(&path) {

@@ -60,7 +60,7 @@ pub(in crate::project) fn load_script_behavior_manifest(
     let parsed: BehaviorManifestFile = serde_json::from_str(&text).map_err(|err| {
         EditorProjectError::BehaviorManifestInvalid(format!("{}: {err}", display_relative(&manifest_path, project_dir)))
     })?;
-    // Accept only the v1 schema. New manifest shapes must define a new contract
+    // Accept only the current schema. New manifest shapes must define a new contract
     // in the editor and generator together.
     if u64::from(parsed.schema_version) != BEHAVIOR_MANIFEST_SCHEMA {
         return Err(EditorProjectError::BehaviorManifestInvalid(format!(

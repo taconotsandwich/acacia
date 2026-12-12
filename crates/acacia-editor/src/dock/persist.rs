@@ -3,7 +3,7 @@
 //! The live layout is serialized outside the project tree (the tree structure +
 //! split weights + tab order/selection, plus the set of panels that were torn
 //! out into their own floating OS windows) and restored on launch.
-//! Loading is strict: the file must match the v1 layout shape and panel-home
+//! Loading is strict: the file must match the current layout shape and panel-home
 //! rules. A malformed or semantically invalid file cannot wedge the editor into
 //! an unusable window arrangement.
 
@@ -69,7 +69,7 @@ pub fn save(paths: &AcaciaPaths, project_root: &Path, tree: &DockTree, floating:
 /// or semantically invalid files return an error.
 ///
 /// No migration or partial repair happens here. The restored `floating` set is
-/// exactly the saved v1 floating set after validation.
+/// exactly the saved floating set after validation.
 pub fn load(
     paths: &AcaciaPaths,
     project_root: &Path,
@@ -130,7 +130,7 @@ fn validate_layout_file(
             return None;
         }
     }
-    // Builtins form the required v1 set; registered extensions are optional
+    // Builtins form the required set; registered extensions are optional
     // mounts, so closed windows do not make a saved layout incomplete.
 
     Some(())

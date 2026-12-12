@@ -348,7 +348,7 @@ impl EditorState {
                 id: document.id,
                 name: document.name.clone(),
                 // Every node carries an authoritative `dimension` key, so the
-                // saved file must declare the strict v1 format.
+                // saved file must declare the current format.
                 format_version: NODE_FILE_FORMAT,
                 settings: document.settings.clone(),
             },

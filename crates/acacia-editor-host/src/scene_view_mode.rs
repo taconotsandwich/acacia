@@ -24,7 +24,7 @@ pub fn project_default(project_root: &Path) -> ViewportViewMode {
 }
 
 /// The mode the user last picked for the project, or `Ok(None)` before any
-/// pick. A file that is not a v1 scene view file is an error.
+/// pick. An unsupported scene view schema is an error.
 pub fn load(paths: &AcaciaPaths, project_root: &Path) -> io::Result<Option<ViewportViewMode>> {
     let path = paths.scene_view_file(project_root);
     let text = match fs::read_to_string(&path) {

@@ -9,7 +9,7 @@ use super::node_validation::transform_3d_from_transform_2d;
 use super::value_format::{format_euler_degrees, format_f32, format_vec2, format_vec3};
 use super::{EditorStateError, InspectorField, transform_section_title};
 
-/// Resolve a `NodeData`'s authoritative kind under the strict v1 node-file rule:
+/// Resolve a `NodeData`'s authoritative kind under the strict node-file rule:
 /// the `dimension` key is required and authoritative, including `"general"`.
 /// The engine loader rejects missing/unknown keys before runtime loading; if
 /// malformed data reaches editor state, fail loudly instead of inferring a kind.
@@ -18,7 +18,7 @@ pub(super) fn resolve_node_data_dimension(node: &NodeData) -> NodeDimension {
     node.dimension
         .as_deref()
         .and_then(NodeDimension::from_serialized_key)
-        .expect("strict v1 node data must carry a valid dimension")
+        .expect("strict node data must carry a valid dimension")
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -79,7 +79,7 @@ impl Node {
         node
     }
 
-    /// Ingest a `NodeData` whose containing file is strict v1. The kind is
+    /// Ingest a `NodeData` whose containing file has the current format. The kind is
     /// resolved from the required `dimension` key; there is no transform-presence
     /// inference path.
     pub fn from_node_data(node: NodeData) -> Self {
