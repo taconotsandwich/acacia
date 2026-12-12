@@ -235,7 +235,7 @@ impl AssetBrowser {
             "asset-tile-h",
             f64::from(preview + 2.0 * theme::SPACING_TIGHT + theme::ASSET_TILE_CAPTION_BLOCK),
         );
-        presentation::number(commands, document, "asset-preview-h", f64::from(preview));
+        presentation::number(commands, document, "asset-thumbnail-h", f64::from(preview));
         if let Some(window) = self.clear_focus.take() {
             commands.clear_focus(window);
         }
