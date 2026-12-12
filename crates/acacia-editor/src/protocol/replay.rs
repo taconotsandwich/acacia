@@ -9,7 +9,7 @@ use crate::{host::EditorHost, session::EditorSession};
 
 use super::{SessionLineOutcome, dispatch_session_line};
 
-pub const SESSION_LOG_FORMAT_VERSION: u64 = 1;
+pub const SESSION_LOG_FORMAT_VERSION: u64 = 0;
 pub const DEFAULT_REPLAY_MAX_STEPS: usize = 10_000;
 pub const DEFAULT_REPLAY_MAX_PAYLOAD_BYTES: usize = 1_048_576;
 

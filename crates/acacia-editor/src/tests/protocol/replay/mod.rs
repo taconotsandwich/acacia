@@ -95,22 +95,28 @@ fn session_replay_enforces_step_and_payload_limits() {
 #[test]
 fn session_replay_rejects_format_mismatches() {
     let mut format_log = SessionReplayLog::new();
-    format_log.format_version = u64::MAX;
+    let unsupported = SESSION_LOG_FORMAT_VERSION + 1;
+    format_log.format_version = unsupported;
     assert!(format_log.to_json_lines().is_err());
+    let header = serde_json::json!({"type": "header", "formatVersion": unsupported});
+    let expected =
+        format!("session replay log: unsupported version {unsupported}; expected {SESSION_LOG_FORMAT_VERSION}");
+    assert_eq!(
+        SessionReplayLog::from_json_lines(&header.to_string()).unwrap_err(),
+        expected
+    );
     let host = EditorHost::new();
     let mut session = EditorSession::new();
     assert!(
         replay_session_log(&host, &mut session, &format_log, &SessionReplayOptions::default())
             .unwrap_err()
-            .contains(&format!(
-                "session replay log: unsupported version {}; expected 1",
-                u64::MAX
-            ))
+            .contains(&expected)
     );
 }
 
 #[test]
 fn session_replay_rejects_corrupt_or_truncated_logs() {
+    let header = SessionReplayLog::new().to_json_lines().unwrap();
     assert!(SessionReplayLog::from_json_lines("").unwrap_err().contains("empty"));
     assert!(
         SessionReplayLog::from_json_lines(r#"{"type":"entry"}"#)
@@ -123,33 +129,26 @@ fn session_replay_rejects_corrupt_or_truncated_logs() {
             .contains("invalid session replay header JSON")
     );
     assert!(
-        SessionReplayLog::from_json_lines(
-            r#"{"type":"header","formatVersion":1}
-{"type":"entry","step":0,"request":"{}"}"#
-        )
-        .unwrap_err()
-        .contains("missing field `response`")
+        SessionReplayLog::from_json_lines(&format!("{header}\n{}", r#"{"type":"entry","step":0,"request":"{}"}"#))
+            .unwrap_err()
+            .contains("missing field `response`")
     );
     assert!(
-        SessionReplayLog::from_json_lines(
-            r#"{"type":"header","formatVersion":1}
-{"type":"footer"}"#
-        )
-        .unwrap_err()
-        .contains("invalid session replay entry JSON")
+        SessionReplayLog::from_json_lines(&format!("{header}\n{}", r#"{"type":"footer"}"#))
+            .unwrap_err()
+            .contains("invalid session replay entry JSON")
     );
 }
 
 #[test]
 fn session_replay_parser_requires_the_exact_record_shapes() {
-    for input in [
-        r#"{"type":"header","formatVersion":1,"routeSchemaVersion":1}"#,
-        r#"{"type":"header","formatVersion":1,"extra":true}"#,
-        r#"{"type":"header","formatVersion":1}
-{"type":"entry","step":0,"request":"{}","response":"{}","extra":true}"#,
-        r#"{"type":"header","formatVersion":18446744073709551615}"#,
-    ] {
-        assert!(SessionReplayLog::from_json_lines(input).is_err());
+    let header = SessionReplayLog::new().to_json_lines().unwrap();
+    let extra_header = serde_json::json!({
+        "type": "header", "formatVersion": SESSION_LOG_FORMAT_VERSION, "extra": true
+    });
+    let extra_entry = r#"{"type":"entry","step":0,"request":"{}","response":"{}","extra":true}"#;
+    for input in [extra_header.to_string(), format!("{header}\n{extra_entry}")] {
+        assert!(SessionReplayLog::from_json_lines(&input).is_err());
     }
 }
 

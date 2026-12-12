@@ -7,7 +7,7 @@ expression: value
   "registeredRouteCount": 215,
   "replay": {
     "entryCount": 7,
-    "formatVersion": 1,
+    "formatVersion": 0,
     "mismatchCount": 0,
     "recordedResponses": [
       {
