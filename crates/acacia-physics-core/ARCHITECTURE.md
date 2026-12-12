@@ -75,6 +75,9 @@ Package: `acacia-physics`. Zone: runtime.
    there, so a world serves it once a physics plugin has built.
 7. `authoring` is a tooling feature no game-linked edge turns on
    (`edge-feature-purity`).
+8. A clone redirects a `Joint`'s bodies and a `CharacterController`'s
+   `ground_entity` to their copies when it copies them (`MapEntities`), so
+   a joint inside a cloned subtree joins the copies.
 
 ## Dependencies
 

@@ -1,9 +1,10 @@
 use acacia_core::AssetId;
-use acacia_ecs::{Component, World};
+use acacia_ecs::{Component, ComponentClone, World};
 use acacia_graph_view::{GraphView, GraphViewElementId, GraphViewer};
 use acacia_loader::Handle;
 use {acacia_ui_api::UiElementId, acacia_ui_core::CompiledUiDocument, acacia_ui_mount::UICanvas};
 
+#[derive(Clone)]
 pub struct GraphViewUi {
     document: Handle<CompiledUiDocument>,
     pub(crate) identities: Vec<(UiElementId, GraphViewElementId)>,
@@ -42,6 +43,8 @@ impl Default for GraphViewUi {
 }
 
 impl Component for GraphViewUi {
+    const CLONE: ComponentClone<Self> = ComponentClone::copy();
+
     fn name() -> &'static str {
         "GraphViewUi"
     }

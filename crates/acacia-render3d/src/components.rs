@@ -1,5 +1,5 @@
 use acacia_core::{AssetId, Resource};
-use acacia_ecs::Component;
+use acacia_ecs::{Component, ComponentClone};
 use acacia_gpu::{BufferStore, GpuDevice};
 use acacia_loader::Handle;
 use acacia_mesh::{Mesh, MeshVertexAttributes, SurfaceVertex};
@@ -57,6 +57,8 @@ pub struct MeshFilter3D {
 }
 
 impl Component for MeshFilter3D {
+    const CLONE: ComponentClone<Self> = ComponentClone::copy();
+
     fn name() -> &'static str {
         "MeshFilter3D"
     }

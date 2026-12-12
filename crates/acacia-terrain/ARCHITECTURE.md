@@ -36,7 +36,8 @@ Package: `acacia-terrain2d`, `acacia-terrain3d`. Zone: runtime.
 
 - `Terrain3D`: the root component. It names a `TerrainData` handle and
   caches its grid and tile size, so streaming and clipmap math run before
-  the asset loads. Tiles are `TerrainTile` children, one per grid cell.
+  the asset loads. Tiles are `TerrainTile` children, one per grid cell,
+  which a clone leaves out (`clone = skip_entity`) for the copy to stream.
 - `TerrainData` and `TileData`: the header (grid, tile size, height
   range, up to `MAX_LAYERS` layers, `tile_path_prefix`) and one tile's
   payload (heightmap and mips, splatmaps, `HoleMask`, normal map).
@@ -120,8 +121,7 @@ Package: `acacia-terrain2d`, `acacia-terrain3d`. Zone: runtime.
   `render-2d` add drawing. `acacia-runtime` turns on `render-3d` and
   `render-2d` for its terrain packages and only the CPU halves for
   `internal-server-terrain2d` and `internal-server-terrain3d`.
-- `physics-2d`, `physics-3d`: collider sync, turned on weakly with the
-  physics packages.
+- `physics-2d`, `physics-3d`: collider sync, weakly on with physics.
 - `authoring`: brush tools, persistence and the tile encoder, for the
   editor manifest, `acacia-terrain-import`, `acacia-terrain3d-ffi` and
   `acacia-runtime`'s `editor-host` and `internal-terrain-authoring`.

@@ -23,6 +23,8 @@ impl World {
     /// use acacia_ecs::{Component, EnableableComponent, World};
     /// struct Undeclared;
     /// impl Component for Undeclared {
+    ///     const CLONE: acacia_ecs::ComponentClone<Self> = acacia_ecs::ComponentClone::never();
+    ///
     ///     fn name() -> &'static str {
     ///         "Undeclared"
     ///     }

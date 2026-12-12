@@ -60,6 +60,7 @@ pub struct Camera2D {
     pub renderer: Renderer2DId,
     #[serde(default)]
     #[node_component(rename = "ZoneAnchor", group = acacia_node::node_component::OptionalEntityRefField)]
+    #[entities]
     pub zone_anchor: Option<Entity>,
 }
 

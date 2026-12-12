@@ -6,6 +6,7 @@ use super::*;
 struct RuntimeValue(f32);
 
 #[derive(acacia_ecs::Component)]
+#[component(clone = never)]
 struct NotClonable(String);
 
 struct Tree {
@@ -21,7 +22,7 @@ impl Tree {
         world.register_component::<Parent>("Parent");
         world.register_component::<Children>("Children");
         Name::register(&mut world);
-        world.register_clonable_component::<RuntimeValue>("RuntimeValue");
+        world.register_component::<RuntimeValue>("RuntimeValue");
         let parent = world.spawn();
         let root = world.spawn();
         let child = world.spawn();
@@ -97,7 +98,7 @@ fn delete_validates_the_batch_then_removes_the_subtree_once() {
 }
 
 #[test]
-fn duplicate_rejects_missing_ids_and_clone_glue_before_creating_copies() {
+fn duplicate_rejects_missing_ids_and_refused_copies_before_creating_any() {
     let mut tree = Tree::new();
     let root = tree.id(tree.root);
     let extra = tree.world.spawn();
@@ -108,7 +109,7 @@ fn duplicate_rejects_missing_ids_and_clone_glue_before_creating_copies() {
     let count = tree.world.entities().count();
     assert!(duplicate(&mut tree.world, &[root, Uuid::new_v4()]).is_err());
     let error = duplicate(&mut tree.world, &[extra_id, root]).unwrap_err();
-    assert!(error.to_string().contains("clone glue"), "{error}");
+    assert!(error.to_string().contains("refuses to be copied"), "{error}");
     assert_eq!(tree.world.entities().count(), count);
     assert_eq!(
         tree.world.get_component::<NotClonable>(tree.child).unwrap().0.as_str(),
@@ -171,8 +172,7 @@ fn duplicate_preserves_both_transform_dimensions() {
     for two_dimensional in [true, false] {
         let mut tree = Tree::new();
         if two_dimensional {
-            tree.world
-                .register_clonable_component::<LocalTransform2D>("LocalTransform2D");
+            tree.world.register_component::<LocalTransform2D>("LocalTransform2D");
             tree.world.add_component(
                 tree.root,
                 LocalTransform2D {
@@ -181,8 +181,7 @@ fn duplicate_preserves_both_transform_dimensions() {
                 },
             );
         } else {
-            tree.world
-                .register_clonable_component::<LocalTransform3D>("LocalTransform3D");
+            tree.world.register_component::<LocalTransform3D>("LocalTransform3D");
             tree.world.add_component(
                 tree.root,
                 LocalTransform3D {

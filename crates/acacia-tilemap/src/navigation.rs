@@ -11,7 +11,10 @@ use crate::tile_geometry::{rectangle_points, shape_origin, shape_points};
 use crate::tile_merge::{build_solid_mask, greedy_merge_solids};
 use crate::{TileCollision, TileNavigationShape, Tilemap2D, Tileset};
 
+/// What a tilemap's navigation source was built from. A clone leaves it off,
+/// so the copy builds its own.
 #[derive(Component)]
+#[component(clone = skip)]
 struct NavigationSourceState {
     revision: u64,
     tileset: Arc<Tileset>,

@@ -17,12 +17,7 @@ impl Name {
     }
 
     pub fn register(world: &mut World) -> acacia_core::ComponentTypeId {
-        let id = world.register_clonable_component::<Self>("Name");
-        assert!(
-            world.component_registry().get(id).unwrap().clone_behavior == acacia_core::CloneBehavior::Copy,
-            "Name must be clonable from its first registration"
-        );
-        id
+        world.register_component::<Self>("Name")
     }
 }
 

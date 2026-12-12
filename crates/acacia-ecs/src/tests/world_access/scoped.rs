@@ -18,6 +18,8 @@ use super::*;
 struct Hits(i32);
 
 impl crate::Component for Hits {
+    const CLONE: crate::ComponentClone<Self> = crate::ComponentClone::never();
+
     fn name() -> &'static str {
         "Hits"
     }
@@ -27,6 +29,8 @@ impl crate::Component for Hits {
 struct Shield(i32);
 
 impl crate::Component for Shield {
+    const CLONE: crate::ComponentClone<Self> = crate::ComponentClone::never();
+
     fn name() -> &'static str {
         "Shield"
     }

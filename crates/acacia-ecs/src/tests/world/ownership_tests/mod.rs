@@ -12,6 +12,7 @@ use super::{ComponentHook, World};
 use crate::query::policy::IncludeInactive;
 
 #[derive(crate::Component)]
+#[component(clone = never)]
 struct TrackedValue {
     value: u32,
     drops: Arc<AtomicUsize>,
@@ -19,18 +20,23 @@ struct TrackedValue {
 }
 
 #[derive(crate::Component)]
+#[component(clone = never)]
 struct ReplacementMarker;
 
 #[derive(crate::Component)]
+#[component(clone = never)]
 struct TrackedA(Arc<AtomicUsize>);
 
 #[derive(crate::Component)]
+#[component(clone = never)]
 struct TrackedB(Arc<AtomicUsize>);
 
 #[derive(Default, crate::Component)]
+#[component(clone = never)]
 struct TypedRequired;
 
 #[derive(Default, crate::Component)]
+#[component(clone = never)]
 struct TypedDependent;
 
 impl Drop for TrackedA {

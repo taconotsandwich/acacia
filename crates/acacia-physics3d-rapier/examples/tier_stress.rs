@@ -74,6 +74,8 @@ macro_rules! lanes {
             struct $lane(f32);
 
             impl Component for $lane {
+                const CLONE: acacia_ecs::ComponentClone<Self> = acacia_ecs::ComponentClone::never();
+
                 fn name() -> &'static str {
                     stringify!($lane)
                 }
@@ -132,6 +134,8 @@ macro_rules! kinds {
             struct $kind;
 
             impl Component for $kind {
+                const CLONE: acacia_ecs::ComponentClone<Self> = acacia_ecs::ComponentClone::never();
+
                 fn name() -> &'static str {
                     stringify!($kind)
                 }

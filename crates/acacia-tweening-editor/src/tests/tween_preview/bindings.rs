@@ -3,6 +3,7 @@ use acacia_tween::{TweenClip, TweenPreview};
 
 #[test]
 fn registered_component_bindings_use_typed_native_access_and_restore() {
+    #[derive(Clone)]
     struct Color {
         value: Vec4,
     }

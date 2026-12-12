@@ -211,6 +211,9 @@ impl acacia_node::DescriptorFieldGroup for OptionalClockField {
     }
 }
 
+/// A UI document an entity draws, with its render mode and placement.
+/// Cloning a canvas is refused: the UI runtime keeps per-canvas state a copy
+/// would not have.
 #[derive(Component, acacia_node::NodeComponent)]
 #[node_component(
     key = "acacia.ui.Canvas",
@@ -219,7 +222,7 @@ impl acacia_node::DescriptorFieldGroup for OptionalClockField {
     dimension = Any,
     icon = acacia_node::EditorIcons::RECTANGLE_GROUP
 )]
-#[component(enableable)]
+#[component(enableable, clone = never)]
 pub struct UICanvas {
     #[node_component(rename = "Document", group = UiDocumentAssetField)]
     pub document: Handle<CompiledUiDocument>,
@@ -301,12 +304,13 @@ impl UICanvas {
 /// An element that is not shown, a handle that no longer names an element of
 /// the host, or a host that is not placed itself leaves the canvas laid out in
 /// nothing, drawing nothing. Element handles are runtime identities, so a
-/// mount is not saved with a scene.
+/// mount is not saved with a scene, and cloning one is refused.
 ///
 /// [`set_canvas_mount`] sets one, and refuses a mount that would draw a canvas
 /// inside itself. A mount places the canvas it is on, so removing the canvas
 /// removes the mount with it.
 #[derive(Component, Debug, Clone, Copy, PartialEq)]
+#[component(clone = never)]
 pub struct UICanvasMount {
     pub host: Entity,
     pub element: UiElementId,

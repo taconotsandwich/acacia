@@ -400,6 +400,7 @@ fn remap_parameters(
 /// local offset relative to the bone's world transform.
 #[derive(Debug, Clone, Component)]
 pub struct SocketAttachment {
+    #[entities]
     pub skeleton_entity: Entity,
     pub bone_index: u16,
     pub local_offset: BoneTransform,

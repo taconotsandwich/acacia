@@ -30,6 +30,8 @@ fn flush_set_transform() {
 #[derive(Clone, Copy)]
 struct TestDim(u8);
 impl acacia_ecs::Component for TestDim {
+    const CLONE: acacia_ecs::ComponentClone<Self> = acacia_ecs::ComponentClone::copy();
+
     fn name() -> &'static str {
         "TestDimFlush"
     }

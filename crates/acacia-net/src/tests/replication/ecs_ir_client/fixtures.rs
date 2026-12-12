@@ -232,7 +232,7 @@ impl RequiredFixture {
         let catalog = discover_script_replication_catalog(&field_map, &types).unwrap();
 
         let mut world = World::new();
-        world.register_clonable_component::<ComponentDomainMarker>("ComponentDomainMarker");
+        world.register_component::<ComponentDomainMarker>("ComponentDomainMarker");
         PendingScriptFields::register(&mut world);
         ScriptReferenceTable::register(&mut world);
         world.insert_resource(types);

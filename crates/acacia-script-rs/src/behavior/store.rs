@@ -1,7 +1,7 @@
 use super::pump::{BehaviorPhase, BehaviorTick};
 use super::{BehaviorInput, WaitCondition};
 use acacia_core::__private::sync::Mutex;
-use acacia_ecs::{Component, ComponentTypeId, Entity, World, WorldAccess};
+use acacia_ecs::{Component, ComponentClone, ComponentTypeId, Entity, World, WorldAccess};
 use alloc::sync::Arc;
 use alloc::vec::Vec;
 use core::sync::atomic::{AtomicBool, AtomicU8, Ordering};
@@ -131,6 +131,8 @@ pub struct Behaviors {
     store: Mutex<Store>,
 }
 impl Component for Behaviors {
+    const CLONE: ComponentClone<Self> = ComponentClone::copy();
+
     fn name() -> &'static str {
         "acacia_script_rs::Behaviors"
     }
@@ -152,7 +154,7 @@ pub struct BehaviorSnapshot {
 
 impl Behaviors {
     pub fn register(world: &mut World) -> ComponentTypeId {
-        world.register_clonable_component::<Self>(Self::name())
+        world.register_component::<Self>(Self::name())
     }
     pub fn start(&self, owner: ComponentTypeId) -> BehaviorHandle {
         let mut store = self.store.lock();

@@ -43,6 +43,7 @@ fn offset_destinations_require_registered_metadata_and_match_its_value_type() {
 
 #[repr(C)]
 #[derive(acacia_derive::Component)]
+#[component(clone = never)]
 struct Values {
     scalar: f32,
     v2: Vec2,

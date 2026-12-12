@@ -1,0 +1,30 @@
+error[E0277]: the trait bound `Follow: MapEntities` is not satisfied
+ --> tests/fixtures/component/fail/mapping_copy_without_map_entities.rs:7:41
+  |
+7 |     const CLONE: ComponentClone<Self> = ComponentClone::copy_mapping_entities();
+  |                                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ unsatisfied trait bound
+  |
+help: the trait `MapEntities` is not implemented for `Follow`
+ --> tests/fixtures/component/fail/mapping_copy_without_map_entities.rs:4:1
+  |
+4 | struct Follow(Entity);
+  | ^^^^^^^^^^^^^
+help: the following other types implement trait `MapEntities`
+ --> src/component.rs
+  |
+  | impl MapEntities for Entity {
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Entity`
+...
+  | impl<T: MapEntities> MapEntities for Option<T> {
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Option<T>`
+...
+  | impl<T: MapEntities> MapEntities for Vec<T> {
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Vec<T>`
+note: required by a bound in `ComponentClone::<T>::copy_mapping_entities`
+ --> src/component.rs
+  |
+  | impl<T: Clone + MapEntities> ComponentClone<T> {
+  |                 ^^^^^^^^^^^ required by this bound in `ComponentClone::<T>::copy_mapping_entities`
+...
+  |     pub const fn copy_mapping_entities() -> Self {
+  |                  --------------------- required by a bound in this associated function

@@ -110,6 +110,7 @@ pub struct Camera3D {
     pub environment_effects: acacia_render::EnvironmentEffects,
     #[serde(default)]
     #[node_component(rename = "ZoneAnchor", group = acacia_node::node_component::OptionalEntityRefField)]
+    #[entities]
     pub zone_anchor: Option<Entity>,
 }
 

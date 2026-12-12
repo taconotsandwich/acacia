@@ -368,6 +368,8 @@ nofields!(LandingTarget);
 impl acacia_ecs::Component for LandingTarget {
     const ENABLEABLE: bool = true;
 
+    const CLONE: acacia_ecs::ComponentClone<Self> = acacia_ecs::ComponentClone::copy();
+
     fn name() -> &'static str {
         "test_game::LandingTarget"
     }

@@ -13,8 +13,10 @@ use super::merge::{ChunkMesh, build_chunk};
 use crate::tilemap3d::tilemap::Tilemap3D;
 use crate::tilemap3d::tileset::{Tileset3D, loaded_tileset};
 
-/// Marks the collider child that chunk `chunk` of its parent tilemap owns.
+/// Marks the collider child that chunk `chunk` of its parent tilemap owns. A
+/// clone of the tilemap leaves these children out; the copy builds its own.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Component)]
+#[component(clone = skip_entity)]
 pub struct ChunkColliderChild {
     pub chunk: IVec3,
 }
@@ -46,8 +48,10 @@ struct BuiltCollider {
     child: Option<Entity>,
 }
 
-/// The chunk colliders of one tilemap, on the tilemap entity.
+/// The chunk colliders of one tilemap, on the tilemap entity. A clone leaves
+/// it off, so the copy builds its own chunk colliders.
 #[derive(Debug, Clone, Default, Component)]
+#[component(clone = skip)]
 pub struct ChunkColliderState {
     placement: Option<CollisionPlacement>,
     chunks: HashMap<IVec3, BuiltCollider>,

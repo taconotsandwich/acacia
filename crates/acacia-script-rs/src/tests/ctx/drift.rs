@@ -33,6 +33,8 @@ mod host_side {
     #[derive(Default, Clone)]
     pub struct ClashComponent(pub [u64; 2]);
     impl acacia_ecs::Component for ClashComponent {
+        const CLONE: acacia_ecs::ComponentClone<Self> = acacia_ecs::ComponentClone::copy();
+
         fn name() -> &'static str {
             "ClashComponent"
         }
@@ -55,6 +57,8 @@ mod plugin_side {
         pub _v: u8,
     }
     impl acacia_ecs::Component for ClashComponent {
+        const CLONE: acacia_ecs::ComponentClone<Self> = acacia_ecs::ComponentClone::copy();
+
         fn name() -> &'static str {
             "ClashComponent"
         }

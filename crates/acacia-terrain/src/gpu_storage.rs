@@ -61,8 +61,10 @@ pub const DEFAULT_LAYER_RESOLUTION: u32 = 1024;
 /// Constructed lazily by
 /// [`allocate_terrain_gpu_storage_system`] so this struct is safe
 /// to spawn without a GPU device on hand — `textures` is `None`
-/// until the system fires with a real `GpuDevice` resource.
+/// until the system fires with a real `GpuDevice` resource. A clone leaves it
+/// off, so the copy allocates its own.
 #[derive(Debug, Default, Component)]
+#[component(clone = skip)]
 pub struct TerrainGpuStorage {
     textures: Option<TerrainGpuTextures>,
     /// Map from tile grid coord -> texture-array layer index.

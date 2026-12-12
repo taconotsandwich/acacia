@@ -142,7 +142,7 @@ pub struct Tags {
 
 impl Tags {
     pub fn register(world: &mut World) -> acacia_core::ComponentTypeId {
-        world.register_clonable_component::<Self>("Tags")
+        world.register_component::<Self>("Tags")
     }
 
     pub fn from_names(

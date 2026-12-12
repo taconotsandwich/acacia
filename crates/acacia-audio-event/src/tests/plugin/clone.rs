@@ -14,8 +14,8 @@ fn playing(voices: &[u32]) -> AudioSourceSettings {
 
 fn audio_app() -> App {
     let mut app = App::new();
-    app.world.register_clonable_component::<AudioSource3D>("AudioSource3D");
-    app.world.register_clonable_component::<AudioSource2D>("AudioSource2D");
+    app.world.register_component::<AudioSource3D>("AudioSource3D");
+    app.world.register_component::<AudioSource2D>("AudioSource2D");
     app.add_plugin(AssetLoaderPlugin);
     app.add_plugin(AudioPlugin::without_output());
     app

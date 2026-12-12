@@ -264,10 +264,10 @@ fn keyed_clone_observer_registration_is_idempotent() {
 fn clone_observers_not_carried_by_snapshot() {
     use core::sync::atomic::{AtomicUsize, Ordering};
 
-    // `snapshot()` deep-clones every column, so the entity's component needs
-    // clone glue.
+    // `snapshot()` deep-clones every column, so the entity's component is
+    // declared copy.
     let mut world = World::new();
-    world.register_clonable_component::<OwnedData>("OwnedData");
+    world.register_component::<OwnedData>("OwnedData");
     let source = world.spawn();
     world.add_component(source, OwnedData { values: vec![7] });
 
@@ -297,35 +297,37 @@ fn clone_observers_not_carried_by_snapshot() {
 }
 
 /// A heap-owning `Clone` component used to prove that `clone_single_entity`
-/// deep-clones (rather than byte-aliasing) columns registered with clone glue.
+/// deep-clones (rather than byte-aliasing) columns declared copy.
 #[derive(Debug, Clone, PartialEq, crate::Component)]
 struct OwnedData {
     values: Vec<u32>,
 }
 
+/// A heap-owning component that refuses to be copied.
+#[derive(Debug, PartialEq, crate::Component)]
+#[component(clone = never)]
+struct RefusedData {
+    values: Vec<u32>,
+}
+
 #[test]
-fn recursive_clone_blocker_reflects_registered_clone_glue() {
+fn recursive_clone_blocker_reflects_the_declared_clone_behaviour() {
     use crate::hierarchy::RecursiveCloneBlocker;
 
     let mut world = World::new();
-    world.register_component::<OwnedData>("OwnedData");
-    let source = world.spawn();
-    world.add_component(source, OwnedData { values: vec![1] });
+    let refused = world.spawn();
+    world.insert(refused, RefusedData { values: vec![1] });
+    let copied = world.spawn();
+    world.insert(copied, OwnedData { values: vec![2] });
 
     assert_eq!(
-        world.recursive_clone_blocker(source),
+        world.recursive_clone_blocker(refused),
         Some(RecursiveCloneBlocker {
-            entity: source,
-            component_name: "OwnedData",
+            entity: refused,
+            component_name: "RefusedData",
         })
     );
-
-    let mut clonable_world = World::new();
-    clonable_world.register_clonable_component::<OwnedData>("OwnedData");
-    let clonable_source = clonable_world.spawn();
-    clonable_world.add_component(clonable_source, OwnedData { values: vec![2] });
-
-    assert_eq!(clonable_world.recursive_clone_blocker(clonable_source), None);
+    assert_eq!(world.recursive_clone_blocker(copied), None);
 }
 
 #[test]
@@ -335,17 +337,17 @@ fn recursive_clone_blocker_finds_component_on_nested_child() {
     let mut world = World::new();
     world.register_component::<Parent>("Parent");
     world.register_component::<Children>("Children");
-    world.register_component::<OwnedData>("OwnedData");
+    world.register_component::<RefusedData>("RefusedData");
     let root = world.spawn();
     let child = world.spawn();
-    world.add_component(child, OwnedData { values: vec![3] });
+    world.add_component(child, RefusedData { values: vec![3] });
     world.set_parent(child, root);
 
     assert_eq!(
         world.recursive_clone_blocker(root),
         Some(RecursiveCloneBlocker {
             entity: child,
-            component_name: "OwnedData",
+            component_name: "RefusedData",
         })
     );
 }
@@ -382,15 +384,13 @@ fn recursive_clone_uses_preflight_column_plan_when_observer_mutates_source() {
 }
 
 #[test]
-#[should_panic(
-    expected = "cannot clone component 'OwnedData' that is not registered as clonable; register it with World::register_clonable_component"
-)]
-fn droppable_component_without_clone_glue_panics_on_recursive_clone() {
+#[should_panic(expected = "cannot clone component 'RefusedData': its type refuses to be copied")]
+fn droppable_component_declared_never_panics_on_unchecked_recursive_clone() {
     let mut world = World::new();
-    world.register_component::<OwnedData>("OwnedData");
+    world.register_component::<RefusedData>("RefusedData");
 
     let source = world.spawn();
-    world.add_component(source, OwnedData { values: vec![1] });
+    world.add_component(source, RefusedData { values: vec![1] });
 
     let _ = world.clone_entity_recursive(source, None);
 }
@@ -398,7 +398,7 @@ fn droppable_component_without_clone_glue_panics_on_recursive_clone() {
 #[test]
 fn clonable_component_deep_clones_on_single_entity_clone() {
     let mut world = World::new();
-    world.register_clonable_component::<OwnedData>("OwnedData");
+    world.register_component::<OwnedData>("OwnedData");
 
     let source = world.spawn();
     world.add_component(source, OwnedData { values: vec![1, 2, 3] });

@@ -8,7 +8,7 @@
 //! The pre-existing `acacia_ecs::component::Health` is an unsigned tag for
 //! the ECS test suite and is not the same type.
 
-use acacia_ecs::Component;
+use acacia_ecs::{Component, ComponentClone};
 use glam::Vec3;
 
 /// World-space linear velocity in meters/second. Authority-level
@@ -42,6 +42,8 @@ impl Default for Velocity {
 }
 
 impl Component for Velocity {
+    const CLONE: ComponentClone<Self> = ComponentClone::copy();
+
     fn name() -> &'static str {
         "Velocity"
     }
@@ -80,6 +82,8 @@ impl Default for Health {
 }
 
 impl Component for Health {
+    const CLONE: ComponentClone<Self> = ComponentClone::copy();
+
     fn name() -> &'static str {
         "Health"
     }

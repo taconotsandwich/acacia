@@ -70,6 +70,8 @@ struct Position {
     x: f32,
 }
 impl Component for Position {
+    const CLONE: acacia_ecs::ComponentClone<Self> = acacia_ecs::ComponentClone::never();
+
     fn name() -> &'static str {
         "Position"
     }
@@ -78,6 +80,8 @@ struct Velocity {
     v: f32,
 }
 impl Component for Velocity {
+    const CLONE: acacia_ecs::ComponentClone<Self> = acacia_ecs::ComponentClone::never();
+
     fn name() -> &'static str {
         "Velocity"
     }
@@ -86,6 +90,8 @@ struct Health {
     value: i32,
 }
 impl Component for Health {
+    const CLONE: acacia_ecs::ComponentClone<Self> = acacia_ecs::ComponentClone::never();
+
     fn name() -> &'static str {
         "Health"
     }

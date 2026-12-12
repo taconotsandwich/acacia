@@ -39,6 +39,8 @@ fn deferred_parent_reads_pending_set_and_remove() {
 #[derive(Clone, Copy)]
 struct TestDim(u8);
 impl acacia_ecs::Component for TestDim {
+    const CLONE: acacia_ecs::ComponentClone<Self> = acacia_ecs::ComponentClone::copy();
+
     fn name() -> &'static str {
         "TestDimHierarchy"
     }

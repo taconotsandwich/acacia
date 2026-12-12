@@ -6,6 +6,7 @@ use crate::test_prelude::*;
 use super::*;
 
 #[derive(acacia_ecs::Component)]
+#[component(clone = never)]
 struct UnclonablePrototypeComponent;
 
 #[test]
@@ -63,7 +64,7 @@ fn instantiate_rejects_unclonable_prototype_before_reserving_entity() {
     assert_eq!(world.entities().collect::<Vec<_>>(), before_entities);
     let error = acacia_scripting_core::error_buffer::peek_last_error();
     assert!(error.contains("UnclonablePrototypeComponent"));
-    assert!(error.contains("World::register_clonable_component"));
+    assert!(error.contains("refuses to be copied"), "{error}");
 }
 
 #[test]

@@ -10,7 +10,7 @@ fn setup_world() -> World {
     let mut world = World::new();
     world.register_component::<Parent>("Parent");
     world.register_component::<Children>("Children");
-    world.register_clonable_component::<Disabled>("Disabled");
+    world.register_component::<Disabled>("Disabled");
     world
 }
 

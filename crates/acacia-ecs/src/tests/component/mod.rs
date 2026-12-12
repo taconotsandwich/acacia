@@ -11,11 +11,13 @@ fn component_trait_name() {
 #[test]
 fn derive_component_generates_name() {
     #[derive(Component)]
+    #[component(clone = never)]
     struct DerivedStruct {
         _value: u32,
     }
 
     #[derive(Component)]
+    #[component(clone = never)]
     struct DerivedUnit;
 
     assert_eq!(DerivedStruct::name(), "DerivedStruct");

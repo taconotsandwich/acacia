@@ -9,7 +9,7 @@ crate::impl_component!(Data);
 #[test]
 fn ordinary_components_reject_both_toggle_values_and_preserve_every_instance() {
     let mut world = World::new();
-    let id = world.register_clonable_component::<Data>("Data");
+    let id = world.register_component::<Data>("Data");
     let entity = world.spawn();
     world.add_instance(entity, Data(7));
     world.add_instance(entity, Data(9));
@@ -74,10 +74,6 @@ fn a_declared_type_gets_its_enable_track_through_each_typed_registration() {
     world.add_component(entity, Switch(1));
     assert!(world.set_instance_enabled_by_id(entity, id, 0, false));
     assert!(!world.is_component_enabled::<Switch>(entity));
-
-    let mut world = World::new();
-    let id = world.register_clonable_component::<Switch>("Switch");
-    assert!(world.component_is_enableable(id));
 
     let mut world = World::new();
     let id = world.component_registry_mut().register::<Switch>("Switch");

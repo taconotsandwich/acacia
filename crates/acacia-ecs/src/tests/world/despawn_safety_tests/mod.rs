@@ -10,6 +10,7 @@ use super::World;
 use crate::query::policy::IncludeInactive;
 
 #[derive(crate::Component)]
+#[component(clone = never)]
 struct ColumnA {
     value: u32,
     drops: Arc<AtomicUsize>,
@@ -17,6 +18,7 @@ struct ColumnA {
 }
 
 #[derive(crate::Component)]
+#[component(clone = never)]
 struct ColumnB {
     value: u32,
     drops: Arc<AtomicUsize>,

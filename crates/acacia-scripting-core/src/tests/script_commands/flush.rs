@@ -152,6 +152,7 @@ fn domain_mutations_follow_structural_order_and_rollback_with_the_scope() {
 #[test]
 fn nested_command_status_scope_does_not_poison_outer_scope() {
     #[derive(acacia_ecs::Component)]
+    #[component(clone = never)]
     struct UnclonableComponent;
 
     let mut world = setup();
@@ -420,6 +421,7 @@ fn flush_clone_recursive_into_reserved_root() {
 #[test]
 fn flush_clone_recursive_into_rejects_nested_unclonable_component() {
     #[derive(acacia_ecs::Component)]
+    #[component(clone = never)]
     struct UnclonableComponent;
 
     let mut world = setup();
@@ -445,7 +447,7 @@ fn flush_clone_recursive_into_rejects_nested_unclonable_component() {
     );
     let error = crate::error_buffer::peek_last_error();
     assert!(error.contains("UnclonableComponent"));
-    assert!(error.contains("World::register_clonable_component"));
+    assert!(error.contains("refuses to be copied"), "{error}");
 }
 
 #[test]

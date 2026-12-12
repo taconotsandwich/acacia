@@ -1,6 +1,6 @@
 //! Shared collider companion properties across 2D and 3D physics.
 
-use acacia_ecs::{CollisionFilter, Component};
+use acacia_ecs::{CollisionFilter, Component, ComponentClone};
 use serde::{Deserialize, Serialize};
 
 use crate::material::PhysicsMaterial;
@@ -33,6 +33,8 @@ impl<V: PhysicsVector> Default for ColliderProps<V> {
 }
 
 impl<V: PhysicsVector> Component for ColliderProps<V> {
+    const CLONE: ComponentClone<Self> = ComponentClone::copy();
+
     fn name() -> &'static str {
         V::COLLIDER_PROPS_NAME
     }

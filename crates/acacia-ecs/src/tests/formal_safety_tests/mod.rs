@@ -24,6 +24,8 @@ static OWNERSHIP_ZST_DROPS: AtomicUsize = AtomicUsize::new(0);
 struct OwnershipZst;
 
 impl Component for OwnershipZst {
+    const CLONE: crate::component::ComponentClone<Self> = crate::component::ComponentClone::never();
+
     fn name() -> &'static str {
         "OwnershipZst"
     }

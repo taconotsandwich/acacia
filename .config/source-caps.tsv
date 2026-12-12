@@ -376,8 +376,6 @@ crates/acacia-dev-probe/src/ui_session.rs	-	1
 crates/acacia-dylib/src/importer_dependencies.rs	-	4
 crates/acacia-dylib/src/prebuilt_library.rs	-	1
 crates/acacia-dylib/src/tests/importer_dependencies.rs	-	3
-crates/acacia-ecs/src/tests/world/observers.rs	-	1
-crates/acacia-ecs/src/world/clone.rs	-	1
 crates/acacia-editor-app/assets/scripts/rust/src/asset_structure/authoring.rs	-	1
 crates/acacia-editor-app/assets/scripts/rust/src/hierarchy.rs	-	1
 crates/acacia-editor-app/assets/scripts/rust/src/tree_input.rs	-	1
@@ -721,11 +719,9 @@ crates/acacia-script-rs/src/tests/runners/activity.rs	-	2
 crates/acacia-scripting-build/src/tests/dotnet_sdk/mod.rs	-	3
 crates/acacia-scripting-build/tests/integration/nativeaot_engine.rs	-	3
 crates/acacia-scripting-core/src/managed_dispatch/control.rs	-	1
-crates/acacia-scripting-core/src/script_commands.rs	-	2
 crates/acacia-scripting-core/src/script_commands/overlays.rs	-	1
 crates/acacia-scripting-core/src/tests/script_packet/transaction/mod.rs	-	2
 crates/acacia-scripting-core/src/tests/script_packet/wire/test_support/mod.rs	-	7
-crates/acacia-scripting-ffi/src/ffi/node/clone.rs	-	1
 crates/acacia-scripting-ffi/src/ffi/script/fields/loader/registration.rs	-	1
 crates/acacia-scripting-ffi/src/tests/ffi/data_asset/mod.rs	-	1
 crates/acacia-scripting-ffi/src/tests/ffi/script/reentrant_attach.rs	-	1

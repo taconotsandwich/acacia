@@ -1,0 +1,20 @@
+error[E0277]: the trait bound `Unclonable: Clone` is not satisfied
+ --> tests/fixtures/component/fail/copy_without_clone.rs:3:10
+  |
+3 | #[derive(Component)]
+  |          ^^^^^^^^^ the trait `Clone` is not implemented for `Unclonable`
+  |
+note: required by a bound in `ComponentClone::<T>::copy`
+ --> src/component.rs
+  |
+  | impl<T: Clone> ComponentClone<T> {
+  |         ^^^^^ required by this bound in `ComponentClone::<T>::copy`
+  |     /// The copy gets `Clone::clone` of the value.
+  |     pub const fn copy() -> Self {
+  |                  ---- required by a bound in this associated function
+  = note: this error originates in the derive macro `Component` (in Nightly builds, run with -Z macro-backtrace for more info)
+help: consider annotating `Unclonable` with `#[derive(Clone)]`
+  |
+4 + #[derive(Clone)]
+5 | struct Unclonable(u32);
+  |

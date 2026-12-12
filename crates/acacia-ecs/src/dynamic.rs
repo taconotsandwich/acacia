@@ -18,12 +18,7 @@ pub struct DynamicComponents {
 
 impl DynamicComponents {
     pub fn register(world: &mut crate::World) -> acacia_core::ComponentTypeId {
-        let id = world.register_clonable_component::<Self>("DynamicComponents");
-        assert!(
-            world.component_registry().get(id).unwrap().clone_behavior == acacia_core::CloneBehavior::Copy,
-            "DynamicComponents must be clonable from its first registration"
-        );
-        id
+        world.register_component::<Self>("DynamicComponents")
     }
 
     /// Check if a component with the given name is stored.

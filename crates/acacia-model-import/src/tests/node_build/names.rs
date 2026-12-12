@@ -65,7 +65,7 @@ fn imported_names_load_with_stable_ids_and_unambiguous_siblings() {
     assert_eq!(file.nodes.last().unwrap().parent, Some(file.nodes[1].id));
 
     let mut world = acacia_ecs::World::new();
-    world.register_clonable_component::<acacia_ecs::GlobalTransform3D>("GlobalTransform3D");
+    world.register_component::<acacia_ecs::GlobalTransform3D>("GlobalTransform3D");
     world.register_component::<acacia_ecs::Parent>("Parent");
     world.register_component::<acacia_ecs::Children>("Children");
     let registry = acacia_node::NodeComponentRegistry::new();

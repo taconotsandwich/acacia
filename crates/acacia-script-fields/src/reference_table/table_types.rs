@@ -10,6 +10,8 @@ pub struct ScriptReferenceTable {
 }
 
 impl acacia_ecs::Component for ScriptReferenceTable {
+    const CLONE: acacia_ecs::ComponentClone<Self> = acacia_ecs::ComponentClone::copy();
+
     fn name() -> &'static str {
         "ScriptReferenceTable"
     }

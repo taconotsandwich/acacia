@@ -21,11 +21,19 @@ pub struct RagdollBone {
     pub physics_weight: f32,
 }
 
+/// A cloned ragdoll drives the copies of the bodies the clone copied.
+impl acacia_ecs::component::MapEntities for RagdollBone {
+    fn map_entities(&mut self, map: &dyn Fn(Entity) -> Entity) {
+        self.body = map(self.body);
+    }
+}
+
 /// Runtime links to independently authored rigid bodies. Joint/collider
 /// configuration remains owned by physics, not duplicated in animation.
 /// Coupling runs on an enabled, fixed-update Animator3D controller.
 #[derive(Debug, Clone, Default, Component, serde::Serialize)]
 pub struct RagdollMapping {
+    #[entities]
     pub bones: Vec<RagdollBone>,
 }
 

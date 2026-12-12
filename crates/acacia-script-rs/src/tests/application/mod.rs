@@ -81,6 +81,8 @@ struct Position {
     _x: f32,
 }
 impl Component for Position {
+    const CLONE: acacia_ecs::ComponentClone<Self> = acacia_ecs::ComponentClone::never();
+
     fn name() -> &'static str {
         "Position"
     }

@@ -343,7 +343,7 @@ impl ScriptReferenceTable {
     }
 
     pub fn register(world: &mut World) -> ComponentTypeId {
-        world.register_clonable_component::<ScriptReferenceTable>("ScriptReferenceTable")
+        world.register_component::<ScriptReferenceTable>("ScriptReferenceTable")
     }
 
     pub fn transaction(&mut self) -> ReferenceTableTransaction<'_> {

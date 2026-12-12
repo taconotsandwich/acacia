@@ -38,7 +38,7 @@ impl ArchetypeTable {
 impl Archetypes {
     /// Produce a deep clone of all archetype tables and their edge caches.
     ///
-    /// Panics if any component column was not registered as clonable.
+    /// Panics if any component column has no copy glue.
     pub fn clone_deep(&self) -> Self {
         let tables = self
             .tables

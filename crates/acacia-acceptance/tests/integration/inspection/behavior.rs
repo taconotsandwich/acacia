@@ -181,7 +181,7 @@ impl Running {
     fn new(document: &GraphDocument) -> Self {
         let graph = BehaviorGraph::from_runtime_bytes(&runtime_bytes(document)).expect("the graph loads");
         let mut world = World::new();
-        world.register_clonable_component::<BehaviorRuntimeSet>("BehaviorRuntimeSet");
+        world.register_component::<BehaviorRuntimeSet>("BehaviorRuntimeSet");
         let entity = world.spawn();
         let id = world.assign_id(entity);
         let mut brains = BehaviorRuntimeSet::default();

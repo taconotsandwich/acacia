@@ -192,7 +192,7 @@ fn bench_dynamic_component(c: &mut Criterion<acacia_benchmark_support::Instructi
 
     let snapshot_id = ComponentTypeId::next_dynamic();
     let mut snapshot_world = World::new();
-    snapshot_world.register_clonable_component::<Position>("Position");
+    snapshot_world.register_component::<Position>("Position");
     let clone_fn = Some(CloneFn::new(layout, |source, destination| {
         destination.copy_from_slice(source);
     }));

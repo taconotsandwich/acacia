@@ -15,6 +15,7 @@ const TARGET_ID: uuid::Uuid = uuid::Uuid::from_u128(0x0f1e_2d3c_4b5a_4978_8695_a
 #[node_component(key = "acacia.test.AnchorProbe", name = "AnchorProbe", category = Core)]
 struct AnchorProbe {
     #[node_component(rename = "Anchor", group = OptionalEntityRefField)]
+    #[entities]
     anchor: Option<Entity>,
 }
 

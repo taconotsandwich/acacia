@@ -14,12 +14,17 @@ use crate::transform2d::LocalTransform2D;
 use crate::transform3d::LocalTransform3D;
 use crate::world::World;
 
-/// Marks an entity as a child of another entity.
+/// Marks an entity as a child of another entity. A clone leaves it off the
+/// copy and rebuilds the copy's hierarchy itself.
 #[derive(Component)]
+#[component(clone = skip)]
 pub struct Parent(pub Entity);
 
-/// Stores the list of children for an entity. Inline-optimized for up to 8 children.
+/// Stores the list of children for an entity. Inline-optimized for up to 8
+/// children. A clone leaves it off the copy and rebuilds the copy's
+/// hierarchy itself.
 #[derive(Component)]
+#[component(clone = skip)]
 pub struct Children(pub SmallVec<[Entity; 8]>);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -35,6 +40,16 @@ pub enum SetParentError {
 pub struct RecursiveCloneBlocker {
     pub entity: Entity,
     pub component_name: &'static str,
+}
+
+impl fmt::Display for RecursiveCloneBlocker {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            formatter,
+            "component '{}' on entity {:?} refuses to be copied",
+            self.component_name, self.entity
+        )
+    }
 }
 
 struct RecursiveClonePlanEntry {
@@ -238,7 +253,7 @@ impl World {
             .unwrap_or_default();
 
         while let Some((entity, parent_index)) = stack.pop() {
-            if !self.is_alive(entity) || !visited.insert(entity) {
+            if !self.is_alive(entity) || !visited.insert(entity) || self.is_left_out_of_copies(entity) {
                 continue;
             }
 
@@ -275,8 +290,11 @@ impl World {
     }
 
     /// Return the first component that would prevent a deep clone of `source`'s
-    /// subtree, or `None` when every copied component has registered clone glue.
-    /// Dead source entities also return `None` because cloning them is a no-op.
+    /// subtree, or `None` when every component the clone carries is declared
+    /// copy. A component declared never blocks anywhere in the subtree; one
+    /// declared skip_entity blocks only on `source` itself, since a clone of
+    /// an ancestor leaves its entity out. Dead source entities also return
+    /// `None` because cloning them is a no-op.
     pub fn recursive_clone_blocker(&self, source: Entity) -> Option<RecursiveCloneBlocker> {
         self.recursive_clone_plan(source)?.into_iter().find_map(|entry| {
             self.unclonable_component_name(&entry.component_type_ids)
@@ -292,10 +310,16 @@ impl World {
     ///
     /// - `parent`: if `Some`, the clone is attached as a child.
     ///
-    /// Component data is cloned via its registered `clone_fn`; cloning panics
-    /// if a copied component lacks clone glue. The `Parent` and `Children`
-    /// components are NOT copied from the source — they are rebuilt to reflect
-    /// the cloned hierarchy.
+    /// Each component follows its [`Component::CLONE`] declaration: copied,
+    /// left off the copy, or, for skip_entity, its entity and subtree left
+    /// out; cloning panics on a component that refuses to be copied (check
+    /// [`Self::recursive_clone_blocker`] first). The `Parent` and `Children`
+    /// components are declared skip and rebuilt to reflect the cloned
+    /// hierarchy. Once every copy exists, the entities copied components hold
+    /// are redirected: a target inside the subtree becomes its copy, a target
+    /// outside stays.
+    ///
+    /// [`Component::CLONE`]: crate::component::Component::CLONE
     pub fn clone_entity_recursive(&mut self, source: Entity, parent: Option<Entity>) -> Option<Entity> {
         self.clone_entity_recursive_with(source, parent, |_, _| {})
     }
@@ -337,6 +361,7 @@ impl World {
             }
 
             world.clone_recursive_descendants_from_plan(&clone_plan, cloned_root);
+            world.map_recursive_clone_entities();
 
             Some(cloned_root)
         })
@@ -363,10 +388,11 @@ impl World {
     /// [`World::reserve_entity`]): it is materialized here, then the prototype's
     /// components are cloned onto it. This is the primitive deferred `instantiate`
     /// needs — it hands the caller a stable, alive entity id immediately and, at
-    /// flush, produces the deep clone (heap-owning fields deep-copied via each
-    /// column's `clone_fn`) rooted at that exact id. The clone fires the same
-    /// clone observers and records the same recursive-clone scope as
-    /// `clone_entity_recursive`; only the root allocation differs.
+    /// flush, produces the deep clone (each component following its clone
+    /// declaration) rooted at that exact id. The clone fires the same clone
+    /// observers, records the same recursive-clone scope and redirects the
+    /// same entity references as `clone_entity_recursive`; only the root
+    /// allocation differs.
     ///
     /// The root's `Parent`/`Children` edges are not copied from `source`
     /// (hierarchy is rebuilt); attach the clone under a parent with a separate
@@ -383,6 +409,7 @@ impl World {
             world.flush_reserved_entity(root);
             world.clone_components_onto(source, root, &clone_plan[0].component_type_ids);
             world.clone_recursive_descendants_from_plan(&clone_plan, root);
+            world.map_recursive_clone_entities();
 
             Some(root)
         })

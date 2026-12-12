@@ -1,7 +1,7 @@
 //! Shared joint motor configuration, generic [`Joint`] component, and break evaluation.
 
 use acacia_core::Entity;
-use acacia_ecs::component::{Component, EnableableComponent};
+use acacia_ecs::component::{Component, ComponentClone, EnableableComponent, MapEntities};
 use serde::{Deserialize, Serialize};
 
 use crate::math::PhysicsVector;
@@ -44,15 +44,26 @@ pub struct Joint<V: PhysicsVector, J> {
     pub broken: bool,
 }
 
-impl<V: PhysicsVector, J: Send + Sync + 'static> Component for Joint<V, J> {
+impl<V: PhysicsVector, J: Clone + Send + Sync + 'static> Component for Joint<V, J> {
     const ENABLEABLE: bool = true;
+
+    const CLONE: ComponentClone<Self> = ComponentClone::copy_mapping_entities();
 
     fn name() -> &'static str {
         V::JOINT_NAME
     }
 }
 
-impl<V: PhysicsVector, J: Send + Sync + 'static> EnableableComponent for Joint<V, J> {}
+impl<V: PhysicsVector, J: Clone + Send + Sync + 'static> EnableableComponent for Joint<V, J> {}
+
+/// A clone that copies both bodies joins the copies; a body outside the
+/// clone stays joined.
+impl<V: PhysicsVector, J> MapEntities for Joint<V, J> {
+    fn map_entities(&mut self, map: &dyn Fn(Entity) -> Entity) {
+        self.body_a.map_entities(map);
+        self.body_b.map_entities(map);
+    }
+}
 
 /// Whether a joint's current `(force_mag, torque_mag)` exceeds either configured break limit.
 pub fn evaluate_joint_break(

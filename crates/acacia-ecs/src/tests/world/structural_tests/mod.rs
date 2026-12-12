@@ -10,42 +10,54 @@ use acacia_core::{ComponentTypeId, RemovalPolicy};
 use super::{ComponentHook, World};
 
 #[derive(Default, crate::Component)]
+#[component(clone = never)]
 struct Required;
 
 #[derive(Default, crate::Component)]
+#[component(clone = never)]
 struct Dependent;
 
 #[derive(Default, crate::Component)]
+#[component(clone = never)]
 struct Leaf;
 
 #[derive(Default, crate::Component)]
+#[component(clone = never)]
 struct Middle;
 
 #[derive(Default, crate::Component)]
+#[component(clone = never)]
 struct Root;
 
 #[derive(crate::Component)]
+#[component(clone = never)]
 struct FirstRequirement;
 
 #[derive(crate::Component)]
+#[component(clone = never)]
 struct SecondRequirement;
 
 #[derive(crate::Component)]
+#[component(clone = never)]
 struct DualDependent;
 
 #[derive(Clone, Copy, crate::Component)]
 struct Multi(u32);
 
 #[derive(crate::Component)]
+#[component(clone = never)]
 struct PanicDrop(Arc<AtomicUsize>);
 
 #[derive(crate::Component)]
+#[component(clone = never)]
 struct CountDrop(Arc<AtomicUsize>);
 
 #[derive(crate::Component)]
+#[component(clone = never)]
 struct DropA(Arc<AtomicUsize>);
 
 #[derive(crate::Component)]
+#[component(clone = never)]
 struct DropB(Arc<AtomicUsize>);
 
 impl Drop for CountDrop {

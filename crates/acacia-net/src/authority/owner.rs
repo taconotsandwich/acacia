@@ -9,7 +9,7 @@
 //! one entity shares prediction authority: which one owns the transform vs.
 //! which one merely inherits it through the hierarchy.
 
-use acacia_ecs::Component;
+use acacia_ecs::{Component, ComponentClone};
 
 use crate::core::net::ConnectionId;
 
@@ -19,10 +19,15 @@ use crate::core::net::ConnectionId;
 /// The engine does **not** enforce one-owned-entity-per-connection: spawn
 /// as many `NetworkOwner(same_id)` components as the game wants
 /// (player + vehicle + pet is the canonical motivating case).
+///
+/// A clone leaves it off: a copy is unowned until the game gives it an
+/// owner.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct NetworkOwner(pub ConnectionId);
 
 impl Component for NetworkOwner {
+    const CLONE: ComponentClone<Self> = ComponentClone::skip();
+
     fn name() -> &'static str {
         "NetworkOwner"
     }
@@ -59,6 +64,8 @@ impl NetworkAuthorityScope {
 }
 
 impl Component for NetworkAuthorityScope {
+    const CLONE: ComponentClone<Self> = ComponentClone::copy();
+
     fn name() -> &'static str {
         "NetworkAuthorityScope"
     }
