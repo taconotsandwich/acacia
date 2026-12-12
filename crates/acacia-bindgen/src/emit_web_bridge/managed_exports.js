@@ -4,7 +4,8 @@ async function resolveManagedExports(exportsRoot, module) {
   if (typeof encoded !== "string" || encoded.length > 256) {
     throw new Error("Invalid Acacia managed browser entry points");
   }
-  const addresses = encoded.split(",").map(Number);
+  const fields = encoded.split(",");
+  const addresses = fields.map(Number);
   const entries = [
     ["BrowserInitializeForAcaciaHost", "_acacia_web_managed_call_0"],
     ["BrowserDispatchPacket", "_acacia_web_managed_call_2"],
@@ -18,9 +19,9 @@ async function resolveManagedExports(exportsRoot, module) {
     ["BrowserDataReload", "_acacia_web_managed_call_4"],
     ["BrowserDispatchTests", "_acacia_web_managed_call_4"],
   ];
-  if (addresses.length !== entries.length + 1 || addresses.some((value, index) =>
+  if (!fields[0].trim() || addresses.length !== entries.length + 1 || addresses.some((value, index) =>
       !Number.isInteger(value) || value < 0 || value > 0xffffffff ||
-      (value === 0 && index !== entries.length))) {
+      (value === 0 && index !== 0 && index !== entries.length))) {
     throw new Error("Invalid Acacia managed browser entry points");
   }
   if (addresses[0] !== ACACIA_MANAGED_ABI_VERSION) {
