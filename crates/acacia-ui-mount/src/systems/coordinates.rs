@@ -584,3 +584,28 @@ pub fn field_text_rect(
         ..content
     }
 }
+
+/// Where a text field shows its text, laid out as taffy `node` in `border`:
+/// its content box, stretched to the line a field of one line centres in it
+/// when that line is the taller, so the line keeps its glyphs whole. Text the
+/// field scrolls past it is clipped. `None` for anything but a text field.
+pub fn field_clip_rect(
+    view: MountedDom<'_>,
+    layout_tree: &LayoutTree,
+    idx: u32,
+    node: taffy::NodeId,
+    border: Rect,
+) -> Option<Rect> {
+    if !crate::systems::controls::is_text_input(view, idx) {
+        return None;
+    }
+    let content = content_rect(layout_tree, node, border);
+    let line = field_text_rect(view, layout_tree, idx, node, border);
+    let top = content.y.min(line.y);
+    let bottom = (content.y + content.height).max(line.y + line.height);
+    Some(Rect {
+        y: top,
+        height: bottom - top,
+        ..content
+    })
+}

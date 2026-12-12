@@ -17,7 +17,9 @@ use super::clip_path::{clip_path_shape, transform_clip_shape};
 use crate::canvas_state::InlineLayoutState;
 use crate::mounted::MountedDom;
 use crate::mounted::generated::GeneratedBoxes;
-use crate::systems::coordinates::{ChildSpace, NodeCoordinates, generated_box_coordinates, node_coordinates};
+use crate::systems::coordinates::{
+    ChildSpace, NodeCoordinates, field_clip_rect, generated_box_coordinates, node_coordinates,
+};
 
 /// Identity of a box participating in CSS Appendix E stacking and hit-testing.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -352,6 +354,31 @@ struct CollectorContext<'a> {
 }
 
 impl<'a> CollectorContext<'a> {
+    /// The clips `idx` puts over its own text and its descendants: its
+    /// overflow clip, and a text field's [`field_clip_rect`], in canvas space.
+    fn own_clips(
+        &self,
+        idx: u32,
+        style: &ComputedStyle,
+        coordinates: &NodeCoordinates,
+        cb_width: f32,
+    ) -> impl Iterator<Item = ClipShape> + use<> {
+        let field = self
+            .tree
+            .live_node(idx)
+            .and_then(|live| live.state().taffy_node)
+            .and_then(|node| field_clip_rect(self.tree, self.layout_tree, idx, node, coordinates.border_box))
+            .map(|rect| {
+                transform_clip_shape(
+                    ClipShape::Rect([rect.x, rect.y, rect.width, rect.height]),
+                    coordinates.transform,
+                )
+            });
+        overflow_clip_shape(style, coordinates, cb_width)
+            .into_iter()
+            .chain(field)
+    }
+
     fn next_seq(&mut self) -> usize {
         let seq = self.next_seq;
         self.next_seq += 1;
@@ -389,7 +416,7 @@ impl<'a> CollectorContext<'a> {
         // `StackingContextPlan::clip_path`).
         let mut descendant_clips = filtered_parent_clips;
         let cb_width = containing_block_width(self.tree, self.layout_tree, idx, border.width);
-        if let Some(shape) = overflow_clip_shape(style, &coordinates, cb_width) {
+        for shape in self.own_clips(idx, style, &coordinates, cb_width) {
             descendant_clips.push(ActiveClip {
                 owner_depth: sc_depth,
                 shape,
@@ -506,7 +533,7 @@ impl<'a> CollectorContext<'a> {
 
         let mut descendant_clips = filtered;
         let cb_width = containing_block_width(self.tree, self.layout_tree, idx, coordinates.border_box.width);
-        if let Some(shape) = overflow_clip_shape(style, &coordinates, cb_width) {
+        for shape in self.own_clips(idx, style, &coordinates, cb_width) {
             descendant_clips.push(ActiveClip {
                 owner_depth: depth,
                 shape,
@@ -740,7 +767,7 @@ impl<'a> CollectorContext<'a> {
 
         let mut descendant_clips = filtered;
         let cb_width = containing_block_width(self.tree, self.layout_tree, idx, coordinates.border_box.width);
-        if let Some(shape) = overflow_clip_shape(style, &coordinates, cb_width) {
+        for shape in self.own_clips(idx, style, &coordinates, cb_width) {
             descendant_clips.push(ActiveClip {
                 owner_depth: depth,
                 shape,

@@ -115,6 +115,7 @@ fn accent_color_drives_checked_toggle_slider_and_progress_fills() {
             caret_shown: false,
             selection: 0..0,
             composition_range: None,
+            clip: None,
         };
         crate::systems::controls::append_control_parts(&mut geo, state.view(), idx, &rect, &rect, input, 1.0);
         geo
@@ -303,6 +304,7 @@ fn checkbox_and_radio_style_checkmark_and_indeterminate_across_appearances() {
         caret_shown: false,
         selection: 0..0,
         composition_range: None,
+        clip: None,
     };
 
     let base_chk = node_index(&world, entity, "#base-chk");
