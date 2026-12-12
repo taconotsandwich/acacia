@@ -497,7 +497,7 @@ fast-test-framework-derive:
 [private, group("fast"), group("test-framework")]
 [metadata("id=fast.test-framework-host", "timeout=1200", "host=per-host", "kind=libtest")]
 fast-test-framework-host:
-    cargo test --locked -p acacia-test-host --lib --features player,input
+    cargo test --locked -p acacia-test-host --lib --features player,input,ui
 
 # project test process supervision contracts
 [private, group("fast"), group("test-framework")]

@@ -9,7 +9,9 @@ use acacia_editor_ui::managed_windows::{SHELL_WORLD_HOOKS, ShellWorldHook, WINDO
 use acacia_editor_ui::surfaces::EditorSurfaces;
 use acacia_editor_ui::ui_designer::{UiDesignerElementBox, UiDesignerLength, UiDesignerPosition};
 use acacia_loader::Handle;
+use acacia_ui_api::UiDocumentInstanceId;
 use acacia_ui_core::CompiledUiDocument;
+use acacia_ui_mount::systems::replace_canvas_state_document;
 use acacia_ui_mount::{
     CanvasScaleMode, CanvasScreenMatchMode, CascadingStyleSheets, RenderMode, UICanvas, UICanvasMount, UiDocumentStore,
 };
@@ -33,10 +35,23 @@ struct UiDesignerMount {
     external_stylesheets: Vec<Option<Stylesheet>>,
     watched_css: Vec<String>,
     stylesheets_applied: bool,
+    /// The instance the canvas mounted before it was given another document,
+    /// while the canvas sync has not yet mounted that document: the
+    /// stylesheets and the element snapshot wait for the instance that
+    /// replaces it.
+    replaced_instance: Option<UiDocumentInstanceId>,
     last_error: Option<String>,
 }
 
 impl Resource for UiDesignerMount {}
+
+impl UiDesignerMount {
+    /// Whether `state` shows the document the designer presented, rather than
+    /// the one it replaced on the canvas before the canvas sync ran.
+    fn shows_presented(&self, state: &acacia_ui_mount::MountedUiInstance) -> bool {
+        Some(state.document_instance()) != self.replaced_instance
+    }
+}
 
 pub(super) fn install(app: &mut App) {
     if app.world.get_resource::<UiDesignerMount>().is_some() {
@@ -141,8 +156,10 @@ fn sync_designer_canvas(world: &mut World) {
             mount.watched_css = css_paths;
             mount.stylesheets_applied = false;
             let existing = mount.canvas.filter(|&canvas| world.is_alive(canvas));
-            let canvas = present_preview_document(world, existing, asset, document, request.reference_resolution);
+            let (canvas, replaced) =
+                present_preview_document(world, existing, asset, document, request.reference_resolution);
             mount.canvas = Some(canvas);
+            mount.replaced_instance = replaced;
             mount.loaded = Some((asset, revision));
             mount.path = request.document_path.clone();
             mount.project = project;
@@ -187,7 +204,7 @@ fn sync_designer_canvas(world: &mut World) {
 
         if !mount.stylesheets_applied {
             let store = world.resource_mut::<UiDocumentStore>();
-            if let Some(state) = store.get_mut(canvas) {
+            if let Some(state) = store.get_mut(canvas).filter(|state| mount.shows_presented(state)) {
                 if !mount.external_stylesheets.is_empty() {
                     attach_external_stylesheets(state, &mount.external_stylesheets);
                     mount.stylesheets_applied = true;
@@ -197,7 +214,8 @@ fn sync_designer_canvas(world: &mut World) {
                 }
                 mount.stylesheets_applied = true;
             } else {
-                // Canvas was spawned/replaced this frame; wait for `ui_canvas_sync_system` + layout.
+                // The canvas was spawned or given another document this frame;
+                // wait for `ui_canvas_sync_system` to mount it.
                 dirty = true;
             }
         }
@@ -205,7 +223,7 @@ fn sync_designer_canvas(world: &mut World) {
 
     let extracted = mount.canvas.filter(|&c| world.is_alive(c)).and_then(|canvas| {
         let store = world.resource::<UiDocumentStore>();
-        let state = store.get(canvas)?;
+        let state = store.get(canvas).filter(|state| mount.shows_presented(state))?;
         state.last_layout_size?;
         Some((
             canvas,
@@ -247,22 +265,36 @@ fn sync_designer_canvas(world: &mut World) {
     }
 }
 
+/// Show `document` on the preview canvas: `existing` when there is one, or
+/// a new canvas. A canvas given another document leaves it to the canvas
+/// sync, which unmounts the old one and mounts the new one afresh; a new
+/// revision of the document it shows replaces that document in place, as a
+/// hot reload does. Returns the canvas and, when it was given another
+/// document, the instance the canvas sync unmounts.
 fn present_preview_document(
     world: &mut World,
     existing: Option<Entity>,
     asset: AssetId,
     document: CompiledUiDocument,
     reference_resolution: [f32; 2],
-) -> Entity {
+) -> (Entity, Option<UiDocumentInstanceId>) {
     let handle = Handle::new(asset);
     assert!(handle.set_loading());
     assert!(handle.set_loaded(document));
     if let Some(canvas) = existing {
-        world.resource_mut::<UiDocumentStore>().remove(canvas);
         let component = world.get_component_mut::<UICanvas>(canvas).unwrap();
-        component.document = handle;
+        let switched = component.document.id() != asset;
+        component.document = handle.clone();
         component.reference_resolution = reference_resolution;
-        return canvas;
+        let replaced = match world.resource_mut::<UiDocumentStore>().get_mut(canvas) {
+            Some(state) if switched => Some(state.document_instance()),
+            Some(state) => {
+                replace_canvas_state_document(state, &handle.get().expect("the handle was loaded above"));
+                None
+            }
+            None => None,
+        };
+        return (canvas, replaced);
     }
     let canvas = world.spawn();
     world.add_component(
@@ -286,7 +318,7 @@ fn present_preview_document(
             clock: None,
         },
     );
-    canvas
+    (canvas, None)
 }
 
 /// Give the canvas the sheet of each of its document's stylesheet links, so

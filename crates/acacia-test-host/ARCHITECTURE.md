@@ -98,9 +98,9 @@ same worker listens on loopback TCP instead of stdio.
 - `src/tests/`: session budgets and faults, the worker loop, evidence
   stores and baselines, remote transfer, input, UI, managed discovery,
   native runs and the TCP transport.
-- Steps: `fast.test-framework-host` and `fast.test-framework-host-docs`
-  (`player,input`). End-to-end runs through packaged players are
-  `acacia-test-runner`'s steps.
+- Steps: `fast.test-framework-host` (`player,input,ui`) and
+  `fast.test-framework-host-docs` (`player,input`). End-to-end runs
+  through packaged players are `acacia-test-runner`'s steps.
 
 ## Entry points
 

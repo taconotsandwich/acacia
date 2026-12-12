@@ -88,6 +88,10 @@ Package: `acacia-ui`. Zone: tooling.
     runtime cascades them, so an edit lands in the source that wins.
     Both use the same selector specificity counts and split `class` on
     ASCII whitespace, as the compiler does.
+11. The designer canvas leaves a switch to another document to the canvas
+    sync, which unmounts the old one and mounts the new one; a new
+    revision of the previewed document replaces it in place, as a hot
+    reload does. Linked stylesheets go to the instance showing it.
 
 ## Dependencies
 
