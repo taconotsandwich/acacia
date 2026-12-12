@@ -50,10 +50,9 @@ Package: `acacia-ui`. Zone: runtime.
 - `StyleResolver` with `StyleContext`: the cascade; `ComputedStyle` is
   its result. `StyleContext` carries the media environment, the query
   containers and the `units::FontMetrics` that measures `ch` and `ex`.
-- `Declaration`, `SpecifiedValue`, `SpecifiedOrigin`: what an authored
-  rule or inline `style` attribute says before the cascade reads it;
-  bound numeric inputs update custom properties in place on the element's
-  inline declarations via `Declaration::set_custom_property_number`.
+- `Declaration`, `SpecifiedValue`, `SpecifiedOrigin`: what a rule or
+  inline `style` says before the cascade reads it; bound numeric inputs
+  update custom properties in place through `set_custom_property_number`.
 
 ## Invariants and decisions
 
@@ -102,22 +101,16 @@ Package: `acacia-ui`. Zone: runtime.
 11. `apply_changed` compares a row's field and writes it in place so
     unchanged or repeated declarations keep existing storage.
 12. Font-relative units follow CSS Values 4 § 6.1.1. The cascade reads
-    the winning `font-size`, then `font-family`, `font-weight` and
-    `font-style`, then `line-height`, before any other declaration, so
-    `em`, `ch`, `ex` and `lh` elsewhere measure the font and line height
-    the element settled on; in `font-size` they are the parent's, and so
-    is `lh` in `line-height`. `ch` and `ex` are the `0` advance and
-    x-height of the first available font, asked of
-    `StyleContext::fonts`, and half an em when the font states neither.
-    `rem` and `rlh` are the root's font size and line height, held on
-    every `ComputedStyle`, and the initial ones in the root's own
-    `font-size` and `line-height`.
-13. Math functions are typed as CSS Values 4 § 10.9 types them: `*` and
-    `/` multiply and divide the operands' types, every other operator
-    takes terms of one type, and only the whole function must be one
-    simple type. In a `<length-percentage>` a percentage is typed as a
-    length; what needs a percentage basis stays an interned `LengthCalc`
-    tree, and everything else folds where it is parsed.
+    the winning font size, family, weight, style and line height first,
+    so `em`, `ch`, `ex` and `lh` elsewhere measure the element's own, and
+    in `font-size` (and `lh` in `line-height`) the parent's. `ch` and `ex`
+    come from `StyleContext::fonts`, or half an em; `rem` and `rlh` from
+    the root values every `ComputedStyle` carries.
+13. Math functions are typed per CSS Values 4 § 10.9: `*` and `/`
+    multiply and divide types, other operators take one type, and only
+    the whole function must be one simple type. In `<length-percentage>`
+    a percentage is a length; a tree that needs the basis stays an
+    interned `LengthCalc`, and the rest folds where it is parsed.
 
 ## Dependencies
 

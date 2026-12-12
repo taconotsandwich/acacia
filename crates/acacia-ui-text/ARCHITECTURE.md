@@ -11,9 +11,6 @@ Package: `acacia-ui`. Zone: runtime.
 - Owns `FontSystem` (a `cosmic-text` font database plus `@font-face`
   registration, family fallback and slant selection) and the `Font`
   asset with its `FontLoader`.
-- Measures `ch` and `ex` for the style cascade: `FontMetricsSource`
-  answers `acacia-ui-style`'s `units::FontMetrics` with the `0` advance
-  and x-height of a family list's first available font.
 - Owns text preparation (`white-space` collapsing, `text-transform`
   cased in each fragment's content language) with a byte mapping back
   to the authored source, and shaping through
@@ -109,13 +106,11 @@ Package: `acacia-ui`. Zone: runtime.
    and its dot apart in both cases. It is read at preparation; the
    `cosmic-text` buffer takes no per-run language, so it does not reach
    OpenType language systems or font fallback.
-10. `ch` and `ex` measure the face shaping would set a family list in:
-    its first family a face answers (through the same family chain the
-    shaper resolves), else the database's sans-serif, at the requested
-    weight and slant. A face with no `0` or no x-height leaves that
-    metric unmeasured, and the cascade uses half an em. A
-    `FontMetricsSource` stays the same snapshot until the database's
-    face count changes, so its readers restyle only when fonts are added.
+10. `ch` and `ex` measure the face shaping would pick for a family list
+    (its first family a face answers, else the sans-serif) at the
+    requested weight and slant; a face with no `0` or x-height leaves the
+    cascade's half em. A `FontMetricsSource` keeps its snapshot until the
+    face count changes, so readers restyle only when fonts are added.
 
 ## Dependencies
 
