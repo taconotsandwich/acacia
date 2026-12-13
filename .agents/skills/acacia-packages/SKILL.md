@@ -54,10 +54,13 @@ just packages plan [--engine-profile <selector>] [--format json|shell] [--manife
   `editor_cli_cargo_features` (`acacia-editor-cli`),
   `play_child_cargo_features` (`acacia-play-child`, with default features
   off: combined with `play-backend,gamepad,input-maps,node-references` for
-  the prebuilt child; a generated Play image combines `play-backend` and
-  `dimension-2d,dimension-3d` with the project's `[build.features]` switch
-  features (`gamepad`, `input-maps`, `node-references`) selected through
-  `play_cargo_features()`), `cli_cargo_features` (`acacia-cli`, combined with
+  the prebuilt child; generated Play images combine `dimension-2d,dimension-3d`
+  and the project's `[build.features]` switch features (`gamepad`,
+  `input-maps`, `node-references`) selected through `play_cargo_features()`
+  with `play-backend` for Play, `project-tests` for discovery and
+  `TestHost::App` Play-test images under `play/tests`, or
+  `editor-project-tests` for `TestHost::Editor` authoring-test images under
+  `play/editor-tests`), `cli_cargo_features` (`acacia-cli`, combined with
   `build,run,test,import`, plus `lighting` if `acacia-rendering3d` is
   enabled and `editor` if `acacia-editor` is enabled),
   `import_cargo_features` (`acacia-import --bin acacia-import-worker`,
