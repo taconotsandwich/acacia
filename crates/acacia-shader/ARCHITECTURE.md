@@ -37,16 +37,17 @@ Package: `acacia-rendering`. Zone: runtime.
 
 ## Key types
 
-- `ShaderLibrary`: every baked variant, `VariantKey` to
-  `ShaderArtifactPackage` (one artifact per backend). A duplicate key is
-  `ShaderLibraryError::DuplicateVariant`.
+- `ShaderLibrary`: baked `VariantKey` to `ShaderArtifactPackage` map (one
+  artifact per backend). `merge_from` merges another library atomically;
+  a duplicate key is `ShaderLibraryError::DuplicateVariant`.
 - `VariantKey`: a shader name and its sorted define set.
 - `Shader`: the runtime asset. It holds a `VariantKey` and, with
   `compute`, its `ComputeShaderMetadata`; it carries no source.
 - `ShaderVariantCache`: the resource mapping `VariantKey` to
   `GpuShaderModuleId`. `get_or_create` builds the module through
   `ShaderModuleStore` and rebuilds one whose handle went stale; `clear`
-  destroys them all.
+  destroys them all; `replace_library` swaps the library and destroys
+  only entries whose baked package changed or disappeared.
 - `ShaderVariantSet`: a root source, its includes and its define sets;
   `validate_variant_set` yields one `ComposedVariant` per define set.
 - `SourceMap`: composed-output lines back to file and line, so
