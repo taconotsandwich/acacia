@@ -878,3 +878,343 @@ fn dynamic_field_entry_contains_reference_rid_covers_every_kind_and_role() {
     )
     .contains_reference_rid());
 }
+
+#[test]
+fn parse_validates_two_implementers_and_layout_and_schema_fingerprints() {
+    let make_ref_entry = |name: &str| {
+        let type_id = xxhash_rust::xxh64::xxh64(name.as_bytes(), 0);
+        ReferenceTypeEntry {
+            full_name: name.into(),
+            factory_eligible: true,
+            field_blob: FieldBlobEntry {
+                network_schema_id: 0,
+                type_id,
+                layout_fingerprint: 0,
+                blob_size: 4,
+                blob_alignment: 4,
+                fields: vec![FieldEntry {
+                    former_names: Vec::new(),
+                    replication: Default::default(),
+                    type_tag: DYNAMIC_TAG_I32,
+                    ecs_offset: 0,
+                    name: "Power".into(),
+                }],
+                dynamic_fields: Vec::new(),
+                default_blob: vec![0; 4],
+                dynamic_defaults: Vec::new(),
+            },
+        }
+    };
+    let ref_alpha = make_ref_entry("Game.Alpha");
+    let ref_beta = make_ref_entry("Game.Beta");
+    let script_entry = crate::field_map::reflection::seal_script_layout_fingerprint(FieldBlobEntry {
+        network_schema_id: 0,
+        type_id: 0x51,
+        layout_fingerprint: 0,
+        blob_size: 8,
+        blob_alignment: 8,
+        fields: vec![FieldEntry {
+            former_names: Vec::new(),
+            replication: Default::default(),
+            type_tag: FIELD_TAG_REFERENCE_RID,
+            ecs_offset: 0,
+            name: "Ability".into(),
+        }],
+        dynamic_fields: Vec::new(),
+        default_blob: vec![0; 8],
+        dynamic_defaults: Vec::new(),
+    })
+    .unwrap();
+    let bindings = vec![ReferenceBinding {
+        owner_kind: SerializedTypeOwnerKind::Script,
+        owner_type_id: 0x51,
+        field_name: "Ability".into(),
+        role: ReferenceFieldRole::Fixed,
+        contract_id: ReferenceContractId(0),
+    }];
+    let contract = ReferenceContract {
+        declared_type: "Game.IAbility".into(),
+        implementers: vec![
+            ReferenceImplementer {
+                full_name: "Game.Alpha".into(),
+                type_id: ref_alpha.field_blob.type_id,
+            },
+            ReferenceImplementer {
+                full_name: "Game.Beta".into(),
+                type_id: ref_beta.field_blob.type_id,
+            },
+        ],
+    };
+    let resource = FieldMapResource::from_metadata(FieldMapMetadata {
+        script_types: vec![script_entry.clone()],
+        reference_types: vec![ref_alpha.clone(), ref_beta.clone()],
+        reference_contracts: vec![contract],
+        reference_bindings: bindings,
+    });
+    let alpha_layout_id = crate::reference_table::fingerprints::reference_layout_fingerprint(
+        &resource,
+        resource.reference_type_by_id(ref_alpha.field_blob.type_id).unwrap(),
+    )
+    .unwrap()
+    .0
+    .get();
+    let beta_layout_id = crate::reference_table::fingerprints::reference_layout_fingerprint(
+        &resource,
+        resource.reference_type_by_id(ref_beta.field_blob.type_id).unwrap(),
+    )
+    .unwrap()
+    .0
+    .get();
+
+    let build = |contract_names: [&str; 2],
+                 ref_names: [&str; 2],
+                 script_layout_xor: u64,
+                 script_schema_xor: u64,
+                 first_ref_layout_xor: u64| {
+        let mut data = Vec::new();
+        data.extend_from_slice(MAGIC);
+        data.extend_from_slice(&FIELD_MAP_VERSION.to_le_bytes());
+        data.extend_from_slice(&1u16.to_le_bytes());
+        write_test_string(&mut data, "Game.IAbility");
+        data.extend_from_slice(&2u16.to_le_bytes());
+        for name in contract_names {
+            write_test_string(&mut data, name);
+            let id = xxhash_rust::xxh64::xxh64(name.as_bytes(), 0);
+            data.extend_from_slice(&id.to_le_bytes());
+        }
+
+        data.extend_from_slice(&1u16.to_le_bytes());
+        data.extend_from_slice(&0x51u64.to_le_bytes());
+        data.extend_from_slice(&(script_entry.layout_fingerprint ^ script_layout_xor).to_le_bytes());
+        data.extend_from_slice(&(script_entry.network_schema_id ^ script_schema_xor).to_le_bytes());
+        data.extend_from_slice(&8u32.to_le_bytes());
+        data.extend_from_slice(&8u32.to_le_bytes());
+        data.extend_from_slice(&1u16.to_le_bytes());
+        data.push(FIELD_TAG_REFERENCE_RID);
+        data.push(0);
+        data.extend_from_slice(&0u16.to_le_bytes());
+        data.extend_from_slice(&0u16.to_le_bytes());
+        write_test_string(&mut data, "Ability");
+        data.extend_from_slice(&0u16.to_le_bytes());
+        data.extend_from_slice(&0u16.to_le_bytes());
+        let script_defaults = br#"{"Ability":null}"#;
+        data.extend_from_slice(&(script_defaults.len() as u32).to_le_bytes());
+        data.extend_from_slice(script_defaults);
+
+        data.extend_from_slice(&2u16.to_le_bytes());
+        for (index, name) in ref_names.into_iter().enumerate() {
+            let id = xxhash_rust::xxh64::xxh64(name.as_bytes(), 0);
+            let mut layout_id = if name == "Game.Alpha" {
+                alpha_layout_id
+            } else {
+                beta_layout_id
+            };
+            if index == 0 {
+                layout_id ^= first_ref_layout_xor;
+            }
+            write_test_string(&mut data, name);
+            data.push(1);
+            data.extend_from_slice(&id.to_le_bytes());
+            data.extend_from_slice(&layout_id.to_le_bytes());
+            data.extend_from_slice(&0u64.to_le_bytes());
+            data.extend_from_slice(&4u32.to_le_bytes());
+            data.extend_from_slice(&4u32.to_le_bytes());
+            data.extend_from_slice(&1u16.to_le_bytes());
+            data.push(DYNAMIC_TAG_I32);
+            data.push(0);
+            data.extend_from_slice(&u16::MAX.to_le_bytes());
+            data.extend_from_slice(&0u16.to_le_bytes());
+            write_test_string(&mut data, "Power");
+            data.extend_from_slice(&0u16.to_le_bytes());
+            data.extend_from_slice(&0u16.to_le_bytes());
+            let ref_defaults = br#"{"Power":0}"#;
+            data.extend_from_slice(&(ref_defaults.len() as u32).to_le_bytes());
+            data.extend_from_slice(ref_defaults);
+        }
+        data
+    };
+
+    let valid = parse_field_map(&build(["Game.Alpha", "Game.Beta"], ["Game.Alpha", "Game.Beta"], 0, 0, 0))
+        .expect("sorted multi-implementer field map should parse");
+    assert_eq!(valid.reference_contracts[0].implementers.len(), 2);
+    assert_eq!(
+        valid
+            .reference_types
+            .iter()
+            .map(|entry| entry.full_name.as_str())
+            .collect::<Vec<_>>(),
+        vec!["Game.Alpha", "Game.Beta"]
+    );
+
+    assert!(
+        parse_field_map(&build(["Game.Beta", "Game.Alpha"], ["Game.Alpha", "Game.Beta"], 0, 0, 0))
+            .unwrap_err()
+            .to_string()
+            .contains("implementers must be in strict ordinal fullName order")
+    );
+    assert!(
+        parse_field_map(&build(["Game.Alpha", "Game.Beta"], ["Game.Beta", "Game.Alpha"], 0, 0, 0))
+            .unwrap_err()
+            .to_string()
+            .contains("reference types must be in strict ordinal fullName order")
+    );
+    assert!(
+        parse_field_map(&build(["Game.Alpha", "Game.Beta"], ["Game.Alpha", "Game.Beta"], 1, 0, 0))
+            .unwrap_err()
+            .to_string()
+            .contains("ships layout fingerprint")
+    );
+    assert!(
+        parse_field_map(&build(["Game.Alpha", "Game.Beta"], ["Game.Alpha", "Game.Beta"], 0, 1, 0))
+            .unwrap_err()
+            .to_string()
+            .contains("ships network schema ID")
+    );
+    assert!(
+        parse_field_map(&build(["Game.Alpha", "Game.Beta"], ["Game.Alpha", "Game.Beta"], 0, 0, 1))
+            .unwrap_err()
+            .to_string()
+            .contains("ships layout fingerprint")
+    );
+}
+
+#[test]
+fn parse_validates_reference_defaults_across_multiple_scripts_and_dynamic_aggregates() {
+    let helper_script = crate::field_map::reflection::seal_script_layout_fingerprint(FieldBlobEntry {
+        network_schema_id: 0,
+        type_id: 0x52,
+        layout_fingerprint: 0,
+        blob_size: 4,
+        blob_alignment: 4,
+        fields: vec![FieldEntry {
+            former_names: Vec::new(),
+            replication: Default::default(),
+            type_tag: DYNAMIC_TAG_I32,
+            ecs_offset: 0,
+            name: "Health".into(),
+        }],
+        dynamic_fields: Vec::new(),
+        default_blob: vec![10, 0, 0, 0],
+        dynamic_defaults: Vec::new(),
+    })
+    .unwrap();
+    let template = build_reference_field_map_bin();
+    let ref_defaults_marker = br#"{"Ability":null,"Abilities":null,"Lookup":null,"Nested":null}"#;
+    let first_defaults_pos = template
+        .windows(ref_defaults_marker.len())
+        .position(|window| window == ref_defaults_marker)
+        .expect("script 0x51 defaults");
+    let after_first_script = first_defaults_pos + ref_defaults_marker.len();
+    let script_count_pos = template
+        .windows(8)
+        .position(|window| window == 0x51u64.to_le_bytes())
+        .expect("script 0x51 type id")
+        - 2;
+
+    let build_with_first_defaults = |first_defaults: &[u8]| {
+        let mut data = Vec::new();
+        data.extend_from_slice(&template[..script_count_pos]);
+        data.extend_from_slice(&2u16.to_le_bytes());
+        data.extend_from_slice(&template[script_count_pos + 2..first_defaults_pos - 4]);
+        data.extend_from_slice(&(first_defaults.len() as u32).to_le_bytes());
+        data.extend_from_slice(first_defaults);
+
+        data.extend_from_slice(&helper_script.type_id.to_le_bytes());
+        data.extend_from_slice(&helper_script.layout_fingerprint.to_le_bytes());
+        data.extend_from_slice(&helper_script.network_schema_id.to_le_bytes());
+        data.extend_from_slice(&4u32.to_le_bytes());
+        data.extend_from_slice(&4u32.to_le_bytes());
+        data.extend_from_slice(&1u16.to_le_bytes());
+        data.push(DYNAMIC_TAG_I32);
+        data.push(0);
+        data.extend_from_slice(&u16::MAX.to_le_bytes());
+        data.extend_from_slice(&0u16.to_le_bytes());
+        write_test_string(&mut data, "Health");
+        data.extend_from_slice(&0u16.to_le_bytes());
+        data.extend_from_slice(&0u16.to_le_bytes());
+        let helper_defaults = br#"{"Health":10}"#;
+        data.extend_from_slice(&(helper_defaults.len() as u32).to_le_bytes());
+        data.extend_from_slice(helper_defaults);
+
+        data.extend_from_slice(&template[after_first_script..]);
+        data
+    };
+
+    let valid = parse_field_map(&build_with_first_defaults(
+        br#"{"Ability":null,"Abilities":null,"Lookup":null,"Nested":[{"Ability":null},{"Ability":0}]}"#,
+    ))
+    .expect("two-script map with canonical aggregate reference defaults should parse");
+    assert_eq!(valid.script_types.len(), 2);
+
+    assert!(parse_field_map(&build_with_first_defaults(
+        br#"{"Ability":null,"Abilities":[1],"Lookup":null,"Nested":null}"#,
+    ))
+    .unwrap_err()
+    .to_string()
+    .contains("reference collection Abilities must be null"));
+
+    assert!(parse_field_map(&build_with_first_defaults(
+        br#"{"Ability":null,"Abilities":null,"Lookup":null,"Nested":[{"Ability":1}]}"#,
+    ))
+    .unwrap_err()
+    .to_string()
+    .contains("reference leaf Nested.Ability must be null or RID zero"));
+}
+
+#[test]
+fn field_map_resource_queries_named_types_network_schema_packet_fields_and_extension() {
+    use std::collections::BTreeMap;
+
+    let metadata = parse_field_map(&build_reference_field_map_bin()).unwrap();
+    let implementer_id = xxhash_rust::xxh64::xxh64(b"Game.FireAbility", 0);
+    let mut resource = FieldMapResource::from_metadata(metadata);
+    resource.register_name("Game.AbilityUser".to_owned(), 0x51);
+
+    let named = resource
+        .named_script_types()
+        .map(|(name, entry)| (name.to_owned(), entry.type_id))
+        .collect::<BTreeMap<_, _>>();
+    assert_eq!(named, BTreeMap::from([("Game.AbilityUser".to_owned(), 0x51)]));
+
+    let script_entry = resource.get_by_id(0x51).unwrap().clone();
+    assert_eq!(
+        resource.network_schema_for_fields(&script_entry),
+        Ok(script_entry.network_schema_id)
+    );
+
+    let packet_ids = resource.reference_packet_field_ids(implementer_id).unwrap();
+    assert_eq!(packet_ids.id_for_name("Power"), Some(1));
+    assert_eq!(packet_ids.len(), 1);
+    assert!(resource.reference_packet_field_ids(0x9999).is_err());
+
+    let extra_id = xxhash_rust::xxh64::xxh64(b"Game.Extra", 0);
+    let extra_entry = crate::field_map::reflection::seal_script_layout_fingerprint(FieldBlobEntry {
+        network_schema_id: 0,
+        type_id: extra_id,
+        layout_fingerprint: 0,
+        blob_size: 4,
+        blob_alignment: 4,
+        fields: vec![FieldEntry {
+            former_names: Vec::new(),
+            replication: ReplicationPolicy::replicated(false, false),
+            type_tag: DYNAMIC_TAG_I32,
+            ecs_offset: 0,
+            name: "Charges".into(),
+        }],
+        dynamic_fields: Vec::new(),
+        default_blob: vec![0; 4],
+        dynamic_defaults: Vec::new(),
+    })
+    .unwrap();
+    let computed_schema = resource.network_schema_for_fields(&extra_entry).unwrap();
+    assert_ne!(computed_schema, 0);
+    assert_ne!(computed_schema, 1);
+    assert_eq!(computed_schema, extra_entry.network_schema_id);
+    let extended = resource.with_script_types([extra_entry]).unwrap();
+    assert_eq!(extended.script_types().count(), 2);
+    assert!(extended.get_by_id(0x51).is_some());
+    assert!(extended.get_by_id(extra_id).is_some());
+    assert!(extended.reference_type_by_id(implementer_id).is_some());
+    assert_eq!(extended.reference_contracts().len(), 1);
+    assert_eq!(extended.reference_bindings().len(), 4);
+}

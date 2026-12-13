@@ -354,6 +354,45 @@ fn parse_rejects_invalid_dynamic_reference_default() {
 }
 
 #[test]
+fn parse_accepts_empty_uuid_string_in_dynamic_reference_collection_default() {
+    let empty_target = DynamicFieldEntry {
+        former_names: Vec::new(),
+        replication: Default::default(),
+        element_layout: Vec::new(),
+        key_layout: Vec::new(),
+        value_layout: Vec::new(),
+        kind: DynamicFieldKind::List,
+        element_tag: FIELD_TAG_NODE_REF,
+        key_tag: 0,
+        value_tag: 0,
+        name: "Targets".to_owned(),
+    };
+    let empty_entry = crate::field_map::reflection::seal_script_layout_fingerprint(FieldBlobEntry {
+        network_schema_id: 0,
+        type_id: 0xBAD4,
+        layout_fingerprint: 0,
+        blob_size: 0,
+        blob_alignment: 1,
+        fields: Vec::new(),
+        dynamic_fields: vec![empty_target],
+        default_blob: Vec::new(),
+        dynamic_defaults: vec![DynamicFieldDefault {
+            name: "Targets".to_owned(),
+            bytes: {
+                let mut payload = 1i32.to_le_bytes().to_vec();
+                payload.extend_from_slice(&[0; 16]);
+                payload
+            },
+        }],
+    })
+    .expect("seal canonical v1 field-map fixture");
+    let empty_uuid_data =
+        replace_single_entry_defaults(build_field_map_bin(&[empty_entry.clone()]), r#"{"Targets":[""]}"#);
+    let parsed = parse_field_map(&empty_uuid_data).unwrap();
+    assert_eq!(parsed.script_types, vec![empty_entry]);
+}
+
+#[test]
 fn parse_multiple_entries() {
     let entries = vec![
         crate::field_map::reflection::seal_script_layout_fingerprint(FieldBlobEntry {
