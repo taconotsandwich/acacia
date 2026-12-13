@@ -53,6 +53,7 @@ pub fn import_project_asset_with_options(
     let outcome = import_project_file(service, &source_file, options)?;
     state.set_assets(load_asset_registry(service, &project_dir)?);
     state.clear_asset_import_diagnostics_for_outcomes(std::slice::from_ref(&outcome));
+    sync_store_compiled_diagnostics(service, &project_dir, state, &[]);
     state.report_info(
         format!("Imported asset {relative_path} with importer {}.", outcome.importer_id),
         "assets",
@@ -105,6 +106,7 @@ pub fn reimport_project_asset(
     state.clear_asset_import_diagnostics_for_outcomes(std::slice::from_ref(&outcome));
     let downstream = downstream_sources(&service.dependency_index()?, &source_key);
     state.clear_asset_import_diagnostics_for_paths(&downstream);
+    sync_store_compiled_diagnostics(service, &project_dir, state, &[]);
     state.report_info(
         format!("Reimported asset {source_path} with importer {}.", outcome.importer_id),
         "assets",
@@ -162,6 +164,9 @@ pub fn apply_background_import_outcome(
         super::asset_replays_stranded(store.generation_sha256(), asset_replays_from),
     );
     state.clear_asset_import_diagnostics_for_outcomes(outcomes);
+    if let Some(manifest) = store.manifest(service.target()) {
+        state.sync_compiled_asset_diagnostics(manifest, &[]);
+    }
     match outcomes {
         [] => {}
         [outcome] => state.report_info(
@@ -224,11 +229,12 @@ pub(super) fn import_project_asset_sources(
     let cancellation = ImportBatchCancellation::new();
     let completion =
         service.import_files_with_progress(&source_files, ImportOptions { force: true }, &cancellation, |_| {})?;
-    let (generation_sha256, outcomes) = match completion {
+    let (generation_sha256, outcomes, compiled_diagnostics) = match completion {
         ImportBatchCompletion::Published {
             generation_sha256,
             outcomes,
-        } => (generation_sha256, outcomes),
+            compiled_diagnostics,
+        } => (generation_sha256, outcomes, compiled_diagnostics),
         ImportBatchCompletion::Cancelled => {
             unreachable!("a fresh selected import cancellation token cannot be cancelled")
         }
@@ -246,12 +252,28 @@ pub(super) fn import_project_asset_sources(
         .map(|(selected_path, _)| format!("assets/{selected_path}"))
         .collect::<Vec<_>>();
     state.clear_asset_import_diagnostics_for_paths(&selected_source_paths);
+    if let Some(manifest) = store.manifest(service.target()) {
+        state.sync_compiled_asset_diagnostics(manifest, &compiled_diagnostics);
+    }
     refresh_data_asset_type_names(state, &project_dir);
     let imported = selected
         .iter()
         .filter_map(|(selected_path, _)| published_selected_asset_id(&store, service.target(), selected_path))
         .collect();
     Ok(imported)
+}
+
+fn sync_store_compiled_diagnostics(
+    service: &ProjectImportService,
+    project_dir: &std::path::Path,
+    state: &mut EditorState,
+    emitted: &[acacia_import::CompiledAssetDiagnostic],
+) {
+    if let Ok(store) = ProjectImportStore::open(project_dir)
+        && let Some(manifest) = store.manifest(service.target())
+    {
+        state.sync_compiled_asset_diagnostics(manifest, emitted);
+    }
 }
 
 fn published_selected_asset_id(

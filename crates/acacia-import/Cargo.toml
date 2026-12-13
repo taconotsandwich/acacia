@@ -69,6 +69,12 @@ import-worker-fixtures = [
     "acacia-graph-import?/import-worker-fixtures",
     "acacia-video-import?/import-worker-fixtures",
 ]
+shader-compiler = [
+    "acacia-rendering",
+    "dep:acacia-rendering-shader-aot",
+    "dep:acacia-shader",
+    "dep:acacia-shader-aot",
+]
 acacia-core = []
 acacia-input = ["acacia-core"]
 acacia-animation3d = [
@@ -218,8 +224,12 @@ acacia-loader = { path = "../acacia-loader", features = ["hot-reload"] }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "authoring", "scripting", "node-references"] }
 acacia-paths = { path = "../acacia-paths" }
 acacia-project = { path = "../acacia-project" }
-# Importers emit CPU asset data only. Rendering is selected by runtime
-# packages, not by the offline import pipeline.
+# Stage 1 importers emit CPU asset data only. Stage 2 project shader and
+# material compilation lives behind the opt-in `shader-compiler` feature so
+# `acacia-import-worker` never links naga or backend shader compilers.
+acacia-rendering-shader-aot = { path = "../acacia-rendering-shader-aot", optional = true }
+acacia-shader = { path = "../acacia-shader", optional = true }
+acacia-shader-aot = { path = "../acacia-shader-aot", optional = true }
 acacia-animation2d-import = { path = "../acacia-animation2d-import", optional = true }
 acacia-rendering2d-import = { path = "../acacia-rendering2d-import", optional = true }
 acacia-tilemap-import = { path = "../acacia-tilemap-import", optional = true }

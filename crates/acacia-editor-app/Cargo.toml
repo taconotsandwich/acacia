@@ -420,6 +420,7 @@ editor-package-acacia-rendering = [
     "acacia-import/acacia-rendering",
     "acacia-editor-shaders/acacia-rendering",
     "acacia-rendering-editor/host",
+    "acacia-import/shader-compiler",
     "dep:acacia-rendering-editor",
 ]
 editor-package-acacia-rendering2d = [

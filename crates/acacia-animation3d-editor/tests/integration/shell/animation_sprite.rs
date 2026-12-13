@@ -349,6 +349,7 @@ impl SpriteProject {
                 let acacia_import::ImportBatchCompletion::Published {
                     outcomes,
                     generation_sha256,
+                    ..
                 } = completion
                 else {
                     panic!("nothing cancelled this import");

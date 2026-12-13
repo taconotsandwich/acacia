@@ -207,6 +207,7 @@ fn a_background_import_drops_the_asset_steps_whose_source_changed() {
     let acacia_import::ImportBatchCompletion::Published {
         outcomes,
         generation_sha256,
+        ..
     } = completion
     else {
         panic!("the background import publishes a generation");
@@ -290,6 +291,7 @@ fn delayed_background_completion(undo_before_completion: bool) {
     let acacia_import::ImportBatchCompletion::Published {
         outcomes,
         generation_sha256,
+        ..
     } = service
         .import_files_with_progress(
             std::slice::from_ref(&source),
@@ -364,6 +366,7 @@ fn unrelated_import_preserves_curve_undo_and_redo() {
         let acacia_import::ImportBatchCompletion::Published {
             outcomes,
             generation_sha256,
+            ..
         } = service
             .import_files_with_progress(
                 std::slice::from_ref(&unrelated),

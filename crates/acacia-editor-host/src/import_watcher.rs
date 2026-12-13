@@ -329,6 +329,7 @@ impl ImportWatcher {
                             ImportBatchCompletion::Published {
                                 outcomes,
                                 generation_sha256,
+                                compiled_diagnostics,
                             },
                             Some(dependency_index),
                         ) => {
@@ -360,15 +361,18 @@ impl ImportWatcher {
                                     self.spawn_dependency_index_retry();
                                 }
                             }
+                            let mut diagnostics_changed = false;
                             let apply = {
                                 let session = &mut *session;
                                 let apply = session.apply_background_import(&outcomes, &generation_sha256);
                                 if apply.is_success() {
                                     session.clear_import_diagnostics_for_sources(&flight.batch);
+                                    diagnostics_changed =
+                                        session.sync_compiled_asset_diagnostics(&compiled_diagnostics);
                                 }
                                 apply
                             };
-                            let effect = apply_background_import_terminal(
+                            let mut effect = apply_background_import_terminal(
                                 session,
                                 flight,
                                 BackgroundImportResult::Published {
@@ -376,6 +380,12 @@ impl ImportWatcher {
                                     apply,
                                 },
                             );
+                            if diagnostics_changed || !compiled_diagnostics.is_empty() {
+                                record_refresh(
+                                    &mut effect.refresh_hints,
+                                    &[EditorRefreshHint::Inspector, EditorRefreshHint::Console],
+                                );
+                            }
                             changes.extend(effect.changes);
                             if let Some(batch) = effect.retry_batch {
                                 self.held_retries.hold_with_unavailable(batch.paths, batch.unavailable);
@@ -491,6 +501,9 @@ pub mod fixture;
 #[cfg(test)]
 #[path = "tests/import_watcher/package_reload_tests/mod.rs"]
 mod package_reload_tests;
+#[cfg(all(test, feature = "import-worker-fixtures"))]
+#[path = "tests/import_watcher/project_materials_tests.rs"]
+mod project_materials_tests;
 #[cfg(test)]
 #[path = "tests/import_watcher/queue_tests/mod.rs"]
 mod queue_tests;

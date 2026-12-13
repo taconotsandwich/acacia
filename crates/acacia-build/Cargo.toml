@@ -70,6 +70,7 @@ acacia-rendering = [
     "acacia-import/acacia-rendering",
     "dep:acacia-render",
     "dep:acacia-shader",
+    "acacia-import/shader-compiler",
     "dep:acacia-shader-aot",
     "dep:acacia-shader-groups",
     "dep:acacia-rendering-shader-aot",

@@ -132,6 +132,7 @@ pub(super) fn spawn_failed_load_retry(
                         completion: ImportBatchCompletion::Published {
                             outcomes,
                             generation_sha256,
+                            compiled_diagnostics: Vec::new(),
                         },
                         dependency_index: Some(dependency_index),
                     }

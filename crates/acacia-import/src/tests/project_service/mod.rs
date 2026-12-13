@@ -366,6 +366,8 @@ include!("editor_target_tests.rs");
 include!("selected_batch_tests.rs");
 include!("cache_recovery_tests.rs");
 include!("failed_load_tests.rs");
+#[cfg(feature = "shader-compiler")]
+mod project_materials_tests;
 
 struct ActivationFixture {
     _project: tempfile::TempDir,

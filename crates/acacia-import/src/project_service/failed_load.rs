@@ -62,14 +62,17 @@ impl ProjectImportService {
             return Ok(FailedLoadRetry::AlreadyRetried);
         }
         let failure = self.failed_load_failure(failed, &source, &importer_id);
-        let outcomes = transaction.reimport_failed_load(source, failure)?;
+        let mut outcomes = transaction.reimport_failed_load(source, failure)?;
         let fresh = outcomes
             .iter()
             .filter(|outcome| outcome.executed)
             .filter_map(|outcome| transaction.manifest().record_for_output(outcome.asset_id))
             .flat_map(|record| record.outputs.iter().map(|output| output.object_sha256.clone()))
             .collect::<Vec<_>>();
-        transaction.commit()?;
+        let (_, stage2) = transaction.commit_with_stage2()?;
+        if let Some(stage2) = stage2 {
+            merge_stage2_outcomes(&mut outcomes, &stage2);
+        }
         self.inner
             .retried_loads
             .lock()

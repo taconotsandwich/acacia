@@ -123,10 +123,21 @@ struct AssetFailure {
     message: String,
 }
 
+fn metal_fingerprint_for_host(
+    sorted_backends: &[ShaderBackend],
+    has_inputs: bool,
+) -> Result<Option<[u8; 32]>, ShaderLibraryBuildError> {
+    if cfg!(target_os = "macos") && sorted_backends.contains(&ShaderBackend::Metal) && has_inputs {
+        Ok(Some(metal_toolchain_fingerprint()?))
+    } else {
+        Ok(None)
+    }
+}
+
 /// Compute the deterministic stamp covering the compiler version, public ABI,
 /// backend selection, Metal toolchain fingerprint (when Metal is requested on
-/// non-empty inputs), capability/editor-only flags, and the sorted project
-/// shader and material input set.
+/// macOS with non-empty inputs), capability/editor-only flags, and the sorted
+/// project shader and material input set.
 pub fn project_material_compiler_stamp(
     backends: &[ShaderBackend],
     allow_compute: bool,
@@ -134,11 +145,7 @@ pub fn project_material_compiler_stamp(
     inputs: &[(AssetId, &str, [u8; 32])],
 ) -> Result<[u8; 32], ShaderLibraryBuildError> {
     let sorted_backends = sorted_unique_backends(backends)?;
-    let metal_fingerprint = if sorted_backends.contains(&ShaderBackend::Metal) && !inputs.is_empty() {
-        Some(metal_toolchain_fingerprint()?)
-    } else {
-        None
-    };
+    let metal_fingerprint = metal_fingerprint_for_host(&sorted_backends, !inputs.is_empty())?;
     Ok(compute_stamp(
         &sorted_backends,
         metal_fingerprint,
@@ -164,11 +171,7 @@ pub fn compile_project_materials(
     validate_unique_inputs(request)?;
 
     let all_inputs = collect_stamp_inputs(request);
-    let metal_fingerprint = if sorted_backends.contains(&ShaderBackend::Metal) && !all_inputs.is_empty() {
-        Some(metal_toolchain_fingerprint()?)
-    } else {
-        None
-    };
+    let metal_fingerprint = metal_fingerprint_for_host(&sorted_backends, !all_inputs.is_empty())?;
     let compilation_stamp = compute_stamp(
         &sorted_backends,
         metal_fingerprint,

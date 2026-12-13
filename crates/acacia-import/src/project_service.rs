@@ -9,7 +9,7 @@ use acacia_import_protocol::{ImportFailure, ImportFailureKind, ImportFailurePhas
 use crate::pipeline::failure::project_failure;
 use crate::pipeline::{
     ImportBatchCancellation, ImportBatchCompletion, ImportBatchProgress, ImportOptions, ImportOutcome, ImportPipeline,
-    ImportReport, PublishedImportGraph, RegistryValidationMode,
+    ImportReport, PublishedImportGraph, RegistryValidationMode, merge_stage2_outcomes, merge_stage2_single_outcome,
 };
 use crate::project_catalog::HostPluginRole;
 #[cfg(feature = "import-worker-fixtures")]
@@ -388,8 +388,11 @@ impl ProjectImportService {
         options: ImportOptions,
     ) -> Result<ImportOutcome, ImportFailure> {
         let mut transaction = self.begin()?;
-        let outcome = transaction.import_file_with_options(path, options)?;
-        transaction.commit()?;
+        let mut outcome = transaction.import_file_with_options(path, options)?;
+        let (_, stage2) = transaction.commit_with_stage2()?;
+        if let Some(stage2) = stage2 {
+            merge_stage2_single_outcome(&mut outcome, &stage2);
+        }
         Ok(outcome)
     }
 

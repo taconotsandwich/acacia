@@ -37,7 +37,7 @@ Package: `acacia-editor`. Zone: tooling.
 
 | Module | Responsibility |
 |---|---|
-| `session` | `EditorSession`, `EditorCommandResult`, `EditorRefreshHint`; one file or folder per domain under `src/session/` |
+| `session` | `EditorSession` (including `set_asset_import_diagnostic` and `sync_compiled_asset_diagnostics`), `EditorCommandResult`, `EditorRefreshHint`; one file or folder per domain under `src/session/` |
 | `host` | `EditorHost`, route dispatch, query answers from the snapshot, the C ABI, `package_routes`, `route_args`; route areas in `src/host/routes/` |
 | `state` | `EditorState`, `EditorPanelSnapshot`, `SnapshotHandle` |
 | `project` | Project files: asset documents, lifecycle, registry, import settings, builds, scripts, settings tables, the edit journal |
@@ -112,7 +112,8 @@ Package: `acacia-editor`. Zone: tooling.
 
 - `acacia-editor-protocol`, `acacia-editor-play`, `acacia-editor-theme`,
   `acacia-api-desc`, `acacia-api-manifest`, `acacia-app`, `acacia-asset`,
-  `acacia-node` (packed references), `acacia-ecs`, `acacia-import`, `acacia-project`,
+  `acacia-node` (packed references), `acacia-ecs`, `acacia-import`
+  (`acacia-rendering`, `acacia-ui`, `shader-compiler`), `acacia-project`,
   `acacia-engine-packages`, `acacia-scripting-build`,
   `acacia-script-fields`, `acacia-inspection`, `acacia-profiler`,
   `acacia-render`, `acacia-ui-controls`, `acacia-pkg`, `acacia-fs`,

@@ -1,4 +1,4 @@
-use acacia_import::ImportFailure;
+use acacia_import::{CompiledAssetDiagnostic, ImportFailure};
 
 use super::{AssetEntry, EditorPanelSnapshot, EditorState, Node};
 
@@ -187,6 +187,27 @@ impl EditorDiagnostic {
             source: "assets".to_string(),
             subject: asset.path.clone(),
             message: failure.to_string(),
+            remedy: None,
+        }
+    }
+
+    pub(super) fn compiled_asset_failure(asset: &AssetEntry, diagnostic: &CompiledAssetDiagnostic) -> Self {
+        let message = if diagnostic.message.contains(&asset.path) {
+            diagnostic.message.clone()
+        } else {
+            format!("{}: {}", asset.path, diagnostic.message)
+        };
+        Self {
+            code: EditorDiagnosticCode::AssetImportFailed,
+            severity: EditorDiagnosticSeverity::Error,
+            scope: EditorDiagnosticScope::Asset {
+                asset_id: asset.id.clone(),
+                asset_path: asset.path.clone(),
+                field: None,
+            },
+            source: "assets".to_string(),
+            subject: asset.path.clone(),
+            message,
             remedy: None,
         }
     }

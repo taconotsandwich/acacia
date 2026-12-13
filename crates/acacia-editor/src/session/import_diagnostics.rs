@@ -1,7 +1,7 @@
 use std::path::Path;
 
-use acacia_asset::AssetKey;
-use acacia_import::{ImportFailure, ImportFailureContext};
+use acacia_asset::{AssetKey, ProjectImportStore};
+use acacia_import::{CompiledAssetDiagnostic, ImportFailure, ImportFailureContext};
 
 use super::EditorSession;
 use crate::state::{AssetEntry, ConsoleEntry};
@@ -15,6 +15,60 @@ impl EditorSession {
             .state
             .push_console_entry(ConsoleEntry::warn(failure.to_string(), "assets"));
         false
+    }
+
+    /// Attach a Stage 2 compiled-asset diagnostic to its asset (which surfaces
+    /// it once in both the Inspector and the Console), or log it directly to
+    /// the Console when no matching asset entry is loaded.
+    pub fn set_asset_import_diagnostic(&mut self, diagnostic: &CompiledAssetDiagnostic) -> bool {
+        let asset_id = diagnostic.asset_id.to_string();
+        let relative = project_relative_path(self.workspace.state.project_path(), &diagnostic.source_path);
+        let asset = find_asset(
+            self.workspace.state.assets(),
+            Some(asset_id.as_str()),
+            None,
+            relative.as_deref(),
+        )
+        .cloned();
+        if let Some(asset) = asset {
+            self.workspace.state.set_compiled_asset_diagnostic(&asset, diagnostic);
+            return true;
+        }
+        let message = if diagnostic.message.contains(&diagnostic.source_path) {
+            diagnostic.message.clone()
+        } else {
+            format!("{}: {}", diagnostic.source_path, diagnostic.message)
+        };
+        self.workspace
+            .state
+            .push_console_entry(ConsoleEntry::error(message, "assets"));
+        false
+    }
+
+    /// Synchronize Stage 2 compiled-asset diagnostics against the current
+    /// committed import store for the editor target, attaching newly emitted or
+    /// still-failing root diagnostics and clearing resolved ones.
+    pub fn sync_compiled_asset_diagnostics(&mut self, emitted: &[CompiledAssetDiagnostic]) -> bool {
+        let Ok(service) = self.project_import_service() else {
+            let mut changed = false;
+            for diagnostic in emitted {
+                let _ = self.set_asset_import_diagnostic(diagnostic);
+                changed = true;
+            }
+            return changed;
+        };
+        let Ok(store) = ProjectImportStore::open(service.project_root()) else {
+            let mut changed = false;
+            for diagnostic in emitted {
+                let _ = self.set_asset_import_diagnostic(diagnostic);
+                changed = true;
+            }
+            return changed;
+        };
+        let Some(manifest) = store.manifest(service.target()) else {
+            return false;
+        };
+        self.workspace.state.sync_compiled_asset_diagnostics(manifest, emitted)
     }
 
     pub(super) fn record_import_failure_diagnostic(&mut self, failure: &ImportFailure) -> bool {

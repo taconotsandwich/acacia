@@ -121,6 +121,9 @@ impl ImportPipeline {
                 return Ok(true);
             }
         }
-        Ok(!self.stale_assets()?.is_empty())
+        if !self.stale_assets()?.is_empty() {
+            return Ok(true);
+        }
+        self.has_pending_stage2_changes()
     }
 }

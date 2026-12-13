@@ -112,6 +112,10 @@ Package entries select input independently of settings authoring.
    are enabled, then adds the package features for that host. For
    `PlayChild`, the base features are `play-backend`, `gamepad`,
    `input-maps` and `node-references`.
+10. `acacia-rendering` enables `acacia-import/shader-compiler` only on
+    pipeline host contexts (`editor-app`, `editor-cli`, `import-cli`,
+    `build`, `acceptance`) and never in `import_feature_entries`, keeping
+    shader AOT compilers out of `acacia-import-worker`.
 
 ## Dependencies
 

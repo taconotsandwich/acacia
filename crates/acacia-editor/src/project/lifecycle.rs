@@ -149,6 +149,11 @@ fn open_project(
         asset.kind == "acacia.asset.script" && asset.lifecycle_state != AssetLifecycleState::SourceMissing
     });
     state.set_assets(assets);
+    if let Ok(store) = acacia_asset::ProjectImportStore::open(&project_dir)
+        && let Some(manifest) = store.manifest(import_service.target())
+    {
+        state.sync_compiled_asset_diagnostics(manifest, &[]);
+    }
     refresh_data_asset_type_names(state, &project_dir);
     // Native (Rust) script behaviours load from their own manifest, independent of
     // the C# pipeline: a project may carry only Rust scripts, only C#, or both. A

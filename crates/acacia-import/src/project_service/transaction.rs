@@ -7,7 +7,8 @@ use acacia_import_protocol::ImportFailure;
 use acacia_project::manifest::ImportCacheRetry;
 
 use crate::pipeline::{
-    ImportBatchProgressReporter, ImportBatchRun, ImportOptions, ImportOutcome, ImportPipeline, ImportReport,
+    CompiledAssetDiagnostic, ImportBatchCancellation, ImportBatchProgressReporter, ImportBatchRun, ImportOptions,
+    ImportOutcome, ImportPipeline, ImportReport, Stage2PublishResult, merge_stage2_outcomes,
 };
 
 pub struct ProjectImportTransaction<'a> {
@@ -87,6 +88,40 @@ impl ProjectImportTransaction<'_> {
         self.finished = true;
         let report = self.coordinator().last_report().clone();
         Ok((generation, report))
+    }
+
+    pub(super) fn commit_with_stage2(mut self) -> Result<(Sha256Digest, Option<Stage2PublishResult>), ImportFailure> {
+        let generation = self.coordinator_mut().save_state()?;
+        self.finished = true;
+        let stage2 = self.coordinator_mut().take_last_stage2();
+        Ok((generation, stage2))
+    }
+
+    pub(super) fn commit_batch(
+        mut self,
+        mut outcomes: Vec<ImportOutcome>,
+        cancellation: &ImportBatchCancellation,
+    ) -> Result<
+        (
+            Sha256Digest,
+            Vec<ImportOutcome>,
+            Vec<CompiledAssetDiagnostic>,
+            ImportReport,
+        ),
+        ImportFailure,
+    > {
+        let generation = self
+            .coordinator_mut()
+            .save_state_with_cancellation(Some(cancellation))?;
+        self.finished = true;
+        let report = self.coordinator().last_report().clone();
+        let compiled_diagnostics = if let Some(stage2) = self.coordinator_mut().take_last_stage2() {
+            merge_stage2_outcomes(&mut outcomes, &stage2);
+            stage2.compiled_diagnostics
+        } else {
+            Vec::new()
+        };
+        Ok((generation, outcomes, compiled_diagnostics, report))
     }
 
     pub(crate) fn is_asset_dir(&self, path: &Path) -> bool {

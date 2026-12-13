@@ -117,6 +117,7 @@ editor-package-acacia-rendering = [
     "acacia-import/acacia-rendering",
     "dep:acacia-rendering-editor",
     "acacia-rendering-editor/host",
+    "acacia-import/shader-compiler",
 ]
 editor-package-acacia-compute = [
     "editor-package-acacia-rendering",

@@ -3,6 +3,8 @@ use acacia_process_supervisor::ProcessRunErrorKind;
 use acacia_shader::{Shader, VariantKey};
 use acacia_shader_aot::ShaderLibraryBuildError;
 
+#[cfg(not(target_os = "macos"))]
+use crate::project_material_compiler_stamp;
 use crate::{
     CompiledAssetOutput, PreviousFailedInput, PreviousProjectMaterialState, ProjectMaterialCompileRequest,
     ProjectMaterialInput, compile_project_materials,
@@ -823,4 +825,61 @@ fn duplicate_backends_and_duplicate_asset_ids_are_rejected() {
         should_cancel: &|| false,
     });
     assert!(dup_ids.is_err());
+}
+
+#[test]
+#[cfg(not(target_os = "macos"))]
+fn non_macos_metal_allows_include_only_and_rejects_runnable_shaders() {
+    let cache = TempCacheDir::new("non-macos-metal");
+    let helper_id = AssetId::new();
+    let runnable_id = AssetId::new();
+    let helper = shader_input(helper_id, "assets/shaders/helper.wgsl", common_helper_wgsl("1.0"));
+    let runnable = shader_input(runnable_id, "assets/shaders/surface.wgsl", standalone_surface_wgsl());
+    let previous = PreviousProjectMaterialState::default();
+
+    let helper_stamp = project_material_compiler_stamp(
+        &[ShaderBackend::Metal],
+        false,
+        false,
+        &[(helper_id, "assets/shaders/helper.wgsl", helper.source_sha256)],
+    )
+    .expect("include-only Metal stamp must succeed off macOS");
+    let include_only = compile_project_materials(&ProjectMaterialCompileRequest {
+        cache_dir: cache.path(),
+        backends: &[ShaderBackend::Metal],
+        allow_compute: false,
+        include_editor_only: false,
+        isolate_failures: false,
+        shaders: std::slice::from_ref(&helper),
+        material_shaders: &[],
+        material_instances: &[],
+        previous: &previous,
+        deadline: None,
+        should_cancel: &|| false,
+    })
+    .expect("include-only project must succeed for Metal off macOS");
+    assert_eq!(include_only.compilation_stamp, helper_stamp);
+    assert!(matches!(
+        include_only.outputs.get(&helper_id),
+        Some(CompiledAssetOutput::BuildOnly { .. })
+    ));
+
+    let error = compile_project_materials(&ProjectMaterialCompileRequest {
+        cache_dir: cache.path(),
+        backends: &[ShaderBackend::Metal],
+        allow_compute: false,
+        include_editor_only: false,
+        isolate_failures: true,
+        shaders: &[helper, runnable],
+        material_shaders: &[],
+        material_instances: &[],
+        previous: &previous,
+        deadline: None,
+        should_cancel: &|| false,
+    })
+    .err()
+    .expect("runnable Metal shader must fail off macOS")
+    .to_string();
+    assert!(error.contains("Metal"), "{error}");
+    assert!(error.contains("xcrun"), "{error}");
 }

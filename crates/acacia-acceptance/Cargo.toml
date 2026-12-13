@@ -302,6 +302,7 @@ acacia-rendering = [
     "dep:acacia-gpu-test-support",
     "dep:acacia-shader-test-support",
     "dep:acacia-rendering-editor",
+    "acacia-import?/shader-compiler",
     "dep:acacia-shader-aot",
     "dep:acacia-shader-groups",
     "dep:acacia-rendering-shader-aot",

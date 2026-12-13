@@ -28,7 +28,7 @@ Package: none. Zone: dev.
 
 | Module | Responsibility |
 |---|---|
-| `src/tests/dependency_contract` | The editor app never reaches `acacia-script-rs` through `acacia-editor-runtime` (in-process play) and `acacia-editor-cli` never reaches it at all; `acacia-play-child` is the positive control |
+| `src/tests/dependency_contract` | The editor app never reaches `acacia-script-rs` through `acacia-editor-runtime` (in-process play), `acacia-editor-cli` never reaches it at all (`acacia-play-child` is the positive control), and `acacia-import-worker` builds never reach any `*-shader-aot` crate (`acacia-import/shader-compiler` is the positive control) |
 | `src/tests/backend_features` | `acacia-video-vulkan` leaves `acacia-gpu` on its native backend: its feature tree never turns on the `wgpu` feature |
 | `src/tests/source_text_ratchet` | A `syn` walk of every workspace `.rs` file that finds test call sites reading source through `include_str!`, compared with the ledger in `src/tests/source_text_ratchet/ledger.rs`; `child_stdio` requires every test-reachable child of `current_exe` started by `spawn` or `status` to set stdin, stdout and stderr |
 | `src/tests/warnings` | Expands `_lint-runtime`, `_lint-editor`, `_lint-dev` and `_lint-cli` with `just --dry-run` and checks they cover every workspace package outside `EXCLUDED_PACKAGES` and every gated target |
