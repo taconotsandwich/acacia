@@ -21,7 +21,7 @@ Package: none. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| crate root (`src/lib.rs`) | `AcaciaPaths` (settings, state, data, cache and logs directories), the project folders under `PROJECT_MACHINE_LOCAL_DIR` (`project_cache_dir`, `project_packages_dir`, `project_bindings_dir`), `editor_scripts_native_dir`, `editor_script_metadata_assembly_list`, `project_path_key`, `engine_workspace_root`, `find_workspace_root` |
+| crate root (`src/lib.rs`) | `AcaciaPaths` (settings, state, data, cache and logs directories), the project folders under `PROJECT_MACHINE_LOCAL_DIR` (`project_cache_dir`, `project_packages_dir`, `project_bindings_dir`, `project_shaders_dir`), `editor_scripts_native_dir`, `editor_script_metadata_assembly_list`, `project_path_key`, `engine_workspace_root`, `find_workspace_root` |
 | `install`, `bundle` | `InstallLayout`, `Bundle` and `Tool`: each engine executable, the managed runtime (`dotnet_dir`, `dotnet_sdk_source_dir`), the shared native libraries (`native_libs_dir`) with the run-path entry each tool needs to find them (`native_rpath`), and the resources of a macOS app bundle, a prefix tree or loose Cargo output; `outer_macos_contents_dir_from_helper_executable` |
 | `runtime` | The per-user runtime directory (`runtime_dir`, `ensure_runtime_dir`) and the editor control socket names (`editor_control_socket`, `editor_control_sockets`) |
 | `durable_fs` | `atomic_write`, `write_exclusive_synced`, `rename`, `replace`, `sync_directory` |
@@ -47,13 +47,13 @@ Package: none. Zone: runtime.
    by it, so it must not change. A socket name keeps 16 hex digits of it
    so the whole path fits the 104 bytes macOS allows.
 2. The machine-local stores of a project (build cache, package
-   checkouts, generated bindings) live under `PROJECT_MACHINE_LOCAL_DIR`,
-   so a project needs one ignore rule. The build cache
-   (`project_cache_dir`) holds only what a build writes again. The
-   bindings root (`project_bindings_dir`) sits beside it, not inside,
-   because a `dotnet clean` wipes the build cache and the generators read
-   these files, and outside the asset root, where the watcher would
-   import them.
+   checkouts, generated bindings, compiled shader cache) live under
+   `PROJECT_MACHINE_LOCAL_DIR`, so a project needs one ignore rule. The
+   build cache (`project_cache_dir`) holds only what a build writes
+   again. The bindings root (`project_bindings_dir`) and shader cache
+   root (`project_shaders_dir`) sit beside it, not inside, because a
+   `dotnet clean` wipes the build cache, and outside the asset root and
+   import store, where the watcher or store validator would reject them.
    `editor_script_metadata_assembly_list` names the list shared by editor
    script builds, App-host test builds and managed importers.
    `editor_scripts_native_dir` names both builds' weaver output directory.
@@ -93,8 +93,8 @@ Package: none. Zone: runtime.
   `acacia-storage`, `acacia-scripting-ffi`, `acacia-terrain`,
   `acacia-rhi-ash`, `acacia-rhi-wgpu`) and the tools (`acacia-project`,
   `acacia-build`, `acacia-cli`, `acacia-pkg`, `acacia-import`,
-  `acacia-launcher`, `acacia-play-child`, the editor crates,
-  `acacia-dev-bundle`).
+  `acacia-rendering-shader-aot`, `acacia-launcher`, `acacia-play-child`,
+  the editor crates, `acacia-dev-bundle`).
 
 ## Testing
 

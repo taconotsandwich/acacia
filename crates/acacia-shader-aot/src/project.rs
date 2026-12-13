@@ -3,7 +3,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use acacia_shader::{
-    ComposedVariant, InMemorySourceProvider, ShaderError, content_key, preprocess, validate_composed_wgsl,
+    ComposedVariant, InMemorySourceProvider, PreprocessOutput, ShaderError, content_key, preprocess,
+    validate_composed_wgsl,
 };
 use sha2::{Digest, Sha256};
 
@@ -47,10 +48,13 @@ pub struct ProjectShaderSource {
     pub source: String,
 }
 
-pub fn compose_project_shader(
+/// Expand `#import` directives and preprocessor conditionals for one project
+/// `.wgsl` source against `imports` and the public `@acacia/` shader ABI
+/// modules, without running naga validation.
+pub fn preprocess_project_shader(
     shader: &ProjectShaderSource,
     imports: &BTreeMap<String, String>,
-) -> Result<ComposedVariant, String> {
+) -> Result<PreprocessOutput, String> {
     if shader.virtual_path.starts_with(PUBLIC_SHADER_IMPORT_PREFIX) {
         return Err(format!(
             "shader path '{}' uses the reserved '{PUBLIC_SHADER_IMPORT_PREFIX}' namespace",
@@ -71,11 +75,17 @@ pub fn compose_project_shader(
         provider.insert(path.clone(), text.clone());
     }
     let defines = BTreeSet::new();
-    let output =
-        preprocess(&shader.virtual_path, &shader.source, &defines, &provider).map_err(|error| match error {
-            ShaderError::ImportNotFound { path } => missing_import_message(&shader.virtual_path, &path),
-            other => format!("shader '{}': {other}", shader.virtual_path),
-        })?;
+    preprocess(&shader.virtual_path, &shader.source, &defines, &provider).map_err(|error| match error {
+        ShaderError::ImportNotFound { path } => missing_import_message(&shader.virtual_path, &path),
+        other => format!("shader '{}': {other}", shader.virtual_path),
+    })
+}
+
+pub fn compose_project_shader(
+    shader: &ProjectShaderSource,
+    imports: &BTreeMap<String, String>,
+) -> Result<ComposedVariant, String> {
+    let output = preprocess_project_shader(shader, imports)?;
     validate_composed_wgsl(&output.wgsl).map_err(|diagnostic| {
         format!(
             "shader '{}':\n{}",
@@ -83,6 +93,7 @@ pub fn compose_project_shader(
             output.source_map.rewrite_error(&diagnostic)
         )
     })?;
+    let defines = BTreeSet::new();
     Ok(ComposedVariant {
         set_name: shader.library_key.clone(),
         content_key: content_key(&output.wgsl, &defines),

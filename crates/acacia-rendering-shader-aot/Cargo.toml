@@ -8,9 +8,14 @@ edition = "2024"
 publish = false
 
 [dependencies]
-acacia-render = { path = "../acacia-render", features = ["shader-authoring"] }
+acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
 acacia-core = { path = "../acacia-core" }
+acacia-gpu = { path = "../acacia-gpu", default-features = false, features = ["compute"] }
+acacia-paths = { path = "../acacia-paths" }
+acacia-process-supervisor = { path = "../acacia-process-supervisor" }
+acacia-render = { path = "../acacia-render", features = ["shader-authoring"] }
 acacia-rhi = { path = "../acacia-rhi" }
+acacia-shader = { path = "../acacia-shader", features = ["authoring", "compute"] }
 acacia-shader-aot = { path = "../acacia-shader-aot" }
 acacia-shader-groups = { path = "../acacia-shader-groups" }
 acacia-value = { path = "../acacia-value" }
