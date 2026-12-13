@@ -37,8 +37,8 @@ Package: `acacia-core`. Zone: runtime.
 | `importer` | `Importer`, `ImporterCatalog`, declarations; source scope, validation and progress in `src/importer_source_scope.rs`, `src/importer_validation.rs`, `src/importer_progress.rs` |
 | `importer_settings` | `ImporterSettings`, `ImporterSettingsSchema`, field types and validation |
 | `import_action` | Analyze, execute and settings requests, `ImportActionIdentity`, `invoke_importer`; `src/import_action/identity.rs`, `src/import_action/execute.rs` |
-| `target`, `manifest` | `ImportTarget`, `ImportRole`; `ImportManifest`, `ImportRecord`, `ManifestOutput` |
-| `project_import_store` | The store: layout, schema, reads, transactions, baseline publishing, the write fence, garbage collection; `FailedLoad`, the published object behind an output that did not decode (`failed_load`) |
+| `target`, `manifest` | `ImportTarget`, `ImportRole`; `ImportManifest`, `ImportRecord`, `ManifestOutput`, `CompiledOutput`, `CompiledOutputState`, `CompiledArtifactRef`, `CompiledShaderLibrary` |
+| `project_import_store` | The store: layout, schema, reads (`read_output`, `read_raw_output`, `read_shader_library`), transactions, baseline publishing, the write fence, garbage collection; `FailedLoad`, the published object behind an output that did not decode (`failed_load`) |
 | `hash`, `kind`, `acaciadata` | `Sha256Digest`; model-extension classification; the `.acaciadata` type header |
 
 ## Key types
@@ -50,30 +50,30 @@ Package: `acacia-core`. Zone: runtime.
 - `AssetRegistry`: the asset-id map, serialized as TOML. An authored or
   imported source gets a random id at first registration and keeps it
   across moves (`retarget_project_source`).
-- `ImportActionIdentity`: everything an import depends on (the primary
-  input's content hash, other source inputs, asset dependencies,
-  settings, target, and the importer's id, algorithm version, package
-  and engine identity and implementation), normalized and hashed with
+- `ImportActionIdentity`: everything an import depends on (primary input
+  content hash, other source inputs, asset dependencies, settings, target,
+  and importer identity and implementation), normalized and hashed with
   `sha256`.
-- `ImportManifest`: per target, one `ImportRecord` per source: the
-  action identity and its outputs, each with id, type, object hash and
-  dependencies.
+- `ImportManifest`: per target, one `ImportRecord` per source plus
+  optional `CompiledOutput` entries and a `CompiledShaderLibrary`.
+  `published_outputs` serves `Ready` and `Failed` `last_good` compiled
+  objects, omits `BuildOnly` and uncompiled `Failed` assets, and falls
+  back to Stage 1 outputs otherwise.
 - `ProjectImportStore`: one validated, immutable generation of the
   registry and every target's manifest, selected by a HEAD file.
 - `ProjectImportWrite`: a write transaction over the store, with
-  savepoints that stage importer outputs.
+  savepoints that stage importer and compiled outputs.
 
 ## Flow
 
 An importer's `analyze` declares its inputs and dependencies; the caller
 builds the `ImportActionIdentity`, and `matches_action` says whether the
 target's manifest already holds that exact action. If not, `execute`
-writes outputs into a savepoint's
-staging directory; `prepare` hashes them and `publish_savepoint` moves
-them into the content-addressed object store. `commit` writes the
-registry and manifests into a generation named by its own SHA-256,
-publishes it, loads it back, and then switches HEAD. `invoke_importer`
-runs the same three actions behind `ImporterRequest` and
+writes outputs into a savepoint's staging directory; `prepare` hashes them
+and `publish_savepoint` moves them into the content-addressed object
+store. `commit` writes the registry and manifests into a generation named
+by its own SHA-256, publishes it, loads it back, and then switches HEAD.
+`invoke_importer` runs the same three actions behind `ImporterRequest` and
 `ImporterResponse` for out-of-process workers.
 
 ## Invariants and decisions
@@ -87,9 +87,11 @@ runs the same three actions behind `ImporterRequest` and
 2. A generation is immutable and content-addressed; HEAD moves by an
    atomic replace, so readers see the old or the complete one. A failed
    commit restores HEAD and removes its published generation.
-3. A missing or mismatched object reads as a stale record, never as
-   data, so the import pipeline rebuilds it. `read_output` checks the
-   object's hash before returning bytes.
+3. A missing or mismatched object reads as a stale record, never as data,
+   so the import pipeline rebuilds it. `read_output`, `read_raw_output`
+   and `read_shader_library` check the object's SHA-256 before returning
+   bytes. Garbage collection retains every object named by a record, a
+   compiled output, a `last_good` reference or the shader library.
 4. One writer per store across processes: a writer holds the lock file
    exclusively, a reader shares it while it loads a generation, and an
    in-process gate orders threads. A pending write-fence marker blocks
@@ -136,14 +138,11 @@ runs the same three actions behind `ImporterRequest` and
   OS metadata files, history rebasing, and durability and recovery after
   injected commit faults. `src/tests/registry/` pins the TOML form with an
   `insta` snapshot.
-- `breadth.acacia-asset` runs the tests with the default features.
-- The feature-coverage rows also check it without default features on
-  a bare target.
+- `breadth.acacia-asset` runs the tests with the default features;
+  feature-coverage rows also check without default features on a bare target.
 
 ## Entry points
 
-- `AssetKey::parse`, `AssetGroup::from_bytes`,
-  `resolve_node_instance_source`.
-- With `authoring`: `ProjectImportStore::open`,
-  `ProjectImportStore::begin_write`, `AssetRegistry`, `ImporterCatalog`
-  and `invoke_importer`.
+- `AssetKey::parse`, `AssetGroup::from_bytes`, `resolve_node_instance_source`.
+- With `authoring`: `ProjectImportStore::{open, begin_write}`,
+  `AssetRegistry`, `ImporterCatalog` and `invoke_importer`.

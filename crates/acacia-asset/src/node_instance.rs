@@ -86,7 +86,7 @@ fn read_imported_node_output(
             format!("no import manifest for imported node source '{source_path}'"),
         )
     })?;
-    let record = manifest.record_for_output(asset_id).ok_or_else(|| {
+    let output = manifest.published_output(asset_id).ok_or_else(|| {
         io::Error::new(
             io::ErrorKind::NotFound,
             format!(
@@ -95,11 +95,6 @@ fn read_imported_node_output(
             ),
         )
     })?;
-    let output = record
-        .outputs
-        .iter()
-        .find(|output| output.asset_id == asset_id)
-        .expect("record_for_output returned the owning record");
     if output.type_name != "acacia.node.nodeasset" {
         return Err(io::Error::new(
             io::ErrorKind::InvalidData,

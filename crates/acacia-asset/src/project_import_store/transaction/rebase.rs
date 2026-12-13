@@ -29,6 +29,12 @@ impl ProjectImportStore {
         let mut changes = Vec::new();
         for (key, manifest) in &live.manifests {
             let old = baseline.manifests.get(key);
+            let compiled_unchanged = old.map_or(!manifest.has_compiled_state(), |old_manifest| {
+                old_manifest.has_same_compiled_state(manifest)
+            });
+            if !compiled_unchanged {
+                return Ok(None);
+            }
             let sources: BTreeSet<_> = manifest
                 .all_records()
                 .chain(old.into_iter().flat_map(|m| m.all_records()))

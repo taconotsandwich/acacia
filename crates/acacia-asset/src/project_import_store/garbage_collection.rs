@@ -82,6 +82,14 @@ fn collect_referenced_objects(layout: &StoreLayout) -> Result<BTreeSet<Sha256Dig
             for record in manifest.all_records() {
                 referenced.extend(record.outputs.iter().map(|output| output.object_sha256.clone()));
             }
+            for compiled in manifest.compiled_outputs() {
+                if let Some(digest) = compiled.state.object_sha256() {
+                    referenced.insert(digest.clone());
+                }
+            }
+            if let Some(library) = manifest.shader_library() {
+                referenced.insert(library.object_sha256.clone());
+            }
         }
     }
     Ok(referenced)

@@ -291,3 +291,170 @@ fn controlled_dangling_symlink_is_not_treated_as_absent() {
         .expect("dangling store symlink");
     assert!(ProjectImportStore::open(project.path()).is_err());
 }
+
+#[test]
+fn commit_rejects_missing_compiled_output_last_good_or_shader_library_object() {
+    use crate::{CompiledArtifactRef, CompiledOutput, CompiledOutputState, CompiledShaderLibrary};
+
+    let active = target("linux");
+    for case in ["ready", "last_good", "shader_library"] {
+        let project = tempfile::tempdir().expect("project");
+        let mut write = ProjectImportStore::begin_write(project.path()).expect("begin");
+        let id = write
+            .registry_mut()
+            .register_authored_source("assets/shader.wgsl", "acacia.shader.shader")
+            .expect("register");
+        add_output(&mut write, &active, "assets/shader.wgsl", id, b"raw");
+        let missing = hash_bytes(format!("missing-{case}").as_bytes());
+        match case {
+            "ready" => write
+                .manifest_mut(&active)
+                .set_compiled_outputs(
+                    vec![CompiledOutput {
+                        asset_id: id,
+                        type_name: "acacia.shader.shader".to_owned(),
+                        state: CompiledOutputState::Ready {
+                            object_sha256: missing.clone(),
+                            dependencies: Vec::new(),
+                            input_sha256: hash_bytes(b"raw"),
+                        },
+                    }],
+                    None,
+                )
+                .unwrap(),
+            "last_good" => write
+                .manifest_mut(&active)
+                .set_compiled_outputs(
+                    vec![CompiledOutput {
+                        asset_id: id,
+                        type_name: "acacia.shader.shader".to_owned(),
+                        state: CompiledOutputState::Failed {
+                            source_path: "assets/shader.wgsl".to_owned(),
+                            message: "error".to_owned(),
+                            input_sha256: hash_bytes(b"raw"),
+                            last_good: Some(CompiledArtifactRef {
+                                object_sha256: missing.clone(),
+                                dependencies: Vec::new(),
+                            }),
+                        },
+                    }],
+                    None,
+                )
+                .unwrap(),
+            "shader_library" => write
+                .manifest_mut(&active)
+                .set_compiled_outputs(
+                    Vec::new(),
+                    Some(CompiledShaderLibrary {
+                        object_sha256: missing.clone(),
+                        backends: vec!["wgpu".to_owned()],
+                        compilation_stamp: hash_bytes(b"stamp"),
+                    }),
+                )
+                .unwrap(),
+            _ => unreachable!(),
+        }
+        let error = match write.commit() {
+            Ok(_) => panic!("commit must reject missing {case} object"),
+            Err(error) => error,
+        };
+        let rendered = error.to_string();
+        assert!(rendered.contains(missing.as_str()), "{case}: {rendered}");
+        let expected_source = match case {
+            "ready" | "last_good" => "source project://assets/shader.wgsl",
+            "shader_library" => "source <shader_library>",
+            _ => unreachable!(),
+        };
+        assert!(rendered.contains(expected_source), "{case}: {rendered}");
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn symlinked_compiled_output_or_shader_library_is_rejected_by_store_open() {
+    use crate::{CompiledArtifactRef, CompiledOutput, CompiledOutputState, CompiledShaderLibrary};
+
+    let active = target("linux");
+    for case in ["ready", "last_good", "shader_library"] {
+        let project = tempfile::tempdir().expect("project");
+        let mut write = ProjectImportStore::begin_write(project.path()).expect("begin");
+        let ready_id = write
+            .registry_mut()
+            .register_authored_source("assets/ready.wgsl", "acacia.shader.shader")
+            .expect("register ready");
+        let regressed_id = write
+            .registry_mut()
+            .register_authored_source("assets/regressed.wgsl", "acacia.shader.shader")
+            .expect("register regressed");
+        add_output(&mut write, &active, "assets/ready.wgsl", ready_id, b"raw-ready");
+        add_output(
+            &mut write,
+            &active,
+            "assets/regressed.wgsl",
+            regressed_id,
+            b"raw-regressed",
+        );
+
+        let stage = |name: &str, bytes: &[u8]| {
+            let savepoint = write.begin_savepoint().expect("savepoint");
+            let staged = savepoint.output_dir().join(name);
+            std::fs::write(&staged, bytes).expect("stage");
+            let prepared = savepoint.prepare(core::slice::from_ref(&staged)).expect("prepare");
+            let digest = prepared.outputs().next().unwrap().object_sha256().clone();
+            write.publish_savepoint(prepared).expect("publish");
+            digest
+        };
+        let ready_sha = stage("ready.bin", b"compiled-ready");
+        let last_good_sha = stage("last-good.bin", b"compiled-last-good");
+        let library_sha = stage("library.acsl", b"compiled-library");
+        write
+            .manifest_mut(&active)
+            .set_compiled_outputs(
+                vec![
+                    CompiledOutput {
+                        asset_id: ready_id,
+                        type_name: "acacia.shader.shader".to_owned(),
+                        state: CompiledOutputState::Ready {
+                            object_sha256: ready_sha.clone(),
+                            dependencies: Vec::new(),
+                            input_sha256: hash_bytes(b"raw-ready"),
+                        },
+                    },
+                    CompiledOutput {
+                        asset_id: regressed_id,
+                        type_name: "acacia.shader.shader".to_owned(),
+                        state: CompiledOutputState::Failed {
+                            source_path: "assets/regressed.wgsl".to_owned(),
+                            message: "broken".to_owned(),
+                            input_sha256: hash_bytes(b"raw-regressed"),
+                            last_good: Some(CompiledArtifactRef {
+                                object_sha256: last_good_sha.clone(),
+                                dependencies: Vec::new(),
+                            }),
+                        },
+                    },
+                ],
+                Some(CompiledShaderLibrary {
+                    object_sha256: library_sha.clone(),
+                    backends: vec!["wgpu".to_owned()],
+                    compilation_stamp: hash_bytes(b"stamp"),
+                }),
+            )
+            .unwrap();
+        let store = write.commit().expect("commit");
+        let victim = match case {
+            "ready" => store.object_path(&ready_sha),
+            "last_good" => store.object_path(&last_good_sha),
+            "shader_library" => store.object_path(&library_sha),
+            _ => unreachable!(),
+        };
+        let outside = tempfile::NamedTempFile::new().expect("outside");
+        std::fs::remove_file(&victim).expect("remove victim");
+        std::os::unix::fs::symlink(outside.path(), &victim).expect("symlink victim");
+
+        assert!(
+            ProjectImportStore::open(project.path()).is_err(),
+            "store open must reject symlinked {case} object"
+        );
+    }
+}

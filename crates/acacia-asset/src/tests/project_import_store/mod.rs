@@ -399,3 +399,260 @@ fn optional_metadata_reads_only_a_missing_path_as_absent() {
         "{error}"
     );
 }
+
+fn stage_blob(write: &ProjectImportWrite, file_name: &str, bytes: &[u8]) -> Sha256Digest {
+    let savepoint = write.begin_savepoint().expect("begin savepoint");
+    let staged = savepoint.output_dir().join(file_name);
+    std::fs::write(&staged, bytes).expect("write staged blob");
+    let prepared = savepoint
+        .prepare(core::slice::from_ref(&staged))
+        .expect("prepare blob savepoint");
+    let digest = prepared
+        .outputs()
+        .next()
+        .expect("prepared blob")
+        .object_sha256()
+        .clone();
+    write.publish_savepoint(prepared).expect("publish blob savepoint");
+    digest
+}
+
+#[test]
+fn compiled_outputs_and_shader_library_stage_commit_and_read_through_store() {
+    use crate::{CompiledArtifactRef, CompiledOutput, CompiledOutputState, CompiledShaderLibrary};
+
+    let project = tempfile::tempdir().expect("project");
+    let active = ImportTarget::editor();
+    let other = target("linux");
+
+    let mut write = ProjectImportStore::begin_write(project.path()).expect("begin write");
+    let raw_id = write
+        .registry_mut()
+        .register_authored_source("assets/raw.bin", "TestAsset")
+        .expect("register raw");
+    let ready_id = write
+        .registry_mut()
+        .register_authored_source("assets/ready.wgsl", "acacia.shader.shader")
+        .expect("register ready");
+    let build_only_id = write
+        .registry_mut()
+        .register_authored_source("assets/include.wgsl", "acacia.shader.shader")
+        .expect("register include");
+    let failed_no_good_id = write
+        .registry_mut()
+        .register_authored_source("assets/broken.wgsl", "acacia.shader.shader")
+        .expect("register broken");
+    let failed_with_good_id = write
+        .registry_mut()
+        .register_authored_source("assets/material.acaciadata", "acacia.render.material_shader")
+        .expect("register material");
+
+    add_output(&mut write, &active, "assets/raw.bin", raw_id, b"raw-stage1");
+    add_output(&mut write, &active, "assets/ready.wgsl", ready_id, b"wgsl-stage1");
+    add_output(
+        &mut write,
+        &active,
+        "assets/include.wgsl",
+        build_only_id,
+        b"include-stage1",
+    );
+    add_output(
+        &mut write,
+        &active,
+        "assets/broken.wgsl",
+        failed_no_good_id,
+        b"broken-stage1",
+    );
+    add_output(
+        &mut write,
+        &active,
+        "assets/material.acaciadata",
+        failed_with_good_id,
+        b"material-stage1",
+    );
+
+    let ready_compiled_sha = stage_blob(&write, "ready-compiled.bin", b"acsa-compiled");
+    let last_good_sha = stage_blob(&write, "material-last-good.bin", b"material-last-good");
+    let library_sha = stage_blob(&write, "project-shaders.acsl", b"acsl-library-bytes");
+
+    write
+        .manifest_mut(&active)
+        .set_compiled_outputs(
+            vec![
+                CompiledOutput {
+                    asset_id: ready_id,
+                    type_name: "acacia.shader.shader".to_owned(),
+                    state: CompiledOutputState::Ready {
+                        object_sha256: ready_compiled_sha.clone(),
+                        dependencies: Vec::new(),
+                        input_sha256: hash_bytes(b"wgsl-stage1"),
+                    },
+                },
+                CompiledOutput {
+                    asset_id: build_only_id,
+                    type_name: "acacia.shader.shader".to_owned(),
+                    state: CompiledOutputState::BuildOnly {
+                        input_sha256: hash_bytes(b"include-stage1"),
+                    },
+                },
+                CompiledOutput {
+                    asset_id: failed_no_good_id,
+                    type_name: "acacia.shader.shader".to_owned(),
+                    state: CompiledOutputState::Failed {
+                        source_path: "assets/broken.wgsl".to_owned(),
+                        message: "parse error".to_owned(),
+                        input_sha256: hash_bytes(b"broken-stage1"),
+                        last_good: None,
+                    },
+                },
+                CompiledOutput {
+                    asset_id: failed_with_good_id,
+                    type_name: "acacia.render.material_shader".to_owned(),
+                    state: CompiledOutputState::Failed {
+                        source_path: "assets/material.acaciadata".to_owned(),
+                        message: "missing uniform".to_owned(),
+                        input_sha256: hash_bytes(b"material-stage1"),
+                        last_good: Some(CompiledArtifactRef {
+                            object_sha256: last_good_sha.clone(),
+                            dependencies: vec![ready_id],
+                        }),
+                    },
+                },
+            ],
+            Some(CompiledShaderLibrary {
+                object_sha256: library_sha.clone(),
+                backends: vec!["metal".to_owned(), "wgpu".to_owned()],
+                compilation_stamp: hash_bytes(b"stamp"),
+            }),
+        )
+        .expect("set compiled outputs");
+    write.commit().expect("commit compiled generation");
+
+    let store = ProjectImportStore::open(project.path()).expect("reopen compiled store");
+    assert_eq!(
+        store.read_output(&active, raw_id).unwrap(),
+        Some(b"raw-stage1".to_vec())
+    );
+    assert_eq!(
+        store.read_output(&active, ready_id).unwrap(),
+        Some(b"acsa-compiled".to_vec())
+    );
+    assert_eq!(store.read_output(&active, build_only_id).unwrap(), None);
+    assert_eq!(store.read_output(&active, failed_no_good_id).unwrap(), None);
+    assert_eq!(
+        store.read_output(&active, failed_with_good_id).unwrap(),
+        Some(b"material-last-good".to_vec())
+    );
+
+    assert_eq!(
+        store.read_raw_output(&active, raw_id).unwrap(),
+        Some(b"raw-stage1".to_vec())
+    );
+    assert_eq!(
+        store.read_raw_output(&active, ready_id).unwrap(),
+        Some(b"wgsl-stage1".to_vec())
+    );
+    assert_eq!(
+        store.read_raw_output(&active, build_only_id).unwrap(),
+        Some(b"include-stage1".to_vec())
+    );
+    assert_eq!(
+        store.read_raw_output(&active, failed_no_good_id).unwrap(),
+        Some(b"broken-stage1".to_vec())
+    );
+    assert_eq!(
+        store.read_raw_output(&active, failed_with_good_id).unwrap(),
+        Some(b"material-stage1".to_vec())
+    );
+    assert_eq!(store.read_raw_output(&other, raw_id).unwrap(), None);
+    assert_eq!(store.read_raw_output(&active, AssetId::new()).unwrap(), None);
+
+    assert_eq!(
+        store.output_path(&active, ready_id).unwrap(),
+        Some(store.object_path(&ready_compiled_sha))
+    );
+    assert_eq!(store.output_path(&active, build_only_id).unwrap(), None);
+    assert_eq!(store.output_path(&active, failed_no_good_id).unwrap(), None);
+    assert_eq!(
+        store.output_path(&active, failed_with_good_id).unwrap(),
+        Some(store.object_path(&last_good_sha))
+    );
+
+    assert_eq!(
+        store.failed_load(&active, ready_id, "bad").map(|f| f.object_sha256),
+        Some(ready_compiled_sha)
+    );
+    assert!(store.failed_load(&active, build_only_id, "bad").is_none());
+    assert!(store.failed_load(&active, failed_no_good_id, "bad").is_none());
+    assert_eq!(
+        store
+            .failed_load(&active, failed_with_good_id, "bad")
+            .map(|f| f.object_sha256),
+        Some(last_good_sha)
+    );
+
+    assert_eq!(
+        store.read_shader_library(&active).unwrap(),
+        Some(b"acsl-library-bytes".to_vec())
+    );
+    assert_eq!(store.read_shader_library(&other).unwrap(), None);
+
+    let library_path = store.object_path(&library_sha);
+    std::fs::write(&library_path, b"corrupt-library-bytes").expect("corrupt shader library");
+    let error = store
+        .read_shader_library(&active)
+        .expect_err("corrupt shader library must be rejected");
+    assert!(error.to_string().contains("SHA-256"), "{error}");
+
+    std::fs::remove_file(&library_path).expect("remove shader library");
+    assert!(store.read_shader_library(&active).is_err());
+
+    let raw_ready_sha = store
+        .manifest(&active)
+        .unwrap()
+        .output(ready_id)
+        .unwrap()
+        .object_sha256
+        .clone();
+    std::fs::write(store.object_path(&raw_ready_sha), b"corrupt-raw-stage1").expect("corrupt raw stage1");
+    let raw_err = store
+        .read_raw_output(&active, ready_id)
+        .expect_err("corrupt Stage 1 object must be rejected");
+    assert!(raw_err.to_string().contains("SHA-256"), "{raw_err}");
+}
+
+#[test]
+fn manifest_without_compiled_fields_opens_cleanly_in_store() {
+    let project = tempfile::tempdir().expect("project");
+    let active = target("linux");
+    let mut write = ProjectImportStore::begin_write(project.path()).expect("begin write");
+    let asset_id = write
+        .registry_mut()
+        .register_authored_source("assets/data/plain.bin", "TestAsset")
+        .expect("register source");
+    add_output(&mut write, &active, "assets/data/plain.bin", asset_id, b"plain");
+    let committed = write.commit().expect("commit");
+    let generation = committed.generation_sha256().expect("generation");
+    let manifest_path = committed
+        .root()
+        .join("generations")
+        .join(generation.as_str())
+        .join("manifests")
+        .join(format!("{}.toml", active.cache_key()));
+    let manifest_toml = std::fs::read_to_string(&manifest_path).expect("manifest toml");
+    assert!(manifest_toml.starts_with("schema = 0\n"));
+    assert!(!manifest_toml.contains("compiled_outputs"));
+    assert!(!manifest_toml.contains("shader_library"));
+
+    let reopened = ProjectImportStore::open(project.path()).expect("open store without compiled fields");
+    assert_eq!(reopened.generation_sha256(), Some(generation));
+    assert_eq!(
+        reopened.read_output(&active, asset_id).unwrap(),
+        Some(b"plain".to_vec())
+    );
+    assert_eq!(
+        reopened.read_raw_output(&active, asset_id).unwrap(),
+        Some(b"plain".to_vec())
+    );
+    assert_eq!(reopened.read_shader_library(&active).unwrap(), None);
+}

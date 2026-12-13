@@ -20,7 +20,7 @@ use super::layout::{
     require_confined_directory, sync_directory,
 };
 use super::read::{
-    baseline_selects, load_current, load_exact, load_generation, validate_output_reference, validated_output_path,
+    baseline_selects, load_current, load_exact, load_generation, validate_object_reference, validated_object_path,
 };
 use super::schema::{GenerationFile, GenerationManifest, HeadFile};
 use super::secure_fs::{
