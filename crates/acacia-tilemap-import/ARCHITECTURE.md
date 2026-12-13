@@ -82,7 +82,8 @@ Package: `acacia-tilemap`. Zone: tooling.
   validation, embedded, external and multiple tilesets, object layers,
   projection rows, reimport stability, tileset settings and slicing.
 - `tests/integration/tiled_full_pipeline.rs` imports a Tiled map and loads
-  its node file with the `Tilemap2D` and `Collider2D` descriptors.
+  its node file with the `Tilemap2D` and `Collider2D` descriptors. It checks
+  the emitted version against `acacia_node::NODE_FILE_FORMAT`.
 - Steps: `breadth.acacia-tilemap-import`.
 
 ## Entry points
