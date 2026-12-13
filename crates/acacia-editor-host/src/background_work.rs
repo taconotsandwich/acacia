@@ -358,6 +358,14 @@ impl BackgroundWorkCoordinator {
         vec![EditorRefreshHint::Console]
     }
 
+    pub(crate) fn drain_logs(&self, session: &mut EditorSession) -> usize {
+        let mut owner = self.state.borrow_mut();
+        let Some(state) = owner.as_mut() else {
+            return 0;
+        };
+        state.logs.drain_into(session, 256)
+    }
+
     pub fn tick<I: Clone>(
         &self,
         session: &mut EditorSession,

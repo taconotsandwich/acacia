@@ -72,6 +72,28 @@ pub(super) async fn session_for_detached_run(
     Ok(socket)
 }
 
+fn staging_log_path(directory: &Path) -> PathBuf {
+    static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let sequence = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_nanos();
+    directory.join(format!("host-starting-{}-{nanos:x}-{sequence}.log", std::process::id()))
+}
+
+fn host_log_path(directory: &Path, host_pid: u32) -> PathBuf {
+    directory.join(format!("host-{host_pid}.log"))
+}
+
+fn rename_host_log(staging_log: PathBuf, directory: &Path, host_pid: u32) -> PathBuf {
+    let target = host_log_path(directory, host_pid);
+    match std::fs::rename(&staging_log, &target) {
+        Ok(()) => target,
+        Err(_) => staging_log,
+    }
+}
+
 /// Start a session's own host process, and answer once it is serving and any
 /// later command can find it.
 ///
@@ -97,8 +119,8 @@ async fn spawn_session(
     }
     let directory = sessions_dir(project);
     std::fs::create_dir_all(&directory).map_err(|error| error.to_string())?;
-    let log = directory.join(format!("host-{}.log", std::process::id()));
-    let stderr = std::fs::File::create(&log).map_err(|error| error.to_string())?;
+    let staging_log = staging_log_path(&directory);
+    let stderr = std::fs::File::create(&staging_log).map_err(|error| error.to_string())?;
     let mut command = std::process::Command::new(std::env::current_exe().map_err(|error| error.to_string())?);
     command
         .args(["internal", "editor-host", "--project"])
@@ -114,7 +136,14 @@ async fn spawn_session(
         command.arg("--idle-timeout").arg(idle_timeout.as_secs().to_string());
     }
     acacia_process_supervisor::propagate_trace_env(&mut command);
-    let mut child = command.spawn().map_err(|error| error.to_string())?;
+    let mut child = match command.spawn() {
+        Ok(child) => child,
+        Err(error) => {
+            let _ = std::fs::remove_file(&staging_log);
+            return Err(error.to_string());
+        }
+    };
+    let log = rename_host_log(staging_log, &directory, child.id());
     tracing::info!(
         target: "acacia::editor_cli",
         pid = child.id(),
@@ -163,5 +192,32 @@ async fn spawn_session(
             }
         }
         tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn host_log_rename_keeps_open_child_stderr_connected_to_host_pid_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let staging = staging_log_path(dir.path());
+        let stderr = std::fs::File::create(&staging).unwrap();
+        let mut child = std::process::Command::new("/bin/sh")
+            .args(["-c", "printf 'host-warning-line\\n' >&2"])
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::null())
+            .stderr(stderr)
+            .spawn()
+            .unwrap();
+        let host_pid = child.id();
+        let renamed = rename_host_log(staging.clone(), dir.path(), host_pid);
+        assert!(child.wait().unwrap().success());
+        assert_eq!(renamed, dir.path().join(format!("host-{host_pid}.log")));
+        assert!(renamed.exists());
+        assert!(!staging.exists());
+        let text = std::fs::read_to_string(&renamed).unwrap();
+        assert!(text.contains("host-warning-line"), "log contents: {text}");
     }
 }

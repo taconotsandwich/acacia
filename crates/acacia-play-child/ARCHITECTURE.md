@@ -29,7 +29,7 @@ Package: `acacia-editor`. Zone: tooling.
 | Module | Responsibility |
 |---|---|
 | `cli` | `Command`, `ArgError`, `EMIT_SCRIPT_MANIFESTS`, `EMIT_EDITOR_DECLARATIONS`, `PROJECT_TESTS`, `TRACE_OUT` |
-| `entry` | `main`, `run`, the served backend and registry setup |
+| `entry` | `main` (stderr logging via `init_process_logging`, default `warn`), `run`, the served backend and registry setup |
 | `emit` | `emit_script_manifests`, `emit_editor_declarations`, `EmitError`; `src/emit/editor_declarations.rs` |
 | `serve` | The service loop and its reader thread |
 | `protocol` | `handle`: the exhaustive dispatch from `Request` to the backend |
@@ -96,10 +96,11 @@ The Play input extension forwards a text-bearing key as one IPC request.
 
 - `src/tests/`: command line, entry, emission, editor declarations, the
   service loop and its input, the play loop, backends and inspection.
-- `tests/integration/`: native snapshots and behavior and UI inspection
-  through a real `PlayChild`. Each inspection test builds only with its
-  package's `editor-package-<id>` feature, since its project enables that
-  package and the staged child is built with the same package features:
+- `tests/integration/`: native snapshots, stderr warning delivery with
+  intact stdout IPC, and behavior and UI inspection through a real
+  `PlayChild`. Each inspection test builds only with its package's
+  `editor-package-<id>` feature, since its project enables that package
+  and the staged child is built with the same package features:
   `breadth.acacia-play-child` runs them, `fast.play-child-tests` does not.
 - Steps: `breadth.acacia-play-child`, `fast.play-child-tests`,
   `editor.play-child-fixture`, `editor.project-play`,

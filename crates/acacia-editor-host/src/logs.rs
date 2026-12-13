@@ -1,6 +1,25 @@
-use acacia_console::{LogCollectorReceiver, LogEntry, LogLevel};
+use std::sync::OnceLock;
+
+use acacia_console::{
+    ConsoleLogSubscription, ConsoleLogSubscriptions, ConsoleTracingLayer, LogCollectorReceiver, LogCollectorSender,
+    LogEntry, LogLevel,
+};
 use acacia_editor::session::EditorSession;
 use acacia_editor::state::ConsoleEntry;
+
+fn headless_logs() -> &'static ConsoleLogSubscriptions {
+    static SUBSCRIPTIONS: OnceLock<ConsoleLogSubscriptions> = OnceLock::new();
+    SUBSCRIPTIONS.get_or_init(Default::default)
+}
+
+/// Tracing layer forwarding events to every live headless [`crate::editor_services::EditorServices`] console.
+pub fn console_tracing_layer() -> ConsoleTracingLayer {
+    ConsoleTracingLayer::subscribed(headless_logs().clone())
+}
+
+pub(crate) fn subscribe_headless_logs(sender: LogCollectorSender) -> ConsoleLogSubscription {
+    headless_logs().subscribe(sender)
+}
 
 pub struct LogService {
     receiver: LogCollectorReceiver,

@@ -122,3 +122,31 @@ fn line_channel_spawn_propagates_active_trace_env() {
     clear_active_trace_env_if_matches(&trace_path);
     assert_eq!(reply, format!("{}|99000000\n", trace_path.display()));
 }
+
+#[test]
+fn init_process_logging_rejects_invalid_default_filter() {
+    let Err(error) = crate::init_process_logging(crate::TraceConfig::default(), "invalid[filter", None) else {
+        panic!("invalid default filter should fail");
+    };
+    assert_eq!(error.kind(), std::io::ErrorKind::InvalidInput);
+}
+
+#[test]
+fn resolve_env_filter_falls_back_on_missing_blank_or_invalid_rust_log() {
+    use crate::trace::resolve_env_filter_from;
+
+    assert_eq!(resolve_env_filter_from("warn", None).unwrap().to_string(), "warn");
+    assert_eq!(resolve_env_filter_from("warn", Some("")).unwrap().to_string(), "warn");
+    assert_eq!(
+        resolve_env_filter_from("warn", Some("   ")).unwrap().to_string(),
+        "warn"
+    );
+    assert_eq!(
+        resolve_env_filter_from("warn", Some("info")).unwrap().to_string(),
+        "info"
+    );
+    assert_eq!(
+        resolve_env_filter_from("warn", Some("bad[filter")).unwrap().to_string(),
+        "warn"
+    );
+}

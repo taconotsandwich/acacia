@@ -345,3 +345,51 @@ async fn trace_out_records_mcp_call_tool_events() {
         "{events:?}"
     );
 }
+
+#[tokio::test]
+async fn rust_log_writes_to_stderr_without_corrupting_mcp_stdio() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("editor.sock");
+    let _editor = EditorSocket::start(&path);
+
+    let mut child = tokio::process::Command::new(env!("CARGO_BIN_EXE_acacia-editor-mcp"))
+        .args(["--host", "live", "--socket"])
+        .arg(&path)
+        .env("RUST_LOG", "info")
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut stdin = child.stdin.take().unwrap();
+    let mut stdout = BufReader::new(child.stdout.take().unwrap());
+    let mut stderr = child.stderr.take().unwrap();
+
+    let init = json!({
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "initialize",
+        "params": {
+            "protocolVersion": "2025-03-26",
+            "capabilities": {},
+            "clientInfo": { "name": "logging-test", "version": "0.1" }
+        }
+    });
+    stdin.write_all(format!("{init}\n").as_bytes()).await.unwrap();
+    stdin.flush().await.unwrap();
+    let mut line = String::new();
+    let read = timeout(DEADLINE, stdout.read_line(&mut line)).await.unwrap().unwrap();
+    assert!(read > 0, "MCP server closed stdout before answering initialize");
+    let reply: serde_json::Value = serde_json::from_str(&line).expect("stdout must stay valid JSON-RPC");
+    assert_eq!(reply["id"], 1, "{reply}");
+    drop(stdin);
+
+    let status = timeout(DEADLINE, child.wait()).await.unwrap().unwrap();
+    assert!(status.success(), "{status}");
+    let mut stderr_text = String::new();
+    stderr.read_to_string(&mut stderr_text).await.unwrap();
+    assert!(
+        stderr_text.contains("mcp startup resolving target"),
+        "expected info log on stderr under RUST_LOG=info: {stderr_text}"
+    );
+}

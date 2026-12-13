@@ -76,9 +76,11 @@ async fn run() -> Result<(), String> {
         std::env::var_os(SOCKET_ENV),
         std::env::var(HTTP_ENV).ok(),
     )?;
-    let _trace_guard = acacia_process_supervisor::init_process_tracing(acacia_process_supervisor::TraceConfig::new(
-        options.trace_out.clone(),
-    ))
+    let _trace_guard = acacia_process_supervisor::init_process_logging(
+        acacia_process_supervisor::TraceConfig::new(options.trace_out.clone()),
+        "warn",
+        None,
+    )
     .map_err(|err| format!("failed to initialize tracing: {err}"))?;
     let started = std::time::Instant::now();
     tracing::info!(target: "acacia::mcp", "mcp startup resolving target");

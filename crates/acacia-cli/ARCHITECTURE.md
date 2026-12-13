@@ -43,9 +43,9 @@ Package: none. Zone: tooling.
 
 ## Flow
 
-1. `main` (with `editor`) calls `enable_modifiable_assemblies` and
-   installs the editor's `EnvOverrides` before any thread starts, parses
-   `Cli`, then starts tracing with `init_process_tracing`.
+1. `main` (with `editor`) enables modifiable assemblies and installs
+   `EnvOverrides`, parses `Cli`, then calls `init_process_logging` (`warn`,
+   or `info` for `internal editor-host`; `editor` adds `console_tracing_layer`).
 2. `run_cli` dispatches. `build` and `run` read the target or fall back
    to the host (`default_native_target` for `--server` and `run`), read
    `acacia_build::EnvOverrides` from the environment, and call

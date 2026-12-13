@@ -27,7 +27,7 @@ Package: none. Zone: runtime.
 | `capture` | `BoundedPipeCapture` and `BoundedPipeOutput`: reader threads capped at `MAX_CAPTURE_BYTES_PER_STREAM`, `display_output` previews |
 | `line_channel` | `LineChannel`: request and answer frames over a child's standard streams, a TCP socket or any reader and writer, capped at `MAX_LINE_FRAME_BYTES`; `tcp` and `transport` hold the socket and worker thread halves |
 | `trace_env` | `TRACE_OUT_ENV`, `TRACE_EPOCH_NS_ENV`, `propagate_trace_env` |
-| `trace` (`trace`) | `init_process_tracing`, `TraceConfig`, `TraceGuard`, `TraceWriterLayer`, `finalize_trace` |
+| `trace` (`trace`) | `init_process_logging`, `TraceConfig`, `TraceGuard`, `TraceWriterLayer`, `finalize_trace` |
 
 ## Key types
 
@@ -88,20 +88,22 @@ abort the whole tree, reap the root and finish the readers.
 
 ## Features
 
-- `trace`: the `trace` module, the tracing subscriber layer that writes
-  Chrome duration events. `acacia-cli`, `acacia-editor-mcp`,
-  `acacia-play-child` and `acacia-import` (its `import-worker`
-  feature) turn it on.
+- `trace`: the `trace` module, installing stderr `fmt` logging with a
+  per-layer `EnvFilter` (`RUST_LOG` or caller default), optional
+  unfiltered `TraceWriterLayer` Chrome duration events, and an optional
+  caller layer. `acacia-cli`, `acacia-editor-mcp`, `acacia-play-child`
+  and `acacia-import` (`import-worker`) turn it on.
 
 ## Testing
 
 - `src/tests/` covers bounded runs, cancellation and deadlines, escaped
   descendants, capture floods, lock waits, the line channel over
-  sockets and streams, liveness, and the Unix and Windows containment
-  halves (`unix.rs`, `windows.rs`) with helper child processes.
+  sockets and streams, liveness, filter resolution, and the Unix and
+  Windows containment halves (`unix.rs`, `windows.rs`) with helper child
+  processes.
 - `tests/integration/` checks containment against real process trees
-  and, in `trace.rs`, a trace merged from a root and supervised
-  children.
+  and, in `trace.rs`, stderr logging, `RUST_LOG` overrides, unfiltered
+  extra layers, and a trace merged from a root and supervised children.
 - `src/tests/capture.rs` injects queued output and read failures;
   `src/tests/trace_lifecycle.rs` checks root-guard finalization and
   trace duration units with a supplied span start.

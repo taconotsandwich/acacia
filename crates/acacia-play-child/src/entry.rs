@@ -39,11 +39,14 @@ pub unsafe fn main() -> ExitCode {
         Ok(parsed) => parsed,
         Err(error) => return finish(Err(error.to_string())),
     };
-    let _trace_guard =
-        match acacia_process_supervisor::init_process_tracing(acacia_process_supervisor::TraceConfig::new(trace_out)) {
-            Ok(guard) => guard,
-            Err(error) => return finish(Err(format!("failed to initialize tracing: {error}"))),
-        };
+    let _trace_guard = match acacia_process_supervisor::init_process_logging(
+        acacia_process_supervisor::TraceConfig::new(trace_out),
+        "warn",
+        None,
+    ) {
+        Ok(guard) => guard,
+        Err(error) => return finish(Err(format!("failed to initialize tracing: {error}"))),
+    };
     let _span = tracing::info_span!(target: "acacia::play_child", "play_child_main").entered();
     finish({
         #[cfg(feature = "project-tests")]

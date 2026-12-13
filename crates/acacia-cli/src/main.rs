@@ -437,6 +437,21 @@ fn default_native_target() -> Result<TargetPlatform, CliError> {
     )))
 }
 
+fn default_log_filter(command: &Commands) -> &'static str {
+    #[cfg(feature = "editor")]
+    if matches!(
+        command,
+        Commands::Internal {
+            action: InternalAction::EditorHost { .. }
+        }
+    ) {
+        return "info";
+    }
+    #[cfg(not(feature = "editor"))]
+    let _ = command;
+    "warn"
+}
+
 fn main() -> std::process::ExitCode {
     #[cfg(feature = "editor")]
     {
@@ -445,8 +460,20 @@ fn main() -> std::process::ExitCode {
         acacia_editor_cli::EnvOverrides::read(|name| std::env::var_os(name)).install();
     }
     let cli = Cli::parse();
-    let _trace_guard = match acacia_process_supervisor::init_process_tracing(
+    let default_filter = default_log_filter(&cli.command);
+    let _trace_guard = match acacia_process_supervisor::init_process_logging(
         acacia_process_supervisor::TraceConfig::new(cli.trace_out),
+        default_filter,
+        {
+            #[cfg(feature = "editor")]
+            {
+                Some(Box::new(acacia_editor_cli::console_tracing_layer()))
+            }
+            #[cfg(not(feature = "editor"))]
+            {
+                None
+            }
+        },
     ) {
         Ok(guard) => guard,
         Err(error) => {

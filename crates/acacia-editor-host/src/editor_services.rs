@@ -109,6 +109,8 @@ pub struct EditorServices {
     window_refresh_due: Cell<bool>,
     /// The devices read for Play each frame.
     play_input: RefCell<Vec<Box<dyn crate::play_input::PlayInputPump>>>,
+    /// Keeps headless tracing events flowing into this session's console until drop.
+    _log_subscription: Option<acacia_console::ConsoleLogSubscription>,
     shut_down: Cell<bool>,
 }
 
@@ -132,7 +134,8 @@ impl EditorServices {
     pub fn headless(mut session: EditorSession) -> Result<Self, String> {
         #[cfg(test)]
         crate::initialize_editor_registry();
-        let (_, logs) = acacia_console::LogCollector::channel();
+        let (sender, logs) = acacia_console::LogCollector::channel();
+        let subscription = crate::logs::subscribe_headless_logs(sender);
         let dock = DockState::new();
         let world_views = if crate::viewport_startup::session_supports_render(&session) {
             let renderer = || create_headless_world_view(1, 1);
@@ -147,13 +150,14 @@ impl EditorServices {
         } else {
             None
         };
-        let services = Self::new(EditorServiceInputs {
+        let mut services = Self::new(EditorServiceInputs {
             session: Rc::new(RefCell::new(session)),
             managed_editor: Rc::default(),
             dock,
             world_views,
             logs,
         })?;
+        services._log_subscription = Some(subscription);
         services.agentic_board.set_headless(true);
         Ok(services)
     }
@@ -231,6 +235,7 @@ impl EditorServices {
             build_request: Cell::new(false),
             window_refresh_due: Cell::new(false),
             play_input: RefCell::default(),
+            _log_subscription: None,
             shut_down: Cell::new(false),
         };
         // Nothing holds input yet, so Play starts in an unfocused window.
@@ -328,6 +333,7 @@ impl EditorServices {
         )
         .entered();
         self.route_dispatches.set(self.route_dispatches.get() + 1);
+        self.background.drain_logs(&mut self.session.borrow_mut());
         let dispatch = || crate::live_routes::dispatch_request(host, self, metrics, request).response;
         // An invocation's steps are timed and named by the invocation.
         let mut response = if self.agentic_pumping.get() {
@@ -335,6 +341,7 @@ impl EditorServices {
         } else {
             self.agentic_board.timed(None, &request.api, dispatch)
         };
+        self.background.drain_logs(&mut self.session.borrow_mut());
         let hints = acacia_editor::protocol::refresh_hints(&response);
         let refresh = self.render.refresh_editor(&mut self.session.borrow_mut(), &hints);
         response.refresh_hints = refresh.hints.iter().map(|hint| format!("{hint:?}")).collect();
