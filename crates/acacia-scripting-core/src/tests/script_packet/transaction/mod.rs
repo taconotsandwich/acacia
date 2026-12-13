@@ -1,8 +1,8 @@
 use std::collections::BTreeMap;
 
 use super::digests::{
-    CanonicalDigestBytes, digest_retirements, encode_plan_bytes, encode_retirement_ack_bytes, hash128, terminal_digest,
-    validate_commit_handles,
+    CanonicalDigestBytes, digest_retirements, encode_plan_bytes, encode_retirement_ack_bytes, hash128, map_adoptions,
+    terminal_digest, validate_commit_handles,
 };
 use super::error::PreparedTransactionError;
 use super::*;
@@ -254,4 +254,207 @@ fn terminal_receipt_digest_is_nonzero_and_revision_sensitive() {
     let first = terminal_digest(plan, 3, 4, 5, 6, 7, 8);
     assert_ne!(first, 0);
     assert_ne!(first, terminal_digest(plan, 4, 4, 5, 6, 7, 8));
+}
+
+fn adoption_fixture_schema() -> (Arc<ReferenceSchema>, u64, u64) {
+    use acacia_script_fields::field_map::{
+        DYNAMIC_TAG_I32, FIELD_TAG_REFERENCE_RID, FieldBlobEntry, FieldEntry, FieldMapMetadata, FieldMapResource,
+        ReferenceBinding, ReferenceContract, ReferenceContractId, ReferenceFieldRole, ReferenceImplementer,
+        ReferenceTypeEntry, seal_field_map_metadata_layout_fingerprints,
+    };
+
+    const SCRIPT_TYPE: u64 = 0x51;
+    const NODE_TYPE: u64 = 0xa1;
+    let metadata = seal_field_map_metadata_layout_fingerprints(FieldMapMetadata {
+        script_types: vec![FieldBlobEntry {
+            network_schema_id: 0,
+            type_id: SCRIPT_TYPE,
+            layout_fingerprint: 0,
+            blob_size: 8,
+            blob_alignment: 8,
+            fields: vec![FieldEntry {
+                former_names: Vec::new(),
+                replication: Default::default(),
+                type_tag: FIELD_TAG_REFERENCE_RID,
+                ecs_offset: 0,
+                name: "Root".to_owned(),
+            }],
+            dynamic_fields: Vec::new(),
+            default_blob: vec![0; 8],
+            dynamic_defaults: Vec::new(),
+        }],
+        reference_types: vec![ReferenceTypeEntry {
+            full_name: "Packet.TestNode".to_owned(),
+            factory_eligible: true,
+            field_blob: FieldBlobEntry {
+                network_schema_id: 0,
+                type_id: NODE_TYPE,
+                layout_fingerprint: 0,
+                blob_size: 16,
+                blob_alignment: 8,
+                fields: vec![
+                    FieldEntry {
+                        former_names: Vec::new(),
+                        replication: Default::default(),
+                        type_tag: DYNAMIC_TAG_I32,
+                        ecs_offset: 0,
+                        name: "Value".to_owned(),
+                    },
+                    FieldEntry {
+                        former_names: Vec::new(),
+                        replication: Default::default(),
+                        type_tag: FIELD_TAG_REFERENCE_RID,
+                        ecs_offset: 8,
+                        name: "Next".to_owned(),
+                    },
+                ],
+                dynamic_fields: Vec::new(),
+                default_blob: vec![0; 16],
+                dynamic_defaults: Vec::new(),
+            },
+        }],
+        reference_contracts: vec![ReferenceContract {
+            declared_type: "Packet.ITestNode".to_owned(),
+            implementers: vec![ReferenceImplementer {
+                full_name: "Packet.TestNode".to_owned(),
+                type_id: NODE_TYPE,
+            }],
+        }],
+        reference_bindings: vec![
+            ReferenceBinding {
+                owner_kind: SerializedTypeOwnerKind::Script,
+                owner_type_id: SCRIPT_TYPE,
+                field_name: "Root".to_owned(),
+                role: ReferenceFieldRole::Fixed,
+                contract_id: ReferenceContractId(0),
+            },
+            ReferenceBinding {
+                owner_kind: SerializedTypeOwnerKind::Reference,
+                owner_type_id: NODE_TYPE,
+                field_name: "Next".to_owned(),
+                role: ReferenceFieldRole::Fixed,
+                contract_id: ReferenceContractId(0),
+            },
+        ],
+    })
+    .unwrap();
+    (
+        FieldMapResource::from_metadata(metadata).reference_schema(),
+        SCRIPT_TYPE,
+        NODE_TYPE,
+    )
+}
+
+#[test]
+fn prepare_new_script_table_maps_adopted_nodes_into_transaction_plan() {
+    let (schema, script_type, node_type) = adoption_fixture_schema();
+    let layout_id = schema.reference_layout_id(node_type).unwrap().get();
+
+    let mut first_blob = vec![0; 16];
+    first_blob[..4].copy_from_slice(&10i32.to_le_bytes());
+    first_blob[8..16].copy_from_slice(&2u64.to_le_bytes());
+    let mut second_blob = vec![0; 16];
+    second_blob[..4].copy_from_slice(&20i32.to_le_bytes());
+
+    let nodes = [
+        DetachedReferenceNode::new(node_type, ReferencePayload::new(first_blob, BTreeMap::new())),
+        DetachedReferenceNode::new(node_type, ReferencePayload::new(second_blob, BTreeMap::new())),
+    ];
+    let patches = [ReferenceMutationPatch::new(
+        "Root".to_owned(),
+        0u64.to_le_bytes().to_vec(),
+        1u64.to_le_bytes().to_vec(),
+    )];
+    let entity = Entity::new(1, 1);
+    let transaction = PreparedReferenceTransaction::prepare_new_script_table(
+        schema,
+        entity,
+        ReferenceMutationSource::script(script_type),
+        &ReferencePayload::new(vec![0; 8], BTreeMap::new()),
+        &patches,
+        &nodes,
+    )
+    .unwrap();
+
+    assert_eq!(
+        transaction.adoptions(),
+        [
+            PreparedAdoption {
+                local_id: 1,
+                table_owner_id: transaction.base_owner().get(),
+                reference_id: 1,
+                concrete_type_id: node_type,
+                layout_id,
+            },
+            PreparedAdoption {
+                local_id: 2,
+                table_owner_id: transaction.base_owner().get(),
+                reference_id: 2,
+                concrete_type_id: node_type,
+                layout_id,
+            },
+        ]
+    );
+}
+
+#[test]
+fn map_adoptions_sorts_valid_entries_and_rejects_zero_overflow_and_duplicates() {
+    use acacia_script_fields::reference_table::AdoptedReference;
+
+    let (schema, _, node_type) = adoption_fixture_schema();
+    let layout_id = schema.reference_layout_id(node_type).unwrap();
+    let owner = ReferenceOwnerId::new(77).unwrap();
+    let ref_one = ReferenceId::new(11).unwrap();
+    let ref_two = ReferenceId::new(22).unwrap();
+
+    let mapped = map_adoptions(
+        owner,
+        &[
+            AdoptedReference::new(3, ref_two, node_type, layout_id),
+            AdoptedReference::new(1, ref_one, node_type, layout_id),
+        ],
+    )
+    .unwrap();
+    assert_eq!(
+        mapped,
+        vec![
+            PreparedAdoption {
+                local_id: 1,
+                table_owner_id: owner.get(),
+                reference_id: ref_one.get(),
+                concrete_type_id: node_type,
+                layout_id: layout_id.get(),
+            },
+            PreparedAdoption {
+                local_id: 3,
+                table_owner_id: owner.get(),
+                reference_id: ref_two.get(),
+                concrete_type_id: node_type,
+                layout_id: layout_id.get(),
+            },
+        ]
+    );
+
+    assert!(matches!(
+        map_adoptions(owner, &[AdoptedReference::new(0, ref_one, node_type, layout_id)]),
+        Err(PreparedTransactionError::LocalIdOutOfRange(0))
+    ));
+    let overflow = u64::from(u32::MAX) + 1;
+    assert!(matches!(
+        map_adoptions(
+            owner,
+            &[AdoptedReference::new(overflow, ref_one, node_type, layout_id)]
+        ),
+        Err(PreparedTransactionError::LocalIdOutOfRange(id)) if id == overflow
+    ));
+    assert!(matches!(
+        map_adoptions(
+            owner,
+            &[
+                AdoptedReference::new(4, ref_one, node_type, layout_id),
+                AdoptedReference::new(4, ref_two, node_type, layout_id),
+            ]
+        ),
+        Err(PreparedTransactionError::DuplicateLocalId)
+    ));
 }
