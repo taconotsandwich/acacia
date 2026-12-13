@@ -145,6 +145,6 @@ Package: `acacia-terrain2d`, `acacia-terrain3d`. Zone: runtime.
 - `TerrainPlugin3D`, `TerrainRenderPlugin3D`, `terrain2d::TerrainPlugin2D`
   and `terrain2d::TerrainRenderPlugin2D`, added by `acacia-runtime`, the
   editor manifest and the terrain World View stage.
-- `register_terrain_descriptor` (also called by `acacia-build`) and
-  `terrain2d::register_terrain2d_descriptor`.
+- `register_terrain_descriptor` and `terrain2d::register_terrain2d_descriptor`
+  (also called by `acacia-build`).
 - `TERRAIN_SHADER_VARIANTS`, `terrain2d::SHAPE_SHADER_VARIANTS` (`-shader-aot`).

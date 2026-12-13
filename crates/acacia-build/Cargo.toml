@@ -139,6 +139,8 @@ acacia-import-obj = [
 acacia-terrain2d = [
     "acacia-rendering2d",
     "acacia-import/acacia-terrain2d",
+    "dep:acacia-terrain",
+    "acacia-terrain/terrain2d",
     "dep:acacia-terrain2d-shader-aot",
 ]
 acacia-terrain3d = [

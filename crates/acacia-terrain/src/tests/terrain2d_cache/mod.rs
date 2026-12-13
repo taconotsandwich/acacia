@@ -286,6 +286,7 @@ fn point_descriptor_defaults_match_a_new_shape_point() {
     use acacia_node::NodeComponent as _;
 
     let descriptor = Terrain2D::component_descriptor();
+    assert_eq!(descriptor.icon.as_deref(), Some(acacia_api_desc::EditorIcons::MAP));
     let points = descriptor.fields.iter().find(|field| field.name == "Points").unwrap();
     let FieldType::Array { element } = &points.ty else {
         panic!("Points must describe an array");

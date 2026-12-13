@@ -64,6 +64,8 @@ fn authoring_registry_resolves_authorable_component_names() {
         "AudioSource3D",
         #[cfg(feature = "acacia-navigation3d")]
         "NavMeshAgent3D",
+        #[cfg(feature = "acacia-terrain2d")]
+        "Terrain2D",
         #[cfg(feature = "acacia-terrain3d")]
         "Terrain3D",
         #[cfg(feature = "acacia-physics3d")]
@@ -206,6 +208,10 @@ fn spot_check_descriptor_attributions() {
     assert_eq!(owner_of("NavMeshAgent2D"), &["acacia-navigation2d"][..]);
     #[cfg(feature = "acacia-navigation3d")]
     assert_eq!(owner_of("NavMeshAgent3D"), &["acacia-navigation3d"][..]);
+    #[cfg(feature = "acacia-terrain2d")]
+    assert_eq!(owner_of("Terrain2D"), &["acacia-terrain2d"][..]);
+    #[cfg(feature = "acacia-terrain3d")]
+    assert_eq!(owner_of("Terrain3D"), &["acacia-terrain3d"][..]);
     #[cfg(feature = "acacia-environment3d")]
     assert_eq!(owner_of("Atmosphere"), &["acacia-environment3d"][..]);
     #[cfg(feature = "acacia-environment3d")]
@@ -481,5 +487,81 @@ __acacia = {{ enabled = false }}
             && issues[0].contains("RenderLayers")
             && issues[0].contains("component does not support enablement metadata"),
         "non-enableable component with __acacia.enabled must fail: {issues:?}"
+    );
+}
+
+#[cfg(feature = "acacia-terrain2d")]
+#[test]
+fn validator_validates_terrain2d_node_file() {
+    let validator = super::super::node_validation::NodeComponentValidator::new();
+    let authored = format!(
+        r#"[node_file]
+id = "f3a214e9-4c28-4e6a-a264-2e65efaaf920"
+name = "terrain2d-world"
+format_version = {format}
+
+[[node]]
+id = "b2f0380c-e332-437f-b66c-6d9a77e050a3"
+name = "Ground"
+order = 0
+dimension = "2d"
+
+[node.transform_2d]
+position = [0.0, 0.0]
+rotation = 0.0
+scale = [1.0, 1.0]
+
+[node.components.Terrain2D]
+IsOpenEnded = false
+SplineDetail = 16
+CornerAngleThreshold = 30.0
+FillPixelsPerUnit = 100.0
+ColorR = 1.0
+ColorG = 1.0
+ColorB = 1.0
+ColorA = 1.0
+UpdateCollider = true
+ColliderDetail = 8
+ColliderOffset = 0.0
+Points = [
+    {{ PositionX = -2.0, PositionY = 0.0, TangentMode = "Linear", Height = 1.0, Corner = true }},
+    {{ PositionX = 2.0, PositionY = 0.0, TangentMode = "Linear", Height = 1.0, Corner = true }},
+    {{ PositionX = 0.0, PositionY = 2.0, TangentMode = "Linear", Height = 1.0, Corner = true }},
+]
+"#,
+        format = acacia_node::NODE_FILE_FORMAT
+    );
+    let node_file = acacia_node::parse_node_file(&authored).unwrap();
+
+    let enabled = vec![
+        "acacia-core".to_string(),
+        "acacia-rendering".to_string(),
+        "acacia-rendering2d".to_string(),
+        "acacia-terrain2d".to_string(),
+    ];
+    let issues = validator.validate_node_file(&node_file, None, Some(&enabled));
+    assert!(issues.is_empty(), "valid Terrain2D node must pass: {issues:?}");
+
+    let without_terrain2d = vec![
+        "acacia-core".to_string(),
+        "acacia-rendering".to_string(),
+        "acacia-rendering2d".to_string(),
+    ];
+    let disabled_issues = validator.validate_node_file(&node_file, None, Some(&without_terrain2d));
+    assert_eq!(disabled_issues.len(), 1, "{disabled_issues:?}");
+    assert!(
+        disabled_issues[0].contains("Terrain2D")
+            && disabled_issues[0].contains("Ground")
+            && disabled_issues[0].contains("acacia-terrain2d"),
+        "disabled package diagnostic must name Terrain2D, node, and package: {disabled_issues:?}"
+    );
+
+    let invalid_file =
+        acacia_node::parse_node_file(&authored.replace("SplineDetail = 16", "SplineDetail = 0")).unwrap();
+    let invalid_issues = validator.validate_node_file(&invalid_file, None, Some(&enabled));
+    assert_eq!(invalid_issues.len(), 1, "{invalid_issues:?}");
+    assert!(
+        invalid_issues[0].contains("node 'Ground'") && invalid_issues[0].contains("Terrain2D"),
+        "invalid Terrain2D field must fail validation: {invalid_issues:?}"
     );
 }

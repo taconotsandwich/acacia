@@ -365,6 +365,7 @@ editor_cli_feature_entries = ["dep:acacia-terrain-editor", "acacia-terrain-edito
 editor_app_feature_entries = ["acacia-terrain-editor/host", "acacia-terrain-editor/world-view"]
 facade_features = ["acacia-terrain2d"]
 facade_feature_entries = ["dep:acacia-terrain-runtime", "acacia-terrain-runtime/render-2d"]
+build_feature_entries = ["dep:acacia-terrain", "acacia-terrain/terrain2d"]
 acceptance_feature_entries = ["dep:acacia-terrain", "acacia-terrain/terrain2d", "dep:acacia-terrain-editor", "acacia-terrain-editor/routes"]
 
 [[packages]]
