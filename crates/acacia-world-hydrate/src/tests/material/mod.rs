@@ -281,16 +281,19 @@ fn untextured_material_hydrates_without_textures() {
     let material_bytes =
         material_artifact("type = \"acacia.material.unlitmaterial\"\n\nbase_color = [1.0, 1.0, 1.0, 1.0]\n");
     let mut world = world_with_material_renderer(material_id);
+    let materials = Artifacts::new(|id| (id == material_id).then(|| material_bytes.clone()));
 
     let loaded = hydrate_material_assets(
         &mut world,
-        &Artifacts::new(|id| (id == material_id).then(|| material_bytes.clone())),
+        &materials,
         &Artifacts::new(|_| panic!("an untextured material must not resolve any texture")),
     );
 
     assert_eq!(loaded, 1);
+    assert!(materials.undecodable().is_empty());
     let store = world.get_resource::<MaterialStore>().unwrap();
-    assert!(store.contains(MaterialId(material_id)));
+    let material = store.material(MaterialId(material_id)).unwrap();
+    assert!(matches!(material.texture_sources(), MaterialTextureSources::Unlit(_)));
 }
 
 #[test]
@@ -311,4 +314,72 @@ fn a_material_that_does_not_decode_is_handed_back_and_left_out() {
             .unwrap()
             .contains(MaterialId(material_id))
     );
+}
+
+#[test]
+fn untyped_scaffold_material_hydrates_as_unlit() {
+    let material_id = AssetId::new();
+    let material_bytes = material_artifact("base_color = [0.25, 0.5, 0.75, 1.0]\nalpha_mode = \"opaque\"\n");
+    let mut world = world_with_material_renderer(material_id);
+    let materials = Artifacts::new(|id| (id == material_id).then(|| material_bytes.clone()));
+    let textures = Artifacts::new(|_| None);
+
+    let loaded = hydrate_material_assets(&mut world, &materials, &textures);
+
+    assert_eq!(loaded, 1);
+    assert!(materials.undecodable().is_empty());
+    let store = world.get_resource::<MaterialStore>().unwrap();
+    let material = store.material(MaterialId(material_id)).unwrap();
+    assert!(matches!(material.texture_sources(), MaterialTextureSources::Unlit(_)));
+}
+
+#[test]
+fn material_instance_is_left_for_authored_material_path() {
+    let material_id = AssetId::new();
+    let shader_id = AssetId::new();
+    let material_bytes = material_artifact(&format!(
+        "type = \"acacia.material.materialinstance\"\n\
+         version = 1\n\
+         shader = \"{shader_id}\"\n"
+    ));
+    let mut world = world_with_material_renderer(material_id);
+    let materials = Artifacts::new(|id| (id == material_id).then(|| material_bytes.clone()));
+    let textures = Artifacts::new(|_| panic!("authored material instances hydrate through AssetServer"));
+
+    let loaded = hydrate_material_assets(&mut world, &materials, &textures);
+
+    assert_eq!(loaded, 0);
+    assert!(materials.undecodable().is_empty());
+    assert!(
+        !world
+            .get_resource::<MaterialStore>()
+            .unwrap()
+            .contains(MaterialId(material_id))
+    );
+}
+
+#[test]
+fn unknown_or_non_string_material_type_is_reported_undecodable_and_not_drawn_as_unlit() {
+    for source in [
+        "type = \"acacia.material.customunknown\"\nbase_color = [1.0, 1.0, 1.0, 1.0]\n",
+        "type = 42\nbase_color = [1.0, 1.0, 1.0, 1.0]\n",
+    ] {
+        let material_id = AssetId::new();
+        let material_bytes = material_artifact(source);
+        let mut world = world_with_material_renderer(material_id);
+        let materials = Artifacts::new(|id| (id == material_id).then(|| material_bytes.clone()));
+        let textures = Artifacts::new(|_| panic!("unknown material type reads no texture"));
+
+        let loaded = hydrate_material_assets(&mut world, &materials, &textures);
+
+        assert_eq!(loaded, 0, "source: {source}");
+        assert_eq!(materials.undecodable(), [material_id], "source: {source}");
+        assert!(
+            !world
+                .get_resource::<MaterialStore>()
+                .unwrap()
+                .contains(MaterialId(material_id)),
+            "source: {source}"
+        );
+    }
 }

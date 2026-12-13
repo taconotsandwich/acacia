@@ -109,10 +109,10 @@ Package: `acacia-rendering`. Zone: runtime.
   `acacia-binary`, `acacia-value`, `acacia-image`, `acacia-zone`,
   `acacia-api-desc`; optional `acacia-gizmos`, `acacia-asset`,
   `acacia-profiler`; `acacia-wgsl-minify` in `build.rs`.
-- Dependents: every renderer and render-feature crate (`acacia-render2d`,
-  `acacia-render3d`, `acacia-material`, `acacia-post`, `acacia-light2d`,
-  `acacia-line`, `acacia-ui-paint`, ...) and their `-ffi`, `-editor` and
-  `-shader-aot` crates, `acacia-winit`, `acacia-runtime`, `acacia-build`.
+- Dependents: render and feature crates (`acacia-render2d`, `acacia-render3d`,
+  `acacia-material`, `acacia-post`, `acacia-light2d`, `acacia-line`,
+  `acacia-ui-paint`, ...), their `-ffi`, `-editor` and `-shader-aot` crates,
+  `acacia-world-hydrate`, `acacia-winit`, `acacia-runtime`, `acacia-build`.
 
 ## Features
 

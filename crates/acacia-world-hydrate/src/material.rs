@@ -7,7 +7,9 @@ use acacia_loader::{ArtifactReader, AssetError, AssetLoader, Handle, LoadContext
 use acacia_material::material::MaterialTextureSources;
 use acacia_material::{
     Material, MaterialLoader, MaterialStore, PbrMaterial, PbrMaterialLoader, StylizedMaterial, StylizedMaterialLoader,
+    UnlitMaterial,
 };
+use acacia_render::material::MaterialInstance;
 use acacia_render3d::components::{MaterialId, MeshRenderer3D};
 
 #[derive(Default)]
@@ -63,13 +65,13 @@ pub fn hydrate_material_assets(
             continue;
         };
         match insert_material_from_bytes(world, asset_id, &bytes) {
-            Some(Ok(dependencies)) => {
+            Ok(Some(dependencies)) => {
                 loaded += 1;
                 record_direct_hydrated_material(world, MaterialId(asset_id));
                 hydrate_material_textures(world, asset_id, &dependencies, textures);
             }
-            Some(Err(error)) => materials.undecodable(asset_id, error.to_string()),
-            None => {}
+            Ok(None) => {}
+            Err(error) => materials.undecodable(asset_id, error.to_string()),
         }
     }
     loaded
@@ -191,8 +193,10 @@ fn material_texture_handles(material: &dyn Material) -> Vec<Option<&Handle<Textu
 /// Parse the `type = "..."` header from compiled material bytes, load the matching
 /// material variant, and insert it into the world's `MaterialStore` under
 /// `asset_id`. Returns the texture dependencies the loader recorded (the ids of
-/// every referenced texture), the loader's error when the bytes do not
-/// decode, or `None` when the world has no `MaterialStore`.
+/// every referenced texture), an error when the bytes do not decode or carry an
+/// unsupported type, or `Ok(None)` when the world has no `MaterialStore` or the
+/// asset is an authored `MaterialInstance` (which loads through `AssetServer`
+/// into `AuthoredMaterialStore`).
 ///
 /// The returned dependencies are hydrated by [`hydrate_material_textures`] so
 /// the material's texture handles carry real images. Untextured materials (the
@@ -201,30 +205,52 @@ fn insert_material_from_bytes(
     world: &mut World,
     asset_id: AssetId,
     bytes: &[u8],
-) -> Option<Result<Vec<AssetId>, AssetError>> {
-    let store = world.get_resource_mut::<MaterialStore>()?;
+) -> Result<Option<Vec<AssetId>>, AssetError> {
+    let Some(store) = world.get_resource_mut::<MaterialStore>() else {
+        return Ok(None);
+    };
+    let header = material_type_header(bytes)?;
     let material_id = MaterialId(asset_id);
     let mut ctx = LoadContext::new(asset_id);
-    let inserted = match material_type_header(bytes).as_deref() {
-        Some(type_name) if type_name == PbrMaterial::TYPE_NAME => PbrMaterialLoader
+    let inserted = match header {
+        MaterialTypeHeader::Named(type_name) if type_name == PbrMaterial::TYPE_NAME => PbrMaterialLoader
             .load(bytes, &mut ctx)
             .map(|material| store.insert(material_id, material)),
-        Some(type_name) if type_name == StylizedMaterial::TYPE_NAME => StylizedMaterialLoader
+        MaterialTypeHeader::Named(type_name) if type_name == StylizedMaterial::TYPE_NAME => StylizedMaterialLoader
             .load(bytes, &mut ctx)
             .map(|material| store.insert(material_id, material)),
-        // Unlit is the default route, covering the `acacia.material.unlit`
-        // header and any material without an explicit type.
-        _ => MaterialLoader
+        MaterialTypeHeader::Named(type_name) if type_name == UnlitMaterial::TYPE_NAME => MaterialLoader
             .load(bytes, &mut ctx)
             .map(|material| store.insert(material_id, material)),
+        // Untyped scaffold materials default to unlit.
+        MaterialTypeHeader::Untyped => MaterialLoader
+            .load(bytes, &mut ctx)
+            .map(|material| store.insert(material_id, material)),
+        // Project-authored material instances take the AssetServer -> AuthoredMaterialStore path.
+        MaterialTypeHeader::Named(type_name) if type_name == MaterialInstance::TYPE_NAME => return Ok(None),
+        MaterialTypeHeader::Named(type_name) => Err(AssetError::Deserialize(format!(
+            "unsupported material type `{type_name}`"
+        ))),
     };
-    Some(inserted.map(|()| ctx.dependencies))
+    inserted.map(|()| Some(ctx.dependencies))
+}
+
+enum MaterialTypeHeader {
+    Named(String),
+    Untyped,
 }
 
 /// Read the `type` envelope key from a compiled material artifact.
-fn material_type_header(bytes: &[u8]) -> Option<String> {
-    let value = acacia_binary::binary_value::decode(bytes).ok()?;
-    value.get("type").and_then(|value| value.as_str()).map(str::to_string)
+fn material_type_header(bytes: &[u8]) -> Result<MaterialTypeHeader, AssetError> {
+    let value =
+        acacia_binary::binary_value::decode(bytes).map_err(|error| AssetError::Deserialize(error.to_string()))?;
+    match value.get("type") {
+        None => Ok(MaterialTypeHeader::Untyped),
+        Some(value) => value
+            .as_str()
+            .map(|name| MaterialTypeHeader::Named(name.to_string()))
+            .ok_or_else(|| AssetError::Deserialize("material `type` header must be a string".to_string())),
+    }
 }
 
 #[cfg(test)]

@@ -12,7 +12,7 @@ publish = false
 # projects that enable the package.
 
 [features]
-runtime = ["dep:acacia-editor-runtime"]
+runtime = ["dep:acacia-editor-runtime", "dep:acacia-render"]
 # What the package adds to the editor host: the lighting bakes it runs in
 # the background, with the bake profile's data schema, the 3D world
 # transforms it composes, the world model thumbnails are drawn in, the
