@@ -60,8 +60,7 @@ acacia-process-supervisor	crates/acacia-process-supervisor/src/lib.rs:401:41: re
 acacia-process-supervisor	crates/acacia-process-supervisor/src/line_channel.rs:346:49: replace < with == in LineChannel::cleanup	production	Distinguishing the cleanup wait requires containment to remain populated after termination and reap, then empty within an uninjectable deadline.
 acacia-render	crates/acacia-render/src/config/merge.rs:185:34: replace + with * in canonical_replacement_index_in_context	equivalent	canonical_insert_index_in_context skips unranked ids, so starting the slice on the unranked boundary shifts the inner index by one and the sum is the same
 acacia-render	crates/acacia-render/src/depth_resolve/packed.rs:125:9: replace PackedResolveGpu::record -> Result<(), GpuError> with Ok(())	device	records GPU commands
-acacia-render2d	crates/acacia-render2d/src/frame_prep.rs:240:41: replace > with < in prepare_sprite_frame	device	GPU buffer growth needs a device and an existing buffer
-acacia-render2d	crates/acacia-render2d/src/render_resources.rs:162:13: delete field mipmap_filter from struct acacia_rhi::SamplerDescriptor expression in SpriteRenderResources::build_inner	equivalent	SamplerDescriptor::default() also sets mipmap_filter Nearest
+acacia-render2d	crates/acacia-render2d/src/render_resources.rs:199:13: delete field mipmap_filter from struct acacia_rhi::SamplerDescriptor expression in SpriteRenderResources::build_inner	equivalent	SamplerDescriptor::default() also sets mipmap_filter Nearest
 acacia-render3d	crates/acacia-render3d/src/indirect.rs:119:9: replace <impl IndirectDispatcher for RenderPassDispatcher<'_, '_>>::draw_indexed_indirect with ()	device	records a GPU draw
 acacia-render3d	crates/acacia-render3d/src/skinned_mesh/gpu.rs:467:9: replace SkinnedMeshGpuStore::get_current -> Option<GpuBufferId> with None	device	GPU skinning buffers
 acacia-rendering-ffi	crates/acacia-rendering-ffi/src/texture/graphics.rs:240:23: replace | with ^ in f32_to_f16_le_bytes	equivalent	the left operand holds bits 15 and 14-10, the right only bit 9: disjoint bits
@@ -73,14 +72,14 @@ acacia-script-rs	crates/acacia-script-rs/src/behavior/install.rs:59:47: replace 
 acacia-scripting-ffi	crates/acacia-scripting-ffi/src/ffi/script/packet/decode.rs:154:19: replace > with == in ResponseEncoder::reserve_records	equivalent	the later resize(end, 0) with end >= offset zero-fills the same bytes; differs only on an error the only caller propagates and drops
 acacia-scripting-ffi	crates/acacia-scripting-ffi/src/script_spawn/placement.rs:131:34: replace * with + in root_placement	equivalent	inside a #[cfg(feature = "dimension-2d")] arm the gate's build drops; the per-function probe cannot see a statement-level cfg
 acacia-shader-aot	crates/acacia-shader-aot/src/emit/backends.rs:231:13: replace | with ^ in emit_spirv	equivalent	The writer flags contain distinct bits, so combining them with OR or XOR produces the same SPIR-V options and output.
-acacia-terrain	crates/acacia-terrain/src/gpu_storage.rs:319:53: replace * with / in TerrainGpuStorage::rebuild_slot_map	device	the size goes only to gpu.create_buffer
+acacia-terrain	crates/acacia-terrain/src/gpu_storage.rs:321:53: replace * with / in TerrainGpuStorage::rebuild_slot_map	device	the size goes only to gpu.create_buffer
 acacia-terrain	crates/acacia-terrain/src/layer_upload.rs:241:41: replace * with + in apply_plan	device	bytes_per_row goes only to gpu.write_texture
 acacia-terrain	crates/acacia-terrain/src/render/features.rs:158:14: replace == with != in draw_terrain_shadow_view	device	guards the viewport and draws of a live render pass
 acacia-terrain	crates/acacia-terrain/src/upload.rs:407:47: replace * with + in upload_tile_heightmap_rect	device	bytes_per_row goes only to gpu.write_texture
 acacia-ui-api	crates/acacia-ui-api/src/abi.rs:202:26: replace > with >= in abi_max	equivalent	equal values give the same max
-acacia-ui-compiler	crates/acacia-ui-compiler/src/source/sink.rs:281:16: replace > with >= in close_ranges	equivalent	no output can differ
-acacia-ui-draw	crates/acacia-ui-draw/src/geometry.rs:327:38: replace * with / in shadow_extras_for_replay	production	reachable only through the cb_width == 0 fallback, a known bug (geometry.rs:615-619)
-acacia-ui-mount	crates/acacia-ui-mount/src/systems/inline_layout/lines.rs:443:74: replace + with * in justify_inline_line	equivalent	no output can differ
+acacia-ui-compiler	crates/acacia-ui-compiler/src/source/sink.rs:284:16: replace > with >= in close_ranges	equivalent	no output can differ
+acacia-ui-draw	crates/acacia-ui-draw/src/geometry.rs:324:38: replace * with / in shadow_extras_for_replay	production	reachable only through the cb_width == 0 fallback, a known bug (geometry.rs:615-619)
+acacia-ui-mount	crates/acacia-ui-mount/src/systems/inline_layout/lines.rs:568:74: replace + with * in justify_inline_line	equivalent	no output can differ
 acacia-ui-paint	crates/acacia-ui-paint/src/feature/render.rs:377:5: replace render_target_size -> Option<(u32, u32)> with None	device	needs a GPU device (its device tests run in gpu.ui-view-slots / gpu.ui-layer-graph)
 acacia-ui-paint	crates/acacia-ui-paint/src/feature/world.rs:140:39: replace && with || in draw_world_ui_entry	device	needs a GPU device
 acacia-ui-paint	crates/acacia-ui-paint/src/gpu_buffers/frame.rs:148:16: delete ! in UiFrameBuffers::idle	device	needs a GPU device
