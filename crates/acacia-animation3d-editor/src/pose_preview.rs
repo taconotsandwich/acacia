@@ -12,7 +12,9 @@ use acacia_animation3d::graph::eval::{FollowOnOptions, PlayStateOptions, StateTa
 use acacia_animation3d::graph::node::{AnimationGraph, GraphNode};
 use acacia_animation3d::runtime_plugin::register_animation_loaders;
 use acacia_animation3d::skinning::SkinningData;
-use acacia_animation3d::systems::{AnimationEvalOptions, AnimationEvalTargets, evaluate_single_entity_recorded};
+use acacia_animation3d::systems::evaluation::{
+    AnimationEvalOptions, AnimationEvalTargets, evaluate_single_entity_recorded,
+};
 use acacia_animation3d::{Animator3D, AnimatorDebug3D, AnimatorDebugSnapshot, Skeleton};
 use acacia_asset::{ImportTarget, ProjectImportStore};
 use acacia_core::playback::PlaybackHandle;

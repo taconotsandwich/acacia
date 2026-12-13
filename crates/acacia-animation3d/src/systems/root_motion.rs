@@ -1,3 +1,19 @@
+use std::collections::HashMap;
+
+use acacia_ecs::Active;
+use acacia_ecs::system::param::Query;
+use acacia_ecs::transform3d::{GlobalTransform3D, LocalTransform3D};
+#[cfg(feature = "runtime-render")]
+use acacia_ecs::{Deactivated, IncludeInactive};
+
+#[cfg(feature = "runtime-render")]
+use crate::components::Animator3D;
+use crate::root_motion::{RootMotionDelta, RootMotionMode};
+use crate::update_mode::AnimationUpdateMode;
+
+use super::evaluation::{RootMotionApplyItem, TransformPropagateItem, TransformSnapshot};
+use super::socket_attachments::entity_global_transform_from_snapshots;
+
 // ---------------------------------------------------------------------------
 // root_motion_apply system
 // ---------------------------------------------------------------------------
@@ -9,7 +25,7 @@
 /// [`RootMotionMode`](crate::root_motion::RootMotionMode).
 ///
 /// Runs after evaluation on the animator's simulation clock, never on redraw.
-pub fn root_motion_apply<const FIXED: bool>(mut query: Query<RootMotionApplyItem<'_>, Active>) {
+pub(crate) fn root_motion_apply<const FIXED: bool>(mut query: Query<RootMotionApplyItem<'_>, Active>) {
     for (_entity, animator, delta, transform, global, ragdoll) in query.iter_mut() {
         if (animator.update_mode == AnimationUpdateMode::Fixed) != FIXED {
             continue;
@@ -35,7 +51,8 @@ pub fn root_motion_apply<const FIXED: bool>(mut query: Query<RootMotionApplyItem
 /// evaluated frame.
 ///
 /// Scheduled in `Phase::PreRender` in `"AnimEvaluate"`.
-pub fn root_motion_clear_deactivated(
+#[cfg(feature = "runtime-render")]
+pub(crate) fn root_motion_clear_deactivated(
     mut deltas: Query<&mut RootMotionDelta, IncludeInactive, Deactivated<Animator3D>>,
 ) {
     for (_, delta) in deltas.iter_mut() {
@@ -43,7 +60,7 @@ pub fn root_motion_clear_deactivated(
     }
 }
 
-pub fn apply_root_motion_to_transform(
+pub(super) fn apply_root_motion_to_transform(
     mode: RootMotionMode,
     delta: &RootMotionDelta,
     transform: &mut LocalTransform3D,
@@ -56,7 +73,7 @@ pub fn apply_root_motion_to_transform(
     transform.rotation = (transform.rotation * delta.rotation).normalize();
 }
 
-pub fn apply_root_motion_to_global(
+pub(super) fn apply_root_motion_to_global(
     mode: RootMotionMode,
     delta: &RootMotionDelta,
     transform: &mut GlobalTransform3D,
@@ -73,7 +90,7 @@ pub fn apply_root_motion_to_global(
 ///
 /// Socket attachments own their `GlobalTransform3D` directly, so they are treated
 /// as world-space roots for this propagation pass.
-pub fn animation_transform_propagate(mut query: Query<TransformPropagateItem<'_>, Active>) {
+pub(crate) fn animation_transform_propagate(mut query: Query<TransformPropagateItem<'_>, Active>) {
     let mut snapshots = HashMap::new();
     let mut writable_entities = Vec::new();
     for (entity, local, global, parent, socket) in query.iter_mut() {

@@ -4,7 +4,9 @@ use std::sync::Arc;
 use acacia_animation3d::components::{Animator3D, PoseOutput};
 use acacia_animation3d::debug::{AnimatorDebug3D, MotionQueryDebug};
 use acacia_animation3d::graph::node::{AnimationGraph, GraphNode, MOTION_MATCH_STATE_BYTES, MotionMatchConfig};
-use acacia_animation3d::systems::{AnimationEvalOptions, AnimationEvalTargets, evaluate_single_entity_recorded};
+use acacia_animation3d::systems::evaluation::{
+    AnimationEvalOptions, AnimationEvalTargets, evaluate_single_entity_recorded,
+};
 use acacia_animation3d::{ParameterLayout, Skeleton, SkinningData};
 use acacia_core::AssetId;
 use acacia_ecs::Entity;

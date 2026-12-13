@@ -1,8 +1,22 @@
-use super::*;
-use crate::components::{AnimationStateError, AnimatorState};
-use crate::ragdoll::{RagdollControl, RagdollMapping};
+use std::collections::HashSet;
+
+use acacia_core::{AssetId, Entity};
 use acacia_ecs::World;
+use acacia_ecs::transform3d::{GlobalTransform3D, LocalTransform3D};
 use serde::{Deserialize, Serialize};
+
+use crate::components::{AnimationStateError, Animator3D, AnimatorState, PoseOutput, SkeletonRef};
+use crate::morph::MorphWeights;
+use crate::motion_matching::async_query::MotionMatchAsyncQueries;
+use crate::ragdoll::{RagdollControl, RagdollMapping};
+use crate::root_motion::RootMotionDelta;
+use crate::skeleton::{BoneTransform, Skeleton};
+use crate::skinning::{SkinningData, compute_skinning_matrices_into};
+
+use super::evaluation_cache::{AnimationEntityEvaluationScratch, AnimationEvaluationCache};
+#[cfg(feature = "physics")]
+use super::physics_coupling::{AnimationPhysicsCache, PhysicsPoseScratch};
+use super::presentation::AnimationPoseHistory;
 
 #[path = "rollback/assets.rs"]
 mod assets;

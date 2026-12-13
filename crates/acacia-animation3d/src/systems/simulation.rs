@@ -1,3 +1,28 @@
+use acacia_app::Time;
+use acacia_core::{AssetId, AssetState};
+use acacia_ecs::system::param::{EventWriter, Query, Res, ResMut};
+use acacia_ecs::{Active, FixedTimestep};
+use acacia_loader::AssetServer;
+
+use crate::components::{Animator3D, SocketAttachment};
+use crate::graph::eval::PhysicsWorld3D;
+use crate::lod_mode::AnimationLodMode;
+use crate::motion_matching::async_query::MotionMatchAsyncQueries;
+use crate::motion_matching::lod::MotionMatchLodConfig;
+use crate::skeleton::Skeleton;
+use crate::tags::AnimationTagEvent;
+use crate::update_mode::AnimationUpdateMode;
+
+use super::cadence::{AnimationCadence, AnimationEvaluationCadence, cadence_due};
+use super::evaluation::{
+    AnimationEvalOptions, AnimationEvalTargets, AnimationEvaluateItem, AnimationGraphSkeletonMismatchReports,
+    AnimationRuntimeInputs, clear_root_motion, evaluate_single_entity_with_runtime, resolve_graph_asset,
+    write_rest_pose,
+};
+use super::evaluation_cache::AnimationEvaluationCache;
+use super::lod::AnimationBindingSource;
+use super::socket_attachments::global_transform_to_mat4;
+
 // ---------------------------------------------------------------------------
 // animation_evaluate system
 // ---------------------------------------------------------------------------
@@ -11,7 +36,7 @@
 /// The frame and fixed schedules call the same evaluator with distinct clocks.
 /// Render-only frames never enter this system.
 #[allow(clippy::too_many_arguments)]
-pub fn animation_evaluate<const FIXED: bool>(
+pub(crate) fn animation_evaluate<const FIXED: bool>(
     (mut query, sockets): (
         Query<AnimationEvaluateItem<'_>, Active>,
         Query<&SocketAttachment, Active>,
@@ -70,9 +95,7 @@ pub fn animation_evaluate<const FIXED: bool>(
                     skeleton_ref.skeleton = handle;
                 }
                 _ => {
-                    if skeleton_ref.skeleton.state() == AssetState::NotLoaded
-                        && server.has_catalog_entry(skeleton_id)
-                    {
+                    if skeleton_ref.skeleton.state() == AssetState::NotLoaded && server.has_catalog_entry(skeleton_id) {
                         skeleton_ref.skeleton = server.load::<Skeleton>(skeleton_id);
                     }
                 }
@@ -98,9 +121,7 @@ pub fn animation_evaluate<const FIXED: bool>(
         let Some(graph) = resolve_graph_asset(&server, animator) else {
             let pose_changed = write_rest_pose(skeleton, pose_output, skinning, scratch);
             scratch.finish_without_evaluation(skeleton, None, animator, pose_changed);
-            scratch
-                .pose_history
-                .commit(pose_output, morph_weights.as_deref(), mode);
+            scratch.pose_history.commit(pose_output, morph_weights.as_deref(), mode);
             if animator.graph_instance.graph_id() != AssetId::NIL
                 && matches!(
                     animator.graph_instance.graph.state(),
@@ -114,15 +135,10 @@ pub fn animation_evaluate<const FIXED: bool>(
             continue;
         };
 
-        if graph.skeleton_id != AssetId::NIL
-            && skeleton_id != AssetId::NIL
-            && graph.skeleton_id != skeleton_id
-        {
+        if graph.skeleton_id != AssetId::NIL && skeleton_id != AssetId::NIL && graph.skeleton_id != skeleton_id {
             let pose_changed = write_rest_pose(skeleton, pose_output, skinning, scratch);
             scratch.finish_without_evaluation(skeleton, Some(&graph), animator, pose_changed);
-            scratch
-                .pose_history
-                .commit(pose_output, morph_weights.as_deref(), mode);
+            scratch.pose_history.commit(pose_output, morph_weights.as_deref(), mode);
             clear_root_motion(&mut root_motion);
             let graph_id = animator.graph_instance.graph_id();
             if mismatch_reports.should_report(graph_id, skeleton_id) {
@@ -152,9 +168,7 @@ pub fn animation_evaluate<const FIXED: bool>(
                 // The drawn pose keeps moving toward the evaluated one.
                 scratch.cadence.count_frame();
             } else {
-                scratch
-                    .pose_history
-                    .commit(pose_output, morph_weights.as_deref(), mode);
+                scratch.pose_history.commit(pose_output, morph_weights.as_deref(), mode);
             }
             clear_root_motion(&mut root_motion);
             continue;
@@ -239,9 +253,7 @@ pub fn animation_evaluate<const FIXED: bool>(
                 .pose_history
                 .push_cadenced(pose_output, morph_weights.as_deref(), restart);
         } else {
-            scratch
-                .pose_history
-                .commit(pose_output, morph_weights.as_deref(), mode);
+            scratch.pose_history.commit(pose_output, morph_weights.as_deref(), mode);
         }
         scratch.cadence = AnimationCadence {
             interval,

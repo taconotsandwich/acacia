@@ -1,26 +1,44 @@
+use std::collections::{HashMap, HashSet};
+
+#[cfg(feature = "physics")]
+use acacia_core::BodyType;
+use acacia_core::Entity;
+use acacia_ecs::Active;
+use acacia_ecs::system::param::{Query, Res, ResMut};
+use acacia_ecs::transform3d::GlobalTransform3D;
+use glam::{Mat4, Vec3};
+
+use crate::components::{Animator3D, PoseOutput, SkeletonRef};
+use crate::graph::eval::PhysicsWorld3D;
+use crate::skeleton::BoneTransform;
+use crate::skinning::{SkinningData, compute_skinning_matrices_into};
+use crate::update_mode::AnimationUpdateMode;
+
+use super::evaluation_cache::AnimationEvaluationCache;
+use super::socket_attachments::global_transform_to_mat4;
 use crate::ragdoll::{RagdollBodyTarget, RagdollMapping, blend_physics_pose_into};
 use acacia_physics3d::Rigidbody3D;
 use glam::Quat;
 use std::collections::BTreeMap;
 
 #[derive(Default)]
-struct PhysicsPoseScratch {
-    animated: Vec<BoneTransform>,
-    targets: Vec<RagdollBodyTarget>,
-    model: Vec<Mat4>,
-    blended: Vec<BoneTransform>,
-    ready: bool,
+pub(super) struct PhysicsPoseScratch {
+    pub(super) animated: Vec<BoneTransform>,
+    pub(super) targets: Vec<RagdollBodyTarget>,
+    pub(super) model: Vec<Mat4>,
+    pub(super) blended: Vec<BoneTransform>,
+    pub(super) ready: bool,
 }
 
 #[derive(Default)]
-pub struct AnimationPhysicsCache {
-    entries: HashMap<Entity, PhysicsPoseScratch>,
+pub(crate) struct AnimationPhysicsCache {
+    pub(super) entries: HashMap<Entity, PhysicsPoseScratch>,
     body_types: HashMap<Entity, BodyType>,
     body_targets: BTreeMap<Entity, Option<(Vec3, Quat)>>,
     drive_reports: HashSet<(Entity, String)>,
     blend_reports: HashSet<(Entity, String)>,
-    control_reports: HashSet<(Entity, String)>,
-    controlled_ready: HashSet<Entity>,
+    pub(super) control_reports: HashSet<(Entity, String)>,
+    pub(super) controlled_ready: HashSet<Entity>,
 }
 
 impl acacia_core::Resource for AnimationPhysicsCache {}
@@ -41,7 +59,7 @@ type PhysicsControllerQuery<'w> = Query<
 
 /// Runs after PhysicsSync3D has created/updated bodies, before PhysicsStep3D.
 /// Using next-kinematic targets preserves solver velocity/contact semantics.
-pub fn animation_drive_physics(
+pub(crate) fn animation_drive_physics(
     controllers: PhysicsControllerQuery<'_>,
     bodies: Query<(Entity, &Rigidbody3D), Active>,
     mut physics: Option<ResMut<PhysicsWorld3D>>,
@@ -67,10 +85,7 @@ pub fn animation_drive_physics(
             continue;
         }
         if animator.update_mode != AnimationUpdateMode::Fixed {
-            reports.insert((
-                entity,
-                "ragdoll coupling requires Fixed animation update mode".into(),
-            ));
+            reports.insert((entity, "ragdoll coupling requires Fixed animation update mode".into()));
             continue;
         }
         let Some(skeleton) = skeleton_ref.skeleton.get() else {
@@ -92,9 +107,7 @@ pub fn animation_drive_physics(
         }
         seen.insert(entity);
         let AnimationPhysicsCache {
-            entries,
-            body_targets,
-            ..
+            entries, body_targets, ..
         } = &mut *cache;
         let scratch = entries.entry(entity).or_default();
         scratch.ready = false;
@@ -118,20 +131,14 @@ pub fn animation_drive_physics(
         // Publish after validation, never partially drive an invalid mapping.
         for target in &scratch.targets {
             let body = target.binding.body;
-            let pose = (
-                target.world_from_body.translation,
-                target.world_from_body.rotation,
-            );
+            let pose = (target.world_from_body.translation, target.world_from_body.rotation);
             match body_targets.entry(body) {
                 std::collections::btree_map::Entry::Vacant(entry) => {
                     entry.insert(Some(pose));
                 }
                 std::collections::btree_map::Entry::Occupied(mut entry) => {
                     entry.insert(None);
-                    reports.insert((
-                        body,
-                        "rigid body belongs to multiple ragdoll controllers".into(),
-                    ));
+                    reports.insert((body, "rigid body belongs to multiple ragdoll controllers".into()));
                 }
             }
         }
@@ -155,7 +162,7 @@ pub fn animation_drive_physics(
 
 /// Physics owns mapped dynamic bones after this point. Graph procedural nodes
 /// run once before physics; skinning, sockets and interpolation see this result.
-pub fn animation_blend_physics(
+pub(crate) fn animation_blend_physics(
     mut controllers: Query<
         (
             Entity,
@@ -223,15 +230,10 @@ pub fn animation_blend_physics(
         if let Some(scratch) = evaluation.entries.get_mut(&entity) {
             // Animation already advanced the history once this fixed tick.
             // Replace only its current endpoint, not its previous endpoint.
-            scratch
-                .pose_history
-                .current
-                .clone_from(&pose.local_transforms);
+            scratch.pose_history.current.clone_from(&pose.local_transforms);
         }
         let runtime = &mut animator.graph_instance.runtime;
-        if let (Some(previous), Some(bones)) =
-            (&mut runtime.previous_output_pose, &runtime.pose_bones)
-        {
+        if let (Some(previous), Some(bones)) = (&mut runtime.previous_output_pose, &runtime.pose_bones) {
             for (transform, &bone) in previous.transforms.iter_mut().zip(bones) {
                 *transform = pose.local_transforms[bone as usize];
             }

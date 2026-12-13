@@ -7,7 +7,7 @@ use acacia_animation3d::graph::node::{AnimationGraph, GraphNode};
 use acacia_animation3d::montage::{Montage, MontageInstance, MontageLoader, MontagePlayOptions};
 use acacia_animation3d::retarget::RetargetMapLoader;
 use acacia_animation3d::skeleton::SkeletonLoader;
-use acacia_animation3d::systems::{AnimationEvalOptions, evaluate_single_entity};
+use acacia_animation3d::systems::evaluation::{AnimationEvalOptions, evaluate_single_entity};
 use acacia_animation3d::{ParameterLayout, Skeleton, SkinningData};
 use acacia_core::AssetId;
 use acacia_core::playback::{PlaybackHandle, PlaybackStop};

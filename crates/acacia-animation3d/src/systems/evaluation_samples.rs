@@ -1,4 +1,18 @@
-fn montage_asset_state(server: &AssetServer, montage_id: AssetId) -> MontageAssetState {
+use std::collections::HashMap;
+use std::sync::Arc;
+
+use acacia_core::{AssetId, AssetState, Entity};
+use acacia_ecs::system::param::EventWriter;
+use acacia_loader::AssetServer;
+
+use crate::clip::{AnimationClip3D, LoopMode};
+use crate::components::{Animator3D, MontageAssetState};
+use crate::graph::eval::{ActiveMontageSample, SampledClipRange};
+use crate::montage::Montage;
+use crate::morph::MorphWeights;
+use crate::tags::{AnimationTagEvent, AnimationTagSample};
+
+pub(super) fn montage_asset_state(server: &AssetServer, montage_id: AssetId) -> MontageAssetState {
     if montage_id == AssetId::NIL {
         return MontageAssetState::Lost;
     }
@@ -12,17 +26,12 @@ fn montage_asset_state(server: &AssetServer, montage_id: AssetId) -> MontageAsse
     };
     match handle.get() {
         Some(montage) => MontageAssetState::Ready(montage),
-        None if matches!(handle.state(), AssetState::Failed | AssetState::Missing) => {
-            MontageAssetState::Lost
-        }
+        None if matches!(handle.state(), AssetState::Failed | AssetState::Missing) => MontageAssetState::Lost,
         None => MontageAssetState::Loading,
     }
 }
 
-fn resolve_animation_clip_asset(
-    server: &AssetServer,
-    clip_id: AssetId,
-) -> Option<Arc<AnimationClip3D>> {
+fn resolve_animation_clip_asset(server: &AssetServer, clip_id: AssetId) -> Option<Arc<AnimationClip3D>> {
     if clip_id == AssetId::NIL {
         return None;
     }
@@ -36,7 +45,7 @@ fn resolve_animation_clip_asset(
 }
 
 /// One stretch of a montage section this update covered, for its events.
-struct SampledSection {
+pub(super) struct SampledSection {
     montage: Arc<Montage>,
     section: u16,
     previous_cursor: f32,
@@ -65,14 +74,10 @@ fn collect_sampled_sections(
     sampled: &mut Vec<SampledSection>,
 ) {
     sampled.clear();
-    let mut slots: Vec<_> = montages
-        .iter()
-        .filter(|(_, samples)| !samples.is_empty())
-        .collect();
+    let mut slots: Vec<_> = montages.iter().filter(|(_, samples)| !samples.is_empty()).collect();
     slots.sort_unstable_by_key(|(slot, _)| *slot);
     for sample in slots.into_iter().flat_map(|(_, samples)| samples) {
-        let MontageAssetState::Ready(montage) = montage_asset_state(server, sample.montage_id)
-        else {
+        let MontageAssetState::Ready(montage) = montage_asset_state(server, sample.montage_id) else {
             continue;
         };
         if let Some(left) = sample.left_section {
@@ -95,7 +100,7 @@ fn collect_sampled_sections(
 }
 
 #[allow(clippy::too_many_arguments)]
-fn emit_sampled_clip_tag_events(
+pub(super) fn emit_sampled_clip_tag_events(
     animator: &mut Animator3D,
     entity: Entity,
     sampled_clips: &[SampledClipRange],
@@ -130,11 +135,7 @@ fn emit_sampled_clip_tag_events(
                 loop_mode: clip.loop_mode,
                 lands: true,
             })
-            .chain(
-                sampled_sections
-                    .iter()
-                    .filter_map(SampledSection::tag_sample),
-            ),
+            .chain(sampled_sections.iter().filter_map(SampledSection::tag_sample)),
     );
 
     if tag_events.is_none() && engine_events.is_none() {
@@ -195,9 +196,7 @@ fn encode_tag_payload(
                     acacia_value::Value::Vec3(v) => {
                         writer.write_u8(4) && writer.write_f32(v.x) && writer.write_f32(v.y) && writer.write_f32(v.z)
                     }
-                    acacia_value::Value::Asset(id) => {
-                        writer.write_u8(5) && writer.write_bytes(id.uuid().as_bytes())
-                    }
+                    acacia_value::Value::Asset(id) => writer.write_u8(5) && writer.write_bytes(id.uuid().as_bytes()),
                     _ => false,
                 };
                 if !ok {
@@ -209,7 +208,7 @@ fn encode_tag_payload(
     }
 }
 
-fn apply_sampled_clip_morph_tracks(
+pub(super) fn apply_sampled_clip_morph_tracks(
     morph_weights: Option<&mut MorphWeights>,
     sampled_clips: &[SampledClipRange],
     asset_server: Option<&AssetServer>,
@@ -248,11 +247,9 @@ fn apply_sampled_clip_morph_tracks(
     }
 
     morph_weights.weights.clear();
-    morph_weights.weights.extend(
-        combined
-            .drain()
-            .filter(|(_, weight)| weight.is_finite()),
-    );
+    morph_weights
+        .weights
+        .extend(combined.drain().filter(|(_, weight)| weight.is_finite()));
     morph_weights
         .weights
         .sort_unstable_by(|left, right| left.0.cmp(&right.0));

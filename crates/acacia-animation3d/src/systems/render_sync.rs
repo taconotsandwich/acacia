@@ -1,3 +1,26 @@
+use std::collections::HashMap;
+use std::sync::Arc;
+#[cfg(feature = "runtime-render")]
+use std::sync::Weak;
+
+use acacia_core::{AssetId, AssetState};
+use acacia_ecs::Active;
+use acacia_ecs::system::param::{Query, Res, ResMut};
+use acacia_loader::AssetServer;
+#[cfg(feature = "runtime-render")]
+use acacia_mesh::Mesh;
+#[cfg(feature = "runtime-render")]
+use acacia_render3d::{MorphTargetSet, MorphTargetSource, MorphWeight};
+
+use crate::morph::{MorphTargetData, MorphWeights};
+#[cfg(feature = "runtime-render")]
+use crate::skinning::Skin;
+
+use super::evaluation::{
+    AnimationControllerOutputCache, MorphRenderResources, MorphTargetSyncItem, SkinnedMeshSyncItem,
+    SkinnedMorphSyncCache, SkinnedMorphSyncState,
+};
+
 /// Copy evaluated animation skinning into render-visible skinned mesh data.
 ///
 /// `SkinningData` is produced by animation evaluation; `SkinRef` supplies the
@@ -21,13 +44,16 @@ pub fn sync_skinned_mesh_renderers(
         }
 
         if skin_ref.skin.get().is_none() {
-            match server.get_handle::<Skin>(skin_id) { Some(handle) => {
-                skin_ref.skin = handle;
-            } _ => if skin_ref.skin.state() == AssetState::NotLoaded
-                && server.has_catalog_entry(skin_id)
-            {
-                skin_ref.skin = server.load::<Skin>(skin_id);
-            }}
+            match server.get_handle::<Skin>(skin_id) {
+                Some(handle) => {
+                    skin_ref.skin = handle;
+                }
+                _ => {
+                    if skin_ref.skin.state() == AssetState::NotLoaded && server.has_catalog_entry(skin_id) {
+                        skin_ref.skin = server.load::<Skin>(skin_id);
+                    }
+                }
+            }
         }
 
         let Some(skin) = skin_ref.skin.get() else {
@@ -255,7 +281,7 @@ fn shared_target_set(
 /// overrides them by name, so a script that poses a target keeps that pose for
 /// as long as it holds the entry. Names neither list shares with the asset have
 /// nothing to displace and drop out here.
-fn resolve_target_weights(
+pub(super) fn resolve_target_weights(
     morphs: &MorphTargetData,
     weights: &MorphWeights,
     scripted_weights: &[(String, f32)],
@@ -278,7 +304,7 @@ fn resolve_target_weights(
 /// The targets that render, in target order: every finite resolved weight
 /// above `f32::EPSILON`. Empty, so the base mesh draws, when none is or when
 /// an active target lacks a delta for some vertex.
-fn active_target_weights(targets: &MorphTargetSet, resolved: &[Option<f32>]) -> Vec<MorphWeight> {
+pub(super) fn active_target_weights(targets: &MorphTargetSet, resolved: &[Option<f32>]) -> Vec<MorphWeight> {
     let mut active = Vec::new();
     for (index, weight) in resolved.iter().enumerate() {
         let Some(weight) = *weight else {
