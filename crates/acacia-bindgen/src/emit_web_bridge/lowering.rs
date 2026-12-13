@@ -372,11 +372,14 @@ pub(crate) fn undeclared_web_length(func: &FunctionDesc, index: usize) -> Option
                 && length_param_index(func, owner) == Some(length)
         })
     };
-    func.params
+    let (before, after) = func.params.split_at(index);
+    before
         .iter()
         .enumerate()
-        .find(|(position, candidate)| is_length_param(candidate) && (*position > index || !claimed(*position)))
-        .map(|(_, candidate)| candidate.name.as_str())
+        .find(|(position, candidate)| is_length_param(candidate) && !claimed(*position))
+        .map(|(_, candidate)| candidate)
+        .or_else(|| after.iter().find(|candidate| is_length_param(candidate)))
+        .map(|candidate| candidate.name.as_str())
 }
 
 fn fixed_bytes_for_pointer(param: &ParamDesc, inner: &str) -> Option<usize> {

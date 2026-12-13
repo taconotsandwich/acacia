@@ -337,3 +337,35 @@ fn a_pointer_with_a_settled_shape_loads() {
         load_params(params).unwrap_or_else(|error| panic!("{params}: {error}"));
     }
 }
+
+#[test]
+fn undeclared_web_length_prefers_earlier_unclaimed_length_over_later_lengths() {
+    use crate::loader::LoadError::UndeclaredWebPointerLength;
+
+    let error = load_params(concat!(
+        r#"{ name = "cap", type = "i32" }, "#,
+        r#"{ name = "points", type = "*const u32" }, "#,
+        r#"{ name = "tag", type = "i32" }, "#,
+        r#"{ name = "len", type = "i32" }"#,
+    ))
+    .err()
+    .unwrap();
+    assert!(
+        matches!(error, UndeclaredWebPointerLength { ref length, .. } if length == "cap"),
+        "{error}"
+    );
+
+    let error = load_params(concat!(
+        r#"{ name = "first", type = "*const u32" }, "#,
+        r#"{ name = "first_len", type = "i32" }, "#,
+        r#"{ name = "points", type = "*const u32" }, "#,
+        r#"{ name = "tag", type = "i32" }, "#,
+        r#"{ name = "len", type = "i32" }"#,
+    ))
+    .err()
+    .unwrap();
+    assert!(
+        matches!(error, UndeclaredWebPointerLength { ref length, .. } if length == "len"),
+        "{error}"
+    );
+}
