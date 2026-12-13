@@ -7,7 +7,7 @@ mod metal;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 use std::time::Instant;
 
 use acacia_core::ShaderBackend;
@@ -24,6 +24,7 @@ use crate::{ProjectShaderSource, compose_project_shader};
 pub use metadata::{EntryMetadata, PreparedVariant, prepare_variant};
 use metadata::{digest_nonzero, prepare_composed_variants, prepare_variants, shader_asset};
 use metal::compile_metal_variants;
+pub use metal::metal_toolchain_fingerprint;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ShaderLibraryBuildError {
@@ -64,6 +65,92 @@ impl From<acacia_process_supervisor::ProcessRunError> for ShaderLibraryBuildErro
 pub struct BuiltProjectShader {
     pub library_key: String,
     pub asset: Option<Shader>,
+}
+
+/// Compile one already-prepared shader variant into a [`ShaderArtifactPackage`]
+/// for the requested `backends`.
+pub fn compile_prepared_variant(
+    variant: &PreparedVariant,
+    backends: &[ShaderBackend],
+    deadline: Option<Instant>,
+    should_cancel: &(dyn Fn() -> bool + Send + Sync),
+) -> Result<ShaderArtifactPackage, ShaderLibraryBuildError> {
+    acacia_process_supervisor::check_cancellation("compile shader variant", deadline, should_cancel)?;
+    let requested = validate_backends(backends)?;
+    if variant.entries.is_empty() {
+        return Err(ShaderLibraryBuildError::new(format!(
+            "shader variant '{}' has no entry points",
+            variant.key.shader
+        )));
+    }
+    let metal = if requested.contains(&ShaderBackend::Metal) {
+        let mut compiled = compile_metal_variants(std::slice::from_ref(variant), deadline, should_cancel)?;
+        compiled.pop()
+    } else {
+        None
+    };
+    build_variant_package(variant, &requested, metal.as_ref())
+}
+
+/// Build the runtime [`Shader`] asset for a prepared variant, or `None` when
+/// the shader has no entry points (include-only WGSL).
+pub fn shader_asset_for_variant(variant: &PreparedVariant) -> Result<Option<Shader>, String> {
+    if variant.entries.is_empty() {
+        Ok(None)
+    } else {
+        shader_asset(variant).map(Some)
+    }
+}
+
+/// Stable fingerprint of the shader AOT compiler implementation, ABI versions,
+/// and public `@acacia/` shader modules, cached once per process.
+pub fn compiler_fingerprint() -> [u8; 32] {
+    static FINGERPRINT: OnceLock<[u8; 32]> = OnceLock::new();
+    *FINGERPRINT.get_or_init(|| {
+        compute_compiler_fingerprint(
+            env!("CARGO_PKG_VERSION"),
+            acacia_shader::SHADER_ASSET_VERSION,
+            acacia_rhi_wgpu::WGPU_SHADER_ABI_VERSION,
+            crate::project_shader_abi_digest(),
+            COMPILER_FINGERPRINT_SOURCES,
+        )
+    })
+}
+
+const COMPILER_FINGERPRINT_SOURCES: &[(&str, &[u8])] = &[
+    ("Cargo.toml", include_bytes!("../Cargo.toml")),
+    ("src/emit/backends.rs", include_bytes!("emit/backends.rs")),
+    ("src/emit/vulkan_spirv.rs", include_bytes!("emit/vulkan_spirv.rs")),
+    (
+        "src/emit/spirv/sample_mask.rs",
+        include_bytes!("emit/spirv/sample_mask.rs"),
+    ),
+    ("src/emit/spirv/workgroup.rs", include_bytes!("emit/spirv/workgroup.rs")),
+    ("src/package.rs", include_bytes!("package.rs")),
+    ("src/package/metadata.rs", include_bytes!("package/metadata.rs")),
+    ("src/package/ash.rs", include_bytes!("package/ash.rs")),
+    ("src/package/metal.rs", include_bytes!("package/metal.rs")),
+    ("src/project.rs", include_bytes!("project.rs")),
+];
+
+fn compute_compiler_fingerprint(
+    pkg_version: &str,
+    shader_asset_version: u32,
+    wgpu_abi_version: u32,
+    project_abi_digest: [u8; 32],
+    compiler_sources: &[(&str, &[u8])],
+) -> [u8; 32] {
+    let mut hasher = Sha256::new();
+    crate::sha256_hash_field(&mut hasher, b"acacia-shader-compiler-fingerprint-v1");
+    crate::sha256_hash_field(&mut hasher, pkg_version.as_bytes());
+    crate::sha256_hash_field(&mut hasher, &shader_asset_version.to_le_bytes());
+    crate::sha256_hash_field(&mut hasher, &wgpu_abi_version.to_le_bytes());
+    crate::sha256_hash_field(&mut hasher, &project_abi_digest);
+    for (name, bytes) in compiler_sources {
+        crate::sha256_hash_field(&mut hasher, name.as_bytes());
+        crate::sha256_hash_field(&mut hasher, bytes);
+    }
+    hasher.finalize().into()
 }
 
 pub fn build_shader_library(
@@ -114,13 +201,10 @@ pub fn build_player_shader_library(
     let mut runtime_project = Vec::new();
     for variant in project_variants {
         let library_key = variant.key.shader.clone();
-        let asset = if variant.entries.is_empty() {
-            None
-        } else {
-            let asset = shader_asset(&variant).map_err(ShaderLibraryBuildError::new)?;
+        let asset = shader_asset_for_variant(&variant).map_err(ShaderLibraryBuildError::new)?;
+        if asset.is_some() {
             runtime_project.push(variant);
-            Some(asset)
-        };
+        }
         built_project.push(BuiltProjectShader { library_key, asset });
     }
 
@@ -169,13 +253,7 @@ pub fn build_player_shader_library(
     Ok((library, built_project))
 }
 
-fn build_prepared_shader_library(
-    variants: Vec<PreparedVariant>,
-    backends: &[ShaderBackend],
-    deadline: Option<Instant>,
-    should_cancel: &(dyn Fn() -> bool + Send + Sync),
-) -> Result<ShaderLibrary, ShaderLibraryBuildError> {
-    acacia_process_supervisor::check_cancellation("build shader library", deadline, should_cancel)?;
+fn validate_backends(backends: &[ShaderBackend]) -> Result<BTreeSet<ShaderBackend>, ShaderLibraryBuildError> {
     let requested: BTreeSet<_> = backends.iter().copied().collect();
     if requested.is_empty() {
         return Err(ShaderLibraryBuildError::new(
@@ -187,6 +265,17 @@ fn build_prepared_shader_library(
             "shader backend selection contains duplicates",
         ));
     }
+    Ok(requested)
+}
+
+fn build_prepared_shader_library(
+    variants: Vec<PreparedVariant>,
+    backends: &[ShaderBackend],
+    deadline: Option<Instant>,
+    should_cancel: &(dyn Fn() -> bool + Send + Sync),
+) -> Result<ShaderLibrary, ShaderLibraryBuildError> {
+    acacia_process_supervisor::check_cancellation("build shader library", deadline, should_cancel)?;
+    let requested = validate_backends(backends)?;
 
     let metal = if requested.contains(&ShaderBackend::Metal) {
         Some(compile_metal_variants(&variants, deadline, should_cancel)?)
@@ -197,49 +286,57 @@ fn build_prepared_shader_library(
     let mut packages = Vec::with_capacity(variants.len());
     for (index, variant) in variants.iter().enumerate() {
         acacia_process_supervisor::check_cancellation("emit shader package", deadline, should_cancel)?;
-        let mut artifacts = Vec::with_capacity(requested.len());
-        if requested.contains(&ShaderBackend::Wgpu) {
-            artifacts.push(wgpu_artifact(variant)?);
-        }
-        if requested.contains(&ShaderBackend::Ash) {
-            let ash = ash::compile_ash_variant(variant).map_err(ShaderLibraryBuildError::new)?;
-            artifacts.push(artifact(
-                BackendId::VULKAN,
-                ArtifactFormatId::SPIR_V,
-                ash.payload,
-                ash.backend_abi,
-            ));
-        }
-        if let Some(metal) = &metal {
-            artifacts.push(artifact(
-                BackendId::METAL,
-                ArtifactFormatId::METAL_LIBRARY,
-                Arc::clone(&metal[index].payload),
-                Arc::clone(&metal[index].backend_abi),
-            ));
-        }
-        artifacts.sort_by_key(|artifact| artifact.backend.get());
-        let package_digest = package_digest(variant, &artifacts);
-        let descriptors = artifacts
-            .into_iter()
-            .map(|artifact| ShaderDescriptor {
-                label: Some(variant.key.shader.clone()),
-                package_digest,
-                artifact_digest: artifact.digest,
-                interface_digest: variant.interface_digest,
-                artifact: ShaderArtifact {
-                    backend: artifact.backend,
-                    format: artifact.format,
-                    payload: artifact.payload,
-                    backend_abi: artifact.backend_abi,
-                },
-            })
-            .collect();
-        let package = ShaderArtifactPackage::new(descriptors, variant.entries.clone(), variant.overrides.clone())
-            .map_err(ShaderLibraryBuildError::new)?;
+        let package = build_variant_package(variant, &requested, metal.as_ref().map(|items| &items[index]))?;
         packages.push((variant.key.clone(), package));
     }
     ShaderLibrary::from_packages(packages).map_err(|error| ShaderLibraryBuildError::new(error.to_string()))
+}
+
+fn build_variant_package(
+    variant: &PreparedVariant,
+    requested: &BTreeSet<ShaderBackend>,
+    metal: Option<&metal::MetalVariantArtifact>,
+) -> Result<ShaderArtifactPackage, ShaderLibraryBuildError> {
+    let mut artifacts = Vec::with_capacity(requested.len());
+    if requested.contains(&ShaderBackend::Wgpu) {
+        artifacts.push(wgpu_artifact(variant)?);
+    }
+    if requested.contains(&ShaderBackend::Ash) {
+        let ash = ash::compile_ash_variant(variant).map_err(ShaderLibraryBuildError::new)?;
+        artifacts.push(artifact(
+            BackendId::VULKAN,
+            ArtifactFormatId::SPIR_V,
+            ash.payload,
+            ash.backend_abi,
+        ));
+    }
+    if let Some(metal) = metal {
+        artifacts.push(artifact(
+            BackendId::METAL,
+            ArtifactFormatId::METAL_LIBRARY,
+            Arc::clone(&metal.payload),
+            Arc::clone(&metal.backend_abi),
+        ));
+    }
+    artifacts.sort_by_key(|artifact| artifact.backend.get());
+    let package_digest = package_digest(variant, &artifacts);
+    let descriptors = artifacts
+        .into_iter()
+        .map(|artifact| ShaderDescriptor {
+            label: Some(variant.key.shader.clone()),
+            package_digest,
+            artifact_digest: artifact.digest,
+            interface_digest: variant.interface_digest,
+            artifact: ShaderArtifact {
+                backend: artifact.backend,
+                format: artifact.format,
+                payload: artifact.payload,
+                backend_abi: artifact.backend_abi,
+            },
+        })
+        .collect();
+    ShaderArtifactPackage::new(descriptors, variant.entries.clone(), variant.overrides.clone())
+        .map_err(ShaderLibraryBuildError::new)
 }
 
 fn wgpu_artifact(variant: &PreparedVariant) -> Result<BuiltArtifact, ShaderLibraryBuildError> {

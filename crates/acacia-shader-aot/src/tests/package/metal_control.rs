@@ -175,3 +175,33 @@ fn fixture_tool_runs_while_another_process_holds_its_write_handle() {
     .unwrap();
     assert_eq!(std::fs::read(&air).unwrap(), b"compiled");
 }
+
+#[test]
+fn metal_toolchain_fingerprint_probe_tracks_tool_path_and_version() {
+    let find_a_dir = tempfile::tempdir().unwrap();
+    let ver_a_dir = tempfile::tempdir().unwrap();
+    let find_a = tool(find_a_dir.path(), "echo /xcode-a/bin/metal");
+    let ver_a = tool(ver_a_dir.path(), "echo 'Apple metal version 1.0'");
+    let fp_a = probe_metal_toolchain_fingerprint(&mut fixture_command(&find_a), &mut fixture_command(&ver_a)).unwrap();
+    assert_ne!(fp_a, [0; 32]);
+
+    let find_b_dir = tempfile::tempdir().unwrap();
+    let find_b = tool(find_b_dir.path(), "echo /xcode-b/bin/metal");
+    let fp_path =
+        probe_metal_toolchain_fingerprint(&mut fixture_command(&find_b), &mut fixture_command(&ver_a)).unwrap();
+    assert_ne!(fp_a, fp_path);
+
+    let ver_b_dir = tempfile::tempdir().unwrap();
+    let ver_b = tool(ver_b_dir.path(), "echo 'Apple metal version 2.0'");
+    let fp_ver =
+        probe_metal_toolchain_fingerprint(&mut fixture_command(&find_a), &mut fixture_command(&ver_b)).unwrap();
+    assert_ne!(fp_a, fp_ver);
+
+    let failing_dir = tempfile::tempdir().unwrap();
+    let failing = tool(failing_dir.path(), "echo missing-metal >&2\nexit 1");
+    let error = probe_metal_toolchain_fingerprint(&mut fixture_command(&failing), &mut fixture_command(&ver_a))
+        .unwrap_err()
+        .to_string();
+    assert!(error.contains("xcrun"), "{error}");
+    assert!(error.contains("missing-metal"), "{error}");
+}

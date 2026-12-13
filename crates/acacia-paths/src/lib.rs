@@ -84,6 +84,23 @@ pub fn project_bindings_dir(project_root: &Path) -> PathBuf {
     project_root.join(PROJECT_MACHINE_LOCAL_DIR).join(PROJECT_BINDINGS_DIR)
 }
 
+/// Name of the compiled shader and material cache root inside
+/// [`PROJECT_MACHINE_LOCAL_DIR`].
+pub const PROJECT_SHADERS_DIR: &str = "shaders";
+
+/// A project's compiled shader and material cache root:
+/// `<project_root>/caches/shaders`.
+///
+/// Per-unit compiled shader backend artifacts and compiled material descriptors
+/// persist here across targets and backends. Like [`project_bindings_dir`], it
+/// sits beside [`PROJECT_CACHE_DIR`] rather than inside it so `dotnet clean`
+/// does not wipe cached shader compilations, and outside the import store whose
+/// root layout rejects unknown directories. Everything under it is rebuildable
+/// and never tracked.
+pub fn project_shaders_dir(project_root: &Path) -> PathBuf {
+    project_root.join(PROJECT_MACHINE_LOCAL_DIR).join(PROJECT_SHADERS_DIR)
+}
+
 #[derive(Debug, thiserror::Error)]
 pub enum AcaciaPathError {
     #[error("the platform {0} directory is unavailable")]

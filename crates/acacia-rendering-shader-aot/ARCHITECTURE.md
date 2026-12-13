@@ -1,8 +1,8 @@
 # acacia-rendering-shader-aot
 
 The rendering package's build-time shader library: its shader group for
-player bakes, and the compilers that turn authored material shader and
-material instance descriptors into the records the runtime loads.
+player bakes, the material shader and instance compilers, and the shared
+disk-cached project shader and material compiler.
 
 Package: `acacia-rendering`. Zone: tooling.
 
@@ -13,16 +13,23 @@ Package: `acacia-rendering`. Zone: tooling.
   of `acacia-render`'s `SHARED_VARIANT_SETS`) and the crate registry of
   `VARIANT_SETS`.
 - Validates a material shader against its composed WGSL with naga and
-  packs material instance values, for `acacia-build`.
+  packs material instance values.
+- Orchestrates project `.wgsl`, `MaterialShader` and `MaterialInstance`
+  compilation across backends with a content-verified per-unit disk cache,
+  assembling the project `ShaderLibrary`.
 - Holds no runtime code; `acacia-render` holds the material types.
 
 ## Layout
 
 | Module | Responsibility |
 |---|---|
-| `src/lib.rs` | `SHADER_GROUPS`, `register`, `compile_material_shader_descriptor`, `compile_material_instance_descriptor` |
+| `src/lib.rs` | `SHADER_GROUPS`, `register`, `compile_material_shader_descriptor`, `compile_material_instance_descriptor`, re-exports from `project` |
 | `material_shader` | Header and schema checks, passes and entry points (`src/material_shader/passes.rs`), reserved bindings per `MaterialShaderDomain`, properties, samplers, binding visibility and coverage, digests |
 | `material_instance` | Property overrides written into uniform words and texture bindings, and the value digest |
+| `project` | Public request, output and state types, `project_material_compiler_stamp`, `compile_project_materials` |
+| `src/project/cache.rs` | Framed per-unit disk cache under `<cache_dir>` (`shaders/v1`, `material-shaders/v1`, `material-instances/v1`), SHA-256 verification and atomic replacement |
+| `src/project/shaders.rs` | `.wgsl` `#import` preprocessing, per-backend cache lookup, parallel dirty compilation via `std::thread::scope`, compute gate, package combination and `last_good` checks |
+| `src/project/materials.rs` | `MaterialShader` and `MaterialInstance` descriptor decoding, caching, compilation, runtime dependency extraction and digest-compatible `last_good` checks |
 
 ## Key types
 
@@ -31,46 +38,77 @@ Package: `acacia-rendering`. Zone: tooling.
 - `MaterialShaderDomain`: whether a material shader's passes draw a 3D
   scene or UI (never both), which fixes its material group and reserved
   bindings.
-- The compilers return `acacia-render`'s `MaterialShader` and
-  `MaterialInstance` records, or the error as text.
+- `ProjectMaterialCompileRequest` and `ProjectMaterialCompileOutput`:
+  inputs, cache directory, backend list, `allow_compute`,
+  `include_editor_only`, `isolate_failures`, `PreviousProjectMaterialState`
+  and cancellation controls; yields per-asset `CompiledAssetOutput`, the
+  project `ShaderLibrary`, `compilation_stamp` and
+  `ProjectMaterialCompileStats`.
+- `PreviousFailedInput`: previous failure digest, source path and
+  diagnostic message used to skip unchanged failing inputs.
+
+## Flow
+
+1. `compile_project_materials` checks cancellation, validates backend
+   and input uniqueness, and computes `compilation_stamp` (marking all
+   inputs `BuildOnly` when `backends` is empty).
+2. Each project `.wgsl` is preprocessed in memory to compute per-backend
+   cache keys. Cache hits load single-backend artifacts directly without
+   running naga; dirty shaders compile in parallel across threads and
+   write content-verified cache files before combining backend artifacts.
+3. `MaterialShader`s compile against ready project `.wgsl` sources, then
+   `MaterialInstance`s compile against ready `MaterialShader`s, each
+   hitting the disk cache when its descriptor and upstream digest match.
+4. With `isolate_failures`, broken assets record `Failed` and preserve
+   `last_good` only when upstream digests, requested backends and
+   `allow_compute` match; without it, every failure aggregates into one
+   error.
 
 ## Invariants and decisions
 
 1. A binding outside the material group must be the public ABI resource
    at that slot (`acacia_camera`, `acacia_light_buffer`,
-   `acacia_atmosphere_transmittance`, `acacia_instances`
-   for 3D scenes; the `acacia_ui` bindings for UI); any other is an
-   error. The list is the public shader ABI, written by hand, not
-   derived from the runtime bind group layouts, which hold private
-   bindings. A test composes every file under `shaders/public/` and
-   requires it to pass. Material shaders have no compute entry points.
+   `acacia_atmosphere_transmittance`, `acacia_instances` for 3D scenes;
+   the `acacia_ui` bindings for UI); any other is an error. A test
+   composes every file under `shaders/public/` and requires it to pass.
+   Material shaders have no compute entry points.
 2. A compiled `MaterialShader` carries the ABI, interface and descriptor
    digests, and a `MaterialInstance` the descriptor digest of its shader
-   and a SHA-256 value digest. The loaders in `acacia-render` refuse zero
-   digests, and `acacia-material` refuses an instance whose shader digest
-   differs from its shader's.
+   and a SHA-256 value digest. Downstream `last_good` outputs are kept
+   only when their stored digests match the active upstream outputs.
 3. An instance may override only properties its shader declares, and
    both descriptors must match `MATERIAL_SHADER_SCHEMA` and
    `MATERIAL_INSTANCE_SCHEMA`.
-4. The crate stays out of every shipped runtime graph; the test
+4. Disk cache files carry a magic header, version, key digest, payload
+   length and SHA-256 footer written through `acacia_paths::durable_fs::replace`.
+   Corrupt or truncated files are discarded and recomputed cleanly.
+5. Process cancellation and deadlines abort even when `isolate_failures`
+   is true, and compute shaders are rejected whenever `allow_compute` is
+   false, including on cache hits.
+6. The crate stays out of every shipped runtime graph; the test
    `absent_from_shipped_runtime_graph` in
    `crates/acacia-shader-aot/tests/integration/runtime_graph.rs` checks it.
 
 ## Dependencies
 
 - `acacia-render` (`shader-authoring`), `acacia-shader-aot`,
-  `acacia-shader-groups`, `acacia-rhi`, `acacia-value`, `acacia-core`;
-  `naga`, `sha2`.
+  `acacia-shader-groups`, `acacia-shader` (`authoring`, `compute`),
+  `acacia-gpu` (`compute`), `acacia-rhi`, `acacia-binary` (`authoring`),
+  `acacia-paths`, `acacia-process-supervisor`, `acacia-value`,
+  `acacia-core`; `naga`, `serde_json`, `sha2`.
 - Dependents: `acacia-build` and `acacia-editor-shaders` (through their
   `package_shaders.rs`), the other `-shader-aot` crates, which register
   this group in their tests, and `acacia-acceptance`.
 
 ## Testing
 
-- `src/tests/`: the registry validates, bakes and emits for every
-  backend, group selection by package, and the material compilers.
-- `tests/integration/` runs render graphs on a GPU: `frame_passes` (with
-  the shared filters and the keyed sort against a CPU sort),
+- `src/tests/`: registry validation, baking and emission for every
+  backend, group selection by package, the material compilers, and
+  `src/tests/project/` (`mod.rs`, `fixtures.rs`, `failures.rs`) covering
+  end-to-end compilation, disk-cache hits, `#import` invalidation, backend
+  subsets, corruption recovery, failure isolation, strict aggregation,
+  compute gating and Metal on macOS.
+- `tests/integration/` runs render graphs on a GPU: `frame_passes`,
   `kept_passes`, `graph_volumes`, `msaa_depth`.
 - Steps: `breadth.acacia-rendering-shader-aot`, `gpu.frame-passes`,
   `gpu.kept-passes`, `gpu.graph-volumes`, `gpu.msaa-depth`.
@@ -78,6 +116,6 @@ Package: `acacia-rendering`. Zone: tooling.
 ## Entry points
 
 - `register`, called by `acacia-build` and `acacia-editor-shaders`.
-- `compile_material_shader_descriptor` and
-  `compile_material_instance_descriptor`, called from
-  `crates/acacia-build/src/build/shader_validation.rs`.
+- `compile_material_shader_descriptor`,
+  `compile_material_instance_descriptor`, `compile_project_materials` and
+  `project_material_compiler_stamp`.

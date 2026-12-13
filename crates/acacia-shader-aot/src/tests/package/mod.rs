@@ -351,3 +351,141 @@ fn metal_library_contains_only_metal_artifact() {
     assert_eq!(abi.shader.entry_points.len(), 1);
     assert_eq!(abi.shader.entry_points[0].extension.bindings.len(), 1);
 }
+
+#[test]
+fn compile_prepared_variant_builds_wgpu_and_ash_packages() {
+    let source = ProjectShaderSource {
+        library_key: "project://single".to_string(),
+        virtual_path: "assets/shaders/single.wgsl".to_string(),
+        source: SOURCE.to_string(),
+    };
+    let composed = compose_project_shader(&source, &BTreeMap::new()).unwrap();
+    let prepared = prepare_variant(composed).unwrap();
+
+    let wgpu_pkg = compile_prepared_variant(&prepared, &[ShaderBackend::Wgpu], None, &|| false).unwrap();
+    assert!(wgpu_pkg.artifact(BackendId::WGPU).is_some());
+    assert!(wgpu_pkg.artifact(BackendId::VULKAN).is_none());
+
+    let ash_pkg = compile_prepared_variant(&prepared, &[ShaderBackend::Ash], None, &|| false).unwrap();
+    let ash = ash_pkg.artifact(BackendId::VULKAN).unwrap();
+    assert!(ash.artifact.payload.starts_with(&0x0723_0203_u32.to_le_bytes()));
+    let ash_abi = acacia_rhi_ash::decode_ash_backend_abi(&ash.artifact.backend_abi).unwrap();
+    assert_eq!(ash_abi.shader.entry_points.len(), 1);
+
+    let combined =
+        compile_prepared_variant(&prepared, &[ShaderBackend::Ash, ShaderBackend::Wgpu], None, &|| false).unwrap();
+    assert_eq!(combined.artifacts().len(), 2);
+    assert!(combined.artifact(BackendId::WGPU).is_some());
+    assert!(combined.artifact(BackendId::VULKAN).is_some());
+
+    assert!(compile_prepared_variant(&prepared, &[], None, &|| false).is_err());
+    assert!(compile_prepared_variant(&prepared, &[ShaderBackend::Wgpu, ShaderBackend::Wgpu], None, &|| false).is_err());
+    let canceled = compile_prepared_variant(&prepared, &[ShaderBackend::Wgpu], None, &|| true).unwrap_err();
+    assert!(matches!(
+        canceled,
+        ShaderLibraryBuildError::Process(err) if err.kind == acacia_process_supervisor::ProcessRunErrorKind::Canceled
+    ));
+}
+
+#[test]
+#[cfg(target_os = "macos")]
+fn compile_prepared_variant_builds_metal_package() {
+    let source = ProjectShaderSource {
+        library_key: "project://single-metal".to_string(),
+        virtual_path: "assets/shaders/single-metal.wgsl".to_string(),
+        source: METAL_BINDING_SOURCE.to_string(),
+    };
+    let composed = compose_project_shader(&source, &BTreeMap::new()).unwrap();
+    let prepared = prepare_variant(composed).unwrap();
+
+    let metal_pkg = compile_prepared_variant(&prepared, &[ShaderBackend::Metal], None, &|| false).unwrap();
+    let metal = metal_pkg.artifact(BackendId::METAL).unwrap();
+    assert!(!metal.artifact.payload.is_empty());
+    assert!(metal_pkg.artifact(BackendId::WGPU).is_none());
+    let abi = acacia_rhi_metal::decode_metal_backend_abi(&metal.artifact.backend_abi).unwrap();
+    assert_eq!(abi.shader.entry_points.len(), 1);
+    assert_eq!(abi.shader.entry_points[0].extension.bindings.len(), 1);
+}
+
+#[test]
+fn shader_asset_for_variant_distinguishes_runnable_and_include_only() {
+    let include_source = ProjectShaderSource {
+        library_key: "project://include".to_string(),
+        virtual_path: "assets/shaders/include.wgsl".to_string(),
+        source: "fn helper(x: f32) -> f32 { return x * 2.0; }\n".to_string(),
+    };
+    let include_prepared = prepare_variant(compose_project_shader(&include_source, &BTreeMap::new()).unwrap()).unwrap();
+    assert!(shader_asset_for_variant(&include_prepared).unwrap().is_none());
+    assert!(compile_prepared_variant(&include_prepared, &[ShaderBackend::Wgpu], None, &|| false).is_err());
+
+    let compute_source = ProjectShaderSource {
+        library_key: "project://runnable".to_string(),
+        virtual_path: "assets/shaders/runnable.wgsl".to_string(),
+        source: SOURCE.to_string(),
+    };
+    let compute_prepared = prepare_variant(compose_project_shader(&compute_source, &BTreeMap::new()).unwrap()).unwrap();
+    let asset = shader_asset_for_variant(&compute_prepared)
+        .unwrap()
+        .expect("runnable shader must produce a Shader asset");
+    assert_eq!(asset.key().shader, "project://runnable");
+    assert!(asset.compute().is_some());
+}
+
+#[test]
+fn compiler_fingerprint_is_stable_and_tracks_abi_inputs() {
+    let first = compiler_fingerprint();
+    let second = compiler_fingerprint();
+    assert_eq!(first, second);
+    assert_ne!(first, [0; 32]);
+
+    let abi = crate::project_shader_abi_digest();
+    let mut altered_abi = abi;
+    altered_abi[0] ^= 0xff;
+    let base = compute_compiler_fingerprint("0.1.0", 0, 0, abi, &[("a", b"source")]);
+    assert_ne!(
+        base,
+        compute_compiler_fingerprint("0.1.0", 0, 0, altered_abi, &[("a", b"source")])
+    );
+    assert_ne!(
+        base,
+        compute_compiler_fingerprint("0.1.0", 1, 0, abi, &[("a", b"source")])
+    );
+    assert_ne!(
+        base,
+        compute_compiler_fingerprint("0.1.0", 0, 1, abi, &[("a", b"source")])
+    );
+    assert_ne!(
+        base,
+        compute_compiler_fingerprint("0.2.0", 0, 0, abi, &[("a", b"source")])
+    );
+    assert_ne!(
+        base,
+        compute_compiler_fingerprint("0.1.0", 0, 0, abi, &[("a", b"modified")])
+    );
+}
+
+#[test]
+fn preprocess_project_shader_expands_imports_without_naga() {
+    let mut imports = BTreeMap::new();
+    imports.insert(
+        "assets/shaders/helper.wgsl".to_string(),
+        "fn broken_syntax( -> f32 { return 1.0; }\n".to_string(),
+    );
+    let source = ProjectShaderSource {
+        library_key: "project://broken".to_string(),
+        virtual_path: "assets/shaders/root.wgsl".to_string(),
+        source: "#import \"helper.wgsl\"\n".to_string(),
+    };
+    let preprocessed = crate::preprocess_project_shader(&source, &imports).unwrap();
+    assert!(preprocessed.wgsl.contains("broken_syntax"));
+    assert!(compose_project_shader(&source, &imports).is_err());
+}
+
+#[test]
+#[cfg(target_os = "macos")]
+fn metal_toolchain_fingerprint_is_stable_and_nonzero_on_macos() {
+    let first = metal_toolchain_fingerprint().unwrap();
+    let second = metal_toolchain_fingerprint().unwrap();
+    assert_eq!(first, second);
+    assert_ne!(first, [0; 32]);
+}

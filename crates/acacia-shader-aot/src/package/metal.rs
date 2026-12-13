@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 use std::time::Instant;
 
 use acacia_rhi::{ShaderAbi, ShaderAbiEntry};
@@ -8,6 +8,7 @@ use acacia_rhi_metal::{
     MetalBackendAbi, MetalBindingMap, MetalBufferBindingRequirement, MetalEntryPointExtension, MetalSizedBinding,
     MetalTarget, MetalTargetEnvironment, MetalTargetPlatform, encode_metal_backend_abi,
 };
+use sha2::{Digest, Sha256};
 
 use crate::emit::backends::{assign_msl_resource_slots, emit_msl};
 
@@ -26,6 +27,12 @@ pub(super) fn compile_metal_variants(
 ) -> Result<Vec<MetalVariantArtifact>, ShaderLibraryBuildError> {
     if variants.is_empty() {
         return Ok(Vec::new());
+    }
+    acacia_process_supervisor::check_cancellation("compile Metal shader", deadline, should_cancel)?;
+    if !cfg!(target_os = "macos") {
+        return Err(ShaderLibraryBuildError::new(
+            "Metal shader compilation requires macOS with xcrun",
+        ));
     }
     if variants.iter().any(|variant| !variant.overrides.is_empty()) {
         return Err(
@@ -283,6 +290,51 @@ fn prefix_name(name: &mut Option<String>, prefix: &str) {
     }
 }
 
+/// Fingerprint of the host Metal toolchain (`xcrun --sdk macosx --find metal`
+/// and `xcrun --sdk macosx metal --version`), cached once per process.
+///
+/// Fails on non-macOS hosts naming Metal and `xcrun`.
+pub fn metal_toolchain_fingerprint() -> Result<[u8; 32], ShaderLibraryBuildError> {
+    if !cfg!(target_os = "macos") {
+        return Err(ShaderLibraryBuildError::new(
+            "Metal shader compilation requires macOS with xcrun",
+        ));
+    }
+    static FINGERPRINT: OnceLock<Result<[u8; 32], ShaderLibraryBuildError>> = OnceLock::new();
+    FINGERPRINT
+        .get_or_init(|| {
+            let mut find = Command::new("xcrun");
+            find.args(["--sdk", "macosx", "--find", "metal"]);
+            let mut version = Command::new("xcrun");
+            version.args(["--sdk", "macosx", "metal", "--version"]);
+            probe_metal_toolchain_fingerprint(&mut find, &mut version)
+        })
+        .clone()
+}
+
+fn probe_metal_toolchain_fingerprint(
+    find_command: &mut Command,
+    version_command: &mut Command,
+) -> Result<[u8; 32], ShaderLibraryBuildError> {
+    let find_output =
+        acacia_process_supervisor::run_captured(find_command, "locate Metal toolchain via xcrun", None, &|| false)?;
+    require_success("xcrun --find metal", &find_output)?;
+    let version_output = acacia_process_supervisor::run_captured(
+        version_command,
+        "query Metal toolchain version via xcrun",
+        None,
+        &|| false,
+    )?;
+    require_success("xcrun metal --version", &version_output)?;
+
+    let mut hasher = Sha256::new();
+    crate::sha256_hash_field(&mut hasher, b"acacia-metal-toolchain-fingerprint-v1");
+    crate::sha256_hash_field(&mut hasher, &find_output.stdout);
+    crate::sha256_hash_field(&mut hasher, &version_output.stdout);
+    crate::sha256_hash_field(&mut hasher, &version_output.stderr);
+    Ok(hasher.finalize().into())
+}
+
 fn compile_air(
     command: &mut Command,
     source: &Path,
@@ -301,7 +353,7 @@ fn compile_air(
         .arg("-o")
         .arg(output);
     let result = acacia_process_supervisor::run_captured(command, "compile Metal shader", deadline, should_cancel)?;
-    require_success("Metal compiler", result).map_err(Into::into)
+    require_success("Metal compiler", &result).map_err(Into::into)
 }
 
 fn link_metallib(
@@ -318,10 +370,10 @@ fn link_metallib(
     command.arg("-o").arg(output);
     let result =
         acacia_process_supervisor::run_captured(command, "link Metal shader library", deadline, should_cancel)?;
-    require_success("metallib", result).map_err(Into::into)
+    require_success("metallib", &result).map_err(Into::into)
 }
 
-fn require_success(tool: &str, output: Output) -> Result<(), String> {
+fn require_success(tool: &str, output: &Output) -> Result<(), String> {
     if output.status.success() {
         return Ok(());
     }

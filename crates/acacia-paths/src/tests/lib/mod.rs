@@ -165,14 +165,15 @@ fn distinct_non_utf_project_paths_have_different_state_keys() {
     assert_ne!(project_path_key(&first), project_path_key(&second));
 }
 
-/// The three machine-local roots are siblings under one ignorable directory,
-/// and each is distinct: a binding descriptor published into the cache would be
-/// deleted by `dotnet clean`, and one published into the project root would not
-/// be ignored at all.
+/// The machine-local roots are siblings under one ignorable directory, and
+/// each is distinct: a binding descriptor or shader cache entry published into
+/// the build cache would be deleted by `dotnet clean`, and one published into
+/// the project root would not be ignored at all.
 #[test]
 fn machine_local_roots_are_distinct_siblings() {
     let project_root = Path::new("/projects/hero");
 
+    assert_eq!(PROJECT_SHADERS_DIR, "shaders");
     assert_eq!(
         project_bindings_dir(project_root),
         Path::new("/projects/hero/caches/bindings")
@@ -185,7 +186,14 @@ fn machine_local_roots_are_distinct_siblings() {
         project_packages_dir(project_root),
         Path::new("/projects/hero/caches/packages")
     );
+    assert_eq!(
+        project_shaders_dir(project_root),
+        Path::new("/projects/hero/caches/shaders")
+    );
     assert_ne!(project_bindings_dir(project_root), project_cache_dir(project_root));
+    assert_ne!(project_shaders_dir(project_root), project_cache_dir(project_root));
+    assert_ne!(project_shaders_dir(project_root), project_bindings_dir(project_root));
+    assert_ne!(project_shaders_dir(project_root), project_packages_dir(project_root));
 }
 
 #[test]

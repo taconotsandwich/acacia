@@ -11,12 +11,16 @@ Package: `acacia-rendering`. Zone: tooling.
 
 - `validate_registries`: composes and validates every variant of every
   registered crate, without a GPU, and reports all failures at once.
-- `build_shader_library` and `build_player_shader_library`: per-backend
-  artifacts, ABI records and digests in one in-memory `ShaderLibrary`.
+- `build_shader_library`, `build_player_shader_library` and
+  `compile_prepared_variant`: per-backend artifacts, ABI records and
+  digests in one `ShaderLibrary` or per-variant `ShaderArtifactPackage`,
+  with `shader_asset_for_variant`, `compiler_fingerprint` and
+  `metal_toolchain_fingerprint`.
 - `emit_registries`: MSL and SPIR-V for every variant with bind-layout
   reflection, for the per-package corpus tests.
-- Project shaders: `validate_wgsl_source`, `compose_project_shader` and
-  the public `@acacia/` import modules from `shaders/public/`.
+- Project shaders: `validate_wgsl_source`, `preprocess_project_shader`,
+  `compose_project_shader` and the public `@acacia/` import modules from
+  `shaders/public/`.
 - A build tool: it must stay out of the shipped runtime graph (see
   Invariants).
 
@@ -30,10 +34,10 @@ Package: `acacia-rendering`. Zone: tooling.
 | `src/emit/reflect.rs` | `VariantReflection`: bindings per group in WebGPU bind-layout terms, as snake_case JSON |
 | `src/emit/backends.rs` | Fixed naga options: `parse_and_validate`, `resolve_overrides`, `emit_msl`, `assign_msl_resource_slots`, `emit_spirv` |
 | `src/emit/vulkan_spirv.rs`, `src/emit/spirv/` | `legalize`: the SPIR-V rewrites Vulkan requires |
-| `package` | `build_shader_library`, `build_player_shader_library`, `ShaderLibraryBuildError`, `BuiltProjectShader` |
+| `package` | `build_shader_library`, `build_player_shader_library`, `compile_prepared_variant`, `shader_asset_for_variant`, `compiler_fingerprint`, `metal_toolchain_fingerprint`, `ShaderLibraryBuildError`, `BuiltProjectShader` |
 | `src/package/metadata.rs` | `prepare_variant`, `PreparedVariant`, `EntryMetadata`: entry points and interface digest |
-| `src/package/ash.rs`, `src/package/metal.rs` | SPIR-V per variant; one `acacia.metallib` linked through `xcrun` |
-| `project` | `ProjectShaderSource`, `compose_project_shader`, `validate_wgsl_source`, `project_shader_abi_digest`, `PUBLIC_SHADER_IMPORT_PREFIX` |
+| `src/package/ash.rs`, `src/package/metal.rs` | SPIR-V per variant; linked `.metallib` and toolchain probe through `xcrun` |
+| `project` | `ProjectShaderSource`, `preprocess_project_shader`, `compose_project_shader`, `validate_wgsl_source`, `project_shader_abi_digest`, `PUBLIC_SHADER_IMPORT_PREFIX` |
 
 ## Key types
 
@@ -55,16 +59,14 @@ Package: `acacia-rendering`. Zone: tooling.
 
 1. Each `-shader-aot` crate's `register` adds its `CrateRegistry` and
    `SHADER_GROUPS` to a `ShaderRegistry` (`acacia-shader-groups`).
-2. `acacia-build` (`crates/acacia-build/src/build/shader_validation.rs`)
-   runs `validate_registries`, selects groups with
-   `player_shader_registries` and calls `build_player_shader_library`
-   with the project shaders and content variants.
-   `acacia-editor-shaders` calls `build_shader_library` from its
-   `build.rs`.
-3. Each variant is prepared once, then built per requested backend:
-   Wgpu keeps the composed WGSL with a `WgpuBackendAbi`; Ash emits and
-   legalizes SPIR-V; Metal emits MSL per variant, compiles each to AIR
-   and links one library for all of them.
+2. `acacia-build` runs `validate_registries`, selects groups via
+   `player_shader_registries` and calls `build_player_shader_library`;
+   `acacia-editor-shaders` calls `build_shader_library` from `build.rs`;
+   `acacia-rendering-shader-aot` calls `compile_prepared_variant` per
+   project shader.
+3. Each variant is prepared once, then built per requested backend: Wgpu
+   keeps composed WGSL with `WgpuBackendAbi`; Ash emits and legalizes
+   SPIR-V; Metal emits MSL, compiles AIR and links `.metallib` via `xcrun`.
 4. Artifacts, sorted by backend, become one `ShaderArtifactPackage` per
    `VariantKey` in the `ShaderLibrary`.
 
@@ -99,10 +101,11 @@ Package: `acacia-rendering`. Zone: tooling.
    and non-empty, project paths never use the reserved `@acacia/`
    prefix, a content variant that repeats an engine variant must
    compose to the same WGSL, and any duplicate `VariantKey` fails.
-9. `build_player_shader_library` checks its deadline and
-   `should_cancel` before each package, and `xcrun` runs through
-   `acacia-process-supervisor` under the same deadline.
-10. The crate never enters the shipped runtime graph.
+9. `build_player_shader_library` and `compile_prepared_variant` check
+   their deadline and `should_cancel`, and `xcrun` runs through
+   `acacia-process-supervisor` under the same deadline. `compiler_fingerprint`
+   and `metal_toolchain_fingerprint` cache SHA-256 digests per process.
+10. The crate stays out of the shipped runtime graph.
     `absent_from_shipped_runtime_graph` reads `cargo metadata` and fails
     if it, `acacia-shader-groups`, `acacia-shader-test-support` or any
     `-shader-aot` crate is reachable from `acacia-runtime` or
@@ -110,18 +113,15 @@ Package: `acacia-rendering`. Zone: tooling.
 
 ## Dependencies
 
-- `acacia-shader` (`authoring`, `compute`) and `acacia-shader-groups`;
-  `acacia-gpu` (`compute`) and `acacia-rhi` for packages and
-  descriptors; `acacia-rhi-wgpu`, `acacia-rhi-ash` and
-  `acacia-rhi-metal` (`authoring`) for backend ABI records;
-  `acacia-process-supervisor` for tool runs and cancellation.
-- `naga` (WGSL in, MSL and SPIR-V out, SPIR-V in), `rspirv` and `spirv`
-  for legalization, `sha2`, `serde_json` for reflection, `tempfile`
-  for Metal builds.
-- Dependents: `acacia-build`, `acacia-editor-shaders` (build
-  dependency), every `-shader-aot` crate, `acacia-shader-test-support`
-  and `acacia-acceptance`; a dev-dependency of `acacia-light2d`,
-  `acacia-environment`, `acacia-vfx` and `acacia-water`.
+- `acacia-shader` (`authoring`, `compute`), `acacia-shader-groups`,
+  `acacia-gpu` (`compute`), `acacia-rhi`, `acacia-rhi-wgpu`,
+  `acacia-rhi-ash`, `acacia-rhi-metal` (`authoring`),
+  `acacia-process-supervisor`.
+- `naga`, `rspirv`, `spirv`, `sha2`, `serde_json`, `tempfile`.
+- Dependents: `acacia-build`, `acacia-editor-shaders` (build), every
+  `-shader-aot` crate, `acacia-shader-test-support`, `acacia-acceptance`;
+  dev-dependency of `acacia-light2d`, `acacia-environment`, `acacia-vfx`
+  and `acacia-water`.
 
 ## Features
 
@@ -130,20 +130,20 @@ Package: `acacia-rendering`. Zone: tooling.
 
 ## Testing
 
-- `src/tests/` mirrors the modules, included by `#[path]`.
-  `src/tests/package/metal_control.rs` drives a fake `xcrun` (unix
-  only); cases that link a real Metal library run only on macOS.
+- `src/tests/` mirrors the modules (`#[path]`).
+  `src/tests/package/metal_control.rs` drives a fake `xcrun` (unix only);
+  real Metal linking and toolchain probes run on macOS.
 - `tests/integration/runtime_graph.rs`: the runtime graph guard.
-- `examples/generate_compute_fixtures.rs` rebakes
-  `crates/acacia-gpu/src/tests/compute_shader/fixtures` for every
-  backend. It is a deferred target run by hand;
-  `gpu.acacia-gpu-library` executes the fixtures it writes.
+- `examples/generate_compute_fixtures.rs` rebakes compute fixtures for
+  `gpu.acacia-gpu-library`.
 - Steps: `breadth.acacia-shader-aot`;
-  `formal.reachability.benchmark-workloads` compiles the example.
+  `formal.reachability.benchmark-workloads`.
 
 ## Entry points
 
 - `validate_registries`, `player_shader_registries`,
-  `build_player_shader_library` and `build_shader_library`, called by
-  `acacia-build` and `acacia-editor-shaders`.
+  `build_player_shader_library`, `build_shader_library`,
+  `compile_prepared_variant`, `shader_asset_for_variant`,
+  `compiler_fingerprint`, `metal_toolchain_fingerprint`, and
+  `preprocess_project_shader`.
 - The `generate_compute_fixtures` example.
