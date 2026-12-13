@@ -38,6 +38,7 @@ use super::AnimationSnapshot;
 
 mod cadence;
 mod debug;
+mod evaluation;
 mod montage_events;
 mod motion_replay;
 mod motion_slots;
@@ -47,6 +48,7 @@ mod rollback;
 mod rollback_assets;
 mod state_playback;
 mod streaming;
+mod tag_events;
 #[cfg(feature = "authoring")]
 mod workflows;
 

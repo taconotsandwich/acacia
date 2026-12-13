@@ -300,3 +300,19 @@ fn empty_lod_and_missing_segments_do_not_restore_full_pose_work() {
         0.0
     );
 }
+
+#[test]
+fn lod_level_above_authored_levels_clamps_to_last_level() {
+    let skeleton = Arc::new(skeleton());
+    let id = AssetId::new();
+    let mut server = server(&skeleton, id);
+    let clip = crate::test_assets::load(&mut server, AssetId::new(), &clip(id, 0.0));
+    let graph = graph(id, clip.id());
+    let mut animator = Animator3D::new(AssetId::new(), graph.state_size, &graph.parameter_layout);
+    animator.lod_level = 3;
+    let mut scratch = AnimationEntityEvaluationScratch::default();
+    let (pose, _) = evaluate(&skeleton, &graph, &mut animator, &mut scratch, Some(&server));
+    assert_eq!(bound_bones(&scratch), [0, 2, 4]);
+    assert_eq!(pose.local_transforms[4].translation.x, 4.125);
+    assert_eq!(pose.local_transforms[3], skeleton.rest_pose[3]);
+}
