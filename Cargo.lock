@@ -5932,7 +5932,6 @@ dependencies = [
  "acacia-import",
  "acacia-loader",
  "acacia-tween",
- "acacia-ui",
  "acacia-ui-compiler",
  "acacia-ui-mount",
  "acacia-value",
