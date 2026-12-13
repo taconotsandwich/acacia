@@ -8,6 +8,7 @@ use super::{ShapeMeshSettings, ShapePoint, ShapePointError, ShapeProfile, ShapeT
 #[derive(Debug, Clone, Component, acacia_node::NodeComponent)]
 #[node_component(
     key = "acacia.terrain.Terrain2D",
+    icon = acacia_node::EditorIcons::MAP,
     category = Rendering,
     dimension = Requires2D
 )]

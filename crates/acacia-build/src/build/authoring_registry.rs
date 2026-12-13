@@ -133,6 +133,11 @@ pub(super) fn authoring_components() -> AuthoringComponents {
         acacia_navigation3d::register_navigation3d_node_descriptors(registry);
     });
 
+    #[cfg(feature = "acacia-terrain2d")]
+    register_owned(&mut registry, &mut owners, &["acacia-terrain2d"], |registry| {
+        acacia_terrain::terrain2d::register_terrain2d_descriptor(registry);
+    });
+
     #[cfg(feature = "acacia-terrain3d")]
     register_owned(&mut registry, &mut owners, &["acacia-terrain3d"], |registry| {
         acacia_terrain::register_terrain_descriptor(registry);
@@ -164,6 +169,7 @@ pub(super) fn authoring_components() -> AuthoringComponents {
         acacia_environment::register_atmosphere_descriptor(registry);
         acacia_environment::register_sky_cubemap_descriptor(registry);
         acacia_environment::register_clouds_descriptor(registry);
+        acacia_environment::register_fog_descriptor(registry);
     });
 
     // The 2D lights ship in their own package, not acacia-rendering2d.
@@ -369,6 +375,12 @@ pub(super) fn register_authoring_ecs_components(app: &mut acacia_app::App) {
         acacia_navigation3d::register_navigation3d_components(app);
     }
 
+    #[cfg(feature = "acacia-terrain2d")]
+    {
+        app.world
+            .register_component::<acacia_terrain::terrain2d::Terrain2D>("Terrain2D");
+    }
+
     #[cfg(feature = "acacia-terrain3d")]
     {
         app.world.register_component::<acacia_terrain::Terrain3D>("Terrain3D");
@@ -413,6 +425,8 @@ pub(super) fn register_authoring_ecs_components(app: &mut acacia_app::App) {
             .register_component::<acacia_environment::SkyCubemap>("SkyCubemap");
         app.world
             .register_component::<acacia_environment::VolumetricClouds>("VolumetricClouds");
+        app.world
+            .register_component::<acacia_environment::VolumetricFog>("VolumetricFog");
     }
 
     #[cfg(feature = "acacia-lighting2d")]

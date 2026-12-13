@@ -144,6 +144,6 @@ With `runtime-render`, in `PreRender`:
 - `EnvironmentPlugin`, added by `acacia-runtime` when the project has the
   `acacia-environment3d` package, by `acacia-editor-manifest` and by the
   World View in `acacia-environment3d-editor`.
-- `acacia-build` calls the atmosphere, sky cubemap and clouds descriptor
-  registrations and registers both zone schemas.
+- `acacia-build` calls the atmosphere, sky cubemap, clouds and fog
+  descriptor registrations and registers both zone schemas.
 - `shader_registry::variant_sets`, read by `acacia-environment3d-shader-aot`.

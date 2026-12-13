@@ -52,8 +52,12 @@ just packages plan [--engine-profile <selector>] [--format json|shell] [--manife
   (`ACACIA_ENGINE_PACKAGE_FILTERED;ACACIA_ENGINE_PACKAGE_<PKG>;...`).
 - **Crate feature lists:** `cargo_features` (`acacia-editor-app`),
   `editor_cli_cargo_features` (`acacia-editor-cli`),
-  `play_child_cargo_features` (`acacia-play-child`, combined with
-  `play-backend`), `cli_cargo_features` (`acacia-cli`, combined with
+  `play_child_cargo_features` (`acacia-play-child`, with default features
+  off: combined with `play-backend,gamepad,input-maps,node-references` for
+  the prebuilt child; a generated Play image combines `play-backend` and
+  `dimension-2d,dimension-3d` with the project's `[build.features]` switch
+  features (`gamepad`, `input-maps`, `node-references`) selected through
+  `play_cargo_features()`), `cli_cargo_features` (`acacia-cli`, combined with
   `build,run,test,import`, plus `lighting` if `acacia-rendering3d` is
   enabled and `editor` if `acacia-editor` is enabled),
   `import_cargo_features` (`acacia-import --bin acacia-import-worker`,

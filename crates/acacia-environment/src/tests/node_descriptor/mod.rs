@@ -167,3 +167,45 @@ fn an_authored_sky_with_negative_luminance_does_not_load() {
     let error = deserialize_sky(table).expect_err("a negative luminance must not load");
     assert!(error.contains("luminance"), "{error}");
 }
+
+#[cfg(feature = "authoring")]
+#[test]
+fn every_registered_environment_descriptor_declares_an_editor_icon() {
+    let mut app = acacia_app::App::new();
+    app.add_resource(NodeComponentRegistry::new());
+    app.add_plugin(crate::EnvironmentPlugin);
+    let registry = app.world.resource::<NodeComponentRegistry>();
+
+    let mut environment_names: Vec<&str> = registry
+        .descriptors()
+        .filter(|registration| {
+            registration
+                .component_descriptor
+                .key
+                .as_str()
+                .starts_with("acacia.environment.")
+        })
+        .map(|registration| registration.name)
+        .collect();
+    environment_names.sort_unstable();
+    assert_eq!(
+        environment_names,
+        ["Atmosphere", "SkyCubemap", "VolumetricClouds", "VolumetricFog"]
+    );
+
+    for registration in registry.descriptors() {
+        let descriptor = &registration.component_descriptor;
+        assert!(
+            descriptor
+                .icon
+                .as_deref()
+                .is_some_and(|icon| desc::EditorIcons::name(icon).is_some()),
+            "environment descriptor '{}' must declare a known EditorIcons icon",
+            descriptor.name
+        );
+        descriptor.validate().unwrap();
+    }
+
+    let fog = registry.get_by_name("VolumetricFog").unwrap();
+    assert_eq!(fog.component_descriptor.icon.as_deref(), Some(desc::EditorIcons::SUN));
+}
