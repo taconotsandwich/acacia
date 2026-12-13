@@ -30,7 +30,7 @@ Package: none. Zone: tooling.
 | `manifest` | `ProjectManifest` and its sections; `load_persistence_settings`; project name and directory validation; `src/manifest/build_config.rs` holds `[build.host]`, `[build.release]`, `[build.features]`; `src/manifest/native_build.rs` holds `[build.native.<id>]` |
 | `scaffold` | `create_project` and `create_project_with_packages`; `src/scaffold/sample_templates.rs` reads the samples catalog, which gives each sample its label, description, icon name and order (`TemplatePreset`); `dotnet_project` writes `Sdk="Acacia.Sdk"` csproj, sln and `global.json` (pinning `.NET` SDK and `Acacia.Sdk`); `rust_project` anchors plugin path dependencies |
 | `native_plugins` | `resolve_native_plugins`, `prebuilt_native_plugins`, `NativePluginError`; `cargo_graph` asks `cargo metadata` whether a crate links `acacia-script-rs` |
-| `native_plugins::play_image` | `ProjectImageBuild` and `ProjectPlayImage`; `benchmarks` with the `benchmarks` feature |
+| `native_plugins::play_image` | `ProjectImageBuild`, `ProjectImageBuildOptions`, `ProjectTestImage`, `ProjectPlayImage`; `benchmarks` with `benchmarks` |
 | `native_plugins::editor_image`, `native_plugins::editor_native` | The Rust editor plugin image; the plugins opted in to the editor process |
 | `engine_source`, `shared_build`, `host_artifact`, `runtime_build` (in `native_plugins`) | `EngineSource` pinning; `SharedBuildDir`; `prepare_host_importer_artifacts`; `build_runtime_plugins` |
 | `native_build` | `run_native_build_steps`, `run_host_dev_native_build_steps`, `bundle_with_native_build_outputs`, `NativeBuildContext`, `AndroidNativeToolchain` |
@@ -72,10 +72,10 @@ crate whose Play and test manifests forward `gamepad`, `input-maps` and
 `ProjectImageBuild::command` builds it, and `publish` copies the executable
 into its digest directory, checks `--emit-script-manifests` and
 `--emit-editor-declarations` and writes `current.json` last.
-`editor_native::build` then publishes the editor plugins. `acacia-build`
-and `acacia-test-runner` drive `ProjectImageBuild` directly for shipping
-and test builds. A test image links the project's tests and runs imports
-through the installed import worker.
+`editor_native::build` then publishes editor plugins. `acacia-build` and
+`acacia-test-runner` drive `ProjectImageBuild`: `ProjectTestImage::App`
+uses `play/tests` (`project-tests`) and `ProjectTestImage::Editor` uses
+`play/editor-tests` (`editor-project-tests`), importing via the worker.
 
 ## Invariants and decisions
 

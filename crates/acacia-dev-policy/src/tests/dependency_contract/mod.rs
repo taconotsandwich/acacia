@@ -239,3 +239,88 @@ fn lines_ending_with<'a>(tree: &'a str, suffix: &str) -> Vec<&'a str> {
         })
         .collect()
 }
+
+#[test]
+fn play_child_project_tests_do_not_force_optional_project_switches() {
+    let metadata = MetadataCommand::new()
+        .no_deps()
+        .exec()
+        .expect("cargo metadata should describe the workspace");
+    let root = metadata.workspace_root.into_std_path_buf();
+    let play_child = metadata
+        .packages
+        .iter()
+        .find(|package| package.name == PLAY_CHILD)
+        .expect("acacia-play-child must be a workspace member");
+    let mut package_features: Vec<&str> = play_child
+        .features
+        .keys()
+        .map(String::as_str)
+        .filter(|feature| feature.starts_with("editor-package-"))
+        .collect();
+    package_features.sort_unstable();
+    assert!(
+        !package_features.is_empty(),
+        "{PLAY_CHILD} must declare editor-package-* features"
+    );
+
+    let mut base = vec!["project-tests", "dimension-2d", "dimension-3d"];
+    base.extend(package_features);
+    let switches_off = base.join(",");
+    let switches_on = format!("{switches_off},node-references,input-maps");
+
+    // Positive control first: enabling the project switches must show both
+    // target features in the resolved graph, or this test cannot see them.
+    let control_node = cargo_feature_tree(&root, PLAY_CHILD, &switches_on, "acacia-node");
+    assert!(
+        control_node.contains("acacia-node feature \"node-references\""),
+        "{PLAY_CHILD} with node-references enabled must activate acacia-node/node-references:\n{control_node}"
+    );
+    let control_runtime = cargo_feature_tree(&root, PLAY_CHILD, &switches_on, "acacia-runtime");
+    assert!(
+        control_runtime.contains("acacia-runtime feature \"input-maps\""),
+        "{PLAY_CHILD} with input-maps enabled must activate acacia-runtime/input-maps:\n{control_runtime}"
+    );
+
+    let node_tree = cargo_feature_tree(&root, PLAY_CHILD, &switches_off, "acacia-node");
+    assert!(
+        !node_tree.contains("acacia-node feature \"node-references\""),
+        "{PLAY_CHILD} with project-tests and switches off must not activate \
+         acacia-node/node-references:\n{node_tree}"
+    );
+    let runtime_tree = cargo_feature_tree(&root, PLAY_CHILD, &switches_off, "acacia-runtime");
+    assert!(
+        !runtime_tree.contains("acacia-runtime feature \"input-maps\""),
+        "{PLAY_CHILD} with project-tests and switches off must not activate \
+         acacia-runtime/input-maps:\n{runtime_tree}"
+    );
+}
+
+fn cargo_feature_tree(root: &Path, package: &str, features: &str, target: &str) -> String {
+    let cargo = env::var("CARGO").unwrap_or_else(|_| "cargo".to_string());
+    let output = Command::new(&cargo)
+        .current_dir(root)
+        .args([
+            "tree",
+            "--locked",
+            "-p",
+            package,
+            "--no-default-features",
+            "--features",
+            features,
+            "-e",
+            "features,no-dev",
+            "-i",
+            target,
+            "--depth",
+            "2",
+        ])
+        .output()
+        .unwrap_or_else(|err| panic!("{cargo} tree -p {package} should run: {err}"));
+    assert!(
+        output.status.success(),
+        "cargo tree -p {package} failed: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    String::from_utf8(output.stdout).expect("cargo tree should print utf-8")
+}

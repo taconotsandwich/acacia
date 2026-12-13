@@ -20,8 +20,9 @@ Package: `acacia-editor`. Zone: tooling.
   its own built on the player's plugin assembly.
 - Drives frames from a `ControlledClock` instead of wall time when a test
   or comparison asks for one.
-- Hosts project tests with `project-tests`: the session, its fixture and
-  an offscreen World View capture.
+- Hosts project tests with `project-tests` (discovery and `TestHost::App`
+  sessions) and `editor-project-tests` (`EditorSession` authoring tests
+  and offscreen World View capture).
 
 ## Layout
 
@@ -37,7 +38,7 @@ Package: `acacia-editor`. Zone: tooling.
 | `offscreen_render`, `imported_assets` | Screenshots outside Play and `ImportedAssetHydrator`, which hydrates through an `ArtifactReader` |
 | `failed_loads` | `ServedImports`, the import generation a world is served, and the imported assets a world failed to decode |
 | `presenter`, `play_setup`, `session_extension`, `play_ui`, `camera_status`, `navmesh` | Extension points: `PlayPresenter`, `PlaySetupHook`, `PlaySessionExtension`, `PlayUiProvider`, `CameraDescriber`, `NavMeshBaker` |
-| `editor_capture`, `testing` | Project test sessions, which open the project's `EditorSession` with the import worker the start request names, and `EditorCapture` (`project-tests`) |
+| `editor_capture`, `testing` | Project test sessions (`project-tests`); `testing::editor` (`EditorSession` with the start request's import worker) and `EditorCapture` (`editor-project-tests`) |
 | `test_support` | Play helpers for tests in and outside this crate |
 
 ## Key types
@@ -110,8 +111,11 @@ Package: `acacia-editor`. Zone: tooling.
   effect, input-map and parallel runtime features.
 - `native-play`: loads project plugin dylibs and registers their Rust
   scripts in process.
-- `project-tests`: project test sessions; implies `native-play` and
-  `test-support`.
+- `project-tests`: discovery and `TestHost::App` project test sessions;
+  implies `native-play` and `test-support` without linking `acacia-editor`.
+- `editor-project-tests`: implies `project-tests` and adds `acacia-editor`,
+  `tempfile`, `testing::editor` and `editor_capture` for `TestHost::Editor`
+  authoring sessions.
 - `dimension-2d`, `dimension-3d`: forwarded to `acacia-runtime`.
 - `test-support`, `import-worker-fixtures`.
 

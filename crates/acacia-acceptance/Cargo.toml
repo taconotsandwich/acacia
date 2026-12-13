@@ -73,7 +73,7 @@ world-view-navigation3d-tests = ["world-view-tests", "acacia-rendering-editor/na
 world-view-animation3d-tests = ["world-view-tests", "acacia-rendering-editor/animation3d-test-support", "acacia-animation3d-editor/rendering3d"]
 world-view-environment3d-tests = ["world-view-tests", "acacia-rendering-editor/environment3d-test-support"]
 world-view-post-tests = ["world-view-tests", "acacia-rendering-editor/post-test-support"]
-project-tests = ["package-parity", "acacia-editor-runtime?/project-tests", "acacia-rendering3d-editor?/project-tests", "dep:acacia-test"]
+project-tests = ["package-parity", "acacia-editor-runtime?/editor-project-tests", "acacia-rendering3d-editor?/project-tests", "dep:acacia-test"]
 package-parity = [ "acacia-editor", "acacia-audio", "acacia-rendering", "dep:acacia-editor-host", "acacia-editor-runtime?/test-support", "acacia-rendering-editor?/test-support", "dep:acacia-editor-manifest", "dep:acacia-gpu-test-support", "dep:image"]
 inspection-test-support = ["acacia-editor-runtime?/test-support"]
 # The tests that drive the editor and its package editors through a live

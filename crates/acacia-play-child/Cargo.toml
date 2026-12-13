@@ -105,7 +105,8 @@ input-maps = ["acacia-runtime?/input-maps", "acacia-input-editor?/input-maps"]
 node-references = ["acacia-runtime?/node-references"]
 test-support = ["play-backend", "acacia-editor-runtime/test-support", "acacia-rendering-editor?/test-support"]
 
-project-tests = ["play-backend", "acacia-editor-runtime/project-tests", "acacia-rendering3d-editor?/project-tests", "dep:acacia-test-host", "acacia-input-editor?/project-tests"]
+project-tests = ["play-backend", "acacia-editor-runtime/project-tests", "dep:acacia-test-host", "acacia-input-editor?/project-tests"]
+editor-project-tests = ["project-tests", "acacia-editor-runtime/editor-project-tests", "acacia-rendering3d-editor?/project-tests"]
 editor-package-acacia-editor = [
     "editor-package-acacia-ui",
     "acacia-editor-manifest?/editor-package-acacia-editor",

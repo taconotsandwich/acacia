@@ -114,9 +114,9 @@ savepoint, folds changes into `ImportOutcome`s and emits root
   (`hot-reload`), `acacia-ecs`, `acacia-app`, `acacia-node`,
   `acacia-binary`, `ureq`.
 - Engine package features add format and domain import crates;
-  `import-worker` adds `acacia-dylib`, `acacia-engine-packages` and
-  `acacia-script-cs`; `shader-compiler` adds
-  `acacia-rendering-shader-aot`, `acacia-shader` and `acacia-shader-aot`.
+  `import-worker` adds `acacia-dylib`, `acacia-engine-packages`,
+  `acacia-script-cs` and `acacia-node/node-references`; `shader-compiler`
+  adds `acacia-rendering-shader-aot`, `acacia-shader`, `acacia-shader-aot`.
 - Dependents: `acacia-editor`, `acacia-editor-host`, `acacia-editor-app`,
   `acacia-editor-cli`, `acacia-build`, `acacia-import-cli`,
   `acacia-test-runner`, `acacia-dev-fixtures`, domain editor crates and

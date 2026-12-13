@@ -13,7 +13,7 @@ fn both_image_modes_refresh_stale_generated_dependency_locks() {
     )
     .unwrap();
     for mode in [ScriptImageMode::Play, ScriptImageMode::Inspection] {
-        for tests in [false, true] {
+        for tests in [ProjectTestImage::None, ProjectTestImage::App, ProjectTestImage::Editor] {
             let options = ProjectImageBuildOptions {
                 target: None,
                 release: false,

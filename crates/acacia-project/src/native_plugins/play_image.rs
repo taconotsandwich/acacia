@@ -34,6 +34,37 @@ impl ScriptImageMode {
     }
 }
 
+/// Which project-test harness, if any, a generated Play image links.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Serialize)]
+pub enum ProjectTestImage {
+    #[default]
+    None,
+    App,
+    Editor,
+}
+
+impl ProjectTestImage {
+    pub(super) const fn is_enabled(self) -> bool {
+        !matches!(self, Self::None)
+    }
+
+    pub(super) const fn child_backend_feature(self) -> &'static str {
+        match self {
+            Self::None => "play-backend",
+            Self::App => "project-tests",
+            Self::Editor => "editor-project-tests",
+        }
+    }
+
+    pub(super) const fn cache_subdir(self) -> Option<&'static str> {
+        match self {
+            Self::None => None,
+            Self::App => Some("tests"),
+            Self::Editor => Some("editor-tests"),
+        }
+    }
+}
+
 #[derive(Debug, thiserror::Error)]
 pub enum PlayImageBuildError {
     #[error(transparent)]
@@ -69,7 +100,7 @@ struct PlayImageReceipt {
 struct ImageInputs {
     target: String,
     mode: &'static str,
-    tests: bool,
+    tests: ProjectTestImage,
     release: bool,
     server: bool,
     features: ImageFeatures,
@@ -191,7 +222,7 @@ fn editor_fingerprint(project: &ProjectManifest, runtime: Vec<&'static str>) -> 
             release: false,
             server: false,
             mode: ScriptImageMode::Play,
-            tests: false,
+            tests: ProjectTestImage::None,
         },
         runtime,
     )?
@@ -204,7 +235,7 @@ pub struct ProjectImageBuildOptions<'a> {
     pub release: bool,
     pub server: bool,
     pub mode: ScriptImageMode,
-    pub tests: bool,
+    pub tests: ProjectTestImage,
 }
 
 /// The generated crate and output paths shared by editor and build commands.
@@ -461,7 +492,7 @@ impl ProjectImageBuild {
 fn lock_build(
     project_root: &Path,
     mode: ScriptImageMode,
-    tests: bool,
+    tests: ProjectTestImage,
     deadline: Option<Instant>,
     should_cancel: &(dyn Fn() -> bool + Send + Sync),
 ) -> Result<(PathBuf, acacia_file_lock::FileLock), PlayImageBuildError> {
@@ -469,8 +500,8 @@ fn lock_build(
         ScriptImageMode::Play => image_root(project_root),
         ScriptImageMode::Inspection => acacia_paths::project_cache_dir(project_root).join("script-inspection"),
     };
-    if tests {
-        root.push("tests");
+    if let Some(subdir) = tests.cache_subdir() {
+        root.push(subdir);
     }
     std::fs::create_dir_all(root.join("source/src")).map_err(|error| error.to_string())?;
     let lock = super::open_build_lock("project-play", &root.join("build.lock")).map_err(|error| error.to_string())?;

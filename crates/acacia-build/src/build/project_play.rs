@@ -2,7 +2,7 @@ use std::path::{Path, PathBuf};
 
 use acacia_project::native_plugins::{
     ResolvedNativePlugin,
-    play_image::{ProjectImageBuild, ProjectImageBuildOptions, ScriptImageMode},
+    play_image::{ProjectImageBuild, ProjectImageBuildOptions, ProjectTestImage, ScriptImageMode},
 };
 use acacia_script_fields::ScriptReferenceFieldRegistry;
 use acacia_script_manifest::{ScriptManifestJson, ZoneSchemaJson};
@@ -37,7 +37,11 @@ pub(super) fn inspect_project_scripts(
             release: false,
             server,
             mode: ScriptImageMode::Inspection,
-            tests: ctx.test_host.is_some(),
+            tests: if ctx.test_host.is_some() {
+                ProjectTestImage::App
+            } else {
+                ProjectTestImage::None
+            },
         },
         ctx.process_deadline,
         &should_cancel,

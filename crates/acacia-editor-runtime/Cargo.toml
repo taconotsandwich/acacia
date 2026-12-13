@@ -21,7 +21,8 @@ dimension-3d = ["acacia-runtime/dimension-3d"]
 # is read by acacia-editor-manifest and needs none of this.
 native-play = ["dep:acacia-script-rs", "acacia-runtime/scripting-rs", "acacia-runtime/native-plugin-dylib"]
 test-support = []
-project-tests = ["test-support", "native-play", "dep:acacia-test", "dep:acacia-test-host", "dep:acacia-editor", "dep:tempfile", "acacia-runtime/project-tests"]
+project-tests = ["test-support", "native-play", "dep:acacia-test", "dep:acacia-test-host", "acacia-runtime/project-tests"]
+editor-project-tests = ["project-tests", "dep:acacia-editor", "dep:tempfile"]
 import-worker-fixtures = ["acacia-editor?/import-worker-fixtures"]
 
 [dependencies]

@@ -24,7 +24,7 @@ Package: none. Zone: tooling.
 |---|---|
 | `target`, `request` | `TestTarget`, `TestRuntime`, `TestSuite`, `TestBuildRequest`, `TestImage`; `TestRunRequest` and its selection (`matches`) |
 | `nextest` | Exact-version `cargo-nextest` lookup (`tool`, `ACACIA_NEXTEST_PATH`), managed installation on a miss (`install`, version and digests from `.config/nextest.toml` and `.config/dev-tools.toml`), stable `cargo:<manifest>#<binary>#<case>` ids and JSON parsers (`protocol`), and Cargo script test discovery/execution with `--retries 0` and `--no-fail-fast` (`exec`, feature `build`) |
-| `build`, `import_worker` | `project_image`: prepares the editor import target, runs host `dev` `[build.native.<id>]` steps once per test image before compiling or publishing the editor-style play image for discovery (including before discovery on Player-filtered runs), and builds the packaged Player image for `TestHost::Player`; `import_worker`: the installed import worker an Editor case starts its project with, and `stage_import_worker` for tests |
+| `build`, `import_worker` | `project_image`: prepares editor imports, runs host `dev` `[build.native.<id>]` steps once per image, builds `ProjectTestImage::App` for discovery/`App`, `ProjectTestImage::Editor` for `Editor`, and the packaged Player image for `Player`; `import_worker`: installed import worker lookup and `stage_import_worker` |
 | `runner` | `TestRunner`: discovery, `run` (`src/runner/execution.rs`), one case per worker (`src/runner/case.rs`), `run_image_case` for prebuilt device images |
 | `worker` | `WorkerClient`: the line channel to one worker and the lease (native process, browser or device) it runs under |
 | `browser` | `BrowserLease`: a local HTTP server for the web bundle, the socket bridge to the page, console capture, and a pinned Chrome for Testing |
@@ -56,9 +56,11 @@ Package: none. Zone: tooling.
    resolve the same pinned nextest version within the run budget.
 2. Discovered ids must validate and be unique; the request selects
    cases, and an empty selection or an unknown requested id fails setup.
-3. Each case gets its own worker, spawned for the image's target. A case
-   whose host is `TestHost::Player` uses a Player image, built once per
-   run. Rust cases on the Web target fail with `FailureKind::Capability`.
+3. Each case gets its own worker, spawned for the image's target. Discovery
+   and `TestHost::App` use the game test image; `TestHost::Editor` and
+   `TestHost::Player` each build their image once per run, only when a
+   matching case is selected. Rust cases on Web fail with
+   `FailureKind::Capability`.
 4. The case uploads baselines, sends `TestSessionRequest::Start` (an Editor
    case on a native worker names the import worker installed beside the
    running tool, found as `acacia build` finds it; a missing worker fails

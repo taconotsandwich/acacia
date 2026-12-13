@@ -1,6 +1,8 @@
 use std::collections::BTreeSet;
 
-use super::{EngineSource, ImageInputs, ProjectImageBuildOptions, ProjectPlayImage, ScriptImageMode, render};
+use super::{
+    EngineSource, ImageInputs, ProjectImageBuildOptions, ProjectPlayImage, ProjectTestImage, ScriptImageMode, render,
+};
 use crate::manifest::ProjectManifest;
 
 #[test]
@@ -22,7 +24,7 @@ fn play_images_name_the_project_packages_and_their_requirements() {
     ] {
         let project = ProjectManifest::from_toml(source).unwrap();
         for mode in [ScriptImageMode::Play, ScriptImageMode::Inspection] {
-            for tests in [false, true] {
+            for tests in [ProjectTestImage::None, ProjectTestImage::App, ProjectTestImage::Editor] {
                 let (manifest, _) = render(
                     &EngineSource::editor_root().unwrap(),
                     &EngineSource::editor_root().unwrap(),
@@ -36,7 +38,7 @@ fn play_images_name_the_project_packages_and_their_requirements() {
                 let manifest: toml::Table = toml::from_str(&manifest).unwrap();
                 let child = &manifest["dependencies"]["acacia-play-child"];
                 assert_eq!(child["default-features"].as_bool(), Some(false));
-                let backend = if tests { "project-tests" } else { "play-backend" };
+                let backend = tests.child_backend_feature();
                 let expected: Vec<toml::Value> = if mode == ScriptImageMode::Play {
                     std::iter::once(backend)
                         .chain([
@@ -84,7 +86,7 @@ fn child_capability_switch_changes_update_play_and_test_image_fingerprints() {
         ),
     ];
 
-    let fingerprint_for = |project: &ProjectManifest, tests: bool| {
+    let fingerprint_for = |project: &ProjectManifest, tests: ProjectTestImage| {
         ImageInputs::resolve(
             project,
             crate::native_plugins::TARGET_TRIPLE.to_owned(),
@@ -106,22 +108,28 @@ fn child_capability_switch_changes_update_play_and_test_image_fingerprints() {
         ProjectPlayImage::fingerprint(&defaults).unwrap(),
         ProjectPlayImage::fingerprint(&explicit_node_refs).unwrap()
     );
-    for tests in [false, true] {
+    let mut across_modes = BTreeSet::new();
+    for tests in [ProjectTestImage::None, ProjectTestImage::App, ProjectTestImage::Editor] {
         assert_eq!(
             fingerprint_for(&defaults, tests),
             fingerprint_for(&explicit_node_refs, tests)
         );
+        assert!(
+            across_modes.insert(fingerprint_for(&defaults, tests).as_str().to_owned()),
+            "tests={tests:?} must produce a distinct fingerprint across image kinds"
+        );
         let mut seen = BTreeSet::new();
         for (label, project) in &variants {
             let digest = fingerprint_for(project, tests);
-            if !tests {
+            if tests == ProjectTestImage::None {
                 assert_eq!(digest, ProjectPlayImage::fingerprint(project).unwrap(), "{label}");
             }
             assert!(
                 seen.insert(digest.as_str().to_owned()),
-                "tests={tests}: {label} must produce a distinct fingerprint"
+                "tests={tests:?}: {label} must produce a distinct fingerprint"
             );
         }
         assert_eq!(seen.len(), variants.len());
     }
+    assert_eq!(across_modes.len(), 3);
 }

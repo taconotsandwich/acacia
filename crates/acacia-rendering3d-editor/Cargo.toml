@@ -61,7 +61,7 @@ project-tests = [
     "world-view",
     "acacia-rendering-editor/test-support",
     "dep:acacia-editor-runtime",
-    "acacia-editor-runtime/project-tests",
+    "acacia-editor-runtime/editor-project-tests",
     "acacia-editor-runtime/test-support",
     "dep:acacia-asset",
     "dep:acacia-test",

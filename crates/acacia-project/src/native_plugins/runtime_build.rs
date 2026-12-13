@@ -89,7 +89,7 @@ pub fn build_runtime_plugins(
                 release: false,
                 server: false,
                 mode: super::play_image::ScriptImageMode::Play,
-                tests: false,
+                tests: super::play_image::ProjectTestImage::None,
             },
             None,
             should_cancel,

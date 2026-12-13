@@ -1,4 +1,4 @@
-use super::{EngineSource, ScriptImageMode, render};
+use super::{EngineSource, ProjectTestImage, ScriptImageMode, render};
 
 #[test]
 fn generated_images_use_project_profiles_without_engine_overrides() {
@@ -9,7 +9,16 @@ fn generated_images_use_project_profiles_without_engine_overrides() {
     std::fs::write(project.path().join("Cargo.toml"), text).unwrap();
     let expected: toml::Table = toml::from_str(text).unwrap();
     for mode in [ScriptImageMode::Play, ScriptImageMode::Inspection] {
-        let (manifest, _) = render(project.path(), &engine, &[], false, mode, false, &Default::default()).unwrap();
+        let (manifest, _) = render(
+            project.path(),
+            &engine,
+            &[],
+            false,
+            mode,
+            ProjectTestImage::None,
+            &Default::default(),
+        )
+        .unwrap();
         let manifest: toml::Table = toml::from_str(&manifest).unwrap();
         assert_eq!(manifest["profile"], expected["profile"]);
         assert_eq!(manifest["package"]["build"].as_str(), build_script.to_str());
@@ -94,7 +103,7 @@ struct Settings {
             release: false,
             server: false,
             mode: ScriptImageMode::Inspection,
-            tests: true,
+            tests: ProjectTestImage::App,
         },
         deadline,
         &|| false,

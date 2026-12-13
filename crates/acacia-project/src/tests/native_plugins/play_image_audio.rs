@@ -1,4 +1,4 @@
-use super::{ProjectImageBuild, ProjectImageBuildOptions, ScriptImageMode, render};
+use super::{ProjectImageBuild, ProjectImageBuildOptions, ProjectTestImage, ScriptImageMode, render};
 use crate::manifest::{BuildFeaturesSection, BuildSection, ProjectManifest};
 
 #[test]
@@ -9,7 +9,7 @@ fn project_backend_flags_reach_the_generated_app_runtime() {
         project.path().join("acacia.toml"),
         "[project]\nname = \"audio-host\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = [\"acacia-audio\"]\n[build.features]\naudio_jack = true\naudio_pipewire = true\naudio_pulseaudio = true\n",
     ).unwrap();
-    for tests in [false, true] {
+    for tests in [ProjectTestImage::None, ProjectTestImage::App, ProjectTestImage::Editor] {
         let image = ProjectImageBuild::generate(
             project.path(),
             &[],
@@ -54,7 +54,7 @@ fn backend_selection_does_not_expand_inspection_images() {
         };
         for mode in [ScriptImageMode::Play, ScriptImageMode::Inspection] {
             for server in [false, true] {
-                for tests in [false, true] {
+                for tests in [ProjectTestImage::None, ProjectTestImage::App, ProjectTestImage::Editor] {
                     let (manifest, _) = render(
                         &super::EngineSource::editor_root().unwrap(),
                         &crate::native_plugins::play_image::EngineSource::editor_root().unwrap(),

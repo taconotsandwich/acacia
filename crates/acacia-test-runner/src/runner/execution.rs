@@ -120,6 +120,7 @@ impl TestRunner {
             let root = root.canonicalize().map_err(infrastructure)?;
 
             let mut results = Vec::new();
+            let mut editor_image = None;
             let mut player_image = None;
             if let Some(default_image) = engine_image.as_ref() {
                 for (index, mut descriptor) in selected_engine.into_iter().enumerate() {
@@ -149,22 +150,38 @@ impl TestRunner {
                         results.push(result);
                         continue;
                     }
-                    let image = if descriptor.options.host == TestHost::Player {
-                        if player_image.is_none() && !canceled.load(Ordering::Acquire) {
-                            player_image = Some((self.build)(
-                                &project,
-                                TestBuildRequest {
-                                    host: TestHost::Player,
-                                    target: request.target,
-                                    runtime: request.runtime,
-                                    timeout: self.build_timeout,
-                                },
-                                &canceled,
-                            )?);
+                    let image = match descriptor.options.host {
+                        TestHost::Player => {
+                            if player_image.is_none() && !canceled.load(Ordering::Acquire) {
+                                player_image = Some((self.build)(
+                                    &project,
+                                    TestBuildRequest {
+                                        host: TestHost::Player,
+                                        target: request.target,
+                                        runtime: request.runtime,
+                                        timeout: self.build_timeout,
+                                    },
+                                    &canceled,
+                                )?);
+                            }
+                            player_image.as_ref().unwrap_or(default_image)
                         }
-                        player_image.as_ref().unwrap_or(default_image)
-                    } else {
-                        default_image
+                        TestHost::Editor => {
+                            if editor_image.is_none() && !canceled.load(Ordering::Acquire) {
+                                editor_image = Some((self.build)(
+                                    &project,
+                                    TestBuildRequest {
+                                        host: TestHost::Editor,
+                                        target: TestTarget::Native,
+                                        runtime: TestRuntime::Default,
+                                        timeout: self.build_timeout,
+                                    },
+                                    &canceled,
+                                )?);
+                            }
+                            editor_image.as_ref().unwrap_or(default_image)
+                        }
+                        TestHost::App => default_image,
                     };
                     event(TestEvent::Started {
                         id: descriptor.id.clone(),
