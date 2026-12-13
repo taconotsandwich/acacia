@@ -106,8 +106,8 @@ Package: `acacia-audio`. Zone: tooling.
   `acacia-audio-event-model`, `acacia-audio-mixer`, `acacia-audio-effects`
   (`CurveShape`), `acacia-app` and `acacia-loader` for the audition and
   rehearsal engines, `acacia-bindgen` (`AudioBusEntry`), `acacia-editor-rs`,
-  `acacia-script-rs`, `acacia-ui-style`, `serde`, `toml`, and
-  `acacia-audio-codec` for the unit tests' stream sources.
+  `acacia-script-rs`, `serde`, and `toml`. Unit tests use
+  `acacia-audio-codec` for stream sources.
 - Must not depend on `acacia-editor-app` (`nothing_depends_on_the_editor_app`
   in `crates/acacia-dev-policy/tests/integration/dependency_contract.rs`)
   or on `acacia-audio-workspace-editor` (a cycle).

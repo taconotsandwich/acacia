@@ -1,10 +1,11 @@
 #[cfg(feature = "dimension-3d")]
-use crate::NODE_FILE_FORMAT as NODE_FORMAT;
-
 use std::fs;
 
 #[cfg(all(feature = "dimension-2d", feature = "dimension-3d"))]
 use acacia_ecs::transform2d::LocalTransform2D;
+
+#[cfg(feature = "dimension-3d")]
+use crate::NODE_FILE_FORMAT as NODE_FORMAT;
 
 use super::test_support::*;
 use super::*;

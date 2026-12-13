@@ -133,7 +133,9 @@ and `benches/`.
   `acacia-acceptance-native-script-probe`: both are in acacia-dev-catalog's
   `EXCLUDED_PACKAGES` until the suite's redesign is decided.
 - `just bench` builds the `render_pass_costs`, `particle_draw_prep` and
-  `sprite_prep` benchmarks that `benchmarks.toml` names.
+  `sprite_prep` benchmarks that `benchmarks.toml` names. The explicit
+  `render_pass_costs` target path lets dependency scanning see the scene
+  helpers, including the `acacia-cloth` deformation fixture.
 
 ## Entry points
 

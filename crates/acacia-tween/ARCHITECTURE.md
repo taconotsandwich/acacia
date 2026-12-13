@@ -119,8 +119,8 @@ Package: `acacia-tweening`. Zone: runtime.
 - `script-bridge`: managed callbacks and outputs, the binding decoder
   and managed observers; always on through `acacia-tween-ffi`.
 - `profiler`: profiler scopes and gauges. `measurement`: per-stage
-  counters for investigation builds. `test-fixtures`: UI crates for the
-  UI target tests.
+  counters for investigation builds. `test-fixtures`: mounts and compiles
+  UI documents for the UI target tests.
 
 ## Testing
 

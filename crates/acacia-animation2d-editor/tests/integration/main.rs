@@ -1,5 +1,3 @@
-use std::path::Path;
-
 use acacia_animation2d::{AnimationPlugin2D, Animator2D, SpriteAnimationClip};
 use acacia_binary::typed_payload;
 use acacia_core::AssetId;
@@ -9,17 +7,18 @@ use acacia_core::playback::{
 };
 use acacia_editor_play::PlayModeBackend;
 use acacia_editor_play::backend_contract::minimal_world;
-use acacia_editor_runtime::RuntimePlayBackend;
+use acacia_editor_runtime::{RuntimePlayBackend, test_support::TestProjectDir};
 use acacia_inspection::{InspectionRequest, InspectionTransport};
 use acacia_loader::Handle;
 
 #[test]
 fn editor_play_consumes_runtime_sprite_provider_through_transport_port() {
     initialize_editor_registry();
+    let project = TestProjectDir::new();
     let mut backend =
         RuntimePlayBackend::new(&[]).with_inspection_provider(acacia_animation2d::inspection::SpriteInspectionProvider);
     backend
-        .enter(&minimal_world(), Path::new("."))
+        .enter(&minimal_world(), project.path())
         .expect("enter play session");
     let play_session = backend.play_session_mut().expect("active play session");
     play_session.app_mut().add_plugin(AnimationPlugin2D);

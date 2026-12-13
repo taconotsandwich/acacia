@@ -27,7 +27,6 @@ test-fixtures = [
     "acacia-ui/test-support",
     "dep:acacia-ui-core",
     "dep:acacia-ui-mount",
-    "dep:acacia-ui-paint",
     "dep:acacia-ui-style",
     "dep:acacia-ui-compiler",
     "acacia-ui-compiler/authoring",
@@ -58,7 +57,6 @@ acacia-ui-core = { path = "../acacia-ui-core", optional = true }
 acacia-ui-input = { path = "../acacia-ui-input", optional = true }
 acacia-ui-mount = { path = "../acacia-ui-mount", optional = true }
 acacia-ui-api = { path = "../acacia-ui-api", optional = true }
-acacia-ui-paint = { path = "../acacia-ui-paint", optional = true }
 acacia-ui-style = { path = "../acacia-ui-style", optional = true }
 acacia-ui-compiler = { path = "../acacia-ui-compiler", optional = true }
 acacia-loader = { path = "../acacia-loader", optional = true }

@@ -16,7 +16,6 @@ acacia-test = { path = "../acacia-test", default-features = false, optional = tr
 acacia-test-runner = { path = "../acacia-test-runner", default-features = false, optional = true }
 acacia-engine-identity = { path = "../acacia-engine-identity" }
 acacia-fs = { path = "../acacia-fs", features = ["watch"] }
-acacia-paths = { path = "../acacia-paths" }
 acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
 acacia-build = { path = "../acacia-build", default-features = false, optional = true }
 acacia-project = { path = "../acacia-project" }

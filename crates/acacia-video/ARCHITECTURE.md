@@ -104,7 +104,7 @@ only tests call `install_backends`, so playback decodes with rav1d.
 
 - `acacia-core`, `acacia-ecs`, `acacia-app`, `acacia-events`,
   `acacia-gpu` (default features off), `acacia-loader`, `acacia-binary`;
-  `ui` adds `acacia-ui-mount`, `acacia-ui-paint`, `acacia-ui-layout`,
+  `ui` adds `acacia-ui-mount`, `acacia-ui-paint`,
   `acacia-ui-style`, `acacia-ui-api`, `acacia-api-desc`, `acacia-window`;
   `audio` adds `acacia-audio`.
 - Never FFmpeg: `just deps copyleft` (`quality.engine-copyleft`) bans

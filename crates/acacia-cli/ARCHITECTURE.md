@@ -88,9 +88,8 @@ Package: none. Zone: tooling.
 ## Dependencies
 
 - Always: `acacia-project` (manifest, scaffold), `acacia-pkg`,
-  `acacia-node` (parse and merge), `acacia-asset`, `acacia-paths`
-  (`InstallLayout`), `acacia-fs` (`watch`), `acacia-process-supervisor`
-  (tracing, captured runs, `ProcessContainment`),
+  `acacia-node` (parse and merge), `acacia-asset`, `acacia-fs` (`watch`),
+  `acacia-process-supervisor` (tracing, captured runs, `ProcessContainment`),
   `acacia-engine-identity` (`--version`).
 - Behind features: `acacia-build`, `acacia-run`, `acacia-import-cli`,
   `acacia-editor-cli`, `acacia-lightbake`, `acacia-test`,

@@ -14,6 +14,7 @@ use acacia_editor_play::{
     PlayStepResult, PlayTextInput, PlayViewport,
 };
 use acacia_node::NodeFile;
+use acacia_script_rs::editor::AssetId;
 
 use crate::serve;
 
@@ -124,7 +125,7 @@ impl PlayModeBackend for TickingBackend {
 /// The imported asset a [`TickingBackend`] fails to decode on `frame`.
 pub(crate) fn failed_load(frame: u64) -> PlayFailedLoad {
     PlayFailedLoad {
-        asset_id: acacia_core::AssetId::from_stable_name("assets/ui/hud.html"),
+        asset_id: AssetId::from_stable_name("assets/ui/hud.html"),
         object_sha256: "ab".repeat(32),
         message: format!("the document does not decode on frame {frame}"),
     }
