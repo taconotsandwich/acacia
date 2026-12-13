@@ -49,15 +49,19 @@ impl ViewportRenderer {
         }
     }
 
+    pub(super) fn asset_server_busy(&self) -> bool {
+        self.app
+            .world
+            .get_resource::<AssetServer>()
+            .is_some_and(|server| {
+                server.has_loads_in_flight() || server.has_pending_import_refreshes()
+            })
+    }
+
     #[doc(hidden)]
 
     $test_visibility fn track_asset_convergence(&mut self) {
-        let pending = self.viewport_asset_status().loading != 0
-            || self
-                .app
-                .world
-                .get_resource::<AssetServer>()
-                .is_some_and(|server| server.has_pending_import_refreshes());
+        let pending = self.viewport_asset_status().loading != 0 || self.asset_server_busy();
         if self.convergence_assets_pending && !pending {
             self.invalidate_convergence();
         }

@@ -1,10 +1,9 @@
 # acacia-loader
 
-The runtime asset loading system: `AssetServer` with its typed handles,
-catalogs that map ids and keys to content groups, providers that fetch
-group bytes, `AssetLoader` decoders, dependency tracking, hot reload,
-eviction under a memory budget, and the binary formats a packed game
-boots from.
+The runtime asset loading system: `AssetServer` with typed handles,
+catalogs mapping ids and keys to content groups, providers fetching group
+bytes, `AssetLoader` decoders, dependency tracking, hot reload, eviction
+under a memory budget, and the binary formats a packed game boots from.
 
 Package: `acacia-core`. Zone: runtime.
 
@@ -30,7 +29,7 @@ Package: `acacia-core`. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `server` | `AssetServer`, `AssetEvent`; handle issue in `src/server/core.rs`, the load path and dependencies in `src/server/loading.rs`, `src/server/reload.rs`, release and eviction in `src/server/residency.rs`, `src/server/project_imports.rs` |
+| `server` | `AssetServer`, `AssetEvent`; handle issue in `src/server/core.rs`, the load path and dependencies in `src/server/loading.rs`, `src/server/reload.rs`, release and eviction in `src/server/residency.rs`, dependency-first project import refreshes in `src/server/project_imports.rs` |
 | `handle` | `Handle`, `UntypedHandle` and the payload slot; `src/handle/create.rs`, `src/handle/erased.rs` |
 | `loader` | `AssetLoader`, `LoadContext`, `Bytes`, `Text` and their loaders; `ArtifactReader`, the imported bytes a hydrator reads outside the server and where it hands back those that do not decode |
 | `catalog`, `binary_catalog`, `compress` | Catalog trait, layering, TOML catalog; packed catalog codec; group compression |
@@ -85,8 +84,9 @@ runs `enforce_memory_budget` every 30 frames.
    wins. `HttpProvider` claims every entry, so it belongs last.
    `ComposableCatalog` resolves an id to the last catalog added.
 4. A reload keeps the loaded data until the reloaded payload and its
-   dependencies are ready, then swaps it in one step; a failed reload
-   sends `ReloadFailed` and leaves the old data live.
+   dependencies are ready, then swaps it in one step; import refreshes
+   reload dependencies before dependents. A failed reload sends
+   `ReloadFailed` and leaves the old data live.
 5. Eviction takes only Loaded, unreferenced assets with no live reader:
    Low, then Normal, then High, oldest first within a tier. Critical
    assets, by default an `always_loaded` group's, are never evicted.

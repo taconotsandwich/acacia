@@ -53,9 +53,10 @@ Package: `acacia-rendering`. Zone: tooling.
    stand-in that could pass for authored content. `reload_world` prepares
    and validates the replacement before despawning entities or clearing
    the pick map, so a failed reload keeps the loaded scene.
-2. At most one readback is in flight. A capture waits for its assets,
-   renders and reads back under one timeout, and never returns cached
-   pixels; a lost device freezes the last completed frame.
+2. At most one readback is in flight. A capture, `track_asset_convergence`
+   and `pipelines_need_frame` wait for observed assets, in-flight
+   `AssetServer` loads and import refreshes; capture reads back under one
+   timeout without cached pixels, and device loss freezes the last frame.
 3. A panicking tick freezes the viewport instead of ticking mid-unwind.
 4. The editor renderer applies the project's renderer through the same
    compiler as player bakes, so the Game View draws what the player draws.
