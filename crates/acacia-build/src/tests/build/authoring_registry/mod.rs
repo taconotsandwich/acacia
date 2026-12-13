@@ -80,6 +80,8 @@ fn authoring_registry_resolves_authorable_component_names() {
         "SkyCubemap",
         #[cfg(feature = "acacia-environment3d")]
         "VolumetricClouds",
+        #[cfg(feature = "acacia-environment3d")]
+        "VolumetricFog",
         #[cfg(feature = "acacia-lighting2d")]
         "PointLight2D",
         #[cfg(feature = "acacia-particles3d")]
@@ -218,6 +220,8 @@ fn spot_check_descriptor_attributions() {
     assert_eq!(owner_of("SkyCubemap"), &["acacia-environment3d"][..]);
     #[cfg(feature = "acacia-environment3d")]
     assert_eq!(owner_of("VolumetricClouds"), &["acacia-environment3d"][..]);
+    #[cfg(feature = "acacia-environment3d")]
+    assert_eq!(owner_of("VolumetricFog"), &["acacia-environment3d"][..]);
     assert_eq!(owner_of("RenderLayers"), &["acacia-core"][..]);
 }
 
@@ -563,5 +567,71 @@ Points = [
     assert!(
         invalid_issues[0].contains("node 'Ground'") && invalid_issues[0].contains("Terrain2D"),
         "invalid Terrain2D field must fail validation: {invalid_issues:?}"
+    );
+}
+
+#[cfg(feature = "acacia-environment3d")]
+#[test]
+fn validator_validates_volumetric_fog_node_file() {
+    let validator = super::super::node_validation::NodeComponentValidator::new();
+    let authored = format!(
+        r#"[node_file]
+id = "f3a214e9-4c28-4e6a-a264-2e65efaaf920"
+name = "fog-world"
+format_version = {format}
+
+[[node]]
+id = "b2f0380c-e332-437f-b66c-6d9a77e050a3"
+name = "SceneFog"
+order = 0
+dimension = "3d"
+
+[node.transform_3d]
+position = [0.0, 0.0, 0.0]
+rotation = [0.0, 0.0, 0.0, 1.0]
+scale = [1.0, 1.0, 1.0]
+
+[node.components.VolumetricFog]
+density = 0.05
+scattering = 0.6
+absorption = 0.2
+anisotropy = 0.35
+"#,
+        format = acacia_node::NODE_FILE_FORMAT
+    );
+    let node_file = acacia_node::parse_node_file(&authored).unwrap();
+
+    let enabled = vec![
+        "acacia-core".to_string(),
+        "acacia-rendering".to_string(),
+        "acacia-post".to_string(),
+        "acacia-rendering3d".to_string(),
+        "acacia-environment3d".to_string(),
+    ];
+    let issues = validator.validate_node_file(&node_file, None, Some(&enabled));
+    assert!(issues.is_empty(), "valid VolumetricFog node must pass: {issues:?}");
+
+    let without_environment = vec![
+        "acacia-core".to_string(),
+        "acacia-rendering".to_string(),
+        "acacia-post".to_string(),
+        "acacia-rendering3d".to_string(),
+    ];
+    let disabled_issues = validator.validate_node_file(&node_file, None, Some(&without_environment));
+    assert_eq!(disabled_issues.len(), 1, "{disabled_issues:?}");
+    assert!(
+        disabled_issues[0].contains("VolumetricFog")
+            && disabled_issues[0].contains("SceneFog")
+            && disabled_issues[0].contains("acacia-environment3d"),
+        "disabled package diagnostic must name VolumetricFog, node, and package: {disabled_issues:?}"
+    );
+
+    let invalid_file =
+        acacia_node::parse_node_file(&authored.replace("anisotropy = 0.35", "anisotropy = 1.5")).unwrap();
+    let invalid_issues = validator.validate_node_file(&invalid_file, None, Some(&enabled));
+    assert_eq!(invalid_issues.len(), 1, "{invalid_issues:?}");
+    assert!(
+        invalid_issues[0].contains("node 'SceneFog'") && invalid_issues[0].contains("VolumetricFog"),
+        "invalid VolumetricFog field must fail validation: {invalid_issues:?}"
     );
 }

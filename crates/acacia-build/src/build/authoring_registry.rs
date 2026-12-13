@@ -169,6 +169,7 @@ pub(super) fn authoring_components() -> AuthoringComponents {
         acacia_environment::register_atmosphere_descriptor(registry);
         acacia_environment::register_sky_cubemap_descriptor(registry);
         acacia_environment::register_clouds_descriptor(registry);
+        acacia_environment::register_fog_descriptor(registry);
     });
 
     // The 2D lights ship in their own package, not acacia-rendering2d.
@@ -424,6 +425,8 @@ pub(super) fn register_authoring_ecs_components(app: &mut acacia_app::App) {
             .register_component::<acacia_environment::SkyCubemap>("SkyCubemap");
         app.world
             .register_component::<acacia_environment::VolumetricClouds>("VolumetricClouds");
+        app.world
+            .register_component::<acacia_environment::VolumetricFog>("VolumetricFog");
     }
 
     #[cfg(feature = "acacia-lighting2d")]
