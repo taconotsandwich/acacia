@@ -423,3 +423,97 @@ fn catalog_entry_extension_prefers_a_fragment_extension() {
     assert_eq!(catalog_entry_extension(&entry), Some("png".to_string()));
     assert!(catalog_entry_fragment(&entry).is_some());
 }
+
+fn captured_error_logs(run: impl FnOnce()) -> Vec<String> {
+    use core::cell::RefCell;
+    use std::sync::Once;
+
+    thread_local! {
+        static CAPTURED: RefCell<Option<Vec<(tracing::Level, String)>>> = const { RefCell::new(None) };
+    }
+
+    struct Logs;
+
+    impl tracing::Subscriber for Logs {
+        fn enabled(&self, _: &tracing::Metadata<'_>) -> bool {
+            true
+        }
+
+        fn new_span(&self, _: &tracing::span::Attributes<'_>) -> tracing::span::Id {
+            tracing::span::Id::from_u64(1)
+        }
+
+        fn record(&self, _: &tracing::span::Id, _: &tracing::span::Record<'_>) {}
+
+        fn record_follows_from(&self, _: &tracing::span::Id, _: &tracing::span::Id) {}
+
+        fn event(&self, event: &tracing::Event<'_>) {
+            struct Message(String);
+            impl tracing::field::Visit for Message {
+                fn record_debug(&mut self, field: &tracing::field::Field, value: &dyn core::fmt::Debug) {
+                    if field.name() == "message" {
+                        self.0 = format!("{value:?}");
+                    }
+                }
+            }
+            CAPTURED.with_borrow_mut(|captured| {
+                if let Some(captured) = captured {
+                    let mut message = Message(String::new());
+                    event.record(&mut message);
+                    captured.push((*event.metadata().level(), message.0));
+                }
+            });
+        }
+
+        fn enter(&self, _: &tracing::span::Id) {}
+
+        fn exit(&self, _: &tracing::span::Id) {}
+    }
+
+    static INSTALL: Once = Once::new();
+    // Global rather than scoped: tracing caches callsite interest from the
+    // first thread that reaches a callsite without a subscriber.
+    INSTALL.call_once(|| tracing::subscriber::set_global_default(Logs).unwrap());
+    CAPTURED.set(Some(Vec::new()));
+    run();
+    CAPTURED
+        .take()
+        .unwrap()
+        .into_iter()
+        .filter(|(level, _)| *level == tracing::Level::ERROR)
+        .map(|(_, message)| message)
+        .collect()
+}
+
+#[test]
+fn report_failure_once_logs_error_only_on_first_report() {
+    let id = AssetId::new();
+    let server = AssetServer::new();
+    let error = AssetError::NotFound("missing file".to_string());
+
+    let first = captured_error_logs(|| {
+        server.report_failure_once(id, Some(&error));
+    });
+    assert_eq!(first.len(), 1, "{first:?}");
+    assert!(first[0].contains("missing file"), "{first:?}");
+
+    let second = captured_error_logs(|| {
+        server.report_failure_once(id, Some(&error));
+    });
+    assert!(second.is_empty(), "duplicate failure should not log: {second:?}");
+
+    let missing_id = AssetId::new();
+    let missing_first = captured_error_logs(|| {
+        server.report_failure_once(missing_id, None);
+    });
+    assert_eq!(missing_first.len(), 1, "{missing_first:?}");
+    assert!(missing_first[0].contains("is missing"), "{missing_first:?}");
+
+    let missing_second = captured_error_logs(|| {
+        server.report_failure_once(missing_id, None);
+    });
+    assert!(
+        missing_second.is_empty(),
+        "duplicate missing log should not repeat: {missing_second:?}"
+    );
+}

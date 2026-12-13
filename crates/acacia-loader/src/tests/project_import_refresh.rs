@@ -384,35 +384,41 @@ fn import_refreshes_terminate_when_reloaded_assets_form_a_dependency_cycle() {
 }
 
 #[cfg(feature = "async-loading")]
+struct IncludeData;
+#[cfg(feature = "async-loading")]
+impl acacia_core::Resource for IncludeData {}
+#[cfg(feature = "async-loading")]
+impl acacia_core::Asset for IncludeData {
+    const TYPE_NAME: &'static str = "IncludeData";
+}
+
+#[cfg(feature = "async-loading")]
+struct BlockingIncludeLoader {
+    started: std::sync::mpsc::Sender<()>,
+    resume: std::sync::Mutex<std::sync::mpsc::Receiver<()>>,
+}
+
+#[cfg(feature = "async-loading")]
+impl AssetLoader for BlockingIncludeLoader {
+    type Asset = IncludeData;
+    fn load(&self, _: &[u8], _: &mut LoadContext) -> Result<IncludeData, AssetError> {
+        self.started.send(()).unwrap();
+        self.resume
+            .lock()
+            .unwrap()
+            .recv_timeout(Duration::from_secs(5))
+            .unwrap();
+        Ok(IncludeData)
+    }
+    fn extensions(&self) -> &[&str] {
+        &["wgsl"]
+    }
+}
+
+#[cfg(feature = "async-loading")]
 #[test]
 fn import_refreshes_defer_dependents_while_a_dependency_reload_is_parked() {
     use std::sync::{Mutex, mpsc};
-
-    struct IncludeData;
-    impl acacia_core::Resource for IncludeData {}
-    impl acacia_core::Asset for IncludeData {
-        const TYPE_NAME: &'static str = "IncludeData";
-    }
-
-    struct BlockingIncludeLoader {
-        started: mpsc::Sender<()>,
-        resume: Mutex<mpsc::Receiver<()>>,
-    }
-    impl AssetLoader for BlockingIncludeLoader {
-        type Asset = IncludeData;
-        fn load(&self, _: &[u8], _: &mut LoadContext) -> Result<IncludeData, AssetError> {
-            self.started.send(()).unwrap();
-            self.resume
-                .lock()
-                .unwrap()
-                .recv_timeout(Duration::from_secs(5))
-                .unwrap();
-            Ok(IncludeData)
-        }
-        fn extensions(&self) -> &[&str] {
-            &["wgsl"]
-        }
-    }
 
     let project = tempfile::tempdir().unwrap();
     let target = ImportTarget::editor();
@@ -536,6 +542,78 @@ fn import_refreshes_defer_dependents_while_a_dependency_reload_is_parked() {
         })
         .collect();
     assert_eq!(reloaded, vec![shader_id, mat_shader_id, mat_inst_id]);
+}
+
+#[cfg(feature = "async-loading")]
+#[test]
+fn import_refreshes_reload_unrelated_assets_while_another_asset_is_parked() {
+    use std::sync::{Mutex, mpsc};
+
+    let project = tempfile::tempdir().unwrap();
+    let target = ImportTarget::editor();
+    let ids = publish_records(
+        project.path(),
+        &target,
+        &[
+            ("assets/blocked.acaciadata", "GameData", b"blocked-v1", &[]),
+            ("assets/unrelated.acaciadata", "GameData", b"unrelated-v1", &[]),
+        ],
+    );
+    let [blocked_id, unrelated_id] = [ids[0], ids[1]];
+
+    let (started_tx, started_rx) = mpsc::channel();
+    let (resume_tx, resume_rx) = mpsc::channel();
+    let mut server = AssetServer::new();
+    server.register_loader(GameLoader);
+    server.register_loader(BlockingIncludeLoader {
+        started: started_tx,
+        resume: Mutex::new(resume_rx),
+    });
+    mount(&mut server, project.path());
+    let blocked = server.load::<GameData>(blocked_id);
+    let unrelated = server.load::<GameData>(unrelated_id);
+    settle_all(&server, &[(&blocked, "blocked-v1"), (&unrelated, "unrelated-v1")]);
+    server.drain_events();
+
+    let include_id = {
+        let mut write = ProjectImportStore::begin_write(project.path()).unwrap();
+        let id = write
+            .registry_mut()
+            .register_authored_source("assets/include.wgsl", "IncludeData")
+            .unwrap();
+        write.commit().unwrap();
+        id
+    };
+    publish_records(
+        project.path(),
+        &target,
+        &[
+            ("assets/include.wgsl", "IncludeData", b"include-v2", &[]),
+            ("assets/blocked.acaciadata", "GameData", b"blocked-v2", &[include_id]),
+        ],
+    );
+    mount(&mut server, project.path());
+    server.process_dependencies();
+    started_rx.recv_timeout(Duration::from_secs(5)).unwrap();
+
+    // Update an unrelated asset while `blocked` stays parked in pending_completions.
+    publish_records(
+        project.path(),
+        &target,
+        &[("assets/unrelated.acaciadata", "GameData", b"unrelated-v2", &[])],
+    );
+    mount(&mut server, project.path());
+    server.process_dependencies();
+
+    assert_eq!(
+        unrelated.get().unwrap().0,
+        "unrelated-v2",
+        "unrelated refresh must not be blocked by another parked reload"
+    );
+    assert_eq!(blocked.get().unwrap().0, "blocked-v1");
+
+    resume_tx.send(()).unwrap();
+    settle_all(&server, &[(&blocked, "blocked-v2"), (&unrelated, "unrelated-v2")]);
 }
 
 #[test]

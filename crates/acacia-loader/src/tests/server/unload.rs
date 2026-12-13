@@ -428,3 +428,84 @@ fn load_uri_invalid_scheme_fails() {
     let result = server.load_uri::<TextAsset>(id, std::path::Path::new("/proj"), "file://test.txt");
     assert!(result.is_err());
 }
+
+#[test]
+fn run_eviction_skips_candidate_changed_during_eviction_pass() {
+    struct DropActionAsset(std::sync::Mutex<Option<alloc::boxed::Box<dyn FnOnce() + Send + Sync>>>);
+    impl acacia_core::Resource for DropActionAsset {}
+    impl Asset for DropActionAsset {
+        const TYPE_NAME: &'static str = "DropActionAsset";
+    }
+    impl Drop for DropActionAsset {
+        fn drop(&mut self) {
+            if let Some(action) = self.0.lock().unwrap().take() {
+                action();
+            }
+        }
+    }
+
+    struct DropActionLoader(std::sync::Mutex<Option<alloc::boxed::Box<dyn FnOnce() + Send + Sync>>>);
+    impl AssetLoader for DropActionLoader {
+        type Asset = DropActionAsset;
+        fn load(&self, _bytes: &[u8], _ctx: &mut LoadContext) -> Result<DropActionAsset, AssetError> {
+            Ok(DropActionAsset(std::sync::Mutex::new(self.0.lock().unwrap().take())))
+        }
+        fn extensions(&self) -> &[&str] {
+            &["drop"]
+        }
+    }
+
+    // 1. State transitions away from Loaded (to Missing) after update_eviction_pool.
+    {
+        let mut server = AssetServer::new();
+        server.register_loader(TextLoader);
+        let target_id = AssetId::new();
+        let target_handle = server.load_from_bytes::<TextAsset>(target_id, b"payload");
+        let target_untyped = server.get_untyped_handle(target_id).unwrap();
+        drop(target_handle);
+
+        server.register_loader(DropActionLoader(std::sync::Mutex::new(Some(alloc::boxed::Box::new(
+            move || target_untyped.erased_set_missing(),
+        )))));
+        let trigger_id = AssetId::new();
+        drop(server.load_from_bytes::<DropActionAsset>(trigger_id, b"trigger"));
+        server.set_priority(trigger_id, PriorityTier::Low);
+
+        let evicted = server.run_eviction(0);
+        assert_eq!(evicted, vec![trigger_id]);
+        let retained = server
+            .get_untyped_handle(target_id)
+            .expect("missing handle must not be evicted as Loaded");
+        assert_eq!(retained.state(), AssetState::Missing);
+    }
+
+    // 2. A payload reader Arc<T> is acquired after update_eviction_pool while ref_count stays 0.
+    {
+        let mut server = AssetServer::new();
+        server.register_loader(TextLoader);
+        let target_id = AssetId::new();
+        let target_handle = server.load_from_bytes::<TextAsset>(target_id, b"payload");
+        let target_untyped = server.get_untyped_handle(target_id).unwrap();
+        drop(target_handle);
+
+        let held_reader: Arc<std::sync::Mutex<Option<Arc<TextAsset>>>> =
+            Arc::new(std::sync::Mutex::new(None));
+        let held_reader_clone = Arc::clone(&held_reader);
+        server.register_loader(DropActionLoader(std::sync::Mutex::new(Some(alloc::boxed::Box::new(
+            move || {
+                let typed = target_untyped.typed::<TextAsset>().unwrap();
+                *held_reader_clone.lock().unwrap() = typed.get();
+            },
+        )))));
+        let trigger_id = AssetId::new();
+        drop(server.load_from_bytes::<DropActionAsset>(trigger_id, b"trigger"));
+        server.set_priority(trigger_id, PriorityTier::Low);
+
+        let evicted = server.run_eviction(0);
+        assert_eq!(evicted, vec![trigger_id]);
+        let retained = server
+            .get_handle::<TextAsset>(target_id)
+            .expect("handle with an active payload reader must not be evicted");
+        assert_eq!(retained.get().unwrap().content, "payload");
+    }
+}

@@ -550,3 +550,110 @@ fn preload_empty_label_no_panic() {
     assert_eq!(group.total_count(), 0);
     assert!(group.is_complete());
 }
+
+#[test]
+fn load_label_reuses_loaded_handle_and_fails_missing_existing_handle() {
+    let id = AssetId::new();
+    let toml_str = format!(
+        r#"
+schema = {FIXTURE_CATALOG_SCHEMA}
+
+[[groups]]
+id = 1
+file = "group.bin"
+compression = "none"
+
+[[entries]]
+asset_id = "{id}"
+type_name = "TextAsset"
+content_group = 1
+offset = 0
+compressed_size = 5
+uncompressed_size = 5
+keys = ["project://assets/a.txt"]
+labels = ["reuse_label"]
+"#
+    );
+
+    let catalog = TomlCatalog::from_toml(&toml_str).unwrap();
+    let mut server = AssetServer::new();
+    server.register_loader(TextLoader);
+    server.add_catalog(catalog);
+
+    let loaded = server.load_from_bytes::<TextAsset>(id, b"hello");
+    assert_eq!(loaded.state(), AssetState::Loaded);
+    server.drain_events();
+
+    let group = server.load_label("reuse_label");
+    assert_eq!(group.total_count(), 1);
+    assert_eq!(group.loaded_count(), 1);
+    assert_eq!(group.failed_count(), 0);
+    assert!(group.is_complete());
+    assert!(!group.has_failed());
+    assert!(group.errors().is_empty());
+    assert!(server.drain_events().is_empty());
+
+    server.mark_missing(id);
+    server.drain_events();
+
+    let missing_group = server.load_label("reuse_label");
+    assert_eq!(missing_group.total_count(), 1);
+    assert_eq!(missing_group.failed_count(), 1);
+    assert!(missing_group.has_failed());
+    assert_eq!(missing_group.errors().len(), 1);
+    assert!(server
+        .drain_events()
+        .iter()
+        .any(|event| matches!(event, AssetEvent::Failed { id: event_id, .. } if *event_id == id)));
+}
+
+#[test]
+fn load_label_keeps_canonical_failed_handle_when_load_starts_and_fails() {
+    let id = AssetId::new();
+    let toml_str = format!(
+        r#"
+schema = {FIXTURE_CATALOG_SCHEMA}
+
+[[groups]]
+id = 1
+file = "group.bin"
+compression = "none"
+
+[[entries]]
+asset_id = "{id}"
+type_name = "TextAsset"
+content_group = 1
+offset = 0
+compressed_size = 5
+uncompressed_size = 5
+keys = ["project://assets/a.txt"]
+labels = ["no_provider"]
+"#
+    );
+
+    let catalog = TomlCatalog::from_toml(&toml_str).unwrap();
+    let mut server = AssetServer::new();
+    server.register_loader(TextLoader);
+    server.add_catalog(catalog);
+
+    let group = server.load_label("no_provider");
+
+    assert_eq!(group.total_count(), 1);
+    assert_eq!(group.failed_count(), 1);
+    assert!(group.has_failed());
+    assert!(server.get_handle::<TextAsset>(id).is_some());
+    let errors = group.errors();
+    assert_eq!(errors.len(), 1);
+    assert!(
+        errors[0].1.contains("no provider holds"),
+        "expected canonical provider-missing error, got {:?}",
+        errors[0].1
+    );
+    let events = server.drain_events();
+    assert_eq!(
+        events.len(),
+        1,
+        "canonical handle failure must not emit a duplicate group failure: {events:?}"
+    );
+    assert!(matches!(&events[0], AssetEvent::Failed { id: event_id, .. } if *event_id == id));
+}
