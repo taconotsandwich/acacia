@@ -24,9 +24,9 @@ Package: `acacia-editor`. Zone: tooling.
   the Game View and per-frame device input forwarded to the play child.
 - Schedules the World View surfaces (`RenderCoordinator`, `WorldView`)
   and prepares thumbnails and model previews.
-- Loads editor code: the CoreCLR editor session and its declarations,
-  Rust editor images and linked package editors (`managed_editor`,
-  `RustEditor`), and delivers play-mode hooks and `EditorEvent`s to them.
+- Loads editor code (`managed_editor`, `RustEditor`): CoreCLR, Rust
+  images and linked package editors (matching SDK plugins and
+  `LinkedPackageEditor` entries), and delivers hooks and `EditorEvent`s.
 - Runs the jobs of the agentic tools on a shared board (`agentic`).
 
 ## Layout

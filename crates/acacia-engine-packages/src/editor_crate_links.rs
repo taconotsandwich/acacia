@@ -157,7 +157,8 @@ pub(crate) fn editor_crate_links_for(specs: &[EnginePackageSpec], context: Cargo
     source.push_str(match context {
         CargoFeatureContext::EditorApp => {
             "// Each engine package's editor crates link into the editor with the\n\
-            // package's editor feature, so their extensions reach its declaration tables.\n"
+            // package's editor feature, so their extensions reach its declaration tables\n\
+            // and their LinkedPackageEditor entries reach its registry.\n"
         }
         CargoFeatureContext::EditorCli => {
             "// Each engine package's route-serving editor crates link into the editor CLI\n\
@@ -187,10 +188,26 @@ pub(crate) fn editor_crate_links_for(specs: &[EnginePackageSpec], context: Cargo
                 }
             }
         };
-        if context == CargoFeatureContext::Acceptance {
-            source.push_str("    #[cfg(unix)]\n");
+        if context == CargoFeatureContext::EditorApp {
+            source.push_str(&format!(
+                concat!(
+                    "{attribute}\n",
+                    "    {{\n",
+                    "        {name}::register(_registry);\n",
+                    "        _registry.add(acacia_editor_protocol::LinkedPackageEditor {{\n",
+                    "            plugin: \"{name}\",\n",
+                    "        }});\n",
+                    "    }}\n",
+                ),
+                attribute = attribute,
+                name = name,
+            ));
+        } else {
+            if context == CargoFeatureContext::Acceptance {
+                source.push_str("    #[cfg(unix)]\n");
+            }
+            source.push_str(&format!("{attribute}\n    {name}::register(_registry);\n"));
         }
-        source.push_str(&format!("{attribute}\n    {name}::register(_registry);\n"));
     }
     source.push_str("}\n");
     source

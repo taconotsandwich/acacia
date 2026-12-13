@@ -79,7 +79,11 @@ impl EditorServices {
                 return BTreeSet::new();
             }
         };
-        let (active, missing) = linked_plugins(wanted, &linked.plugins());
+        let (active, missing) = linked_plugins(
+            wanted,
+            &linked.plugins(),
+            acacia_editor_protocol::editor_registry().entries::<acacia_editor_protocol::LinkedPackageEditor>(),
+        );
         for plugin in missing {
             self.session
                 .borrow_mut()
@@ -283,9 +287,24 @@ struct ExtensionEditorCode {
     session: Weak<RefCell<acacia_editor::session::EditorSession>>,
 }
 
-/// Split the `wanted` plugins into those this editor links and those it lacks.
-fn linked_plugins(wanted: BTreeSet<String>, linked: &BTreeSet<&str>) -> (BTreeSet<String>, BTreeSet<String>) {
-    wanted.into_iter().partition(|plugin| linked.contains(plugin.as_str()))
+/// Split the `wanted` plugins into those the linked SDK session runs and those
+/// absent from both the SDK session and the registered `LinkedPackageEditor`
+/// entries.
+fn linked_plugins(
+    wanted: BTreeSet<String>,
+    linked: &BTreeSet<&str>,
+    registered: &[acacia_editor_protocol::LinkedPackageEditor],
+) -> (BTreeSet<String>, BTreeSet<String>) {
+    let mut active = BTreeSet::new();
+    let mut missing = BTreeSet::new();
+    for plugin in wanted {
+        if linked.contains(plugin.as_str()) {
+            active.insert(plugin);
+        } else if !registered.iter().any(|entry| entry.plugin == plugin) {
+            missing.insert(plugin);
+        }
+    }
+    (active, missing)
 }
 
 fn strings(value: Result<Value, String>) -> Result<Vec<String>, String> {
@@ -403,4 +422,4 @@ mod tests;
 
 #[cfg(test)]
 #[path = "../tests/editor_services/linked_extensions.rs"]
-mod linked_tests;
+pub(crate) mod linked_tests;

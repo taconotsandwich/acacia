@@ -142,16 +142,124 @@ fn a_linked_session_restarts_with_each_extension_reload() {
     assert!(services.rust_providers().is_empty());
 }
 
+/// Registers `LinkedPackageEditor` entries for `project_linked_plugins` tests.
+pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
+    registry.add(acacia_editor_protocol::LinkedPackageEditor {
+        plugin: "acacia_persistence_editor",
+    });
+    registry.add(acacia_editor_protocol::LinkedPackageEditor {
+        plugin: "acacia_behavior_editor",
+    });
+}
+
+struct StubLinkedEditors {
+    plugins: BTreeSet<&'static str>,
+}
+
+impl LinkedEditors for StubLinkedEditors {
+    fn plugins(&self) -> BTreeSet<&'static str> {
+        self.plugins.clone()
+    }
+
+    fn declarations(&self, _: &BTreeSet<String>) -> Result<serde_json::Value, String> {
+        unreachable!("declarations are not queried by project_linked_plugins")
+    }
+
+    fn initialize(
+        &self,
+        _: &BTreeSet<String>,
+        _: Option<&std::path::Path>,
+        _: &serde_json::Value,
+        _: Box<dyn Fn(acacia_editor_rs::native::HostRequest) -> Result<serde_json::Value, String>>,
+    ) -> Result<serde_json::Value, String> {
+        unreachable!("initialize is not called by project_linked_plugins")
+    }
+
+    fn is_running(&self) -> bool {
+        false
+    }
+
+    fn call(&self, _: &str, _: &serde_json::Value) -> Result<serde_json::Value, String> {
+        unreachable!("call is not invoked by project_linked_plugins")
+    }
+
+    fn package_asset(&self, _: &BTreeSet<String>, _: &str) -> Result<&'static [u8], String> {
+        unreachable!("package_asset is not invoked by project_linked_plugins")
+    }
+
+    fn shutdown(&self) -> serde_json::Value {
+        serde_json::Value::Null
+    }
+}
+
 #[test]
 fn a_project_runs_the_package_editors_this_editor_links() {
-    let wanted: BTreeSet<String> = [PLUGIN, "acacia_absent_editor"]
-        .into_iter()
-        .map(str::to_owned)
-        .collect();
+    let wanted: BTreeSet<String> = [
+        PLUGIN,
+        FIXTURE_PLUGIN,
+        "acacia_registry_only_editor",
+        "acacia_absent_editor",
+    ]
+    .into_iter()
+    .map(str::to_owned)
+    .collect();
     let linked = acacia_editor_rs::LinkedEditorSession::default();
-    let (active, missing) = super::linked_plugins(wanted, &linked.plugins());
-    assert_eq!(active, BTreeSet::from([PLUGIN.to_owned()]));
+    let registered = [
+        acacia_editor_protocol::LinkedPackageEditor { plugin: FIXTURE_PLUGIN },
+        acacia_editor_protocol::LinkedPackageEditor {
+            plugin: "acacia_registry_only_editor",
+        },
+    ];
+    let (active, missing) = super::linked_plugins(wanted, &linked.plugins(), &registered);
+    assert_eq!(active, BTreeSet::from([PLUGIN.to_owned(), FIXTURE_PLUGIN.to_owned()]));
     assert_eq!(missing, BTreeSet::from(["acacia_absent_editor".to_owned()]));
+}
+
+#[test]
+fn registered_package_editors_suppress_missing_warnings_without_entering_active_sdk_plugins() {
+    let project = tempfile::tempdir().unwrap();
+    crate::initialize_editor_registry();
+    std::fs::write(
+        project.path().join("acacia.toml"),
+        concat!(
+            "[project]\nname = \"linked-registry\"\n",
+            "[engine.packages]\n",
+            "enabled = [\"acacia-persistence\", \"acacia-behavior\", \"acacia-input\"]\n",
+        ),
+    )
+    .unwrap();
+    let mut state = acacia_editor::state::EditorState::default();
+    state.set_project("linked-registry", project.path().display().to_string(), "ready");
+    state.new_world("assets/worlds/main.acacia");
+    let services =
+        crate::editor_services::fixture::services_for_session(acacia_editor::session::EditorSession::from_state(state));
+
+    // `acacia_persistence_editor` is registered only as `LinkedPackageEditor`.
+    // `acacia_behavior_editor` is registered as `LinkedPackageEditor` and in `linked.plugins()`.
+    // `acacia_zone_editor` (from required `acacia-core`) is only in `linked.plugins()`.
+    // `acacia_input_editor` is in neither set.
+    let linked = StubLinkedEditors {
+        plugins: BTreeSet::from(["acacia_behavior_editor", "acacia_zone_editor"]),
+    };
+    let active = services.project_linked_plugins(&linked);
+    assert_eq!(
+        active,
+        BTreeSet::from(["acacia_behavior_editor".to_owned(), "acacia_zone_editor".to_owned()])
+    );
+
+    let snapshot = services.session().borrow().snapshot();
+    let warnings: Vec<_> = snapshot
+        .console_entries
+        .iter()
+        .filter(|entry| entry.source == "Rust editor extensions")
+        .collect();
+    assert_eq!(
+        warnings,
+        [&acacia_editor::state::ConsoleEntry::warn(
+            "The package editor 'acacia_input_editor' of an enabled package is not part of this editor build.",
+            "Rust editor extensions",
+        )]
+    );
 }
 
 #[test]

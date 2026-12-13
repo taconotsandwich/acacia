@@ -35,7 +35,7 @@ Package: none. Zone: tooling.
 
 | Module | Responsibility |
 |---|---|
-| crate root | Envelope types, `EditorRegistry`, `install_editor_registry`, `ensure_editor_registry_with`, `editor_registry` |
+| crate root | Envelope types, `EditorRegistry`, `LinkedPackageEditor`, `install_editor_registry`, `ensure_editor_registry_with`, `editor_registry` |
 | `routes` | `RouteSpec`, `RouteKind`, `RouteSurface`, `RouteBinding`, `RouteRequirement`, `RefreshTarget`, `route_specs`, `route_spec`, `route_ids`, `registry_fingerprint`, argument validation |
 | `src/routes/registry/` | One file per route area with its `ROUTES` and `api` constants; `managed.rs` lists managed route ids; `ROUTE_GROUPS` |
 | `src/routes/live.rs`, `src/routes/undoable.rs`, `src/routes/similar.rs`, `src/routes/route_type.rs` | Live route arguments, `UndoableRoutes`, `similar_routes`, `RouteType` |
@@ -56,6 +56,8 @@ Package: none. Zone: tooling.
 - `EditorRegistry`: a type-keyed set of lists, installed once per process,
   through which package editor crates contribute `PackageRouteGroup`
   entries and other extensions.
+- `LinkedPackageEditor`: a registry entry naming a package editor crate
+  compiled into the editor process, by its Rust plugin name.
 - `StartupFiles`: one project's startup directory: `current.json` (the
   latest start), `last.json` (the last start that reached Ready) and
   `editor.lock`. `editor_running` probes the lock.
