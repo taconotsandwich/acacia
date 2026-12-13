@@ -237,6 +237,16 @@ impl PlayPresenter for GpuPresenter {
     fn capture(&self, app: &mut App, width: u32, height: u32, output: &Path) -> Result<RenderedFrame, PlayError> {
         offscreen_render::capture(app, width, height, output)
     }
+
+    fn sync_project_shaders(
+        &self,
+        world: &mut World,
+        store: &acacia_asset::ProjectImportStore,
+        target: &acacia_asset::ImportTarget,
+    ) -> Result<(), PlayError> {
+        crate::project_shaders::sync_world_shaders(world, store, target)
+            .map_err(|error| PlayError::backend(format!("failed to sync project shaders: {error}")))
+    }
 }
 
 #[cfg(test)]

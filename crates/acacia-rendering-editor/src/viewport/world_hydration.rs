@@ -101,21 +101,29 @@ impl ViewportRenderer {
     }
 
     pub(super) fn refresh_import_store_snapshot(&mut self) -> Result<(), String> {
-        let Some(import_store) = self.import_store.as_mut() else {
+        let Some((project_root, target)) = self
+            .import_store
+            .as_ref()
+            .map(|store| (store.project_root.clone(), store.target.clone()))
+        else {
             return Ok(());
         };
         let store = Arc::new(
-            acacia_asset::ProjectImportStore::open(&import_store.project_root)
+            acacia_asset::ProjectImportStore::open(&project_root)
                 .map_err(|error| format!("failed to open project import store: {error}"))?,
         );
+        crate::project_shaders::sync_world_shaders(&mut self.app.world, &store, &target)
+            .map_err(|error| format!("failed to sync project shaders: {error}"))?;
         let server = self
             .app
             .world
             .get_resource_mut::<AssetServer>()
             .ok_or("viewport asset server is not registered")?;
-        acacia_loader::development::mount_project_imports(server, store.clone(), import_store.target.clone())
+        acacia_loader::development::mount_project_imports(server, store.clone(), target)
             .map_err(|error| format!("failed to mount project imports: {error}"))?;
-        import_store.store = store;
+        if let Some(import_store) = self.import_store.as_mut() {
+            import_store.store = store;
+        }
         Ok(())
     }
 }

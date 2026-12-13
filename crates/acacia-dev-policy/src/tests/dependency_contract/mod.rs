@@ -33,6 +33,10 @@ const PLAY_CHILD: &str = "acacia-play-child";
 /// The crate that builds `acacia-import-worker` and hosts the import pipeline.
 const IMPORT_CRATE: &str = "acacia-import";
 
+/// The player build crate that links the shader compilers, used as the positive
+/// control for the play child shader-compiler contract.
+const BUILD_CRATE: &str = "acacia-build";
+
 /// The feature that opts an import host into Stage 2 shader/material
 /// compilation, used as the worker-isolation test's positive control.
 const IMPORT_SHADER_COMPILER_FEATURE: &str = "shader-compiler";
@@ -137,6 +141,36 @@ fn the_import_worker_does_not_link_shader_aot_compilers() {
              Found {offenders:?}"
         );
     }
+}
+
+#[test]
+fn the_play_child_does_not_link_shader_aot_compilers() {
+    let root = workspace_root();
+
+    // The positive control runs first: `acacia-build` links the shader
+    // compilers, so its normal tree must name `acacia-shader-aot` and
+    // `acacia-rendering-shader-aot`, or this test cannot see the edge.
+    let control = dependency_tree(&root, BUILD_CRATE);
+    for expected in ["acacia-shader-aot", "acacia-rendering-shader-aot"] {
+        assert!(
+            !lines_naming(&control, expected).is_empty(),
+            "{BUILD_CRATE} links {expected}, so its tree must name it; \
+             reading it as clean means this test cannot see the edge:\n{control}"
+        );
+    }
+    assert!(
+        !lines_ending_with(&control, SHADER_AOT_SUFFIX).is_empty(),
+        "{BUILD_CRATE} links *{SHADER_AOT_SUFFIX} crates, so its tree must name them:\n{control}"
+    );
+
+    let tree = dependency_tree(&root, PLAY_CHILD);
+    let offenders = lines_ending_with(&tree, SHADER_AOT_SUFFIX);
+    assert!(
+        offenders.is_empty(),
+        "{PLAY_CHILD} must not reach any *{SHADER_AOT_SUFFIX} crate (including \
+         acacia-shader-aot and acacia-rendering-shader-aot): Play reads compiled shader \
+         libraries from the project import store instead of compiling shaders. Found {offenders:?}"
+    );
 }
 
 fn workspace_root() -> std::path::PathBuf {

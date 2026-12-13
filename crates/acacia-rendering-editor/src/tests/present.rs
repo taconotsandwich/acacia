@@ -49,3 +49,495 @@ fn gpu_slots_import_rejects_mismatched_shared_memory_count() {
         "{err}"
     );
 }
+
+#[cfg(all(feature = "rendering3d-test-support", feature = "import-worker-fixtures"))]
+mod authored_material_gpu_tests {
+    use std::path::Path;
+    use std::sync::Arc;
+
+    use acacia_app::App;
+    use acacia_asset::{ImportTarget, ProjectImportStore};
+    use acacia_core::AssetId;
+    use acacia_ecs::{GlobalTransform3D, LocalTransform3D};
+    use acacia_editor::session::EditorSession;
+    use acacia_editor::viewport::ViewportSurfaceKind;
+    use acacia_editor_test_support::world_view::TEST_CAPTURE_TIMEOUT;
+    use acacia_gpu::GpuDevice;
+    use acacia_loader::{AssetServer, Handle, RendererManifest};
+    use acacia_material::AuthoredMaterialStore;
+    use acacia_mesh::{Mesh, cube_mesh};
+    use acacia_render::{CameraClearMode, RenderPipeline, ScreenSize};
+    use acacia_render3d::{Camera3D, MaterialId, MeshFilter3D, MeshRenderer3D};
+    use acacia_runtime::{OffscreenScreen, PlayerComposition, PlayerGraphics, PlayerOutput};
+    use glam::{Quat, Vec3};
+
+    use super::GPU_PRESENTER;
+    use crate::viewport::ViewportRenderer;
+
+    const SURFACE_WGSL: &str = r#"#import "@acacia/render/surface.wgsl"
+#import "palette.wgsl"
+
+struct MaterialParams {
+    tint: vec4<f32>,
+};
+
+@group(3) @binding(0)
+var<uniform> material: MaterialParams;
+
+@vertex
+fn vs_main(
+    input: AcaciaSurfaceVertexInput,
+    @builtin(instance_index) instance_index: u32,
+) -> AcaciaSurfaceVertexOutput {
+    return acacia_surface_vertex(input, instance_index);
+}
+
+@fragment
+fn fs_main(input: AcaciaSurfaceVertexOutput) -> @location(0) vec4<f32> {
+    return vec4<f32>(authored_color() * material.tint.rgb, 1.0);
+}
+"#;
+
+    const MATERIAL_SHADER_TOML: &str = r#"type = "acacia.material.materialshader"
+schema = 0
+shader = "project://assets/shaders/surface.wgsl"
+samplers = []
+
+[[properties]]
+kind = "color"
+name = "tint"
+default = { color = { r = 1.0, g = 1.0, b = 1.0, a = 1.0 } }
+
+[[passes]]
+name = "surface"
+vertex_entry = "vs_main"
+fragment_entry = "fs_main"
+"#;
+
+    const BROKEN_SHADER_TOML: &str = r#"type = "acacia.material.materialshader"
+schema = 0
+shader = "project://assets/shaders/broken.wgsl"
+samplers = []
+
+[[passes]]
+name = "surface"
+vertex_entry = "vs_main"
+fragment_entry = "fs_main"
+"#;
+
+    const BROKEN_INST_TOML: &str = r#"type = "acacia.material.materialinstance"
+schema = 0
+shader = "project://assets/materials/broken_shader.acaciadata"
+"#;
+
+    fn palette_wgsl(rgb: [f32; 3]) -> String {
+        format!(
+            "fn authored_color() -> vec3<f32> {{ return vec3<f32>({}, {}, {}); }}\n",
+            rgb[0], rgb[1], rgb[2]
+        )
+    }
+
+    fn material_instance_toml(tint: [f32; 4]) -> String {
+        format!(
+            r#"type = "acacia.material.materialinstance"
+schema = 0
+shader = "project://assets/materials/surface_shader.acaciadata"
+
+[properties]
+tint = {{ color = {{ r = {}, g = {}, b = {}, a = {} }} }}
+"#,
+            tint[0], tint[1], tint[2], tint[3]
+        )
+    }
+
+    struct AuthoredProject {
+        _temp: tempfile::TempDir,
+        root: std::path::PathBuf,
+        session: EditorSession,
+        instance_id: AssetId,
+        broken_instance_id: AssetId,
+    }
+
+    impl AuthoredProject {
+        fn create() -> Self {
+            let temp = tempfile::tempdir().unwrap();
+            let root = temp.path().canonicalize().unwrap();
+            std::fs::create_dir_all(root.join("assets/shaders")).unwrap();
+            std::fs::create_dir_all(root.join("assets/materials")).unwrap();
+            std::fs::write(
+                root.join("acacia.toml"),
+                "[project]\nname = \"authored-gpu-test\"\nversion = \"0.1.0\"\n\
+                 [engine]\nversion = \"0.1.0\"\n\
+                 [engine.packages]\nenabled = [\"acacia-rendering3d\"]\n",
+            )
+            .unwrap();
+            // Palette yellow * tint (0.05, 1.0, 1.0) = bright green.
+            std::fs::write(root.join("assets/shaders/palette.wgsl"), palette_wgsl([1.0, 1.0, 0.05])).unwrap();
+            std::fs::write(root.join("assets/shaders/surface.wgsl"), SURFACE_WGSL).unwrap();
+            std::fs::write(
+                root.join("assets/materials/surface_shader.acaciadata"),
+                MATERIAL_SHADER_TOML,
+            )
+            .unwrap();
+            std::fs::write(
+                root.join("assets/materials/surface_inst.acaciadata"),
+                material_instance_toml([0.05, 1.0, 1.0, 1.0]),
+            )
+            .unwrap();
+            std::fs::write(root.join("assets/shaders/broken.wgsl"), "fn broken( -> !!!").unwrap();
+            std::fs::write(
+                root.join("assets/materials/broken_shader.acaciadata"),
+                BROKEN_SHADER_TOML,
+            )
+            .unwrap();
+            std::fs::write(root.join("assets/materials/broken_inst.acaciadata"), BROKEN_INST_TOML).unwrap();
+
+            crate::initialize_editor_registry();
+            let worker = acacia_editor::project::fixture_worker_executable();
+            let (session, _) = EditorSession::open_project(&root, Some(&worker)).unwrap();
+            let store = ProjectImportStore::open(&root).unwrap();
+            let instance_id = store
+                .registry()
+                .lookup_by_path("assets/materials/surface_inst.acaciadata")
+                .expect("surface_inst registered")
+                .id();
+            let broken_instance_id = store
+                .registry()
+                .lookup_by_path("assets/materials/broken_inst.acaciadata")
+                .expect("broken_inst registered")
+                .id();
+            Self {
+                _temp: temp,
+                root,
+                session,
+                instance_id,
+                broken_instance_id,
+            }
+        }
+
+        fn open_store(&self) -> Arc<ProjectImportStore> {
+            Arc::new(ProjectImportStore::open(&self.root).unwrap())
+        }
+
+        fn reimport_stale(&mut self) {
+            let result = self.session.reimport_stale_assets();
+            assert!(
+                result.error_kind.is_none(),
+                "reimport_stale_assets failed ({:?}): {}",
+                result.error_kind,
+                result.message
+            );
+        }
+    }
+
+    fn build_3d_app(gpu: GpuDevice) -> App {
+        let packages = ["acacia-core", "acacia-rendering", "acacia-post", "acacia-rendering3d"]
+            .map(str::to_owned)
+            .to_vec();
+        let composition = PlayerComposition::new(
+            packages,
+            RendererManifest::default(),
+            PlayerOutput::Offscreen(OffscreenScreen {
+                width: 64,
+                height: 64,
+                scale_factor: 1.0,
+                focused: true,
+            }),
+        );
+        let mut app = App::new();
+        app.add_plugins(acacia_app::DefaultPlugins);
+        composition
+            .add_plugins(
+                &mut app,
+                PlayerGraphics::Device {
+                    device: gpu.with_pipeline_waiting(true),
+                    shaders: acacia_editor_shaders::editor_shader_library(),
+                },
+            )
+            .unwrap();
+        app.add_resource(ScreenSize { width: 64, height: 64 });
+        let _ = app
+            .world
+            .resource_mut::<RenderPipeline>()
+            .remove_feature("acacia::temporal_aa");
+        app
+    }
+
+    fn spawn_camera_and_cube(app: &mut App, material_id: AssetId) -> acacia_core::Entity {
+        app.world.register_component::<LocalTransform3D>("LocalTransform3D");
+        app.world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+        app.world.register_component::<Camera3D>("Camera3D");
+        app.world.register_component::<MeshFilter3D>("MeshFilter3D");
+        app.world.register_component::<MeshRenderer3D>("MeshRenderer3D");
+
+        let camera = app.world.spawn();
+        app.world.add_component(
+            camera,
+            Camera3D {
+                clear_mode: CameraClearMode::SolidColor,
+                clear_color: [0.05, 0.05, 0.08, 1.0],
+                ..Camera3D::default()
+            },
+        );
+        let camera_rotation = Quat::from_rotation_y(std::f32::consts::PI);
+        app.world.add_component(
+            camera,
+            LocalTransform3D {
+                position: Vec3::new(0.0, 0.0, 2.5),
+                rotation: camera_rotation,
+                scale: Vec3::ONE,
+            },
+        );
+        app.world.add_component(
+            camera,
+            GlobalTransform3D {
+                position: Vec3::new(0.0, 0.0, 2.5),
+                rotation: camera_rotation,
+                scale: Vec3::ONE,
+            },
+        );
+
+        let mesh = Handle::<Mesh>::new(AssetId::new());
+        mesh.set_loading();
+        mesh.set_loaded(cube_mesh());
+        let cube = app.world.spawn();
+        app.world.add_component(
+            cube,
+            MeshFilter3D {
+                mesh,
+                lod_meshes: Vec::new(),
+            },
+        );
+        app.world.add_component(
+            cube,
+            MeshRenderer3D {
+                material: MaterialId(material_id),
+                ..Default::default()
+            },
+        );
+        app.world.add_component(
+            cube,
+            LocalTransform3D {
+                position: Vec3::ZERO,
+                rotation: Quat::IDENTITY,
+                scale: Vec3::splat(2.0),
+            },
+        );
+        app.world.add_component(
+            cube,
+            GlobalTransform3D {
+                position: Vec3::ZERO,
+                rotation: Quat::IDENTITY,
+                scale: Vec3::splat(2.0),
+            },
+        );
+        cube
+    }
+
+    fn build_3d_viewport(gpu: GpuDevice, material_id: AssetId) -> ViewportRenderer {
+        let mut renderer = ViewportRenderer::new_with_gpu(64, 64, gpu.clone());
+        let mut app = build_3d_app(gpu);
+        app.add_plugin(acacia_app::ProfilerPlugin);
+        spawn_camera_and_cube(&mut app, material_id);
+        let target = crate::viewport::display::create_frame_target(&mut app.world, 64, 64);
+        crate::viewport::display::sync_display_resources(&mut app.world, 64, 64, 1.0);
+        renderer.app = app;
+        renderer.target = target;
+        renderer
+    }
+
+    fn center_rgb_from_png(path: &Path) -> [u8; 3] {
+        let img = image::open(path).unwrap().to_rgba8();
+        let px = img.get_pixel(img.width() / 2, img.height() / 2);
+        [px[0], px[1], px[2]]
+    }
+
+    fn center_rgb_from_rgba(pixels: &[u8], width: u32, height: u32) -> [u8; 3] {
+        let idx = (((height / 2) * width + (width / 2)) * 4) as usize;
+        [pixels[idx], pixels[idx + 1], pixels[idx + 2]]
+    }
+
+    fn assert_green(rgb: [u8; 3], label: &str) {
+        assert!(
+            rgb[1] > 140 && rgb[1] > rgb[0].saturating_add(80) && rgb[1] > rgb[2].saturating_add(80),
+            "{label}: expected green authored material render, got RGB {rgb:?}"
+        );
+    }
+
+    fn assert_red(rgb: [u8; 3], label: &str) {
+        assert!(
+            rgb[0] > 140 && rgb[0] > rgb[1].saturating_add(80) && rgb[0] > rgb[2].saturating_add(80),
+            "{label}: expected red authored material render, got RGB {rgb:?}"
+        );
+    }
+
+    fn assert_blue(rgb: [u8; 3], label: &str) {
+        assert!(
+            rgb[2] > 140 && rgb[2] > rgb[0].saturating_add(80) && rgb[2] > rgb[1].saturating_add(80),
+            "{label}: expected blue authored material render, got RGB {rgb:?}"
+        );
+    }
+
+    fn sync_and_mount_play(app: &mut App, store: Arc<ProjectImportStore>, target: &ImportTarget) {
+        GPU_PRESENTER
+            .sync_project_shaders(&mut app.world, &store, target)
+            .unwrap();
+        acacia_loader::development::mount_project_imports(
+            app.world.resource_mut::<AssetServer>(),
+            store,
+            target.clone(),
+        )
+        .unwrap();
+    }
+
+    #[test]
+    fn play_renders_authored_material_from_compiled_library_and_follows_edits() {
+        let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+            return;
+        };
+        let mut project = AuthoredProject::create();
+        let target = ImportTarget::editor();
+        let mut app = build_3d_app(gpu);
+        let cube = spawn_camera_and_cube(&mut app, project.instance_id);
+
+        sync_and_mount_play(&mut app, project.open_store(), &target);
+        let green_out = project.root.join("play_green.png");
+        GPU_PRESENTER.capture(&mut app, 64, 64, &green_out).unwrap();
+        assert!(
+            app.world
+                .resource::<AuthoredMaterialStore>()
+                .contains(MaterialId(project.instance_id)),
+            "AuthoredMaterialStore must contain the mounted material instance"
+        );
+        assert_green(center_rgb_from_png(&green_out), "Play initial");
+
+        // Edit MaterialInstance tint: yellow palette * magenta tint = red.
+        std::fs::write(
+            project.root.join("assets/materials/surface_inst.acaciadata"),
+            material_instance_toml([1.0, 0.05, 1.0, 1.0]),
+        )
+        .unwrap();
+        project.reimport_stale();
+        sync_and_mount_play(&mut app, project.open_store(), &target);
+        let red_out = project.root.join("play_red.png");
+        GPU_PRESENTER.capture(&mut app, 64, 64, &red_out).unwrap();
+        assert_red(center_rgb_from_png(&red_out), "Play after MaterialInstance edit");
+
+        // Edit #imported palette.wgsl to blue: blue palette * magenta tint = blue.
+        std::fs::write(
+            project.root.join("assets/shaders/palette.wgsl"),
+            palette_wgsl([0.05, 0.1, 1.0]),
+        )
+        .unwrap();
+        project.reimport_stale();
+        sync_and_mount_play(&mut app, project.open_store(), &target);
+        let blue_out = project.root.join("play_blue.png");
+        GPU_PRESENTER.capture(&mut app, 64, 64, &blue_out).unwrap();
+        assert_blue(center_rgb_from_png(&blue_out), "Play after #import WGSL edit");
+
+        // Regression typo in palette.wgsl keeps rendering last compatible good output (blue).
+        std::fs::write(project.root.join("assets/shaders/palette.wgsl"), "fn broken( -> !!!").unwrap();
+        project.reimport_stale();
+        sync_and_mount_play(&mut app, project.open_store(), &target);
+        let last_good_out = project.root.join("play_last_good.png");
+        GPU_PRESENTER.capture(&mut app, 64, 64, &last_good_out).unwrap();
+        assert_blue(
+            center_rgb_from_png(&last_good_out),
+            "Play keeps last_good on regression",
+        );
+
+        // First-time failing asset (no last_good) draws nothing (flat clear color, not white).
+        app.world.get_component_mut::<MeshRenderer3D>(cube).unwrap().material = MaterialId(project.broken_instance_id);
+        let broken_out = project.root.join("play_broken.png");
+        GPU_PRESENTER.capture(&mut app, 64, 64, &broken_out).unwrap();
+        let broken_rgb = center_rgb_from_png(&broken_out);
+        assert!(
+            broken_rgb[0] < 100 && broken_rgb[1] < 100 && broken_rgb[2] < 120,
+            "first-time compile failure must draw nothing (clear color), got RGB {broken_rgb:?}"
+        );
+    }
+
+    #[test]
+    fn viewport_world_view_and_asset_preview_render_authored_material_and_follow_edits() {
+        let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+            return;
+        };
+        let mut project = AuthoredProject::create();
+        let target = ImportTarget::editor();
+        let mut world_view = build_3d_viewport(gpu.clone(), project.instance_id);
+        let mut asset_preview = build_3d_viewport(gpu, project.instance_id);
+
+        world_view
+            .set_project_import_store(project.root.clone(), target.clone())
+            .unwrap();
+        asset_preview
+            .set_project_import_store(project.root.clone(), target)
+            .unwrap();
+
+        let world_green = world_view
+            .capture_frame(ViewportSurfaceKind::EditorWorld, TEST_CAPTURE_TIMEOUT)
+            .unwrap();
+        let preview_green = asset_preview
+            .capture_frame(ViewportSurfaceKind::EditorWorld, TEST_CAPTURE_TIMEOUT)
+            .unwrap();
+        assert_green(center_rgb_from_rgba(&world_green, 64, 64), "World View initial");
+        assert_green(center_rgb_from_rgba(&preview_green, 64, 64), "Asset Preview initial");
+
+        // Edit MaterialInstance tint -> red.
+        std::fs::write(
+            project.root.join("assets/materials/surface_inst.acaciadata"),
+            material_instance_toml([1.0, 0.05, 1.0, 1.0]),
+        )
+        .unwrap();
+        project.reimport_stale();
+        world_view.refresh_imported_assets(&[project.instance_id], &[]).unwrap();
+        asset_preview
+            .refresh_imported_assets(&[project.instance_id], &[])
+            .unwrap();
+        let world_red = world_view
+            .capture_frame(ViewportSurfaceKind::EditorWorld, TEST_CAPTURE_TIMEOUT)
+            .unwrap();
+        let preview_red = asset_preview
+            .capture_frame(ViewportSurfaceKind::EditorWorld, TEST_CAPTURE_TIMEOUT)
+            .unwrap();
+        assert_red(
+            center_rgb_from_rgba(&world_red, 64, 64),
+            "World View after MaterialInstance edit",
+        );
+        assert_red(
+            center_rgb_from_rgba(&preview_red, 64, 64),
+            "Asset Preview after MaterialInstance edit",
+        );
+
+        // Edit #imported palette.wgsl -> blue. Only palette.wgsl is reported as changed;
+        // syncing the compiled shader library invalidates the dependent surface shader module.
+        std::fs::write(
+            project.root.join("assets/shaders/palette.wgsl"),
+            palette_wgsl([0.05, 0.1, 1.0]),
+        )
+        .unwrap();
+        project.reimport_stale();
+        let store = project.open_store();
+        let palette_id = store
+            .registry()
+            .lookup_by_path("assets/shaders/palette.wgsl")
+            .unwrap()
+            .id();
+        world_view.refresh_imported_assets(&[palette_id], &[]).unwrap();
+        asset_preview.refresh_imported_assets(&[palette_id], &[]).unwrap();
+        let world_blue = world_view
+            .capture_frame(ViewportSurfaceKind::EditorWorld, TEST_CAPTURE_TIMEOUT)
+            .unwrap();
+        let preview_blue = asset_preview
+            .capture_frame(ViewportSurfaceKind::EditorWorld, TEST_CAPTURE_TIMEOUT)
+            .unwrap();
+        assert_blue(
+            center_rgb_from_rgba(&world_blue, 64, 64),
+            "World View after #import WGSL edit",
+        );
+        assert_blue(
+            center_rgb_from_rgba(&preview_blue, 64, 64),
+            "Asset Preview after #import WGSL edit",
+        );
+    }
+}

@@ -29,6 +29,7 @@ impl ViewportRenderer {
         target: ImportTarget,
     ) -> Result<(), acacia_asset::AssetRegistryError> {
         let store = Arc::new(acacia_asset::ProjectImportStore::open(&project_root)?);
+        crate::project_shaders::sync_world_shaders(&mut self.app.world, &store, &target)?;
         let server = self
             .app
             .world

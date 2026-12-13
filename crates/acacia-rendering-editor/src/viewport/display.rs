@@ -13,7 +13,7 @@ pub(super) fn sanitize_scale_factor(scale_factor: f64) -> f64 {
     }
 }
 
-pub(super) fn sync_display_resources(world: &mut World, width: u32, height: u32, scale_factor: f64) {
+pub(crate) fn sync_display_resources(world: &mut World, width: u32, height: u32, scale_factor: f64) {
     let width = width.max(1);
     let height = height.max(1);
     world.insert_resource(ScreenSize { width, height });
@@ -56,7 +56,7 @@ pub(super) fn sync_display_resources(world: &mut World, width: u32, height: u32,
 /// Temporarily removes `GpuDevice` and `TextureStore` from the world to satisfy
 /// `FrameTargetDescriptor::create(&gpu, &mut textures)`, mirroring the
 /// remove/reinsert pattern used by the render pipeline system.
-pub(super) fn create_frame_target(world: &mut World, width: u32, height: u32) -> FrameTarget {
+pub(crate) fn create_frame_target(world: &mut World, width: u32, height: u32) -> FrameTarget {
     let descriptor = FrameTargetDescriptor::editor_viewport(width, height).with_debug_readback();
 
     let (gpu, textures) = (

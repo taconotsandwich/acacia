@@ -77,6 +77,17 @@ pub trait PlayPresenter: Sync {
     /// Draw `app`'s world at `width` by `height` once every asset it names is
     /// in, and write the frame to `output`.
     fn capture(&self, app: &mut App, width: u32, height: u32, output: &Path) -> Result<RenderedFrame, PlayError>;
+
+    /// Sync the compiled project shader library from `store` for `target`
+    /// into `world`'s `ShaderVariantCache`, when rendering is active.
+    fn sync_project_shaders(
+        &self,
+        _world: &mut World,
+        _store: &acacia_asset::ProjectImportStore,
+        _target: &acacia_asset::ImportTarget,
+    ) -> Result<(), PlayError> {
+        Ok(())
+    }
 }
 
 /// The presenter that draws Play, if one is linked.
