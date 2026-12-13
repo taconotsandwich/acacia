@@ -138,7 +138,7 @@ fields = [{ name = "enabled", overrides = true, value = true }]
     );
 
     let ctx = BuildContext::new(project_root, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
-    let err = step_pack_content_groups(&ctx, &shader_validation::ProjectShaders::default()).unwrap_err();
+    let err = step_pack_content_groups(&ctx).unwrap_err();
     assert!(err.to_string().contains("zones/bloom.zoneprofile"), "{err}");
     assert!(err.to_string().contains("acacia.post.Bloom"), "{err}");
 }
@@ -176,7 +176,7 @@ fields = [{ name = "enabled", overrides = true, value = true }]
     );
 
     let ctx = BuildContext::new(project_root, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
-    step_pack_content_groups(&ctx, &shader_validation::ProjectShaders::default()).unwrap();
+    step_pack_content_groups(&ctx).unwrap();
 }
 
 #[test]
@@ -280,7 +280,7 @@ fields = [
     let mut ctx = BuildContext::new(project_root, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
     ctx.native_zone_schemas = vec![native_schema.clone()];
     ctx.managed_zone_schema_manifest = Some(managed_manifest.clone());
-    step_pack_content_groups(&ctx, &shader_validation::ProjectShaders::default()).unwrap();
+    step_pack_content_groups(&ctx).unwrap();
 
     // AssetId::NIL is allowed cleanly for AssetReference.
     let nil_bytes = zone_profile_bytes(
@@ -299,7 +299,7 @@ fields = [{ name = "lut", overrides = true, value = "00000000-0000-0000-0000-000
         acacia_zone::ZoneProfile::TYPE_NAME,
         &nil_bytes,
     );
-    step_pack_content_groups(&ctx, &shader_validation::ProjectShaders::default()).unwrap();
+    step_pack_content_groups(&ctx).unwrap();
 
     // Editor-only asset reference fails build.
     let editor_ref_bytes = zone_profile_bytes(&format!(
@@ -318,7 +318,7 @@ fields = [{{ name = "lut", overrides = true, value = "{editor_tex_id}" }}]
         acacia_zone::ZoneProfile::TYPE_NAME,
         &editor_ref_bytes,
     );
-    let err = step_pack_content_groups(&ctx, &shader_validation::ProjectShaders::default()).unwrap_err();
+    let err = step_pack_content_groups(&ctx).unwrap_err();
     assert!(err.to_string().contains("editor-only"), "{err}");
 
     // Wrong asset type fails build.
@@ -338,7 +338,7 @@ fields = [{{ name = "lut", overrides = true, value = "{clip_id}" }}]
         acacia_zone::ZoneProfile::TYPE_NAME,
         &wrong_type_bytes,
     );
-    let err = step_pack_content_groups(&ctx, &shader_validation::ProjectShaders::default()).unwrap_err();
+    let err = step_pack_content_groups(&ctx).unwrap_err();
     assert!(err.to_string().contains("acacia.image.texture"), "{err}");
     assert!(err.to_string().contains("acacia.audio.clip"), "{err}");
 }
@@ -392,16 +392,16 @@ fields = [
 
     // Empty audio.bus is rejected at pack time.
     publish_reverb("");
-    let err = step_pack_content_groups(&ctx, &shader_validation::ProjectShaders::default()).unwrap_err();
+    let err = step_pack_content_groups(&ctx).unwrap_err();
     assert!(err.to_string().contains("non-empty audio bus"), "{err}");
 
     // Without config/audio_mixer.acaciadata only "Master" exists.
     publish_reverb("MissingBus");
-    let err = step_pack_content_groups(&ctx, &shader_validation::ProjectShaders::default()).unwrap_err();
+    let err = step_pack_content_groups(&ctx).unwrap_err();
     assert!(err.to_string().contains("unknown audio bus 'MissingBus'"), "{err}");
 
     publish_reverb("Master");
-    step_pack_content_groups(&ctx, &shader_validation::ProjectShaders::default()).unwrap();
+    step_pack_content_groups(&ctx).unwrap();
 
     // Custom bus declared in settings/project/audio_mixer.acaciadata succeeds, while an unlisted bus fails.
     std::fs::write(
@@ -410,11 +410,11 @@ fields = [
     )
     .unwrap();
     publish_reverb("MissingBus");
-    let err = step_pack_content_groups(&ctx, &shader_validation::ProjectShaders::default()).unwrap_err();
+    let err = step_pack_content_groups(&ctx).unwrap_err();
     assert!(err.to_string().contains("unknown audio bus 'MissingBus'"), "{err}");
 
     publish_reverb("HallVerb");
-    step_pack_content_groups(&ctx, &shader_validation::ProjectShaders::default()).unwrap();
+    step_pack_content_groups(&ctx).unwrap();
 }
 
 #[test]

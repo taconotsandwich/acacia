@@ -74,10 +74,10 @@ pub(crate) struct Stage2AssetChange {
     pub(crate) importer_id: String,
 }
 
-#[cfg(feature = "shader-compiler")]
 #[derive(Clone, Debug)]
 pub(super) struct CollectedMaterialEntry {
     pub(super) asset_id: AssetId,
+    #[cfg(feature = "shader-compiler")]
     pub(super) virtual_path: String,
     pub(super) type_name: String,
     pub(super) raw_sha256: Sha256Digest,
@@ -223,7 +223,6 @@ pub(super) fn diff_root_compiled_diagnostics(
         .collect()
 }
 
-#[cfg(feature = "shader-compiler")]
 pub(super) fn collect_manifest_material_entries(
     registry: &AssetRegistry,
     manifest: &ImportManifest,
@@ -245,33 +244,40 @@ pub(super) fn collect_manifest_material_entries(
         }
         entries.push(CollectedMaterialEntry {
             asset_id: entry.id(),
+            #[cfg(feature = "shader-compiler")]
             virtual_path: entry.key().path_without_scheme().to_owned(),
             type_name: raw.type_name.clone(),
             raw_sha256: raw.object_sha256.clone(),
         });
     }
-    entries.sort_by(|left, right| {
-        left.asset_id
-            .uuid()
-            .cmp(&right.asset_id.uuid())
-            .then_with(|| left.virtual_path.cmp(&right.virtual_path))
-    });
+    entries.sort_by_key(|entry| entry.asset_id.uuid());
     entries
 }
 
 #[cfg(not(feature = "shader-compiler"))]
-fn has_any_manifest_material_entries(
-    registry: &AssetRegistry,
-    manifest: &ImportManifest,
-    include_editor_only: bool,
-) -> bool {
-    registry.all_entries().iter().any(|entry| {
-        (include_editor_only || !entry.key().is_editor_only())
-            && is_project_material_type(entry.type_name())
-            && manifest
-                .output(entry.id())
-                .is_some_and(|raw| is_project_material_type(&raw.type_name))
-    })
+fn compiled_state_matches_build_only(manifest: &ImportManifest, entries: &[CollectedMaterialEntry]) -> bool {
+    if manifest.shader_library().is_some() {
+        return false;
+    }
+    let expected: BTreeMap<uuid::Uuid, (&str, &Sha256Digest)> = entries
+        .iter()
+        .map(|entry| (entry.asset_id.uuid(), (entry.type_name.as_str(), &entry.raw_sha256)))
+        .collect();
+    let mut seen = 0usize;
+    for compiled in manifest.compiled_outputs() {
+        let Some(&(expected_type, expected_sha)) = expected.get(&compiled.asset_id.uuid()) else {
+            return false;
+        };
+        if compiled.type_name != expected_type {
+            return false;
+        }
+        match &compiled.state {
+            CompiledOutputState::BuildOnly { input_sha256 } if input_sha256 == expected_sha => {}
+            _ => return false,
+        }
+        seen += 1;
+    }
+    seen == expected.len()
 }
 
 #[cfg(not(feature = "shader-compiler"))]
@@ -490,7 +496,8 @@ impl ImportPipeline {
         }
         #[cfg(not(feature = "shader-compiler"))]
         {
-            if !has_any_manifest_material_entries(&self.registry, &self.manifest, include_editor_only) {
+            let entries = collect_manifest_material_entries(&self.registry, &self.manifest, include_editor_only);
+            if entries.is_empty() {
                 return Ok(
                     self.manifest.shader_library().is_some() || self.manifest.compiled_outputs().next().is_some()
                 );
@@ -506,7 +513,7 @@ impl ImportPipeline {
                     )
                 })?;
             if !has_rendering {
-                return Ok(false);
+                return Ok(!compiled_state_matches_build_only(&self.manifest, &entries));
             }
             Err(project_failure(
                 &self.project_root,
@@ -544,7 +551,8 @@ impl ImportPipeline {
         #[cfg(not(feature = "shader-compiler"))]
         {
             let _ = cancellation;
-            if !has_any_manifest_material_entries(&self.registry, &self.manifest, include_editor_only) {
+            let entries = collect_manifest_material_entries(&self.registry, &self.manifest, include_editor_only);
+            if entries.is_empty() {
                 return self.clear_stage2_outputs(write, previous_manifest);
             }
             let has_rendering = has_rendering_package(&self.project_root, self.importer_registry.engine_packages())
@@ -558,7 +566,7 @@ impl ImportPipeline {
                     )
                 })?;
             if !has_rendering {
-                return self.clear_stage2_outputs(write, previous_manifest);
+                return self.record_build_only_stage2_outputs(write, previous_manifest, &entries);
             }
             Err(project_failure(
                 &self.project_root,
@@ -569,6 +577,44 @@ impl ImportPipeline {
                  without the 'shader-compiler' feature",
             ))
         }
+    }
+
+    #[cfg(not(feature = "shader-compiler"))]
+    fn record_build_only_stage2_outputs(
+        &mut self,
+        write: &ProjectImportWrite,
+        previous_manifest: Option<&ImportManifest>,
+        entries: &[CollectedMaterialEntry],
+    ) -> Result<Stage2PublishResult, ImportFailure> {
+        let compiled_outputs = entries
+            .iter()
+            .map(|entry| CompiledOutput {
+                asset_id: entry.asset_id,
+                type_name: entry.type_name.clone(),
+                state: CompiledOutputState::BuildOnly {
+                    input_sha256: entry.raw_sha256.clone(),
+                },
+            })
+            .collect();
+        self.manifest
+            .set_compiled_outputs(compiled_outputs, None)
+            .map_err(|error| {
+                project_failure(
+                    &self.project_root,
+                    &self.target,
+                    ImportFailurePhase::Publication,
+                    ImportFailureKind::StoreRejected,
+                    error,
+                )
+            })?;
+        let (handled_ids, asset_changes) =
+            compute_stage2_asset_changes(previous_manifest, &self.manifest, &self.registry, write);
+        Ok(Stage2PublishResult {
+            report: ProjectMaterialCompileReport::default(),
+            compiled_diagnostics: Vec::new(),
+            handled_ids,
+            asset_changes,
+        })
     }
 
     fn clear_stage2_outputs(

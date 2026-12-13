@@ -198,6 +198,10 @@ impl ImportOutputIndex {
         })
     }
 
+    pub(super) fn store(&self) -> &ProjectImportStore {
+        &self.store
+    }
+
     pub(super) fn registry(&self) -> &AssetRegistry {
         self.store.registry()
     }
@@ -208,13 +212,20 @@ impl ImportOutputIndex {
             .map_err(|error| CliError::Other(format!("failed to read import output: {error}")))
     }
 
+    pub(super) fn is_build_only(&self, asset_id: AssetId) -> bool {
+        self.store
+            .manifest(&self.target)
+            .is_some_and(|manifest| manifest.is_build_only(asset_id))
+    }
+
     /// Assets that `asset_id` declares as its dependencies in this exact
-    /// target's import manifest. An id the manifest has no output for
+    /// target's published import output. An id the manifest does not publish
     /// declares nothing.
     pub(super) fn dependencies(&self, asset_id: AssetId) -> Vec<AssetId> {
         self.store
             .manifest(&self.target)
-            .map(|manifest| manifest.dependencies_of(asset_id))
+            .and_then(|manifest| manifest.published_output(asset_id))
+            .map(|output| output.dependencies)
             .unwrap_or_default()
     }
 }

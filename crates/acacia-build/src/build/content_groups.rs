@@ -8,7 +8,6 @@ use acacia_project::manifest::BuildReleaseSection;
 use super::authoring_registry::{AuthoringComponents, authoring_components};
 use super::content_group_assets::{ImportOutputIndex, editor_only_asset_ids, validate_ui_payload};
 use super::content_group_format::{GroupAsset, STORED_GROUP_SUFFIX, StagedGroup, write_staged_group};
-use super::shader_validation::ProjectShaders;
 use super::zone_validation::{
     PackedZoneProfile, build_zone_registry, validate_zone_profile_dependencies, validate_zone_profile_payload,
 };
@@ -66,7 +65,7 @@ fn zstd_level_for(profile: BuildProfile) -> i32 {
     }
 }
 
-pub(super) fn step_pack_content_groups(ctx: &BuildContext, project_shaders: &ProjectShaders) -> Result<(), CliError> {
+pub(super) fn step_pack_content_groups(ctx: &BuildContext) -> Result<(), CliError> {
     let _span = tracing::info_span!(target: "acacia::build", "step_pack_content_groups").entered();
     let groups_dir = ctx.build_dir.join("data/groups");
     std::fs::create_dir_all(&groups_dir)?;
@@ -144,7 +143,7 @@ that name. Rename the group"
 
         let mut assets: Vec<GroupAsset> = Vec::new();
         for asset_id in &group_asset_ids {
-            if editor_only.contains(asset_id) {
+            if editor_only.contains(asset_id) || output_index.is_build_only(*asset_id) {
                 // Consume the label reference without packing: mark assigned so
                 // the default group also skips it.
                 assigned.insert(*asset_id);
@@ -164,11 +163,7 @@ that name. Rename the group"
             let type_name = entry.type_name().to_owned();
             validate_ui_payload(entry.path(), &type_name, &imported)?;
             let key = entry.key();
-            let Some(data) = project_shaders.packed_data(*asset_id, &type_name, imported)? else {
-                assigned.insert(*asset_id);
-                continue;
-            };
-            let data = staged_node_data(&components, ctx, entry.path(), &type_name, data)?;
+            let data = staged_node_data(&components, ctx, entry.path(), &type_name, imported)?;
             if let Some(profile) = validate_zone_profile_payload(&zone_registry, entry.path(), &type_name, &data)? {
                 packed_zone_profiles.push(profile);
             }
@@ -206,17 +201,15 @@ that name. Rename the group"
 
     let mut default_assets: Vec<GroupAsset> = Vec::new();
     for entry in registry.all_entries() {
-        if assigned.contains(&entry.id()) || editor_only.contains(&entry.id()) {
+        if assigned.contains(&entry.id()) || editor_only.contains(&entry.id()) || output_index.is_build_only(entry.id())
+        {
             continue;
         }
         if let Some(imported) = output_index.read(entry.id())? {
             let type_name = entry.type_name().to_owned();
             validate_ui_payload(entry.path(), &type_name, &imported)?;
             let key = entry.key();
-            let Some(data) = project_shaders.packed_data(entry.id(), &type_name, imported)? else {
-                continue;
-            };
-            let data = staged_node_data(&components, ctx, entry.path(), &type_name, data)?;
+            let data = staged_node_data(&components, ctx, entry.path(), &type_name, imported)?;
             if let Some(profile) = validate_zone_profile_payload(&zone_registry, entry.path(), &type_name, &data)? {
                 packed_zone_profiles.push(profile);
             }

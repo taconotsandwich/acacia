@@ -83,8 +83,21 @@ pub(super) fn step_import(ctx: &BuildContext, import_service: &ProjectImportServ
         import_service.begin()?.commit()?;
         eprintln!("  no assets/ directory, committed an empty target manifest");
     } else {
-        let imported = import_service.import_all()?;
+        let (imported, report) = import_service.import_all_report()?;
         eprintln!("  imported {} assets", imported.len());
+        if report.project_materials.compiled {
+            let stats = report.project_materials;
+            eprintln!(
+                "  compiled project shaders/materials: shader_backends={} (cache_hits={}), \
+                 material_shaders={} (cache_hits={}), material_instances={} (cache_hits={})",
+                stats.shader_backend_compiles,
+                stats.shader_backend_cache_hits,
+                stats.material_shader_compiles,
+                stats.material_shader_cache_hits,
+                stats.material_instance_compiles,
+                stats.material_instance_cache_hits,
+            );
+        }
     }
     let skipped = import_service.skipped_unbound_asset_paths()?;
     if !skipped.is_empty() {
