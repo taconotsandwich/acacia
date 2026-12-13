@@ -1,6 +1,6 @@
 use acacia_core::Entity;
-use acacia_physics3d::systems::character::{MAX_DEPENETRATION_PER_FRAME, resolve_motion, shape_to_query};
 use acacia_physics_core::CollisionFlags;
+use acacia_physics3d::systems::character::{MAX_DEPENETRATION_PER_FRAME, resolve_motion, shape_to_query};
 use acacia_physics3d::{CharacterController3D, CharacterShape3D, PhysicsWorld3D};
 use glam::{Quat, Vec3};
 
@@ -38,7 +38,7 @@ fn make_floor_world() -> (PhysicsWorld3D, Entity) {
     let collider = ColliderBuilder::cuboid(10.0, 1.0, 10.0).build();
     backend.insert_collider(entity, collider, body_handle);
 
-    backend.integration_parameters.dt = 1.0 / 60.0;
+    backend.core.integration_parameters.dt = 1.0 / 60.0;
     backend.step_simulation(&Vector::ZERO);
     (PhysicsWorld3D::from_backend(Box::new(backend)), entity)
 }
@@ -127,7 +127,7 @@ fn make_trimesh_floor_world() -> (PhysicsWorld3D, Entity) {
     .build();
     backend.insert_collider(entity, collider, body_handle);
 
-    backend.integration_parameters.dt = 1.0 / 60.0;
+    backend.core.integration_parameters.dt = 1.0 / 60.0;
     backend.step_simulation(&Vector::ZERO);
     (PhysicsWorld3D::from_backend(Box::new(backend)), entity)
 }

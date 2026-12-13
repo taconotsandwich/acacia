@@ -6,8 +6,9 @@
 use acacia_core::Entity;
 use glam::Vec2;
 
+use acacia_physics_core::CollisionFlags;
 use acacia_physics2d::systems::character::resolve_motion;
-use acacia_physics2d::{CharacterController2D, CharacterShape2D, CollisionFlags, PhysicsWorld2D};
+use acacia_physics2d::{CharacterController2D, CharacterShape2D, PhysicsWorld2D};
 
 use crate::backend::RapierBackend2D;
 
@@ -37,9 +38,10 @@ fn make_floor_world() -> (PhysicsWorld2D, Entity) {
     // Half-extents 10 x 1, centered at y = -1, so the top edge is at y = 0.
     let collider = ColliderBuilder::cuboid(10.0, 1.0).build();
     let ch = backend
+        .core
         .collider_set
         .insert_with_parent(collider, body_handle, &mut backend.core.rigid_body_set);
-    backend.collider_to_entity.insert(ch, entity);
+    backend.core.collider_to_entity.insert(ch, entity);
     // `Vec2` in this function resolves to rapier's glam (via the `use
     // rapier2d::prelude::*` above); these two calls take the engine's glam
     // type, so qualify them explicitly.

@@ -1,6 +1,6 @@
 //! The rapier2d-backed implementation of [`acacia_physics2d::backend::PhysicsBackend2D`].
 
-mod builders;
+pub(crate) mod builders;
 mod physics_backend;
 
 use acacia_core::Entity;
