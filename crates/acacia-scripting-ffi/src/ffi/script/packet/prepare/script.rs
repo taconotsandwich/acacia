@@ -64,8 +64,7 @@ pub(super) fn prepare_script(
     let script_type_id = ScriptTypeId(request.owner.concrete_type_id);
     let attachment = world.get_resource::<ManagedScriptStore>().and_then(|store| {
         let entry = store.get(entity, script_type_id)?;
-        (entry.slot().gc_handle != 0 && entry.attachment_identity() != 0)
-            .then_some((entry.attachment_identity(), store.topology_revision()))
+        (entry.slot().gc_handle != 0).then_some((entry.attachment_identity(), store.topology_revision()))
     });
     let Some((attachment_identity, topology_revision)) = attachment else {
         return Err(PacketFailure::new(
