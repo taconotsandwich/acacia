@@ -12,6 +12,8 @@ use acacia_audio_mixer_editor::mixer::{MixSource, set_mix_source};
 use acacia_audio_session_editor::catalog::load_mixer;
 use acacia_audio_session_editor::live::LiveObservation;
 use acacia_editor::dock::model::DockNode;
+use acacia_ui_mount::UiDocumentStore;
+use acacia_ui_mount::systems::{controls, coordinates};
 
 use super::{MIXER_PATH, MIXER_WINDOW, UNDO, drag, mixer_editor};
 use crate::audio_documents::Documents;
@@ -134,6 +136,27 @@ pub(super) fn run_frames(editor: &mut Documents) {
     editor.settle("frames pass", |_| start.elapsed() > Duration::from_millis(400));
 }
 
+fn bus_volume_at(editor: &Documents, fraction: f32) -> f32 {
+    let canvas = editor.canvas(FADER).expect("the bus fader is mounted");
+    let store = editor.app.world.resource::<UiDocumentStore>();
+    let document = store.get(canvas).unwrap();
+    let index = document.resolve(document.element_handle(FADER).unwrap()).unwrap();
+    let view = document.view();
+    let layout = controls::absolute_layout_rect(document, index).unwrap();
+    let node = view.live_node(index).unwrap().state().taffy_node.unwrap();
+    // The console fader's unstyled track fills its content box.
+    let track = coordinates::content_rect(&document.layout_tree, node, layout);
+    let thumb = controls::slider_thumb_rect(document, index).unwrap();
+    let pointer_x = layout.x + layout.width * fraction;
+    let start = track.x + thumb.width * 0.5;
+    let travel = track.width - thumb.width;
+    assert!(travel > 0.0);
+    let position = ((pointer_x - start) / travel).clamp(0.0, 1.0);
+    let bound = |name| view.value(index, name).unwrap().parse::<f32>().unwrap();
+    let min = bound("min");
+    min + (bound("max") - min) * position
+}
+
 #[test]
 fn a_gesture_plays_cancel_puts_back_and_apply_is_one_undo_step() {
     let _turn = managed_session_turn();
@@ -156,14 +179,20 @@ fn a_gesture_plays_cancel_puts_back_and_apply_is_one_undo_step() {
     assert_eq!(editor.disk(MIXER_PATH), working, "a cancel writes nothing");
 
     drag(&mut editor, FADER, 0.25);
-    drag(&mut editor, FADER, 0.75);
+    let apply_at = 0.75;
+    let expected_db = bus_volume_at(&editor, apply_at);
+    drag(&mut editor, FADER, apply_at);
     editor.click(APPLY);
     editor.settle("the gesture is written", |editor| {
         editor.disk(MIXER_PATH).contains("volume_db") && editor.disk(MIXER_PATH) != working
     });
     let written = load_mixer(&editor.disk(MIXER_PATH)).unwrap();
     let music = written.buses.iter().find(|bus| bus.name == "Music").unwrap();
-    assert!((music.volume_db - -11.0).abs() < 2.0, "{}", music.volume_db);
+    assert!(
+        (music.volume_db - expected_db).abs() < 2.0,
+        "expected {expected_db} dB, wrote {} dB",
+        music.volume_db
+    );
 
     editor.click(UNDO);
     editor.settle("one undo takes the whole gesture back", |editor| {

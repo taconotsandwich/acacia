@@ -49,10 +49,10 @@ fn every_scenario_exercises_frames_on_the_offscreen_target() {
     for scenario in &report.scenarios {
         let name = &scenario.name;
         assert_eq!(scenario.frames, FRAMES, "{name} ran every frame");
-        if name == Scenario::Idle.name() {
+        if [Scenario::Idle.name(), Scenario::Orbit.name()].contains(&name.as_str()) {
             assert!(
                 scenario.counters.is_empty(),
-                "the idle shell leaves its settled UI alone: {:?}",
+                "{name} leaves the settled UI alone: {:?}",
                 scenario.counters
             );
         } else {

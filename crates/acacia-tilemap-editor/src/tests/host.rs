@@ -128,6 +128,17 @@ fn tile_data_answers_from_the_request_in_any_session() {
 }
 
 #[test]
+fn the_tileset_query_reports_a_missing_project_through_the_host() {
+    crate::initialize_editor_registry();
+    let id = acacia_core::AssetId::NIL.to_string();
+    let request = EditorHostRequest::new(api::ASSETS_TILESET3D_GET_TILES).with_argument("id", id.into());
+    let response = acacia_editor::host::EditorHost::new().dispatch(&mut EditorSession::new(), request);
+    let error = response.error.unwrap();
+    assert_eq!(error.kind, EditorHostErrorKind::Asset);
+    assert_eq!(error.message, "No project is open");
+}
+
+#[test]
 fn a_tile_data_path_needs_a_saved_world_and_the_session() {
     crate::initialize_editor_registry();
     let editor = Editor::new(Err("unused".into()));

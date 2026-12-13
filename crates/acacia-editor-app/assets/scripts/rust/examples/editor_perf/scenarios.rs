@@ -253,12 +253,17 @@ impl Script {
 
     /// Check that the input reached what it aims at.
     fn check(&self, rig: &Rig, index: usize) {
-        if let (Script::Orbit { .. }, 2) = (self, index) {
+        if let Script::Orbit { frames, .. } = self {
+            let expected = match index {
+                2 => Some(DragMode::Orbit),
+                last if last + 1 == *frames => None,
+                _ => return,
+            };
             let mode = rig
                 .thread
                 .handle()
                 .with_services(|services| services.viewport_input().borrow().drag_mode());
-            assert_eq!(mode, Some(Some(DragMode::Orbit)), "Alt and a left drag orbit");
+            assert_eq!(mode, Some(expected), "orbit drag state on frame {index}");
         }
     }
 

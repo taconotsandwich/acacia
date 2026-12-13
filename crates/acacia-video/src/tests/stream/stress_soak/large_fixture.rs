@@ -1,4 +1,3 @@
-use std::ffi::OsString;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -16,7 +15,7 @@ const DECODE_CHILD_FILTER: &str =
     "stream::tests::stress_soak::large_fixture::four_simultaneous_1080p_surfaces_decode_child";
 const FIXTURE_PATH_ENVIRONMENT: &str = "ACACIA_VIDEO_LARGE_FIXTURE";
 const FIXTURE_UNAVAILABLE_EXIT_CODE: i32 = 77;
-// A cold nested Cargo build needs substantially more headroom than the one-frame encode.
+// Bound the fixture encode on hosts sharing resources with other tests.
 const FIXTURE_GENERATOR_TIMEOUT: Duration = Duration::from_secs(120);
 // Four one-frame decodes normally finish in seconds; this bounds a stalled decoder in CI.
 const DECODE_CHILD_TIMEOUT: Duration = Duration::from_secs(30);
@@ -51,20 +50,21 @@ fn generate_large_fixture() -> Option<GeneratedFixture> {
         path: output_dir.join("full_hd.webm"),
         directory: output_dir,
     };
-    let cargo = std::env::var_os("CARGO").unwrap_or_else(|| OsString::from("cargo"));
-    let mut command = Command::new(cargo);
-    command
-        .current_dir(workspace)
-        .args([
-            "run",
-            "--locked",
-            "-p",
-            "acacia-video-fixtures",
-            "--",
-            "--large",
-            "--output",
-        ])
-        .arg(&generated_fixture.directory);
+    // Cargo places this test in the profile's deps directory and the
+    // generator built by the producer in the profile directory itself.
+    let test_binary = std::env::current_exe().expect("locate the video test binary");
+    let profile_dir = test_binary
+        .parent()
+        .and_then(Path::parent)
+        .expect("Cargo profile directory above the test's deps directory");
+    let generator = profile_dir.join(format!("acacia-video-fixtures{}", std::env::consts::EXE_SUFFIX));
+    assert!(
+        generator.is_file(),
+        "missing fixture generator {}; run cargo build --locked -p acacia-video-fixtures in the test profile",
+        generator.display()
+    );
+    let mut command = Command::new(generator);
+    command.args(["--large", "--output"]).arg(&generated_fixture.directory);
     let output = watchdog::output(
         &mut command,
         "four simultaneous 1080p surfaces fixture generator",

@@ -40,9 +40,9 @@ Package: `acacia-tilemap3d`. Zone: tooling.
 
 ## Invariants and decisions
 
-1. The tile data query is a pure function of its request, and the path
-   and tileset tile routes read the session's project, so any session
-   answers them. The model route needs `world-view`; the brush routes need
+1. The tile data query is a pure function of its request. The path route
+   reads the session, and the tileset query opens the project named in the
+   published snapshot. The model route needs `world-view`; the brush routes need
    a live editor and reach the managed `InvokeTilemap3DBrush` callback. A
    bare session answers both with a state error. A brush change raises
    `tilemap3dBrushChanged` without asking the tool.
@@ -58,9 +58,10 @@ Package: `acacia-tilemap3d`. Zone: tooling.
    `-tileset3d.acaciadata` path beside the model and the source; the
    caller writes it.
 5. A tileset's tiles load through `Tileset3DLoader`, as at runtime, so the
-   route reports validated mesh parts. A tileset or model node output
-   that does not decode is reported to the editor state, to be imported
-   again from source.
+   route reports validated mesh parts. Model node reads and tileset reads
+   dispatched through the session report undecodable outputs to the
+   editor state for reimport. Queries through the published snapshot
+   return the decode error without changing session state.
 6. The World View stage adds `MeshPlugin` with the tilemap plugins, since
    the viewport registers no mesh loader. Picking keeps the nearest
    `Tilemap3D` ray hit among active tilemaps.
