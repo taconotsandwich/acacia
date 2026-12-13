@@ -71,10 +71,15 @@ error recorded fails the whole build.
 
 ## Testing
 
-- `src/tests/frontend/` builds documents from the FBX files in
-  `tests/fixtures/` and `crates/acacia-fbx/tests/fixtures/skinned.fbx`:
-  samplers, cameras, anisotropy, transmission, UV transforms, per-mesh
-  bind poses and the rest pose; `uv_coordinates` checks the V flip.
+- `src/tests/frontend/` (`mod.rs`, `diagnostics.rs`, `materials.rs`,
+  `skeleton_and_animation.rs`, `uv_coordinates.rs`) builds documents
+  from `tests/fixtures/`, `crates/acacia-fbx/tests/fixtures/` (`cube.fbx`,
+  `default_morph.fbx`, `skinned.fbx`, `unskinned_animated.fbx`), and
+  in-memory ASCII FBX scenes: samplers, cameras, anisotropy, transmission,
+  UV transforms, alpha threshold, `double_sided` pipeline defaults,
+  specular source/sampler matching, embedded `Video` vs external textures,
+  morph targets, skinning toggle, bone ancestor promotion, animation
+  targets, per-mesh bind poses, rest pose, diagnostics, and the UV V flip.
 - Steps: `breadth.acacia-ufbx`.
 
 ## Entry points

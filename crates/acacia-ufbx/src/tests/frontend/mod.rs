@@ -17,7 +17,39 @@ use super::texture_helpers::{
 };
 use super::*;
 
+mod diagnostics;
+mod materials;
+mod skeleton_and_animation;
 mod uv_coordinates;
+
+fn build_fbx_document(
+    source: &[u8],
+    name: &str,
+    settings: ModelImportSettings,
+    external: &ExternalTextures,
+) -> Result<ModelDocument, AssetRegistryError> {
+    let scene = crate::load_scene(source, settings.scale, None, None, "fbx-test")?;
+    let ctx = execute_request(name);
+    let resolved = ResolvedModelImportSettings::resolve(&settings, &ctx)?;
+    build_document(&scene, &resolved, "fbx-test", external)
+}
+
+fn external_textures_for_scene(scene: &ufbx::Scene) -> ExternalTextures {
+    let mut external = ExternalTextures::new();
+    for texture in &scene.textures {
+        if !texture.content.is_empty() {
+            continue;
+        }
+        external.insert(
+            texture.element.element_id,
+            ExternalTexture {
+                bytes: vec![1],
+                suggested_name: file_name(&texture_reference(texture)),
+            },
+        );
+    }
+    external
+}
 
 fn execute_request(source: &str) -> ImportExecuteRequest {
     let asset_id = AssetId::new();
