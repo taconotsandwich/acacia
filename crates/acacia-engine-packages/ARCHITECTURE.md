@@ -109,7 +109,9 @@ Package entries select input independently of settings authoring.
    another by substring.
 9. Generated Cargo defaults include every base feature for the host.
    `scoped_cargo_features` selects base features whose required packages
-   are enabled, then adds the package features for that host.
+   are enabled, then adds the package features for that host. For
+   `PlayChild`, the base features are `play-backend`, `gamepad`,
+   `input-maps` and `node-references`.
 
 ## Dependencies
 

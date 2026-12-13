@@ -33,7 +33,7 @@ coreclr-scripted-play: coreclr-engine-build coreclr-fixture-import-worker
 [private, group("coreclr")]
 [metadata("id=coreclr.mixed-scripted-play", "timeout=3600", "host=dev-only-host", "resource=dotnet-output,project-play-build", "kind=libtest", "needs=dotnet")]
 coreclr-mixed-scripted-play: coreclr-engine-build coreclr-fixture-import-worker
-    cargo test -p acacia-play-child --no-default-features --features play-backend --test integration managed_and_native_scripts_run_in_one_session --locked -- --ignored --exact
+    cargo test -p acacia-play-child --no-default-features --features play-backend,gamepad,input-maps,node-references --test integration managed_and_native_scripts_run_in_one_session --locked -- --ignored --exact
 
 # CoreCLR reload preserves native field state
 [private, group("coreclr")]

@@ -2,6 +2,8 @@ use std::path::Path;
 
 use super::{ResolvedNativePlugin, play_image::ScriptImageMode};
 
+const CHILD_SWITCH_FEATURES: [&str; 3] = ["gamepad", "input-maps", "node-references"];
+
 #[derive(Debug, PartialEq, Eq, serde::Serialize)]
 pub(super) struct ImageFeatures {
     pub(super) packages: Vec<String>,
@@ -27,6 +29,12 @@ impl ImageFeatures {
         let backend = if tests { "project-tests" } else { "play-backend" };
         // Play accepts both node dimensions even when no render package is on.
         let mut child = [backend, "dimension-2d", "dimension-3d"].map(str::to_owned).to_vec();
+        child.extend(
+            CHILD_SWITCH_FEATURES
+                .into_iter()
+                .filter(|feature| runtime.contains(feature))
+                .map(str::to_owned),
+        );
         let packages = project.resolve_engine_packages().map_err(|error| error.to_string())?;
         let mut package_features = acacia_engine_packages::cargo_features_for_packages(
             acacia_engine_packages::CargoFeatureContext::PlayChild,

@@ -239,7 +239,7 @@ fn bundle_plans_scope_every_binary_across_all_bundled_profiles() {
             "core",
             vec!["build", "run", "test", "import", "acacia-core"],
             vec!["editor", "lighting", "acacia-rendering2d", "acacia-rendering3d"],
-            vec!["play-backend"],
+            vec!["play-backend", "gamepad", "input-maps", "node-references"],
             vec!["editor-package-acacia-editor", "editor-package-acacia-rendering2d"],
         ),
         (
@@ -248,6 +248,9 @@ fn bundle_plans_scope_every_binary_across_all_bundled_profiles() {
             vec!["lighting", "acacia-rendering2d", "acacia-rendering3d"],
             vec![
                 "play-backend",
+                "gamepad",
+                "input-maps",
+                "node-references",
                 "editor-package-acacia-editor",
                 "editor-package-acacia-ui",
             ],
@@ -257,7 +260,7 @@ fn bundle_plans_scope_every_binary_across_all_bundled_profiles() {
             "headless",
             vec!["build", "run", "test", "import", "lighting", "acacia-rendering3d"],
             vec!["editor"],
-            vec!["play-backend"],
+            vec!["play-backend", "gamepad", "input-maps", "node-references"],
             vec!["editor-package-acacia-editor"],
         ),
         (
@@ -272,6 +275,9 @@ fn bundle_plans_scope_every_binary_across_all_bundled_profiles() {
             ],
             vec![
                 "play-backend",
+                "gamepad",
+                "input-maps",
+                "node-references",
                 "editor-package-acacia-rendering2d",
                 "editor-package-acacia-tilemap",
             ],
@@ -293,6 +299,9 @@ fn bundle_plans_scope_every_binary_across_all_bundled_profiles() {
             vec!["acacia-rendering2d", "acacia-tilemap", "acacia-physics2d"],
             vec![
                 "play-backend",
+                "gamepad",
+                "input-maps",
+                "node-references",
                 "editor-package-acacia-rendering3d",
                 "editor-package-acacia-tilemap3d",
             ],
@@ -314,6 +323,9 @@ fn bundle_plans_scope_every_binary_across_all_bundled_profiles() {
             vec![],
             vec![
                 "play-backend",
+                "gamepad",
+                "input-maps",
+                "node-references",
                 "editor-package-acacia-rendering2d",
                 "editor-package-acacia-rendering3d",
             ],

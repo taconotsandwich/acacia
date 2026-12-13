@@ -195,10 +195,24 @@ fn base_members_of(context: CargoFeatureContext) -> &'static [BaseMember] {
                 required_packages: &[],
             },
         ],
-        CargoFeatureContext::PlayChild => &[BaseMember {
-            name: "play-backend",
-            required_packages: &[],
-        }],
+        CargoFeatureContext::PlayChild => &[
+            BaseMember {
+                name: "play-backend",
+                required_packages: &[],
+            },
+            BaseMember {
+                name: "gamepad",
+                required_packages: &[],
+            },
+            BaseMember {
+                name: "input-maps",
+                required_packages: &[],
+            },
+            BaseMember {
+                name: "node-references",
+                required_packages: &[],
+            },
+        ],
         CargoFeatureContext::TestRunner => &[BaseMember {
             name: "build",
             required_packages: &[],

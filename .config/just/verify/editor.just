@@ -9,7 +9,7 @@ editor-play-child-fixture:
 [private, group("fast")]
 [metadata("id=editor.project-play", "timeout=3600", "host=dev-only-host", "resource=project-play-build,acacia-play-child-bin", "kind=libtest")]
 editor-project-play:
-    cargo test -p acacia-play-child --no-default-features --features play-backend --test integration multiple_scripts_rebuild_and_project_switch_run_the_selected_code --locked -- --ignored --exact
+    cargo test -p acacia-play-child --no-default-features --features play-backend,gamepad,input-maps,node-references --test integration multiple_scripts_rebuild_and_project_switch_run_the_selected_code --locked -- --ignored --exact
 
 # Play image engine units reused by a second project's cold build
 [private, group("editor")]

@@ -44,8 +44,18 @@ version = "0.1.0"
 edition = "2024"
 
 [features]
-default = ["play-backend", "forbidden-default", "editor-package-acacia-audio"]
+default = [
+    "play-backend",
+    "gamepad",
+    "input-maps",
+    "node-references",
+    "forbidden-default",
+    "editor-package-acacia-audio",
+]
 play-backend = []
+gamepad = []
+input-maps = []
+node-references = []
 forbidden-default = []
 benchmarks = ["play-backend"]
 editor-package-acacia-audio = []

@@ -137,7 +137,7 @@ fn check_profile_context_scoping(
         }
         let mut selected_features = features;
         if context.context == CargoFeatureContext::PlayChild {
-            selected_features.push("play-backend".to_string());
+            selected_features.extend(["play-backend", "gamepad", "input-maps", "node-references"].map(str::to_owned));
         }
         let compiled = workspace.compiled_crates(
             &[crate_name],

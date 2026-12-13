@@ -142,10 +142,13 @@ fn generated_images_use_only_the_selected_play_switches() {
                 }
                 assert_eq!(dependencies.len(), 2);
                 let backend = if tests { "project-tests" } else { "play-backend" };
-                assert_eq!(
-                    child.as_array().unwrap(),
-                    &[toml::Value::from(backend), "dimension-2d".into(), "dimension-3d".into(),]
-                );
+                let mut expected_child = vec![toml::Value::from(backend), "dimension-2d".into(), "dimension-3d".into()];
+                for feature in super::CHILD_SWITCH_FEATURES {
+                    if expected.contains(&feature) {
+                        expected_child.push(feature.into());
+                    }
+                }
+                assert_eq!(child.as_array().unwrap(), &expected_child, "{project:?}");
                 let runtime = &dependencies["acacia-runtime"];
                 assert_eq!(runtime["default-features"].as_bool(), Some(false));
                 let actual: Vec<_> = runtime["features"]
@@ -169,10 +172,85 @@ fn generated_images_use_only_the_selected_play_switches() {
     };
     let all_off = selection(None);
     assert_selection(&all_off, &[]);
-    let audio = all_off.replace("enabled = []", "enabled = [\"acacia-audio\"]");
-    assert_all_off_runtime_graph(&root, workspace.path(), &audio);
+    let graph_project = all_off.replace(
+        "enabled = []",
+        "enabled = [\"acacia-audio\", \"acacia-input\", \"acacia-rendering2d\", \"acacia-ui\"]",
+    );
+    assert_all_off_runtime_graph(&root, workspace.path(), &graph_project);
     for (switch, feature) in switches {
         assert_selection(&selection(Some(switch)), feature.as_slice());
+    }
+}
+
+#[test]
+fn child_capability_switches_cover_defaults_each_off_alone_and_all_off() {
+    let root = EngineSource::editor_root().unwrap();
+    let workspace = tempfile::tempdir().unwrap();
+    let base = "[project]\nname = \"child-switches\"\n[engine]\nversion = \"0.1.0\"\n\
+                [engine.packages]\nenabled = [\"acacia-input\"]\n";
+    let cases: &[(&str, &[&str])] = &[
+        ("", &["gamepad", "input-maps", "node-references"]),
+        (
+            "[build.features]\nnode_references = true\n",
+            &["gamepad", "input-maps", "node-references"],
+        ),
+        (
+            "[build.features]\ngamepad = false\n",
+            &["input-maps", "node-references"],
+        ),
+        (
+            "[build.features]\ninput_maps = false\n",
+            &["gamepad", "node-references"],
+        ),
+        (
+            "[build.features]\nnode_references = false\n",
+            &["gamepad", "input-maps"],
+        ),
+        (
+            "[build.features]\ngamepad = false\ninput_maps = false\nnode_references = false\n",
+            &[],
+        ),
+    ];
+
+    for &(extra, expected_switches) in cases {
+        let project = crate::manifest::ProjectManifest::from_toml(&format!("{base}{extra}")).unwrap();
+        for tests in [false, true] {
+            for mode in [ScriptImageMode::Play, ScriptImageMode::Inspection] {
+                let (manifest, _) = render(workspace.path(), &root, &[], false, mode, tests, &project).unwrap();
+                let manifest: toml::Table = toml::from_str(&manifest).unwrap();
+                let dependencies = manifest["dependencies"].as_table().unwrap();
+                let child: Vec<_> = dependencies["acacia-play-child"]["features"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .map(|value| value.as_str().unwrap())
+                    .collect();
+                if mode == ScriptImageMode::Inspection {
+                    assert!(child.is_empty(), "inspection image must stay bare for {extra:?}");
+                    assert!(!dependencies.contains_key("acacia-runtime"));
+                    continue;
+                }
+                let backend = if tests { "project-tests" } else { "play-backend" };
+                let mut expected_child = vec![backend, "dimension-2d", "dimension-3d"];
+                expected_child.extend_from_slice(expected_switches);
+                expected_child.push("editor-package-acacia-input");
+                assert_eq!(child, expected_child, "tests={tests}, {extra:?}");
+
+                let runtime: Vec<_> = dependencies["acacia-runtime"]["features"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .map(|value| value.as_str().unwrap())
+                    .collect();
+                for feature in super::CHILD_SWITCH_FEATURES {
+                    assert_eq!(
+                        runtime.contains(&feature),
+                        expected_switches.contains(&feature),
+                        "tests={tests}, feature={feature}, {extra:?}"
+                    );
+                }
+            }
+        }
     }
 }
 
@@ -184,31 +262,48 @@ fn assert_all_off_runtime_graph(root: &std::path::Path, workspace: &std::path::P
     std::fs::write(workspace.join("Cargo.toml"), manifest).unwrap();
     std::fs::copy(root.join("Cargo.lock"), workspace.join("Cargo.lock")).unwrap();
 
-    let mut command = std::process::Command::new(std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into()));
-    command
+    let cargo = std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
+    let output = std::process::Command::new(&cargo)
         .current_dir(workspace)
-        .args(["tree", "--offline", "-p", "acacia-project-play"]);
-    let output = command.output().unwrap();
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
-    let output = command
-        .args([
-            "--locked",
-            "-e",
-            "features,no-dev",
-            "-i",
-            "acacia-runtime",
-            "--depth",
-            "1",
-            "--prefix",
-            "none",
-        ])
+        .args(["tree", "--offline", "-p", "acacia-project-play"])
         .output()
         .unwrap();
     assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
-    let tree = String::from_utf8(output.stdout).unwrap();
+
+    let inverse = |target: &str| {
+        std::process::Command::new(&cargo)
+            .current_dir(workspace)
+            .args([
+                "tree",
+                "--offline",
+                "--locked",
+                "-p",
+                "acacia-project-play",
+                "-e",
+                "features,no-dev",
+                "-i",
+                target,
+                "--depth",
+                "1",
+                "--prefix",
+                "none",
+            ])
+            .output()
+            .unwrap()
+    };
+
+    let runtime_output = inverse("acacia-runtime");
+    assert!(
+        runtime_output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&runtime_output.stderr)
+    );
+    let tree = String::from_utf8(runtime_output.stdout).unwrap();
     for feature in [
-        "parallel",
+        "gamepad",
         "input-maps",
+        "node-references",
+        "parallel",
         "audio-vorbis",
         "audio-wav",
         "audio-flac",
@@ -234,5 +329,37 @@ fn assert_all_off_runtime_graph(root: &std::path::Path, workspace: &std::path::P
             "{tree}"
         );
     }
-    println!("{tree}");
+
+    let gilrs_output = inverse("gilrs");
+    assert!(
+        !gilrs_output.status.success(),
+        "gilrs must not appear in an all-off Play graph:\n{}",
+        String::from_utf8_lossy(&gilrs_output.stdout)
+    );
+
+    let input_output = inverse("acacia-input");
+    assert!(
+        input_output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&input_output.stderr)
+    );
+    let input_tree = String::from_utf8(input_output.stdout).unwrap();
+    for feature in ["action-maps", "gilrs"] {
+        assert!(
+            !input_tree.contains(&format!("acacia-input feature \"{feature}\"")),
+            "{input_tree}"
+        );
+    }
+
+    let node_output = inverse("acacia-node");
+    assert!(
+        node_output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&node_output.stderr)
+    );
+    let node_tree = String::from_utf8(node_output.stdout).unwrap();
+    assert!(
+        !node_tree.contains("acacia-node feature \"node-references\""),
+        "{node_tree}"
+    );
 }

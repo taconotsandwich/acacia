@@ -128,19 +128,19 @@ isolation-physics3d-ffi-build:
 [private, group("feature-isolation")]
 [metadata("id=isolation.editor-runtime-2d-check", "timeout=300", "host=dev-only-host", "packages=acacia-physics2d")]
 isolation-editor-runtime-2d-check:
-    cargo check -p acacia-play-child --no-default-features --features play-backend,editor-package-acacia-editor,editor-package-acacia-physics2d --locked
+    cargo check -p acacia-play-child --no-default-features --features play-backend,gamepad,input-maps,node-references,editor-package-acacia-editor,editor-package-acacia-physics2d --locked
 
 # editor Play runtime 3D-only physics check, as the play child composes it
 [private, group("feature-isolation")]
 [metadata("id=isolation.editor-runtime-3d-check", "timeout=300", "host=dev-only-host", "packages=acacia-physics3d")]
 isolation-editor-runtime-3d-check:
-    cargo check -p acacia-play-child --no-default-features --features play-backend,editor-package-acacia-editor,editor-package-acacia-physics3d --locked
+    cargo check -p acacia-play-child --no-default-features --features play-backend,gamepad,input-maps,node-references,editor-package-acacia-editor,editor-package-acacia-physics3d --locked
 
 # editor Play runtime render-only check, as the play child composes it
 [private, group("feature-isolation")]
 [metadata("id=isolation.editor-runtime-render-check", "timeout=300", "host=dev-only-host")]
 isolation-editor-runtime-render-check:
-    cargo check -p acacia-play-child --no-default-features --features play-backend,editor-package-acacia-editor,editor-package-acacia-rendering --locked
+    cargo check -p acacia-play-child --no-default-features --features play-backend,gamepad,input-maps,node-references,editor-package-acacia-editor,editor-package-acacia-rendering --locked
 
 # editor-runtime lint without any package
 [private, group("feature-isolation")]

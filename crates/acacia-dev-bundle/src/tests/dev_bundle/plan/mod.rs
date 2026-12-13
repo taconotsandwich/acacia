@@ -33,7 +33,9 @@ fn cli_features_include_import_and_select_lighting_and_editor_independently() {
 #[test]
 fn play_child_features_include_backend_and_package_features() {
     let packages = resolve_editor_engine_packages(["acacia-rendering2d"]).unwrap();
-    let mut expected = vec!["play-backend".to_string()];
+    let mut expected = ["play-backend", "gamepad", "input-maps", "node-references"]
+        .map(str::to_string)
+        .to_vec();
     expected.extend(cargo_features_for_packages(CargoFeatureContext::PlayChild, &packages));
 
     expected.extend(

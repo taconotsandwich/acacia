@@ -142,6 +142,9 @@ fn scoped_fixtures_build_with_engine_profile_and_acceptance_only_keep_current_bu
     assert!(child_2d.contains(&"--no-default-features".to_owned()));
     let child_feats = &child_2d[child_2d.iter().position(|a| a == "--features").unwrap() + 1];
     assert!(child_feats.split(',').any(|f| f == "play-backend"));
+    assert!(child_feats.split(',').any(|f| f == "gamepad"));
+    assert!(child_feats.split(',').any(|f| f == "input-maps"));
+    assert!(child_feats.split(',').any(|f| f == "node-references"));
     assert!(child_feats.split(',').any(|f| f == "editor-package-acacia-editor"));
     assert!(child_feats.split(',').any(|f| f == "test-support"));
     assert!(!child_feats.split(',').any(|f| f == "editor-package-acacia-rendering3d"));
