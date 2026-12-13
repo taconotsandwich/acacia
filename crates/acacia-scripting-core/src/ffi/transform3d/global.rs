@@ -1,3 +1,12 @@
+use acacia_ecs::transform3d::GlobalTransform3D;
+
+use crate::abi::Out;
+use crate::ffi::transform_shared::{TransformOverlayOps, get_batch, read_global, write_checked_out};
+use crate::status::StatusCode;
+use crate::types::{FfiEntity, FfiQuat, FfiTransform3D, FfiVec3};
+
+use super::Transform3dOps;
+
 fn global_transform_3d(entity: FfiEntity) -> Result<GlobalTransform3D, StatusCode> {
     read_global::<Transform3dOps>(entity)
 }
@@ -5,10 +14,7 @@ fn global_transform_3d(entity: FfiEntity) -> Result<GlobalTransform3D, StatusCod
 /// Copy the entity's `GlobalTransform3D` into `out`.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_entity_get_global_transform_3d(
-    entity: FfiEntity,
-    out: Out<'_, FfiTransform3D>,
-) -> StatusCode {
+pub extern "C" fn acacia_entity_get_global_transform_3d(entity: FfiEntity, out: Out<'_, FfiTransform3D>) -> StatusCode {
     write_checked_out(out, global_transform_3d(entity).map(Transform3dOps::global_to_ffi))
 }
 

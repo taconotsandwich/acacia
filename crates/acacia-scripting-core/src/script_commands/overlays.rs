@@ -1,3 +1,5 @@
+pub(super) mod lifecycle_and_transforms;
+
 use std::any::Any;
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
@@ -7,11 +9,6 @@ use acacia_core::Entity;
 use glam::Vec2;
 #[cfg(feature = "dimension-3d")]
 use glam::{Quat, Vec3};
-
-#[cfg(feature = "dimension-2d")]
-use crate::types::FfiTransform2D;
-#[cfg(feature = "dimension-3d")]
-use crate::types::FfiTransform3D;
 
 type GenericOverlayKey = (Entity, &'static str);
 type TypedOverlay = HashMap<GenericOverlayKey, Box<dyn Any>>;
@@ -66,7 +63,5 @@ thread_local! {
     static OVERLAY: RefCell<HashMap<Entity, PendingTransform3D>> = RefCell::new(HashMap::new());
 }
 
-include!("overlays/lifecycle_and_transforms.rs");
-#[path = "overlays/generic_and_render.rs"]
 mod generic_and_render;
 pub use generic_and_render::*;

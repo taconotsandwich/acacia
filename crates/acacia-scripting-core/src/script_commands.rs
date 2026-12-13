@@ -20,10 +20,29 @@ mod command_status;
 pub use command_status::CommandStatusScope;
 use command_status::record_command_failure;
 #[cfg(feature = "managed")]
-#[path = "script_commands/overlays.rs"]
 mod overlays;
+#[cfg(all(feature = "managed", feature = "dimension-2d"))]
+pub use overlays::PendingTransform2D;
+#[cfg(all(feature = "managed", feature = "dimension-3d"))]
+pub use overlays::PendingTransform3D;
 #[cfg(feature = "managed")]
-pub use overlays::*;
+pub use overlays::lifecycle_and_transforms::{begin_script_overlay, end_script_overlay};
+#[cfg(all(feature = "managed", feature = "dimension-3d"))]
+pub use overlays::lifecycle_and_transforms::{
+    overlay_get, overlay_record_position, overlay_record_transform, transform_or_parent_overlay_is_empty,
+};
+#[cfg(all(feature = "managed", feature = "dimension-2d"))]
+pub use overlays::lifecycle_and_transforms::{
+    overlay_get_2d, overlay_record_position_2d, overlay_record_rotation_2d, overlay_record_transform_2d,
+    transform_2d_or_parent_overlay_is_empty,
+};
+#[cfg(feature = "managed")]
+pub use overlays::{
+    overlay_get_active, overlay_get_bytes, overlay_get_component_enabled, overlay_get_name, overlay_get_parent,
+    overlay_get_value, overlay_read_value, overlay_record_active, overlay_record_bytes,
+    overlay_record_component_enabled, overlay_record_name, overlay_record_parent, overlay_record_value,
+    overlay_update_value,
+};
 #[path = "script_commands/activity.rs"]
 mod activity;
 pub use activity::register_activity_observer;

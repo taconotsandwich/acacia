@@ -1,3 +1,16 @@
+use acacia_ecs::transform2d::LocalTransform2D;
+
+use crate::abi::{In, Out, required};
+use crate::error_buffer::report;
+use crate::ffi::transform_shared::{
+    TransformOverlayOps, get_batch, patch_local, read_local, set_batch, write_checked_out, write_transform,
+};
+use crate::script_commands::{self, CoreCommand};
+use crate::status::StatusCode;
+use crate::types::{FfiEntity, FfiTransform2D, FfiVec2};
+
+use super::{Transform2dOps, ffi_vec2, vec2_from_ffi};
+
 fn local_transform_2d(entity: FfiEntity) -> Result<LocalTransform2D, StatusCode> {
     read_local::<Transform2dOps>(entity)
 }
@@ -13,10 +26,7 @@ fn local_rotation_2d(entity: FfiEntity) -> Result<f32, StatusCode> {
 /// Copy the entity's `LocalTransform2D` into `out`.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_entity_get_transform_2d(
-    entity: FfiEntity,
-    out: Out<'_, FfiTransform2D>,
-) -> StatusCode {
+pub extern "C" fn acacia_entity_get_transform_2d(entity: FfiEntity, out: Out<'_, FfiTransform2D>) -> StatusCode {
     tracing::trace!("acacia_entity_get_transform_2d called entity={:?}", entity);
     write_checked_out(out, local_transform_2d(entity).map(Transform2dOps::local_to_ffi))
 }
@@ -24,10 +34,7 @@ pub extern "C" fn acacia_entity_get_transform_2d(
 /// Overwrite the entity's `LocalTransform2D`. Adds the component if absent.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_entity_set_transform_2d(
-    entity: FfiEntity,
-    transform: In<'_, FfiTransform2D>,
-) -> StatusCode {
+pub extern "C" fn acacia_entity_set_transform_2d(entity: FfiEntity, transform: In<'_, FfiTransform2D>) -> StatusCode {
     tracing::trace!("acacia_entity_set_transform_2d called entity={:?}", entity);
     match required(transform) {
         Ok(&transform) => set_transform_2d(entity, transform),

@@ -1,16 +1,15 @@
+pub mod global;
+pub mod local;
+
 use acacia_core::Entity;
 use acacia_ecs::transform3d::{GlobalTransform3D, LocalTransform3D};
 use acacia_script_fields::node_guard::DIMENSION_3D;
 
-use crate::abi::{In, Out, required};
-use crate::error_buffer::{report, set_last_error};
-use crate::ffi::transform_shared::{
-    TransformOverlayOps, get_batch, patch_local, read_global, read_local, set_batch, write_checked_out, write_transform,
-};
-use crate::ffi::{access, world_ptr::with_world, world_ptr::with_world_mut};
+use crate::error_buffer::set_last_error;
+use crate::ffi::transform_shared::TransformOverlayOps;
 use crate::script_commands::{self, CoreCommand, PendingTransform3D};
 use crate::status::StatusCode;
-use crate::types::{FfiEntity, FfiQuat, FfiTransform3D, FfiVec3};
+use crate::types::{FfiQuat, FfiTransform3D, FfiVec3};
 
 struct Transform3dOps;
 
@@ -80,9 +79,6 @@ impl TransformOverlayOps for Transform3dOps {
         CoreCommand::SetTransform { entity, transform: ffi }
     }
 }
-
-include!("transform3d/local.rs");
-include!("transform3d/global.rs");
 
 #[cfg(test)]
 #[path = "../tests/ffi/transform3d/mod.rs"]

@@ -145,7 +145,7 @@
     fn camera_cut_uses_the_final_same_frame_transform_with_either_queue_flush_order() {
     crate::register();
         use acacia_render::ViewHistoryStore;
-        use acacia_scripting_core::ffi::transform3d::acacia_entity_set_transform_3d;
+        use acacia_scripting_core::ffi::transform3d::local::acacia_entity_set_transform_3d;
         for order in 0..3 {
             reset_dispatch_state();
             let mut world = setup_world();

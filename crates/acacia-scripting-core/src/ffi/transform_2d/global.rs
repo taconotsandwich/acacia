@@ -1,3 +1,12 @@
+use acacia_ecs::transform2d::GlobalTransform2D;
+
+use crate::abi::Out;
+use crate::ffi::transform_shared::{TransformOverlayOps, get_batch, read_global, write_checked_out};
+use crate::status::StatusCode;
+use crate::types::{FfiEntity, FfiTransform2D, FfiVec2};
+
+use super::{Transform2dOps, ffi_vec2};
+
 fn global_transform_2d(entity: FfiEntity) -> Result<GlobalTransform2D, StatusCode> {
     read_global::<Transform2dOps>(entity)
 }
@@ -13,10 +22,7 @@ fn global_rotation_2d(entity: FfiEntity) -> Result<f32, StatusCode> {
 /// Read the entity's computed world-space 2D transform.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_entity_get_global_transform_2d(
-    entity: FfiEntity,
-    out: Out<'_, FfiTransform2D>,
-) -> StatusCode {
+pub extern "C" fn acacia_entity_get_global_transform_2d(entity: FfiEntity, out: Out<'_, FfiTransform2D>) -> StatusCode {
     write_checked_out(out, global_transform_2d(entity).map(Transform2dOps::global_to_ffi))
 }
 

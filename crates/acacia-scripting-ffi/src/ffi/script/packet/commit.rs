@@ -4,7 +4,7 @@ use acacia_ecs::World;
 use acacia_script_fields::field_map::FieldMapResource;
 use acacia_scripting_core::script_host::ScriptTypeId;
 use acacia_scripting_core::script_packet::revision::ScriptStorageEpoch;
-use acacia_scripting_core::script_packet::transaction::{PreparedCommitHandle, terminal_digest};
+use acacia_scripting_core::script_packet::transaction::{PreparedCommitHandle, digests::terminal_digest};
 use acacia_scripting_core::script_packet::wire::{
     CommitBody, CommitHandleRecord, CommitReceipt, PacketHeader, PacketStatus, PacketView, WireRange, WireRecord,
 };

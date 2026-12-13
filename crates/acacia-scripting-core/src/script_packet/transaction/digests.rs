@@ -1,4 +1,13 @@
-fn map_adoptions(
+use std::collections::BTreeSet;
+
+use acacia_script_fields::reference_table::{AdoptedReference, CollectedReference, ReferenceOwnerId, ReferencePayload};
+
+use super::error::PreparedTransactionError;
+use super::{
+    DIGEST_NONZERO_FALLBACK, PlanDigest, PreparedAdoption, PreparedCommitHandle, PreparedRetirement, RetirementReason,
+};
+
+pub(super) fn map_adoptions(
     owner: ReferenceOwnerId,
     adopted: &[AdoptedReference],
 ) -> Result<Vec<PreparedAdoption>, PreparedTransactionError> {
@@ -8,9 +17,7 @@ fn map_adoptions(
             let local_id = u32::try_from(entry.local_id())
                 .map_err(|_| PreparedTransactionError::LocalIdOutOfRange(entry.local_id()))?;
             if local_id == 0 {
-                return Err(PreparedTransactionError::LocalIdOutOfRange(
-                    entry.local_id(),
-                ));
+                return Err(PreparedTransactionError::LocalIdOutOfRange(entry.local_id()));
             }
             Ok(PreparedAdoption {
                 local_id,
@@ -22,16 +29,13 @@ fn map_adoptions(
         })
         .collect::<Result<Vec<_>, _>>()?;
     result.sort_by_key(|entry| entry.local_id);
-    if result
-        .windows(2)
-        .any(|pair| pair[0].local_id == pair[1].local_id)
-    {
+    if result.windows(2).any(|pair| pair[0].local_id == pair[1].local_id) {
         return Err(PreparedTransactionError::DuplicateLocalId);
     }
     Ok(result)
 }
 
-fn map_retirements(
+pub(super) fn map_retirements(
     owner: ReferenceOwnerId,
     collected: &[CollectedReference],
     reason: RetirementReason,
@@ -52,7 +56,7 @@ fn map_retirements(
     retirements
 }
 
-fn validate_commit_handles(
+pub(super) fn validate_commit_handles(
     adoptions: &[PreparedAdoption],
     forbidden_handles: &BTreeSet<u64>,
     handles: &[PreparedCommitHandle],
@@ -75,10 +79,7 @@ fn validate_commit_handles(
                 local_id: handle.local_id,
             });
         }
-        if handle.gc_handle == 0
-            || forbidden_handles.contains(&handle.gc_handle)
-            || !unique.insert(handle.gc_handle)
-        {
+        if handle.gc_handle == 0 || forbidden_handles.contains(&handle.gc_handle) || !unique.insert(handle.gc_handle) {
             return Err(PreparedTransactionError::InvalidAdoptionHandle {
                 local_id: handle.local_id,
                 handle: handle.gc_handle,
@@ -88,7 +89,7 @@ fn validate_commit_handles(
     Ok(())
 }
 
-fn digest_plan(
+pub(super) fn digest_plan(
     table_owner: ReferenceOwnerId,
     adoptions: &[PreparedAdoption],
     retirements: &[PreparedRetirement],
@@ -98,7 +99,7 @@ fn digest_plan(
     Ok(hash128(&bytes))
 }
 
-fn encode_plan_bytes(
+pub(super) fn encode_plan_bytes(
     table_owner: ReferenceOwnerId,
     adoptions: &[PreparedAdoption],
     retirements: &[PreparedRetirement],
@@ -120,7 +121,7 @@ fn encode_plan_bytes(
     Ok(bytes.finish())
 }
 
-fn digest_retirements(
+pub(super) fn digest_retirements(
     plan_digest: PlanDigest,
     retirements: &[PreparedRetirement],
 ) -> Result<PlanDigest, PreparedTransactionError> {
@@ -128,7 +129,7 @@ fn digest_retirements(
     Ok(hash128(&bytes))
 }
 
-fn encode_retirement_ack_bytes(
+pub(super) fn encode_retirement_ack_bytes(
     plan_digest: PlanDigest,
     retirements: &[PreparedRetirement],
 ) -> Result<Vec<u8>, PreparedTransactionError> {
@@ -162,27 +163,21 @@ pub fn terminal_digest(
     bytes.write_u32(retired_count);
     let digest = hash128(&bytes.finish());
     let folded = digest.low() ^ digest.high().rotate_left(1);
-    if folded == 0 {
-        DIGEST_NONZERO_FALLBACK
-    } else {
-        folded
-    }
+    if folded == 0 { DIGEST_NONZERO_FALLBACK } else { folded }
 }
 
-fn hash128(bytes: &[u8]) -> PlanDigest {
+pub(super) fn hash128(bytes: &[u8]) -> PlanDigest {
     let hash = xxhash_rust::xxh3::xxh3_128(bytes);
     PlanDigest::new(hash as u64, (hash >> 64) as u64)
 }
 
-struct CanonicalDigestBytes {
+pub(super) struct CanonicalDigestBytes {
     bytes: Vec<u8>,
 }
 
 impl CanonicalDigestBytes {
-    fn new(domain: &[u8]) -> Self {
-        Self {
-            bytes: domain.to_vec(),
-        }
+    pub(super) fn new(domain: &[u8]) -> Self {
+        Self { bytes: domain.to_vec() }
     }
 
     fn write_u32(&mut self, value: u32) {
@@ -194,10 +189,7 @@ impl CanonicalDigestBytes {
     }
 
     fn write_len(&mut self, length: usize) -> Result<(), PreparedTransactionError> {
-        self.write_u32(
-            u32::try_from(length)
-                .map_err(|_| PreparedTransactionError::DigestLengthOutOfRange(length))?,
-        );
+        self.write_u32(u32::try_from(length).map_err(|_| PreparedTransactionError::DigestLengthOutOfRange(length))?);
         Ok(())
     }
 
@@ -207,10 +199,7 @@ impl CanonicalDigestBytes {
         Ok(())
     }
 
-    fn write_payload(
-        &mut self,
-        payload: &ReferencePayload,
-    ) -> Result<(), PreparedTransactionError> {
+    pub(super) fn write_payload(&mut self, payload: &ReferencePayload) -> Result<(), PreparedTransactionError> {
         self.write_bytes(payload.fixed())?;
         self.write_len(payload.dynamic().len())?;
         for (name, value) in payload.dynamic() {
@@ -237,8 +226,7 @@ impl CanonicalDigestBytes {
         self.write_u32(retirement.reason as u32);
     }
 
-    fn finish(self) -> Vec<u8> {
+    pub(super) fn finish(self) -> Vec<u8> {
         self.bytes
     }
 }
-

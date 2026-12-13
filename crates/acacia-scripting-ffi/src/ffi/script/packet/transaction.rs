@@ -7,7 +7,7 @@ use acacia_scripting_core::script_packet::limits::{
     MAX_STAGED_WORLD_BYTES,
 };
 use acacia_scripting_core::script_packet::transaction::{
-    PlanDigest, PreparedReferenceTransaction, PreparedTransactionError,
+    PlanDigest, PreparedReferenceTransaction, error::PreparedTransactionError,
 };
 use acacia_scripting_core::script_packet::wire::{Digest128, OwnerKey, PacketStatus};
 

@@ -1,16 +1,18 @@
+pub mod digests;
+pub mod error;
+
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use acacia_core::Entity;
-use thiserror::Error;
-
 use acacia_script_fields::field_map::SerializedTypeOwnerKind;
-use acacia_script_fields::reference_table::GCHandle;
 use acacia_script_fields::reference_table::{
-    AdoptedReference, CollectedReference, DetachedReferenceNode, ReferenceId, ReferenceMutationPatch,
-    ReferenceMutationSource, ReferenceOwnerId, ReferencePayload, ReferenceRoot, ReferenceSchema, ReferenceTableError,
-    ScriptReferenceTable,
+    DetachedReferenceNode, GCHandle, ReferenceId, ReferenceMutationPatch, ReferenceMutationSource, ReferenceOwnerId,
+    ReferencePayload, ReferenceRoot, ReferenceSchema, ScriptReferenceTable,
 };
+
+use self::digests::{digest_plan, digest_retirements, map_adoptions, map_retirements, validate_commit_handles};
+use self::error::PreparedTransactionError;
 
 const DIGEST_NONZERO_FALLBACK: u64 = 0xa5a5_5a5a_d3c4_b2e1;
 
@@ -466,8 +468,6 @@ impl PreparedReferenceTransaction {
     }
 }
 
-include!("transaction/digests.rs");
-include!("transaction/error.rs");
 #[cfg(test)]
 #[path = "../tests/script_packet/transaction/mod.rs"]
 mod tests;
