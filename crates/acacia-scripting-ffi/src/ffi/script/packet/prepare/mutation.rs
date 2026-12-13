@@ -1,4 +1,26 @@
-fn changed_field_ids(
+use std::collections::{BTreeMap, BTreeSet};
+
+use acacia_ecs::World;
+use acacia_script_fields::field_map::FieldStorage;
+use acacia_script_fields::field_map::{
+    FieldBlobEntry, FieldMapResource, element_fixed_size, validate_dynamic_field_payload,
+};
+use acacia_script_fields::reference_table::{
+    DetachedReferenceNode, ReferenceMutationPatch, ReferenceOwnerId, ReferencePayload, ReferenceRoot,
+};
+use acacia_scripting_core::script_packet::wire::{OwnerKind, PacketStatus};
+use {
+    acacia_script_fields::{DynamicFieldValue, DynamicScriptFields, PendingScriptFields, ScriptReferenceTable},
+    acacia_scripting_core::ManagedScriptStore,
+};
+
+use super::super::decode::{PacketFailure, PacketResult};
+use super::super::fetch::{copy_fixed, script_payload};
+use super::super::owner::{ScriptOwnerIdentity, ScriptPacketRevisionStore};
+
+use super::{DecodedNode, DecodedPatch};
+
+pub(super) fn changed_field_ids(
     patches: &[ReferenceMutationPatch],
     field_ids: &acacia_script_fields::field_map::DeterministicFieldIds,
 ) -> PacketResult<Vec<u32>> {
@@ -7,10 +29,7 @@ fn changed_field_ids(
         .filter(|patch| patch.expected() != patch.replacement())
         .map(|patch| {
             field_ids.id_for_name(patch.field_name()).ok_or_else(|| {
-                PacketFailure::new(
-                    PacketStatus::Internal,
-                    "mutation patch has no deterministic field ID",
-                )
+                PacketFailure::new(PacketStatus::Internal, "mutation patch has no deterministic field ID")
             })
         })
         .collect::<PacketResult<Vec<_>>>()?;
@@ -20,7 +39,7 @@ fn changed_field_ids(
 }
 
 #[allow(clippy::too_many_arguments)]
-fn build_mutation_patches(
+pub(super) fn build_mutation_patches(
     world: &World,
     owner_kind: OwnerKind,
     blob: &FieldBlobEntry,
@@ -38,9 +57,7 @@ fn build_mutation_patches(
                 .assignments()
                 .get(patch.wire.field_id.saturating_sub(1) as usize)
                 .filter(|assignment| assignment.id == patch.wire.field_id)
-                .ok_or_else(|| {
-                    PacketFailure::new(PacketStatus::InvalidPacket, "PREPARE field ID is unknown")
-                })?;
+                .ok_or_else(|| PacketFailure::new(PacketStatus::InvalidPacket, "PREPARE field ID is unknown"))?;
             let (expected, revision) = match assignment.storage {
                 FieldStorage::Fixed => {
                     let metadata = blob
@@ -48,16 +65,10 @@ fn build_mutation_patches(
                         .iter()
                         .find(|field| field.name == assignment.canonical_name)
                         .ok_or_else(|| {
-                            PacketFailure::new(
-                                PacketStatus::Internal,
-                                "PREPARE fixed field metadata is absent",
-                            )
+                            PacketFailure::new(PacketStatus::Internal, "PREPARE fixed field metadata is absent")
                         })?;
                     let width = element_fixed_size(metadata.type_tag).ok_or_else(|| {
-                        PacketFailure::new(
-                            PacketStatus::Internal,
-                            "PREPARE fixed field has no wire width",
-                        )
+                        PacketFailure::new(PacketStatus::Internal, "PREPARE fixed field has no wire width")
                     })?;
                     if patch.replacement.len() != width {
                         return Err(PacketFailure::new(
@@ -66,15 +77,12 @@ fn build_mutation_patches(
                         ));
                     }
                     let start = usize::from(metadata.ecs_offset);
-                    let end = start.checked_add(width).ok_or_else(|| {
-                        PacketFailure::new(PacketStatus::Internal, "fixed field range overflow")
-                    })?;
+                    let end = start
+                        .checked_add(width)
+                        .ok_or_else(|| PacketFailure::new(PacketStatus::Internal, "fixed field range overflow"))?;
                     (
                         payload.fixed().get(start..end).ok_or_else(|| {
-                            PacketFailure::new(
-                                PacketStatus::Internal,
-                                "fixed field lies outside its owner payload",
-                            )
+                            PacketFailure::new(PacketStatus::Internal, "fixed field lies outside its owner payload")
                         })?,
                         fixed_revision,
                     )
@@ -85,10 +93,7 @@ fn build_mutation_patches(
                         .iter()
                         .find(|field| field.name == assignment.canonical_name)
                         .ok_or_else(|| {
-                            PacketFailure::new(
-                                PacketStatus::Internal,
-                                "PREPARE dynamic field metadata is absent",
-                            )
+                            PacketFailure::new(PacketStatus::Internal, "PREPARE dynamic field metadata is absent")
                         })?;
                     if !metadata.contains_reference_rid()
                         && !validate_dynamic_field_payload(&patch.replacement, metadata)
@@ -102,14 +107,12 @@ fn build_mutation_patches(
                         OwnerKind::Script => world
                             .resource::<ScriptPacketRevisionStore>()
                             .field_revision(script_identity, patch.wire.field_id),
-                        OwnerKind::Reference => reference_entry
-                            .and_then(|entry| entry.dynamic_revision(&assignment.canonical_name)),
+                        OwnerKind::Reference => {
+                            reference_entry.and_then(|entry| entry.dynamic_revision(&assignment.canonical_name))
+                        }
                     }
                     .ok_or_else(|| {
-                        PacketFailure::new(
-                            PacketStatus::Internal,
-                            "PREPARE dynamic field revision is absent",
-                        )
+                        PacketFailure::new(PacketStatus::Internal, "PREPARE dynamic field revision is absent")
                     })?;
                     (
                         payload
@@ -117,10 +120,7 @@ fn build_mutation_patches(
                             .get(&assignment.canonical_name)
                             .map(Vec::as_slice)
                             .ok_or_else(|| {
-                                PacketFailure::new(
-                                    PacketStatus::Internal,
-                                    "PREPARE dynamic field payload is absent",
-                                )
+                                PacketFailure::new(PacketStatus::Internal, "PREPARE dynamic field payload is absent")
                             })?,
                         revision,
                     )
@@ -136,15 +136,11 @@ fn build_mutation_patches(
             ))
         })
         .collect::<PacketResult<Vec<_>>>()?;
-    patches.sort_by(|left, right| {
-        left.field_name()
-            .encode_utf16()
-            .cmp(right.field_name().encode_utf16())
-    });
+    patches.sort_by(|left, right| left.field_name().encode_utf16().cmp(right.field_name().encode_utf16()));
     Ok(patches)
 }
 
-fn build_nodes(world: &World, decoded: &[DecodedNode]) -> PacketResult<Vec<DetachedReferenceNode>> {
+pub(super) fn build_nodes(world: &World, decoded: &[DecodedNode]) -> PacketResult<Vec<DetachedReferenceNode>> {
     let fields = world.resource::<FieldMapResource>();
     let schema = fields.reference_schema();
     decoded
@@ -153,10 +149,7 @@ fn build_nodes(world: &World, decoded: &[DecodedNode]) -> PacketResult<Vec<Detac
             let layout_id = schema
                 .reference_layout_id(node.wire.concrete_type_id)
                 .ok_or_else(|| {
-                    PacketFailure::new(
-                        PacketStatus::NotFound,
-                        "PREPARE adoption reference type is unknown",
-                    )
+                    PacketFailure::new(PacketStatus::NotFound, "PREPARE adoption reference type is unknown")
                 })?
                 .get();
             if layout_id != node.wire.expected_layout_id {
@@ -175,10 +168,7 @@ fn build_nodes(world: &World, decoded: &[DecodedNode]) -> PacketResult<Vec<Detac
                     .get(field.wire.field_id.saturating_sub(1) as usize)
                     .filter(|assignment| assignment.id == field.wire.field_id)
                     .ok_or_else(|| {
-                        PacketFailure::new(
-                            PacketStatus::InvalidPacket,
-                            "PREPARE adoption field ID is unknown",
-                        )
+                        PacketFailure::new(PacketStatus::InvalidPacket, "PREPARE adoption field ID is unknown")
                     })?;
                 if assignment.storage != FieldStorage::Dynamic
                     || dynamic
@@ -194,18 +184,13 @@ fn build_nodes(world: &World, decoded: &[DecodedNode]) -> PacketResult<Vec<Detac
             let payload = ReferencePayload::new(node.fixed.clone(), dynamic);
             schema
                 .canonicalize_reference_payload(node.wire.concrete_type_id, &payload)
-                .map_err(|error| {
-                    PacketFailure::new(PacketStatus::InvalidPacket, error.to_string())
-                })?;
-            Ok(DetachedReferenceNode::new(
-                node.wire.concrete_type_id,
-                payload,
-            ))
+                .map_err(|error| PacketFailure::new(PacketStatus::InvalidPacket, error.to_string()))?;
+            Ok(DetachedReferenceNode::new(node.wire.concrete_type_id, payload))
         })
         .collect()
 }
 
-fn collect_script_roots(
+pub(super) fn collect_script_roots(
     world: &mut World,
     entity: acacia_core::Entity,
     table: &ScriptReferenceTable,
@@ -218,9 +203,9 @@ fn collect_script_roots(
         return table
             .iter()
             .map(|(id, _)| {
-                table.root(id).map_err(|error| {
-                    PacketFailure::new(PacketStatus::InvalidPacket, error.to_string())
-                })
+                table
+                    .root(id)
+                    .map_err(|error| PacketFailure::new(PacketStatus::InvalidPacket, error.to_string()))
             })
             .collect();
     }
@@ -240,9 +225,7 @@ fn collect_script_roots(
             .resource::<FieldMapResource>()
             .get_by_id(type_id.0)
             .cloned()
-            .ok_or_else(|| {
-                PacketFailure::new(PacketStatus::Internal, "attached script metadata is absent")
-            })?;
+            .ok_or_else(|| PacketFailure::new(PacketStatus::Internal, "attached script metadata is absent"))?;
         let payload = if replacement
             .as_ref()
             .is_some_and(|(identity, _)| identity.type_id == blob.type_id)
@@ -272,27 +255,22 @@ fn collect_script_roots(
         .collect()
 }
 
-fn script_dynamic_versions(
+pub(super) fn script_dynamic_versions(
     world: &World,
     entity: acacia_core::Entity,
     blob: &FieldBlobEntry,
     field_ids: &acacia_script_fields::field_map::DeterministicFieldIds,
 ) -> PacketResult<Vec<(u32, u64)>> {
-    let dynamic = world
-        .get_resource::<ManagedScriptStore>()
-        .and_then(|store| {
-            store
-                .dynamic_fields(entity)
-                .map(|fields| fields.clone_script(blob.type_id))
-        });
+    let dynamic = world.get_resource::<ManagedScriptStore>().and_then(|store| {
+        store
+            .dynamic_fields(entity)
+            .map(|fields| fields.clone_script(blob.type_id))
+    });
     blob.dynamic_fields
         .iter()
         .map(|metadata| {
             let field_id = field_ids.id_for_name(&metadata.name).ok_or_else(|| {
-                PacketFailure::new(
-                    PacketStatus::Internal,
-                    "script dynamic field has no deterministic ID",
-                )
+                PacketFailure::new(PacketStatus::Internal, "script dynamic field has no deterministic ID")
             })?;
             Ok((
                 field_id,
@@ -308,7 +286,7 @@ fn script_dynamic_versions(
 type DynamicFieldCommit = (u32, u64, bool);
 type StagedScriptDynamic = (Option<DynamicScriptFields>, Vec<DynamicFieldCommit>);
 
-fn stage_script_dynamic(
+pub(super) fn stage_script_dynamic(
     world: &World,
     entity: acacia_core::Entity,
     blob: &FieldBlobEntry,
@@ -322,8 +300,7 @@ fn stage_script_dynamic(
         .filter_map(|field| {
             let previous = previous.dynamic().get(&field.name)?;
             let next = next.dynamic().get(&field.name)?;
-            (previous != next)
-                .then_some((field.name.clone(), DynamicFieldValue::binary(next.clone())))
+            (previous != next).then_some((field.name.clone(), DynamicFieldValue::binary(next.clone())))
         })
         .collect::<Vec<_>>();
     let staged = if writes.is_empty() {
@@ -350,23 +327,17 @@ fn stage_script_dynamic(
         .iter()
         .map(|metadata| {
             let field_id = field_ids.id_for_name(&metadata.name).ok_or_else(|| {
-                PacketFailure::new(
-                    PacketStatus::Internal,
-                    "script dynamic field has no deterministic ID",
-                )
+                PacketFailure::new(PacketStatus::Internal, "script dynamic field has no deterministic ID")
             })?;
-            let changed =
-                previous.dynamic().get(&metadata.name) != next.dynamic().get(&metadata.name);
+            let changed = previous.dynamic().get(&metadata.name) != next.dynamic().get(&metadata.name);
             let version = staged.as_ref().map_or_else(
                 || {
-                    world
-                        .get_resource::<ManagedScriptStore>()
-                        .map_or(0, |store| {
-                            store
-                                .dynamic_fields(entity)
-                                .and_then(|fields| fields.get(blob.type_id, &metadata.name))
-                                .map_or(0, |value| value.version)
-                        })
+                    world.get_resource::<ManagedScriptStore>().map_or(0, |store| {
+                        store
+                            .dynamic_fields(entity)
+                            .and_then(|fields| fields.get(blob.type_id, &metadata.name))
+                            .map_or(0, |value| value.version)
+                    })
                 },
                 |fields| {
                     fields
@@ -380,7 +351,7 @@ fn stage_script_dynamic(
     Ok((staged, committed))
 }
 
-fn external_owner(raw: u64) -> PacketResult<Option<ReferenceOwnerId>> {
+pub(super) fn external_owner(raw: u64) -> PacketResult<Option<ReferenceOwnerId>> {
     if raw == 0 {
         Ok(None)
     } else {
@@ -390,6 +361,6 @@ fn external_owner(raw: u64) -> PacketResult<Option<ReferenceOwnerId>> {
     }
 }
 
-fn revision_conflict(message: &'static str) -> PacketFailure {
+pub(super) fn revision_conflict(message: &'static str) -> PacketFailure {
     PacketFailure::new(PacketStatus::RevisionConflict, message)
 }
