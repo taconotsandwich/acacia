@@ -3,12 +3,27 @@ use std::path::Path;
 use std::sync::Arc;
 
 use acacia_asset::{CompiledShaderLibrary, ImportTarget, ProjectImportStore};
-use acacia_ecs::World;
+use acacia_ecs::{Resource, World};
 use acacia_gpu::{ShaderArtifactPackage, ShaderEntryPoint, ShaderModuleStore};
+use acacia_node::ScenePreparers;
 use acacia_rhi::{ArtifactFormatId, BackendId, ShaderArtifact, ShaderDescriptor, ShaderEntryPointId, ShaderStage};
 use acacia_shader::{EMPTY_SHADER_LIBRARY, ShaderLibrary, ShaderVariantCache, VariantKey};
 
 use super::sync_world_shaders;
+
+#[derive(Default)]
+struct PrepareCounter(usize);
+
+impl Resource for PrepareCounter {}
+
+fn count_prepare(world: &mut World) -> Result<(), String> {
+    world.resource_mut::<PrepareCounter>().0 += 1;
+    Ok(())
+}
+
+fn fail_prepare(_world: &mut World) -> Result<(), String> {
+    Err("preparer failed".to_string())
+}
 
 fn synthetic_package(tag: u8) -> ShaderArtifactPackage {
     let descriptor = ShaderDescriptor {
@@ -205,6 +220,95 @@ fn sync_world_shaders_rejects_corrupt_bytes_and_duplicate_variants() {
         error
             .to_string()
             .contains("failed to merge compiled project shader library"),
+        "{error}"
+    );
+}
+
+#[test]
+fn sync_world_shaders_prepares_only_when_library_changes() {
+    let project = tempfile::tempdir().unwrap();
+    let target = ImportTarget::editor();
+    let key = VariantKey::new("project://unit-test-shader", BTreeSet::new());
+
+    let mut world = World::new();
+    // Start with a fresh Arc whose contents equal the shared base library.
+    let fresh_base = acacia_editor_shaders::editor_shader_library();
+    world.insert_resource(ShaderVariantCache::new(fresh_base));
+    world.insert_resource(ShaderModuleStore::new());
+    world.insert_resource(PrepareCounter::default());
+    ScenePreparers::register(&mut world, count_prepare);
+
+    // Syncing without a project library matches base contents and runs no preparer,
+    // while deduplicating onto the shared base Arc.
+    write_shader_library_bytes(project.path(), &target, None);
+    let store = ProjectImportStore::open(project.path()).unwrap();
+    sync_world_shaders(&mut world, &store, &target).unwrap();
+    assert_eq!(world.resource::<PrepareCounter>().0, 0);
+    let shared_base = Arc::clone(world.resource::<ShaderVariantCache>().library());
+
+    // An empty project library also leaves the library unchanged.
+    write_shader_library_bytes(project.path(), &target, Some(EMPTY_SHADER_LIBRARY));
+    let store = ProjectImportStore::open(project.path()).unwrap();
+    sync_world_shaders(&mut world, &store, &target).unwrap();
+    assert_eq!(world.resource::<PrepareCounter>().0, 0);
+    assert!(Arc::ptr_eq(
+        world.resource::<ShaderVariantCache>().library(),
+        &shared_base
+    ));
+
+    // Installing a project shader library runs scene preparation once.
+    let v1 = encode_single_variant_acsl(&key, &synthetic_package(0x11));
+    write_shader_library_bytes(project.path(), &target, Some(&v1));
+    let store = ProjectImportStore::open(project.path()).unwrap();
+    sync_world_shaders(&mut world, &store, &target).unwrap();
+    assert_eq!(world.resource::<PrepareCounter>().0, 1);
+
+    // Re-syncing identical compiled bytes skips scene preparation.
+    let store = ProjectImportStore::open(project.path()).unwrap();
+    sync_world_shaders(&mut world, &store, &target).unwrap();
+    assert_eq!(world.resource::<PrepareCounter>().0, 1);
+
+    // Changing the compiled artifact package runs scene preparation again.
+    let v2 = encode_single_variant_acsl(&key, &synthetic_package(0x22));
+    write_shader_library_bytes(project.path(), &target, Some(&v2));
+    let store = ProjectImportStore::open(project.path()).unwrap();
+    sync_world_shaders(&mut world, &store, &target).unwrap();
+    assert_eq!(world.resource::<PrepareCounter>().0, 2);
+
+    // Removing project shaders restores the shared base and runs scene preparation.
+    write_shader_library_bytes(project.path(), &target, Some(EMPTY_SHADER_LIBRARY));
+    let store = ProjectImportStore::open(project.path()).unwrap();
+    sync_world_shaders(&mut world, &store, &target).unwrap();
+    assert_eq!(world.resource::<PrepareCounter>().0, 3);
+    assert!(Arc::ptr_eq(
+        world.resource::<ShaderVariantCache>().library(),
+        &shared_base
+    ));
+
+    // Subsequent empty/absent syncs skip scene preparation.
+    write_shader_library_bytes(project.path(), &target, None);
+    let store = ProjectImportStore::open(project.path()).unwrap();
+    sync_world_shaders(&mut world, &store, &target).unwrap();
+    assert_eq!(world.resource::<PrepareCounter>().0, 3);
+}
+
+#[test]
+fn sync_world_shaders_propagates_scene_preparer_error() {
+    let project = tempfile::tempdir().unwrap();
+    let target = ImportTarget::editor();
+    let key = VariantKey::new("project://failing-preparer-shader", BTreeSet::new());
+    let encoded = encode_single_variant_acsl(&key, &synthetic_package(0x55));
+    write_shader_library_bytes(project.path(), &target, Some(&encoded));
+
+    let mut world = World::new();
+    world.insert_resource(ShaderVariantCache::new(Arc::new(ShaderLibrary::new())));
+    ScenePreparers::register(&mut world, fail_prepare);
+
+    let store = ProjectImportStore::open(project.path()).unwrap();
+    let error = sync_world_shaders(&mut world, &store, &target).unwrap_err();
+    assert!(
+        error.to_string().contains("failed to prepare world after shader swap")
+            && error.to_string().contains("preparer failed"),
         "{error}"
     );
 }

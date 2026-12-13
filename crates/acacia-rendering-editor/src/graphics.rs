@@ -94,6 +94,6 @@ pub(crate) fn install_play_device(
         .map_err(|err| PlayError::backend(format!("failed to initialize play-mode graphics: {err}")))?;
     Ok(PlayerGraphics::Device {
         device: app.world.resource::<acacia_gpu::GpuDevice>().clone(),
-        shaders: acacia_editor_shaders::editor_shader_library(),
+        shaders: crate::project_shaders::base_editor_shader_library(),
     })
 }

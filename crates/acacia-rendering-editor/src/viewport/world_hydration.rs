@@ -3,14 +3,14 @@ use std::collections::HashSet;
 use std::sync::Arc;
 
 use acacia_core::AssetId;
-use acacia_loader::{AssetEvent, AssetServer};
+use acacia_loader::AssetEvent;
 
 use super::ViewportRenderer;
 use acacia_editor_host::viewport_contract::ImportedAssetRefresh;
 use acacia_editor_host::world_view::extensions::WorldViewImportStore;
 
 impl ViewportRenderer {
-    pub(super) fn hydrate_loaded_world_assets(&mut self) -> Result<(), String> {
+    pub(super) fn hydrate_loaded_world_assets(&mut self) -> Result<usize, String> {
         let import_error = RefCell::new(None);
         if let Some(view) = self.view_3d.as_ref() {
             view.clear_hydrated_materials(&mut self.app.world);
@@ -29,10 +29,12 @@ impl ViewportRenderer {
             }
         }
 
+        let mut hydrated_materials = 0;
         if let (Some(store), Some(view)) = (self.import_store.clone(), self.view_3d.as_ref()) {
-            view.hydrate_materials(&mut self.app.world, &store, &HashSet::new(), &import_error);
+            hydrated_materials = view.hydrate_materials(&mut self.app.world, &store, &HashSet::new(), &import_error);
         }
-        finish_import_reads(import_error)
+        finish_import_reads(import_error)?;
+        Ok(hydrated_materials)
     }
 
     pub fn refresh_imported_assets(
@@ -112,15 +114,8 @@ impl ViewportRenderer {
             acacia_asset::ProjectImportStore::open(&project_root)
                 .map_err(|error| format!("failed to open project import store: {error}"))?,
         );
-        crate::project_shaders::sync_world_shaders(&mut self.app.world, &store, &target)
-            .map_err(|error| format!("failed to sync project shaders: {error}"))?;
-        let server = self
-            .app
-            .world
-            .get_resource_mut::<AssetServer>()
-            .ok_or("viewport asset server is not registered")?;
-        acacia_loader::development::mount_project_imports(server, store.clone(), target)
-            .map_err(|error| format!("failed to mount project imports: {error}"))?;
+        crate::project_shaders::mount_world_project_imports(&mut self.app.world, &store, &target)
+            .map_err(|error| format!("failed to sync project imports: {error}"))?;
         if let Some(import_store) = self.import_store.as_mut() {
             import_store.store = store;
         }

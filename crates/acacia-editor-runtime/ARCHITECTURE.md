@@ -52,7 +52,7 @@ Package: `acacia-editor`. Zone: tooling.
 - `PlaySession`: one live world with the identity needed to read it back
   into a node file and the state each linked package keeps for it.
 - `PlayPresenter`: what opens the device a session draws with, syncs
-  compiled project shaders into its world before mounting imports
+  compiled project shaders into its world after mounting imports
   (`sync_project_shaders`), shows its frames in the Game View and captures
   them.
 

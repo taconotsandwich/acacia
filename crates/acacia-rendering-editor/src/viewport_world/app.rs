@@ -31,7 +31,7 @@ pub fn build_editor_viewport_app_with_gpu(gpu: Option<GpuDevice>) -> App {
     app.add_plugin(acacia_loader::AssetLoaderPlugin);
     app.add_plugin(acacia_image::ImagePlugin);
     app.add_plugin(acacia_shader::ShaderPlugin::new(
-        acacia_editor_shaders::editor_shader_library(),
+        crate::project_shaders::base_editor_shader_library(),
     ));
     acacia_editor_host::world_view::stages::apply_world_view_stages(
         &mut app,

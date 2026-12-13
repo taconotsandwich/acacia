@@ -53,7 +53,7 @@ fn gpu_slots_import_rejects_mismatched_shared_memory_count() {
 #[cfg(all(feature = "rendering3d-test-support", feature = "import-worker-fixtures"))]
 mod authored_material_gpu_tests {
     use std::path::Path;
-    use std::sync::Arc;
+    use std::sync::{Arc, Mutex};
 
     use acacia_app::App;
     use acacia_asset::{ImportTarget, ProjectImportStore};
@@ -62,10 +62,11 @@ mod authored_material_gpu_tests {
     use acacia_editor::session::EditorSession;
     use acacia_editor::viewport::ViewportSurfaceKind;
     use acacia_editor_test_support::world_view::TEST_CAPTURE_TIMEOUT;
-    use acacia_gpu::GpuDevice;
+    use acacia_gpu::{GpuDevice, PipelineCache, TextureStore, read_texture_rgba8};
     use acacia_loader::{AssetServer, Handle, RendererManifest};
     use acacia_material::AuthoredMaterialStore;
     use acacia_mesh::{Mesh, cube_mesh};
+    use acacia_render::frame_target::FrameTargetDescriptor;
     use acacia_render::{CameraClearMode, RenderPipeline, ScreenSize};
     use acacia_render3d::{Camera3D, MaterialId, MeshFilter3D, MeshRenderer3D};
     use acacia_runtime::{OffscreenScreen, PlayerComposition, PlayerGraphics, PlayerOutput};
@@ -73,6 +74,69 @@ mod authored_material_gpu_tests {
 
     use super::GPU_PRESENTER;
     use crate::viewport::ViewportRenderer;
+
+    struct WarningCapture {
+        warnings: Arc<Mutex<Vec<String>>>,
+    }
+
+    struct MessageVisitor {
+        message: String,
+    }
+
+    impl tracing::field::Visit for MessageVisitor {
+        fn record_str(&mut self, field: &tracing::field::Field, value: &str) {
+            if field.name() == "message" {
+                self.message.push_str(value);
+            }
+        }
+
+        fn record_debug(&mut self, field: &tracing::field::Field, value: &dyn std::fmt::Debug) {
+            if field.name() == "message" {
+                use std::fmt::Write;
+                let _ = write!(&mut self.message, "{value:?}");
+            }
+        }
+    }
+
+    impl tracing::Subscriber for WarningCapture {
+        fn enabled(&self, metadata: &tracing::Metadata<'_>) -> bool {
+            *metadata.level() <= tracing::Level::WARN
+        }
+
+        fn new_span(&self, _span: &tracing::span::Attributes<'_>) -> tracing::span::Id {
+            tracing::span::Id::from_u64(1)
+        }
+
+        fn record(&self, _span: &tracing::span::Id, _values: &tracing::span::Record<'_>) {}
+
+        fn record_follows_from(&self, _span: &tracing::span::Id, _follows: &tracing::span::Id) {}
+
+        fn event(&self, event: &tracing::Event<'_>) {
+            if *event.metadata().level() > tracing::Level::WARN {
+                return;
+            }
+            let mut visitor = MessageVisitor { message: String::new() };
+            event.record(&mut visitor);
+            self.warnings
+                .lock()
+                .expect("warning capture lock poisoned")
+                .push(visitor.message);
+        }
+
+        fn enter(&self, _span: &tracing::span::Id) {}
+
+        fn exit(&self, _span: &tracing::span::Id) {}
+    }
+
+    fn capture_warnings<T>(operation: impl FnOnce() -> T) -> (T, Vec<String>) {
+        let warnings = Arc::new(Mutex::new(Vec::new()));
+        let subscriber = WarningCapture {
+            warnings: Arc::clone(&warnings),
+        };
+        let result = tracing::subscriber::with_default(subscriber, operation);
+        let captured = warnings.lock().expect("warning capture lock poisoned").clone();
+        (result, captured)
+    }
 
     const SURFACE_WGSL: &str = r#"#import "@acacia/render/surface.wgsl"
 #import "palette.wgsl"
@@ -230,7 +294,7 @@ tint = {{ color = {{ r = {}, g = {}, b = {}, a = {} }} }}
         }
     }
 
-    fn build_3d_app(gpu: GpuDevice) -> App {
+    fn build_3d_app(gpu: GpuDevice, wait_for_pipelines: bool) -> App {
         let packages = ["acacia-core", "acacia-rendering", "acacia-post", "acacia-rendering3d"]
             .map(str::to_owned)
             .to_vec();
@@ -250,7 +314,7 @@ tint = {{ color = {{ r = {}, g = {}, b = {}, a = {} }} }}
             .add_plugins(
                 &mut app,
                 PlayerGraphics::Device {
-                    device: gpu.with_pipeline_waiting(true),
+                    device: gpu.with_pipeline_waiting(wait_for_pipelines),
                     shaders: acacia_editor_shaders::editor_shader_library(),
                 },
             )
@@ -334,9 +398,9 @@ tint = {{ color = {{ r = {}, g = {}, b = {}, a = {} }} }}
         cube
     }
 
-    fn build_3d_viewport(gpu: GpuDevice, material_id: AssetId) -> ViewportRenderer {
+    fn build_3d_viewport(gpu: GpuDevice, material_id: AssetId, wait_for_pipelines: bool) -> ViewportRenderer {
         let mut renderer = ViewportRenderer::new_with_gpu(64, 64, gpu.clone());
-        let mut app = build_3d_app(gpu);
+        let mut app = build_3d_app(gpu, wait_for_pipelines);
         app.add_plugin(acacia_app::ProfilerPlugin);
         spawn_camera_and_cube(&mut app, material_id);
         let target = crate::viewport::display::create_frame_target(&mut app.world, 64, 64);
@@ -344,6 +408,30 @@ tint = {{ color = {{ r = {}, g = {}, b = {}, a = {} }} }}
         renderer.app = app;
         renderer.target = target;
         renderer
+    }
+
+    fn read_viewport_target_rgb(renderer: &ViewportRenderer) -> [u8; 3] {
+        let gpu = renderer.app.world.resource::<GpuDevice>();
+        let textures = renderer.app.world.resource::<TextureStore>();
+        let texture = textures.texture(renderer.target.texture).unwrap();
+        let pixels = pollster::block_on(read_texture_rgba8(
+            &gpu,
+            texture,
+            renderer.target.width,
+            renderer.target.height,
+        ));
+        center_rgb_from_rgba(&pixels, renderer.target.width, renderer.target.height)
+    }
+
+    fn assert_no_gpu_ready_warnings(warnings: &[String], label: &str) {
+        let gpu_ready_warnings: Vec<&String> = warnings
+            .iter()
+            .filter(|message| message.contains("not GPU-ready"))
+            .collect();
+        assert!(
+            gpu_ready_warnings.is_empty(),
+            "{label}: unexpected not GPU-ready warning(s): {gpu_ready_warnings:?}"
+        );
     }
 
     fn center_rgb_from_png(path: &Path) -> [u8; 3] {
@@ -379,15 +467,15 @@ tint = {{ color = {{ r = {}, g = {}, b = {}, a = {} }} }}
     }
 
     fn sync_and_mount_play(app: &mut App, store: Arc<ProjectImportStore>, target: &ImportTarget) {
-        GPU_PRESENTER
-            .sync_project_shaders(&mut app.world, &store, target)
-            .unwrap();
         acacia_loader::development::mount_project_imports(
             app.world.resource_mut::<AssetServer>(),
-            store,
+            store.clone(),
             target.clone(),
         )
         .unwrap();
+        GPU_PRESENTER
+            .sync_project_shaders(&mut app.world, &store, target)
+            .unwrap();
     }
 
     #[test]
@@ -397,7 +485,7 @@ tint = {{ color = {{ r = {}, g = {}, b = {}, a = {} }} }}
         };
         let mut project = AuthoredProject::create();
         let target = ImportTarget::editor();
-        let mut app = build_3d_app(gpu);
+        let mut app = build_3d_app(gpu, true);
         let cube = spawn_camera_and_cube(&mut app, project.instance_id);
 
         sync_and_mount_play(&mut app, project.open_store(), &target);
@@ -464,8 +552,8 @@ tint = {{ color = {{ r = {}, g = {}, b = {}, a = {} }} }}
         };
         let mut project = AuthoredProject::create();
         let target = ImportTarget::editor();
-        let mut world_view = build_3d_viewport(gpu.clone(), project.instance_id);
-        let mut asset_preview = build_3d_viewport(gpu, project.instance_id);
+        let mut world_view = build_3d_viewport(gpu.clone(), project.instance_id, true);
+        let mut asset_preview = build_3d_viewport(gpu, project.instance_id, true);
 
         world_view
             .set_project_import_store(project.root.clone(), target.clone())
@@ -539,5 +627,163 @@ tint = {{ color = {{ r = {}, g = {}, b = {}, a = {} }} }}
             center_rgb_from_rgba(&preview_blue, 64, 64),
             "Asset Preview after #import WGSL edit",
         );
+    }
+
+    #[derive(Default)]
+    struct PrepareCounter(usize);
+
+    impl acacia_ecs::Resource for PrepareCounter {}
+
+    fn count_prepare(world: &mut acacia_ecs::World) -> Result<(), String> {
+        world.resource_mut::<PrepareCounter>().0 += 1;
+        Ok(())
+    }
+
+    #[test]
+    fn viewport_shader_swap_warms_pipelines_for_very_next_frame() {
+        let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+            return;
+        };
+        let mut project = AuthoredProject::create();
+        let target = ImportTarget::editor();
+        let mut world_view = build_3d_viewport(gpu, project.instance_id, false);
+        world_view.app.world.insert_resource(PrepareCounter::default());
+        acacia_node::ScenePreparers::register(&mut world_view.app.world, count_prepare);
+
+        // First swap on a populated world warms the authored material for its very first frame.
+        let ((initial_rgb, initial_pending), initial_warnings) = capture_warnings(|| {
+            world_view
+                .set_project_import_store(project.root.clone(), target)
+                .unwrap();
+            let pending_before = PipelineCache::pending_lookups_on_thread();
+            world_view
+                .render_to_target(ViewportSurfaceKind::EditorWorld, world_view.target.clone())
+                .unwrap();
+            let pending_after = PipelineCache::pending_lookups_on_thread();
+            (read_viewport_target_rgb(&world_view), pending_after - pending_before)
+        });
+        assert_no_gpu_ready_warnings(&initial_warnings, "Viewport first frame after initial swap");
+        assert_eq!(initial_pending, 0);
+        assert_green(initial_rgb, "Viewport first frame after initial swap");
+        let prepares_after_initial = world_view.app.world.resource::<PrepareCounter>().0;
+        assert!(prepares_after_initial >= 1);
+
+        // Refreshing when the shader library did not change skips scene preparation.
+        world_view.refresh_imported_assets(&[], &[]).unwrap();
+        assert_eq!(
+            world_view.app.world.resource::<PrepareCounter>().0,
+            prepares_after_initial,
+            "unchanged shader library refresh must skip scene preparation"
+        );
+
+        // Edit #imported palette.wgsl -> blue and swap the shader library.
+        std::fs::write(
+            project.root.join("assets/shaders/palette.wgsl"),
+            palette_wgsl([0.05, 0.1, 1.0]),
+        )
+        .unwrap();
+        project.reimport_stale();
+        let store = project.open_store();
+        let palette_id = store
+            .registry()
+            .lookup_by_path("assets/shaders/palette.wgsl")
+            .unwrap()
+            .id();
+
+        let ((rgb, pending_delta), warnings) = capture_warnings(|| {
+            world_view.refresh_imported_assets(&[palette_id], &[]).unwrap();
+            let pending_before = PipelineCache::pending_lookups_on_thread();
+            world_view
+                .render_to_target(ViewportSurfaceKind::EditorWorld, world_view.target.clone())
+                .unwrap();
+            let pending_after = PipelineCache::pending_lookups_on_thread();
+            (read_viewport_target_rgb(&world_view), pending_after - pending_before)
+        });
+
+        assert_no_gpu_ready_warnings(&warnings, "Viewport very next frame after shader swap");
+        assert_eq!(
+            pending_delta, 0,
+            "Viewport very next frame after shader swap must not trigger pending pipeline lookups"
+        );
+        assert_eq!(
+            world_view.app.world.resource::<PrepareCounter>().0,
+            prepares_after_initial + 1,
+            "changed shader library swap must run scene preparation once"
+        );
+        assert_blue(rgb, "Viewport very next frame after shader swap");
+    }
+
+    #[test]
+    fn play_shader_swap_warms_pipelines_for_very_next_frame() {
+        let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+            return;
+        };
+        let mut project = AuthoredProject::create();
+        let target = ImportTarget::editor();
+        let mut app = build_3d_app(gpu.clone(), false);
+        let _cube = spawn_camera_and_cube(&mut app, project.instance_id);
+        let frame_target = {
+            let textures = app.world.resource_mut::<TextureStore>();
+            FrameTargetDescriptor::game_view(64, 64)
+                .with_debug_readback()
+                .create(&gpu, textures)
+        };
+        app.world.insert_resource(frame_target);
+        app.world.insert_resource(PrepareCounter::default());
+        acacia_node::ScenePreparers::register(&mut app.world, count_prepare);
+
+        // First swap on a populated world warms the authored material for its very first frame.
+        let green_out = project.root.join("play_bg_green.png");
+        let ((initial_rgb, initial_pending), initial_warnings) = capture_warnings(|| {
+            sync_and_mount_play(&mut app, project.open_store(), &target);
+            let pending_before = PipelineCache::pending_lookups_on_thread();
+            app.update();
+            let pending_after = PipelineCache::pending_lookups_on_thread();
+            crate::offscreen_render::save_frame_target(&app.world, &green_out).unwrap();
+            (center_rgb_from_png(&green_out), pending_after - pending_before)
+        });
+        assert_no_gpu_ready_warnings(&initial_warnings, "Play first frame after initial swap");
+        assert_eq!(initial_pending, 0);
+        assert_green(initial_rgb, "Play first frame after initial swap");
+        let prepares_after_initial = app.world.resource::<PrepareCounter>().0;
+        assert!(prepares_after_initial >= 1);
+
+        // Syncing an unchanged shader library skips scene preparation.
+        sync_and_mount_play(&mut app, project.open_store(), &target);
+        assert_eq!(
+            app.world.resource::<PrepareCounter>().0,
+            prepares_after_initial,
+            "unchanged Play shader sync must skip scene preparation"
+        );
+
+        // Edit #imported palette.wgsl -> blue and swap the shader library through PlayPresenter.
+        std::fs::write(
+            project.root.join("assets/shaders/palette.wgsl"),
+            palette_wgsl([0.05, 0.1, 1.0]),
+        )
+        .unwrap();
+        project.reimport_stale();
+        let blue_out = project.root.join("play_bg_blue.png");
+
+        let ((rgb, pending_delta), warnings) = capture_warnings(|| {
+            sync_and_mount_play(&mut app, project.open_store(), &target);
+            let pending_before = PipelineCache::pending_lookups_on_thread();
+            app.update();
+            let pending_after = PipelineCache::pending_lookups_on_thread();
+            crate::offscreen_render::save_frame_target(&app.world, &blue_out).unwrap();
+            (center_rgb_from_png(&blue_out), pending_after - pending_before)
+        });
+
+        assert_no_gpu_ready_warnings(&warnings, "Play very next frame after shader swap");
+        assert_eq!(
+            pending_delta, 0,
+            "Play very next frame after shader swap must not trigger pending pipeline lookups"
+        );
+        assert_eq!(
+            app.world.resource::<PrepareCounter>().0,
+            prepares_after_initial + 1,
+            "changed Play shader sync must run scene preparation once"
+        );
+        assert_blue(rgb, "Play very next frame after shader swap");
     }
 }
