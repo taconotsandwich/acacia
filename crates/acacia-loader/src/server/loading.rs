@@ -1,5 +1,20 @@
+use alloc::sync::Arc;
+
+use acacia_core::{Asset, AssetId, AssetTypeId};
+
+use crate::catalog::GroupDescriptor;
+use crate::error::AssetError;
+use crate::handle::{Handle, UntypedHandle};
+use crate::loader::LoadContext;
+use crate::provider::AssetProvider;
+
+use super::{
+    AssetEvent, AssetServer, DependencyStarter, PendingCompletion, PendingLoad, catalog_entry_extension,
+    normalize_asset_ids, pending_dependency_cycle_ids,
+};
+
 impl AssetServer {
-    fn start_load<T: Asset>(&self, handle: &Handle<T>) {
+    pub(super) fn start_load<T: Asset>(&self, handle: &Handle<T>) {
         let id = handle.id();
         handle.set_loading();
         self.discovered_dependencies.remove(&id);
@@ -30,9 +45,7 @@ impl AssetServer {
         let loader = match self.loader_registration_for_asset::<T>(Some(&entry)) {
             Some(registration) => Arc::clone(&registration.loader),
             None => {
-                let err = Arc::new(AssetError::NoLoader(
-                    core::any::type_name::<T>().to_string(),
-                ));
+                let err = Arc::new(AssetError::NoLoader(core::any::type_name::<T>().to_string()));
                 handle.set_failed(Arc::clone(&err));
                 self.push_event_sync(AssetEvent::Failed { id, error: err });
                 return;
@@ -78,20 +91,22 @@ impl AssetServer {
                             normalize_asset_ids(&mut dependencies);
 
                             if dependencies.is_empty() {
-                                match boxed.downcast::<T>() { Ok(asset) => {
-                                    handle_clone
-                                        .set_loaded_with_footprint(*asset, ctx.resident_footprint);
-                                    tx.send(AssetEvent::Loaded {
-                                        id,
-                                        type_id: AssetTypeId::of::<T>(),
-                                    });
-                                } _ => {
-                                    let err = Arc::new(AssetError::Deserialize(
-                                        "type mismatch after loading".to_string(),
-                                    ));
-                                    handle_clone.set_failed(Arc::clone(&err));
-                                    tx.send(AssetEvent::Failed { id, error: err });
-                                }}
+                                match boxed.downcast::<T>() {
+                                    Ok(asset) => {
+                                        handle_clone.set_loaded_with_footprint(*asset, ctx.resident_footprint);
+                                        tx.send(AssetEvent::Loaded {
+                                            id,
+                                            type_id: AssetTypeId::of::<T>(),
+                                        });
+                                    }
+                                    _ => {
+                                        let err = Arc::new(AssetError::Deserialize(
+                                            "type mismatch after loading".to_string(),
+                                        ));
+                                        handle_clone.set_failed(Arc::clone(&err));
+                                        tx.send(AssetEvent::Failed { id, error: err });
+                                    }
+                                }
                             } else {
                                 let untyped = UntypedHandle::from_typed(&handle_clone);
                                 ptx.send(PendingLoad {
@@ -123,14 +138,10 @@ impl AssetServer {
         #[cfg(all(not(target_arch = "wasm32"), feature = "async-loading"))]
         {
             self.runtime.spawn(async move {
-                let result =
-                    tokio::task::spawn_blocking(move || provider.fetch(&group_desc, &fetch_entry))
-                        .await;
+                let result = tokio::task::spawn_blocking(move || provider.fetch(&group_desc, &fetch_entry)).await;
                 let bytes_result = match result {
                     Ok(inner) => inner,
-                    Err(join_err) => {
-                        Err(AssetError::Provider(format!("task join error: {join_err}")))
-                    }
+                    Err(join_err) => Err(AssetError::Provider(format!("task join error: {join_err}"))),
                 };
                 dispatch_loaded(bytes_result);
             });
@@ -142,15 +153,13 @@ impl AssetServer {
         }
     }
 
-    fn load_bytes_sync<T: Asset>(&self, handle: &Handle<T>, bytes: &[u8]) {
+    pub(super) fn load_bytes_sync<T: Asset>(&self, handle: &Handle<T>, bytes: &[u8]) {
         let id = handle.id();
         let catalog_entry = self.catalogs.resolve_id(id);
         let loader = match self.loader_registration_for_asset::<T>(catalog_entry) {
             Some(registration) => &registration.loader,
             None => {
-                let err = Arc::new(AssetError::NoLoader(
-                    core::any::type_name::<T>().to_string(),
-                ));
+                let err = Arc::new(AssetError::NoLoader(core::any::type_name::<T>().to_string()));
                 handle.set_failed(Arc::clone(&err));
                 self.push_event_sync(AssetEvent::Failed { id, error: err });
                 return;
@@ -171,19 +180,20 @@ impl AssetServer {
                 normalize_asset_ids(&mut dependencies);
 
                 if dependencies.is_empty() {
-                    match boxed.downcast::<T>() { Ok(asset) => {
-                        handle.set_loaded_with_footprint(*asset, ctx.resident_footprint);
-                        self.push_event_sync(AssetEvent::Loaded {
-                            id,
-                            type_id: AssetTypeId::of::<T>(),
-                        });
-                    } _ => {
-                        let err = Arc::new(AssetError::Deserialize(
-                            "type mismatch after loading".to_string(),
-                        ));
-                        handle.set_failed(Arc::clone(&err));
-                        self.push_event_sync(AssetEvent::Failed { id, error: err });
-                    }}
+                    match boxed.downcast::<T>() {
+                        Ok(asset) => {
+                            handle.set_loaded_with_footprint(*asset, ctx.resident_footprint);
+                            self.push_event_sync(AssetEvent::Loaded {
+                                id,
+                                type_id: AssetTypeId::of::<T>(),
+                            });
+                        }
+                        _ => {
+                            let err = Arc::new(AssetError::Deserialize("type mismatch after loading".to_string()));
+                            handle.set_failed(Arc::clone(&err));
+                            self.push_event_sync(AssetEvent::Failed { id, error: err });
+                        }
+                    }
                 } else {
                     let untyped = UntypedHandle::from_typed(handle);
                     self.begin_pending_load(PendingLoad {
@@ -313,9 +323,10 @@ impl AssetServer {
         self.process_import_refreshes();
     }
 
-    fn begin_pending_load(&self, pending: PendingLoad) {
+    pub(super) fn begin_pending_load(&self, pending: PendingLoad) {
         if pending.completion == PendingCompletion::Load {
-            self.discovered_dependencies.insert(pending.parent_id, pending.dep_ids.clone());
+            self.discovered_dependencies
+                .insert(pending.parent_id, pending.dep_ids.clone());
         }
         for &dep_id in &pending.dep_ids {
             if let Err(err) = self.load_dependency(dep_id) {
@@ -334,10 +345,9 @@ impl AssetServer {
     fn complete_pending_load(&self, pending: PendingLoad) {
         match pending.completion {
             PendingCompletion::Load => {
-                pending.parent_handle.erased_set_loaded_with_footprint(
-                    pending.decoded_data,
-                    pending.resident_footprint,
-                );
+                pending
+                    .parent_handle
+                    .erased_set_loaded_with_footprint(pending.decoded_data, pending.resident_footprint);
                 self.push_event_sync(AssetEvent::Loaded {
                     id: pending.parent_id,
                     type_id: pending.asset_type_id,
@@ -349,9 +359,7 @@ impl AssetServer {
                     .erased_reload_with_footprint(pending.decoded_data, pending.resident_footprint)
                 {
                     self.discovered_dependencies.insert(pending.parent_id, pending.dep_ids);
-                    self.push_event_sync(AssetEvent::Reloaded {
-                        id: pending.parent_id,
-                    });
+                    self.push_event_sync(AssetEvent::Reloaded { id: pending.parent_id });
                 } else {
                     let err = Arc::new(AssetError::TypeMismatch {
                         id: pending.parent_id,
@@ -385,7 +393,7 @@ impl AssetServer {
     /// Start loading a dependency by its `AssetId`, using the dependency's
     /// catalog type metadata to find the appropriate registered loader.
     /// If the asset is already tracked with the same type, this is a no-op.
-    fn load_dependency(&self, id: AssetId) -> Result<(), AssetError> {
+    pub(super) fn load_dependency(&self, id: AssetId) -> Result<(), AssetError> {
         let entry = self
             .catalogs
             .resolve_id(id)
@@ -414,7 +422,7 @@ impl AssetServer {
         (starter.start)(self, id)
     }
 
-    fn dependency_starter_for(
+    pub(super) fn dependency_starter_for(
         &self,
         entry: &crate::catalog::CatalogEntry,
     ) -> Result<DependencyStarter, AssetError> {
@@ -429,7 +437,7 @@ impl AssetServer {
         )))
     }
 
-    fn find_provider(
+    pub(super) fn find_provider(
         &self,
         group: &GroupDescriptor,
         entry: &crate::catalog::CatalogEntry,

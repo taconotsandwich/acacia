@@ -1,3 +1,17 @@
+use alloc::sync::Arc;
+use core::any::TypeId;
+
+use acacia_core::{Asset, AssetId, AssetTypeId};
+
+use crate::error::AssetError;
+use crate::handle::{Handle, UntypedHandle};
+use crate::loader::LoadContext;
+
+use super::{
+    AssetEvent, AssetLoadRecord, AssetServer, FailedGroupAsset, LoaderRegistration, PendingCompletion, PendingLoad,
+    catalog_entry_extension, catalog_entry_requires_exact_extension, normalize_asset_ids,
+};
+
 impl AssetServer {
     /// Perform a synchronous reload of the asset identified by `asset_id` using
     /// `new_bytes`. Finds the existing handle, decodes via the registered loader,
@@ -26,21 +40,19 @@ impl AssetServer {
             None => return Ok(()),
         };
 
-        let load_record = self.load_records.get(&asset_id).ok_or_else(|| {
-            AssetError::NoLoader(format!("no load record for {}", untyped.asset_type_name()))
-        })?;
+        let load_record = self
+            .load_records
+            .get(&asset_id)
+            .ok_or_else(|| AssetError::NoLoader(format!("no load record for {}", untyped.asset_type_name())))?;
         let rust_type_id = load_record.rust_type_id;
 
         let catalog_entry = self.catalogs.resolve_id(asset_id);
         if let Some(entry) = catalog_entry {
             self.ensure_reload_catalog_type_matches(entry, &load_record)?;
         }
-        let loader_extension = catalog_entry.and_then(catalog_entry_extension).or_else(|| {
-            load_record
-                .loader_extension
-                .as_deref()
-                .map(str::to_string)
-        });
+        let loader_extension = catalog_entry
+            .and_then(catalog_entry_extension)
+            .or_else(|| load_record.loader_extension.as_deref().map(str::to_string));
         let registration = self
             .loader_registration_for_type(
                 rust_type_id,
@@ -124,7 +136,7 @@ impl AssetServer {
             .find(|registration| registration.extensions.iter().any(|ext| ext == extension))
     }
 
-    fn loader_registration_for_asset<T: Asset>(
+    pub(super) fn loader_registration_for_asset<T: Asset>(
         &self,
         entry: Option<&crate::catalog::CatalogEntry>,
     ) -> Option<&LoaderRegistration> {
@@ -148,18 +160,18 @@ impl AssetServer {
         all
     }
 
-    fn push_event_sync(&self, event: AssetEvent) {
+    pub(super) fn push_event_sync(&self, event: AssetEvent) {
         if let AssetEvent::Failed { id, error } = &event {
             self.report_failure_once(*id, Some(error));
         }
         self.event_tx.send(event);
     }
 
-    fn resolve_catalog_key(&self, key: &str) -> Option<&crate::catalog::CatalogEntry> {
+    pub(super) fn resolve_catalog_key(&self, key: &str) -> Option<&crate::catalog::CatalogEntry> {
         self.catalogs.resolve_key(key)
     }
 
-    fn ensure_catalog_type_matches<T: Asset>(
+    pub(super) fn ensure_catalog_type_matches<T: Asset>(
         &self,
         entry: &crate::catalog::CatalogEntry,
     ) -> Result<(), AssetError> {
@@ -174,7 +186,7 @@ impl AssetServer {
         })
     }
 
-    fn failed_handle<T: Asset>(&self, id: AssetId, err: AssetError) -> Handle<T> {
+    pub(super) fn failed_handle<T: Asset>(&self, id: AssetId, err: AssetError) -> Handle<T> {
         let handle = Handle::<T>::new(id);
         let err = Arc::new(err);
         handle.set_loading();
@@ -183,7 +195,7 @@ impl AssetServer {
         handle
     }
 
-    fn failed_type_mismatch_handle<T: Asset>(&self, id: AssetId, actual: String) -> Handle<T> {
+    pub(super) fn failed_type_mismatch_handle<T: Asset>(&self, id: AssetId, actual: String) -> Handle<T> {
         self.failed_handle::<T>(
             id,
             AssetError::TypeMismatch {
@@ -224,7 +236,7 @@ impl AssetServer {
         })
     }
 
-    fn append_group_handle_for_entry(
+    pub(super) fn append_group_handle_for_entry(
         &self,
         entry: &crate::catalog::CatalogEntry,
         handles: &mut Vec<(AssetId, UntypedHandle)>,
@@ -234,10 +246,8 @@ impl AssetServer {
             match self.dependency_starter_for(entry) {
                 Ok(starter) if existing.asset_type_id() == starter.rust_type_id => {
                     if existing.state() == acacia_core::AssetState::Missing {
-                        let handle = self.failed_group_untyped_handle(
-                            id,
-                            AssetError::NotFound(format!("asset {id} is missing")),
-                        );
+                        let handle = self
+                            .failed_group_untyped_handle(id, AssetError::NotFound(format!("asset {id} is missing")));
                         handles.push((id, handle));
                     } else {
                         handles.push((id, existing.clone()));
@@ -268,31 +278,31 @@ impl AssetServer {
         }
 
         match self.load_dependency(id) {
-            Ok(()) => {
-                match self.handles.get(&id) { Some(h) => {
+            Ok(()) => match self.handles.get(&id) {
+                Some(h) => {
                     handles.push((id, h));
-                } _ => {
+                }
+                _ => {
                     let handle = self.failed_group_untyped_handle(
                         id,
-                        AssetError::Provider(
-                            "dependency starter did not create a handle".to_string(),
-                        ),
+                        AssetError::Provider("dependency starter did not create a handle".to_string()),
                     );
                     handles.push((id, handle));
-                }}
-            }
-            Err(err) => {
-                match self.handles.get(&id) { Some(h) => {
+                }
+            },
+            Err(err) => match self.handles.get(&id) {
+                Some(h) => {
                     handles.push((id, h));
-                } _ => {
+                }
+                _ => {
                     let handle = self.failed_group_untyped_handle(id, err);
                     handles.push((id, handle));
-                }}
-            }
+                }
+            },
         }
     }
 
-    fn record_load<T: Asset>(&self, id: AssetId, entry: Option<&crate::catalog::CatalogEntry>) {
+    pub(super) fn record_load<T: Asset>(&self, id: AssetId, entry: Option<&crate::catalog::CatalogEntry>) {
         self.load_records.insert(
             id,
             AssetLoadRecord {

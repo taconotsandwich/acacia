@@ -49,11 +49,6 @@ acacia-light3d	crates/acacia-light3d/src/lighting_lookup/ltc/block_0.rs	generate
 acacia-light3d	crates/acacia-light3d/src/lighting_lookup/ltc/block_1.rs	generated
 acacia-light3d	crates/acacia-light3d/src/lighting_lookup/ltc/block_2.rs	generated
 acacia-light3d	crates/acacia-light3d/src/lighting_lookup/ltc/block_3.rs	generated
-acacia-loader	crates/acacia-loader/src/server/core.rs	included
-acacia-loader	crates/acacia-loader/src/server/loading.rs	included
-acacia-loader	crates/acacia-loader/src/server/project_imports.rs	included
-acacia-loader	crates/acacia-loader/src/server/reload.rs	included
-acacia-loader	crates/acacia-loader/src/server/residency.rs	included
 acacia-material	bindings/output/pbr_parameters.rs	generated
 acacia-navigation3d	crates/acacia-navigation3d/src/tiled/format.rs	included
 acacia-navigation3d	crates/acacia-navigation3d/src/tiled/mesh.rs	included

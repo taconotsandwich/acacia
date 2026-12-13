@@ -1,3 +1,22 @@
+use alloc::sync::Arc;
+use core::any::TypeId;
+use std::collections::{HashMap, HashSet};
+
+use acacia_core::{Asset, AssetId};
+
+use crate::catalog::ComposableCatalog;
+use crate::error::AssetError;
+use crate::eviction::LruPool;
+use crate::handle::{Handle, UntypedHandle};
+use crate::loader::AssetLoader;
+use crate::provider::AssetProvider;
+use crate::registry::AssetMap;
+
+use super::{
+    AssetFrameDemand, AssetServer, AssetWorkSender, DependencyStarter, LoaderRegistration, LoaderWrapper,
+    normalize_asset_ids,
+};
+
 impl AssetServer {
     pub fn new() -> AssetServer {
         #[cfg(all(not(target_arch = "wasm32"), feature = "async-loading"))]
@@ -64,16 +83,12 @@ impl AssetServer {
     pub fn register_loader<L: AssetLoader>(&mut self, loader: L) {
         let type_id = TypeId::of::<L::Asset>();
         let type_name = L::Asset::TYPE_NAME;
-        let extensions: Vec<String> = loader
-            .extensions()
-            .iter()
-            .map(|ext| (*ext).to_string())
-            .collect();
+        let extensions: Vec<String> = loader.extensions().iter().map(|ext| (*ext).to_string()).collect();
 
         if self.loaders.get(&type_id).is_some_and(|registrations| {
-            registrations.iter().any(|registration| {
-                registration.type_name == type_name && registration.extensions == extensions
-            })
+            registrations
+                .iter()
+                .any(|registration| registration.type_name == type_name && registration.extensions == extensions)
         }) {
             return;
         }
@@ -105,14 +120,11 @@ impl AssetServer {
                 retry: retry_dep::<L::Asset>,
             },
         );
-        self.loaders
-            .entry(type_id)
-            .or_default()
-            .push(LoaderRegistration {
-                loader: Arc::new(LoaderWrapper { loader }),
-                type_name,
-                extensions,
-            });
+        self.loaders.entry(type_id).or_default().push(LoaderRegistration {
+            loader: Arc::new(LoaderWrapper { loader }),
+            type_name,
+            extensions,
+        });
     }
 
     /// Add a catalog for asset resolution.
@@ -187,7 +199,10 @@ impl AssetServer {
     pub fn retry<T: Asset>(&self, id: AssetId) -> Handle<T> {
         let handle = self.load::<T>(id);
         if handle.prepare_retry() {
-            self.reported_failures.lock().expect("asset diagnostics lock poisoned").remove(&id);
+            self.reported_failures
+                .lock()
+                .expect("asset diagnostics lock poisoned")
+                .remove(&id);
             self.eviction_pool
                 .lock()
                 .expect("eviction_pool lock poisoned")
@@ -206,8 +221,8 @@ impl AssetServer {
         project_root: &std::path::Path,
         uri: &str,
     ) -> Result<Handle<T>, AssetError> {
-        let path = acacia_asset::resolve_assets_uri(project_root, uri)
-            .map_err(|e| AssetError::NotFound(e.to_string()))?;
+        let path =
+            acacia_asset::resolve_assets_uri(project_root, uri).map_err(|e| AssetError::NotFound(e.to_string()))?;
         let bytes = std::fs::read(&path).map_err(AssetError::from)?;
         Ok(self.load_from_bytes::<T>(id, &bytes))
     }
@@ -294,21 +309,15 @@ impl AssetServer {
             .catalogs
             .resolve_id(id)
             .ok_or_else(|| AssetError::NotFound(format!("asset id not found: {id}")))?;
-        let group = self
-            .catalogs
-            .group_descriptor(entry.content_group)
-            .ok_or_else(|| {
-                AssetError::NotFound(format!(
-                    "group descriptor not found for asset {id} (group {:?})",
-                    entry.content_group
-                ))
-            })?;
-        let provider = self.find_provider(group, entry).ok_or_else(|| {
+        let group = self.catalogs.group_descriptor(entry.content_group).ok_or_else(|| {
             AssetError::NotFound(format!(
-                "no provider holds asset {id} in group {}",
-                group.file
+                "group descriptor not found for asset {id} (group {:?})",
+                entry.content_group
             ))
         })?;
+        let provider = self
+            .find_provider(group, entry)
+            .ok_or_else(|| AssetError::NotFound(format!("no provider holds asset {id} in group {}", group.file)))?;
         provider.fetch(group, entry)
     }
 
@@ -358,10 +367,7 @@ impl AssetServer {
     ///
     /// This avoids cloning full catalog entries for boot-time scans that only
     /// need stable IDs before dropping the `AssetServer` borrow.
-    pub fn entry_ids_matching(
-        &self,
-        mut predicate: impl FnMut(&crate::catalog::CatalogEntry) -> bool,
-    ) -> Vec<AssetId> {
+    pub fn entry_ids_matching(&self, mut predicate: impl FnMut(&crate::catalog::CatalogEntry) -> bool) -> Vec<AssetId> {
         self.catalogs
             .all_entries()
             .into_iter()
@@ -372,9 +378,11 @@ impl AssetServer {
 
     /// Return catalog dependencies and dependencies discovered while decoding.
     pub fn dependencies_of(&self, id: AssetId) -> Vec<AssetId> {
-        let mut dependencies = self.catalogs
+        let mut dependencies = self
+            .catalogs
             .resolve_id(id)
-            .map(|entry| entry.dependencies.clone()).unwrap_or_default();
+            .map(|entry| entry.dependencies.clone())
+            .unwrap_or_default();
         if let Some(discovered) = self.discovered_dependencies.get(&id) {
             dependencies.extend(discovered);
         }
@@ -386,7 +394,12 @@ impl AssetServer {
     /// before the normal event tick. The queued failure remains available.
     #[doc(hidden)]
     pub fn report_failure_once(&self, id: AssetId, error: Option<&AssetError>) {
-        if !self.reported_failures.lock().expect("asset diagnostics lock poisoned").insert(id) {
+        if !self
+            .reported_failures
+            .lock()
+            .expect("asset diagnostics lock poisoned")
+            .insert(id)
+        {
             return;
         }
         let path = self.id_to_path(id).unwrap_or_else(|| id.to_string());
@@ -406,7 +419,9 @@ impl AssetServer {
             .map(|entry| entry.asset_id)
             .collect();
         for (parent, dependencies) in self.discovered_dependencies.snapshot() {
-            if dependencies.contains(&id) { dependents.push(parent); }
+            if dependencies.contains(&id) {
+                dependents.push(parent);
+            }
         }
         normalize_asset_ids(&mut dependents);
         dependents

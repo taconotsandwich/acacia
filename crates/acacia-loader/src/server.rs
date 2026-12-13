@@ -1,5 +1,12 @@
+mod core;
+mod loading;
+#[cfg(feature = "authoring")]
+mod project_imports;
+mod reload;
+mod residency;
+
+use ::core::any::{Any, TypeId};
 use alloc::sync::Arc;
-use core::any::{Any, TypeId};
 use std::collections::{HashMap, HashSet};
 use std::sync::OnceLock;
 
@@ -7,14 +14,16 @@ use acacia_app::FrameDemand;
 use acacia_core::{Asset, AssetId, AssetTypeId};
 use acacia_ecs::Resource;
 
-use crate::catalog::{ComposableCatalog, GroupDescriptor, GroupId};
+use crate::catalog::ComposableCatalog;
 use crate::error::AssetError;
 use crate::eviction::{LruPool, PriorityTier};
-use crate::group_handle::GroupHandle;
-use crate::handle::{Handle, UntypedHandle};
+use crate::handle::UntypedHandle;
 use crate::loader::{AssetLoader, LoadContext};
 use crate::provider::AssetProvider;
 use crate::registry::{AssetMap, QueueReceiver, QueueSender};
+
+#[cfg(feature = "authoring")]
+use self::project_imports::ProjectImportMount;
 
 // ---------------------------------------------------------------------------
 // Type-erased loader wrapper
@@ -200,13 +209,6 @@ pub struct AssetServer {
 }
 
 impl Resource for AssetServer {}
-
-include!("server/core.rs");
-include!("server/reload.rs");
-include!("server/loading.rs");
-include!("server/residency.rs");
-#[cfg(feature = "authoring")]
-include!("server/project_imports.rs");
 
 fn pending_dependency_cycle_ids<'a>(pending: impl IntoIterator<Item = (AssetId, &'a [AssetId])>) -> HashSet<AssetId> {
     let pending_deps: HashMap<AssetId, &'a [AssetId]> = pending.into_iter().collect();

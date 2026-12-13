@@ -1,3 +1,15 @@
+use std::collections::{HashMap, HashSet};
+
+use acacia_core::AssetId;
+
+use crate::catalog::GroupId;
+use crate::error::AssetError;
+use crate::eviction::PriorityTier;
+use crate::group_handle::GroupHandle;
+use crate::handle::UntypedHandle;
+
+use super::{AssetEvent, AssetServer};
+
 impl AssetServer {
     /// Allocation census, not process RSS or GPU memory. Weak records retain
     /// no payloads; old revisions disappear from the census after final release.
@@ -65,7 +77,10 @@ impl AssetServer {
                 .remove(asset_id);
             self.load_records.remove(&asset_id);
             self.discovered_dependencies.remove(&asset_id);
-            self.reported_failures.lock().expect("asset diagnostics lock poisoned").remove(&asset_id);
+            self.reported_failures
+                .lock()
+                .expect("asset diagnostics lock poisoned")
+                .remove(&asset_id);
             self.priorities.remove(&asset_id);
             self.push_event_sync(AssetEvent::Removed { id: asset_id });
         }
@@ -75,10 +90,8 @@ impl AssetServer {
     /// Queue a hot-reload request. The hot_reload_system will process it.
     #[cfg(feature = "hot-reload")]
     pub fn request_reload(&self, asset_id: AssetId, new_bytes: Vec<u8>) {
-        self.reload_tx.send(crate::hot_reload::HotReloadRequest {
-            asset_id,
-            new_bytes,
-        });
+        self.reload_tx
+            .send(crate::hot_reload::HotReloadRequest { asset_id, new_bytes });
     }
 
     /// Drain pending reload requests (called by hot_reload_system).
@@ -103,24 +116,17 @@ impl AssetServer {
 
     /// Refresh only reclaimable, currently installed allocations.
     pub fn update_eviction_pool(&self) {
-        let mut pool = self
-            .eviction_pool
-            .lock()
-            .expect("eviction_pool lock poisoned");
+        let mut pool = self.eviction_pool.lock().expect("eviction_pool lock poisoned");
         let mut eligible = HashSet::new();
         for (id, handle) in self.handles.snapshot() {
             let priority = self.priority_for_eviction(id);
-            let readers = handle
-                .allocation_state()
-                .is_some_and(|(_, readers)| readers);
+            let readers = handle.allocation_state().is_some_and(|(_, readers)| readers);
             if handle.ref_count() == 0
                 && !readers
                 && priority != PriorityTier::Critical
                 && handle.state() == acacia_core::AssetState::Loaded
             {
-                let size = self
-                    .resident_footprint(id)
-                    .map_or(0, crate::ResidentFootprint::bytes);
+                let size = self.resident_footprint(id).map_or(0, crate::ResidentFootprint::bytes);
                 pool.refresh(id, size, priority);
                 eligible.insert(id);
             }
@@ -132,10 +138,7 @@ impl AssetServer {
     /// remain valid; stale pool entries are rechecked under the registry lock.
     pub fn run_eviction(&self, unreferenced_pool_budget_bytes: u64) -> Vec<AssetId> {
         self.update_eviction_pool();
-        let mut pool = self
-            .eviction_pool
-            .lock()
-            .expect("eviction_pool lock poisoned");
+        let mut pool = self.eviction_pool.lock().expect("eviction_pool lock poisoned");
         let mut evicted = Vec::new();
         while pool.total_bytes() > unreferenced_pool_budget_bytes {
             let Some(id) = pool.pop_candidate() else {
@@ -144,9 +147,7 @@ impl AssetServer {
             let removed = self.handles.remove_if(&id, |handle| {
                 handle.ref_count() == 0
                     && handle.state() == acacia_core::AssetState::Loaded
-                    && !handle
-                        .allocation_state()
-                        .is_some_and(|(_, readers)| readers)
+                    && !handle.allocation_state().is_some_and(|(_, readers)| readers)
                     && self.priority_for_eviction(id) != PriorityTier::Critical
             });
             if removed {
@@ -161,24 +162,16 @@ impl AssetServer {
 
     /// Enforce the total resident budget independently of the cache limit.
     /// Reports pressure that cannot be reclaimed without invalidating readers.
-    pub fn enforce_memory_budget(
-        &self,
-        config: &crate::AssetMemoryConfig,
-    ) -> Option<crate::MemoryPressureEvent> {
+    pub fn enforce_memory_budget(&self, config: &crate::AssetMemoryConfig) -> Option<crate::MemoryPressureEvent> {
         self.update_eviction_pool();
         let total_budget = u64::from(config.budget_mb) * 1024 * 1024;
         let cache_budget = u64::from(config.unreferenced_pool_mb) * 1024 * 1024;
         let excess = if total_budget == 0 {
             0
         } else {
-            self.resident_memory()
-                .total_bytes()
-                .saturating_sub(total_budget)
+            self.resident_memory().total_bytes().saturating_sub(total_budget)
         };
-        let target = self
-            .eviction_pool_bytes()
-            .saturating_sub(excess)
-            .min(cache_budget);
+        let target = self.eviction_pool_bytes().saturating_sub(excess).min(cache_budget);
         self.run_eviction(target);
         let usage = self.resident_memory().total_bytes();
         (total_budget > 0 && usage > total_budget).then_some(crate::MemoryPressureEvent {
@@ -190,10 +183,7 @@ impl AssetServer {
 
     /// Total bytes in the unreferenced eviction pool.
     pub fn eviction_pool_bytes(&self) -> u64 {
-        let pool = self
-            .eviction_pool
-            .lock()
-            .expect("eviction_pool lock poisoned");
+        let pool = self.eviction_pool.lock().expect("eviction_pool lock poisoned");
         pool.total_bytes()
     }
 
@@ -227,10 +217,7 @@ impl AssetServer {
     pub fn load_group(&self, group_id: GroupId) -> GroupHandle {
         let all = self.catalogs.all_entries();
         let mut handles: Vec<(AssetId, UntypedHandle)> = Vec::new();
-        for entry in all
-            .into_iter()
-            .filter(|entry| entry.content_group == group_id)
-        {
+        for entry in all.into_iter().filter(|entry| entry.content_group == group_id) {
             self.append_group_handle_for_entry(entry, &mut handles);
         }
         GroupHandle::new(handles)
