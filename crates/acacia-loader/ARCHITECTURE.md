@@ -29,14 +29,14 @@ Package: `acacia-core`. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `server` | `AssetServer`, `AssetEvent`; handle issue in `src/server/core.rs`, the load path and dependencies in `src/server/loading.rs`, `src/server/reload.rs`, release and eviction in `src/server/residency.rs`, dependency-first project import refreshes in `src/server/project_imports.rs` |
+| `server` | `AssetServer`, `AssetEvent`; handle issue in `src/server/core.rs`, the load path and dependencies in `src/server/loading.rs`, `src/server/reload.rs`, release and eviction in `src/server/residency.rs`, dependency-first project import refreshes over `published_outputs` in `src/server/project_imports.rs` |
 | `handle` | `Handle`, `UntypedHandle` and the payload slot; `src/handle/create.rs`, `src/handle/erased.rs` |
 | `loader` | `AssetLoader`, `LoadContext`, `Bytes`, `Text` and their loaders; `ArtifactReader`, the imported bytes a hydrator reads outside the server and where it hands back those that do not decode |
 | `catalog`, `binary_catalog`, `compress` | Catalog trait, layering, TOML catalog; packed catalog codec; group compression |
 | `provider` | Provider traits and implementations; `src/provider/group_reads.rs` shares overlapping reads of one group file |
 | `eviction`, `memory` | Priority tiers, the unreferenced pool and the budget; footprints and the allocation ledger in `src/memory/ledger.rs` |
 | `group_handle`, `plugin`, `error` | `GroupHandle`; `AssetLoaderPlugin` and its systems; `AssetError` |
-| `hot_reload` (`hot-reload`), `development` (`development`) | `HotReloadRequest`, `hot_reload_system`; `DevelopmentCatalog`, `DevelopmentProvider`, exact-target import snapshot mounts (`mount_project_imports`, rejecting absent manifests while accepting published empty ones) and the published objects of loads that did not decode (`decode_failures`) in `src/development/project_import.rs` |
+| `hot_reload` (`hot-reload`), `development` (`development`) | `HotReloadRequest`, `hot_reload_system`; `DevelopmentCatalog`, `DevelopmentProvider`, exact-target import snapshot mounts over `published_outputs` (`mount_project_imports`, rejecting absent manifests while accepting published empty ones) and the published objects of loads that did not decode (`decode_failures`) in `src/development/project_import.rs` |
 | `binary_manifest`, `content_image` | `RuntimeManifest`, `GraphicsManifest`, `RendererManifest`; `ContentImage`, `ContentImageBuilder` |
 | `inspection`, `registry` | The `acacia.loader` inspection provider, which `AssetLoaderPlugin` registers under `std`; private maps and queues |
 

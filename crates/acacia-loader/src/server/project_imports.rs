@@ -30,35 +30,42 @@ impl AssetServer {
         provider: impl AssetProvider,
     ) {
         let previous = self.project_imports.as_ref();
-        let old_manifest = previous.and_then(|mount| mount.store.manifest(&mount.target));
-        let manifest = store.manifest(&target);
+        let old_published: HashMap<AssetId, acacia_asset::ManifestOutput> = previous
+            .and_then(|mount| mount.store.manifest(&mount.target))
+            .map(|old| {
+                old.published_outputs()
+                    .into_iter()
+                    .map(|output| (output.asset_id, output))
+                    .collect()
+            })
+            .unwrap_or_default();
+        let new_published: HashMap<AssetId, acacia_asset::ManifestOutput> = store
+            .manifest(&target)
+            .map(|manifest| {
+                manifest
+                    .published_outputs()
+                    .into_iter()
+                    .map(|output| (output.asset_id, output))
+                    .collect()
+            })
+            .unwrap_or_default();
         let mut changed = HashSet::new();
         let mut removed = Vec::new();
-        if let Some(manifest) = manifest {
-            for output in manifest.all_records().flat_map(|record| &record.outputs) {
-                let id = output.asset_id;
-                let tracked = self.handles.get(&id);
-                let failed = tracked.as_ref().is_some_and(|handle| {
-                    matches!(
-                        handle.state(),
-                        acacia_core::AssetState::Failed | acacia_core::AssetState::Missing
-                    )
-                });
-                if tracked.is_some()
-                    && (old_manifest.and_then(|old| old.output(id)) != Some(output) || failed)
-                {
-                    changed.insert(id);
-                }
+        for (id, output) in &new_published {
+            let tracked = self.handles.get(id);
+            let failed = tracked.as_ref().is_some_and(|handle| {
+                matches!(
+                    handle.state(),
+                    acacia_core::AssetState::Failed | acacia_core::AssetState::Missing
+                )
+            });
+            if tracked.is_some() && (old_published.get(id) != Some(output) || failed) {
+                changed.insert(*id);
             }
         }
-        if let Some(old) = old_manifest {
-            for output in old.all_records().flat_map(|record| &record.outputs) {
-                if manifest
-                    .and_then(|manifest| manifest.output(output.asset_id))
-                    .is_none()
-                {
-                    removed.push(output.asset_id);
-                }
+        for id in old_published.keys() {
+            if !new_published.contains_key(id) {
+                removed.push(*id);
             }
         }
         let (catalog_index, provider_index) = match previous {

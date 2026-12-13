@@ -54,16 +54,14 @@ pub fn mount_project_imports(
         target.cache_key()
     );
     let mut catalog = DevelopmentCatalog::new();
-    for record in manifest.all_records() {
-        for output in &record.outputs {
-            let source = store.registry().lookup(output.asset_id).ok_or_else(|| {
-                AssetRegistryError::Import(format!("imported asset {} has no registry entry", output.asset_id))
-            })?;
-            catalog.register(output.asset_id, &output.type_name, &group, Some(source.key().as_str()));
-            let entry = catalog.entries.last_mut().expect("registered entry");
-            entry.dependencies = output.dependencies.clone();
-            entry.labels = source.labels().to_vec();
-        }
+    for output in manifest.published_outputs() {
+        let source = store.registry().lookup(output.asset_id).ok_or_else(|| {
+            AssetRegistryError::Import(format!("imported asset {} has no registry entry", output.asset_id))
+        })?;
+        catalog.register(output.asset_id, &output.type_name, &group, Some(source.key().as_str()));
+        let entry = catalog.entries.last_mut().expect("registered entry");
+        entry.dependencies = output.dependencies;
+        entry.labels = source.labels().to_vec();
     }
     let provider = ImportProvider {
         store: store.clone(),
@@ -86,7 +84,7 @@ impl AssetProvider for ImportProvider {
             && self
                 .store
                 .manifest(&self.target)
-                .and_then(|manifest| manifest.output(entry.asset_id))
+                .and_then(|manifest| manifest.published_output(entry.asset_id))
                 .is_some()
     }
 

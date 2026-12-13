@@ -537,3 +537,280 @@ fn import_refreshes_defer_dependents_while_a_dependency_reload_is_parked() {
         .collect();
     assert_eq!(reloaded, vec![shader_id, mat_shader_id, mat_inst_id]);
 }
+
+#[test]
+fn compiled_output_transitions_refresh_appear_and_mark_missing_dependencies_first() {
+    use acacia_asset::{CompiledArtifactRef, CompiledOutput, CompiledOutputState, Sha256Digest};
+
+    let stage_bytes = |write: &ProjectImportWrite, name: &str, bytes: &[u8]| -> Sha256Digest {
+        let savepoint = write.begin_savepoint().unwrap();
+        let staged = savepoint.output_dir().join(name);
+        std::fs::write(&staged, bytes).unwrap();
+        let prepared = savepoint.prepare(core::slice::from_ref(&staged)).unwrap();
+        let digest = prepared.outputs().next().unwrap().object_sha256().clone();
+        write.publish_savepoint(prepared).unwrap();
+        digest
+    };
+
+    let project = tempfile::tempdir().unwrap();
+    let target = ImportTarget::editor();
+
+    // Stage 1 raw records stay identical across every generation below; only compiled outputs change.
+    let ids = publish_records(
+        project.path(),
+        &target,
+        &[
+            ("assets/shader.acaciadata", "GameData", b"raw-shader", &[]),
+            ("assets/mat_shader.acaciadata", "GameData", b"raw-mat-shader", &[]),
+            ("assets/mat_inst.acaciadata", "GameData", b"raw-mat-inst", &[]),
+            ("assets/broken.acaciadata", "GameData", b"raw-broken", &[]),
+        ],
+    );
+    let [shader_id, mat_shader_id, mat_inst_id, broken_id] = [ids[0], ids[1], ids[2], ids[3]];
+
+    let commit_compiled = |build: &dyn Fn(&ProjectImportWrite) -> Vec<(AssetId, CompiledOutputState)>| {
+        let mut write = ProjectImportStore::begin_write(project.path()).unwrap();
+        let outputs = build(&write)
+            .into_iter()
+            .map(|(asset_id, state)| CompiledOutput {
+                asset_id,
+                type_name: "GameData".to_owned(),
+                state,
+            })
+            .collect();
+        write.manifest_mut(&target).set_compiled_outputs(outputs, None).unwrap();
+        write.commit().unwrap();
+    };
+
+    commit_compiled(&|write| {
+        let shader_v1 = stage_bytes(write, "shader-v1.bin", b"shader-v1");
+        let mat_shader_v1 = stage_bytes(write, "mat-shader-v1.bin", b"mat-shader-v1");
+        let mat_inst_v1 = stage_bytes(write, "mat-inst-v1.bin", b"mat-inst-v1");
+        vec![
+            (
+                shader_id,
+                CompiledOutputState::Ready {
+                    object_sha256: shader_v1,
+                    dependencies: vec![],
+                    input_sha256: hash_bytes(b"raw-shader"),
+                },
+            ),
+            (
+                mat_shader_id,
+                CompiledOutputState::Ready {
+                    object_sha256: mat_shader_v1,
+                    dependencies: vec![shader_id],
+                    input_sha256: hash_bytes(b"raw-mat-shader"),
+                },
+            ),
+            (
+                mat_inst_id,
+                CompiledOutputState::Ready {
+                    object_sha256: mat_inst_v1,
+                    dependencies: vec![mat_shader_id],
+                    input_sha256: hash_bytes(b"raw-mat-inst"),
+                },
+            ),
+            (
+                broken_id,
+                CompiledOutputState::Failed {
+                    source_path: "assets/broken.acaciadata".to_owned(),
+                    message: "initial compile error".to_owned(),
+                    input_sha256: hash_bytes(b"raw-broken"),
+                    last_good: None,
+                },
+            ),
+        ]
+    });
+
+    let mut server = AssetServer::new();
+    server.register_loader(GameLoader);
+    mount(&mut server, project.path());
+
+    let mat_inst = server.load::<GameData>(mat_inst_id);
+    let mat_shader = server.load::<GameData>(mat_shader_id);
+    let shader = server.load::<GameData>(shader_id);
+    let broken = server.load::<GameData>(broken_id);
+    settle_all(
+        &server,
+        &[
+            (&shader, "shader-v1"),
+            (&mat_shader, "mat-shader-v1"),
+            (&mat_inst, "mat-inst-v1"),
+        ],
+    );
+    assert_eq!(broken.state(), AssetState::Failed);
+    server.drain_events();
+
+    // Update compiled outputs and make the previously failed asset appear as Ready.
+    let shader_v2 = hash_bytes(b"shader-v2");
+    let broken_ready = hash_bytes(b"broken-fixed");
+    commit_compiled(&|write| {
+        let s = stage_bytes(write, "shader-v2.bin", b"shader-v2");
+        let ms = stage_bytes(write, "mat-shader-v2.bin", b"mat-shader-v2");
+        let mi = stage_bytes(write, "mat-inst-v2.bin", b"mat-inst-v2");
+        let br = stage_bytes(write, "broken-ready.bin", b"broken-fixed");
+        vec![
+            (
+                shader_id,
+                CompiledOutputState::Ready {
+                    object_sha256: s,
+                    dependencies: vec![],
+                    input_sha256: hash_bytes(b"raw-shader-v2"),
+                },
+            ),
+            (
+                mat_shader_id,
+                CompiledOutputState::Ready {
+                    object_sha256: ms,
+                    dependencies: vec![shader_id],
+                    input_sha256: hash_bytes(b"raw-mat-shader-v2"),
+                },
+            ),
+            (
+                mat_inst_id,
+                CompiledOutputState::Ready {
+                    object_sha256: mi,
+                    dependencies: vec![mat_shader_id],
+                    input_sha256: hash_bytes(b"raw-mat-inst-v2"),
+                },
+            ),
+            (
+                broken_id,
+                CompiledOutputState::Ready {
+                    object_sha256: br,
+                    dependencies: vec![],
+                    input_sha256: hash_bytes(b"raw-broken-fixed"),
+                },
+            ),
+        ]
+    });
+    mount(&mut server, project.path());
+    settle_all(
+        &server,
+        &[
+            (&shader, "shader-v2"),
+            (&mat_shader, "mat-shader-v2"),
+            (&mat_inst, "mat-inst-v2"),
+            (&broken, "broken-fixed"),
+        ],
+    );
+    let reloaded: Vec<AssetId> = server
+        .drain_events()
+        .into_iter()
+        .filter_map(|event| match event {
+            crate::AssetEvent::Reloaded { id } => Some(id),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(reloaded, vec![shader_id, mat_shader_id, mat_inst_id]);
+
+    // Compatible last_good keeps the handle live without reloading;
+    // uncompiled Failed and BuildOnly mark handles Missing.
+    commit_compiled(&|_write| {
+        vec![
+            (
+                shader_id,
+                CompiledOutputState::Failed {
+                    source_path: "assets/shader.acaciadata".to_owned(),
+                    message: "typo while editing".to_owned(),
+                    input_sha256: hash_bytes(b"raw-shader-v3"),
+                    last_good: Some(CompiledArtifactRef {
+                        object_sha256: shader_v2.clone(),
+                        dependencies: vec![],
+                    }),
+                },
+            ),
+            (
+                mat_shader_id,
+                CompiledOutputState::Failed {
+                    source_path: "assets/mat_shader.acaciadata".to_owned(),
+                    message: "incompatible shader digest".to_owned(),
+                    input_sha256: hash_bytes(b"raw-mat-shader-v3"),
+                    last_good: None,
+                },
+            ),
+            (
+                mat_inst_id,
+                CompiledOutputState::BuildOnly {
+                    input_sha256: hash_bytes(b"raw-mat-inst-v3"),
+                },
+            ),
+            (
+                broken_id,
+                CompiledOutputState::Ready {
+                    object_sha256: broken_ready.clone(),
+                    dependencies: vec![],
+                    input_sha256: hash_bytes(b"raw-broken-fixed"),
+                },
+            ),
+        ]
+    });
+    mount(&mut server, project.path());
+    server.process_dependencies();
+    assert_eq!(shader.state(), AssetState::Loaded);
+    assert_eq!(shader.get().unwrap().0, "shader-v2");
+    assert_eq!(mat_shader.state(), AssetState::Missing);
+    assert!(mat_shader.get().is_none());
+    assert!(!server.has_catalog_entry(mat_shader_id));
+    assert_eq!(mat_inst.state(), AssetState::Missing);
+    assert!(mat_inst.get().is_none());
+    assert!(!server.has_catalog_entry(mat_inst_id));
+    let events = server.drain_events();
+    assert!(
+        events
+            .iter()
+            .all(|event| !matches!(event, crate::AssetEvent::Reloaded { id } if *id == shader_id)),
+        "unchanged last_good must not trigger a redundant reload: {events:?}"
+    );
+
+    // Recover the Missing handles once compiled outputs reappear.
+    commit_compiled(&|write| {
+        let ms = stage_bytes(write, "mat-shader-v3.bin", b"mat-shader-v3");
+        let mi = stage_bytes(write, "mat-inst-v3.bin", b"mat-inst-v3");
+        vec![
+            (
+                shader_id,
+                CompiledOutputState::Ready {
+                    object_sha256: shader_v2.clone(),
+                    dependencies: vec![],
+                    input_sha256: hash_bytes(b"raw-shader-v4"),
+                },
+            ),
+            (
+                mat_shader_id,
+                CompiledOutputState::Ready {
+                    object_sha256: ms,
+                    dependencies: vec![shader_id],
+                    input_sha256: hash_bytes(b"raw-mat-shader-v4"),
+                },
+            ),
+            (
+                mat_inst_id,
+                CompiledOutputState::Ready {
+                    object_sha256: mi,
+                    dependencies: vec![mat_shader_id],
+                    input_sha256: hash_bytes(b"raw-mat-inst-v4"),
+                },
+            ),
+            (
+                broken_id,
+                CompiledOutputState::Ready {
+                    object_sha256: broken_ready.clone(),
+                    dependencies: vec![],
+                    input_sha256: hash_bytes(b"raw-broken-fixed"),
+                },
+            ),
+        ]
+    });
+    mount(&mut server, project.path());
+    settle_all(
+        &server,
+        &[
+            (&shader, "shader-v2"),
+            (&mat_shader, "mat-shader-v3"),
+            (&mat_inst, "mat-inst-v3"),
+            (&broken, "broken-fixed"),
+        ],
+    );
+}
