@@ -458,3 +458,109 @@ fn vector_dictionary_and_set_normalization_match_managed_equality() {
     let bytes = dynamic_value_to_binary(&rotations, &set).unwrap();
     assert_eq!(i32::from_le_bytes(bytes[..4].try_into().unwrap()), 2);
 }
+
+#[test]
+fn dynamic_f64_scalar_and_fixed_blob_f64_vectors_and_rid_round_trip() {
+    let f64_field = DynamicFieldEntry {
+        former_names: Vec::new(),
+        replication: Default::default(),
+        element_layout: Vec::new(),
+        key_layout: Vec::new(),
+        value_layout: Vec::new(),
+        kind: DynamicFieldKind::Scalar,
+        element_tag: 0,
+        key_tag: 0,
+        value_tag: DYNAMIC_TAG_F64,
+        name: "Precise".to_owned(),
+    };
+    let encoded = dynamic_value_to_binary(&acacia_binary::Value::Float(-0.0), &f64_field).unwrap();
+    assert_eq!(encoded, 0.0f64.to_le_bytes());
+    let encoded = dynamic_value_to_binary(&acacia_binary::Value::Float(12.25), &f64_field).unwrap();
+    assert_eq!(encoded, 12.25f64.to_le_bytes());
+    assert_eq!(
+        dynamic_binary_to_value(&encoded, &f64_field),
+        Some(acacia_binary::Value::Float(12.25))
+    );
+
+    let fixed_fields = vec![
+        FieldEntry {
+            former_names: Vec::new(),
+            replication: Default::default(),
+            type_tag: 3,
+            ecs_offset: 0,
+            name: "Precise".to_owned(),
+        },
+        FieldEntry {
+            former_names: Vec::new(),
+            replication: Default::default(),
+            type_tag: 8,
+            ecs_offset: 8,
+            name: "Vec2".to_owned(),
+        },
+        FieldEntry {
+            former_names: Vec::new(),
+            replication: Default::default(),
+            type_tag: 9,
+            ecs_offset: 16,
+            name: "Vec3".to_owned(),
+        },
+        FieldEntry {
+            former_names: Vec::new(),
+            replication: Default::default(),
+            type_tag: 10,
+            ecs_offset: 28,
+            name: "Vec4".to_owned(),
+        },
+        FieldEntry {
+            former_names: Vec::new(),
+            replication: Default::default(),
+            type_tag: 11,
+            ecs_offset: 44,
+            name: "Quat".to_owned(),
+        },
+        FieldEntry {
+            former_names: Vec::new(),
+            replication: Default::default(),
+            type_tag: FIELD_TAG_REFERENCE_RID,
+            ecs_offset: 64,
+            name: "Ability".to_owned(),
+        },
+    ];
+    let floats = |vals: &[f64]| {
+        acacia_binary::Value::Array(vals.iter().copied().map(acacia_binary::Value::Float).collect())
+    };
+    let mut table = acacia_binary::Table::new();
+    table.insert("Precise".to_owned(), acacia_binary::Value::Float(9.5));
+    table.insert("Vec2".to_owned(), floats(&[1.0, 2.0]));
+    table.insert("Vec3".to_owned(), floats(&[3.0, 4.0, 5.0]));
+    table.insert("Vec4".to_owned(), floats(&[6.0, 7.0, 8.0, 9.0]));
+    table.insert("Quat".to_owned(), floats(&[0.25, 0.5, 0.75, 1.0]));
+    table.insert(
+        "Ability".to_owned(),
+        acacia_binary::Value::Integer(MAX_REFERENCE_RID as i64),
+    );
+
+    let blob = value_table_to_blob(&table, &fixed_fields, 72);
+    assert_eq!(f64::from_le_bytes(blob[0..8].try_into().unwrap()), 9.5);
+    assert_eq!(f32::from_le_bytes(blob[8..12].try_into().unwrap()), 1.0);
+    assert_eq!(f32::from_le_bytes(blob[12..16].try_into().unwrap()), 2.0);
+    assert_eq!(f32::from_le_bytes(blob[16..20].try_into().unwrap()), 3.0);
+    assert_eq!(f32::from_le_bytes(blob[20..24].try_into().unwrap()), 4.0);
+    assert_eq!(f32::from_le_bytes(blob[24..28].try_into().unwrap()), 5.0);
+    assert_eq!(f32::from_le_bytes(blob[28..32].try_into().unwrap()), 6.0);
+    assert_eq!(f32::from_le_bytes(blob[40..44].try_into().unwrap()), 9.0);
+    assert_eq!(f32::from_le_bytes(blob[44..48].try_into().unwrap()), 0.25);
+    assert_eq!(f32::from_le_bytes(blob[56..60].try_into().unwrap()), 1.0);
+    assert_eq!(
+        u64::from_le_bytes(blob[64..72].try_into().unwrap()),
+        MAX_REFERENCE_RID
+    );
+
+    let mut strict_blob = vec![0u8; 72];
+    try_apply_value_table_to_blob(&table, &fixed_fields, &mut strict_blob).unwrap();
+    assert_eq!(strict_blob, blob);
+
+    let mut negative_rid = acacia_binary::Table::new();
+    negative_rid.insert("Ability".to_owned(), acacia_binary::Value::Integer(-1));
+    assert!(try_apply_value_table_to_blob(&negative_rid, &fixed_fields, &mut strict_blob).is_err());
+}

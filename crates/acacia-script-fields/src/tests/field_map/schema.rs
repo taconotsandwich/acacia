@@ -5,12 +5,12 @@ use crate::field_map::BEHAVIOR_MANIFEST_SCHEMA;
 use super::container::MAGIC;
 use super::dynamic_field::{dictionary_row, is_null_value, null_value};
 use super::{
-    AggregateLeaf, DYNAMIC_TAG_AGGREGATE, DYNAMIC_TAG_BOOL, DYNAMIC_TAG_CHAR, DYNAMIC_TAG_F32, DYNAMIC_TAG_I8,
-    DYNAMIC_TAG_I16, DYNAMIC_TAG_I32, DYNAMIC_TAG_QUATERNION, DYNAMIC_TAG_STRING, DYNAMIC_TAG_U16, DYNAMIC_TAG_U32,
-    DYNAMIC_TAG_U64, DYNAMIC_TAG_VECTOR2, DYNAMIC_TAG_VECTOR3, DYNAMIC_TAG_VECTOR4, DynamicFieldDefault,
-    DynamicFieldEntry, DynamicFieldKind, DynamicReferenceRole, FIELD_MAP_VERSION, FIELD_TAG_ASSET_REF,
-    FIELD_TAG_NODE_REF, FIELD_TAG_REFERENCE_RID, FieldBlobEntry, FieldEntry, FieldMapMetadata, FieldMapResource,
-    MAX_REFERENCE_RID, ReferenceBinding, ReferenceContract, ReferenceContractId, ReferenceFieldRole,
+    AggregateLeaf, DYNAMIC_TAG_AGGREGATE, DYNAMIC_TAG_BOOL, DYNAMIC_TAG_CHAR, DYNAMIC_TAG_F32, DYNAMIC_TAG_F64,
+    DYNAMIC_TAG_I8, DYNAMIC_TAG_I16, DYNAMIC_TAG_I32, DYNAMIC_TAG_QUATERNION, DYNAMIC_TAG_STRING, DYNAMIC_TAG_U16,
+    DYNAMIC_TAG_U32, DYNAMIC_TAG_U64, DYNAMIC_TAG_VECTOR2, DYNAMIC_TAG_VECTOR3, DYNAMIC_TAG_VECTOR4,
+    DynamicFieldDefault, DynamicFieldEntry, DynamicFieldKind, DynamicReferenceRole, FIELD_MAP_VERSION,
+    FIELD_TAG_ASSET_REF, FIELD_TAG_NODE_REF, FIELD_TAG_REFERENCE_RID, FieldBlobEntry, FieldEntry, FieldMapMetadata,
+    FieldMapResource, MAX_REFERENCE_RID, ReferenceBinding, ReferenceContract, ReferenceContractId, ReferenceFieldRole,
     ReferenceImplementer, ReferenceTypeEntry, ReplicationPolicy, SerializedTypeOwnerKind, blob_to_value_table,
     dynamic_binary_to_value, dynamic_value_to_binary, load_field_map, load_named_field_map, parse_field_map,
     parse_named_field_map, remap_dynamic_node_refs, try_apply_value_table_to_blob, validate_dynamic_field_payload,
@@ -616,4 +616,265 @@ fn interpolation_policy_accepts_only_fixed_float_vector_and_quaternion_fields() 
         value_layout: Vec::new(),
     });
     assert!(crate::field_map::reflection::canonical_network_schema_id(&entry).is_err());
+}
+
+#[test]
+fn replace_script_reference_fields_populates_and_replaces_registry_entries() {
+    use crate::{
+        ScriptReferenceField, ScriptReferenceFieldRegistry, ScriptReferenceFieldShape,
+        ScriptReferenceValueShape,
+    };
+
+    let old_id = xxhash_rust::xxh64::xxh64(b"Game.OldScript", 0);
+    let old_entry = crate::field_map::reflection::seal_script_layout_fingerprint(FieldBlobEntry {
+        network_schema_id: 0,
+        type_id: old_id,
+        layout_fingerprint: 0,
+        blob_size: 16,
+        blob_alignment: 1,
+        fields: vec![FieldEntry {
+            former_names: Vec::new(),
+            replication: Default::default(),
+            type_tag: FIELD_TAG_NODE_REF,
+            ecs_offset: 0,
+            name: "Legacy".to_owned(),
+        }],
+        dynamic_fields: Vec::new(),
+        default_blob: vec![0; 16],
+        dynamic_defaults: Vec::new(),
+    })
+    .unwrap();
+    let mut previous = FieldMapResource::from_entries(vec![old_entry]);
+    previous.register_name("Game.OldScript".to_owned(), old_id);
+
+    let next_id = xxhash_rust::xxh64::xxh64(b"Game.NextScript", 0);
+    let next_entry = crate::field_map::reflection::seal_script_layout_fingerprint(FieldBlobEntry {
+        network_schema_id: 0,
+        type_id: next_id,
+        layout_fingerprint: 0,
+        blob_size: 16,
+        blob_alignment: 1,
+        fields: vec![FieldEntry {
+            former_names: Vec::new(),
+            replication: Default::default(),
+            type_tag: FIELD_TAG_NODE_REF,
+            ecs_offset: 0,
+            name: "Target".to_owned(),
+        }],
+        dynamic_fields: vec![
+            DynamicFieldEntry {
+                former_names: Vec::new(),
+                replication: Default::default(),
+                kind: DynamicFieldKind::List,
+                element_tag: FIELD_TAG_NODE_REF,
+                key_tag: 0,
+                value_tag: 0,
+                name: "Targets".to_owned(),
+                element_layout: Vec::new(),
+                key_layout: Vec::new(),
+                value_layout: Vec::new(),
+            },
+            DynamicFieldEntry {
+                former_names: Vec::new(),
+                replication: Default::default(),
+                kind: DynamicFieldKind::Dictionary,
+                element_tag: 0,
+                key_tag: DYNAMIC_TAG_STRING,
+                value_tag: DYNAMIC_TAG_AGGREGATE,
+                name: "Nested".to_owned(),
+                element_layout: Vec::new(),
+                key_layout: Vec::new(),
+                value_layout: vec![AggregateLeaf {
+                    path: "Node".to_owned(),
+                    tag: FIELD_TAG_NODE_REF,
+                    former_names: Vec::new(),
+                }],
+            },
+        ],
+        default_blob: vec![0; 16],
+        dynamic_defaults: Vec::new(),
+    })
+    .unwrap();
+    let mut next = FieldMapResource::from_entries(vec![next_entry]);
+    next.register_name("Game.NextScript".to_owned(), next_id);
+
+    let mut registry = ScriptReferenceFieldRegistry::new();
+    super::reflection::replace_script_reference_fields(&mut registry, None, &previous).unwrap();
+    assert!(registry.contains_script("Game.OldScript"));
+    assert_eq!(
+        registry.fields("Game.OldScript"),
+        Some([ScriptReferenceField::direct("Legacy")].as_slice())
+    );
+
+    super::reflection::replace_script_reference_fields(&mut registry, Some(&previous), &next)
+        .unwrap();
+    assert!(!registry.contains_script("Game.OldScript"));
+    assert_eq!(
+        registry.fields("Game.NextScript"),
+        Some(
+            [
+                ScriptReferenceField::direct("Target"),
+                ScriptReferenceField {
+                    name: "Targets".to_owned(),
+                    shape: ScriptReferenceFieldShape::Sequence(ScriptReferenceValueShape::Direct),
+                },
+                ScriptReferenceField {
+                    name: "Nested".to_owned(),
+                    shape: ScriptReferenceFieldShape::Dictionary {
+                        key: None,
+                        value: Some(ScriptReferenceValueShape::Nested(vec!["Node".to_owned()])),
+                    },
+                },
+            ]
+            .as_slice()
+        )
+    );
+}
+
+#[test]
+fn dynamic_field_entry_contains_reference_rid_covers_every_kind_and_role() {
+    let make = |kind, element_tag, key_tag, value_tag, element_layout, key_layout, value_layout| {
+        DynamicFieldEntry {
+            former_names: Vec::new(),
+            replication: Default::default(),
+            kind,
+            element_tag,
+            key_tag,
+            value_tag,
+            name: "Field".to_owned(),
+            element_layout,
+            key_layout,
+            value_layout,
+        }
+    };
+    let leaf = |tag| {
+        vec![AggregateLeaf {
+            path: "Item".to_owned(),
+            tag,
+            former_names: Vec::new(),
+        }]
+    };
+
+    assert!(!make(
+        DynamicFieldKind::Scalar,
+        0,
+        0,
+        DYNAMIC_TAG_I32,
+        vec![],
+        vec![],
+        vec![]
+    )
+    .contains_reference_rid());
+    assert!(make(
+        DynamicFieldKind::Scalar,
+        0,
+        0,
+        FIELD_TAG_REFERENCE_RID,
+        vec![],
+        vec![],
+        vec![]
+    )
+    .contains_reference_rid());
+    assert!(!make(
+        DynamicFieldKind::Scalar,
+        0,
+        0,
+        DYNAMIC_TAG_AGGREGATE,
+        vec![],
+        vec![],
+        leaf(DYNAMIC_TAG_I32)
+    )
+    .contains_reference_rid());
+    assert!(make(
+        DynamicFieldKind::Scalar,
+        0,
+        0,
+        DYNAMIC_TAG_AGGREGATE,
+        vec![],
+        vec![],
+        leaf(FIELD_TAG_REFERENCE_RID)
+    )
+    .contains_reference_rid());
+
+    assert!(!make(
+        DynamicFieldKind::List,
+        DYNAMIC_TAG_I32,
+        0,
+        0,
+        vec![],
+        vec![],
+        vec![]
+    )
+    .contains_reference_rid());
+    assert!(make(
+        DynamicFieldKind::List,
+        FIELD_TAG_REFERENCE_RID,
+        0,
+        0,
+        vec![],
+        vec![],
+        vec![]
+    )
+    .contains_reference_rid());
+    assert!(!make(
+        DynamicFieldKind::Array,
+        DYNAMIC_TAG_AGGREGATE,
+        0,
+        0,
+        leaf(DYNAMIC_TAG_I32),
+        vec![],
+        vec![]
+    )
+    .contains_reference_rid());
+    assert!(make(
+        DynamicFieldKind::Set,
+        DYNAMIC_TAG_AGGREGATE,
+        0,
+        0,
+        leaf(FIELD_TAG_REFERENCE_RID),
+        vec![],
+        vec![]
+    )
+    .contains_reference_rid());
+
+    assert!(!make(
+        DynamicFieldKind::Dictionary,
+        0,
+        DYNAMIC_TAG_I32,
+        DYNAMIC_TAG_I32,
+        vec![],
+        vec![],
+        vec![]
+    )
+    .contains_reference_rid());
+    assert!(make(
+        DynamicFieldKind::Dictionary,
+        0,
+        DYNAMIC_TAG_I32,
+        FIELD_TAG_REFERENCE_RID,
+        vec![],
+        vec![],
+        vec![]
+    )
+    .contains_reference_rid());
+    assert!(!make(
+        DynamicFieldKind::Dictionary,
+        0,
+        DYNAMIC_TAG_I32,
+        DYNAMIC_TAG_AGGREGATE,
+        vec![],
+        vec![],
+        leaf(DYNAMIC_TAG_I32)
+    )
+    .contains_reference_rid());
+    assert!(make(
+        DynamicFieldKind::Dictionary,
+        0,
+        DYNAMIC_TAG_I32,
+        DYNAMIC_TAG_AGGREGATE,
+        vec![],
+        vec![],
+        leaf(FIELD_TAG_REFERENCE_RID)
+    )
+    .contains_reference_rid());
 }

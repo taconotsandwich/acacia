@@ -178,3 +178,44 @@ fn malformed_and_null_payloads_are_distinct() {
         Err(HashCollectionError::MalformedPayload)
     );
 }
+
+#[test]
+fn hash_collection_error_display_and_f64_inequality() {
+    let one = 1.5f64.to_le_bytes();
+    let two = 2.5f64.to_le_bytes();
+    assert!(scalar_equal(DYNAMIC_TAG_F64, &one, &one).unwrap());
+    assert!(!scalar_equal(DYNAMIC_TAG_F64, &one, &two).unwrap());
+    assert_ne!(
+        scalar_hash(DYNAMIC_TAG_F64, &one).unwrap(),
+        scalar_hash(DYNAMIC_TAG_F64, &two).unwrap()
+    );
+    assert_eq!(
+        scalar_equal(DYNAMIC_TAG_F64, &[0; 4], &[0; 4]),
+        Err(HashCollectionError::MalformedPayload)
+    );
+
+    assert_eq!(
+        HashCollectionError::FieldNotFound.to_string(),
+        "dynamic collection field was not found"
+    );
+    assert_eq!(
+        HashCollectionError::WrongEncoding.to_string(),
+        "dynamic collection is not binary encoded"
+    );
+    assert_eq!(
+        HashCollectionError::NullCollection.to_string(),
+        "dynamic collection is null"
+    );
+    assert_eq!(
+        HashCollectionError::InvalidTag(99).to_string(),
+        "unsupported dynamic scalar tag 99"
+    );
+    assert_eq!(
+        HashCollectionError::InvalidElement.to_string(),
+        "invalid encoded dynamic collection element"
+    );
+    assert_eq!(
+        HashCollectionError::MalformedPayload.to_string(),
+        "malformed dynamic collection payload"
+    );
+}

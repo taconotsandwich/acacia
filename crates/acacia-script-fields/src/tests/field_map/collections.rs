@@ -420,6 +420,42 @@ fn dynamic_int_array_wire_format_is_unchanged_and_additive() {
 }
 
 #[test]
+fn null_marker_requires_exact_single_true_entry() {
+    let field = DynamicFieldEntry {
+        former_names: Vec::new(),
+        replication: Default::default(),
+        element_layout: Vec::new(),
+        key_layout: Vec::new(),
+        value_layout: Vec::new(),
+        kind: DynamicFieldKind::List,
+        element_tag: DYNAMIC_TAG_I32,
+        key_tag: 0,
+        value_tag: 0,
+        name: "Scores".to_owned(),
+    };
+    let mut single_false = acacia_binary::Table::new();
+    single_false.insert(
+        super::dynamic_field::NULL_MARKER_KEY.to_owned(),
+        acacia_binary::Value::Boolean(false),
+    );
+    assert_eq!(
+        dynamic_value_to_binary(&acacia_binary::Value::Table(single_false), &field),
+        None
+    );
+
+    let mut extra_key = acacia_binary::Table::new();
+    extra_key.insert(
+        super::dynamic_field::NULL_MARKER_KEY.to_owned(),
+        acacia_binary::Value::Boolean(true),
+    );
+    extra_key.insert("Extra".to_owned(), acacia_binary::Value::Integer(1));
+    assert_eq!(
+        dynamic_value_to_binary(&acacia_binary::Value::Table(extra_key), &field),
+        None
+    );
+}
+
+#[test]
 fn dynamic_node_ref_array_round_trips_as_uuid_strings() {
     // A single-dimension array of node/component references serializes each
     // element as the same 16-byte UUID slot the fixed ref field uses, with an
