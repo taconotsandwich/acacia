@@ -392,7 +392,7 @@ fn read_field_blob_entry(
         .as_object()
         .ok_or_else(|| invalid_data("field-map declaration defaults must be a JSON object"))?;
     validate_default_keys(defaults, &fields, &dynamic_fields)?;
-    validate_reference_defaults(defaults, &fields, &dynamic_fields, bindings, owner_kind, type_id)?;
+    validate_reference_defaults(defaults, &dynamic_fields, bindings, owner_kind, type_id)?;
 
     let default_blob = encode_fixed_defaults(defaults, &fields, blob_size as usize)?;
     let mut dynamic_defaults = Vec::with_capacity(dynamic_fields.len());

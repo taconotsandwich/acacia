@@ -136,7 +136,6 @@ pub(super) fn validate_type_name(value: &str, context: &str) -> io::Result<()> {
 
 pub(super) fn validate_reference_defaults(
     defaults: &serde_json::Map<String, JsonValue>,
-    fields: &[FieldEntry],
     dynamic_fields: &[DynamicFieldEntry],
     bindings: &[ReferenceBinding],
     owner_kind: SerializedTypeOwnerKind,
@@ -157,15 +156,6 @@ pub(super) fn validate_reference_defaults(
                 if !is_null_reference_default(field_default) {
                     return Err(invalid_data(format!(
                         "declaration default for reference field {} must be null or RID zero",
-                        binding.field_name
-                    )));
-                }
-                if !fields
-                    .iter()
-                    .any(|field| field.name == binding.field_name && field.type_tag == FIELD_TAG_REFERENCE_RID)
-                {
-                    return Err(invalid_data(format!(
-                        "reference binding for {} does not match a fixed RID field",
                         binding.field_name
                     )));
                 }
