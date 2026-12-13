@@ -365,3 +365,136 @@ fn funnel_across_three_tiles_matches_single_mesh() {
         tiled_path.waypoints()
     );
 }
+
+fn single_triangle_tiled(verts: [Vec3; 3]) -> TiledNavMesh {
+    let vertices = verts.to_vec();
+    let mut vertex_indices = [NavMeshPolygon3D::SENTINEL; 6];
+    vertex_indices[0] = 0;
+    vertex_indices[1] = 1;
+    vertex_indices[2] = 2;
+    let polygons = vec![NavMeshPolygon3D {
+        vertex_indices,
+        neighbors: [NavMeshPolygon3D::SENTINEL; 6],
+        vertex_count: 3,
+        area: AREA_WALKABLE,
+    }];
+    let bvh = NavBvh::build(&polygons, &vertices);
+    let mut mesh = NavMesh3D::new(0);
+    mesh.set_for_test(vertices, polygons, vec![AREA_WALKABLE], bvh);
+
+    let tile_size = 10.0;
+    let coord = TileCoord::new(0, 0);
+    let tiled = TiledNavMesh::new(tile_size, 0);
+    tiled.load_tile(coord, NavMeshTile::from_navmesh(&mesh, coord, tile_size));
+    tiled
+}
+
+#[test]
+fn find_nearest_poly_classifies_interior_exterior_and_slanted_edges() {
+    let extents = Vec3::new(3.0, 2.0, 3.0);
+
+    // Outside point aligned with vertex V1's Z must project to the left edge
+    // instead of reporting inside; (2.2, 1.0) sits outside slanted edge V0->V1.
+    let q1 = TiledNavMeshQuery::new(Arc::new(single_triangle_tiled([
+        Vec3::new(0.0, 0.0, 0.0),
+        Vec3::new(4.0, 0.0, 2.0),
+        Vec3::new(0.0, 0.0, 4.0),
+    ])));
+    let (_, proj_vertex_z) = q1
+        .find_nearest_poly(Vec3::new(-1.0, 0.0, 2.0), extents)
+        .expect("vertex-z exterior point within extents");
+    assert!(approx_eq(proj_vertex_z, Vec3::new(0.0, 0.0, 2.0)));
+
+    let outside_slanted = Vec3::new(2.2, 0.0, 1.0);
+    let (_, proj_slanted) = q1
+        .find_nearest_poly(outside_slanted, extents)
+        .expect("slanted-edge exterior point within extents");
+    assert!(
+        proj_slanted.distance(outside_slanted) > 0.05,
+        "outside point near slanted edge must snap to boundary, got {proj_slanted:?}"
+    );
+
+    // Non-zero zi tests edge-Z subtraction and scaling.
+    let q2 = TiledNavMeshQuery::new(Arc::new(single_triangle_tiled([
+        Vec3::new(0.0, 0.0, 1.0),
+        Vec3::new(4.0, 0.0, 3.0),
+        Vec3::new(0.0, 0.0, 5.0),
+    ])));
+    let inside_offset = Vec3::new(1.7, 0.0, 2.0);
+    let (_, proj_inside) = q2
+        .find_nearest_poly(inside_offset, extents)
+        .expect("interior point must project to itself");
+    assert_eq!(proj_inside, inside_offset);
+
+    // Point sitting exactly on the slanted left edge (0,0)-(1,3) at z = 1.0 is
+    // kept verbatim by the ray-cast branch without boundary re-projection drift.
+    let q3 = TiledNavMeshQuery::new(Arc::new(single_triangle_tiled([
+        Vec3::new(0.0, 0.0, 0.0),
+        Vec3::new(4.0, 0.0, 0.0),
+        Vec3::new(1.0, 0.0, 3.0),
+    ])));
+    let on_left_edge = Vec3::new(1.0_f32 / 3.0_f32, 0.0, 1.0);
+    let (_, proj_edge) = q3
+        .find_nearest_poly(on_left_edge, extents)
+        .expect("slanted edge point within extents");
+    assert_eq!(proj_edge, on_left_edge);
+}
+
+#[test]
+fn cross_tile_funnel_omits_goal_when_distance_squared_equals_threshold() {
+    // Build a 3-quad L-bend around the origin across tiles (-1, 0), (0, 0), and
+    // (0, -1), each 10x10 so the shared corner is exactly Vec3::ZERO.
+    let vertices = vec![
+        Vec3::new(-10.0, 0.0, 0.0),  // 0
+        Vec3::new(0.0, 0.0, 0.0),    // 1: shared corner
+        Vec3::new(0.0, 0.0, 10.0),   // 2
+        Vec3::new(-10.0, 0.0, 10.0), // 3
+        Vec3::new(10.0, 0.0, 0.0),   // 4
+        Vec3::new(10.0, 0.0, 10.0),  // 5
+        Vec3::new(0.0, 0.0, -10.0),  // 6
+        Vec3::new(10.0, 0.0, -10.0), // 7
+    ];
+    let s = NavMeshPolygon3D::SENTINEL;
+    let polygons = vec![
+        // Poly 0 in tile (-1, 0): [-10, 0] x [0, 10], east edge (1->2) borders poly 1.
+        NavMeshPolygon3D {
+            vertex_indices: [0, 1, 2, 3, s, s],
+            neighbors: [s, 1, s, s, s, s],
+            vertex_count: 4,
+            area: AREA_WALKABLE,
+        },
+        // Poly 1 in tile (0, 0): [0, 10] x [0, 10], south edge (1->4) borders poly 2,
+        // west edge (2->1) borders poly 0.
+        NavMeshPolygon3D {
+            vertex_indices: [1, 4, 5, 2, s, s],
+            neighbors: [2, s, s, 0, s, s],
+            vertex_count: 4,
+            area: AREA_WALKABLE,
+        },
+        // Poly 2 in tile (0, -1): [0, 10] x [-10, 0], north edge (4->1) borders poly 1.
+        NavMeshPolygon3D {
+            vertex_indices: [6, 7, 4, 1, s, s],
+            neighbors: [s, s, 1, s, s, s],
+            vertex_count: 4,
+            area: AREA_WALKABLE,
+        },
+    ];
+    let bvh = NavBvh::build(&polygons, &vertices);
+    let mut mesh = NavMesh3D::new(0);
+    mesh.set_for_test(vertices, polygons, vec![AREA_WALKABLE; 3], bvh);
+
+    let tile_size = 10.0;
+    let tiled = TiledNavMesh::new(tile_size, 0);
+    for coord in [TileCoord::new(-1, 0), TileCoord::new(0, 0), TileCoord::new(0, -1)] {
+        tiled.load_tile(coord, NavMeshTile::from_navmesh(&mesh, coord, tile_size));
+    }
+
+    let query = TiledNavMeshQuery::new(Arc::new(tiled));
+    let start = Vec3::new(-5.0, 0.0, 1.0);
+    // Corner at Vec3::ZERO has distance_squared(goal) == (6e-6)^2 + (-8e-6)^2 == 1e-10.
+    let goal = Vec3::new(6e-6, 0.0, -8e-6);
+    assert_eq!(Vec3::ZERO.distance_squared(goal), 1e-10_f32);
+
+    let path = query.find_path(start, goal);
+    assert_eq!(path.waypoints(), &[start, Vec3::ZERO]);
+}

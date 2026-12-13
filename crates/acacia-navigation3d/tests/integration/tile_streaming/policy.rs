@@ -257,3 +257,123 @@ fn tick_streaming_handles_corrupt_bytes() {
         "corrupt tile must not be present in the loaded set"
     );
 }
+
+fn capture_warn_messages<R>(run: impl FnOnce() -> R) -> (R, Vec<String>) {
+    use std::cell::RefCell;
+    use std::sync::Once;
+
+    thread_local! {
+        static CAPTURED: RefCell<Option<Vec<String>>> = const { RefCell::new(None) };
+    }
+
+    struct WarnLogs;
+
+    impl tracing::Subscriber for WarnLogs {
+        fn enabled(&self, _: &tracing::Metadata<'_>) -> bool {
+            true
+        }
+
+        fn new_span(&self, _: &tracing::span::Attributes<'_>) -> tracing::span::Id {
+            tracing::span::Id::from_u64(1)
+        }
+
+        fn record(&self, _: &tracing::span::Id, _: &tracing::span::Record<'_>) {}
+
+        fn record_follows_from(&self, _: &tracing::span::Id, _: &tracing::span::Id) {}
+
+        fn event(&self, event: &tracing::Event<'_>) {
+            if *event.metadata().level() != tracing::Level::WARN {
+                return;
+            }
+            struct Message(String);
+            impl tracing::field::Visit for Message {
+                fn record_debug(&mut self, field: &tracing::field::Field, value: &dyn std::fmt::Debug) {
+                    if field.name() == "message" {
+                        self.0 = format!("{value:?}");
+                    }
+                }
+            }
+            CAPTURED.with_borrow_mut(|captured| {
+                if let Some(captured) = captured {
+                    let mut message = Message(String::new());
+                    event.record(&mut message);
+                    captured.push(message.0);
+                }
+            });
+        }
+
+        fn enter(&self, _: &tracing::span::Id) {}
+
+        fn exit(&self, _: &tracing::span::Id) {}
+    }
+
+    struct ResetGuard;
+    impl Drop for ResetGuard {
+        fn drop(&mut self) {
+            CAPTURED.set(None);
+        }
+    }
+
+    static INSTALL: Once = Once::new();
+    INSTALL.call_once(|| {
+        let _ = tracing::subscriber::set_global_default(WarnLogs);
+    });
+
+    CAPTURED.set(Some(Vec::new()));
+    let _guard = ResetGuard;
+    let out = run();
+    let logs = CAPTURED.take().unwrap_or_default();
+    (out, logs)
+}
+
+#[test]
+fn tick_streaming_warns_only_when_in_range_exceeds_budget() {
+    let dir = write_grid_tiles_to_tempdir();
+    let tiled = TiledNavMesh::new(TILE_SIZE, 0);
+    let parent_mesh = build_grid_navmesh(48);
+    for tx in 0..3 {
+        for tz in 0..3 {
+            let coord = TileCoord::new(tx, tz);
+            tiled.load_tile(coord, NavMeshTile::from_navmesh(&parent_mesh, coord, TILE_SIZE));
+        }
+    }
+    tiled.set_streaming_source(Arc::new(FilesystemTileSource::new(dir.path())));
+    let rt = build_runtime();
+
+    // 9 tiles loaded and all 9 are in range, exceeding max_loaded_tiles = 4.
+    tiled.set_streaming_policy(TileStreamingPolicy {
+        anchor: Vec3::new(24.0, 0.0, 24.0),
+        prefetch_radius: 12.0,
+        max_loaded_tiles: 4,
+        ..Default::default()
+    });
+    let (over_budget_tick, over_budget_warns) =
+        capture_warn_messages(|| rt.block_on(async { tiled.tick_streaming(&tokio::runtime::Handle::current()) }));
+    assert_eq!(over_budget_tick.excess_in_range, 5);
+    assert!(
+        over_budget_warns
+            .iter()
+            .any(|msg| msg.contains("in-range tiles exceed max_loaded_tiles budget")),
+        "expected budget warning when in_range (9) > budget (4), got {over_budget_warns:?}"
+    );
+
+    // 9 tiles still loaded, but anchoring on the corner (16, 16) with radius 1
+    // keeps exactly 4 tiles in range, matching max_loaded_tiles = 4 without warning.
+    tiled.set_streaming_policy(TileStreamingPolicy {
+        anchor: Vec3::new(16.0, 0.0, 16.0),
+        prefetch_radius: 1.0,
+        max_loaded_tiles: 4,
+        ..Default::default()
+    });
+    let (exact_budget_tick, exact_budget_warns) =
+        capture_warn_messages(|| rt.block_on(async { tiled.tick_streaming(&tokio::runtime::Handle::current()) }));
+    assert_eq!(exact_budget_tick.excess_in_range, 0);
+    assert_eq!(exact_budget_tick.unloaded, 5);
+    assert_eq!(tiled.loaded_tile_count(), 4);
+    assert!(
+        !exact_budget_warns
+            .iter()
+            .any(|msg| msg.contains("in-range tiles exceed max_loaded_tiles budget")),
+        "unexpected budget warning when in_range (4) == budget (4), got {exact_budget_warns:?}"
+    );
+}
