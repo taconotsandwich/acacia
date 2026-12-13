@@ -80,11 +80,17 @@ fn scoped_cli_features_include_lighting_for_rendering3d() {
 fn scoped_play_child_and_test_runner_features_start_with_their_base_members() {
     let packages = resolve_engine_packages(["acacia-rendering2d"]).unwrap();
 
-    for (context, base_feature) in [
-        (CargoFeatureContext::PlayChild, "play-backend"),
-        (CargoFeatureContext::TestRunner, "build"),
+    for (context, base_features) in [
+        (
+            CargoFeatureContext::PlayChild,
+            ["play-backend", "gamepad", "input-maps", "node-references"].as_slice(),
+        ),
+        (CargoFeatureContext::TestRunner, ["build"].as_slice()),
     ] {
-        let mut expected = vec![base_feature.to_string()];
+        let mut expected = base_features
+            .iter()
+            .map(|feature| feature.to_string())
+            .collect::<Vec<_>>();
         expected.extend(cargo_features_for_packages(context, &packages));
 
         assert_eq!(scoped_cargo_features(context, &packages), expected);

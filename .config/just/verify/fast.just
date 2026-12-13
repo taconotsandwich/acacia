@@ -257,7 +257,7 @@ fast-editor-runtime-tests: editor-play-child-fixture
 [metadata("id=fast.play-child-tests", "timeout=1200", "host=dev-only-host", "resource=acacia-play-child-bin", "kind=libtest")]
 [metadata("fixtures=play-child")]
 fast-play-child-tests: editor-play-child-fixture
-    cargo test -p acacia-play-child --no-default-features --features play-backend --locked --no-fail-fast
+    cargo test -p acacia-play-child --no-default-features --features play-backend,gamepad,input-maps,node-references --locked --no-fail-fast
 
 # editor host contract and contribution tests
 [private, group("fast")]

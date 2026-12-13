@@ -65,12 +65,13 @@ Package: none. Zone: tooling.
 
 `build_runtime_plugins` resolves the plugins, then builds each plugin
 that does not link the script API as a library under its own build lock.
-The script crates, if any, go to `ProjectImageBuild::generate`, which pins the
-`EngineSource`, picks the shared build directory and writes a generated
-crate. `ProjectImageBuild::command` runs Cargo on it, and `publish`
-copies the executable into an image directory named by its digest, runs
-it with `--emit-script-manifests` and `--emit-editor-declarations`,
-checks both outputs and writes `current.json` last.
+The script crates, if any, go to `ProjectImageBuild::generate`, which pins
+the `EngineSource`, picks the shared build directory and writes a generated
+crate whose Play and test manifests forward `gamepad`, `input-maps` and
+`node-references` to `acacia-play-child` and `acacia-runtime`.
+`ProjectImageBuild::command` builds it, and `publish` copies the executable
+into its digest directory, checks `--emit-script-manifests` and
+`--emit-editor-declarations` and writes `current.json` last.
 `editor_native::build` then publishes the editor plugins. `acacia-build`
 and `acacia-test-runner` drive `ProjectImageBuild` directly for shipping
 and test builds. A test image links the project's tests and runs imports

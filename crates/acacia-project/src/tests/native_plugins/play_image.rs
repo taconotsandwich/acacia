@@ -264,7 +264,14 @@ fn generated_images_share_registration_linking_and_only_play_links_the_backend()
         assert_eq!(child["default-features"].as_bool(), Some(false));
         let features = child["features"].as_array().unwrap();
         let expected: Vec<toml::Value> = if mode == ScriptImageMode::Play {
-            vec!["play-backend".into(), "dimension-2d".into(), "dimension-3d".into()]
+            vec![
+                "play-backend".into(),
+                "dimension-2d".into(),
+                "dimension-3d".into(),
+                "gamepad".into(),
+                "input-maps".into(),
+                "node-references".into(),
+            ]
         } else {
             vec![]
         };

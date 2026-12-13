@@ -217,6 +217,9 @@ fn selected_profile_must_cover_every_package_required_by_a_scoped_target() {
     let play_args = cargo_feature_args(play, Some(&scoped_play));
     assert!(play_args.no_default_features);
     assert!(play_args.features.contains(&"play-backend".to_owned()));
+    assert!(play_args.features.contains(&"gamepad".to_owned()));
+    assert!(play_args.features.contains(&"input-maps".to_owned()));
+    assert!(play_args.features.contains(&"node-references".to_owned()));
     assert!(play_args.features.contains(&"benchmarks".to_owned()));
     assert!(
         play_args
@@ -251,8 +254,18 @@ version = "0.1.0"
 edition = "2024"
 
 [features]
-default = ["play-backend", "forbidden-default", "editor-package-acacia-audio"]
+default = [
+    "play-backend",
+    "gamepad",
+    "input-maps",
+    "node-references",
+    "forbidden-default",
+    "editor-package-acacia-audio",
+]
 play-backend = []
+gamepad = []
+input-maps = []
+node-references = []
 forbidden-default = []
 benchmarks = ["play-backend"]
 editor-package-acacia-audio = []

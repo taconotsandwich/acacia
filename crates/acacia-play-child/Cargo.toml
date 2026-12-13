@@ -37,6 +37,9 @@ dimension-3d = ["acacia-editor-runtime?/dimension-3d"]
 benchmarks = ["play-backend", "dep:acacia-node"]
 default = [
     "play-backend",
+    "gamepad",
+    "input-maps",
+    "node-references",
     "editor-package-acacia-editor",
     "editor-package-acacia-input",
     "editor-package-acacia-rendering",
@@ -84,9 +87,6 @@ default = [
 # that only publishes what its scripts declare builds without it and links no
 # engine at all - the manifest half needs the registry, not a running world.
 play-backend = [
-    "gamepad",
-    "input-maps",
-    "node-references",
     "dep:acacia-editor-play",
     "dep:acacia-editor-runtime",
     "dep:acacia-inspection",
