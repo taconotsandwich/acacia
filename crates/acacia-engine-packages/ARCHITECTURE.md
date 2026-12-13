@@ -116,6 +116,8 @@ Package entries select input independently of settings authoring.
     pipeline host contexts (`editor-app`, `editor-cli`, `import-cli`,
     `build`, `acceptance`) and never in `import_feature_entries`, keeping
     shader AOT compilers out of `acacia-import-worker`.
+11. `EditorCli`, `EditorApp`, `PlayChild` and `Acceptance` forward every
+    package feature to `acacia-editor-shaders`.
 
 ## Dependencies
 

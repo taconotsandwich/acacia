@@ -10,7 +10,8 @@ pub enum CargoFeatureContext {
     Scripting,
     EditorManifest,
     /// acacia-editor-cli: its package features forward to the component
-    /// manifest and the importer its editor session links.
+    /// manifest, the importer, and the editor shader library its headless
+    /// editor session links.
     EditorCli,
     /// acacia-play-child: its package features forward to the runtime, the
     /// editor manifest and the shader library its play backend links, and turn
@@ -291,6 +292,11 @@ pub(crate) fn forwards_of(context: CargoFeatureContext) -> &'static [Forward] {
             Forward {
                 krate: "acacia-import",
                 context: CargoFeatureContext::Import,
+                optional: false,
+            },
+            Forward {
+                krate: "acacia-editor-shaders",
+                context: CargoFeatureContext::EditorShaders,
                 optional: false,
             },
         ],
