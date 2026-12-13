@@ -10,7 +10,7 @@ use crate::{TestBuildRequest, TestImage, TestRuntime, TestTarget};
 use acacia_project::{
     manifest::ProjectManifest,
     native_plugins::{
-        play_image::{ProjectImageBuild, ProjectImageBuildOptions, ScriptImageMode},
+        play_image::{ProjectImageBuild, ProjectImageBuildOptions, ProjectTestImage, ScriptImageMode},
         resolve_native_plugins,
     },
 };
@@ -98,6 +98,11 @@ pub fn project_image(
         .into_iter()
         .filter(|plugin| plugin.needs_script_host(true))
         .collect::<Vec<_>>();
+    let tests = match request.host {
+        TestHost::App => ProjectTestImage::App,
+        TestHost::Editor => ProjectTestImage::Editor,
+        TestHost::Player => unreachable!("Player host returns before Play-image generation"),
+    };
     let build = ProjectImageBuild::generate(
         project,
         &plugins,
@@ -106,7 +111,7 @@ pub fn project_image(
             release: false,
             server: false,
             mode: ScriptImageMode::Play,
-            tests: true,
+            tests,
         },
         Some(deadline),
         &should_cancel,

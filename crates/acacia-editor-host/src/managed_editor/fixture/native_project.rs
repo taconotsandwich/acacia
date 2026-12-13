@@ -1,5 +1,5 @@
 use acacia_project::native_plugins::play_image::{
-    ProjectImageBuild, ProjectImageBuildOptions, ScriptImageMode, image_root,
+    ProjectImageBuild, ProjectImageBuildOptions, ProjectTestImage, ScriptImageMode, image_root,
 };
 use std::path::Path;
 
@@ -15,7 +15,7 @@ pub fn build_rust_project_metadata(project: &Path) -> Result<(), String> {
             release: false,
             server: false,
             mode: ScriptImageMode::Play,
-            tests: false,
+            tests: ProjectTestImage::None,
         },
         None,
         &|| false,

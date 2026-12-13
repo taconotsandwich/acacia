@@ -23,7 +23,7 @@ fn fixture_build(project: &Path, switches: &str) -> ProjectImageBuild {
             release: false,
             server: false,
             mode: ScriptImageMode::Play,
-            tests: false,
+            tests: ProjectTestImage::None,
         },
         None,
         &|| false,
@@ -213,7 +213,7 @@ fn inspection_publishes_metadata_without_replacing_editor_play() {
     emitter(&play, &valid);
     let current = play.publish(None, &|| false).unwrap();
     let descriptor = std::fs::read(play.root.join("current.json")).unwrap();
-    for tests in [false, true] {
+    for tests in [ProjectTestImage::None, ProjectTestImage::App, ProjectTestImage::Editor] {
         let inspection = ProjectImageBuild::generate(
             temp.path(),
             &[],
@@ -255,7 +255,7 @@ fn generated_images_share_registration_linking_and_only_play_links_the_backend()
             &[],
             false,
             mode,
-            false,
+            ProjectTestImage::None,
             &Default::default(),
         )
         .unwrap();
@@ -333,7 +333,14 @@ fn waiting_for_an_image_build_lock_obeys_the_original_deadline() {
     let project_root = temp.path().canonicalize().unwrap();
     // Lock contention needs no engine checkout or generated image. Keep an
     // existing source file as the witness that a waiting build writes nothing.
-    let (root, _held_lock) = lock_build(&project_root, ScriptImageMode::Play, false, None, &|| false).unwrap();
+    let (root, _held_lock) = lock_build(
+        &project_root,
+        ScriptImageMode::Play,
+        ProjectTestImage::None,
+        None,
+        &|| false,
+    )
+    .unwrap();
     let source = root.join("source/src/main.rs");
     let original = b"fn main() {}\n";
     std::fs::write(&source, original).unwrap();
@@ -346,7 +353,7 @@ fn waiting_for_an_image_build_lock_obeys_the_original_deadline() {
             release: false,
             server: false,
             mode: ScriptImageMode::Play,
-            tests: false,
+            tests: ProjectTestImage::None,
         },
         Some(started + Duration::from_millis(40)),
         &|| false,
@@ -463,43 +470,50 @@ fn a_test_image_publishes_only_the_play_executable_and_its_metadata_keyed_by_its
         return;
     }
     let (temp, _) = fixture();
-    let build = ProjectImageBuild::generate(
-        temp.path(),
-        &[],
-        ProjectImageBuildOptions {
-            target: None,
-            release: false,
-            server: false,
-            mode: ScriptImageMode::Play,
-            tests: true,
-        },
-        None,
-        &|| false,
-    )
-    .unwrap();
-    let command = build.command().unwrap();
-    assert_eq!(built_bins(&command), [build.mode.name()]);
-    std::fs::create_dir_all(build.binary.parent().unwrap()).unwrap();
-    emitter(&build, &manifest_emission());
-    let image = build.publish(None, &|| false).unwrap();
-    let directory = image.executable.parent().unwrap();
-    assert_eq!(
-        directory.file_name().unwrap().to_str().unwrap(),
-        hash_file(&build.binary).unwrap().to_string()
-    );
-    let mut names: Vec<_> = std::fs::read_dir(directory)
-        .unwrap()
-        .map(|entry| entry.unwrap().file_name().into_string().unwrap())
-        .collect();
-    names.sort();
-    assert_eq!(
-        names,
-        [
-            image.executable.file_name().unwrap().to_str().unwrap().to_owned(),
-            "editor-declarations.json".to_owned(),
-            "scripts.json".to_owned()
-        ]
-    );
+    let project_root = temp.path().canonicalize().unwrap();
+    for (tests, subdir) in [
+        (ProjectTestImage::App, "tests"),
+        (ProjectTestImage::Editor, "editor-tests"),
+    ] {
+        let build = ProjectImageBuild::generate(
+            temp.path(),
+            &[],
+            ProjectImageBuildOptions {
+                target: None,
+                release: false,
+                server: false,
+                mode: ScriptImageMode::Play,
+                tests,
+            },
+            None,
+            &|| false,
+        )
+        .unwrap();
+        assert_eq!(build.root, image_root(&project_root).join(subdir));
+        let command = build.command().unwrap();
+        assert_eq!(built_bins(&command), [build.mode.name()]);
+        std::fs::create_dir_all(build.binary.parent().unwrap()).unwrap();
+        emitter(&build, &manifest_emission());
+        let image = build.publish(None, &|| false).unwrap();
+        let directory = image.executable.parent().unwrap();
+        assert_eq!(
+            directory.file_name().unwrap().to_str().unwrap(),
+            hash_file(&build.binary).unwrap().to_string()
+        );
+        let mut names: Vec<_> = std::fs::read_dir(directory)
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+            .collect();
+        names.sort();
+        assert_eq!(
+            names,
+            [
+                image.executable.file_name().unwrap().to_str().unwrap().to_owned(),
+                "editor-declarations.json".to_owned(),
+                "scripts.json".to_owned()
+            ]
+        );
+    }
 }
 
 #[test]
@@ -515,7 +529,7 @@ fn test_feature_selection_respects_each_plugin_and_shipping_build() {
         features: Default::default(),
     };
     for server in [false, true] {
-        for tests in [false, true] {
+        for tests in [ProjectTestImage::None, ProjectTestImage::App, ProjectTestImage::Editor] {
             for mode in [ScriptImageMode::Play, ScriptImageMode::Inspection] {
                 let (manifest, _) = render(
                     &EngineSource::editor_root().unwrap(),
@@ -534,28 +548,27 @@ fn test_feature_selection_respects_each_plugin_and_shipping_build() {
                     .and_then(toml::Value::as_array)
                     .cloned()
                     .unwrap_or_default();
-                assert_eq!(selected.contains(&"acacia-tests".into()), tests);
+                assert_eq!(selected.contains(&"acacia-tests".into()), tests.is_enabled());
                 assert_eq!(selected.contains(&"server".into()), server);
                 assert_eq!(
                     dependency.get("default-features").and_then(toml::Value::as_bool),
                     server.then_some(false)
                 );
                 assert!(manifest["dependencies"].get("acacia-import").is_none());
+                let child_features = manifest["dependencies"]["acacia-play-child"]
+                    .get("features")
+                    .and_then(toml::Value::as_array)
+                    .unwrap();
                 assert_eq!(
-                    manifest["dependencies"]["acacia-play-child"]
-                        .get("features")
-                        .and_then(toml::Value::as_array)
-                        .unwrap()
-                        .contains(&"project-tests".into()),
-                    tests && mode == ScriptImageMode::Play
+                    child_features.contains(&"project-tests".into()),
+                    tests == ProjectTestImage::App && mode == ScriptImageMode::Play
+                );
+                assert_eq!(
+                    child_features.contains(&"editor-project-tests".into()),
+                    tests == ProjectTestImage::Editor && mode == ScriptImageMode::Play
                 );
                 if mode == ScriptImageMode::Inspection {
-                    assert!(
-                        manifest["dependencies"]["acacia-play-child"]["features"]
-                            .as_array()
-                            .unwrap()
-                            .is_empty()
-                    );
+                    assert!(child_features.is_empty());
                     assert!(manifest.get("bin").is_none());
                 }
             }
@@ -568,7 +581,7 @@ fn test_feature_selection_respects_each_plugin_and_shipping_build() {
         &[plugin],
         false,
         ScriptImageMode::Play,
-        true,
+        ProjectTestImage::App,
         &Default::default(),
     )
     .unwrap();
@@ -590,10 +603,10 @@ fn an_optional_test_crate_is_linked_only_into_explicit_test_images() {
         links_script_api: false,
         features: Default::default(),
     };
-    for tests in [false, true] {
+    for tests in [ProjectTestImage::None, ProjectTestImage::App, ProjectTestImage::Editor] {
         let selected = [plugin.clone()]
             .into_iter()
-            .filter(|plugin| plugin.needs_script_host(tests))
+            .filter(|plugin| plugin.needs_script_host(tests.is_enabled()))
             .collect::<Vec<_>>();
         let (manifest, main) = render(
             &EngineSource::editor_root().unwrap(),
@@ -607,8 +620,8 @@ fn an_optional_test_crate_is_linked_only_into_explicit_test_images() {
         .unwrap();
         let manifest: toml::Table = toml::from_str(&manifest).unwrap();
         let dependency = manifest["dependencies"].get("project_script_0");
-        assert_eq!(dependency.is_some(), tests);
-        assert_eq!(main.contains("extern crate project_script_0;"), tests);
+        assert_eq!(dependency.is_some(), tests.is_enabled());
+        assert_eq!(main.contains("extern crate project_script_0;"), tests.is_enabled());
         if let Some(dependency) = dependency {
             assert_eq!(dependency["package"].as_str(), Some("authored-tests"));
             assert_eq!(

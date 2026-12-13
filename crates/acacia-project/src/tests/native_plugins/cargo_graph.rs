@@ -116,7 +116,12 @@ fn declared_plugin_features_control_inspection_and_play_dependencies() {
         )
         .unwrap();
         assert_eq!(plugins[0].links_script_api, expected_scripts);
-        let dependencies = crate::native_plugins::image_manifest::script_dependencies(&plugins, false, false).unwrap();
+        let dependencies = crate::native_plugins::image_manifest::script_dependencies(
+            &plugins,
+            false,
+            crate::native_plugins::play_image::ProjectTestImage::None,
+        )
+        .unwrap();
         let dependency = &dependencies["project_script_0"];
         assert_eq!(
             dependency

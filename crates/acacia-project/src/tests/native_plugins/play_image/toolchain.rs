@@ -34,7 +34,7 @@ fn play_and_inspection_use_engine_toolchain() {
                     release: false,
                     server: false,
                     mode: ScriptImageMode::Play,
-                    tests: false,
+                    tests: ProjectTestImage::None,
                 },
                 BuildFeaturesSection::default().play_cargo_features(),
             )

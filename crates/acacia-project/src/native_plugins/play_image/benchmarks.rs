@@ -126,7 +126,7 @@ pub fn build(project: &Path, timed: bool) -> Build {
             release: false,
             server: false,
             mode: ScriptImageMode::Play,
-            tests: false,
+            tests: ProjectTestImage::None,
         },
         None,
         &|| false,

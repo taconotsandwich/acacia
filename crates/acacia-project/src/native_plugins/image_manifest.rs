@@ -1,6 +1,9 @@
 use std::path::Path;
 
-use super::{ResolvedNativePlugin, play_image::ScriptImageMode};
+use super::{
+    ResolvedNativePlugin,
+    play_image::{ProjectTestImage, ScriptImageMode},
+};
 
 const CHILD_SWITCH_FEATURES: [&str; 3] = ["gamepad", "input-maps", "node-references"];
 
@@ -15,7 +18,7 @@ impl ImageFeatures {
     pub(super) fn resolve(
         project: &crate::manifest::ProjectManifest,
         mode: ScriptImageMode,
-        tests: bool,
+        tests: ProjectTestImage,
         mut runtime: Vec<&'static str>,
         server: bool,
     ) -> Result<Self, String> {
@@ -26,7 +29,7 @@ impl ImageFeatures {
                 runtime: Vec::new(),
             });
         }
-        let backend = if tests { "project-tests" } else { "play-backend" };
+        let backend = tests.child_backend_feature();
         // Play accepts both node dimensions even when no render package is on.
         let mut child = [backend, "dimension-2d", "dimension-3d"].map(str::to_owned).to_vec();
         child.extend(
@@ -62,7 +65,7 @@ pub(super) fn render_selected(
     plugins: &[ResolvedNativePlugin],
     server: bool,
     mode: ScriptImageMode,
-    tests: bool,
+    tests: ProjectTestImage,
     features: &ImageFeatures,
 ) -> Result<(String, String), String> {
     let crates = engine_root.join("crates");
@@ -136,7 +139,7 @@ pub(super) fn render_selected(
 pub(super) fn script_dependencies(
     plugins: &[ResolvedNativePlugin],
     server: bool,
-    tests: bool,
+    tests: ProjectTestImage,
 ) -> Result<toml::Table, String> {
     let mut dependencies = toml::Table::new();
     for (index, plugin) in plugins.iter().enumerate() {
@@ -169,7 +172,7 @@ pub(super) fn script_dependencies(
         dependency.extend(
             plugin
                 .features
-                .selected(server_feature, tests && plugin.declares_test_feature())
+                .selected(server_feature, tests.is_enabled() && plugin.declares_test_feature())
                 .dependency_fields(),
         );
         dependencies.insert(alias.clone(), toml::Value::Table(dependency));
@@ -184,7 +187,7 @@ pub(super) fn render(
     plugins: &[ResolvedNativePlugin],
     server: bool,
     mode: ScriptImageMode,
-    tests: bool,
+    tests: ProjectTestImage,
     project: &crate::manifest::ProjectManifest,
 ) -> Result<(String, String), String> {
     render_selected(

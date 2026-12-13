@@ -1,4 +1,4 @@
-use super::{ScriptImageMode, render};
+use super::{ProjectTestImage, ScriptImageMode, render};
 use crate::native_plugins::EngineSource;
 
 fn test_play_manifest() -> toml::Table {
@@ -9,7 +9,7 @@ fn test_play_manifest() -> toml::Table {
         &[],
         false,
         ScriptImageMode::Play,
-        true,
+        ProjectTestImage::App,
         &Default::default(),
     )
     .unwrap();
@@ -42,7 +42,7 @@ fn a_test_play_images_resolved_graph_excludes_ffmpeg_bindings() {
         &[],
         false,
         ScriptImageMode::Play,
-        true,
+        ProjectTestImage::App,
         &Default::default(),
     )
     .unwrap();
@@ -128,7 +128,7 @@ fn generated_images_use_only_the_selected_play_switches() {
     let project = "[project]\nname = \"feature-test\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []";
     let assert_selection = |project: &str, expected: &[&str]| {
         let project = crate::manifest::ProjectManifest::from_toml(project).unwrap();
-        for tests in [false, true] {
+        for tests in [ProjectTestImage::None, ProjectTestImage::App, ProjectTestImage::Editor] {
             for mode in [ScriptImageMode::Play, ScriptImageMode::Inspection] {
                 let (manifest, main) = render(workspace.path(), &root, &[], false, mode, tests, &project).unwrap();
                 assert!(!main.contains("extern crate project_script_"));
@@ -141,7 +141,7 @@ fn generated_images_use_only_the_selected_play_switches() {
                     continue;
                 }
                 assert_eq!(dependencies.len(), 2);
-                let backend = if tests { "project-tests" } else { "play-backend" };
+                let backend = tests.child_backend_feature();
                 let mut expected_child = vec![toml::Value::from(backend), "dimension-2d".into(), "dimension-3d".into()];
                 for feature in super::CHILD_SWITCH_FEATURES {
                     if expected.contains(&feature) {
@@ -174,9 +174,10 @@ fn generated_images_use_only_the_selected_play_switches() {
     assert_selection(&all_off, &[]);
     let graph_project = all_off.replace(
         "enabled = []",
-        "enabled = [\"acacia-audio\", \"acacia-input\", \"acacia-rendering2d\", \"acacia-ui\"]",
+        "enabled = [\"acacia-audio\", \"acacia-input\", \"acacia-rendering2d\", \"acacia-rendering3d\", \"acacia-ui\"]",
     );
-    assert_all_off_runtime_graph(&root, workspace.path(), &graph_project);
+    assert_all_off_runtime_graph(&root, &graph_project, ProjectTestImage::None);
+    assert_all_off_runtime_graph(&root, &graph_project, ProjectTestImage::App);
     for (switch, feature) in switches {
         assert_selection(&selection(Some(switch)), feature.as_slice());
     }
@@ -214,7 +215,7 @@ fn child_capability_switches_cover_defaults_each_off_alone_and_all_off() {
 
     for &(extra, expected_switches) in cases {
         let project = crate::manifest::ProjectManifest::from_toml(&format!("{base}{extra}")).unwrap();
-        for tests in [false, true] {
+        for tests in [ProjectTestImage::None, ProjectTestImage::App, ProjectTestImage::Editor] {
             for mode in [ScriptImageMode::Play, ScriptImageMode::Inspection] {
                 let (manifest, _) = render(workspace.path(), &root, &[], false, mode, tests, &project).unwrap();
                 let manifest: toml::Table = toml::from_str(&manifest).unwrap();
@@ -230,11 +231,11 @@ fn child_capability_switches_cover_defaults_each_off_alone_and_all_off() {
                     assert!(!dependencies.contains_key("acacia-runtime"));
                     continue;
                 }
-                let backend = if tests { "project-tests" } else { "play-backend" };
+                let backend = tests.child_backend_feature();
                 let mut expected_child = vec![backend, "dimension-2d", "dimension-3d"];
                 expected_child.extend_from_slice(expected_switches);
                 expected_child.push("editor-package-acacia-input");
-                assert_eq!(child, expected_child, "tests={tests}, {extra:?}");
+                assert_eq!(child, expected_child, "tests={tests:?}, {extra:?}");
 
                 let runtime: Vec<_> = dependencies["acacia-runtime"]["features"]
                     .as_array()
@@ -246,7 +247,7 @@ fn child_capability_switches_cover_defaults_each_off_alone_and_all_off() {
                     assert_eq!(
                         runtime.contains(&feature),
                         expected_switches.contains(&feature),
-                        "tests={tests}, feature={feature}, {extra:?}"
+                        "tests={tests:?}, feature={feature}, {extra:?}"
                     );
                 }
             }
@@ -254,9 +255,11 @@ fn child_capability_switches_cover_defaults_each_off_alone_and_all_off() {
     }
 }
 
-fn assert_all_off_runtime_graph(root: &std::path::Path, workspace: &std::path::Path, project: &str) {
+fn assert_all_off_runtime_graph(root: &std::path::Path, project: &str, tests: ProjectTestImage) {
+    let workspace = tempfile::tempdir().unwrap();
+    let workspace = workspace.path();
     let project = crate::manifest::ProjectManifest::from_toml(project).unwrap();
-    let (manifest, main) = render(workspace, root, &[], false, ScriptImageMode::Play, false, &project).unwrap();
+    let (manifest, main) = render(workspace, root, &[], false, ScriptImageMode::Play, tests, &project).unwrap();
     std::fs::create_dir(workspace.join("src")).unwrap();
     std::fs::write(workspace.join("src/main.rs"), main).unwrap();
     std::fs::write(workspace.join("Cargo.toml"), manifest).unwrap();

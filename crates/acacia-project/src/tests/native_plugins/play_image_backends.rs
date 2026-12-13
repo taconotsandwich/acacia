@@ -1,7 +1,7 @@
 use std::collections::BTreeSet;
 use std::path::Path;
 
-use super::{EngineSource, ScriptImageMode, render};
+use super::{EngineSource, ProjectTestImage, ScriptImageMode, render};
 use crate::manifest::ProjectManifest;
 
 #[test]
@@ -18,7 +18,7 @@ fn play_child_links_the_editor_graphics_backends() {
         &[],
         false,
         ScriptImageMode::Play,
-        false,
+        ProjectTestImage::None,
         &project,
     )
     .unwrap();

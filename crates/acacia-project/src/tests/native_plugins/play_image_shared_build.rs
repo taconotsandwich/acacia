@@ -19,7 +19,7 @@ fn generate(project: &Path, mode: ScriptImageMode) -> ProjectImageBuild {
             release: false,
             server: false,
             mode,
-            tests: false,
+            tests: ProjectTestImage::None,
         },
         None,
         &|| false,

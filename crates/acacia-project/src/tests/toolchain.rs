@@ -110,7 +110,9 @@ fn libclang_uses_its_companion_clang_instead_of_an_unrelated_path_installation()
 
 #[test]
 fn app_commands_resolve_asio_tools_only_for_enabled_windows_client_hosts() {
-    use crate::native_plugins::play_image::{ProjectImageBuild, ProjectImageBuildOptions, ScriptImageMode};
+    use crate::native_plugins::play_image::{
+        ProjectImageBuild, ProjectImageBuildOptions, ProjectTestImage, ScriptImageMode,
+    };
     const CHILD: &str = "ACACIA_ASIO_COMMAND_FIXTURE";
     if let Ok(scenario) = std::env::var(CHILD) {
         for enabled in [false, true] {
@@ -130,7 +132,7 @@ fn app_commands_resolve_asio_tools_only_for_enabled_windows_client_hosts() {
                                 release: false,
                                 server,
                                 mode,
-                                tests: false,
+                                tests: ProjectTestImage::None,
                             },
                             None,
                             &|| false,

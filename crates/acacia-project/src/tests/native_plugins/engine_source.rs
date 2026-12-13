@@ -1,4 +1,4 @@
-use super::super::play_image::ScriptImageMode;
+use super::super::play_image::{ProjectTestImage, ScriptImageMode};
 use super::*;
 
 fn package(path: &Path, name: &str, rest: &str) {
@@ -50,7 +50,7 @@ fn graph(
     plugin: &ResolvedNativePlugin,
     target: &str,
     server: bool,
-    tests: bool,
+    tests: ProjectTestImage,
 ) -> Metadata {
     resolve_script_graph(
         root,
@@ -121,9 +121,14 @@ fn source_selection_respects_workspace_aliases_features_and_target_edges() {
         "[workspace]\nmembers = [\"game\", \"unrelated\"]\nresolver = \"2\"\n[workspace.dependencies]\nscript-api = {{ package = \"acacia-script-rs\", path = {} }}\n",
         toml::Value::String(api.display().to_string())
     )).unwrap();
-    for (server, tests) in [(false, false), (true, false), (false, true)] {
+    for (server, tests) in [
+        (false, ProjectTestImage::None),
+        (true, ProjectTestImage::None),
+        (false, ProjectTestImage::App),
+        (false, ProjectTestImage::Editor),
+    ] {
         let metadata = graph(
-            &temp.path().join(format!("probe-{server}-{tests}")),
+            &temp.path().join(format!("probe-{server}-{tests:?}")),
             &editor,
             &game,
             "x86_64-unknown-linux-gnu",
@@ -132,7 +137,12 @@ fn source_selection_respects_workspace_aliases_features_and_target_edges() {
         );
         assert_eq!(
             select_root(&metadata, &editor.root).unwrap().canonicalize().unwrap(),
-            if server || tests { &source.root } else { &editor.root }.to_path_buf()
+            if server || tests != ProjectTestImage::None {
+                &source.root
+            } else {
+                &editor.root
+            }
+            .to_path_buf()
         );
     }
     let target_game = plugin(
@@ -146,7 +156,14 @@ fn source_selection_respects_workspace_aliases_features_and_target_edges() {
         ("aarch64-apple-darwin", &source.root),
         ("x86_64-unknown-linux-gnu", &editor.root),
     ] {
-        let metadata = graph(&temp.path().join(target), &editor, &target_game, target, false, false);
+        let metadata = graph(
+            &temp.path().join(target),
+            &editor,
+            &target_game,
+            target,
+            false,
+            ProjectTestImage::None,
+        );
         assert_eq!(
             &select_root(&metadata, &editor.root).unwrap().canonicalize().unwrap(),
             expected
@@ -173,7 +190,7 @@ fn mixed_engine_packages_are_rejected_before_host_generation() {
         &game,
         "x86_64-unknown-linux-gnu",
         false,
-        false,
+        ProjectTestImage::None,
     );
     let error = select_root(&metadata, &first.root).unwrap_err();
     assert!(error.contains("acacia-ecs") && error.contains("align the project's Cargo dependencies"));
@@ -200,7 +217,7 @@ fn generated_host_preserves_the_scripts_cargo_engine_path_through_a_symlink() {
         &game,
         "x86_64-unknown-linux-gnu",
         false,
-        false,
+        ProjectTestImage::None,
     );
     let selected = select_root(&metadata, &source.root).unwrap();
     assert_eq!(selected, link);
