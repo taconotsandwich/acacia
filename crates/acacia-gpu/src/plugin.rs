@@ -11,9 +11,9 @@ use crate::buffer_store::BufferStore;
 #[cfg(feature = "compute")]
 use crate::compute_buffer::ComputeBufferRegistry;
 #[cfg(feature = "compute")]
-use crate::compute_shader::{
-    ComputeDispatchContext, ComputeDispatchQueue, ComputeShaderRegistry, execute_compute_dispatches,
-};
+use crate::compute_shader::ComputeShaderRegistry;
+#[cfg(feature = "compute")]
+use crate::compute_shader::dispatch::{ComputeDispatchContext, ComputeDispatchQueue, execute_compute_dispatches};
 use crate::device::GpuDevice;
 use crate::error::GpuError;
 use crate::frame_upload_batch::FrameUploadBatch;

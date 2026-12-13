@@ -1,27 +1,21 @@
+pub mod dispatch;
+
 use std::collections::{HashMap, HashSet};
 
 use acacia_ecs::Resource;
 use thiserror::Error;
 
-use acacia_rhi::{
-    BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BufferBindingType, BufferUsages, Handle, ShaderStage,
-    ShaderStages, TextureSampleClass, TextureSampleType, TextureViewDimension,
-};
+use acacia_rhi::{Handle, ShaderStage, TextureSampleClass};
 
-use crate::api::{CommandEncoderDescriptor, ComputePassDescriptor, ShaderArtifactPackage};
-use crate::bind_group_store::{BindGroupStore, CachedBindGroupEntry};
+use crate::api::ShaderArtifactPackage;
+use crate::bind_group_store::BindGroupStore;
 use crate::buffer_store::BufferStore;
-use crate::compute_buffer::{ComputeBufferEntry, ComputeBufferRegistry};
 use crate::device::GpuDevice;
 use crate::error::GpuError;
-use crate::handle::{
-    GpuBindGroupId, GpuBindGroupLayoutId, GpuBufferId, GpuComputePipelineId, GpuShaderModuleId, GpuTextureId,
-};
-use crate::pipeline_cache::{CachedComputePipelineDesc, PipelineCache};
-use crate::runtime_texture::{RuntimeTexture, Tex2DRegistry};
+use crate::handle::{GpuBindGroupLayoutId, GpuBufferId, GpuComputePipelineId, GpuShaderModuleId};
+use crate::pipeline_cache::PipelineCache;
 use crate::shader_module_store::ShaderModuleStore;
 use crate::slot_map::SlotMap;
-use crate::{SamplerCache, TextureStore};
 
 /// Data for a loaded compute shader.
 pub struct ComputeShaderEntry {
@@ -485,8 +479,6 @@ impl Default for ComputeShaderRegistry {
         Self::new()
     }
 }
-
-include!("compute_shader/dispatch.rs");
 
 #[allow(clippy::too_many_arguments)]
 fn validate_compute_metadata(

@@ -1,3 +1,25 @@
+use acacia_ecs::Resource;
+
+use acacia_rhi::{
+    BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BufferBindingType, BufferUsages, Handle,
+    ShaderStages, TextureSampleClass, TextureSampleType, TextureViewDimension,
+};
+
+use crate::api::{CommandEncoderDescriptor, ComputePassDescriptor};
+use crate::bind_group_store::{BindGroupStore, CachedBindGroupEntry};
+use crate::buffer_store::BufferStore;
+use crate::compute_buffer::{ComputeBufferEntry, ComputeBufferRegistry};
+use crate::device::GpuDevice;
+use crate::handle::{
+    GpuBindGroupId, GpuBindGroupLayoutId, GpuBufferId, GpuComputePipelineId, GpuShaderModuleId, GpuTextureId,
+};
+use crate::pipeline_cache::{CachedComputePipelineDesc, PipelineCache};
+use crate::runtime_texture::{RuntimeTexture, Tex2DRegistry};
+use crate::shader_module_store::ShaderModuleStore;
+use crate::{SamplerCache, TextureStore};
+
+use super::{ComputeDispatchError, ComputeShaderEntry, ComputeShaderHandle, ComputeShaderRegistry};
+
 /// A pending compute dispatch recorded by FFI, consumed by the render system.
 #[derive(Debug, Clone)]
 pub struct PendingDispatch {
@@ -8,7 +30,7 @@ pub struct PendingDispatch {
 
 /// Queue of deferred compute dispatches recorded by FFI calls.
 pub struct ComputeDispatchQueue {
-    pending: Vec<PendingDispatch>,
+    pub(super) pending: Vec<PendingDispatch>,
 }
 
 fn drain_vec_preserving_capacity<T>(source: &mut Vec<T>) -> Vec<T> {
@@ -21,9 +43,7 @@ impl Resource for ComputeDispatchQueue {}
 
 impl ComputeDispatchQueue {
     pub fn new() -> Self {
-        Self {
-            pending: Vec::new(),
-        }
+        Self { pending: Vec::new() }
     }
 
     pub fn push(&mut self, dispatch: PendingDispatch) {
@@ -92,8 +112,7 @@ fn execute_single_dispatch(
         Some(match plan.bind_group_layout {
             Some(layout) => layout,
             None => {
-                let layout =
-                    create_compute_bind_group_layout(context.bind_groups, context.gpu, &plan)?;
+                let layout = create_compute_bind_group_layout(context.bind_groups, context.gpu, &plan)?;
                 let entry = shaders
                     .get_mut(dispatch.shader_handle)
                     .ok_or(ComputeDispatchError::InvalidShaderHandle)?;
@@ -156,11 +175,9 @@ fn execute_single_dispatch(
     };
 
     let result = (|| {
-        let mut encoder = context
-            .gpu
-            .create_command_encoder(&CommandEncoderDescriptor {
-                label: Some("compute_dispatch"),
-            });
+        let mut encoder = context.gpu.create_command_encoder(&CommandEncoderDescriptor {
+            label: Some("compute_dispatch"),
+        });
         {
             let mut pass = encoder.begin_compute_pass(&ComputePassDescriptor {
                 label: Some("compute_dispatch"),
@@ -196,9 +213,7 @@ struct DispatchPlan {
 
 impl DispatchPlan {
     fn has_bindings(&self) -> bool {
-        !self.storage_buffers.is_empty()
-            || !self.uniform_buffers.is_empty()
-            || !self.textures.is_empty()
+        !self.storage_buffers.is_empty() || !self.uniform_buffers.is_empty() || !self.textures.is_empty()
     }
 }
 
@@ -232,9 +247,7 @@ fn build_dispatch_plan(
     let entry = shaders
         .get_mut(dispatch.shader_handle)
         .ok_or(ComputeDispatchError::InvalidShaderHandle)?;
-    let module = entry
-        .module
-        .ok_or(ComputeDispatchError::MissingShaderModule)?;
+    let module = entry.module.ok_or(ComputeDispatchError::MissingShaderModule)?;
     let kernel = entry
         .kernels
         .get(dispatch.kernel_index)
@@ -350,8 +363,7 @@ fn ensure_uniform_buffer(
             Ok(Some(buffer))
         }
         None => {
-            let buffer =
-                buffer_store.create_init(gpu, "compute_uniforms", &entry.uniform_data, usage);
+            let buffer = buffer_store.create_init(gpu, "compute_uniforms", &entry.uniform_data, usage);
             entry.uniform_buffer = Some(buffer);
             entry.uniform_dirty = false;
             Ok(Some(buffer))
@@ -364,9 +376,7 @@ fn create_compute_bind_group_layout(
     gpu: &GpuDevice,
     plan: &DispatchPlan,
 ) -> Result<GpuBindGroupLayoutId, ComputeDispatchError> {
-    let mut entries = Vec::with_capacity(
-        plan.storage_buffers.len() + plan.uniform_buffers.len() + plan.textures.len(),
-    );
+    let mut entries = Vec::with_capacity(plan.storage_buffers.len() + plan.uniform_buffers.len() + plan.textures.len());
     for uniform in &plan.uniform_buffers {
         entries.push(BindGroupLayoutEntry {
             binding: uniform.binding,
@@ -422,9 +432,7 @@ fn create_compute_bind_group(
     texture_store: &TextureStore,
     sampler_cache: &SamplerCache,
 ) -> Result<GpuBindGroupId, ComputeDispatchError> {
-    let mut entries = Vec::with_capacity(
-        plan.storage_buffers.len() + plan.uniform_buffers.len() + plan.textures.len(),
-    );
+    let mut entries = Vec::with_capacity(plan.storage_buffers.len() + plan.uniform_buffers.len() + plan.textures.len());
     for uniform in &plan.uniform_buffers {
         entries.push(CachedBindGroupEntry::Buffer {
             binding: uniform.binding,
@@ -454,14 +462,7 @@ fn create_compute_bind_group(
         | CachedBindGroupEntry::Sampler { binding, .. } => *binding,
     }))?;
     bind_groups
-        .create_group(
-            gpu,
-            layout,
-            &entries,
-            buffer_store,
-            texture_store,
-            sampler_cache,
-        )
+        .create_group(gpu, layout, &entries, buffer_store, texture_store, sampler_cache)
         .map_err(ComputeDispatchError::Gpu)
 }
 

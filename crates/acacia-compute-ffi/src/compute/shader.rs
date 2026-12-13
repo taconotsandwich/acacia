@@ -1,5 +1,6 @@
 use acacia_ecs::World;
-use acacia_gpu::compute_shader::{ComputeDispatchQueue, ComputeShaderEntry, ComputeShaderRegistry, PendingDispatch};
+use acacia_gpu::compute_shader::dispatch::{ComputeDispatchQueue, PendingDispatch};
+use acacia_gpu::compute_shader::{ComputeShaderEntry, ComputeShaderRegistry};
 use acacia_rendering_ffi::gpu_resources::{GpuResourcesMask, RemovedGpuResources};
 use acacia_rhi::Handle;
 use acacia_scripting_core::abi::{ArgError, Out, utf8};
