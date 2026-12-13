@@ -9,6 +9,18 @@ fn initialize_editor_registry() {
     acacia_editor_protocol::ensure_editor_registry_with(|_| {});
 }
 
+/// The staged child, because another step's build can replace the one in `target/debug` mid-run.
+fn play_child() -> PathBuf {
+    let child = std::env::var_os("ACACIA_PLAY_CHILD_PATH")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| {
+            Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("../../target/acacia-dev/play-child-fixture/debug/acacia-play-child")
+        });
+    assert!(child.is_file(), "stage the compiled play child at {child:?}");
+    child
+}
+
 // An inspection test enables its package in the project, so it builds only
 // with that package's feature: the verifier builds the staged child with
 // the same package features as this test.
@@ -358,7 +370,7 @@ dimension = "3d"
     ))
     .unwrap();
 
-    let mut child = Command::new(env!("CARGO_BIN_EXE_acacia-play-child"))
+    let mut child = Command::new(play_child())
         .env_remove("RUST_LOG")
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())

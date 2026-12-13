@@ -1,6 +1,5 @@
 //! The compiled Play child serves UI inspection (`"acacia.ui"`) when `acacia-ui` is enabled in the project.
 
-use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use acacia_editor_play::PlayModeBackend;
@@ -9,17 +8,6 @@ use acacia_editor_play::ipc_backend::IpcPlayBackend;
 use acacia_inspection::{InspectionRequest, InspectionUnavailable};
 
 const CHILD_TIMEOUT: Duration = Duration::from_secs(120);
-
-fn play_child() -> PathBuf {
-    let child = std::env::var_os("ACACIA_PLAY_CHILD_PATH")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| {
-            Path::new(env!("CARGO_MANIFEST_DIR"))
-                .join("../../target/acacia-dev/play-child-fixture/debug/acacia-play-child")
-        });
-    assert!(child.is_file(), "stage the compiled play child at {child:?}");
-    child
-}
 
 #[test]
 fn the_compiled_child_answers_for_the_ui_domain() {
@@ -38,7 +26,7 @@ fn the_compiled_child_answers_for_the_ui_domain() {
     let _ = write.manifest_mut(&acacia_asset::ImportTarget::editor());
     write.commit().expect("commit empty editor manifest");
     let mut backend =
-        IpcPlayBackend::spawn_with_timeout(&play_child(), CHILD_TIMEOUT).expect("the compiled child must spawn");
+        IpcPlayBackend::spawn_with_timeout(&crate::play_child(), CHILD_TIMEOUT).expect("the compiled child must spawn");
     backend
         .enter(&minimal_world(), project.path())
         .expect("the compiled child must enter the world");
