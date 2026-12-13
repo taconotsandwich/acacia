@@ -7,10 +7,13 @@ use acacia_core::Entity;
 use glam::Vec2;
 use rapier2d::prelude::*;
 
+use acacia_physics_core::JointMotor;
+
 use acacia_physics2d::PhysicsBackend2D;
 use acacia_physics2d::components::{Joint2D, JointType2D, WorldId2D};
 
-use crate::backend::{RapierBackend2D, build_rapier_joint_2d};
+use crate::backend::RapierBackend2D;
+use crate::backend::builders::build_rapier_joint_2d;
 
 fn world_with_two_bodies() -> (RapierBackend2D, Entity, Entity) {
     let mut w = RapierBackend2D::new();
@@ -26,10 +29,10 @@ fn world_with_two_bodies() -> (RapierBackend2D, Entity, Entity) {
         .build();
     let ha = w.core.rigid_body_set.insert(body_a);
     let hb = w.core.rigid_body_set.insert(body_b);
-    w.entity_to_body.insert(ea, ha);
-    w.body_to_entity.insert(ha, ea);
-    w.entity_to_body.insert(eb, hb);
-    w.body_to_entity.insert(hb, eb);
+    w.core.entity_to_body.insert(ea, ha);
+    w.core.body_to_entity.insert(ha, ea);
+    w.core.entity_to_body.insert(eb, hb);
+    w.core.body_to_entity.insert(hb, eb);
     (w, ea, eb)
 }
 
@@ -205,10 +208,11 @@ fn fixed_joint_impulses_populated_under_continuous_force() {
     let hb = w.lookup_body(eb).unwrap();
     w.insert_joint(je, ha, hb, fixed.data);
 
-    w.integration_parameters.dt = 1.0 / 60.0;
+    w.core.integration_parameters.dt = 1.0 / 60.0;
     for _ in 0..30 {
         // Continuous force on body_b only — body_a is dragged via the joint.
-        w.core.rigid_body_set
+        w.core
+            .rigid_body_set
             .get_mut(hb)
             .unwrap()
             .add_force(Vector::new(1000.0, 0.0), true);

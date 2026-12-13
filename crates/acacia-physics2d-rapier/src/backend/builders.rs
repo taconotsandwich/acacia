@@ -89,7 +89,7 @@ pub(super) fn apply_mass_override(mass_override: Option<f32>, body_handle: Rigid
     }
 }
 
-pub(super) fn build_rapier_joint_2d(joint: &Joint2D) -> GenericJoint {
+pub(crate) fn build_rapier_joint_2d(joint: &Joint2D) -> GenericJoint {
     let anchor_a = acacia_physics_rapier::dim2::vec2_to_rapier(joint.anchor_a);
     let anchor_b = acacia_physics_rapier::dim2::vec2_to_rapier(joint.anchor_b);
 
