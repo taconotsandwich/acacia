@@ -9,7 +9,7 @@ use std::path::Path;
 pub struct PendingPlayBuilds {
     /// The managed (C#) script build is missing or older than its sources.
     pub scripts: bool,
-    /// At least one native plugin needs a build before Play can load it.
+    /// A native plugin or project Play image needs a build.
     pub native_plugins: bool,
 }
 
@@ -101,6 +101,12 @@ fn native_plugin_detail(state: &NativePluginBuildState) -> String {
             "{} changed after the last build of native plugin '{plugin}'",
             source_label(newest_source)
         ),
+        NativePluginBuildState::NeverBuilt { plugin } if plugin == "project-play" => {
+            "the project Play image has not been built".to_string()
+        }
+        NativePluginBuildState::InvalidImage { plugin, reason } if plugin == "project-play" => {
+            format!("the project Play image needs rebuilding: {reason}")
+        }
         NativePluginBuildState::NeverBuilt { plugin } => {
             format!("native plugin '{plugin}' has not been built yet")
         }

@@ -42,7 +42,20 @@ acacia-tilemap2d-editor = { path = "../acacia-tilemap2d-editor", optional = true
 acacia-terrain-editor = { path = "../acacia-terrain-editor", optional = true }
 # Its 3D panels follow the 3D packages, which forward them below.
 acacia-editor-ui = { path = "assets/scripts/rust", default-features = false, optional = true }
-acacia-runtime = { path = "../acacia-runtime", default-features = false, features = ["application", "scripting-rs", "acacia-ui"] }
+acacia-runtime = { path = "../acacia-runtime", default-features = false, features = [
+    "audio-vorbis",
+    "audio-wav",
+    "audio-flac",
+    "audio-mp3",
+    "audio-opus",
+    "audio-qoa",
+    "audio-convolution",
+    "input-maps",
+    "parallel",
+    "application",
+    "scripting-rs",
+    "acacia-ui",
+] }
 acacia-editor = { path = "../acacia-editor", default-features = false, optional = true }
 acacia-editor-rs = { path = "../acacia-editor-rs", optional = true }
 acacia-audio-authoring-editor = { path = "../acacia-audio-authoring-editor", optional = true }

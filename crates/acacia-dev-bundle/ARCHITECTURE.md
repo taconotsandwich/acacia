@@ -122,6 +122,7 @@ Package: none. Zone: dev.
 
 ## Features
 
+- The prebuilt child uses the same runtime switches as a default project in Play.
 - `acacia-ui` and `scripting-rs`: forward to `acacia-build` so the
   editor and launcher projects compile; `just bundle` turns both on.
 

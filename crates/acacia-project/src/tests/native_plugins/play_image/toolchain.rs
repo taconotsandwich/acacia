@@ -26,7 +26,19 @@ fn play_and_inspection_use_engine_toolchain() {
             target: None,
             release: false,
             server: false,
-            audio_asio: false,
+            inputs: ImageInputs::resolve(
+                &ProjectManifest::default(),
+                env!("ACACIA_PROJECT_TARGET").to_owned(),
+                ProjectImageBuildOptions {
+                    target: None,
+                    release: false,
+                    server: false,
+                    mode: ScriptImageMode::Play,
+                    tests: false,
+                },
+                BuildFeaturesSection::default().play_cargo_features(),
+            )
+            .unwrap(),
             script_crates: Vec::new(),
         };
         let play = build.command().unwrap();

@@ -376,7 +376,7 @@ pub enum PlayError {
         dylib: PathBuf,
         crate_dir: PathBuf,
     },
-    #[error("project Rust scripts require a build in {}: {reason}", .project_root.display())]
+    #[error("project Play image requires a build in {}: {reason}", .project_root.display())]
     NativeScriptsNotBuilt { project_root: PathBuf, reason: String },
     /// The session cannot use the GPU textures a ring's slots live in: the
     /// processes run on different adapters, or a driver refused the memory.

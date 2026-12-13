@@ -1,4 +1,5 @@
 use crate::play_builds::check_play_builds;
+use acacia_project::{manifest::ProjectManifest, native_plugins::play_image::ProjectPlayImage};
 
 #[test]
 fn prompt_preserves_the_reason_for_an_image_built_by_another_engine() {
@@ -32,7 +33,9 @@ fn prompt_preserves_the_reason_for_an_image_built_by_another_engine() {
     for name in ["project-play", "scripts.json", "editor-declarations.json"] {
         std::fs::write(directory.join(name), "{}").unwrap();
     }
+    let manifest = ProjectManifest::load(&project).unwrap();
     let descriptor = serde_json::json!({
+        "input_fingerprint": ProjectPlayImage::fingerprint(&manifest).unwrap(),
         "executable": directory.join("project-play"),
         "manifest": directory.join("scripts.json"),
         "editor_declarations": directory.join("editor-declarations.json"),

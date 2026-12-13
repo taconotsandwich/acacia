@@ -8,6 +8,8 @@ use acacia_engine_packages::{
     resolve_editor_engine_packages, scoped_cargo_features,
 };
 
+use acacia_project::manifest::BuildFeaturesSection;
+
 use super::file_ops::write_text_file;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -81,7 +83,14 @@ pub(super) fn cli_cargo_features_for_packages(packages: &ResolvedEnginePackages)
 }
 
 pub(super) fn play_child_cargo_features_for_packages(packages: &ResolvedEnginePackages) -> Vec<String> {
-    scoped_cargo_features(CargoFeatureContext::PlayChild, packages)
+    let mut features = scoped_cargo_features(CargoFeatureContext::PlayChild, packages);
+    features.extend(
+        BuildFeaturesSection::default()
+            .play_cargo_features()
+            .into_iter()
+            .map(|feature| format!("acacia-runtime/{feature}")),
+    );
+    features
 }
 
 /// Whether a selector still names a bundle this checkout can build; a slot

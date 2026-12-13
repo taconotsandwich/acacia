@@ -29,10 +29,8 @@ const CARGO_TARGET_DIR: &str = "target";
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum NativePluginBuildState {
     /// The project declares no native plugin crates and no built library for
-    /// the editor, so there is nothing to build. Every project that never
-    /// adopted Rust scripting lands here, as does one whose manifest cannot be
-    /// read or resolved - the real, actionable error belongs to the build or
-    /// the play enter, not to a freshness probe.
+    /// the editor, and its feature selection matches the prebuilt child.
+    /// An unreadable manifest or unresolved plugin graph is reported by Play entry.
     NoPlugins,
     /// A declared plugin has no compiled dynamic library at all, so entering play
     /// would fail outright. A freshly cloned project is the common case:
@@ -77,9 +75,6 @@ pub fn native_plugin_build_state(project_dir: &Path) -> NativePluginBuildState {
     let Ok(manifest) = ProjectManifest::load(project_dir) else {
         return NativePluginBuildState::NoPlugins;
     };
-    if manifest.native_plugins.is_empty() {
-        return NativePluginBuildState::NoPlugins;
-    }
     let Ok(plugins) = resolve_native_plugins(project_dir, &manifest, None, &|| false) else {
         return NativePluginBuildState::NoPlugins;
     };
@@ -92,8 +87,20 @@ pub fn native_plugin_build_state(project_dir: &Path) -> NativePluginBuildState {
         .map(|(key, _)| key)
         .min()
         .cloned();
-    if plugins.is_empty() && editor_library.is_none() {
-        return NativePluginBuildState::NoPlugins;
+    match ProjectPlayImage::load_for_play(project_dir, &manifest, &plugins) {
+        Ok(None) if plugins.is_empty() && editor_library.is_none() => return NativePluginBuildState::NoPlugins,
+        Err(reason) => {
+            let plugin = plugins
+                .iter()
+                .find(|plugin| plugin.links_script_api)
+                .map_or_else(|| "project-play".to_owned(), |plugin| plugin.package_name.clone());
+            return if image_root(project_dir).join("current.json").is_file() {
+                NativePluginBuildState::InvalidImage { plugin, reason }
+            } else {
+                NativePluginBuildState::NeverBuilt { plugin }
+            };
+        }
+        Ok(_) => {}
     }
 
     for plugin in plugins {
@@ -120,14 +127,6 @@ pub fn native_plugin_build_state(project_dir: &Path) -> NativePluginBuildState {
                 plugin: plugin.package_name,
             };
         };
-        if plugin.links_script_api
-            && let Err(reason) = ProjectPlayImage::load(project_dir)
-        {
-            return NativePluginBuildState::InvalidImage {
-                plugin: plugin.package_name,
-                reason,
-            };
-        }
         if in_editor && let Err(reason) = EditorNativeImage::load(project_dir) {
             return NativePluginBuildState::InvalidImage {
                 plugin: plugin.package_name,

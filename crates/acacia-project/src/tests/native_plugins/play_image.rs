@@ -7,15 +7,16 @@ mod process_fixture;
 use process_fixture::run_in_subprocess;
 
 fn fixture() -> (tempfile::TempDir, ProjectImageBuild) {
-    let temp = tempfile::tempdir().unwrap();
-    std::fs::write(
-        temp.path().join("acacia.toml"),
-        "[project]\nname = \"publication\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n",
-    )
-    .unwrap();
-    crate::cargo_workspace::write_default(temp.path(), &[]).unwrap();
+    let project = tempfile::tempdir().unwrap();
+    let build = fixture_build(project.path(), "");
+    (project, build)
+}
+
+fn fixture_build(project: &Path, switches: &str) -> ProjectImageBuild {
+    write_project(project, switches);
+    crate::cargo_workspace::write_default(project, &[]).unwrap();
     let build = ProjectImageBuild::generate(
-        temp.path(),
+        project,
         &[],
         ProjectImageBuildOptions {
             target: None,
@@ -29,7 +30,18 @@ fn fixture() -> (tempfile::TempDir, ProjectImageBuild) {
     )
     .unwrap();
     std::fs::create_dir_all(build.binary.parent().unwrap()).unwrap();
-    (temp, build)
+    build
+}
+
+fn write_project(project: &Path, switches: &str) {
+    std::fs::write(
+        project.join("acacia.toml"),
+        format!(
+            "[project]\nname = \"publication\"\n[engine]\nversion = \"0.1.0\"\n\
+         [engine.packages]\nenabled = []\n[build.features]\n{switches}"
+        ),
+    )
+    .unwrap();
 }
 
 /// The bins a build command names with `--bin`.
@@ -78,6 +90,79 @@ fn failed_or_invalid_metadata_preserves_the_published_image() {
     }
 }
 
+fn load_for_play(project: &Path) -> Result<ProjectPlayImage, String> {
+    let manifest = ProjectManifest::load(project).unwrap();
+    ProjectPlayImage::load_for_play(project, &manifest, &[]).map(Option::unwrap)
+}
+
+#[test]
+fn selection_changes_require_a_new_image_but_equivalent_edits_keep_it() {
+    if run_in_subprocess() {
+        return;
+    }
+    let project = tempfile::tempdir().unwrap();
+    let build = fixture_build(project.path(), "async_loading = false");
+    emitter(&build, &manifest_emission());
+    let first = build.publish(None, &|| false).unwrap();
+    let pointer = build.root.join("current.json");
+    let before = std::fs::read(&pointer).unwrap();
+
+    write_project(
+        project.path(),
+        "async_loading = false\nlinux_x11 = false\nhot_reload = false\ntracing_level = \"off\"",
+    );
+    assert_eq!(load_for_play(project.path()).unwrap().executable, first.executable);
+    assert_eq!(std::fs::read(&pointer).unwrap(), before);
+    drop(build);
+
+    let build = fixture_build(project.path(), "parallel = false");
+    assert!(
+        load_for_play(project.path())
+            .unwrap_err()
+            .contains("features or packages changed")
+    );
+    emitter(&build, "exit 9");
+    assert!(
+        build
+            .publish(None, &|| false)
+            .unwrap_err()
+            .to_string()
+            .contains("metadata failed")
+    );
+    assert_eq!(std::fs::read(&pointer).unwrap(), before);
+    emitter(&build, &format!("{}\nexit 0", manifest_emission()));
+    let second = build.publish(None, &|| false).unwrap();
+    assert_ne!(second.executable, first.executable);
+    assert_ne!(std::fs::read(&pointer).unwrap(), before);
+    assert_eq!(load_for_play(project.path()).unwrap().executable, second.executable);
+}
+
+#[test]
+fn switch_edits_during_a_build_cannot_publish_the_stale_image() {
+    if run_in_subprocess() {
+        return;
+    }
+    let project = tempfile::tempdir().unwrap();
+    let build = fixture_build(project.path(), "async_loading = false");
+    emitter(&build, &manifest_emission());
+    build.publish(None, &|| false).unwrap();
+    let pointer = build.root.join("current.json");
+    let before = std::fs::read(&pointer).unwrap();
+    drop(build);
+
+    let build = fixture_build(project.path(), "parallel = false");
+    write_project(project.path(), "parallel = false\nasync_loading = false");
+    emitter(&build, &format!("{}\nexit 0", manifest_emission()));
+    let error = build.publish(None, &|| false).unwrap_err();
+    assert!(error.to_string().contains("inputs changed during the build"));
+    assert_eq!(std::fs::read(pointer).unwrap(), before);
+    assert!(
+        load_for_play(project.path())
+            .unwrap_err()
+            .contains("features or packages changed")
+    );
+}
+
 #[test]
 fn a_descriptor_cannot_select_an_executable_outside_its_project_images() {
     if run_in_subprocess() {
@@ -92,7 +177,11 @@ fn a_descriptor_cannot_select_an_executable_outside_its_project_images() {
     let link = image.executable.with_file_name("redirect");
     std::os::unix::fs::symlink(&outside, &link).unwrap();
     image.executable = link;
-    std::fs::write(build.root.join("current.json"), serde_json::to_vec(&image).unwrap()).unwrap();
+    let receipt = PlayImageReceipt {
+        image,
+        input_fingerprint: build.inputs.fingerprint().unwrap(),
+    };
+    std::fs::write(build.root.join("current.json"), serde_json::to_vec(&receipt).unwrap()).unwrap();
     assert!(ProjectPlayImage::load(temp.path()).is_err());
 }
 

@@ -54,19 +54,10 @@ acacia-project = { path = "../acacia-project" }
 # with `native-play`: the editor app links this crate into an embedded host, which
 # cannot also carry the loader.
 acacia-runtime = { path = "../acacia-runtime", default-features = false, features = [
-    "audio-vorbis",
-    "audio-wav",
-    "audio-flac",
-    "audio-mp3",
-    "audio-opus",
-    "audio-qoa",
-    "audio-convolution",
-    "input-maps",
     "platform-accessibility",
     "linux-x11",
     "linux-wayland",
     "linux-decorations",
-    "parallel",
     "scripting",
     "editor-host",
     "acacia-input",

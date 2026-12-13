@@ -8,7 +8,7 @@ use crate::manifest::ProjectManifest;
 
 use super::{NativePluginError, open_build_lock, resolve_native_plugins, resolve_project_dir};
 
-/// Build native extensions, one executable linking the project's Rust scripts, and
+/// Build native extensions, the feature-selected Play image when required, and
 /// the libraries of plugins opted in to the editor. Returns what Play runs.
 /// Cancellation stops the active build; published images remain available until
 /// a complete replacement has compiled and emitted its metadata.
@@ -17,7 +17,9 @@ pub fn build_runtime_plugins(
     manifest: &ProjectManifest,
     should_cancel: &(dyn Fn() -> bool + Send + Sync),
 ) -> Result<Vec<PathBuf>, NativePluginError> {
-    if manifest.native_plugins.is_empty() {
+    let custom_play_features =
+        !super::play_image::matches_prebuilt_child(&manifest.build.features.play_cargo_features());
+    if manifest.native_plugins.is_empty() && !custom_play_features {
         return Ok(Vec::new());
     }
     let project_dir = resolve_project_dir(project_dir)?;
@@ -73,7 +75,7 @@ pub fn build_runtime_plugins(
         }
         artifacts.push(artifact);
     }
-    if !scripts.is_empty() {
+    if custom_play_features || !scripts.is_empty() {
         if should_cancel() {
             return Err(NativePluginError::BuildCancelled {
                 plugin: "project-play".to_owned(),

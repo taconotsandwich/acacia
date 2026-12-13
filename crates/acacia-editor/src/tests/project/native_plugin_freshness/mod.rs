@@ -134,7 +134,11 @@ fn rust_script_freshness_uses_the_published_project_image() {
         project_root: project.clone(),
         script_crates: vec![plugin_dir(&project).canonicalize().unwrap()],
     };
-    let descriptor = serde_json::to_string(&image).unwrap();
+    let project_manifest = acacia_project::manifest::ProjectManifest::load(&image.project_root).unwrap();
+    let mut receipt = serde_json::to_value(&image).unwrap();
+    receipt["input_fingerprint"] =
+        serde_json::to_value(ProjectPlayImage::fingerprint(&project_manifest).unwrap()).unwrap();
+    let descriptor = serde_json::to_string(&receipt).unwrap();
     write_at(&root.join("current.json"), &descriptor, epoch(20));
     assert_eq!(native_plugin_build_state(&project), NativePluginBuildState::Fresh);
     write_plugin_source(&project, "src/lib.rs", epoch(30));
@@ -454,4 +458,36 @@ fn a_built_library_in_the_editor_waits_only_for_its_snapshot() {
         "c_plugin = {{ importers = false, library = {{ {TARGET_TRIPLE} = \"{library}\" }} }}"
     ));
     assert_eq!(native_plugin_build_state(&project), NativePluginBuildState::NoPlugins);
+}
+
+#[test]
+fn projects_without_rust_use_the_prebuilt_child_only_for_the_default_selection() {
+    let project = tempfile::tempdir().unwrap();
+    for packages in ["[]", "[\"acacia-script-cs\"]"] {
+        for (switch, needs_image) in [
+            ("", false),
+            ("linux_x11 = false", false),
+            ("node_references = true", false),
+            ("parallel = false", true),
+            ("node_references = false", true),
+            ("audio_hrtf = true", true),
+        ] {
+            let manifest = format!(
+                "[project]\nname = \"managed-play\"\n[engine]\nversion = \"0.1.0\"\n\
+                 [engine.packages]\nenabled = {packages}\n[build.features]\n{switch}"
+            );
+            std::fs::write(project.path().join("acacia.toml"), manifest).unwrap();
+            assert_eq!(
+                native_plugin_build_state(project.path()),
+                if needs_image {
+                    NativePluginBuildState::NeverBuilt {
+                        plugin: "project-play".to_owned(),
+                    }
+                } else {
+                    NativePluginBuildState::NoPlugins
+                },
+                "{packages}, {switch}",
+            );
+        }
+    }
 }

@@ -36,6 +36,29 @@ fn play_child_features_include_backend_and_package_features() {
     let mut expected = vec!["play-backend".to_string()];
     expected.extend(cargo_features_for_packages(CargoFeatureContext::PlayChild, &packages));
 
+    expected.extend(
+        [
+            "async-loading",
+            "audio-analysis",
+            "audio-convolution",
+            "audio-flac",
+            "audio-mp3",
+            "audio-opus",
+            "audio-qoa",
+            "audio-vorbis",
+            "audio-wav",
+            "concurrent-registry",
+            "gamepad",
+            "input-maps",
+            "lockfree-handles",
+            "node-references",
+            "parallel",
+            "runtime-codecs",
+            "submit-validation",
+        ]
+        .map(|feature| format!("acacia-runtime/{feature}")),
+    );
+
     assert_eq!(play_child_cargo_features_for_packages(&packages), expected);
 }
 

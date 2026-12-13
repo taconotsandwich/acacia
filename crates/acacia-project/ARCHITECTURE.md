@@ -65,7 +65,7 @@ Package: none. Zone: tooling.
 
 `build_runtime_plugins` resolves the plugins, then builds each plugin
 that does not link the script API as a library under its own build lock.
-The script crates go to `ProjectImageBuild::generate`, which pins the
+The script crates, if any, go to `ProjectImageBuild::generate`, which pins the
 `EngineSource`, picks the shared build directory and writes a generated
 crate. `ProjectImageBuild::command` runs Cargo on it, and `publish`
 copies the executable into an image directory named by its digest, runs
@@ -73,17 +73,16 @@ it with `--emit-script-manifests` and `--emit-editor-declarations`,
 checks both outputs and writes `current.json` last.
 `editor_native::build` then publishes the editor plugins. `acacia-build`
 and `acacia-test-runner` drive `ProjectImageBuild` directly for shipping
-and test builds. A test image links the project's tests and nothing that
-imports assets, so building it never needs the media codecs; the import
-worker a test session opens a project with is the installed one.
+and test builds. A test image links the project's tests and runs imports
+through the installed import worker.
 
 ## Invariants and decisions
 
 1. A published image is complete or absent. Outputs are written to a
    pending name and renamed; `current.json` is replaced only after
-   compilation and metadata both succeed, so a cancelled or failed build
-   leaves the previous image in use. Server and inspection builds never
-   replace it.
+   compilation and metadata succeed and the target, image mode, packages
+   and effective switch fingerprint still match. Failure leaves the old
+   pointer intact. Server and inspection builds never replace it.
 2. Images are content addressed by the executable digest, and metadata
    that changes without a different executable is an error.
 3. Scripts build only against the engine the editor was compiled from:
@@ -95,8 +94,8 @@ worker a test session opens a project with is the installed one.
    beyond three only when no build holds one.
 5. Loading an image or editor image checks that it belongs to this
    project, its plugin set and its cache directory; a mismatch asks for a
-   rebuild instead of loading stale code. Opening a project never runs
-   Cargo.
+   rebuild instead of loading stale code. Project open never compiles a
+   Play image.
 6. Importer and editor plugin libraries are published as immutable
    snapshots under their digest, and refused before publication when they
    link dependencies the loader cannot use.
