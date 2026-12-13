@@ -18,7 +18,6 @@ ui = [
     "dep:acacia-ui-api",
     "dep:acacia-ui-mount",
     "dep:acacia-ui-paint",
-    "dep:acacia-ui-layout",
     "dep:acacia-ui-style",
     "dep:acacia-window",
 ]
@@ -46,7 +45,6 @@ acacia-api-desc  = { path = "../acacia-api-desc", optional = true }
 acacia-ui-mount = { path = "../acacia-ui-mount", optional = true }
 acacia-ui-api    = { path = "../acacia-ui-api", optional = true }
 acacia-ui-paint  = { path = "../acacia-ui-paint", optional = true }
-acacia-ui-layout = { path = "../acacia-ui-layout", optional = true }
 # The visibility policy reads `display`, `visibility`, `overflow`, and `opacity`
 # off the computed style, and the window state the canvas targets. Both crates
 # are already under `acacia-ui`; naming them here is what lets the policy read
