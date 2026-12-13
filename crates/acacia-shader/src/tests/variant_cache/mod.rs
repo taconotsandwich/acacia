@@ -10,7 +10,7 @@ use acacia_rhi::{
 };
 use acacia_rhi_wgpu::{WgpuBackendAbi, encode_wgpu_backend_abi};
 
-use super::{ShaderLibrary, ShaderVariantCache, VariantKey};
+use super::{ShaderLibrary, ShaderLibraryError, ShaderVariantCache, VariantKey};
 
 const VALID_WGSL: &str = r#"@vertex
 fn vs_main() -> @builtin(position) vec4<f32> {
@@ -140,4 +140,215 @@ fn different_baked_variants_create_different_modules() {
     let plain_handle = cache.get_or_create(&plain, &gpu, &mut store).unwrap();
     let defined_handle = cache.get_or_create(&defined, &gpu, &mut store).unwrap();
     assert_ne!(plain_handle, defined_handle);
+}
+
+#[test]
+fn merge_from_combines_distinct_variants_and_round_trips() {
+    let engine_plain = VariantKey::new("engine", BTreeSet::new());
+    let shared_a = VariantKey::new("shared", ["ALPHA".to_string()].into_iter().collect());
+    let shared_b = VariantKey::new("shared", ["BETA".to_string()].into_iter().collect());
+    let project_plain = VariantKey::new("project", BTreeSet::new());
+
+    let pkg_engine = package(1);
+    let pkg_shared_a = package(2);
+    let pkg_shared_b = package(3);
+    let pkg_project = package(4);
+
+    let mut base = ShaderLibrary::from_packages([
+        (engine_plain.clone(), pkg_engine.clone()),
+        (shared_a.clone(), pkg_shared_a.clone()),
+    ])
+    .unwrap();
+    let other = ShaderLibrary::from_packages([
+        (shared_b.clone(), pkg_shared_b.clone()),
+        (project_plain.clone(), pkg_project.clone()),
+    ])
+    .unwrap();
+
+    base.merge_from(&other).unwrap();
+    base.merge_from(&ShaderLibrary::new()).unwrap();
+
+    assert_eq!(base.len(), 4);
+    assert_eq!(base.package(&engine_plain).unwrap(), &pkg_engine);
+    assert_eq!(base.package(&shared_a).unwrap(), &pkg_shared_a);
+    assert_eq!(base.package(&shared_b).unwrap(), &pkg_shared_b);
+    assert_eq!(base.package(&project_plain).unwrap(), &pkg_project);
+
+    let encoded = base.encode().unwrap();
+    let decoded = ShaderLibrary::decode(&encoded).unwrap();
+    assert_eq!(decoded.len(), 4);
+    assert_eq!(decoded.package(&engine_plain).unwrap(), &pkg_engine);
+    assert_eq!(decoded.package(&shared_a).unwrap(), &pkg_shared_a);
+    assert_eq!(decoded.package(&shared_b).unwrap(), &pkg_shared_b);
+    assert_eq!(decoded.package(&project_plain).unwrap(), &pkg_project);
+
+    let mut empty = ShaderLibrary::new();
+    empty.merge_from(&other).unwrap();
+    assert_eq!(empty.len(), 2);
+    assert_eq!(empty.package(&shared_b).unwrap(), &pkg_shared_b);
+    assert_eq!(empty.package(&project_plain).unwrap(), &pkg_project);
+}
+
+#[test]
+fn merge_from_rejects_duplicate_key_and_leaves_target_unchanged() {
+    let existing_only = VariantKey::new("base_only", BTreeSet::new());
+    let duplicate = VariantKey::new(
+        "middle",
+        ["ALPHA".to_string(), "BETA".to_string()].into_iter().collect(),
+    );
+    let before = VariantKey::new("aaa_before", BTreeSet::new());
+    let after = VariantKey::new("zzz_after", BTreeSet::new());
+
+    let pkg_existing = package(10);
+    let pkg_dup_base = package(11);
+    let pkg_before = package(12);
+    let pkg_dup_other = package(13);
+    let pkg_after = package(14);
+
+    let mut base = ShaderLibrary::from_packages([
+        (existing_only.clone(), pkg_existing.clone()),
+        (duplicate.clone(), pkg_dup_base.clone()),
+    ])
+    .unwrap();
+    let other = ShaderLibrary::from_packages([
+        (before.clone(), pkg_before),
+        (duplicate.clone(), pkg_dup_other),
+        (after.clone(), pkg_after),
+    ])
+    .unwrap();
+
+    let err = base.merge_from(&other).unwrap_err();
+    assert_eq!(
+        err,
+        ShaderLibraryError::DuplicateVariant {
+            shader: "middle".to_string(),
+            defines: "ALPHA,BETA".to_string(),
+        }
+    );
+    assert_eq!(base.len(), 2);
+    assert_eq!(base.package(&existing_only).unwrap(), &pkg_existing);
+    assert_eq!(base.package(&duplicate).unwrap(), &pkg_dup_base);
+    assert!(base.package(&before).is_err());
+    assert!(base.package(&after).is_err());
+
+    let identical_dup = ShaderLibrary::from_packages([(duplicate.clone(), pkg_dup_base.clone())]).unwrap();
+    assert_eq!(
+        base.merge_from(&identical_dup).unwrap_err(),
+        ShaderLibraryError::DuplicateVariant {
+            shader: "middle".to_string(),
+            defines: "ALPHA,BETA".to_string(),
+        }
+    );
+    assert_eq!(base.len(), 2);
+}
+
+#[test]
+fn replace_library_updates_library_without_store() {
+    let initial =
+        Arc::new(ShaderLibrary::from_packages([(VariantKey::new("a", BTreeSet::new()), package(15))]).unwrap());
+    let updated =
+        Arc::new(ShaderLibrary::from_packages([(VariantKey::new("b", BTreeSet::new()), package(16))]).unwrap());
+    let mut cache = ShaderVariantCache::new(Arc::clone(&initial));
+    assert!(Arc::ptr_eq(cache.library(), &initial));
+
+    cache.replace_library(Arc::clone(&initial), None);
+    assert!(Arc::ptr_eq(cache.library(), &initial));
+
+    cache.replace_library(Arc::clone(&updated), None);
+    assert!(Arc::ptr_eq(cache.library(), &updated));
+    assert!(cache.is_empty());
+}
+
+#[test]
+fn replace_library_keeps_unchanged_modules_and_invalidates_changed_or_removed_ones() {
+    let Some(gpu) = wgpu_test_device() else {
+        return;
+    };
+    let unchanged_key = VariantKey::new("engine", BTreeSet::new());
+    let changed_key = VariantKey::new("project_changed", BTreeSet::new());
+    let removed_key = VariantKey::new("project_removed", BTreeSet::new());
+    let added_key = VariantKey::new("project_added", BTreeSet::new());
+
+    let initial = ShaderLibrary::from_packages([
+        (unchanged_key.clone(), package(20)),
+        (changed_key.clone(), package(21)),
+        (removed_key.clone(), package(22)),
+    ])
+    .unwrap();
+    let mut cache = ShaderVariantCache::new(Arc::new(initial));
+    let mut store = ShaderModuleStore::new();
+
+    let unchanged_before = cache.get_or_create(&unchanged_key, &gpu, &mut store).unwrap();
+    let changed_before = cache.get_or_create(&changed_key, &gpu, &mut store).unwrap();
+    let removed_before = cache.get_or_create(&removed_key, &gpu, &mut store).unwrap();
+
+    let updated = Arc::new(
+        ShaderLibrary::from_packages([
+            (unchanged_key.clone(), package(20)),
+            (changed_key.clone(), package(23)),
+            (added_key.clone(), package(24)),
+        ])
+        .unwrap(),
+    );
+    cache.replace_library(Arc::clone(&updated), Some(&mut store));
+
+    assert!(Arc::ptr_eq(cache.library(), &updated));
+    assert!(store.get(unchanged_before).is_ok());
+    assert!(store.get(changed_before).is_err());
+    assert!(store.get(removed_before).is_err());
+    assert_eq!(cache.len(), 1);
+    assert_eq!(
+        cache.get_or_create(&unchanged_key, &gpu, &mut store).unwrap(),
+        unchanged_before
+    );
+    let changed_after = cache.get_or_create(&changed_key, &gpu, &mut store).unwrap();
+    assert_ne!(changed_after, changed_before);
+    assert!(cache.get_or_create(&removed_key, &gpu, &mut store).is_err());
+    let added_handle = cache.get_or_create(&added_key, &gpu, &mut store).unwrap();
+
+    cache.replace_library(Arc::clone(&updated), Some(&mut store));
+    assert_eq!(cache.len(), 3);
+    assert!(store.get(unchanged_before).is_ok());
+    assert!(store.get(changed_after).is_ok());
+    assert!(store.get(added_handle).is_ok());
+}
+
+#[test]
+fn replace_library_without_store_evicts_changed_entries_without_destroying_handles() {
+    let Some(gpu) = wgpu_test_device() else {
+        return;
+    };
+    let unchanged_key = VariantKey::new("engine", BTreeSet::new());
+    let changed_key = VariantKey::new("project_changed", BTreeSet::new());
+    let removed_key = VariantKey::new("project_removed", BTreeSet::new());
+
+    let initial = ShaderLibrary::from_packages([
+        (unchanged_key.clone(), package(30)),
+        (changed_key.clone(), package(31)),
+        (removed_key.clone(), package(32)),
+    ])
+    .unwrap();
+    let mut cache = ShaderVariantCache::new(Arc::new(initial));
+    let mut store = ShaderModuleStore::new();
+
+    let unchanged_before = cache.get_or_create(&unchanged_key, &gpu, &mut store).unwrap();
+    let changed_before = cache.get_or_create(&changed_key, &gpu, &mut store).unwrap();
+    let removed_before = cache.get_or_create(&removed_key, &gpu, &mut store).unwrap();
+
+    let updated =
+        ShaderLibrary::from_packages([(unchanged_key.clone(), package(30)), (changed_key.clone(), package(33))])
+            .unwrap();
+    cache.replace_library(Arc::new(updated), None);
+
+    assert_eq!(cache.len(), 1);
+    assert!(store.get(unchanged_before).is_ok());
+    assert!(store.get(changed_before).is_ok());
+    assert!(store.get(removed_before).is_ok());
+    assert_eq!(
+        cache.get_or_create(&unchanged_key, &gpu, &mut store).unwrap(),
+        unchanged_before
+    );
+    let changed_after = cache.get_or_create(&changed_key, &gpu, &mut store).unwrap();
+    assert_ne!(changed_after, changed_before);
+    assert!(cache.get_or_create(&removed_key, &gpu, &mut store).is_err());
 }

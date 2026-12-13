@@ -60,6 +60,25 @@ impl ShaderLibrary {
         Ok(())
     }
 
+    /// Add every variant from `other` into `self`.
+    ///
+    /// Rejects any variant key already present in `self` with
+    /// [`ShaderLibraryError::DuplicateVariant`] without modifying `self`.
+    pub fn merge_from(&mut self, other: &ShaderLibrary) -> Result<(), ShaderLibraryError> {
+        for key in other.packages.keys() {
+            if self.packages.contains_key(key) {
+                return Err(ShaderLibraryError::DuplicateVariant {
+                    shader: key.shader.clone(),
+                    defines: display_defines(&key.defines),
+                });
+            }
+        }
+        for (key, package) in &other.packages {
+            self.packages.insert(key.clone(), package.clone());
+        }
+        Ok(())
+    }
+
     pub fn package(&self, key: &VariantKey) -> Result<&ShaderArtifactPackage, ShaderError> {
         self.packages.get(key).ok_or_else(|| ShaderError::PackageNotFound {
             shader: key.shader.clone(),
@@ -118,6 +137,26 @@ impl ShaderVariantCache {
         for (_, handle) in self.entries.drain() {
             let _ = store.destroy(handle);
         }
+    }
+
+    /// Swap the shader library, invalidating cached entries whose baked package
+    /// changed or disappeared and destroying their GPU modules when `store` is
+    /// present. Unchanged variants keep their cached module handles.
+    pub fn replace_library(&mut self, library: Arc<ShaderLibrary>, mut store: Option<&mut ShaderModuleStore>) {
+        if Arc::ptr_eq(&self.library, &library) {
+            return;
+        }
+        let previous = std::mem::replace(&mut self.library, library);
+        self.entries.retain(|key, &mut handle| {
+            let unchanged = matches!(
+                (previous.package(key), self.library.package(key)),
+                (Ok(old), Ok(new)) if old == new
+            );
+            if !unchanged && let Some(store) = store.as_deref_mut() {
+                let _ = store.destroy(handle);
+            }
+            unchanged
+        });
     }
 
     pub fn len(&self) -> usize {
