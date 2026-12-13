@@ -328,6 +328,14 @@ fn staged_node_data(
             package_issues.join("; ")
         )));
     }
+    let decode_issues =
+        super::node_validation::validate_canonical_components(components, &canonical, Some(&ctx.project_dir));
+    if !decode_issues.is_empty() {
+        return Err(CliError::Other(format!(
+            "invalid component data in {asset_path}: {}",
+            decode_issues.join("; ")
+        )));
+    }
     acacia_node::binary::write_binary(&canonical)
         .map_err(|e| CliError::Other(format!("failed to pack imported node {asset_path}: {e}")))
 }

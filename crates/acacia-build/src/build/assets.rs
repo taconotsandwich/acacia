@@ -345,6 +345,15 @@ fn pack_node_file(
             package_issues.join("; ")
         )));
     }
+    let decode_issues =
+        super::node_validation::validate_canonical_components(authoring, &tree_file, Some(&ctx.project_dir));
+    if !decode_issues.is_empty() {
+        return Err(CliError::Other(format!(
+            "invalid component data in {}: {}",
+            source_path.display(),
+            decode_issues.join("; ")
+        )));
+    }
     validate_node_asset_references(source_path, &tree_file, authoring, registered_assets)?;
     let mut out_path = ctx.build_dir.join("data").join(asset_relative_path(ctx, source_path)?);
     out_path.set_extension("bin");

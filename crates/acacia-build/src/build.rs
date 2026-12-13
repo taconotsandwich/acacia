@@ -71,6 +71,9 @@ mod native_plugins;
 mod no_std_host;
 #[path = "build/node_capabilities.rs"]
 mod node_capabilities;
+#[path = "build/node_validation.rs"]
+mod node_validation;
+pub use node_validation::NodeComponentValidator;
 #[path = "build/package_dependencies.rs"]
 mod package_dependencies;
 #[path = "build/packages.rs"]

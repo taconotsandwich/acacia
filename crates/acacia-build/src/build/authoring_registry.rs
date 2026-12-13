@@ -30,16 +30,28 @@ pub(super) struct AuthoringComponents {
     owners: HashMap<DescriptorId, &'static [&'static str]>,
 }
 
+const PACKAGES_2D: &[&str] = &["acacia-rendering2d", "acacia-physics2d", "acacia-navigation2d"];
+const PACKAGES_3D: &[&str] = &["acacia-rendering3d", "acacia-physics3d", "acacia-navigation3d"];
+
 pub(super) fn authoring_components() -> AuthoringComponents {
-    let mut registry = NodeComponentRegistry::new();
+    let mut seed_app = acacia_app::App::new();
+    acacia_node::ensure_node_runtime(&mut seed_app.world);
+    let mut registry = seed_app
+        .world
+        .remove_resource::<NodeComponentRegistry>()
+        .unwrap_or_default();
     let mut owners: HashMap<DescriptorId, &'static [&'static str]> = HashMap::new();
 
-    // `acacia-core` is always enabled (seeded via REQUIRED_ENGINE_PACKAGE), so
-    // core-owned descriptors never trip the gate.
-    register_owned(&mut registry, &mut owners, &["acacia-core"], |registry| {
-        acacia_node::register_render_layers_node_descriptor(registry);
-        acacia_node::register_tags_descriptor(registry);
-    });
+    // `ensure_node_runtime` registers the core node descriptors (`Disabled`,
+    // `RenderLayers`, `Tags`) and the dimension transform descriptors.
+    for descriptor in registry.descriptors() {
+        let packages: &'static [&'static str] = match descriptor.name {
+            "LocalTransform2D" | "GlobalTransform2D" => PACKAGES_2D,
+            "LocalTransform3D" | "GlobalTransform3D" => PACKAGES_3D,
+            _ => &["acacia-core"],
+        };
+        owners.insert(descriptor.descriptor.id, packages);
+    }
 
     #[cfg(feature = "acacia-rendering3d")]
     register_owned(&mut registry, &mut owners, &["acacia-rendering3d"], |registry| {
@@ -49,10 +61,13 @@ pub(super) fn authoring_components() -> AuthoringComponents {
         acacia_render3d::node_descriptors::register_skinned_mesh_renderer_descriptor(registry);
         acacia_render3d::node_descriptors::register_billboard_renderer_descriptor(registry);
         acacia_render3d::node_descriptors::register_decal_descriptor(registry);
-        acacia_light3d::node_descriptors::register_directional_light_descriptor(registry);
-        acacia_light3d::node_descriptors::register_point_light_descriptor(registry);
-        acacia_light3d::node_descriptors::register_spot_light_descriptor(registry);
-        acacia_light3d::register_probe_volume_descriptor(registry);
+        let mut light_app = acacia_app::App::new();
+        light_app.world.insert_resource(std::mem::take(registry));
+        light_app.add_plugin(acacia_light3d::LightPlugin3D);
+        *registry = light_app
+            .world
+            .remove_resource::<NodeComponentRegistry>()
+            .unwrap_or_default();
     });
 
     #[cfg(feature = "acacia-rendering2d")]
@@ -83,6 +98,7 @@ pub(super) fn authoring_components() -> AuthoringComponents {
     #[cfg(feature = "acacia-ui")]
     register_owned(&mut registry, &mut owners, &["acacia-ui"], |registry| {
         acacia_ui::register_ui_canvas_descriptor(registry);
+        acacia_ui::register_text_renderer_descriptor(registry);
     });
 
     #[cfg(feature = "acacia-graph")]
@@ -181,25 +197,261 @@ pub(super) fn authoring_components() -> AuthoringComponents {
     // Zones are core to every game: the runtime registers Zone2D exactly
     // when it is built with 2D and Zone3D when it is built with 3D, which
     // these packages enable.
-    register_owned(
-        &mut registry,
-        &mut owners,
-        &["acacia-rendering2d", "acacia-physics2d", "acacia-navigation2d"],
-        |registry| {
-            acacia_zone::Zones::register_zone2d_descriptor(registry);
-        },
-    );
+    register_owned(&mut registry, &mut owners, PACKAGES_2D, |registry| {
+        acacia_zone::Zones::register_zone2d_descriptor(registry);
+    });
 
-    register_owned(
-        &mut registry,
-        &mut owners,
-        &["acacia-rendering3d", "acacia-physics3d", "acacia-navigation3d"],
-        |registry| {
-            acacia_zone::Zones::register_zone3d_descriptor(registry);
-        },
-    );
+    register_owned(&mut registry, &mut owners, PACKAGES_3D, |registry| {
+        acacia_zone::Zones::register_zone3d_descriptor(registry);
+    });
 
     AuthoringComponents { registry, owners }
+}
+
+/// Core-only authoring registry used by tests to exercise components whose
+/// owning engine package is not compiled into the tool.
+#[cfg(test)]
+pub(super) fn core_only_authoring_components() -> AuthoringComponents {
+    let mut seed_app = acacia_app::App::new();
+    acacia_node::ensure_node_runtime(&mut seed_app.world);
+    let registry = seed_app
+        .world
+        .remove_resource::<NodeComponentRegistry>()
+        .unwrap_or_default();
+    let mut owners: HashMap<DescriptorId, &'static [&'static str]> = HashMap::new();
+    for descriptor in registry.descriptors() {
+        let packages: &'static [&'static str] = match descriptor.name {
+            "LocalTransform2D" | "GlobalTransform2D" => PACKAGES_2D,
+            "LocalTransform3D" | "GlobalTransform3D" => PACKAGES_3D,
+            _ => &["acacia-core"],
+        };
+        owners.insert(descriptor.descriptor.id, packages);
+    }
+    AuthoringComponents { registry, owners }
+}
+
+/// Register every ECS component type backing [`authoring_components`] on `app`
+/// so component deserializers run with the same component storage and
+/// enablement metadata the runtime uses.
+pub(super) fn register_authoring_ecs_components(app: &mut acacia_app::App) {
+    acacia_node::register_node_runtime_components(&mut app.world);
+
+    #[cfg(feature = "acacia-rendering")]
+    if app
+        .world
+        .get_resource::<acacia_render::CameraViewportProviders>()
+        .is_none()
+    {
+        app.add_resource(acacia_render::CameraViewportProviders::new());
+    }
+
+    #[cfg(feature = "acacia-rendering3d")]
+    {
+        app.world.register_component::<acacia_render3d::Camera3D>("Camera3D");
+        app.world
+            .register_component::<acacia_render3d::MeshRenderer3D>("MeshRenderer3D");
+        app.world
+            .register_component::<acacia_render3d::MeshFilter3D>("MeshFilter3D");
+        app.world
+            .register_component::<acacia_render3d::SkinnedMeshRenderer3D>("SkinnedMeshRenderer3D");
+        app.world
+            .register_component::<acacia_render3d::BillboardRenderer>("BillboardRenderer");
+        app.world.register_component::<acacia_render3d::Decal>("Decal");
+        app.world
+            .register_component::<acacia_light3d::DirectionalLight3D>("DirectionalLight3D");
+        app.world
+            .register_component::<acacia_light3d::PointLight3D>("PointLight3D");
+        app.world
+            .register_component::<acacia_light3d::SpotLight3D>("SpotLight3D");
+        app.world.register_component::<acacia_light3d::RectLight>("RectLight");
+        app.world.register_component::<acacia_light3d::DiscLight>("DiscLight");
+        app.world
+            .register_component::<acacia_light3d::ReflectionProbe>("ReflectionProbe");
+        app.world
+            .register_component::<acacia_light3d::ProbeVolume>("ProbeVolume");
+        app.world
+            .resource_mut::<acacia_render::CameraViewportProviders>()
+            .register_target_validator(acacia_render3d::is_camera3d_target);
+    }
+
+    #[cfg(feature = "acacia-rendering2d")]
+    {
+        app.world.register_component::<acacia_render2d::Camera2D>("Camera2D");
+        app.world
+            .register_component::<acacia_render2d::SpriteRenderer>("SpriteRenderer");
+        app.world.register_component::<acacia_render2d::YSort>("YSort");
+        app.world
+            .register_component::<acacia_render2d::IsometricSort>("IsometricSort");
+        app.world
+            .register_component::<acacia_render2d::ParallaxLayer>("ParallaxLayer");
+        app.world
+            .resource_mut::<acacia_render::CameraViewportProviders>()
+            .register_target_validator(|world, target| {
+                world.get_component::<acacia_render2d::Camera2D>(target).is_some()
+            });
+    }
+
+    #[cfg(feature = "acacia-animation2d")]
+    {
+        app.world
+            .register_component::<acacia_animation2d::Animator2D>("Animator2D");
+    }
+
+    #[cfg(feature = "acacia-tilemap")]
+    {
+        app.world.register_component::<acacia_tilemap::Tilemap2D>("Tilemap2D");
+        app.world
+            .register_component::<acacia_tilemap::TilemapAnimator>("TilemapAnimator");
+    }
+
+    #[cfg(feature = "acacia-tilemap3d")]
+    {
+        app.world
+            .register_component::<acacia_tilemap::tilemap3d::Tilemap3D>("Tilemap3D");
+    }
+
+    #[cfg(feature = "acacia-ui")]
+    {
+        app.world.register_component::<acacia_ui::UICanvas>("UICanvas");
+        app.world.register_component::<acacia_ui::TextRenderer>("TextRenderer");
+    }
+
+    #[cfg(feature = "acacia-graph")]
+    {
+        app.add_plugin(acacia_graph_view_ui::GraphViewUiPlugin);
+        let _ = app.world.remove_resource::<acacia_loader::AssetServer>();
+    }
+
+    #[cfg(feature = "acacia-audio")]
+    {
+        app.world
+            .register_component::<acacia_audio::AudioSource3D>("AudioSource3D");
+        app.world
+            .register_component::<acacia_audio::AudioSource2D>("AudioSource2D");
+        app.world
+            .register_component::<acacia_audio::AudioListener3D>("AudioListener3D");
+        app.world
+            .register_component::<acacia_audio::AudioListener2D>("AudioListener2D");
+        app.world.register_component::<acacia_audio::AudioRoom>("AudioRoom");
+        app.world.register_component::<acacia_audio::AudioPortal>("AudioPortal");
+        app.world
+            .register_component::<acacia_audio::AudioSurface>("AudioSurface");
+        app.world
+            .register_component::<acacia_audio::MultiPositionEmitter>("MultiPositionEmitter");
+    }
+
+    #[cfg(feature = "acacia-animation3d")]
+    {
+        app.world
+            .register_component::<acacia_animation3d::components::SkeletonRef>("SkeletonRef");
+        app.world.register_component::<acacia_animation3d::SkinRef>("SkinRef");
+        app.world
+            .register_component::<acacia_animation3d::MorphTargetRef>("MorphTargetRef");
+        app.world
+            .register_component::<acacia_animation3d::MorphWeights>("MorphWeights");
+        app.world
+            .register_component::<acacia_animation3d::Animator3D>("Animator3D");
+        app.world
+            .register_component::<acacia_animation3d::components::PoseOutput>("PoseOutput");
+        app.world
+            .register_component::<acacia_animation3d::SkinningData>("SkinningData");
+        app.world
+            .register_component::<acacia_animation3d::TransformAnimationTarget3D>("TransformAnimationTarget3D");
+    }
+
+    #[cfg(feature = "acacia-navigation2d")]
+    {
+        acacia_navigation2d::register_navigation2d_components(app);
+    }
+
+    #[cfg(feature = "acacia-navigation3d")]
+    {
+        acacia_navigation3d::register_navigation3d_components(app);
+    }
+
+    #[cfg(feature = "acacia-terrain3d")]
+    {
+        app.world.register_component::<acacia_terrain::Terrain3D>("Terrain3D");
+        app.world
+            .register_component::<acacia_terrain::TerrainStreamingSource>("TerrainStreamingSource");
+    }
+
+    #[cfg(feature = "acacia-physics3d")]
+    {
+        app.world
+            .register_component::<acacia_physics3d::Collider3D>("Collider3D");
+        app.world
+            .register_component::<acacia_physics3d::ColliderProps3D>("ColliderProps3D");
+        app.world
+            .register_component::<acacia_physics3d::Rigidbody3D>("Rigidbody3D");
+        app.world
+            .register_component::<acacia_physics3d::CharacterController3D>("CharacterController3D");
+    }
+
+    #[cfg(feature = "acacia-physics2d")]
+    {
+        app.world
+            .register_component::<acacia_physics2d::Rigidbody2D>("Rigidbody2D");
+        app.world
+            .register_component::<acacia_physics2d::ColliderProps2D>("ColliderProps2D");
+        app.world
+            .register_component::<acacia_physics2d::CharacterController2D>("CharacterController2D");
+        app.world
+            .register_component::<acacia_physics2d::Collider2D>("Collider2D");
+    }
+
+    #[cfg(feature = "acacia-cloth")]
+    {
+        app.world.register_component::<acacia_cloth::ClothData>("Cloth");
+    }
+
+    #[cfg(feature = "acacia-environment3d")]
+    {
+        app.world
+            .register_component::<acacia_environment::Atmosphere>("Atmosphere");
+        app.world
+            .register_component::<acacia_environment::SkyCubemap>("SkyCubemap");
+        app.world
+            .register_component::<acacia_environment::VolumetricClouds>("VolumetricClouds");
+    }
+
+    #[cfg(feature = "acacia-lighting2d")]
+    {
+        app.world
+            .register_component::<acacia_light2d::AmbientLight2D>("AmbientLight2D");
+        app.world
+            .register_component::<acacia_light2d::DirectionalLight2D>("DirectionalLight2D");
+        app.world
+            .register_component::<acacia_light2d::PointLight2D>("PointLight2D");
+        app.world
+            .register_component::<acacia_light2d::ShadowCaster2D>("ShadowCaster2D");
+    }
+
+    #[cfg(feature = "acacia-particles3d")]
+    {
+        app.world
+            .register_component::<acacia_particles3d::CpuParticleSystem3D>("CpuParticleSystem3D");
+        app.world
+            .register_component::<acacia_particles3d::GpuParticleSystem3D>("GpuParticleSystem3D");
+    }
+
+    #[cfg(feature = "acacia-particles2d")]
+    {
+        app.world
+            .register_component::<acacia_particles2d::CpuParticleSystem2D>("CpuParticleSystem2D");
+        app.world
+            .register_component::<acacia_particles2d::GpuParticleSystem2D>("GpuParticleSystem2D");
+    }
+
+    #[cfg(feature = "acacia-water")]
+    {
+        app.world
+            .register_component::<acacia_water::WaterSurface>("WaterSurface");
+        app.world.register_component::<acacia_water::Buoyancy>("Buoyancy");
+    }
+
+    app.world.register_component::<acacia_zone::Zone2D>("Zone2D");
+    app.world.register_component::<acacia_zone::Zone3D>("Zone3D");
 }
 
 /// Register the descriptors added by `register` and attribute every newly

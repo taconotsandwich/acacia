@@ -363,8 +363,13 @@ rotation = [0.0, 0.0, 0.0, 1.0]
 scale = [1.0, 1.0, 1.0]
 
 [node.components.PointLight3D]
+color = [1.0, 1.0, 1.0]
 intensity = 1.0
 range = 10.0
+casts_shadows = true
+contact_shadows = false
+source_radius = 0.0
+shadow_resolution = 1024
 "#);
     std::fs::write(
         project_dir.join("assets/node-assets/enemy_grunt.acacia"),
@@ -403,11 +408,17 @@ rotation = [0.0, 0.0, 0.0, 1.0]
 scale = [1.0, 1.0, 1.0]
 
 [node.components.MeshRenderer3D]
-Material = "assets://materials/default.material"
+Material = "00000000-0000-0000-0000-000000000000"
 CastsShadows = true
 
 [node.components.Rigidbody3D]
+body_type = "Dynamic"
 gravity_scale = 1.0
+linear_damping = 0.0
+angular_damping = 0.05
+freeze_rotation = [false, false, false]
+freeze_position = [false, false, false]
+ccd_enabled = false
 mass_override = 80.0
 
 [[node]]
