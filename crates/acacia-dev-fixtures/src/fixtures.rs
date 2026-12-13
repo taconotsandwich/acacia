@@ -160,7 +160,15 @@ pub const TARGET_DEVICE_RUNNER: Fixture = Fixture {
     published: ACCEPTANCE_TARGET_DEVICE_RUNNER,
 };
 
-pub const FIXTURES: [&Fixture; 7] = [
+const VIDEO_FIXTURE_GENERATOR: Fixture = Fixture {
+    name: "video-fixture-generator",
+    args: &["build", "-p", "acacia-video-fixtures", "--bin", "acacia-video-fixtures"],
+    scope: ProfileScope::None,
+    executable: binary("video fixture generator", &["acacia-video-fixtures"]),
+    published: "target/acacia-dev/video-fixture-generator/debug/acacia-video-fixtures",
+};
+
+pub const FIXTURES: [&Fixture; 8] = [
     &IMPORT_WORKER,
     &PLAY_CHILD,
     &CONTROLLED_PLAY_CHILD,
@@ -168,6 +176,7 @@ pub const FIXTURES: [&Fixture; 7] = [
     &EDITOR_UI_DRIVER,
     &TEST_WORKER,
     &TARGET_DEVICE_RUNNER,
+    &VIDEO_FIXTURE_GENERATOR,
 ];
 
 const fn binary(label: &'static str, target_names: &'static [&'static str]) -> CargoArtifactSelector<'static> {

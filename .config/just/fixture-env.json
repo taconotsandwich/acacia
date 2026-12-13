@@ -8,6 +8,9 @@
   "play-child": {
     "ACACIA_PLAY_CHILD_PATH": "target/acacia-dev/play-child-fixture/debug/acacia-play-child"
   },
+  "video-fixture-generator": {
+    "ACACIA_VIDEO_FIXTURE_GENERATOR_PATH": "target/acacia-dev/video-fixture-generator/debug/acacia-video-fixtures"
+  },
   "wasm-bindgen": {
     "ACACIA_WASM_BINDGEN_PATH": "target/acacia-dev/wasm-bindgen/bin/wasm-bindgen"
   }

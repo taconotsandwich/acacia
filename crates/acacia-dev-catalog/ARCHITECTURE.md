@@ -70,8 +70,8 @@ features and active engine profile of the packages it names.
 3. A row's host is `any` unless its result can differ by host (a device
    or adapter probe, a host browser, running after a host-dependent step,
    or a platform cfg in its package's sources).
-4. A row that tests a package in `BIN_LANES` holds that bin's lane, so it
-   never rebuilds a bin another step is running.
+4. `BIN_LANES` serializes steps that share a mutable Cargo binary path.
+   Playback uses the isolated publication from `video.fixture-generator`.
 5. The step package rule never blocks planning: it runs inside the
    `fast.engine-package-sync` step, not when the catalog loads, and
    writes its violations to target/step-package-rule/violations.json.

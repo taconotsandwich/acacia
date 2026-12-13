@@ -130,9 +130,9 @@ Package: `acacia-video`. Zone: dev.
   (`ACACIA_CHROME_FOR_TESTING_PATH`, through
   `acacia-browser-test-support`) whether WebCodecs decodes the
   guaranteed profile; without it the test prints a not-run row.
-- Steps: `breadth.acacia-video-fixtures` (needs `chrome-for-testing` and
-  holds the `acacia-video-fixtures-bin` lane), `video.fixture-generator`
-  (builds the binary before `video.playback-core`),
+- Steps: `breadth.acacia-video-fixtures` (needs `chrome-for-testing`),
+  `video.fixture-generator` (publishes a dedicated copy of the binary
+  for `video.playback-core`),
   `video.decode-conformance` (`conformance::tests::` without default
   features).
 

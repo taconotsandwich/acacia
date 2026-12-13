@@ -111,7 +111,8 @@ Package: none. Zone: dev.
   `NAMED_STEP_PACKAGES`, so it has no breadth step.
 - Producer steps that run the binary: `import.fixture-worker`,
   `import.build-libtest-worker`, `coreclr.fixture-import-worker`,
-  `editor.play-child-fixture` and `web.fixture-wasm-bindgen`. No step
+  `editor.play-child-fixture`, `video.fixture-generator` and
+  `web.fixture-wasm-bindgen`. No step
   stages `controlled-play-child`, `acacia-cli`, `editor-ui-driver`,
   `test-worker` or `target-device-runner`, or runs
   `acceptance-target-runtime-probe`: they serve acacia-acceptance, which

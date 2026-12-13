@@ -97,7 +97,7 @@ pub(super) fn assert_workspace_consumers(root: &Path, steps: &[CatalogStep], gro
         }
     }
     produced.sort_unstable();
-    assert_eq!(produced, ["import-worker", "play-child"]);
+    assert_eq!(produced, ["import-worker", "play-child", "video-fixture-generator"]);
     for (id, folder) in [
         (
             "fast.managed-package-contract",
