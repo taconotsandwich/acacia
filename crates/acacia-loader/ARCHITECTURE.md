@@ -29,7 +29,7 @@ Package: `acacia-core`. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `server` | `AssetServer`, `AssetEvent`; handle issue in `src/server/core.rs`, the load path and dependencies in `src/server/loading.rs`, `src/server/reload.rs`, release and eviction in `src/server/residency.rs`, dependency-first project import refreshes over `published_outputs` in `src/server/project_imports.rs` |
+| `server` | `AssetServer`, `AssetEvent`; child modules `core` (handle issue), `loading` (load path and dependencies), `reload`, `residency` (release and eviction), and under `authoring` `project_imports` (dependency-first project import refreshes over `published_outputs`) |
 | `handle` | `Handle`, `UntypedHandle` and the payload slot; `src/handle/create.rs`, `src/handle/erased.rs` |
 | `loader` | `AssetLoader`, `LoadContext`, `Bytes`, `Text` and their loaders; `ArtifactReader`, the imported bytes a hydrator reads outside the server and where it hands back those that do not decode |
 | `catalog`, `binary_catalog`, `compress` | Catalog trait, layering, TOML catalog; packed catalog codec; group compression |

@@ -1,11 +1,20 @@
-struct ProjectImportMount {
+use alloc::sync::Arc;
+use std::collections::{HashMap, HashSet};
+
+use acacia_core::AssetId;
+
+use crate::provider::AssetProvider;
+
+use super::{AssetEvent, AssetFrameDemand, AssetServer, PendingCompletion};
+
+pub(super) struct ProjectImportMount {
     store: Arc<acacia_asset::ProjectImportStore>,
     target: acacia_asset::ImportTarget,
     catalog_index: usize,
     provider_index: usize,
 }
 
-struct ImportLoadGuard {
+pub(super) struct ImportLoadGuard {
     id: AssetId,
     active: Arc<std::sync::Mutex<HashSet<AssetId>>>,
     demand: AssetFrameDemand,
@@ -88,10 +97,7 @@ impl AssetServer {
             catalog_index,
             provider_index,
         });
-        let mut pending = self
-            .pending_import_refresh
-            .lock()
-            .expect("import refresh poisoned");
+        let mut pending = self.pending_import_refresh.lock().expect("import refresh poisoned");
         pending.extend(changed);
         for id in removed {
             pending.remove(&id);
@@ -100,7 +106,7 @@ impl AssetServer {
         self.frame_demand.request_frame();
     }
 
-    fn track_import_load(&self, id: AssetId) -> Option<ImportLoadGuard> {
+    pub(super) fn track_import_load(&self, id: AssetId) -> Option<ImportLoadGuard> {
         self.project_imports.as_ref()?;
         self.active_import_loads
             .lock()
@@ -113,34 +119,23 @@ impl AssetServer {
         })
     }
 
-    fn process_import_refreshes(&self) {
+    pub(super) fn process_import_refreshes(&self) {
         if self.project_imports.is_none() {
             return;
         }
         let ready = {
-            let active = self
-                .active_import_loads
-                .lock()
-                .expect("active import loads poisoned");
+            let active = self.active_import_loads.lock().expect("active import loads poisoned");
             // A fetch may have queued its dependency completion after this
             // tick drained the queue. Retire it before retrying its handle.
             if self.pending_rx.len() != 0 {
                 return;
             }
-            let completions = self
-                .pending_completions
-                .lock()
-                .expect("pending completions poisoned");
-            let mut pending = self
-                .pending_import_refresh
-                .lock()
-                .expect("import refresh poisoned");
+            let completions = self.pending_completions.lock().expect("pending completions poisoned");
+            let mut pending = self.pending_import_refresh.lock().expect("import refresh poisoned");
             let ready: Vec<_> = pending
                 .iter()
                 .copied()
-                .filter(|id| {
-                    !active.contains(id) && !completions.iter().any(|load| load.parent_id == *id)
-                })
+                .filter(|id| !active.contains(id) && !completions.iter().any(|load| load.parent_id == *id))
                 .collect();
             for id in &ready {
                 pending.remove(id);
@@ -177,18 +172,10 @@ impl AssetServer {
         for id in reload {
             let deps = self.dependencies_of(id);
             let deferred = {
-                let completions = self
-                    .pending_completions
-                    .lock()
-                    .expect("pending completions poisoned");
-                let mut pending = self
-                    .pending_import_refresh
-                    .lock()
-                    .expect("import refresh poisoned");
+                let completions = self.pending_completions.lock().expect("pending completions poisoned");
+                let mut pending = self.pending_import_refresh.lock().expect("import refresh poisoned");
                 let dep_reloading = deps.iter().any(|dep| {
-                    *dep != id
-                        && (completions.iter().any(|load| load.parent_id == *dep)
-                            || pending.contains(dep))
+                    *dep != id && (completions.iter().any(|load| load.parent_id == *dep) || pending.contains(dep))
                 });
                 if dep_reloading {
                     pending.insert(id);
