@@ -305,3 +305,23 @@ fn script_events_and_world_collision_run_on_the_cpu_in_both_dimensions() {
         }
     }
 }
+
+#[test]
+fn gpu_validation_rejects_programs_over_kernel_limits() {
+    let effect = ParticleEffect {
+        modifiers: (0..=crate::gpu::program::MAX_OPS)
+            .map(|_| ModifierDesc::Gravity(crate::effect::GravityModifier::new(Vec3::NEG_Y)))
+            .collect(),
+        ..Default::default()
+    };
+    let cpu_report = validate_effect_for(
+        &effect,
+        ValidationTarget::new(ParticleBackend::Cpu, ParticleDimension::D3),
+    );
+    assert!(!cpu_report.has_errors(), "{cpu_report:?}");
+    let gpu_report = validate_effect_for(
+        &effect,
+        ValidationTarget::new(ParticleBackend::Gpu, ParticleDimension::D3),
+    );
+    assert_eq!(paths(&gpu_report, Severity::Error), ["modifiers"]);
+}

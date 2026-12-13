@@ -162,3 +162,57 @@ fn authored_numbers_cover_every_key_and_multiplier() {
     assert_eq!(value.authored_numbers(), vec![1.0, 2.0, 3.0, 4.0, 5.0]);
     assert_eq!(ParticleValue::<f32>::binding("x").authored_numbers(), vec![1.0]);
 }
+
+#[test]
+fn color_authored_numbers_cover_every_variant() {
+    let a = Vec4::new(1.0, 2.0, 3.0, 4.0);
+    let b = Vec4::new(5.0, 6.0, 7.0, 8.0);
+    let curve_a = Curve::from_pairs([(0.0, a)]);
+    let curve_b = Curve::from_pairs([(0.0, b)]);
+
+    assert_eq!(ParticleColor::Constant(a).authored_numbers(), vec![1.0, 2.0, 3.0, 4.0]);
+    assert_eq!(
+        ParticleColor::Range {
+            min: a,
+            max: b,
+            random: RandomMode::Uniform,
+        }
+        .authored_numbers(),
+        vec![1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0]
+    );
+    assert_eq!(
+        ParticleColor::Gradient {
+            gradient: curve_a.clone(),
+        }
+        .authored_numbers(),
+        vec![1.0, 2.0, 3.0, 4.0]
+    );
+    assert_eq!(
+        ParticleColor::RandomColor {
+            gradient: curve_a.clone(),
+        }
+        .authored_numbers(),
+        vec![1.0, 2.0, 3.0, 4.0]
+    );
+    assert_eq!(
+        ParticleColor::TwoGradients {
+            min: curve_a,
+            max: curve_b,
+        }
+        .authored_numbers(),
+        vec![1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0]
+    );
+    assert_eq!(
+        ParticleColor::Binding {
+            parameter: "tint".into(),
+            intensity: 2.5,
+        }
+        .authored_numbers(),
+        vec![2.5]
+    );
+    assert!(
+        ParticleColor::Expression { source: "white".into() }
+            .authored_numbers()
+            .is_empty()
+    );
+}

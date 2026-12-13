@@ -218,3 +218,76 @@ fn a_stopped_emitter_seeks_from_the_start() {
     assert_eq!(emitter.state(), EmitterState::Paused);
     assert!((emitter.playback_time() - 0.5).abs() < 1e-4);
 }
+
+#[test]
+fn rate_over_distance_emits_only_while_emitting_after_delay() {
+    let mut effect = rate_effect(0.0, 10.0);
+    effect.lifecycle.start_delay = ParticleValue::constant(1.0);
+    effect.emission.rate_over_distance = ParticleValue::constant(10.0);
+
+    let mut emitter = emitter();
+    step_env(&mut emitter, &effect, 0.2, Env::at(Vec3::ZERO));
+    assert_eq!(emitter.particle_count(), 0);
+
+    step_env(&mut emitter, &effect, 0.2, Env::at(Vec3::X));
+    assert_eq!(emitter.particle_count(), 0, "start delay blocks distance rate");
+
+    step_env(&mut emitter, &effect, 0.6, Env::at(Vec3::X));
+    assert_eq!(emitter.particle_count(), 0);
+
+    step_env(&mut emitter, &effect, 0.1, Env::at(Vec3::new(2.0, 0.0, 0.0)));
+    assert_eq!(emitter.particle_count(), 10);
+
+    emitter.stop();
+    step_env(&mut emitter, &effect, 0.1, Env::at(Vec3::new(3.0, 0.0, 0.0)));
+    assert_eq!(emitter.particle_count(), 10, "stopped emission ignores distance");
+}
+
+#[test]
+fn rate_over_distance_uses_its_own_random_channel() {
+    use crate::emitter::playback::{PlanInputs, Playback, SpawnBatch};
+    use crate::random::{ParticleRandom, channel, event_seed};
+
+    let mut effect = rate_effect(0.0, 10.0);
+    effect.emission.rate_over_distance = ParticleValue::range(10.0, 100.0);
+    let compiled = CompiledEffect::compile(&effect);
+    let mut playback = Playback::new(true);
+    let mut out = Vec::<SpawnBatch>::new();
+    let seed = 42;
+    playback.plan(
+        &compiled,
+        PlanInputs {
+            seed,
+            parameters: &[],
+            dt: 0.1,
+            lod_scale: 1.0,
+            moved: 1.0,
+            pending: 0,
+        },
+        &mut out,
+    );
+    let random = ParticleRandom::new(event_seed(seed, channel::RATE + 1, 1));
+    let expected = random.range(0, 10.0, 100.0).floor() as u32;
+    assert_eq!(
+        out,
+        vec![SpawnBatch {
+            count: expected,
+            x: 0.0
+        }]
+    );
+}
+
+#[test]
+fn repeating_delayed_burst_fires_at_each_scheduled_interval() {
+    let mut effect = rate_effect(0.0, 10.0);
+    effect.lifecycle.duration = Some(2.0);
+    effect.lifecycle.looping = false;
+    effect.emission.bursts = vec![Burst::repeating(0.5, 3, 3, 0.25)];
+
+    let mut emitter = emitter();
+    let expected = [0, 0, 3, 6, 6, 9];
+    for expected_count in expected {
+        step(&mut emitter, &effect, 0.2);
+        assert_eq!(emitter.particle_count(), expected_count);
+    }
+}

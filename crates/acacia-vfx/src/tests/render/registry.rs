@@ -58,3 +58,44 @@ fn registered_views_stage_both_dimensions_on_one_node_in_draw_order() {
         ]
     );
 }
+
+#[test]
+fn vfx_view_camera_selects_the_matching_dimension() {
+    use crate::render::registry::{VfxViewCamera, VfxViewDescriptor, register_vfx_view, vfx_view_camera};
+    use crate::test_support::components::{TestCpuSystem, TestCpuSystem2D, TestGpuSystem, TestGpuSystem2D};
+
+    let descriptor = |pos: Vec3| VfxViewDescriptor {
+        camera: match pos.x as i32 {
+            3 => |_| VfxViewCamera {
+                position: Vec3::new(3.0, 0.0, 0.0),
+                facing: Vec3::Z,
+                mask: 1,
+                depth_view_projection: None,
+            },
+            _ => |_| VfxViewCamera {
+                position: Vec3::new(2.0, 0.0, 0.0),
+                facing: Vec3::Z,
+                mask: 2,
+                depth_view_projection: None,
+            },
+        },
+        uniform: |_| None,
+        output_rect: |_, native, _, _| Some(native),
+        emitter_position: |_, _| Vec3::ZERO,
+        prepare_draw_order: |_| {},
+    };
+
+    let mut world = World::new();
+    assert!(vfx_view_camera(&world, ParticleDimension::D3).is_none());
+
+    register_vfx_view::<TestCpuSystem, TestGpuSystem>(&mut world, descriptor(Vec3::new(3.0, 0.0, 0.0)));
+    assert!(vfx_view_camera(&world, ParticleDimension::D2).is_none());
+    let cam_3d = vfx_view_camera(&world, ParticleDimension::D3).expect("3D view registered");
+    assert_eq!(cam_3d.position, Vec3::new(3.0, 0.0, 0.0));
+
+    register_vfx_view::<TestCpuSystem2D, TestGpuSystem2D>(&mut world, descriptor(Vec3::new(2.0, 0.0, 0.0)));
+    let cam_2d = vfx_view_camera(&world, ParticleDimension::D2).expect("2D view registered");
+    let cam_3d = vfx_view_camera(&world, ParticleDimension::D3).expect("3D view still registered");
+    assert_eq!(cam_2d.position, Vec3::new(2.0, 0.0, 0.0));
+    assert_eq!(cam_3d.position, Vec3::new(3.0, 0.0, 0.0));
+}

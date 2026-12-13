@@ -498,3 +498,33 @@ fn advancing_a_child_ignores_a_non_finite_delta() {
     assert_eq!(state.elapsed(), 0.5);
     assert_eq!(state.particles().positions()[0], Vec3::new(0.5, 0.0, 0.0));
 }
+
+#[test]
+fn empty_sub_emitter_reports_no_live_particles_and_finishes() {
+    let child_id = child_ref();
+    let mut parent = parent_effect(1, vec![sub(SubEmitterEventDesc::Death, child_id, 1)]);
+    parent.lifecycle.duration = Some(0.01);
+    parent.lifecycle.looping = false;
+    parent.initial.lifetime = ParticleValue::constant(0.001);
+    let mut child = child_effect();
+    child.initial.lifetime = ParticleValue::constant(0.02);
+
+    let mut emitter = TestCpuSystem::from_ref(AssetRef::nil());
+    step(&mut emitter, &parent);
+    release_children(&mut emitter, &parent, &[Some(&child)]);
+    assert_eq!(emitter.particle_count(), 0);
+    assert_eq!(emitter.sub_emitter_particle_count(), 1);
+    assert!(emitter.core().has_live_particles());
+
+    step(&mut emitter, &parent);
+    release_children(&mut emitter, &parent, &[Some(&child)]);
+    assert_eq!(emitter.sub_emitter_particle_count(), 0);
+    assert!(!emitter.core().sub_emitters.is_empty());
+    assert!(!emitter.core().has_live_particles());
+    assert_eq!(emitter.state(), crate::EmitterState::Finishing);
+
+    step(&mut emitter, &parent);
+    assert_eq!(emitter.state(), crate::EmitterState::Stopped);
+    assert!(!emitter.is_alive());
+    assert!(emitter.take_finished());
+}

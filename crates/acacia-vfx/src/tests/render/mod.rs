@@ -364,7 +364,7 @@ fn billboard_target_resource_defaults_to_swapchain() {
 fn billboard_color_format_follows_target() {
     // Headless world (no FrameTarget): swapchain target falls back to the
     // settings hdr_format; an explicit offscreen target also uses hdr_format.
-    let world = World::new();
+    let mut world = World::new();
     let settings = RenderTargetSettings::default();
     assert_eq!(
         billboard_color_format(&world, acacia_render::FRAME_TARGET_GRAPH_OUTPUT),
@@ -375,6 +375,37 @@ fn billboard_color_format_follows_target() {
         billboard_color_format(&world, VFX_HDR_COLOR_TARGET),
         settings.hdr_format,
         "an offscreen HDR target uses hdr_format"
+    );
+
+    world.insert_resource(acacia_render::FrameTarget::imported(
+        acacia_render::FrameTargetKind::Test,
+        acacia_gpu::GpuTextureId::PLACEHOLDER,
+        64,
+        64,
+        acacia_rhi::TextureFormat::Bgra8UnormSrgb,
+    ));
+    assert_eq!(
+        billboard_color_format(&world, acacia_render::FRAME_TARGET_GRAPH_OUTPUT),
+        acacia_rhi::TextureFormat::Bgra8UnormSrgb,
+        "swapchain target follows FrameTarget::format"
+    );
+    assert_eq!(
+        billboard_color_format(&world, VFX_HDR_COLOR_TARGET),
+        settings.hdr_format,
+        "offscreen target still uses hdr_format even with FrameTarget present"
+    );
+}
+
+#[test]
+fn billboard_feature_build_adds_vfx_billboard_pass() {
+    let world = World::new();
+    let mut graph = acacia_render::graph::RenderGraph::new(64, 64);
+    VfxBillboardFeature::new().build(&mut graph, &world);
+    graph.set_output(VFX_COLOR_TARGET);
+    let compiled = graph.compile().unwrap();
+    assert_eq!(
+        acacia_render::debug::compiled_pass_names(&graph, &compiled),
+        ["vfx_billboard"]
     );
 }
 

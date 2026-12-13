@@ -414,3 +414,50 @@ fn event_regions_tile_the_events_buffer() {
         );
     }
 }
+
+#[test]
+fn set_gpu_particle_readback_toggles_readback_off_resource() {
+    use super::readback::GpuReadbackOff;
+    let mut world = World::new();
+    assert!(world.get_resource::<GpuReadbackOff>().is_none());
+    crate::unstable::set_gpu_particle_readback(&mut world, false);
+    assert!(world.get_resource::<GpuReadbackOff>().is_some());
+    crate::unstable::set_gpu_particle_readback(&mut world, true);
+    assert!(world.get_resource::<GpuReadbackOff>().is_none());
+}
+
+#[test]
+fn read_gpu_pool_returns_none_without_device() {
+    use crate::test_support::components::TestGpuSystem;
+    let mut world = World::new();
+    world.register_component::<TestGpuSystem>("TestGpuSystem");
+    let entity = world.spawn();
+    world.add_component(entity, TestGpuSystem::default());
+    assert!(crate::unstable::component_kit::read_gpu_pool::<TestGpuSystem>(&world, entity).is_none());
+}
+
+#[test]
+fn compiled_sheet_grid_reads_first_sheet_and_clamps_dimensions() {
+    use super::compute::compiled_sheet_grid;
+    use crate::effect::{ModifierDesc, TextureSheetModifier};
+    use glam::UVec2;
+
+    assert_eq!(compiled_sheet_grid(&compiled(&ParticleEffect::default())), None);
+
+    let with_grid = ParticleEffect {
+        modifiers: vec![
+            ModifierDesc::TextureSheetAnimation(TextureSheetModifier::new(UVec2::new(3, 5))),
+            ModifierDesc::TextureSheetAnimation(TextureSheetModifier::new(UVec2::new(2, 2))),
+        ],
+        ..ParticleEffect::default()
+    };
+    assert_eq!(compiled_sheet_grid(&compiled(&with_grid)), Some((3, 5)));
+
+    let clamped = ParticleEffect {
+        modifiers: vec![ModifierDesc::TextureSheetAnimation(TextureSheetModifier::new(
+            UVec2::new(0, 4),
+        ))],
+        ..ParticleEffect::default()
+    };
+    assert_eq!(compiled_sheet_grid(&compiled(&clamped)), Some((1, 4)));
+}
