@@ -2,7 +2,8 @@ use acacia_core::{BodyType, Entity};
 use glam::{BVec3, Quat, Vec3};
 use rapier3d::prelude::*;
 
-use crate::backend::{RapierBackend3D, build_rapier_body, build_rapier_collider};
+use crate::backend::RapierBackend3D;
+use crate::backend::builders::{build_rapier_body, build_rapier_collider};
 use acacia_ecs::GlobalTransform3D;
 use acacia_physics_rapier::dim3::body_type_to_rapier;
 use acacia_physics3d::{Collider3D as EcsCollider, ColliderProps3D, PhysicsBackend3D, PhysicsConfig3D, Rigidbody3D};
