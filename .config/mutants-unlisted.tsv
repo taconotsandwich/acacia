@@ -147,13 +147,6 @@ acacia-script-fields	crates/acacia-script-fields/src/reference_table/table_types
 acacia-script-fields	crates/acacia-script-fields/src/reference_table/types.rs	included
 acacia-script-fields	crates/acacia-script-fields/src/reference_table/utilities.rs	included
 acacia-scripting-core	bindings/output/ffi_types.rs	generated
-acacia-scripting-core	crates/acacia-scripting-core/src/ffi/transform3d/global.rs	included
-acacia-scripting-core	crates/acacia-scripting-core/src/ffi/transform3d/local.rs	included
-acacia-scripting-core	crates/acacia-scripting-core/src/ffi/transform_2d/global.rs	included
-acacia-scripting-core	crates/acacia-scripting-core/src/ffi/transform_2d/local.rs	included
-acacia-scripting-core	crates/acacia-scripting-core/src/script_commands/overlays/lifecycle_and_transforms.rs	included
-acacia-scripting-core	crates/acacia-scripting-core/src/script_packet/transaction/digests.rs	included
-acacia-scripting-core	crates/acacia-scripting-core/src/script_packet/transaction/error.rs	included
 acacia-scripting-ffi	bindings/output/managed_component_enablement.rs	generated
 acacia-terrain	crates/acacia-terrain/src/tile_loader/derived.rs	included
 acacia-terrain	crates/acacia-terrain/src/tile_loader/loader.rs	included

@@ -1,3 +1,19 @@
+use acacia_core::Entity;
+use acacia_ecs::transform3d::LocalTransform3D;
+use acacia_script_fields::node_guard::DIMENSION_3D;
+
+use crate::abi::{In, Out, required};
+use crate::error_buffer::{report, set_last_error};
+use crate::ffi::transform_shared::{
+    TransformOverlayOps, get_batch, patch_local, read_local, set_batch, write_checked_out, write_transform,
+};
+use crate::ffi::{access, world_ptr::with_world, world_ptr::with_world_mut};
+use crate::script_commands::{self, CoreCommand};
+use crate::status::StatusCode;
+use crate::types::{FfiEntity, FfiTransform3D, FfiVec3};
+
+use super::{Transform3dOps, teleport_status};
+
 fn local_transform_3d(entity: FfiEntity) -> Result<LocalTransform3D, StatusCode> {
     read_local::<Transform3dOps>(entity)
 }
@@ -5,10 +21,7 @@ fn local_transform_3d(entity: FfiEntity) -> Result<LocalTransform3D, StatusCode>
 /// Copy the entity's `LocalTransform3D` into `out`.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_entity_get_transform_3d(
-    entity: FfiEntity,
-    out: Out<'_, FfiTransform3D>,
-) -> StatusCode {
+pub extern "C" fn acacia_entity_get_transform_3d(entity: FfiEntity, out: Out<'_, FfiTransform3D>) -> StatusCode {
     tracing::trace!("acacia_entity_get_transform_3d called entity={:?}", entity);
     write_checked_out(out, local_transform_3d(entity).map(Transform3dOps::local_to_ffi))
 }
@@ -17,10 +30,7 @@ pub extern "C" fn acacia_entity_get_transform_3d(
 /// If the entity does not have a `LocalTransform3D`, one is added.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_entity_set_transform_3d(
-    entity: FfiEntity,
-    transform: In<'_, FfiTransform3D>,
-) -> StatusCode {
+pub extern "C" fn acacia_entity_set_transform_3d(entity: FfiEntity, transform: In<'_, FfiTransform3D>) -> StatusCode {
     tracing::trace!("acacia_entity_set_transform_3d called entity={:?}", entity);
     match required(transform) {
         Ok(&transform) => set_transform_3d(entity, transform),
@@ -61,10 +71,12 @@ fn teleport_transform_3d(entity: FfiEntity, transform: FfiTransform3D) -> Status
         access::enqueue(CoreCommand::TeleportTransform { entity, transform });
         return StatusCode::Ok;
     }
-    with_world_mut(|world| teleport_status(world.teleport_transform_3d(entity, transform.into()))).unwrap_or_else(|| {
-        set_last_error("no exclusive world access");
-        StatusCode::InternalError
-    })
+    with_world_mut(|world| teleport_status(world.teleport_transform_3d(entity, transform.into()))).unwrap_or_else(
+        || {
+            set_last_error("no exclusive world access");
+            StatusCode::InternalError
+        },
+    )
 }
 
 /// Overwrite a batch of entities' `LocalTransform3D` components.

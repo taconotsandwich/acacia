@@ -3,19 +3,17 @@
 //! All rotation values cross the FFI in **radians**. C# wrappers convert to
 //! degrees on the managed side per the pinned 2D conventions.
 
+pub mod global;
+pub mod local;
+
 use acacia_core::Entity;
 use acacia_ecs::transform2d::{GlobalTransform2D, LocalTransform2D};
 use acacia_script_fields::node_guard::DIMENSION_2D;
 use glam::Vec2;
 
-use crate::abi::{In, Out, required};
-use crate::error_buffer::report;
-use crate::ffi::transform_shared::{
-    TransformOverlayOps, get_batch, patch_local, read_global, read_local, set_batch, write_checked_out, write_transform,
-};
+use crate::ffi::transform_shared::TransformOverlayOps;
 use crate::script_commands::{self, CoreCommand, PendingTransform2D};
-use crate::status::StatusCode;
-use crate::types::{FfiEntity, FfiTransform2D, FfiVec2};
+use crate::types::{FfiTransform2D, FfiVec2};
 
 fn ffi_vec2(v: Vec2) -> FfiVec2 {
     FfiVec2 { x: v.x, y: v.y }
@@ -101,9 +99,6 @@ impl TransformOverlayOps for Transform2dOps {
         CoreCommand::SetTransform2D { entity, transform: ffi }
     }
 }
-
-include!("transform_2d/local.rs");
-include!("transform_2d/global.rs");
 
 #[cfg(test)]
 #[path = "../tests/ffi/transform_2d/mod.rs"]

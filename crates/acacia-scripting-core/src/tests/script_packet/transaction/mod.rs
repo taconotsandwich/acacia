@@ -1,5 +1,10 @@
 use std::collections::BTreeMap;
 
+use super::digests::{
+    CanonicalDigestBytes, digest_retirements, encode_plan_bytes, encode_retirement_ack_bytes, hash128, terminal_digest,
+    validate_commit_handles,
+};
+use super::error::PreparedTransactionError;
 use super::*;
 
 fn adoption(local_id: u32, reference_id: u64) -> PreparedAdoption {

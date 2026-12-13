@@ -4,7 +4,7 @@ use std::alloc::Layout;
 use super::*;
 use crate::abi::Out;
 use crate::ffi::entity::acacia_entity_create;
-use crate::ffi::transform3d::acacia_entity_set_transform_3d;
+use crate::ffi::transform3d::local::acacia_entity_set_transform_3d;
 use crate::ffi::world_ptr::enter_world;
 use crate::types::{FfiComponentTypeId, FfiQuat, FfiTransform3D, FfiVec3};
 

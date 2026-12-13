@@ -1,3 +1,6 @@
+use acacia_script_fields::reference_table::ReferenceTableError;
+use thiserror::Error;
+
 #[derive(Debug, Error)]
 pub enum PreparedTransactionError {
     #[error(transparent)]
@@ -39,4 +42,3 @@ pub enum PreparedTransactionError {
     #[error("prepared transaction targets an existing table, not a new table")]
     ExpectedNewTable,
 }
-

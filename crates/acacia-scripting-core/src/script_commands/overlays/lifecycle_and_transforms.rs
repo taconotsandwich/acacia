@@ -1,3 +1,24 @@
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+use acacia_core::Entity;
+#[cfg(feature = "dimension-2d")]
+use glam::Vec2;
+#[cfg(feature = "dimension-3d")]
+use glam::Vec3;
+
+#[cfg(feature = "dimension-2d")]
+use crate::types::FfiTransform2D;
+#[cfg(feature = "dimension-3d")]
+use crate::types::FfiTransform3D;
+
+use super::{
+    ACTIVE_OVERLAY, BYTE_OVERLAY, COMPONENT_ENABLED_OVERLAY, NAME_OVERLAY, OVERLAY_SCOPE_ACTIVE, PARENT_OVERLAY,
+    TYPED_OVERLAY,
+};
+#[cfg(feature = "dimension-3d")]
+use super::{OVERLAY, PendingTransform3D};
+#[cfg(feature = "dimension-2d")]
+use super::{OVERLAY_2D, PendingTransform2D};
+
 /// Begin a per-script overlay scope. Callback-local overlays are discarded,
 /// while successful phase-batched transform writes remain visible until the
 /// packet scope ends.

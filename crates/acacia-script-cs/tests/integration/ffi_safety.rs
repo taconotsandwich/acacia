@@ -8,7 +8,7 @@ use acacia_script_cs::dispatch::ScriptDispatcher;
 use acacia_script_cs::ffi::component::{acacia_entity_get_component, acacia_entity_has_component};
 use acacia_script_cs::ffi::entity::{acacia_entity_create, acacia_entity_destroy};
 use acacia_script_cs::ffi::script::acacia_script_register_type;
-use acacia_script_cs::ffi::transform3d::acacia_entity_set_transform_3d;
+use acacia_script_cs::ffi::transform3d::local::acacia_entity_set_transform_3d;
 use acacia_script_cs::ffi::world_ptr::enter_world;
 use acacia_script_cs::status::StatusCode;
 use acacia_script_cs::types::{

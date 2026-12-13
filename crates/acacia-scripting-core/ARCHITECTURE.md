@@ -24,10 +24,10 @@ Package: `acacia-core`. Zone: runtime.
 | `script_host`, `script_reload`, `status`, `error_buffer` | `ScriptTypeId`, `CallbackMask`, `ScriptReloadMode`; `StatusCode` and the last-error buffer behind `acacia_get_last_error` |
 | `handle_ids`, `handle_tables` | One id space for asset, group, node-load and save handles; the generational `SyncHandleTable` |
 | `script_commands` | `CoreCommand`, `WorldCommand`, `DeferredCommandScope`, `DeferredWorldScope`, the flush, the transform overlays and activity observers |
-| `ffi`, `types`, `conversions`, `generated` | Core C exports (entity, component, hierarchy, name, time, events, transforms); `world_ptr` frames; `Ffi*` types and layout assertions |
+| `ffi`, `types`, `conversions`, `generated` | Core C exports (entity, component, hierarchy, name, time, events, `transform3d::{local, global}`, `transform_2d::{local, global}`); `world_ptr` frames; `Ffi*` types and layout assertions |
 | `domain_ffi`, `scripted_component`, `host_marker` | `domain_ffi_exports!` and export retention; whole-component reads and writes for domain exports; `acacia_ffi_main_program_marker` |
 | `dispatch`, `managed_dispatch`, `managed_phase_dispatch`, `managed_control_dispatch` | `ScriptDispatcher`, the managed play gate, phase and control packets, poisoning |
-| `script_packet` | The packet wire (`wire`, `Opcode`), `limits`, `revision`, prepared reference transactions |
+| `script_packet` | The packet wire (`wire`, `Opcode`), `limits`, `revision`, prepared reference transactions (`transaction::{digests, error}`) |
 | `script_type_map`, `script_quarantine`, `script_rpc`, `managed_lifecycle` | Registration sets of script types, refused types, RPC methods, lifecycle descriptors |
 | `native_script_claims`, `native_script_methods` | Rust script ids and methods published for the managed side |
 | `managed_script_store`, `script_slot`, `managed_component`, `script_mutation` | Managed script instances per entity, their GC handles and fixed blobs, the mutation journal |

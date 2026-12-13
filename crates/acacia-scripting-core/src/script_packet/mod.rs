@@ -10,6 +10,13 @@ pub mod wire;
 pub use limits::*;
 pub use revision::*;
 #[cfg(feature = "managed")]
-pub use transaction::*;
+pub use transaction::digests::terminal_digest;
+#[cfg(feature = "managed")]
+pub use transaction::error::PreparedTransactionError;
+#[cfg(feature = "managed")]
+pub use transaction::{
+    PlanDigest, PreparedAdoption, PreparedCommitHandle, PreparedReferenceTransaction, PreparedRetirement,
+    PreparedTransactionState, RetirementReason,
+};
 #[cfg(feature = "managed")]
 pub use wire::*;
