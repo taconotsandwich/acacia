@@ -68,7 +68,10 @@ const REGISTRIES: [CrateRegistry; 10] = [
     ("acacia-post", acacia_post::shader_registry::SHARED_VARIANT_SETS),
     ("acacia-post/post3d", acacia_post::shader_registry::POST3D_VARIANT_SETS),
     ("acacia-line", acacia_line::shader_registry::VARIANT_SETS),
-    ("acacia-render2d", acacia_render2d::pipeline::RENDER2D_SHADER_VARIANTS),
+    (
+        "acacia-render2d",
+        acacia_render2d::pipeline::shader_variants::RENDER2D_SHADER_VARIANTS,
+    ),
     ("acacia-tilemap", acacia_tilemap::TILEMAP_SHADER_VARIANTS),
     ("acacia-vfx", acacia_vfx::unstable::SHADER_VARIANT_SETS),
 ];

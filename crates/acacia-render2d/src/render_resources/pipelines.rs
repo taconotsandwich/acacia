@@ -1,9 +1,24 @@
+use std::collections::HashMap;
+
+use acacia_gpu::{GpuDevice, GpuError};
+use acacia_shader::{ShaderError, ShaderLibrary};
+
+use crate::pipeline::{
+    SpritePipelineDescriptor, SpriteTargetSpace, compile_sprite_bindless_shader, compile_sprite_shader,
+    create_sprite_fill_pipeline, create_sprite_pipeline,
+};
+#[cfg(feature = "lighting-2d")]
+use crate::pipeline::{compile_sprite_lit_bindless_shader, compile_sprite_lit_shader};
+use crate::sprite_asset::SpriteAlphaEncoding;
+
+use super::{SpritePipelineLayouts, SpritePipelines};
+
 pub(crate) fn is_pipeline_not_ready(error: &ShaderError) -> bool {
     matches!(error, ShaderError::Gpu(GpuError::PipelineNotReady))
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum SpritePipelineVariant {
+pub(super) enum SpritePipelineVariant {
     Premul,
     Straight,
     Bindless,
@@ -57,22 +72,22 @@ impl PipelineBatch {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-struct SpritePipelineBundle<P> {
-    premul: P,
-    straight: P,
-    bindless: Option<P>,
+pub(super) struct SpritePipelineBundle<P> {
+    pub(super) premul: P,
+    pub(super) straight: P,
+    pub(super) bindless: Option<P>,
     #[cfg(feature = "lighting-2d")]
     premul_lit: P,
     #[cfg(feature = "lighting-2d")]
     straight_lit: P,
     #[cfg(feature = "lighting-2d")]
     bindless_lit: Option<P>,
-    fill: P,
+    pub(super) fill: P,
     #[cfg(feature = "lighting-2d")]
     fill_lit: P,
 }
 
-fn build_sprite_pipeline_bundle<P>(
+pub(super) fn build_sprite_pipeline_bundle<P>(
     include_bindless: bool,
     #[cfg(feature = "lighting-2d")] include_bindless_lit: bool,
     mut build: impl FnMut(SpritePipelineVariant) -> Result<P, ShaderError>,
@@ -118,13 +133,13 @@ fn build_sprite_pipeline_bundle<P>(
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-enum CachedTargetPipelines<T> {
+pub(super) enum CachedTargetPipelines<T> {
     Pending,
     Ready(T),
     Failed,
 }
 
-fn resolve_cached_target<K, T>(
+pub(super) fn resolve_cached_target<K, T>(
     cache: &mut HashMap<K, CachedTargetPipelines<T>>,
     target: K,
     build: impl FnOnce() -> Result<T, ShaderError>,
@@ -157,7 +172,7 @@ where
 }
 
 impl SpritePipelines {
-    fn new(
+    pub(super) fn new(
         gpu: &GpuDevice,
         shaders: &ShaderLibrary,
         layouts: SpritePipelineLayouts<'_>,
@@ -200,8 +215,7 @@ impl SpritePipelines {
         };
         let shader_premul =
             compile_sprite_shader(gpu, shaders, color_format, SpriteAlphaEncoding::Premultiplied, space)?;
-        let shader_straight =
-            compile_sprite_shader(gpu, shaders, color_format, SpriteAlphaEncoding::Straight, space)?;
+        let shader_straight = compile_sprite_shader(gpu, shaders, color_format, SpriteAlphaEncoding::Straight, space)?;
         let shader_bindless = if layouts.bindless_atlas.is_some() {
             Some(compile_sprite_bindless_shader(gpu, shaders, color_format, space)?)
         } else {
@@ -225,12 +239,20 @@ impl SpritePipelines {
             #[cfg(feature = "lighting-2d")]
             (layouts.bindless_atlas.is_some() && layouts.bindless_normal.is_some()),
             |variant| match variant {
-                SpritePipelineVariant::Premul => {
-                    pipeline(&shader_premul, layouts.atlas, None, SpriteAlphaEncoding::Premultiplied, false)
-                }
-                SpritePipelineVariant::Straight => {
-                    pipeline(&shader_straight, layouts.atlas, None, SpriteAlphaEncoding::Straight, false)
-                }
+                SpritePipelineVariant::Premul => pipeline(
+                    &shader_premul,
+                    layouts.atlas,
+                    None,
+                    SpriteAlphaEncoding::Premultiplied,
+                    false,
+                ),
+                SpritePipelineVariant::Straight => pipeline(
+                    &shader_straight,
+                    layouts.atlas,
+                    None,
+                    SpriteAlphaEncoding::Straight,
+                    false,
+                ),
                 SpritePipelineVariant::Bindless => pipeline(
                     shader_bindless.as_ref().expect("bindless sprite shader compiled"),
                     layouts.bindless_atlas.expect("bindless atlas layout present"),
@@ -256,31 +278,23 @@ impl SpritePipelines {
                 ),
                 #[cfg(feature = "lighting-2d")]
                 SpritePipelineVariant::BindlessLit => pipeline(
-                    shader_bindless_lit.as_ref().expect("lit bindless sprite shader compiled"),
+                    shader_bindless_lit
+                        .as_ref()
+                        .expect("lit bindless sprite shader compiled"),
                     layouts.bindless_atlas.expect("bindless atlas layout present"),
                     Some(layouts.bindless_normal.expect("bindless normal layout present")),
                     SpriteAlphaEncoding::Premultiplied,
                     true,
                 ),
-                SpritePipelineVariant::Fill => create_sprite_fill_pipeline(
-                    gpu,
-                    &shader_premul,
-                    color_format,
-                    sample_count,
-                    depth_format,
-                    false,
-                )
-                .map_err(ShaderError::from),
+                SpritePipelineVariant::Fill => {
+                    create_sprite_fill_pipeline(gpu, &shader_premul, color_format, sample_count, depth_format, false)
+                        .map_err(ShaderError::from)
+                }
                 #[cfg(feature = "lighting-2d")]
-                SpritePipelineVariant::FillLit => create_sprite_fill_pipeline(
-                    gpu,
-                    &shader_premul_lit,
-                    color_format,
-                    sample_count,
-                    depth_format,
-                    true,
-                )
-                .map_err(ShaderError::from),
+                SpritePipelineVariant::FillLit => {
+                    create_sprite_fill_pipeline(gpu, &shader_premul_lit, color_format, sample_count, depth_format, true)
+                        .map_err(ShaderError::from)
+                }
             },
         )?;
 
@@ -307,10 +321,7 @@ impl SpritePipelines {
             return self.bindless_lit.as_ref();
         }
         #[cfg(not(feature = "lighting-2d"))]
-        assert!(
-            !lit,
-            "lit sprite pipeline requires the acacia-light2d package"
-        );
+        assert!(!lit, "lit sprite pipeline requires the acacia-light2d package");
         self.bindless.as_ref()
     }
 
@@ -326,10 +337,7 @@ impl SpritePipelines {
             };
         }
         #[cfg(not(feature = "lighting-2d"))]
-        assert!(
-            !lit,
-            "lit sprite pipeline requires the acacia-light2d package"
-        );
+        assert!(!lit, "lit sprite pipeline requires the acacia-light2d package");
         match alpha_mode {
             SpriteAlphaEncoding::Premultiplied => &self.premul,
             SpriteAlphaEncoding::Straight => &self.straight,
@@ -343,10 +351,7 @@ impl SpritePipelines {
             return &self.fill_lit;
         }
         #[cfg(not(feature = "lighting-2d"))]
-        assert!(
-            !lit,
-            "lit sprite pipeline requires the acacia-light2d package"
-        );
+        assert!(!lit, "lit sprite pipeline requires the acacia-light2d package");
         &self.fill
     }
 }

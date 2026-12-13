@@ -1,3 +1,30 @@
+use acacia_ecs::world::World;
+use acacia_render::camera_pass_rect;
+use acacia_render::feature::{PipelineSlot, RenderFeature};
+use acacia_render::graph::RenderGraph;
+#[cfg(feature = "ui-integration")]
+use acacia_render::sort_key::MAX_ATLAS_INDEX;
+use acacia_render::target_settings::RenderTargetSettings;
+use glam::Vec2;
+
+use crate::atlas_index::{SpriteAtlasIndex, SpriteNormalIndex};
+use crate::camera_jobs::camera2d_clears_color;
+use crate::camera_selection::{Render2DView, current_camera2d_job, render2d_view};
+use crate::camera2d::{PixelsPerUnit, camera2d_clear_color, camera2d_target_size, viewport_rect};
+use crate::gpu_cull::{
+    NonSpriteDraw, NonSpriteDrawKind, PreparedGpuView, SpriteGpuCullerResource, build_slice_schedule, can_use_bindless,
+    can_use_gpu_indirect,
+};
+use crate::gpu_table::{SpriteCullParams, SpriteGpuTable};
+use crate::pipeline::SpriteTargetSpace;
+use crate::sort::IsometricProjection;
+
+use super::contributor::{RenderDrawRegistry2D, RenderPassTarget2D};
+use super::sprite_batch::{submit_gpu_sprite_slice, submit_table_fallback};
+#[cfg(feature = "lighting-2d")]
+use super::world_lighting;
+use super::{SPRITE_NORMAL_TARGET, motion};
+
 /// Stable id for the pass that draws the 2D scene in sort order.
 pub const SPRITES_FEATURE_ID: &str = "acacia::sprites";
 
@@ -157,11 +184,7 @@ pub(crate) fn build_cull_params(
     }
 }
 
-fn collect_non_sprite_draws(
-    world: &World,
-    contributes: bool,
-    world_ui_keys: &[u128],
-) -> Vec<NonSpriteDraw> {
+fn collect_non_sprite_draws(world: &World, contributes: bool, world_ui_keys: &[u128]) -> Vec<NonSpriteDraw> {
     let mut ordered = Vec::new();
     let mut contributed = Vec::new();
     if contributes && let Some(registry) = world.get_resource::<RenderDrawRegistry2D>() {
@@ -263,11 +286,7 @@ impl RenderFeature for SpritesFeature {
             Some(job) if camera2d_clears_color(&job.camera) => {
                 let background = job.camera.background_color;
                 if lit {
-                    graph.set_clear_color(camera2d_clear_color(
-                        background,
-                        format,
-                        SpriteTargetSpace::Linear,
-                    ));
+                    graph.set_clear_color(camera2d_clear_color(background, format, SpriteTargetSpace::Linear));
                 } else if graph.clears_color(&self.target) {
                     graph.set_clear_color(camera2d_clear_color(background, format, space));
                 } else {
@@ -333,9 +352,7 @@ impl RenderFeature for SpritesFeature {
         };
         let writes_output = target == acacia_render::FRAME_TARGET_GRAPH_OUTPUT;
 
-        if has_gpu_sprites
-            && let Some(active_view) = view
-        {
+        if has_gpu_sprites && let Some(active_view) = view {
             let ui_keys_for_cull = world_ui_keys.clone();
             let lit_any = lit || forward_lit;
             graph.add_compute_pass(cull_pass_name, move |builder| {
@@ -512,11 +529,7 @@ impl RenderFeature for SpritesFeature {
                 };
                 let non_sprite_draws = match &gpu_view {
                     Some(v) => v.non_sprite_draws.clone(),
-                    None => collect_non_sprite_draws(
-                        world,
-                        matches!(view, Render2DView::Camera2D(_)),
-                        &world_ui_keys,
-                    ),
+                    None => collect_non_sprite_draws(world, matches!(view, Render2DView::Camera2D(_)), &world_ui_keys),
                 };
 
                 if !has_gpu_sprites && non_sprite_draws.is_empty() && fill.is_none() {
@@ -580,24 +593,15 @@ impl RenderFeature for SpritesFeature {
                     pass.draw(0..3, 0..1);
                 }
 
-                let submit_non_sprite =
-                    |pass: &mut acacia_gpu::api::RenderPass<'_>, draw: NonSpriteDraw| match draw.kind {
+                let submit_non_sprite = |pass: &mut acacia_gpu::api::RenderPass<'_>, draw: NonSpriteDraw| match draw
+                    .kind
+                {
                     NonSpriteDrawKind::Contributor {
                         contributor_index,
                         item_index,
                     } => {
-                        if let Some(contributor) = registry
-                            .as_ref()
-                            .and_then(|reg| reg.iter().nth(contributor_index))
-                        {
-                            contributor.submit(
-                                world,
-                                pass,
-                                resources.gpu,
-                                resources.textures,
-                                item_index,
-                                pass_target,
-                            );
+                        if let Some(contributor) = registry.as_ref().and_then(|reg| reg.iter().nth(contributor_index)) {
+                            contributor.submit(world, pass, resources.gpu, resources.textures, item_index, pass_target);
                         }
                     }
                     #[cfg(feature = "ui-integration")]
@@ -697,8 +701,6 @@ impl RenderFeature for SpritesFeature {
         }
     }
 }
-
-include!("sprite_batch.rs");
 
 #[cfg(test)]
 #[path = "../tests/render_feature/feature/render_pass_tests/mod.rs"]

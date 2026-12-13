@@ -103,7 +103,10 @@ fn tilemap_sprite_world_canvas_and_text_renderer_interleave_by_project_sort_laye
             &[
                 ("acacia-render", acacia_render::shader_registry::SHARED_VARIANT_SETS),
                 ("acacia-ui-paint", acacia_ui_paint::shader_registry::VARIANT_SETS),
-                ("acacia-render2d", acacia_render2d::pipeline::RENDER2D_SHADER_VARIANTS),
+                (
+                    "acacia-render2d",
+                    acacia_render2d::pipeline::shader_variants::RENDER2D_SHADER_VARIANTS,
+                ),
                 ("acacia-tilemap", acacia_tilemap::TILEMAP_SHADER_VARIANTS),
             ],
             &[shader_backend(&gpu)],

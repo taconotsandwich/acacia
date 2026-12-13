@@ -102,7 +102,7 @@ pub use loader::SpriteLoader;
 #[cfg(feature = "render")]
 pub use parallax::{ParallaxOffset, parallax_offset_system};
 #[cfg(all(feature = "render", feature = "shader-authoring"))]
-pub use pipeline::{
+pub use pipeline::shader_variants::{
     RENDER2D_SHADER_VARIANTS, SPRITE_CULL_SHADER_SRC, SPRITE_LIT_SHADER_SRC, SPRITE_LIT_SHADER_VARIANTS,
     SPRITE_SHADER_SRC, SPRITE_SHADER_VARIANTS,
 };
@@ -116,10 +116,11 @@ pub use pipeline::{
 #[cfg(feature = "render")]
 pub use plugin::SpritePlugin;
 #[cfg(feature = "render")]
+pub use render_feature::feature::{SPRITES_FEATURE_ID, SpritesFeature, WORLD_SPRITES_FEATURE_ID};
+#[cfg(feature = "render")]
 pub use render_feature::{
     CollectedFrame, CollectedSprite, PrepareRenderDraws2D, RenderDraw2D, RenderDrawContributor2D, RenderDrawRegistry2D,
-    RenderPassTarget2D, SPRITE_NORMAL_TARGET, SPRITES_FEATURE_ID, SpritesFeature, WORLD_SPRITES_FEATURE_ID,
-    collect_sprites,
+    RenderPassTarget2D, SPRITE_NORMAL_TARGET, collect_sprites,
 };
 #[cfg(feature = "render")]
 pub use render_plugin::{

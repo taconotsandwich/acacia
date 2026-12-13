@@ -98,10 +98,6 @@ acacia-post	crates/acacia-post/src/volumetric/integrate.rs	included
 acacia-post	crates/acacia-post/src/volumetric/pipelines.rs	included
 acacia-post	crates/acacia-post/src/volumetric/resources.rs	included
 acacia-post	crates/acacia-post/src/volumetric/warmup.rs	included
-acacia-render2d	crates/acacia-render2d/src/pipeline/shader_variants.rs	included
-acacia-render2d	crates/acacia-render2d/src/render_feature/feature.rs	included
-acacia-render2d	crates/acacia-render2d/src/render_feature/sprite_batch.rs	included
-acacia-render2d	crates/acacia-render2d/src/render_resources/pipelines.rs	included
 acacia-rendering3d-ffi	bindings/output/pbr_slots.rs	generated
 acacia-rendering3d-ffi	crates/acacia-rendering3d-ffi/src/ffi_types_rendering3d.rs	generated
 acacia-runtime	bindings/output/ffi_retain.rs	generated

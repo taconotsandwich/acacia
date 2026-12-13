@@ -1,3 +1,31 @@
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex};
+
+use acacia_core::{AssetId, ComponentTypeId, Entity};
+use acacia_ecs::transform2d::GlobalTransform2D;
+use acacia_ecs::world::{ComponentHook, World};
+use acacia_ecs::{Active, Added, Changed, Deactivated, IncludeInactive, RenderLayers};
+use acacia_gpu::{GpuDevice, GpuError, GpuTextureId};
+use acacia_loader::{AssetServer, Handle};
+use acacia_rhi::{BufferDescriptor, BufferUsages};
+use bytemuck::cast_slice;
+use glam::Vec2;
+
+use crate::atlas_index::{SpriteAtlasIndex, SpriteNormalIndex};
+use crate::atlas_upload::SpriteAtlasTextures;
+use crate::effective_sprite::{resolve_effective_sprite, snapshot_into};
+use crate::frame_prep::SpriteNormalMapBindings;
+use crate::instance::pack_flags_atlas;
+use crate::parallax::ParallaxOffset;
+use crate::renderer::SpriteRenderer;
+use crate::sort::{IsometricSort, YSort};
+use crate::sprite_asset::{Sprite, SpriteAlphaEncoding, TextureAtlas};
+
+use super::{
+    ALPHA_STRAIGHT_BIT, FLAG_ATLAS_READY, GpuSpriteRecord, SpriteGpuTable, build_gpu_sprite_record,
+    coalesce_dirty_ranges, next_table_capacity, sort_mode_for,
+};
+
 impl SpriteGpuTable {
     /// Incrementally synchronize `self` against ECS changes, removal hooks,
     /// effective-sprite overrides, and late-loaded assets.
@@ -258,11 +286,10 @@ impl SpriteGpuTable {
             Active,
             Added<RenderLayers>,
         >(&mut self.added_layers, |(entity, _, _, _)| collected.push(entity));
-        world.query_each_tracked::<
-            (Entity, &SpriteRenderer, &GlobalTransform2D, &YSort),
-            Active,
-            Added<YSort>,
-        >(&mut self.added_ysort, |(entity, _, _, _)| collected.push(entity));
+        world.query_each_tracked::<(Entity, &SpriteRenderer, &GlobalTransform2D, &YSort), Active, Added<YSort>>(
+            &mut self.added_ysort,
+            |(entity, _, _, _)| collected.push(entity),
+        );
         world.query_each_tracked::<
             (Entity, &SpriteRenderer, &GlobalTransform2D, &IsometricSort),
             Active,
@@ -286,11 +313,10 @@ impl SpriteGpuTable {
             Active,
             Changed<RenderLayers>,
         >(&mut self.changed_layers, |(entity, _, _, _)| collected.push(entity));
-        world.query_each_tracked::<
-            (Entity, &SpriteRenderer, &GlobalTransform2D, &YSort),
-            Active,
-            Changed<YSort>,
-        >(&mut self.changed_ysort, |(entity, _, _, _)| collected.push(entity));
+        world.query_each_tracked::<(Entity, &SpriteRenderer, &GlobalTransform2D, &YSort), Active, Changed<YSort>>(
+            &mut self.changed_ysort,
+            |(entity, _, _, _)| collected.push(entity),
+        );
         world.query_each_tracked::<
             (Entity, &SpriteRenderer, &GlobalTransform2D, &IsometricSort),
             Active,
@@ -335,13 +361,7 @@ impl SpriteGpuTable {
         self.overridden_entities.extend(seen_overridden);
     }
 
-    fn record_slot_stats(
-        &mut self,
-        idx: usize,
-        new_visible: bool,
-        new_mask: u32,
-        new_atlas: Option<AssetId>,
-    ) {
+    fn record_slot_stats(&mut self, idx: usize, new_visible: bool, new_mask: u32, new_atlas: Option<AssetId>) {
         if self.slot_was_visible[idx] {
             self.live_count = self.live_count.saturating_sub(1);
             let old_mask = self.slot_layer_mask[idx];

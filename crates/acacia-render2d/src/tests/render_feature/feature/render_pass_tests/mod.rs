@@ -1,3 +1,4 @@
+use super::super::sprite_batch::{cull_and_sort_table_records, fallback_entry_matches_batch};
 use super::*;
 
 #[test]
@@ -50,8 +51,8 @@ fn a_3d_view_depth_tests_its_sprites_at_every_sample_count() {
 
 #[test]
 fn build_cull_params_sets_viewport_and_cull_bounds_by_view_kind() {
-    use crate::camera2d::{Camera2D, ScreenSize};
     use crate::camera_selection::RenderCamera2D;
+    use crate::camera2d::{Camera2D, ScreenSize};
     use crate::sort::IsometricProjection;
     use crate::units::PixelsPerUnit;
     use acacia_ecs::transform2d::GlobalTransform2D;

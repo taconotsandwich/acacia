@@ -85,7 +85,7 @@ where
         *frame = None;
         match build() {
             Ok(gpu) => *cache = MotionPipelineCache::Ready { key, gpu },
-            Err(error) if crate::render_resources::is_pipeline_not_ready(&error) => {
+            Err(error) if crate::render_resources::pipelines::is_pipeline_not_ready(&error) => {
                 *cache = MotionPipelineCache::Pending(key);
                 return Ok(None);
             }
@@ -150,7 +150,7 @@ pub(super) fn build(graph: &mut RenderGraph, world: &World, depth: Option<Textur
     }
     graph.add_pass("world_sprite_motion", move |builder| {
         if has_gpu_sprites {
-            builder.read_buffer(super::WORLD_SPRITE_CULL_READY);
+            builder.read_buffer(super::feature::WORLD_SPRITE_CULL_READY);
         }
         builder.read_depth("depth");
         let motion_id = builder.write_color(MOTION, MOTION_FORMAT);
@@ -301,7 +301,7 @@ fn draw(
     ) else {
         return Ok(());
     };
-    let entries = super::cull_and_sort_table_records(table.records(), &prepared_view.params);
+    let entries = super::sprite_batch::cull_and_sort_table_records(table.records(), &prepared_view.params);
     if entries.is_empty() {
         return Ok(());
     }

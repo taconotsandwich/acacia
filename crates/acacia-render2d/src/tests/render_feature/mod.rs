@@ -1,4 +1,3 @@
-use super::*;
 use acacia_core::{Aabb2D, AssetId, FilterMode};
 use acacia_ecs::transform2d::GlobalTransform2D;
 use acacia_ecs::{RenderLayers, World};
@@ -10,6 +9,9 @@ use crate::camera2d::{Camera2D, PixelsPerUnit, ScreenSize};
 use crate::renderer::SpriteRenderer;
 use crate::sort::{IsometricSort, YSort};
 use crate::sprite_asset::{AtlasSpriteEntry, Sprite, SpriteAlphaEncoding, TextureAtlas};
+
+use super::sprite_batch::{FallbackSpriteEntry, fallback_entry_matches_batch};
+use super::*;
 
 mod affine;
 mod culling;

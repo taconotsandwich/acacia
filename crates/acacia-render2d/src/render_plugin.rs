@@ -16,7 +16,8 @@ use crate::camera_jobs::{
     interleaved_camera2d_jobs, plan_interleaved_camera2d, prepare_render2d_output, render_interleaved_camera2d,
 };
 use crate::frame_prep::register_frame_prep_system;
-use crate::render_feature::{RenderDrawRegistry2D, SPRITE_COLOR_TARGET, SpritesFeature};
+use crate::render_feature::feature::SpritesFeature;
+use crate::render_feature::{RenderDrawRegistry2D, SPRITE_COLOR_TARGET};
 use crate::render_resources::register_lazy_init_system;
 use crate::view_uniform::register_view_uniform_system;
 

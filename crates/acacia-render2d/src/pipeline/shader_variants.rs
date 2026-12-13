@@ -1,3 +1,6 @@
+#[cfg(feature = "shader-authoring")]
+use acacia_shader::ShaderVariantSet;
+
 /// Source for [`sprite.wgsl`] — embedded into the binary at compile time.
 #[cfg(feature = "shader-authoring")]
 pub const SPRITE_SHADER_SRC: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/sprite.wgsl"));
@@ -8,14 +11,12 @@ pub const SPRITE_SHADER_SRC: &str = include_str!(concat!(env!("OUT_DIR"), "/shad
 /// This remains a separate static module rather than a preprocessor variant of
 /// the base sprite shader, so each module has an independent baked package.
 #[cfg(feature = "shader-authoring")]
-pub const SPRITE_LIT_SHADER_SRC: &str =
-    include_str!(concat!(env!("OUT_DIR"), "/shaders/sprite_lit.wgsl"));
+pub const SPRITE_LIT_SHADER_SRC: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/sprite_lit.wgsl"));
 
 /// Source for [`sprite_cull.wgsl`] — GPU sprite culling, key emission,
 /// instance packing, and indirect slice argument construction.
 #[cfg(feature = "shader-authoring")]
-pub const SPRITE_CULL_SHADER_SRC: &str =
-    include_str!(concat!(env!("OUT_DIR"), "/shaders/sprite_cull.wgsl"));
+pub const SPRITE_CULL_SHADER_SRC: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/sprite_cull.wgsl"));
 
 /// Every authored WGSL module this crate registers for AOT compilation, as
 /// statically enumerable shader variant sets. The lit MRT variant is a separate static module
@@ -60,15 +61,24 @@ pub const SPRITE_VARIANT: ShaderVariantSet = ShaderVariantSet {
         ("shaders/common/color.wgsl", COMMON_COLOR_SRC),
         ("shaders/common/view_uniform.wgsl", COMMON_VIEW_UNIFORM_SRC),
         ("shaders/common/fullscreen.wgsl", COMMON_FULLSCREEN_SRC),
-        ("shaders/common/motion.wgsl", include_str!(concat!(env!("OUT_DIR"), "/shaders/common/motion.wgsl"))),
-        ("shaders/common/screen_uv.wgsl", include_str!(concat!(env!("OUT_DIR"), "/shaders/common/screen_uv.wgsl"))),
-        ("shaders/public/render/camera.wgsl", include_str!(concat!(env!("OUT_DIR"), "/shaders/public/render/camera.wgsl"))),
+        (
+            "shaders/common/motion.wgsl",
+            include_str!(concat!(env!("OUT_DIR"), "/shaders/common/motion.wgsl")),
+        ),
+        (
+            "shaders/common/screen_uv.wgsl",
+            include_str!(concat!(env!("OUT_DIR"), "/shaders/common/screen_uv.wgsl")),
+        ),
+        (
+            "shaders/public/render/camera.wgsl",
+            include_str!(concat!(env!("OUT_DIR"), "/shaders/public/render/camera.wgsl")),
+        ),
     ],
     define_sets: DISPLAY_DEFINE_SETS,
 };
 
-const SPRITE_SHADER: &str = "sprite";
-const SPRITE_CULL_SHADER: &str = "sprite_cull";
+pub(super) const SPRITE_SHADER: &str = "sprite";
+pub(super) const SPRITE_CULL_SHADER: &str = "sprite_cull";
 
 #[cfg(feature = "shader-authoring")]
 pub const SPRITE_CULL_VARIANT: ShaderVariantSet = ShaderVariantSet {
@@ -106,8 +116,14 @@ pub const SPRITE_WORLD_LIT_VARIANT: ShaderVariantSet = ShaderVariantSet {
         ("shaders/common/color.wgsl", COMMON_COLOR_SRC),
         ("shaders/common/view_uniform.wgsl", COMMON_VIEW_UNIFORM_SRC),
         ("shaders/common/fullscreen.wgsl", COMMON_FULLSCREEN_SRC),
-        ("shaders/light2d/types.wgsl", include_str!(concat!(env!("OUT_DIR"), "/shaders/light2d/types.wgsl"))),
-        ("shaders/light2d/evaluate.wgsl", include_str!(concat!(env!("OUT_DIR"), "/shaders/light2d/evaluate.wgsl"))),
+        (
+            "shaders/light2d/types.wgsl",
+            include_str!(concat!(env!("OUT_DIR"), "/shaders/light2d/types.wgsl")),
+        ),
+        (
+            "shaders/light2d/evaluate.wgsl",
+            include_str!(concat!(env!("OUT_DIR"), "/shaders/light2d/evaluate.wgsl")),
+        ),
     ],
     define_sets: &[
         &["FORWARD_LIGHTING"],
