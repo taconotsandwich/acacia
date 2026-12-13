@@ -21,7 +21,8 @@ Package: `acacia-physics3d`. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `backend` | `RapierBackend3D` and its `PhysicsBackend3D` impl; `src/backend/physics_backend.rs` (the trait methods) and `src/backend/builders.rs` (body, collider and joint builders) are included into it |
+| `backend` | `RapierBackend3D` and its inherent Rapier-handle helpers; `src/backend/builders.rs` (body, collider and joint builders) is included into it |
+| `backend::physics_backend` | `PhysicsBackend3D` implementation for `RapierBackend3D` |
 | `backend::events`, `backend::query` | Contact and trigger event building; raycasts, shapecasts, overlaps and depenetration |
 | `plugin` | `PhysicsPlugin3D` and `try_register_node_components` |
 | `src/proofs/` | Kani proofs for the layer-to-group mapping and the query predicate, compiled only under `cfg(kani)` |

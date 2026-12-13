@@ -1,25 +1,22 @@
 //! Rapier 3D physics backend.
 
-use std::any::Any;
+mod events;
+mod physics_backend;
+mod query;
 
 use acacia_core::{BodyType, Entity, PhysicsEventPhase};
 use acacia_ecs::GlobalTransform3D;
 use acacia_physics_rapier::common::configure_joint_limits_and_motor;
 use acacia_physics_rapier::dim3::{
-    RapierCore, body_type_to_rapier, interaction_groups, isometry_from_rapier, isometry_to_rapier, quat_to_rapier,
-    vec3_from_rapier, vec3_to_rapier,
+    RapierCore, body_type_to_rapier, interaction_groups, isometry_to_rapier, vec3_to_rapier,
 };
-use acacia_physics3d::queries::{OverlapHit3D, PhysicsHit3D, PhysicsQueryFilter3D, QueryShape3D};
 use acacia_physics3d::{
-    Collider3D as EcsCollider, ColliderProps3D, CollisionEvent3D, ForceEntry3D, Joint3D, JointAxesMask3D, JointType3D,
-    PhysicsBackend3D, PhysicsConfig3D, Rigidbody3D, TriggerEvent3D,
+    Collider3D as EcsCollider, ColliderProps3D, CollisionEvent3D, Joint3D, JointAxesMask3D, JointType3D,
+    PhysicsConfig3D, Rigidbody3D, TriggerEvent3D,
 };
-use glam::{Quat, Vec3};
+use glam::Vec3;
 use rapier3d::prelude::*;
 use smallvec::SmallVec;
-
-mod events;
-mod query;
 
 /// The rapier-backed 3D physics backend wrapping [`RapierCore`].
 pub struct RapierBackend3D {
@@ -149,7 +146,6 @@ impl Default for RapierBackend3D {
     }
 }
 
-::std::include!("backend/physics_backend.rs");
 ::std::include!("backend/builders.rs");
 
 #[cfg(test)]

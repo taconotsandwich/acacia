@@ -85,7 +85,6 @@ acacia-node	crates/acacia-node/src/load/validation.rs	included
 acacia-physics2d-ffi	crates/acacia-physics2d-ffi/src/ffi_types_physics2d.rs	generated
 acacia-physics3d-ffi	crates/acacia-physics3d-ffi/src/ffi_types_physics3d.rs	generated
 acacia-physics3d-rapier	crates/acacia-physics3d-rapier/src/backend/builders.rs	included
-acacia-physics3d-rapier	crates/acacia-physics3d-rapier/src/backend/physics_backend.rs	included
 acacia-post	crates/acacia-post/src/ssao/resources.rs	included
 acacia-post	crates/acacia-post/src/ssr/build.rs	included
 acacia-post	crates/acacia-post/src/ssr/history.rs	included
