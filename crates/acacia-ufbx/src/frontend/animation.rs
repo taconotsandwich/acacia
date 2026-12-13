@@ -1,6 +1,17 @@
+use std::collections::HashMap;
+
 use acacia_curve::{CurveInterpolation, CurveKey};
+use acacia_model_import::{ModelAnimation, ModelBoneTrack, ModelMorphTrack};
+use ufbx::BakeOpts;
+
+use super::mesh_helpers::{quatf, vec3f};
+use super::texture_helpers::{
+    blend_channel_name, is_supported_texture_reference, is_weight_prop, mesh_diagnostic_name, stack_name,
+};
+use super::{Builder, referenced_texture_files};
+
 impl<'a> Builder<'a> {
-    fn build_animations(&mut self) {
+    pub(super) fn build_animations(&mut self) {
         let settings = self.settings;
         if !settings.import_animations || self.doc.skeleton.is_none() {
             return;
@@ -141,7 +152,7 @@ impl<'a> Builder<'a> {
 
     // -- Diagnostics -----------------------------------------------------
 
-    fn build_diagnostics(&mut self) {
+    pub(super) fn build_diagnostics(&mut self) {
         let settings = self.settings;
         let scene = self.scene;
         let mut diagnostics = std::mem::take(&mut self.doc.diagnostics);
@@ -159,9 +170,7 @@ impl<'a> Builder<'a> {
                 ));
             }
             if !settings.import_morphs && !mesh.blend_deformers.is_empty() {
-                diagnostics.push(format!(
-                    "mesh '{name}' has blend shapes but import_morphs is disabled"
-                ));
+                diagnostics.push(format!("mesh '{name}' has blend shapes but import_morphs is disabled"));
             }
         }
         for reference in referenced_texture_files(scene) {

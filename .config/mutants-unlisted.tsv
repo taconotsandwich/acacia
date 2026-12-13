@@ -178,13 +178,6 @@ acacia-terrain	crates/acacia-terrain/src/tile_loader/payload.rs	included
 acacia-terrain2d-ffi	crates/acacia-terrain2d-ffi/src/ffi_types_terrain2d.rs	generated
 acacia-terrain3d-ffi	crates/acacia-terrain3d-ffi/src/ffi_types_terrain3d.rs	generated
 acacia-tween-ffi	crates/acacia-tween-ffi/src/ffi_types_tween.rs	generated
-acacia-ufbx	crates/acacia-ufbx/src/frontend/animation.rs	included
-acacia-ufbx	crates/acacia-ufbx/src/frontend/materials.rs	included
-acacia-ufbx	crates/acacia-ufbx/src/frontend/mesh_helpers.rs	included
-acacia-ufbx	crates/acacia-ufbx/src/frontend/nodes.rs	included
-acacia-ufbx	crates/acacia-ufbx/src/frontend/skeleton.rs	included
-acacia-ufbx	crates/acacia-ufbx/src/frontend/texture_helpers.rs	included
-acacia-ufbx	crates/acacia-ufbx/src/frontend/textures.rs	included
 acacia-ui-ffi	crates/acacia-ui-ffi/src/ffi_types_ui.rs	generated
 acacia-vfx	crates/acacia-vfx/src/compiled/lut.rs	included
 acacia-vfx	crates/acacia-vfx/src/compiled/ops.rs	included

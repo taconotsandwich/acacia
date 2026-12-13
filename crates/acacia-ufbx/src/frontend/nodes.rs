@@ -1,5 +1,18 @@
+use std::collections::HashMap;
+
+use acacia_core::NodePose3D;
+use acacia_model_import::{ModelInfluence, ModelMesh, ModelSkin, NodeAttachment, compute_bind_correction};
+use glam::Mat4;
+use ufbx::{BlendShape, Mesh, Node};
+
+use super::Builder;
+use super::mesh_helpers::{
+    VertexKey, build_morph, camera_to_model, light_to_model, matrix_to_mat4, transform_to_model,
+};
+use super::texture_helpers::node_name;
+
 impl<'a> Builder<'a> {
-    fn build_nodes(&mut self) {
+    pub(super) fn build_nodes(&mut self) {
         let scene = self.scene;
         let nodes: Vec<&Node> = (&scene.nodes).into_iter().filter(|n| !n.is_root).collect();
         for &node in &nodes {
@@ -59,13 +72,9 @@ impl<'a> Builder<'a> {
                 NodeAttachment::None
             };
 
-            let primary = self.doc.push_node(
-                name,
-                format!("model/{id}"),
-                transform,
-                parent,
-                attachment,
-            );
+            let primary = self
+                .doc
+                .push_node(name, format!("model/{id}"), transform, parent, attachment);
             self.node_index.insert(id, primary);
         }
     }
@@ -210,10 +219,7 @@ impl<'a> Builder<'a> {
     }
 
     fn build_skin(&mut self, mesh: &Mesh, control_points: &[u32]) -> Option<usize> {
-        if !self.settings.import_skinning
-            || self.doc.skeleton.is_none()
-            || mesh.skin_deformers.is_empty()
-        {
+        if !self.settings.import_skinning || self.doc.skeleton.is_none() || mesh.skin_deformers.is_empty() {
             return None;
         }
         let cp_influences = self.control_point_influences(mesh);
@@ -319,4 +325,4 @@ impl<'a> Builder<'a> {
     }
 }
 
-    // -- Animation -------------------------------------------------------
+// -- Animation -------------------------------------------------------

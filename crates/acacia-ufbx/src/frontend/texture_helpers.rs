@@ -1,8 +1,12 @@
+use acacia_core::TextureWrapMode;
+use acacia_model_import::TextureSampler;
+use ufbx::{BlendChannel, MaterialMap, Mesh, Node, Texture, WrapMode};
+
 #[derive(Debug, Clone, Copy)]
-struct MaterialUvTransform {
-    tiling: [f32; 2],
-    offset: [f32; 2],
-    rotation: f32,
+pub(super) struct MaterialUvTransform {
+    pub(super) tiling: [f32; 2],
+    pub(super) offset: [f32; 2],
+    pub(super) rotation: f32,
 }
 
 impl Default for MaterialUvTransform {
@@ -16,7 +20,7 @@ impl Default for MaterialUvTransform {
 }
 
 impl MaterialUvTransform {
-    fn approx_eq(self, other: Self) -> bool {
+    pub(super) fn approx_eq(self, other: Self) -> bool {
         const EPSILON: f32 = 1.0e-5;
         self.tiling
             .iter()
@@ -48,20 +52,16 @@ impl MaterialUvTransform {
 /// it from source V-up coordinates into Acacia's V-down texture row order. A
 /// general 3D UV rotation or shear cannot be represented by that shared 2D
 /// material transform and is rejected instead of being approximated silently.
-fn decompose_texture_uv_transform(texture: &Texture) -> Result<MaterialUvTransform, &'static str> {
+pub(super) fn decompose_texture_uv_transform(texture: &Texture) -> Result<MaterialUvTransform, &'static str> {
     if !texture.has_uv_transform {
         return Ok(MaterialUvTransform::default());
     }
-    decompose_uv_to_texture_matrix(texture.uv_to_texture)
-        .map(MaterialUvTransform::to_top_left_texture_rows)
+    decompose_uv_to_texture_matrix(texture.uv_to_texture).map(MaterialUvTransform::to_top_left_texture_rows)
 }
 
-fn decompose_uv_to_texture_matrix(
-    matrix: ufbx::Matrix,
-) -> Result<MaterialUvTransform, &'static str> {
+pub(super) fn decompose_uv_to_texture_matrix(matrix: ufbx::Matrix) -> Result<MaterialUvTransform, &'static str> {
     let values = [
-        matrix.m00, matrix.m10, matrix.m20, matrix.m01, matrix.m11, matrix.m21, matrix.m03,
-        matrix.m13,
+        matrix.m00, matrix.m10, matrix.m20, matrix.m01, matrix.m11, matrix.m21, matrix.m03, matrix.m13,
     ];
     if values.iter().any(|value| !value.is_finite()) {
         return Err("the UV-to-texture matrix contains non-finite values");
@@ -97,17 +97,15 @@ fn decompose_uv_to_texture_matrix(
     })
 }
 
-fn texture_sampler(texture: &Texture) -> TextureSampler {
+pub(super) fn texture_sampler(texture: &Texture) -> TextureSampler {
     texture_sampler_from_wrap(texture.wrap_u, texture.wrap_v)
 }
 
-fn material_map_texture_id(map: &MaterialMap) -> Option<u32> {
-    map.texture
-        .as_ref()
-        .map(|texture| texture.element.element_id)
+pub(super) fn material_map_texture_id(map: &MaterialMap) -> Option<u32> {
+    map.texture.as_ref().map(|texture| texture.element.element_id)
 }
 
-fn texture_sampler_from_wrap(wrap_u: WrapMode, wrap_v: WrapMode) -> TextureSampler {
+pub(super) fn texture_sampler_from_wrap(wrap_u: WrapMode, wrap_v: WrapMode) -> TextureSampler {
     TextureSampler {
         wrap_u: sampler_wrap(wrap_u),
         wrap_v: sampler_wrap(wrap_v),
@@ -122,11 +120,11 @@ fn sampler_wrap(wrap: WrapMode) -> TextureWrapMode {
     }
 }
 
-fn should_import_anisotropy(has_value: bool, has_texture: bool) -> bool {
+pub(super) fn should_import_anisotropy(has_value: bool, has_texture: bool) -> bool {
     has_value || has_texture
 }
 
-fn texture_reference(texture: &Texture) -> String {
+pub(super) fn texture_reference(texture: &Texture) -> String {
     let relative = normalize_reference(texture.relative_filename.as_ref());
     if !relative.is_empty() {
         relative
@@ -139,7 +137,7 @@ fn normalize_reference(reference: &str) -> String {
     reference.trim().replace('\\', "/")
 }
 
-fn file_name(reference: &str) -> Option<String> {
+pub(super) fn file_name(reference: &str) -> Option<String> {
     if reference.is_empty() {
         return None;
     }
@@ -149,7 +147,7 @@ fn file_name(reference: &str) -> Option<String> {
         .map(|name| name.to_string())
 }
 
-fn node_name(node: &Node) -> String {
+pub(super) fn node_name(node: &Node) -> String {
     let name = clean_str(node.element.name.as_ref());
     if name.is_empty() {
         format!("Node{}", node.element.element_id)
@@ -158,7 +156,7 @@ fn node_name(node: &Node) -> String {
     }
 }
 
-fn bone_name(node: &Node) -> String {
+pub(super) fn bone_name(node: &Node) -> String {
     let name = clean_str(node.element.name.as_ref());
     if name.is_empty() {
         format!("Bone{}", node.element.element_id)
@@ -167,7 +165,7 @@ fn bone_name(node: &Node) -> String {
     }
 }
 
-fn mesh_diagnostic_name(mesh: &Mesh) -> String {
+pub(super) fn mesh_diagnostic_name(mesh: &Mesh) -> String {
     let name = clean_str(mesh.element.name.as_ref());
     if name.is_empty() {
         format!("Geometry{}", mesh.element.element_id)
@@ -176,7 +174,7 @@ fn mesh_diagnostic_name(mesh: &Mesh) -> String {
     }
 }
 
-fn stack_name(stack: &ufbx::AnimStack) -> String {
+pub(super) fn stack_name(stack: &ufbx::AnimStack) -> String {
     let name = clean_str(stack.element.name.as_ref());
     if name.is_empty() {
         format!("Take{}", stack.element.element_id)
@@ -185,7 +183,7 @@ fn stack_name(stack: &ufbx::AnimStack) -> String {
     }
 }
 
-fn blend_channel_name(channel: &BlendChannel) -> String {
+pub(super) fn blend_channel_name(channel: &BlendChannel) -> String {
     let name = clean_str(channel.element.name.as_ref());
     if !name.is_empty() {
         return name;
@@ -199,38 +197,21 @@ fn blend_channel_name(channel: &BlendChannel) -> String {
     "Morph".to_string()
 }
 
-fn is_weight_prop(name: &str) -> bool {
+pub(super) fn is_weight_prop(name: &str) -> bool {
     name.eq_ignore_ascii_case("weight") || name.eq_ignore_ascii_case("deformpercent")
 }
 
-fn clean_str(value: &str) -> String {
-    value
-        .split('\u{0}')
-        .next()
-        .unwrap_or(value)
-        .trim()
-        .to_string()
+pub(super) fn clean_str(value: &str) -> String {
+    value.split('\u{0}').next().unwrap_or(value).trim().to_string()
 }
 
-fn is_supported_texture_reference(reference: &str) -> bool {
+pub(super) fn is_supported_texture_reference(reference: &str) -> bool {
     matches!(
         std::path::Path::new(reference)
             .extension()
             .and_then(|ext| ext.to_str())
             .map(|ext| ext.to_ascii_lowercase())
             .as_deref(),
-        Some(
-            "png"
-                | "jpg"
-                | "jpeg"
-                | "tga"
-                | "bmp"
-                | "hdr"
-                | "exr"
-                | "webp"
-                | "gif"
-                | "tif"
-                | "tiff"
-        )
+        Some("png" | "jpg" | "jpeg" | "tga" | "bmp" | "hdr" | "exr" | "webp" | "gif" | "tif" | "tiff")
     )
 }

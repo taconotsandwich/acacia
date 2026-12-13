@@ -1,5 +1,16 @@
+use std::collections::{HashMap, HashSet};
+
+use acacia_core::NodePose3D;
+use acacia_model_import::ModelSkeleton;
+use glam::Mat4;
+use ufbx::BakeOpts;
+
+use super::Builder;
+use super::mesh_helpers::{matrix_to_mat4, nearest_bone_parent, transform_to_bone};
+use super::texture_helpers::bone_name;
+
 impl<'a> Builder<'a> {
-    fn build_skeleton(&mut self) {
+    pub(super) fn build_skeleton(&mut self) {
         let settings = self.settings;
         if !(settings.import_skinning || settings.import_animations) {
             return;
@@ -21,11 +32,7 @@ impl<'a> Builder<'a> {
         is_bone.extend(animated_nodes);
         let seeds: Vec<u32> = is_bone.iter().copied().collect();
         for seed in seeds {
-            let Some(node) = scene
-                .nodes
-                .iter()
-                .find(|node| node.element.element_id == seed)
-            else {
+            let Some(node) = scene.nodes.iter().find(|node| node.element.element_id == seed) else {
                 continue;
             };
             let mut current = node.parent.as_ref();
@@ -84,10 +91,7 @@ impl<'a> Builder<'a> {
                 Some(&world) => {
                     let (scale, rotation, translation) =
                         (parent_world.inverse() * world).to_scale_rotation_translation();
-                    (
-                        NodePose3D::new(translation, rotation, scale),
-                        world,
-                    )
+                    (NodePose3D::new(translation, rotation, scale), world)
                 }
                 // Nothing binds this bone, so its scene pose is the only pose on
                 // offer; keep the world it contributes on that same pose so the
@@ -173,10 +177,7 @@ impl<'a> Builder<'a> {
                 continue;
             };
             for node in &baked.nodes {
-                if !node.translation_keys.is_empty()
-                    || !node.rotation_keys.is_empty()
-                    || !node.scale_keys.is_empty()
-                {
+                if !node.translation_keys.is_empty() || !node.rotation_keys.is_empty() || !node.scale_keys.is_empty() {
                     animated_nodes.insert(node.element_id);
                 }
             }
@@ -197,20 +198,15 @@ impl<'a> Builder<'a> {
                 {
                     continue;
                 }
-                animated_nodes.extend(
-                    mesh.element
-                        .instances
-                        .iter()
-                        .map(|node| node.element.element_id),
-                );
+                animated_nodes.extend(mesh.element.instances.iter().map(|node| node.element.element_id));
             }
         }
         (animated_nodes, !animated_morph_channels.is_empty())
     }
 
-    fn bind_skeleton_nodes(&mut self) {
+    pub(super) fn bind_skeleton_nodes(&mut self) {
         self.doc.bind_skeleton_nodes(&self.bone_index, &self.node_index);
     }
 }
 
-    // -- Nodes -----------------------------------------------------------
+// -- Nodes -----------------------------------------------------------

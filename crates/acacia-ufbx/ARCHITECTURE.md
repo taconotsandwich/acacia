@@ -23,8 +23,7 @@ Package: none. Zone: tooling.
 | Module | Responsibility |
 |---|---|
 | `external` | `load_scene` (ufbx `LoadOpts`), `resolve_external_texture_sources`, `load_external_texture_files`, `ExternalTextureSource` |
-| `frontend` | `build_document`, `resolve_relative`, `ExternalTexture`, `ExternalTextures`, the private `Builder` |
-| `src/frontend/*.rs` | `Builder` methods, pulled in with `include!`: materials, texture slots and UV transforms, skeleton, nodes and meshes, animation and diagnostics, mesh and texture helpers |
+| `frontend` | `build_document`, `resolve_relative`, `ExternalTexture`, `ExternalTextures`, the private `Builder`; child modules `materials`, `textures`, `texture_helpers`, `skeleton`, `nodes`, `animation` and `mesh_helpers` hold the translation steps and helpers |
 
 ## Key types
 

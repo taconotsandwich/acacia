@@ -1,5 +1,16 @@
+use acacia_core::{AssetId, TextureColorSpace};
+use acacia_model_import::{
+    MaterialSamplers, ModelTexture, TextureBinding, TextureSampler, TextureSource, effective_color_space,
+};
+use ufbx::{MaterialMap, Texture};
+
+use super::Builder;
+use super::texture_helpers::{
+    MaterialUvTransform, decompose_texture_uv_transform, file_name, texture_reference, texture_sampler,
+};
+
 impl<'a> Builder<'a> {
-    fn read_material_uv_transform(
+    pub(super) fn read_material_uv_transform(
         &mut self,
         material_name: &str,
         slot: &str,
@@ -18,7 +29,7 @@ impl<'a> Builder<'a> {
         }
     }
 
-    fn diagnose_uv_transform_divergence(
+    pub(super) fn diagnose_uv_transform_divergence(
         &mut self,
         material_name: &str,
         shared_slot: &str,
@@ -39,7 +50,7 @@ impl<'a> Builder<'a> {
         }
     }
 
-    fn resolve_slot(
+    pub(super) fn resolve_slot(
         &mut self,
         override_id: Option<AssetId>,
         map: &MaterialMap,
@@ -51,7 +62,7 @@ impl<'a> Builder<'a> {
         self.bind_map_texture(map, color_space)
     }
 
-    fn resolve_index(
+    pub(super) fn resolve_index(
         &mut self,
         map: &MaterialMap,
         color_space: TextureColorSpace,
@@ -85,12 +96,7 @@ impl<'a> Builder<'a> {
         // ufbx embeds texture bytes for FBX; for OBJ the importer resolves and
         // reads the external image itself and supplies the bytes here.
         if !texture.content.is_empty() {
-            let index = self.intern_embedded(
-                element_id,
-                texture.content.to_vec(),
-                file_name(&reference),
-                effective,
-            );
+            let index = self.intern_embedded(element_id, texture.content.to_vec(), file_name(&reference), effective);
             self.doc.textures[index].sampler = Some(sampler);
             return (Some(TextureBinding::Texture(index)), Some(sampler));
         }
@@ -110,11 +116,7 @@ impl<'a> Builder<'a> {
         (None, None)
     }
 
-    fn diagnose_shared_extension_samplers(
-        &mut self,
-        material_name: &str,
-        samplers: &MaterialSamplers,
-    ) {
+    pub(super) fn diagnose_shared_extension_samplers(&mut self, material_name: &str, samplers: &MaterialSamplers) {
         let shared = [
             ("specular", samplers.specular),
             ("transmission", samplers.transmission),
@@ -129,11 +131,7 @@ impl<'a> Builder<'a> {
         };
         let divergent = shared
             .iter()
-            .filter_map(|(slot, sampler)| {
-                sampler
-                    .filter(|sampler| *sampler != selected)
-                    .map(|_| *slot)
-            })
+            .filter_map(|(slot, sampler)| sampler.filter(|sampler| *sampler != selected).map(|_| *slot))
             .collect::<Vec<_>>();
         if !divergent.is_empty() {
             self.doc.diagnostics.push(format!(
@@ -157,10 +155,7 @@ impl<'a> Builder<'a> {
         }
         let index = self.doc.textures.len();
         self.doc.textures.push(ModelTexture {
-            source: TextureSource::Embedded {
-                bytes,
-                suggested_name,
-            },
+            source: TextureSource::Embedded { bytes, suggested_name },
             sampler: None,
             color_space,
         });
@@ -169,4 +164,4 @@ impl<'a> Builder<'a> {
     }
 }
 
-    // -- Skeleton --------------------------------------------------------
+// -- Skeleton --------------------------------------------------------
