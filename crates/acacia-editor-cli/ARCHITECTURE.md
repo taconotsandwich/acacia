@@ -86,6 +86,8 @@ command proceeds through `resolve_target` and `EditorClient`.
 - `src/tests/editor/`: session logs, replay, and
   `route_threading_parity`, which runs every host-bound route and a
   project workflow on the session thread and in-thread and compares them.
+- `src/tests/interface/lifecycle.rs`: renaming the host's staging stderr
+  log to `host-<pid>.log` while the child holds the descriptor open.
 - Steps: `breadth.acacia-editor-cli`, `editor.cli-session`,
   `replay.cli-session-log`. `just check bindgen` runs the route table
   drift check.

@@ -1,6 +1,5 @@
 //! The compiled child serves behavior inspection when `acacia-behavior` is enabled in the project.
 
-use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use acacia_editor_play::PlayModeBackend;
@@ -10,18 +9,6 @@ use acacia_inspection::{InspectionRequest, InspectionUnavailable};
 
 /// Long enough to start a process and enter a world on a loaded machine.
 const CHILD_TIMEOUT: Duration = Duration::from_secs(120);
-
-/// The staged child, because another step's build can replace the one in `target/debug` mid-run.
-fn play_child() -> PathBuf {
-    let child = std::env::var_os("ACACIA_PLAY_CHILD_PATH")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| {
-            Path::new(env!("CARGO_MANIFEST_DIR"))
-                .join("../../target/acacia-dev/play-child-fixture/debug/acacia-play-child")
-        });
-    assert!(child.is_file(), "stage the compiled play child at {child:?}");
-    child
-}
 
 #[test]
 fn the_compiled_child_answers_for_the_behavior_domain() {
@@ -40,7 +27,7 @@ fn the_compiled_child_answers_for_the_behavior_domain() {
     let _ = write.manifest_mut(&acacia_asset::ImportTarget::editor());
     write.commit().expect("commit empty editor manifest");
     let mut backend =
-        IpcPlayBackend::spawn_with_timeout(&play_child(), CHILD_TIMEOUT).expect("the compiled child must spawn");
+        IpcPlayBackend::spawn_with_timeout(&crate::play_child(), CHILD_TIMEOUT).expect("the compiled child must spawn");
     backend
         .enter(&minimal_world(), project.path())
         .expect("the compiled child must enter the world");
