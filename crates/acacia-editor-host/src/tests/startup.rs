@@ -284,3 +284,75 @@ fn a_scene_view_file_of_another_version_is_refused() {
         );
     }
 }
+
+#[test]
+fn configure_viewport_project_assets_sets_project_root_when_import_store_mount_fails() {
+    let project = tempfile::tempdir().unwrap();
+    let mut view = crate::test_support::world_view::TestWorldView::new(1, 1);
+    view.fail_import_store_mount = true;
+
+    let error = crate::viewport_startup::configure_viewport_project_assets(&mut view, project.path())
+        .expect_err("a failing import store mount must still be reported");
+    assert!(error.contains("failed to mount viewport project imports"), "{error}");
+    assert_eq!(view.project_root.as_deref(), Some(project.path()));
+}
+
+#[test]
+fn initialize_renderers_sets_project_root_when_project_omits_rendering() {
+    let project = tempfile::tempdir().unwrap();
+    std::fs::write(
+        project.path().join("acacia.toml"),
+        "[project]\nname = \"no-render\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n",
+    )
+    .unwrap();
+    let expected = project.path().canonicalize().unwrap();
+    let mut state = acacia_editor::state::EditorState::default();
+    state.set_project("no-render", expected.display().to_string(), "Loaded");
+    let mut session = EditorSession::from_state(state);
+    let mut views = crate::world_view::WorldViews {
+        viewport: Box::new(crate::test_support::world_view::TestWorldView::new(1, 1)),
+        asset_preview: Box::new(crate::test_support::world_view::TestWorldView::new(1, 1)),
+        game_view: Box::new(crate::test_support::world_view::TestWorldView::new(1, 1)),
+        thumbnails: Box::new(crate::test_support::world_view::TestWorldView::new(1, 1)),
+    };
+    renderers::initialize_renderers(&mut session, &mut views, None);
+
+    // Every view received the project root rather than staying rootless; verify
+    // through `reload_world` with an instanced node that it never reports an
+    // unset project root.
+    let instanced = acacia_node::NodeFile {
+        header: acacia_node::NodeHeader {
+            id: uuid::Uuid::from_u128(0x100),
+            name: "main".into(),
+            format_version: acacia_node::NODE_FILE_FORMAT,
+            settings: acacia_node::NodeSettings::default(),
+        },
+        nodes: vec![acacia_node::NodeData {
+            id: uuid::Uuid::from_u128(0x101),
+            name: "Inst".into(),
+            order: 0,
+            parent: None,
+            dimension: Some("3d".into()),
+            transform_3d: Some(acacia_node::TransformData3D::default()),
+            transform_2d: None,
+            components: acacia_binary::Table::new(),
+            scripts: acacia_binary::Table::new(),
+            refs: Default::default(),
+            instance: Some("assets/models/missing.fbx#node.acacia".into()),
+            overrides: None,
+        }],
+    };
+    for (name, view) in [
+        ("viewport", &mut *views.viewport),
+        ("game_view", &mut *views.game_view),
+        ("asset_preview", &mut *views.asset_preview),
+        ("thumbnails", &mut *views.thumbnails),
+    ] {
+        let error = view.reload_world(&instanced).unwrap_err();
+        assert!(
+            !error.contains("project root is required"),
+            "{name} stayed rootless for project {}: {error}",
+            expected.display()
+        );
+    }
+}

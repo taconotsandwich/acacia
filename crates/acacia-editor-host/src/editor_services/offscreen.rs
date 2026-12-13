@@ -1,5 +1,7 @@
 use super::EditorServices;
 use crate::startup::renderers::initialize_renderers;
+use crate::viewport_startup::session_supports_render;
+use crate::world_view::WorldViews;
 use crate::world_view::factory::create_offscreen_world_views;
 
 impl EditorServices {
@@ -17,11 +19,30 @@ impl EditorServices {
     }
 
     fn open_offscreen_renderers(&self) -> Result<(), String> {
-        let mut renderers = create_offscreen_world_views()?;
         let mut session = self.session.borrow_mut();
-        initialize_renderers(&mut session, &mut renderers, self.dock.borrow().user_paths());
-        let (visible, _thumbnails) = renderers.split();
-        self.render.replace_renderers(visible);
-        self.render.reflect_authoring(&session)
+        if !session_supports_render(&session) {
+            return Err("this project does not enable acacia-rendering, so it has no frame to capture".into());
+        }
+        let renderers = create_offscreen_world_views()?;
+        self.install_offscreen_renderers(&mut session, renderers)
+    }
+
+    pub(crate) fn install_offscreen_renderers(
+        &self,
+        session: &mut acacia_editor::session::EditorSession,
+        mut renderers: WorldViews,
+    ) -> Result<(), String> {
+        initialize_renderers(session, &mut renderers, self.dock.borrow().user_paths());
+        let (visible, thumbnails) = renderers.split();
+        let project_empty = session.project_path().is_empty();
+        self.render
+            .replace_renderers(visible, !project_empty && session.has_world());
+        self.background.replace_thumbnail_renderer(thumbnails);
+        // `initialize_renderers` loads the world for open projects; only a
+        // project-less session still needs its world reflected into the views.
+        if project_empty {
+            self.render.reflect_authoring(session)?;
+        }
+        Ok(())
     }
 }

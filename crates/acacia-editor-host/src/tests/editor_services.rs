@@ -316,3 +316,6 @@ fn build_player_route_starts_a_job_with_processors_around_it() {
     );
     services.shutdown_with_host();
 }
+
+#[path = "editor_services/headless_instanced.rs"]
+mod headless_instanced;

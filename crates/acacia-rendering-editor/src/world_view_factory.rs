@@ -14,12 +14,14 @@ fn headless(width: u32, height: u32) -> Box<dyn WorldView> {
 fn offscreen() -> Result<WorldViews, String> {
     let gpu = GpuDevice::new_with_config(&offscreen_graphics_config())
         .map_err(|error| format!("Capture is unavailable: this session cannot open a GPU device: {error}"))?;
-    let renderer = || Box::new(ViewportRenderer::new_with_gpu(1, 1, gpu.clone())) as Box<dyn WorldView>;
+    let renderer =
+        |width, height| Box::new(ViewportRenderer::new_with_gpu(width, height, gpu.clone())) as Box<dyn WorldView>;
+    let thumb = acacia_editor_host::model_thumbnails::THUMBNAIL_RENDER_SIZE;
     Ok(WorldViews {
-        viewport: renderer(),
-        asset_preview: renderer(),
-        game_view: renderer(),
-        thumbnails: renderer(),
+        viewport: renderer(1, 1),
+        asset_preview: renderer(1, 1),
+        game_view: renderer(1, 1),
+        thumbnails: renderer(thumb, thumb),
     })
 }
 

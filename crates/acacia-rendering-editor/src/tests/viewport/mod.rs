@@ -60,6 +60,8 @@ mod orientation;
 mod palette;
 pub mod preview_markers;
 #[cfg(test)]
+mod reload_preservation;
+#[cfg(test)]
 pub mod runtime_transforms;
 #[cfg(feature = "rendering2d-test-support")]
 pub mod runtime_ui;

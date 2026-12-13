@@ -79,15 +79,8 @@ impl ViewportRenderer {
         self.load_world(node_file, WorldCameraMode::Editor)
     }
 
-    #[doc(hidden)]
-
-    $test_visibility fn load_world(
-        &mut self,
-        node_file: &NodeFile,
-        camera_mode: WorldCameraMode,
-    ) -> Result<(), String> {
+    fn prepare_world(&mut self, node_file: &NodeFile, replace_existing: bool) -> Result<NodeFile, String> {
         self.refresh_import_store_snapshot()?;
-        self.skipped_runtime_nodes.clear();
         let mut failed_loads = Vec::new();
         let canonical = {
             let registry = self
@@ -111,7 +104,22 @@ impl ViewportRenderer {
             }
         }
         let (canonical, _warnings) = canonical?;
-        let result = load_node_file_into_world_with_sources(&mut self.app.world, &canonical)
+        let replacing = if replace_existing {
+            self.world_entities.as_slice()
+        } else {
+            &[]
+        };
+        validate_prepared_world(&self.app.world, replacing, &canonical)?;
+        Ok(canonical)
+    }
+
+    fn spawn_prepared_world(
+        &mut self,
+        canonical: &NodeFile,
+        camera_mode: WorldCameraMode,
+    ) -> Result<(), String> {
+        self.skipped_runtime_nodes.clear();
+        let result = load_node_file_into_world_with_sources(&mut self.app.world, canonical)
             .map_err(|err| format!("world load failed: {err}"))?;
         // Remember which entity came from which authoring node so a viewport pick
         // can resolve back to the id `World.Selection.Set` matches against.
@@ -142,6 +150,17 @@ impl ViewportRenderer {
         self.app.world.propagate_transforms_3d();
         self.app.world.propagate_transforms_2d();
         Ok(())
+    }
+
+    #[doc(hidden)]
+
+    $test_visibility fn load_world(
+        &mut self,
+        node_file: &NodeFile,
+        camera_mode: WorldCameraMode,
+    ) -> Result<(), String> {
+        let canonical = self.prepare_world(node_file, false)?;
+        self.spawn_prepared_world(&canonical, camera_mode)
     }
 
     #[doc(hidden)]
@@ -262,6 +281,10 @@ impl ViewportRenderer {
         world: &NodeFile,
         camera_mode: WorldCameraMode,
     ) -> Result<(), String> {
+        // Prepare and validate the replacement world before touching the
+        // currently loaded scene so any failure keeps the old entities and
+        // pick map intact.
+        let canonical = self.prepare_world(world, true)?;
         self.frame_override = None;
         // Despawn only the entities spawned by the previous load. The editor
         // camera (spawned in `new`) is never tracked here, so it survives.
@@ -273,7 +296,7 @@ impl ViewportRenderer {
         // The pick map is keyed by the entities we just cleared; rebuild it from
         // the fresh load rather than carrying stale ids.
         self.entity_to_node.clear();
-        self.load_world(world, camera_mode)?;
+        self.spawn_prepared_world(&canonical, camera_mode)?;
         self.invalidate_convergence();
         Ok(())
     }
@@ -338,6 +361,86 @@ impl ViewportRenderer {
             .as_ref()?
             .mesh_bounds(&self.app.world, entity)
     }
+}
+
+/// Validate a canonicalized `NodeFile` before replacing an existing render
+/// world so structural, transform, name, hierarchy and component-schema errors
+/// reject the reload before any current entity is despawned.
+fn validate_prepared_world(
+    world: &acacia_ecs::World,
+    replacing: &[acacia_core::Entity],
+    canonical: &NodeFile,
+) -> Result<(), String> {
+    acacia_node::validate_node_file(canonical).map_err(|err| format!("world load failed: {err}"))?;
+    let parents: std::collections::HashMap<uuid::Uuid, Option<uuid::Uuid>> =
+        canonical.nodes.iter().map(|node| (node.id, node.parent)).collect();
+    let mut has_root = false;
+    for node in &canonical.nodes {
+        if node.parent.is_none() {
+            has_root = true;
+        }
+        let mut cursor = node.parent;
+        let mut steps = 0;
+        while let Some(parent_id) = cursor {
+            steps += 1;
+            if steps > parents.len() {
+                return Err("world load failed: cyclic or unreachable hierarchy detected".into());
+            }
+            cursor = parents.get(&parent_id).copied().flatten();
+        }
+        acacia_node::name::validate(&node.name)
+            .map_err(|err| format!("world load failed: node {}: {err}", node.id))?;
+        if let Some(transform) = &node.transform_3d {
+            acacia_node::load::local_transform_from_data(node.id, transform)
+                .map_err(|err| format!("world load failed: {err}"))?;
+        }
+        if let Some(transform) = &node.transform_2d {
+            acacia_node::load::local_transform_2d_from_data(node.id, transform)
+                .map_err(|err| format!("world load failed: {err}"))?;
+        }
+        if let Some(existing) = world.lookup_by_id(node.id)
+            && !replacing.contains(&existing)
+        {
+            return Err(format!("world load failed: duplicate node uuid {}", node.id));
+        }
+    }
+    if !has_root {
+        return Err("world load failed: node file must have at least one root node".into());
+    }
+    let registry = world
+        .get_resource::<NodeComponentRegistry>()
+        .ok_or("node component registry is not registered")?;
+    let policy = world.get_resource::<acacia_node::NodeLoadPolicy>();
+    for node in &canonical.nodes {
+        for (component_name, value) in &node.components {
+            if policy
+                .as_ref()
+                .is_some_and(|policy| policy.ignores_component(component_name))
+            {
+                continue;
+            }
+            let payload = acacia_node::file::try_decode_component_payload(component_name, value)
+                .map_err(|err| format!("world load failed: component '{component_name}': {err}"))?;
+            let descriptor = registry
+                .get_by_descriptor_id(payload.descriptor_id)
+                .ok_or_else(|| format!("world load failed: unknown component {}", payload.descriptor_id))?;
+            if !world.component_is_enableable(descriptor.type_id)
+                && value
+                    .as_table()
+                    .and_then(|table| table.get(acacia_node::COMPONENT_METADATA_TABLE))
+                    .and_then(acacia_binary::Value::as_table)
+                    .is_some_and(|metadata| metadata.contains_key(acacia_node::COMPONENT_ENABLED_FIELD))
+            {
+                return Err(format!(
+                    "world load failed: component '{}' does not support enablement metadata",
+                    descriptor.name
+                ));
+            }
+            acacia_node::file::decode_component_fields(&descriptor.component_descriptor, &payload.fields)
+                .map_err(|err| format!("world load failed: component '{}': {err}", descriptor.name))?;
+        }
+    }
+    Ok(())
 }
 
 /// The eight corners of an axis-aligned box, so a rotated `GlobalTransform3D`

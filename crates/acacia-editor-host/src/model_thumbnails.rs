@@ -152,6 +152,14 @@ impl ModelThumbnails {
         }
     }
 
+    /// Take over from a thumbnail renderer that drew nothing, clearing queue
+    /// and cache state tied to the old renderer so pending models render anew.
+    pub(crate) fn replace_renderer(&mut self, renderer: Box<dyn WorldView>) {
+        self.renderer = Some(renderer);
+        self.queue.invalidate_all();
+        self.cached.clear();
+    }
+
     pub fn refresh_imported_assets(&mut self, changed: &[AssetId], removed: &[AssetId]) -> Result<(), String> {
         let result = self.renderer.as_mut().map_or(Ok(()), |renderer| {
             renderer.refresh_imported_assets(changed, removed).map(|_| ())

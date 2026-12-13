@@ -50,12 +50,13 @@ Package: `acacia-rendering`. Zone: tooling.
 
 1. Geometry comes only from node data and the project's import store;
    a missing mesh stays missing and is reported, never drawn as a
-   stand-in that could pass for authored content.
+   stand-in that could pass for authored content. `reload_world` prepares
+   and validates the replacement before despawning entities or clearing
+   the pick map, so a failed reload keeps the loaded scene.
 2. At most one readback is in flight. A capture waits for its assets,
    renders and reads back under one timeout, and never returns cached
    pixels; a lost device freezes the last completed frame.
-3. A tick that panics freezes the viewport instead of ticking a world
-   left mid-unwind.
+3. A panicking tick freezes the viewport instead of ticking mid-unwind.
 4. The editor renderer applies the project's renderer through the same
    compiler as player bakes, so the Game View draws what the player draws.
 5. Play draws at the Game View's size only. With every ring slot taken a
@@ -128,8 +129,7 @@ Package: `acacia-rendering`. Zone: tooling.
 
 ## Features
 
-- `host`: the World View for the editor process.
-- `runtime`: the Play presenter for the play child.
+- `host`: editor World View; `runtime`: Play presenter for the play child.
 - `test-support`, `test-control`: test devices and probe hooks; each
   `*-test-support` feature links a package the viewport tests draw.
 - `import-worker-fixtures`, `benchmarks`.
@@ -145,6 +145,5 @@ Package: `acacia-rendering`. Zone: tooling.
 
 ## Entry points
 
-- `register`, called by the editor app, the editor CLI and the play
-  child through their `package_editors.rs`.
-- `WORLD_VIEW_FACTORY` and `build_editor_viewport_app_with_gpu`.
+- `register` (called by editor app, CLI and play child `package_editors.rs`),
+  `WORLD_VIEW_FACTORY` and `build_editor_viewport_app_with_gpu`.

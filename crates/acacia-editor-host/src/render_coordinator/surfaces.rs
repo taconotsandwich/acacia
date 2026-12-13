@@ -101,8 +101,11 @@ pub struct VisibleSurfaceTick {
 
 impl RenderCoordinator {
     /// Take over from renderers that drew nothing, keeping everything else.
-    pub(crate) fn replace_renderers(&self, renderers: super::VisibleRenderers) {
-        self.state_mut().views = Some(renderers);
+    pub(crate) fn replace_renderers(&self, renderers: super::VisibleRenderers, world_loaded: bool) {
+        let mut state = self.state_mut();
+        state.views = Some(renderers);
+        state.active_viewport_preview = world_loaded.then_some(ViewportPreviewKey::World);
+        state.active_asset_preview = None;
     }
 
     pub fn drive_visible_surfaces(&self, input: VisibleSurfaceDrive<'_>) -> VisibleSurfaceTick {
