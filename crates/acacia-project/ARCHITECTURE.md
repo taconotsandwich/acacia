@@ -45,6 +45,9 @@ Package: none. Zone: tooling.
 - `ProjectManifest`: every table of `acacia.toml`, unknown keys refused.
   `[engine.packages]` is required, and bundle paths must be
   project-relative and stay inside the project.
+- `BuildFeaturesSection` maps project switches to runtime Cargo features
+  for every profile. The build pipeline resolves target and content
+  capabilities and applies the profile-specific hot reload and tracing.
 - `ImportCacheRetry`: `[assets] import_cache_retry`, `once` by default or
   `off`; whether an import clears a stale cache entry and imports its
   source again.

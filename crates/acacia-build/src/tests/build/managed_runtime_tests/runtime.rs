@@ -129,88 +129,56 @@ fn desktop_tools_link_the_wgpu_alternative_and_players_do_not() {
 }
 
 #[test]
-fn build_features_default_keeps_runtime_knobs_without_plugin_transport() {
-    let features = BuildFeaturesSection::default();
-    let release = vec![
-        "platform-accessibility".to_string(),
-        "linux-x11".to_string(),
-        "linux-wayland".to_string(),
-        "linux-decorations".to_string(),
-        "async-loading".to_string(),
-        "submit-validation".to_string(),
-        "runtime-codecs".to_string(),
-        "gamepad".to_string(),
-        "parallel".to_string(),
-        "input-maps".to_string(),
-        "lockfree-handles".to_string(),
-        "concurrent-registry".to_string(),
-        "audio-vorbis".to_string(),
-        "audio-wav".to_string(),
-        "audio-flac".to_string(),
-        "audio-mp3".to_string(),
-        "audio-opus".to_string(),
-        "audio-qoa".to_string(),
-        "audio-convolution".to_string(),
-        "audio-analysis".to_string(),
-    ];
-    assert_eq!(
-        build_features_cargo_features(&features, BuildProfile::Release, TargetPlatform::MacOS),
-        release
-    );
-    let mut dev = release;
-    dev.push("env-filter".to_string());
-    dev.push("profiler".to_string());
-    dev.push("remote-inspection".to_string());
-    assert_eq!(
-        build_features_cargo_features(&features, BuildProfile::Dev, TargetPlatform::MacOS),
-        dev
-    );
-}
-
-#[test]
-fn platform_accessibility_can_be_disabled_in_every_profile() {
-    let features = BuildFeaturesSection {
-        platform_accessibility: false,
+fn dev_and_release_select_the_same_runtime_capabilities() {
+    let defaults = BuildFeaturesSection::default();
+    let trimmed = BuildFeaturesSection {
+        runtime_codecs: false,
+        gamepad: false,
+        parallel: false,
+        input_maps: false,
+        lockfree_handles: false,
+        concurrent_assets: false,
+        audio_vorbis: false,
+        audio_wav: false,
+        audio_flac: false,
+        audio_mp3: false,
+        audio_opus: false,
+        audio_qoa: false,
+        audio_convolution: false,
+        audio_analysis: false,
+        audio_hrtf: true,
+        audio_jack: true,
         ..BuildFeaturesSection::default()
     };
-    for profile in [BuildProfile::Dev, BuildProfile::Release] {
-        assert!(!build_features_cargo_features(&features, profile, TargetPlatform::MacOS)
-            .iter()
-            .any(|feature| feature == "platform-accessibility"));
-    }
-}
 
-#[test]
-fn async_loading_knob_controls_the_runtime_in_every_profile() {
-    let enabled = BuildFeaturesSection::default();
-    let disabled = BuildFeaturesSection {
-        async_loading: false,
-        ..BuildFeaturesSection::default()
-    };
-    for profile in [BuildProfile::Dev, BuildProfile::Release] {
-        assert!(build_features_cargo_features(&enabled, profile, TargetPlatform::MacOS)
-            .iter()
-            .any(|feature| feature == "async-loading"));
-        assert!(!build_features_cargo_features(&disabled, profile, TargetPlatform::MacOS)
-            .iter()
-            .any(|feature| feature == "async-loading"));
-    }
-}
-
-#[test]
-fn submit_validation_knob_controls_the_runtime_in_every_profile() {
-    let enabled = BuildFeaturesSection::default();
-    let disabled = BuildFeaturesSection {
-        submit_validation: false,
-        ..BuildFeaturesSection::default()
-    };
-    for profile in [BuildProfile::Dev, BuildProfile::Release] {
-        assert!(build_features_cargo_features(&enabled, profile, TargetPlatform::MacOS)
-            .iter()
-            .any(|feature| feature == "submit-validation"));
-        assert!(!build_features_cargo_features(&disabled, profile, TargetPlatform::MacOS)
-            .iter()
-            .any(|feature| feature == "submit-validation"));
+    let mut default_features = defaults.runtime_cargo_features();
+    default_features.push("gamepad");
+    for (settings, expected) in [
+        (defaults, default_features),
+        (
+            trimmed,
+            vec![
+                "platform-accessibility",
+                "linux-x11",
+                "linux-wayland",
+                "linux-decorations",
+                "async-loading",
+                "submit-validation",
+                "audio-hrtf",
+                "audio-jack",
+            ],
+        ),
+    ] {
+        assert_eq!(
+            build_features_cargo_features(&settings, BuildProfile::Release, TargetPlatform::Linux),
+            expected
+        );
+        let mut dev = expected;
+        dev.extend(["env-filter", "profiler", "remote-inspection"]);
+        assert_eq!(
+            build_features_cargo_features(&settings, BuildProfile::Dev, TargetPlatform::Linux),
+            dev
+        );
     }
 }
 
@@ -253,218 +221,6 @@ fn profiler_is_dev_only_and_never_a_release_feature() {
 }
 
 #[test]
-fn runtime_codecs_knob_strips_the_feature_from_release_builds_only() {
-    let features = BuildFeaturesSection {
-        runtime_codecs: false,
-        ..BuildFeaturesSection::default()
-    };
-    // Shipped release graph drops the codec feature.
-    assert!(
-        !build_features_cargo_features(&features, BuildProfile::Release, TargetPlatform::MacOS)
-            .iter()
-            .any(|f| f == "runtime-codecs")
-    );
-    // Dev builds read loose source images, so they always keep codecs.
-    assert!(build_features_cargo_features(&features, BuildProfile::Dev, TargetPlatform::MacOS)
-        .iter()
-        .any(|f| f == "runtime-codecs"));
-}
-
-#[test]
-fn gamepad_knob_strips_the_feature_from_release_builds_only() {
-    let features = BuildFeaturesSection {
-        gamepad: false,
-        ..BuildFeaturesSection::default()
-    };
-    assert!(
-        !build_features_cargo_features(&features, BuildProfile::Release, TargetPlatform::MacOS)
-            .iter()
-            .any(|f| f == "gamepad")
-    );
-    // Dev builds stay full-surface so a dev game behaves like a plain cargo
-    // build of the runtime.
-    assert!(build_features_cargo_features(&features, BuildProfile::Dev, TargetPlatform::MacOS)
-        .iter()
-        .any(|f| f == "gamepad"));
-}
-
-#[test]
-fn parallel_knob_strips_the_feature_from_release_builds_only() {
-    let features = BuildFeaturesSection {
-        parallel: false,
-        ..BuildFeaturesSection::default()
-    };
-    assert!(
-        !build_features_cargo_features(&features, BuildProfile::Release, TargetPlatform::MacOS)
-            .iter()
-            .any(|f| f == "parallel")
-    );
-    // Dev builds stay full-surface so a dev game behaves like a plain cargo
-    // build of the runtime.
-    assert!(build_features_cargo_features(&features, BuildProfile::Dev, TargetPlatform::MacOS)
-        .iter()
-        .any(|f| f == "parallel"));
-}
-
-#[test]
-fn input_maps_knob_strips_the_feature_from_release_builds_only() {
-    let features = BuildFeaturesSection {
-        input_maps: false,
-        ..BuildFeaturesSection::default()
-    };
-    assert!(
-        !build_features_cargo_features(&features, BuildProfile::Release, TargetPlatform::MacOS)
-            .iter()
-            .any(|f| f == "input-maps")
-    );
-    // Dev builds stay full-surface so a dev game behaves like a plain cargo
-    // build of the runtime.
-    assert!(build_features_cargo_features(&features, BuildProfile::Dev, TargetPlatform::MacOS)
-        .iter()
-        .any(|f| f == "input-maps"));
-}
-
-#[test]
-fn lockfree_handles_knob_strips_the_feature_from_release_builds_only() {
-    let features = BuildFeaturesSection {
-        lockfree_handles: false,
-        ..BuildFeaturesSection::default()
-    };
-    assert!(
-        !build_features_cargo_features(&features, BuildProfile::Release, TargetPlatform::MacOS)
-            .iter()
-            .any(|f| f == "lockfree-handles")
-    );
-    // Dev builds stay full-surface so a dev game behaves like a plain cargo
-    // build of the runtime.
-    assert!(build_features_cargo_features(&features, BuildProfile::Dev, TargetPlatform::MacOS)
-        .iter()
-        .any(|f| f == "lockfree-handles"));
-}
-
-#[test]
-fn concurrent_assets_knob_strips_the_feature_from_release_builds_only() {
-    let features = BuildFeaturesSection {
-        concurrent_assets: false,
-        ..BuildFeaturesSection::default()
-    };
-    assert!(
-        !build_features_cargo_features(&features, BuildProfile::Release, TargetPlatform::MacOS)
-            .iter()
-            .any(|f| f == "concurrent-registry")
-    );
-    // Dev builds stay full-surface so a dev game behaves like a plain cargo
-    // build of the runtime.
-    assert!(build_features_cargo_features(&features, BuildProfile::Dev, TargetPlatform::MacOS)
-        .iter()
-        .any(|f| f == "concurrent-registry"));
-}
-
-#[test]
-fn audio_vorbis_knob_strips_the_feature_from_release_builds_only() {
-    let features = BuildFeaturesSection {
-        audio_vorbis: false,
-        ..BuildFeaturesSection::default()
-    };
-    assert!(
-        !build_features_cargo_features(&features, BuildProfile::Release, TargetPlatform::MacOS)
-            .iter()
-            .any(|f| f == "audio-vorbis")
-    );
-    // Dev builds stay full-surface so a dev game behaves like a plain cargo
-    // build of the runtime.
-    assert!(build_features_cargo_features(&features, BuildProfile::Dev, TargetPlatform::MacOS)
-        .iter()
-        .any(|f| f == "audio-vorbis"));
-}
-
-#[test]
-fn audio_wav_knob_strips_the_feature_from_release_builds_only() {
-    let features = BuildFeaturesSection {
-        audio_wav: false,
-        ..BuildFeaturesSection::default()
-    };
-    assert!(
-        !build_features_cargo_features(&features, BuildProfile::Release, TargetPlatform::MacOS)
-            .iter()
-            .any(|f| f == "audio-wav")
-    );
-    assert!(build_features_cargo_features(&features, BuildProfile::Dev, TargetPlatform::MacOS)
-        .iter()
-        .any(|f| f == "audio-wav"));
-}
-
-#[test]
-fn audio_codecs_and_convolution_can_be_removed_from_release_builds() {
-    let features = BuildFeaturesSection {
-        audio_flac: false, audio_mp3: false, audio_opus: false, audio_qoa: false, audio_convolution: false, audio_analysis: false,
-        ..Default::default()
-    };
-    let release = build_features_cargo_features(&features, BuildProfile::Release, TargetPlatform::MacOS);
-    let dev = build_features_cargo_features(&features, BuildProfile::Dev, TargetPlatform::MacOS);
-    let defaults = build_features_cargo_features(&BuildFeaturesSection::default(), BuildProfile::Release, TargetPlatform::MacOS);
-    for feature in ["audio-flac", "audio-mp3", "audio-opus", "audio-qoa", "audio-convolution", "audio-analysis"] {
-        assert!(!release.iter().any(|f| f == feature));
-        assert!(dev.iter().any(|f| f == feature));
-        assert!(defaults.iter().any(|f| f == feature));
-    }
-}
-
-#[test]
-fn audio_hrtf_is_an_explicit_opt_in_for_all_profiles() {
-    let enabled = BuildFeaturesSection { audio_hrtf: true, ..Default::default() };
-    for profile in [BuildProfile::Dev, BuildProfile::Release] {
-        assert!(build_features_cargo_features(&enabled, profile, TargetPlatform::MacOS).iter().any(|feature| feature == "audio-hrtf"));
-        assert!(!build_features_cargo_features(&BuildFeaturesSection::default(), profile, TargetPlatform::MacOS).iter().any(|feature| feature == "audio-hrtf"));
-    }
-}
-
-#[test]
-fn physics3d_parallel_is_an_explicit_opt_in_for_all_profiles() {
-    let enabled = BuildFeaturesSection {
-        physics3d_parallel: true,
-        ..Default::default()
-    };
-    for profile in [BuildProfile::Dev, BuildProfile::Release] {
-        assert!(
-            build_features_cargo_features(&enabled, profile, TargetPlatform::MacOS)
-                .iter()
-                .any(|feature| feature == "physics3d-parallel")
-        );
-        assert!(
-            !build_features_cargo_features(
-                &BuildFeaturesSection::default(),
-                profile,
-                TargetPlatform::MacOS
-            )
-            .iter()
-            .any(|feature| feature == "physics3d-parallel")
-        );
-    }
-}
-
-#[test]
-fn the_two_audio_decoder_knobs_are_independent() {
-    // A synthesis-only game may still want WAV for a one-shot, or Vorbis for
-    // music and nothing else. Neither knob may drag the other.
-    let vorbis_only = BuildFeaturesSection {
-        audio_wav: false,
-        ..BuildFeaturesSection::default()
-    };
-    let release = build_features_cargo_features(&vorbis_only, BuildProfile::Release, TargetPlatform::MacOS);
-    assert!(release.iter().any(|f| f == "audio-vorbis"));
-    assert!(!release.iter().any(|f| f == "audio-wav"));
-
-    let wav_only = BuildFeaturesSection {
-        audio_vorbis: false,
-        ..BuildFeaturesSection::default()
-    };
-    let release = build_features_cargo_features(&wav_only, BuildProfile::Release, TargetPlatform::MacOS);
-    assert!(release.iter().any(|f| f == "audio-wav"));
-    assert!(!release.iter().any(|f| f == "audio-vorbis"));
-}
-
-#[test]
 fn gamepad_knob_does_not_reactivate_the_action_map_layer() {
     // `gamepad` forwards acacia-input's `gilrs` by name. Forwarding its
     // `default` instead would drag `action-maps` back in behind
@@ -474,9 +230,11 @@ fn gamepad_knob_does_not_reactivate_the_action_map_layer() {
         gamepad: true,
         ..BuildFeaturesSection::default()
     };
-    let release = build_features_cargo_features(&features, BuildProfile::Release, TargetPlatform::MacOS);
-    assert!(release.iter().any(|f| f == "gamepad"));
-    assert!(!release.iter().any(|f| f == "input-maps"));
+    for profile in [BuildProfile::Dev, BuildProfile::Release] {
+        let cargo_features = build_features_cargo_features(&features, profile, TargetPlatform::MacOS);
+        assert!(cargo_features.iter().any(|f| f == "gamepad"));
+        assert!(!cargo_features.iter().any(|f| f == "input-maps"));
+    }
 }
 
 #[test]

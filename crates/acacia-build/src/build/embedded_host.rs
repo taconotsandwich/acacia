@@ -143,11 +143,8 @@ pub(super) fn generate_checked_host(
     if ctx.uses_audio_worklet() {
         features.push("audio-web-worklet".to_string());
     }
-    if let Some(feature) = node_reference_cargo_feature(
-        ctx.manifest.build.features.node_references,
-        node_capabilities,
-        ctx.profile,
-    )? {
+    if let Some(feature) = node_reference_cargo_feature(ctx.manifest.build.features.node_references, node_capabilities)?
+    {
         features.push(feature);
     }
     features.extend(content_compression_cargo_features(ctx)?);

@@ -80,10 +80,10 @@ measure the bundle. The import service shuts down after node packing.
    another engine checkout fails `validate_generated_host_graph`. Host
    graphs are judged without proc-macros against `GeneratedHostPolicy`:
    only a dev build that reloads plugin libraries admits `hot-reload`.
-3. Runtime features come from the content, not from guesses: the package
-   set (`runtime_cargo_features_for_build`), node reference support from
-   the packed nodes (`PackedNodeCapabilities`) and the lz4 or zstd
-   decoders from the written `catalog.bin`.
+3. Dev and release share the `BuildFeaturesSection` mapping. The build
+   checks or derives `node_references` from `PackedNodeCapabilities`.
+   The package set and `catalog.bin` select package features and decoders.
+   Dev adds tooling and can reload plugins. Release applies the log ceiling.
 4. Packed nodes store descriptor-id component keys. `AuthoringComponents`
    rewrites authored names and fails the build on a component whose
    package the project does not enable.

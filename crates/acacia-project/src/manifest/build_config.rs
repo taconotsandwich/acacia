@@ -17,10 +17,8 @@
 //! Cargo profiles belong to the project root Cargo.toml.
 //! `[build.release]` configures standard-library builds and content packs.
 //!
-//! `[build.features]` is the forward-declared runtime capability trim list for
-//! size gating. This module only parses and validates it; the defaults match
-//! current behavior, and the build steps that consume the knobs land with the
-//! size-gating wave.
+//! `[build.features]` selects runtime capabilities for every build profile.
+//! Hot reload applies to dev builds, and the tracing ceiling applies to release.
 
 use std::collections::BTreeMap;
 
@@ -188,8 +186,8 @@ pub struct BuildReleaseSection {
     pub pack_compression: PackCompression,
 }
 
-/// `[build.features]`: forward-declared runtime capability knobs for size
-/// gating. Parsed and validated here; consumed by the size-gating build steps.
+/// The runtime capabilities selected by `[build.features]` in every build
+/// profile. Only hot reload and the tracing ceiling are profile-specific.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields, default)]
 pub struct BuildFeaturesSection {
@@ -199,13 +197,13 @@ pub struct BuildFeaturesSection {
     pub runtime_codecs: bool,
     /// Keep gamepad (gilrs) input support compiled in. Default `true`.
     pub gamepad: bool,
-    /// Keep the asset/plugin hot-reload machinery compiled in. Default `true`.
+    /// Reload shipped native plugin libraries in dev builds. Default `true`.
     pub hot_reload: bool,
     /// Validate every RHI submission before sending it to the backend. Default `true`.
     pub submit_validation: bool,
     /// Run engine phases and render-graph recording on a worker pool. Default
     /// `true`. `false` selects the sequential executor and drops `rayon` from
-    /// a release build; a game whose phases never fill a pool pays only the
+    /// the build; a game whose phases never fill a pool pays only the
     /// registry for it.
     pub parallel: bool,
     /// Run Rapier's 3D pipeline on the worker pool too. Default `false`: on
@@ -230,34 +228,40 @@ pub struct BuildFeaturesSection {
     pub linux_decorations: bool,
     /// Keep the lock-free asset handle payload slot. Default `true`. `false`
     /// selects the `parking_lot` `RwLock` slot the no-`std` build already
-    /// uses and drops `arc-swap` from a release build; a payload read costs
+    /// uses and drops `arc-swap` from the build; a payload read costs
     /// one uncontended atomic instead of none, and nothing else changes.
     pub lockfree_handles: bool,
     /// Keep the sharded, lock-free asset registry. Default `true`. `false`
     /// selects a locked `HashMap` and `VecDeque` and drops `dashmap` and
-    /// `flume` from a release build; asset lookups serialize against each
+    /// `flume` from the build; asset lookups serialize against each
     /// other instead of sharding, which a game loading a few hundred assets
     /// never notices.
     pub concurrent_assets: bool,
     /// Keep the Vorbis sample decoder compiled in. Default `true`. `false`
-    /// drops `lewton` and `ogg` from a release build; a game that plays no
+    /// drops `lewton` and `ogg` from the build; a game that plays no
     /// `.ogg` clip never calls it, and one that does fails that clip's load
     /// with an error naming this knob. Importing `.ogg` is unaffected.
     pub audio_vorbis: bool,
     /// Keep the WAV sample decoder compiled in. Default `true`. `false`
-    /// drops `hound` from a release build; same failure mode and same
+    /// drops `hound` from the build; same failure mode and same
     /// import behaviour as `audio_vorbis`.
     pub audio_wav: bool,
+    /// Keep the FLAC sample decoder compiled in. Default `true`.
     pub audio_flac: bool,
+    /// Keep the MP3 sample decoder compiled in. Default `true`.
     pub audio_mp3: bool,
+    /// Keep the Opus sample decoder compiled in. Default `true`.
     pub audio_opus: bool,
+    /// Keep the QOA sample decoder compiled in. Default `true`.
     pub audio_qoa: bool,
+    /// Keep convolution reverb compiled in. Default `true`.
     pub audio_convolution: bool,
     /// Keep the bus spectrum taps compiled in. Default `true`. `false`
-    /// drops the FFT from a release build that also turns
+    /// drops the FFT from a build that also turns
     /// `audio_convolution` off; the managed spectrum calls then fail
     /// with an error naming this knob.
     pub audio_analysis: bool,
+    /// Keep HRTF spatialization compiled in. Default `false`.
     pub audio_hrtf: bool,
     /// Compile the Windows ASIO host. Requires an ASIO SDK and libclang.
     pub audio_asio: bool,
@@ -277,13 +281,46 @@ pub struct BuildFeaturesSection {
     /// `true` forces it in; `false` is a hard error when a packed world needs
     /// it, never a silent override.
     pub node_references: Option<bool>,
-    /// Compile-time ceiling for `tracing` call sites. Default `"trace"`
-    /// (every level stays compiled, matching current behavior; the runtime
-    /// filter still defaults to `info`).
+    /// Compile-time ceiling for `tracing` call sites in release builds.
+    /// Defaults to `"trace"`, which leaves the workspace's release ceiling in place.
     pub tracing_level: TracingLevel,
 }
 
 impl BuildFeaturesSection {
+    /// Runtime Cargo features selected by the switches alone.
+    /// The caller resolves target and content capabilities and profile tooling.
+    pub fn runtime_cargo_features(&self) -> Vec<&'static str> {
+        let mut features: Vec<_> = [
+            (self.platform_accessibility, "platform-accessibility"),
+            (self.linux_x11, "linux-x11"),
+            (self.linux_wayland, "linux-wayland"),
+            (self.linux_wayland && self.linux_decorations, "linux-decorations"),
+            (self.async_loading, "async-loading"),
+            (self.submit_validation, "submit-validation"),
+            (self.runtime_codecs, "runtime-codecs"),
+            (self.parallel, "parallel"),
+            (self.input_maps, "input-maps"),
+            (self.lockfree_handles, "lockfree-handles"),
+            (self.concurrent_assets, "concurrent-registry"),
+            (self.audio_vorbis, "audio-vorbis"),
+            (self.audio_wav, "audio-wav"),
+            (self.audio_flac, "audio-flac"),
+            (self.audio_mp3, "audio-mp3"),
+            (self.audio_opus, "audio-opus"),
+            (self.audio_qoa, "audio-qoa"),
+            (self.audio_convolution, "audio-convolution"),
+            (self.audio_analysis, "audio-analysis"),
+            (self.audio_hrtf, "audio-hrtf"),
+            (self.physics3d_parallel, "physics3d-parallel"),
+        ]
+        .into_iter()
+        .filter_map(|(enabled, feature)| enabled.then_some(feature))
+        .collect();
+        features.extend(self.audio_backend_cargo_features());
+        features
+    }
+
+    /// Cargo features for explicitly enabled native audio backends.
     pub fn audio_backend_cargo_features(&self) -> Vec<&'static str> {
         [
             (self.audio_asio, "audio-asio"),

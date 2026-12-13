@@ -12,8 +12,6 @@ use std::path::{Path, PathBuf};
 
 use acacia_node::NodeFile;
 
-use crate::platform::BuildProfile;
-
 use super::CliError;
 use super::particle_validation::ParticleEmitterUse;
 
@@ -61,19 +59,12 @@ impl PackedNodeCapabilities {
 /// The `node-references` cargo feature for this build, reconciling the
 /// project's declaration against what the packed worlds carry.
 ///
-/// Derivation is the default. A declaration overrides it in one direction only:
-/// it can force the decoder in, but turning it off under content that needs it
-/// is a hard error naming the world, never a silent override that would surface
-/// as a load failure on a player's machine. That error stands in both profiles
-/// — the declaration is equally wrong either way, and the dev loop is where it
-/// costs least to find.
-///
-/// Dev builds otherwise keep the full surface, matching every other knob here,
-/// so a world gaining its first reference never forces a runtime rebuild.
+/// The packed worlds determine the default in every profile. A declaration
+/// can force the decoder in. Disabling it when a world requires it is an
+/// error that names the world.
 pub(super) fn node_reference_cargo_feature(
     declared: Option<bool>,
     packed: &PackedNodeCapabilities,
-    profile: BuildProfile,
 ) -> Result<Option<String>, CliError> {
     if let (Some(false), Some(world)) = (declared, packed.references()) {
         return Err(CliError::Other(format!(
@@ -83,6 +74,6 @@ pub(super) fn node_reference_cargo_feature(
             world.display()
         )));
     }
-    let enabled = profile != BuildProfile::Release || declared.unwrap_or_else(|| packed.references().is_some());
+    let enabled = declared.unwrap_or_else(|| packed.references().is_some());
     Ok(enabled.then(|| "node-references".to_string()))
 }

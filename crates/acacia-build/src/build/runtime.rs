@@ -51,7 +51,7 @@ pub(super) fn step_compile_runtime(
     if ctx.target == TargetPlatform::Bare {
         return Err(CliError::BareHostPending);
     }
-    super::gamepad::report(&ctx.manifest.build.features, ctx.profile, ctx.target);
+    super::gamepad::report(&ctx.manifest.build.features, ctx.target);
     let plugins = ctx.host_plugins.clone();
     super::embedded_host::compile_embedded_host_runtime(ctx, &plugins, shader_library, node_capabilities)
 }
@@ -191,131 +191,35 @@ pub(super) fn graphics_backend_cargo_feature(target: TargetPlatform, kind: Proje
     wgpu_is_extra.then_some("wgpu-alternative")
 }
 
-/// `[build.features]` knob-derived cargo features for the game runtime graph,
-/// appended to the package-derived list by every graph that compiles
-/// `acacia-runtime` for a game (the engine workspace graph and the generated
-/// embedded-host workspace).
-///
-/// Size-only knobs trim release builds while capabilities that projects may
-/// disable in either profile follow their knob directly. The default values
-/// re-add every feature, keeping an unconfigured build on the full surface.
+/// Combine the project's runtime capabilities with the target's gamepad
+/// backend and the selected profile's tooling or log ceiling.
 pub(super) fn build_features_cargo_features(
     features: &BuildFeaturesSection,
     profile: BuildProfile,
     target: TargetPlatform,
 ) -> Vec<String> {
-    let release = profile == BuildProfile::Release;
-    let mut list = super::window_config::window_cargo_features(features);
-    if features.async_loading {
-        list.push("async-loading".to_string());
+    let mut list = features.runtime_cargo_features();
+    if super::gamepad::select(features, target) == super::gamepad::GamepadBackend::Gilrs {
+        list.push("gamepad");
     }
-    if features.submit_validation {
-        list.push("submit-validation".to_string());
-    }
-    if !release || features.runtime_codecs {
-        // Weak forward to acacia-image: a no-op for graphs (headless server)
-        // that never enable the image crate.
-        list.push("runtime-codecs".to_string());
-    }
-    if super::gamepad::select(features, profile, target) == super::gamepad::GamepadBackend::Gilrs {
-        // Weak forward to acacia-input's `gilrs` feature: a no-op for graphs
-        // (headless server) that never enable the input crate.
-        list.push("gamepad".to_string());
-    }
-    if !release || features.parallel {
-        // Threaded phase execution and render-graph recording. Strong forward
-        // to acacia-ecs and weak to acacia-render, and the only thing that
-        // links rayon into a game: neither crate carries `parallel` in its own
-        // `default`. Off, both fall back to the sequential paths no-`std`
-        // targets already take.
-        list.push("parallel".to_string());
-    }
-    if !release || features.input_maps {
-        // The input action-map layer. Weak forward to acacia-input, a no-op
-        // for graphs (headless server) that never enable the input crate.
-        // Off, acacia-input still polls providers and maintains `raw_state`,
-        // so raw-control reads are unaffected while the serde deserializer
-        // tree for an input config asset leaves the binary.
-        list.push("input-maps".to_string());
-    }
-    if !release || features.lockfree_handles {
-        // The lock-free asset handle payload slot. Strong forward to
-        // acacia-loader, whose runtime-graph edges all disable defaults. Off,
-        // the slot is the `parking_lot` `RwLock` cell the no-`std` build takes
-        // and `arc-swap` leaves the binary; asset payload reads pay one
-        // uncontended atomic and behave identically otherwise.
-        list.push("lockfree-handles".to_string());
-    }
-    if !release || features.concurrent_assets {
-        // Sharded asset maps and MPMC load/event queues. Strong forward to
-        // acacia-loader. Off, the registry is a lock around a `HashMap` and a
-        // `VecDeque` with the same semantics, and `dashmap` and `flume` leave
-        // the binary.
-        list.push("concurrent-registry".to_string());
-    }
-    if !release || features.audio_vorbis {
-        // The Vorbis sample decoder. Weak forward to acacia-audio, a no-op
-        // for graphs that never enable the audio package. Off, `lewton`
-        // and `ogg` leave the binary and an `.ogg` clip fails to load with
-        // an error naming the knob; importing that codec is unaffected.
-        list.push("audio-vorbis".to_string());
-    }
-    if !release || features.audio_wav {
-        // The WAV sample decoder. Same shape as `audio_vorbis`; off,
-        // `hound` leaves the binary.
-        list.push("audio-wav".to_string());
-    }
-    for (enabled, feature) in [
-        (features.audio_flac, "audio-flac"),
-        (features.audio_mp3, "audio-mp3"),
-        (features.audio_opus, "audio-opus"),
-        (features.audio_qoa, "audio-qoa"),
-        (features.audio_convolution, "audio-convolution"),
-        (features.audio_analysis, "audio-analysis"),
-    ] {
-        if !release || enabled {
-            list.push(feature.to_string());
+    match profile {
+        BuildProfile::Dev => {
+            // The boot subscriber reads RUST_LOG. Remote inspection stays
+            // inert unless --inspect or ACACIA_INSPECT_LISTEN is configured.
+            list.extend(["env-filter", "profiler", "remote-inspection"]);
+        }
+        BuildProfile::Release => {
+            // tracing keeps the least verbose release_max_level_* feature.
+            // These levels can tighten the workspace's release_max_level_info pin.
+            match features.tracing_level {
+                TracingLevel::Off => list.push("tracing-max-off"),
+                TracingLevel::Error => list.push("tracing-max-error"),
+                TracingLevel::Warn => list.push("tracing-max-warn"),
+                TracingLevel::Info | TracingLevel::Debug | TracingLevel::Trace => {}
+            }
         }
     }
-    if features.audio_hrtf {
-        list.push("audio-hrtf".to_string());
-    }
-    if features.physics3d_parallel {
-        // Weak forward to acacia-physics3d-rapier: a no-op for graphs without
-        // 3D physics. An explicit opt-in in every profile, as its threads slow
-        // small scenes down.
-        list.push("physics3d-parallel".to_string());
-    }
-    list.extend(features.audio_backend_cargo_features().into_iter().map(str::to_owned));
-    if !release {
-        // RUST_LOG env-filter for the boot subscriber. Dev-only, not a
-        // [build.features] knob: a shipped game has no dev shell to set
-        // RUST_LOG from, and leaving it off evicts tracing-subscriber's
-        // matcher stack (regex-automata + regex-syntax) from release
-        // binaries; those boot with a plain info-level subscriber.
-        list.push("env-filter".to_string());
-        // Engine and script profiler instrumentation. Dev-only: release games
-        // compile with `--no-default-features` and never link acacia-profiler.
-        list.push("profiler".to_string());
-        // Authenticated TCP/WebSocket remote inspection hook. Dev-only;
-        // inert unless --inspect or ACACIA_INSPECT_LISTEN is configured.
-        list.push("remote-inspection".to_string());
-    }
-    if release {
-        // Static release log ceiling: tracing keeps the least verbose
-        // release_max_level_* feature, so these only tighten the workspace's
-        // release_max_level_info pin. Levels at or above info are inert and
-        // add no feature (the default build's inputs stay untouched); dev
-        // builds compile with debug_assertions, where release_max_level_*
-        // never applies, so they never pass one.
-        match features.tracing_level {
-            TracingLevel::Off => list.push("tracing-max-off".to_string()),
-            TracingLevel::Error => list.push("tracing-max-error".to_string()),
-            TracingLevel::Warn => list.push("tracing-max-warn".to_string()),
-            TracingLevel::Info | TracingLevel::Debug | TracingLevel::Trace => {}
-        }
-    }
-    list
+    list.into_iter().map(str::to_owned).collect()
 }
 
 /// How a std player treats the native plugin libraries its build ships.
