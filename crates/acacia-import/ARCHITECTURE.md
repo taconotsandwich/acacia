@@ -62,12 +62,12 @@ action takes a shared cache hit, reuses a current local record or executes in
 a worker; its source is then analyzed again and its outputs validated. A
 failed step that read cache entries holds back its dependents, and the batch
 plans again with those sources imported from source. Before commit, Stage 2
-compiles project `.wgsl`, `MaterialShader` and `MaterialInstance` outputs
-through `acacia-rendering-shader-aot` (or skips in O(1) when the stamp
-matches), stages compiled objects and `shaders.acsl` via a savepoint, folds
-downstream artifact changes into `ImportOutcome`s and emits root-only
-`CompiledAssetDiagnostic`s. Commit writes registry and manifest as one
-generation and republishes morph bindings.
+compiles project `.wgsl`, `MaterialShader` and `MaterialInstance` via
+`acacia-rendering-shader-aot` (skipping on a matching stamp) — or marks them
+`BuildOnly` for server targets and projects without `acacia-rendering`, with
+or without `shader-compiler` — stages outputs and `shaders.acsl` via a
+savepoint, folds changes into `ImportOutcome`s and emits root
+`CompiledAssetDiagnostic`s. Commit writes one generation and morph bindings.
 
 ## Invariants and decisions
 

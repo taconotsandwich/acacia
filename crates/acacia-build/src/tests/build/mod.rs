@@ -79,7 +79,7 @@ fn build_and_pack_content_groups(ctx: &BuildContext) -> Result<shader_validation
         ensure_import_target(&ctx.project_dir, &target);
     }
     let shaders = step_build_shader_library(ctx)?;
-    step_pack_content_groups(ctx, &shaders.project_assets)?;
+    step_pack_content_groups(ctx)?;
     Ok(shaders)
 }
 
@@ -341,8 +341,10 @@ include!("rust_embedded_e2e_tests.rs");
 include!("scripting_package_tests.rs");
 #[cfg(feature = "acacia-rendering")]
 include!("shader_validation_tests.rs");
-#[cfg(feature = "acacia-rendering3d")]
+#[cfg(feature = "acacia-rendering")]
 include!("shader_validation_material_tests.rs");
+#[cfg(feature = "acacia-rendering")]
+include!("shader_validation_stage2_tests.rs");
 
 include!("input_scheme_tests.rs");
 
@@ -365,4 +367,112 @@ fn build_project_report_outcome_returns_structured_failure_report() {
     let json = serde_json::to_value(&report).unwrap();
     let decoded: acacia_editor_protocol::build::BuildReport = serde_json::from_value(json).unwrap();
     assert_eq!(decoded, report);
+}
+
+#[test]
+fn non_rendering_build_relies_on_stage2_build_only_materials_and_packs_none() {
+    let dir = tempfile::tempdir().unwrap();
+    let project_dir = dir.path();
+    std::fs::write(
+        project_dir.join("acacia.toml"),
+        "[project]\nname = \"no-rendering-material-test\"\n[engine]\nversion = \"0.1.0\"\n\n\
+         [engine.packages]\nenabled = []\n",
+    )
+    .unwrap();
+    std::fs::create_dir_all(project_dir.join("assets/notes")).unwrap();
+    std::fs::create_dir_all(project_dir.join("assets/materials")).unwrap();
+    std::fs::write(project_dir.join("assets/notes/ref.txt"), b"headless note").unwrap();
+    std::fs::write(
+        project_dir.join("assets/materials/unused.acaciadata"),
+        r#"type = "acacia.material.materialshader"
+schema = 0
+shader = "project://assets/notes/ref.txt"
+samplers = []
+
+[[properties]]
+kind = "color"
+name = "tint"
+default = { color = { r = 1.0, g = 1.0, b = 1.0, a = 1.0 } }
+
+[[passes]]
+name = "surface"
+vertex_entry = "vs_main"
+fragment_entry = "fs_main"
+"#,
+    )
+    .unwrap();
+    std::fs::write(
+        project_dir.join("assets/materials/unused_inst.acaciadata"),
+        r#"type = "acacia.material.materialinstance"
+schema = 0
+shader = "project://assets/materials/unused.acaciadata"
+
+[properties]
+tint = { color = { r = 0.5, g = 0.5, b = 0.5, a = 1.0 } }
+"#,
+    )
+    .unwrap();
+
+    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    step_import(&ctx).unwrap();
+
+    let before_store = acacia_asset::ProjectImportStore::open(project_dir).unwrap();
+    let before_generation = before_store.generation_sha256().cloned();
+    let note_id = before_store
+        .registry()
+        .lookup_by_path("assets/notes/ref.txt")
+        .unwrap()
+        .id();
+    let ms_id = before_store
+        .registry()
+        .lookup_by_path("assets/materials/unused.acaciadata")
+        .unwrap()
+        .id();
+    let mi_id = before_store
+        .registry()
+        .lookup_by_path("assets/materials/unused_inst.acaciadata")
+        .unwrap()
+        .id();
+    drop(before_store);
+
+    let output = build_and_pack_content_groups(&ctx).unwrap();
+    assert!(output.library_path.is_none());
+    let after_generation = acacia_asset::ProjectImportStore::open(project_dir)
+        .unwrap()
+        .generation_sha256()
+        .cloned();
+    assert_eq!(
+        after_generation, before_generation,
+        "acacia-build must never write the import store"
+    );
+
+    step_generate_catalog(&ctx).unwrap();
+    let catalog = BinaryCatalog::from_bytes(&std::fs::read(ctx.build_dir.join("data/catalog.bin")).unwrap()).unwrap();
+    assert!(catalog.resolve_id(note_id).is_some());
+    assert!(catalog.resolve_id(ms_id).is_none());
+    assert!(catalog.resolve_id(mi_id).is_none());
+
+    // Clearing Stage 2 BuildOnly outputs causes the build to fail naming the target.
+    let target = ctx.import_target().unwrap();
+    let mut write = acacia_asset::ProjectImportStore::begin_write(project_dir).unwrap();
+    write
+        .manifest_mut(&target)
+        .set_compiled_outputs(Vec::new(), None)
+        .unwrap();
+    let cleared = write.commit().unwrap();
+    let cleared_generation = cleared.generation_sha256().cloned();
+    drop(cleared);
+
+    let err = step_build_shader_library(&ctx)
+        .expect_err("missing Stage 2 BuildOnly outputs must fail the build")
+        .to_string();
+    assert!(err.contains(&target.cache_key()), "{err}");
+    assert_eq!(
+        acacia_asset::ProjectImportStore::open(project_dir)
+            .unwrap()
+            .generation_sha256()
+            .cloned(),
+        cleared_generation,
+        "failed build check must not mutate the import store"
+    );
 }

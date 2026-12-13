@@ -449,3 +449,124 @@ fn write_project_manifest(project_root: &Path, packages: &[&str]) {
     )
     .expect("write project manifest");
 }
+
+#[test]
+fn stage2_non_rendering_project_marks_materials_build_only() {
+    use acacia_asset::ImportRole;
+
+    use crate::EditorTargetHeal;
+
+    let project = tempfile::tempdir().expect("project tempdir");
+    let root = project.path().canonicalize().expect("canonical project root");
+    std::fs::create_dir_all(root.join("assets/notes")).expect("create notes dir");
+    std::fs::create_dir_all(root.join("assets/materials")).expect("create materials dir");
+    write_project_manifest(&root, &[]);
+    std::fs::write(root.join("assets/notes/ref.txt"), b"non-rendering reference").expect("write ref.txt");
+    std::fs::write(
+        root.join("assets/materials/unused.acaciadata"),
+        r#"type = "acacia.material.materialshader"
+schema = 0
+shader = "project://assets/notes/ref.txt"
+samplers = []
+
+[[properties]]
+kind = "color"
+name = "tint"
+default = { color = { r = 1.0, g = 1.0, b = 1.0, a = 1.0 } }
+
+[[passes]]
+name = "surface"
+vertex_entry = "vs_main"
+fragment_entry = "fs_main"
+"#,
+    )
+    .expect("write unused material shader");
+    std::fs::write(
+        root.join("assets/materials/unused_inst.acaciadata"),
+        r#"type = "acacia.material.materialinstance"
+schema = 0
+shader = "project://assets/materials/unused.acaciadata"
+
+[properties]
+tint = { color = { r = 0.25, g = 0.5, b = 0.75, a = 1.0 } }
+"#,
+    )
+    .expect("write unused material instance");
+
+    let client_target = ImportTarget::for_role("linux", ImportRole::Client).expect("linux client target");
+    let client_service =
+        ProjectImportService::open_with_worker(&root, HostPluginRole::Client, &client_target, &fixture_worker_path())
+            .expect("open non-rendering client import service");
+    let (_, report) = client_service
+        .import_all_report()
+        .expect("import non-rendering project");
+    assert_eq!(report.project_materials.shader_backend_compiles, 0);
+    assert_eq!(report.project_materials.material_shader_compiles, 0);
+    assert_eq!(report.project_materials.material_instance_compiles, 0);
+
+    let store = ProjectImportStore::open(&root).expect("open committed store");
+    let manifest = store.manifest(&client_target).expect("client manifest");
+    let note_id = store
+        .registry()
+        .lookup_by_path("assets/notes/ref.txt")
+        .expect("registered note")
+        .id();
+    let ms_id = store
+        .registry()
+        .lookup_by_path("assets/materials/unused.acaciadata")
+        .expect("registered material shader")
+        .id();
+    let mi_id = store
+        .registry()
+        .lookup_by_path("assets/materials/unused_inst.acaciadata")
+        .expect("registered material instance")
+        .id();
+
+    assert!(manifest.is_build_only(ms_id), "MaterialShader must be BuildOnly");
+    assert!(manifest.is_build_only(mi_id), "MaterialInstance must be BuildOnly");
+    assert!(!manifest.is_build_only(note_id));
+    assert!(store.read_output(&client_target, ms_id).unwrap().is_none());
+    assert!(store.read_output(&client_target, mi_id).unwrap().is_none());
+    assert!(store.read_raw_output(&client_target, ms_id).unwrap().is_some());
+    assert!(store.read_raw_output(&client_target, mi_id).unwrap().is_some());
+    assert_eq!(
+        store.read_output(&client_target, note_id).unwrap().as_deref(),
+        Some(b"non-rendering reference".as_slice())
+    );
+
+    // Editor target preparation tracks BuildOnly freshness in both feature configs.
+    let editor_target = ImportTarget::for_role("linux", ImportRole::Editor).expect("linux editor target");
+    let editor_service =
+        ProjectImportService::open_with_worker(&root, HostPluginRole::Client, &editor_target, &fixture_worker_path())
+            .expect("open non-rendering editor import service");
+    assert!(matches!(
+        editor_service.prepare_editor_target().expect("first editor prepare"),
+        EditorTargetHeal::ImportedForOtherTargetsOnly { .. }
+    ));
+    assert_eq!(
+        editor_service.prepare_editor_target().expect("clean editor prepare"),
+        EditorTargetHeal::AlreadyImported
+    );
+    drop(store);
+
+    // Clearing compiled outputs must be detected as stale and healed back to BuildOnly.
+    let mut write = ProjectImportStore::begin_write(&root).expect("begin store write");
+    write
+        .manifest_mut(&editor_target)
+        .set_compiled_outputs(Vec::new(), None)
+        .expect("clear compiled outputs");
+    write.commit().expect("commit cleared compiled outputs");
+
+    assert!(matches!(
+        editor_service.prepare_editor_target().expect("heal cleared BuildOnly"),
+        EditorTargetHeal::RefreshedStale { .. }
+    ));
+    let healed = ProjectImportStore::open(&root).expect("reopen healed store");
+    let healed_manifest = healed.manifest(&editor_target).expect("healed editor manifest");
+    assert!(healed_manifest.is_build_only(ms_id));
+    assert!(healed_manifest.is_build_only(mi_id));
+    assert_eq!(
+        editor_service.prepare_editor_target().expect("clean after heal"),
+        EditorTargetHeal::AlreadyImported
+    );
+}

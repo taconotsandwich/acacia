@@ -1,32 +1,27 @@
 use acacia_render::material::{MATERIAL_INSTANCE_SCHEMA, MATERIAL_SHADER_SCHEMA};
 
-#[test]
-fn pack_bakes_authored_material_shader_and_instance_metadata() {
-    let dir = tempfile::tempdir().unwrap();
-    let project_dir = dir.path();
-    std::fs::write(
-        project_dir.join("acacia.toml"),
-        r#"
-[project]
-name = "material-shader-test"
-[engine]
-version = "0.1.0"
+struct MaterialFixtureIds {
+    include_id: AssetId,
+    shader_id: AssetId,
+    material_shader_id: AssetId,
+    material_instance_id: AssetId,
+    texture_id: AssetId,
+}
 
-[engine.packages]
-enabled = ["acacia-rendering"]
-"#,
-    )
-    .unwrap();
-    std::fs::create_dir_all(project_dir.join("assets")).unwrap();
-    ensure_import_target(project_dir, &test_target());
-
-    let shader_id = AssetId::new();
-    let material_shader_id = AssetId::new();
-    let material_instance_id = AssetId::new();
-    let texture_id = AssetId::new();
-    let source = format!(
+fn stylized_surface_wgsl(with_include: bool) -> String {
+    let include_line = if with_include {
+        "#import \"common.wgsl\"\n"
+    } else {
+        ""
+    };
+    let tint_expr = if with_include {
+        "scale_tint(material.tint)"
+    } else {
+        "material.tint"
+    };
+    format!(
         r#"#import "{}"
-
+{include_line}
 struct MaterialParams {{
     tint: vec4<f32>,
     rim_width: f32,
@@ -51,22 +46,18 @@ fn vs_main(
 
 @fragment
 fn fs_main(input: AcaciaSurfaceVertexOutput) -> @location(0) vec4<f32> {{
-    return textureSample(albedo_texture, main_sampler, input.uv) * material.tint;
+    return textureSample(albedo_texture, main_sampler, input.uv) * {tint_expr};
 }}
 "#,
         acacia_shader_aot::SURFACE_SHADER_IMPORT
-    );
-    write_import_output(
-        project_dir,
-        &test_target(),
-        shader_id,
-        "stylized.shader-source",
-        source.as_bytes(),
-    );
-    let descriptor = format!(
+    )
+}
+
+fn stylized_material_shader_toml(shader_ref: &str) -> String {
+    format!(
         r#"type = "acacia.material.materialshader"
 schema = {MATERIAL_SHADER_SCHEMA}
-shader = "{shader_id}"
+shader = "{shader_ref}"
 
 [[properties]]
 kind = "color"
@@ -92,75 +83,141 @@ name = "surface"
 vertex_entry = "vs_main"
 fragment_entry = "fs_main"
 "#
-    );
-    write_import_output_with_dependencies(
-        project_dir,
-        &test_target(),
-        material_shader_id,
-        "stylized.material-shader-source",
-        &bake_acaciadata(&descriptor),
-        &[shader_id],
-    );
-    let instance = format!(
+    )
+}
+
+fn stylized_material_instance_toml(material_shader_ref: &str, texture_ref: &str) -> String {
+    format!(
         r#"type = "acacia.material.materialinstance"
 schema = {MATERIAL_INSTANCE_SCHEMA}
-shader = "{material_shader_id}"
+shader = "{material_shader_ref}"
 
 [properties]
 tint = {{ color = {{ r = 0.8, g = 0.6, b = 0.4, a = 1.0 }} }}
 rim_width = {{ float = 0.03 }}
-albedo_texture = {{ asset = "{texture_id}" }}
+albedo_texture = {{ asset = "{texture_ref}" }}
 "#
-    );
-    write_import_output_with_dependencies(
-        project_dir,
-        &test_target(),
-        material_instance_id,
-        "lapwing.material-instance-source",
-        &bake_acaciadata(&instance),
-        &[material_shader_id, texture_id],
-    );
-    write_import_output(
-        project_dir,
-        &test_target(),
-        texture_id,
-        "albedo.texture-source",
-        b"test-texture",
-    );
-    let registry_toml = format!(
-        "{}{}{}",
-        write_registry_toml(&[
-            (shader_id, "shaders/stylized.wgsl"),
-            (texture_id, "textures/albedo.png"),
-        ]),
-        registry_entry_with_type(
-            material_shader_id,
-            "assets/materials/stylized.acaciadata",
-            "acacia.material.materialshader",
+    )
+}
+
+fn write_material_source_project(project_dir: &Path, packages: &[&str]) {
+    let packages_toml = packages
+        .iter()
+        .map(|package| format!("\"{package}\""))
+        .collect::<Vec<_>>()
+        .join(", ");
+    std::fs::write(
+        project_dir.join("acacia.toml"),
+        format!(
+            "[project]\nname = \"material-shader-test\"\n[engine]\nversion = \"0.1.0\"\n\n\
+             [engine.packages]\nenabled = [{packages_toml}]\n"
         ),
-        registry_entry_with_type(
-            material_instance_id,
-            "assets/materials/lapwing.acaciadata",
-            "acacia.material.materialinstance",
+    )
+    .unwrap();
+    std::fs::create_dir_all(project_dir.join("assets/shaders")).unwrap();
+    std::fs::create_dir_all(project_dir.join("assets/materials")).unwrap();
+    std::fs::create_dir_all(project_dir.join("assets/textures")).unwrap();
+    std::fs::write(
+        project_dir.join("assets/shaders/common.wgsl"),
+        b"fn scale_tint(c: vec4<f32>) -> vec4<f32> { return c; }\n",
+    )
+    .unwrap();
+    std::fs::write(
+        project_dir.join("assets/shaders/stylized.wgsl"),
+        stylized_surface_wgsl(true),
+    )
+    .unwrap();
+    std::fs::write(
+        project_dir.join("assets/textures/albedo.png"),
+        include_bytes!("fixtures/compression.png"),
+    )
+    .unwrap();
+    std::fs::write(
+        project_dir.join("assets/materials/stylized.acaciadata"),
+        stylized_material_shader_toml("project://assets/shaders/stylized.wgsl"),
+    )
+    .unwrap();
+    std::fs::write(
+        project_dir.join("assets/materials/lapwing.acaciadata"),
+        stylized_material_instance_toml(
+            "project://assets/materials/stylized.acaciadata",
+            "project://assets/textures/albedo.png",
         ),
-    );
-    write_project_registry(project_dir, &registry_toml);
+    )
+    .unwrap();
+}
+
+fn resolve_material_fixture_ids(project_dir: &Path) -> MaterialFixtureIds {
+    let store = acacia_asset::ProjectImportStore::open(project_dir).unwrap();
+    let id_of = |path: &str| {
+        store
+            .registry()
+            .lookup_by_path(path)
+            .unwrap_or_else(|| panic!("expected registered asset at {path}"))
+            .id()
+    };
+    MaterialFixtureIds {
+        include_id: id_of("assets/shaders/common.wgsl"),
+        shader_id: id_of("assets/shaders/stylized.wgsl"),
+        material_shader_id: id_of("assets/materials/stylized.acaciadata"),
+        material_instance_id: id_of("assets/materials/lapwing.acaciadata"),
+        texture_id: id_of("assets/textures/albedo.png"),
+    }
+}
+
+fn import_for_build_report(ctx: &BuildContext) -> acacia_import::ImportReport {
+    let service = assets::project_import_service_with_worker(ctx, Some(fixture_import_worker_path())).unwrap();
+    let (_, report) = service.import_all_report().unwrap();
+    report
+}
+
+#[test]
+fn pack_bakes_authored_material_shader_and_instance_metadata() {
+    let dir = tempfile::tempdir().unwrap();
+    let project_dir = dir.path();
+    write_material_source_project(project_dir, &["acacia-rendering"]);
 
     let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let report = import_for_build_report(&ctx);
+    assert!(report.project_materials.compiled);
+    assert_eq!(report.project_materials.shader_backend_compiles, 1);
+    assert_eq!(report.project_materials.material_shader_compiles, 1);
+    assert_eq!(report.project_materials.material_instance_compiles, 1);
+    let ids = resolve_material_fixture_ids(project_dir);
+    let before_generation = acacia_asset::ProjectImportStore::open(project_dir)
+        .unwrap()
+        .generation_sha256()
+        .cloned();
+
     let output = build_and_pack_content_groups(&ctx).unwrap();
+    assert_eq!(
+        acacia_asset::ProjectImportStore::open(project_dir)
+            .unwrap()
+            .generation_sha256()
+            .cloned(),
+        before_generation,
+        "acacia-build must never write the import store"
+    );
+
     let (_, payload) = read_group_asset(
         &ctx.build_dir.join("data/groups/default.group"),
-        material_shader_id,
+        ids.material_shader_id,
     );
     let value = acacia_binary::binary_value::decode(&payload).unwrap();
     let material: acacia_render::material::MaterialShader = acacia_binary::from_value(value).unwrap();
 
-    assert_eq!(material.shader.id(), shader_id);
+    assert_eq!(material.shader.id(), ids.shader_id);
     assert_eq!(material.uniform_size, 32);
     assert_eq!(material.uniform_visibility.bits(), (1 << 0) | (1 << 1));
-    assert_eq!(material.properties[0].kind, acacia_render::material::MaterialPropertyKind::Color);
+    assert_eq!(
+        material.properties[0].kind,
+        acacia_render::material::MaterialPropertyKind::Color
+    );
     assert_eq!(material.properties[0].offset, 0);
-    assert_eq!(material.properties[1].kind, acacia_render::material::MaterialPropertyKind::Float);
+    assert_eq!(
+        material.properties[1].kind,
+        acacia_render::material::MaterialPropertyKind::Float
+    );
     assert_eq!(material.properties[1].offset, 16);
     let texture = material.properties[2]
         .texture
@@ -183,35 +240,209 @@ albedo_texture = {{ asset = "{texture_id}" }}
 
     let (_, payload) = read_group_asset(
         &ctx.build_dir.join("data/groups/default.group"),
-        material_instance_id,
+        ids.material_instance_id,
     );
     let value = acacia_binary::binary_value::decode(&payload).unwrap();
     let instance: acacia_render::material::MaterialInstance = acacia_binary::from_value(value).unwrap();
-    assert_eq!(instance.shader.id(), material_shader_id);
-    assert_eq!(
-        instance.shader_descriptor_digest,
-        material.descriptor_digest
-    );
+    assert_eq!(instance.shader.id(), ids.material_shader_id);
+    assert_eq!(instance.shader_descriptor_digest, material.descriptor_digest);
     assert_eq!(instance.uniform_words[0], 0.8f32.to_bits());
     assert_eq!(instance.uniform_words[1], 0.6f32.to_bits());
     assert_eq!(instance.uniform_words[2], 0.4f32.to_bits());
     assert_eq!(instance.uniform_words[3], 1.0f32.to_bits());
     assert_eq!(instance.uniform_words[4], 0.03f32.to_bits());
-    assert_eq!(instance.textures[0].texture.id(), texture_id);
+    assert_eq!(instance.textures[0].texture.id(), ids.texture_id);
     assert_eq!(instance.textures[0].binding, 1);
     assert_eq!(instance.textures[0].sampler_binding, 2);
     assert_ne!(instance.value_digest, [0; 32]);
+
+    // Project and engine shader variants merge into shaders.acsl.
+    let library = acacia_shader::ShaderLibrary::decode(
+        &std::fs::read(output.library_path.expect("client shader library")).unwrap(),
+    )
+    .unwrap();
+    assert!(
+        library
+            .package(&acacia_shader::VariantKey::new(
+                format!("project://{}", ids.shader_id),
+                Default::default(),
+            ))
+            .is_ok()
+    );
+    assert!(
+        library
+            .iter()
+            .any(|(key, _)| !key.shader.starts_with("project://")),
+        "merged shaders.acsl must retain engine shader variants"
+    );
+
+    // Include-only WGSL is marked BuildOnly and excluded from catalog.bin.
+    step_generate_catalog(&ctx).unwrap();
+    let catalog =
+        BinaryCatalog::from_bytes(&std::fs::read(ctx.build_dir.join("data/catalog.bin")).unwrap()).unwrap();
+    assert!(catalog.resolve_id(ids.shader_id).is_some());
+    assert!(catalog.resolve_id(ids.material_shader_id).is_some());
+    assert!(catalog.resolve_id(ids.material_instance_id).is_some());
+    assert!(catalog.resolve_id(ids.include_id).is_none());
+}
+
+#[test]
+fn build_reuses_stage2_client_outputs_without_recompiling() {
+    let dir = tempfile::tempdir().unwrap();
+    let project_dir = dir.path();
+    write_material_source_project(project_dir, &["acacia-rendering"]);
+
+    let initial_ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    step_import(&initial_ctx).unwrap();
+    let ids = resolve_material_fixture_ids(project_dir);
+
+    // Label the include-only WGSL explicitly to verify labeled BuildOnly assets
+    // are skipped rather than treated as missing outputs.
+    let extra = format!(
+        "\n[assets.labels]\nshaders = [\"{}\", \"{}\"]\n\n\
+         [assets.content_groups.shaders]\nlabels = [\"shaders\"]\ncompression = \"lz4\"\n",
+        ids.shader_id, ids.include_id
+    );
+    std::fs::write(
+        project_dir.join("acacia.toml"),
+        format!(
+            "[project]\nname = \"stage2-reuse-test\"\n[engine]\nversion = \"0.1.0\"\n\n\
+             [engine.packages]\nenabled = [\"acacia-rendering\"]\n{extra}"
+        ),
+    )
+    .unwrap();
+
+    // Delete caches/shaders/ before building: reusing Stage 2 must not invoke
+    // the project shader compiler or recreate caches/shaders/.
+    let cache_dir = acacia_paths::project_shaders_dir(project_dir);
+    assert!(cache_dir.is_dir());
+    std::fs::remove_dir_all(&cache_dir).unwrap();
+    let before_generation = acacia_asset::ProjectImportStore::open(project_dir)
+        .unwrap()
+        .generation_sha256()
+        .cloned();
+
+    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let output = build_and_pack_content_groups(&ctx).unwrap();
+    assert!(
+        !cache_dir.exists(),
+        "reusing Stage 2 outputs must not invoke the project shader compiler"
+    );
+    assert_eq!(
+        acacia_asset::ProjectImportStore::open(project_dir)
+            .unwrap()
+            .generation_sha256()
+            .cloned(),
+        before_generation,
+        "reusing Stage 2 outputs must not write the import store"
+    );
 
     let library = acacia_shader::ShaderLibrary::decode(
         &std::fs::read(output.library_path.expect("client shader library")).unwrap(),
     )
     .unwrap();
-    assert!(library
-        .package(&acacia_shader::VariantKey::new(
-            format!("project://{shader_id}"),
-            Default::default(),
-        ))
-        .is_ok());
+    assert!(
+        library
+            .package(&acacia_shader::VariantKey::new(
+                format!("project://{}", ids.shader_id),
+                Default::default(),
+            ))
+            .is_ok()
+    );
+    assert!(library.iter().any(|(key, _)| !key.shader.starts_with("project://")));
+
+    let (group_ids, shader_payload) =
+        read_group_asset(&ctx.build_dir.join("data/groups/shaders.group"), ids.shader_id);
+    assert_eq!(group_ids, vec![ids.shader_id]);
+    assert_eq!(&shader_payload[..4], b"ACSA");
+
+    step_generate_catalog(&ctx).unwrap();
+    let catalog =
+        BinaryCatalog::from_bytes(&std::fs::read(ctx.build_dir.join("data/catalog.bin")).unwrap()).unwrap();
+    assert!(catalog.resolve_id(ids.shader_id).is_some());
+    assert!(catalog.resolve_id(ids.include_id).is_none());
+    assert!(catalog.resolve_id(ids.material_shader_id).is_some());
+    assert!(catalog.resolve_id(ids.material_instance_id).is_some());
+}
+
+#[test]
+fn editor_import_warms_disk_cache_for_client_and_tool_builds() {
+    let dir = tempfile::tempdir().unwrap();
+    let project_dir = dir.path();
+    write_material_source_project(project_dir, &["acacia-rendering"]);
+
+    // Warm caches/shaders/ through the real Editor import pipeline ([Ash, Wgpu]).
+    let editor_target = acacia_asset::ImportTarget::for_role("linux", ImportRole::Editor).unwrap();
+    let editor_service = acacia_import::ProjectImportService::open_with_registry_validation_mode(
+        project_dir,
+        acacia_import::HostPluginRole::Client,
+        &editor_target,
+        acacia_import::RegistryValidationMode::Strict,
+        acacia_import::ImportPreparationControl {
+            worker: Some(fixture_import_worker_path()),
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    let (_, editor_report) = editor_service.import_all_report().unwrap();
+    assert!(editor_report.project_materials.compiled);
+    assert_eq!(editor_report.project_materials.shader_backend_compiles, 2);
+    assert_eq!(editor_report.project_materials.material_shader_compiles, 1);
+    assert_eq!(editor_report.project_materials.material_instance_compiles, 1);
+    drop(editor_service);
+
+    // Client build's import step hits the warmed disk cache for Ash and both materials.
+    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let client_report = import_for_build_report(&ctx);
+    assert!(client_report.project_materials.compiled);
+    assert_eq!(client_report.project_materials.shader_backend_compiles, 0);
+    assert_eq!(client_report.project_materials.shader_backend_cache_hits, 1);
+    assert_eq!(client_report.project_materials.material_shader_compiles, 0);
+    assert_eq!(client_report.project_materials.material_shader_cache_hits, 1);
+    assert_eq!(client_report.project_materials.material_instance_compiles, 0);
+    assert_eq!(client_report.project_materials.material_instance_cache_hits, 1);
+
+    let ids = resolve_material_fixture_ids(project_dir);
+    let output = build_and_pack_content_groups(&ctx).unwrap();
+    let library = acacia_shader::ShaderLibrary::decode(
+        &std::fs::read(output.library_path.expect("client shader library")).unwrap(),
+    )
+    .unwrap();
+    assert!(
+        library
+            .package(&acacia_shader::VariantKey::new(
+                format!("project://{}", ids.shader_id),
+                Default::default(),
+            ))
+            .is_ok()
+    );
+
+    // Switching the project to `kind = "tool"` requires [Ash, Wgpu]. Without
+    // re-importing, the build fails naming the target rather than repairing it.
+    std::fs::write(
+        project_dir.join("acacia.toml"),
+        "[project]\nname = \"material-shader-test\"\nkind = \"tool\"\n[engine]\nversion = \"0.1.0\"\n\n\
+         [engine.packages]\nenabled = [\"acacia-rendering\"]\n",
+    )
+    .unwrap();
+    let tool_ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let tool_target = tool_ctx.import_target().unwrap();
+    let stale_err = step_build_shader_library(&tool_ctx)
+        .expect_err("stale Stage 2 compilation after ProjectKind change must fail")
+        .to_string();
+    assert!(stale_err.contains(&tool_target.cache_key()), "{stale_err}");
+
+    // Running the build's import step for the tool project hits caches/shaders/
+    // for both backends and both materials with zero new compilations.
+    let tool_report = import_for_build_report(&tool_ctx);
+    assert!(tool_report.project_materials.compiled);
+    assert_eq!(tool_report.project_materials.shader_backend_compiles, 0);
+    assert_eq!(tool_report.project_materials.shader_backend_cache_hits, 2);
+    assert_eq!(tool_report.project_materials.material_shader_compiles, 0);
+    assert_eq!(tool_report.project_materials.material_shader_cache_hits, 1);
+    assert_eq!(tool_report.project_materials.material_instance_compiles, 0);
+    assert_eq!(tool_report.project_materials.material_instance_cache_hits, 1);
+    step_build_shader_library(&tool_ctx).unwrap();
 }
 
 /// The material type names are literals, since acacia-build links
@@ -230,6 +461,7 @@ fn material_type_names_match_the_material_assets() {
     );
 }
 
+#[cfg(feature = "acacia-ui")]
 #[test]
 fn pack_bakes_ui_material_shader_and_instance_metadata() {
     let dir = tempfile::tempdir().unwrap();
@@ -247,12 +479,9 @@ enabled = ["acacia-rendering", "acacia-ui"]
 "#,
     )
     .unwrap();
-    std::fs::create_dir_all(project_dir.join("assets")).unwrap();
-    ensure_import_target(project_dir, &test_target());
+    std::fs::create_dir_all(project_dir.join("assets/shaders")).unwrap();
+    std::fs::create_dir_all(project_dir.join("assets/materials")).unwrap();
 
-    let shader_id = AssetId::new();
-    let material_shader_id = AssetId::new();
-    let material_instance_id = AssetId::new();
     let source = format!(
         r#"#import "{}"
 
@@ -275,17 +504,11 @@ fn fs_ui(input: AcaciaUiVertexOutput) -> @location(0) vec4<f32> {{
 "#,
         acacia_shader_aot::UI_MATERIAL_SHADER_IMPORT
     );
-    write_import_output(
-        project_dir,
-        &test_target(),
-        shader_id,
-        "ui_tint.shader-source",
-        source.as_bytes(),
-    );
+    std::fs::write(project_dir.join("assets/shaders/ui_tint.wgsl"), source).unwrap();
     let descriptor = format!(
         r#"type = "acacia.material.materialshader"
 schema = {MATERIAL_SHADER_SCHEMA}
-shader = "{shader_id}"
+shader = "project://assets/shaders/ui_tint.wgsl"
 
 [[properties]]
 kind = "color"
@@ -299,48 +522,31 @@ vertex_entry = "vs_ui"
 fragment_entry = "fs_ui"
 "#
     );
-    write_import_output_with_dependencies(
-        project_dir,
-        &test_target(),
-        material_shader_id,
-        "ui_tint.material-shader-source",
-        &bake_acaciadata(&descriptor),
-        &[shader_id],
-    );
+    std::fs::write(project_dir.join("assets/materials/ui_tint.acaciadata"), descriptor).unwrap();
     let instance = format!(
         r#"type = "acacia.material.materialinstance"
 schema = {MATERIAL_INSTANCE_SCHEMA}
-shader = "{material_shader_id}"
+shader = "project://assets/materials/ui_tint.acaciadata"
 
 [properties]
 tint = {{ color = {{ r = 0.2, g = 0.8, b = 0.4, a = 1.0 }} }}
 "#
     );
-    write_import_output_with_dependencies(
-        project_dir,
-        &test_target(),
-        material_instance_id,
-        "ui_tint_instance.material-instance-source",
-        &bake_acaciadata(&instance),
-        &[material_shader_id],
-    );
-    let registry_toml = format!(
-        "{}{}{}",
-        write_registry_toml(&[(shader_id, "shaders/ui_tint.wgsl")]),
-        registry_entry_with_type(
-            material_shader_id,
-            "assets/materials/ui_tint.acaciadata",
-            "acacia.material.materialshader",
-        ),
-        registry_entry_with_type(
-            material_instance_id,
-            "assets/materials/ui_tint_instance.acaciadata",
-            "acacia.material.materialinstance",
-        ),
-    );
-    write_project_registry(project_dir, &registry_toml);
+    std::fs::write(
+        project_dir.join("assets/materials/ui_tint_instance.acaciadata"),
+        instance,
+    )
+    .unwrap();
 
     let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    step_import(&ctx).unwrap();
+    let material_shader_id = acacia_asset::ProjectImportStore::open(project_dir)
+        .unwrap()
+        .registry()
+        .lookup_by_path("assets/materials/ui_tint.acaciadata")
+        .unwrap()
+        .id();
+
     let _output = build_and_pack_content_groups(&ctx).unwrap();
     let (_, payload) = read_group_asset(
         &ctx.build_dir.join("data/groups/default.group"),

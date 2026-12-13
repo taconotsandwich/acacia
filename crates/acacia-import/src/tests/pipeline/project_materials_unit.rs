@@ -258,3 +258,78 @@ fn root_diagnostics_suppress_downstream_shader_and_material_cascades_and_diff_ch
     assert_eq!(changed[0].asset_id, common_id);
     assert!(changed[0].message.contains("different error"));
 }
+
+#[cfg(not(feature = "shader-compiler"))]
+#[test]
+fn build_only_match_check_detects_missing_stale_and_shader_library_state() {
+    use acacia_asset::CompiledShaderLibrary;
+
+    use super::{CollectedMaterialEntry, compiled_state_matches_build_only};
+
+    let tgt = target("linux", ImportRole::Client);
+    let ms_id = AssetId::new();
+    let record = manifest_record(
+        &tgt,
+        ms_id,
+        "assets/materials/unused.acaciadata",
+        MATERIAL_SHADER_TYPE_NAME,
+        &[],
+    );
+    let raw_sha = record.outputs[0].object_sha256.clone();
+    let entries = vec![CollectedMaterialEntry {
+        asset_id: ms_id,
+        type_name: MATERIAL_SHADER_TYPE_NAME.to_owned(),
+        raw_sha256: raw_sha.clone(),
+    }];
+
+    let mut manifest = ImportManifest::new(tgt.clone());
+    manifest.upsert(record).unwrap();
+    assert!(
+        !compiled_state_matches_build_only(&manifest, &entries),
+        "empty compiled outputs must report pending BuildOnly update"
+    );
+
+    manifest
+        .set_compiled_outputs(
+            vec![CompiledOutput {
+                asset_id: ms_id,
+                type_name: MATERIAL_SHADER_TYPE_NAME.to_owned(),
+                state: CompiledOutputState::BuildOnly {
+                    input_sha256: raw_sha.clone(),
+                },
+            }],
+            None,
+        )
+        .unwrap();
+    assert!(compiled_state_matches_build_only(&manifest, &entries));
+
+    manifest
+        .set_compiled_outputs(
+            vec![CompiledOutput {
+                asset_id: ms_id,
+                type_name: MATERIAL_SHADER_TYPE_NAME.to_owned(),
+                state: CompiledOutputState::BuildOnly {
+                    input_sha256: hash_bytes(b"stale-raw"),
+                },
+            }],
+            None,
+        )
+        .unwrap();
+    assert!(!compiled_state_matches_build_only(&manifest, &entries));
+
+    manifest
+        .set_compiled_outputs(
+            vec![CompiledOutput {
+                asset_id: ms_id,
+                type_name: MATERIAL_SHADER_TYPE_NAME.to_owned(),
+                state: CompiledOutputState::BuildOnly { input_sha256: raw_sha },
+            }],
+            Some(CompiledShaderLibrary {
+                object_sha256: hash_bytes(b"stale-lib"),
+                backends: Vec::new(),
+                compilation_stamp: hash_bytes(b"stamp"),
+            }),
+        )
+        .unwrap();
+    assert!(!compiled_state_matches_build_only(&manifest, &entries));
+}

@@ -21,16 +21,13 @@ enabled = ["acacia-compute"]
     ensure_import_target(project_dir, &test_target());
 }
 
-#[cfg(any(
-    all(
-        feature = "acacia-compute",
-        any(feature = "acacia-particles2d", feature = "acacia-particles3d")
-    ),
-    feature = "acacia-rendering3d"
-))]
 /// One `[[assets]]` registry block with an explicit type name, for asset
 /// kinds whose canonical type is stamped at import time (particle effects)
 /// rather than derived from the path.
+#[cfg(all(
+    feature = "acacia-compute",
+    any(feature = "acacia-particles2d", feature = "acacia-particles3d")
+))]
 fn registry_entry_with_type(id: AssetId, path: &str, type_name: &str) -> String {
     format!(
         "[[assets]]\nid = \"{id}\"\npath = \"{path}\"\nkey = \"project://{path}\"\ntype_name = \"{type_name}\"\n\n[assets.importer]\nimporter_id = \"acaciadata\"\n\n[assets.importer.settings]\n\n",
@@ -66,12 +63,9 @@ type = "LinearDrag"
 drag = 0.1
 "#;
 
-#[cfg(any(
-    all(
-        feature = "acacia-compute",
-        any(feature = "acacia-particles2d", feature = "acacia-particles3d")
-    ),
-    feature = "acacia-rendering3d"
+#[cfg(all(
+    feature = "acacia-compute",
+    any(feature = "acacia-particles2d", feature = "acacia-particles3d")
 ))]
 fn bake_acaciadata(source: &str) -> Vec<u8> {
     let value = toml::from_str::<acacia_binary::Value>(source).unwrap();
@@ -85,6 +79,7 @@ fn engine_shader_corpus_step_passes() {
     step_validate_engine_shaders().expect("engine shader corpus must validate");
 }
 
+#[cfg(feature = "acacia-rendering2d")]
 #[test]
 fn player_shader_library_follows_resolved_engine_packages() {
     let dir = tempfile::tempdir().unwrap();
@@ -137,6 +132,7 @@ enabled = ["acacia-rendering2d"]
 
 /// The backend ids of each package a Linux build of a 2D project of `kind`
 /// bakes, in library order.
+#[cfg(feature = "acacia-rendering2d")]
 fn baked_linux_backend_ids(kind: &str) -> Vec<Vec<u64>> {
     let dir = tempfile::tempdir().unwrap();
     let project_dir = dir.path();
@@ -177,6 +173,7 @@ enabled = ["acacia-rendering2d"]
         .collect()
 }
 
+#[cfg(feature = "acacia-rendering2d")]
 #[test]
 fn desktop_tools_bake_one_more_backend_than_players() {
     let player = baked_linux_backend_ids("runtime");
@@ -207,19 +204,18 @@ fn pack_replaces_project_wgsl_with_baked_shader_asset() {
     let dir = tempfile::tempdir().unwrap();
     let project_dir = dir.path();
     write_shader_test_manifest(project_dir);
-
-    let id = AssetId::new();
-    write_import_output(
-        project_dir,
-        &test_target(),
-        id,
-        "tint.shader-source",
-        CLEAN_WGSL.as_bytes(),
-    );
-    let registry_toml = write_registry_toml(&[(id, "shaders/tint.wgsl")]);
-    write_project_registry(project_dir, &registry_toml);
+    std::fs::create_dir_all(project_dir.join("assets/shaders")).unwrap();
+    std::fs::write(project_dir.join("assets/shaders/tint.wgsl"), CLEAN_WGSL).unwrap();
 
     let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    step_import(&ctx).unwrap();
+    let id = acacia_asset::ProjectImportStore::open(project_dir)
+        .unwrap()
+        .registry()
+        .lookup_by_path("assets/shaders/tint.wgsl")
+        .unwrap()
+        .id();
+
     let output = build_and_pack_content_groups(&ctx).unwrap();
 
     let (_, payload) = read_group_asset(&ctx.build_dir.join("data/groups/default.group"), id);
@@ -257,10 +253,8 @@ enabled = ["acacia-rendering"]
 "#,
     )
     .unwrap();
-    std::fs::create_dir_all(project_dir.join("assets")).unwrap();
-    ensure_import_target(project_dir, &test_target());
+    std::fs::create_dir_all(project_dir.join("assets/shaders")).unwrap();
 
-    let id = AssetId::new();
     let source = format!(
         r#"#import "{}"
 
@@ -279,17 +273,17 @@ fn fs_main(input: AcaciaSurfaceVertexOutput) -> @location(0) vec4<f32> {{
 "#,
         acacia_shader_aot::SURFACE_SHADER_IMPORT
     );
-    write_import_output(
-        project_dir,
-        &test_target(),
-        id,
-        "surface.shader-source",
-        source.as_bytes(),
-    );
-    let registry_toml = write_registry_toml(&[(id, "shaders/surface.wgsl")]);
-    write_project_registry(project_dir, &registry_toml);
+    std::fs::write(project_dir.join("assets/shaders/surface.wgsl"), source).unwrap();
 
     let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    step_import(&ctx).unwrap();
+    let id = acacia_asset::ProjectImportStore::open(project_dir)
+        .unwrap()
+        .registry()
+        .lookup_by_path("assets/shaders/surface.wgsl")
+        .unwrap()
+        .id();
+
     let output = build_and_pack_content_groups(&ctx).unwrap();
     let (_, payload) = read_group_asset(&ctx.build_dir.join("data/groups/default.group"), id);
     let asset = acacia_shader::Shader::decode(&payload).unwrap();
@@ -326,29 +320,18 @@ enabled = ["acacia-rendering"]
 "#,
     )
     .unwrap();
-    std::fs::create_dir_all(project_dir.join("assets")).unwrap();
-    ensure_import_target(project_dir, &test_target());
-
-    let id = AssetId::new();
-    write_import_output(
-        project_dir,
-        &test_target(),
-        id,
-        "compute.shader-source",
-        CLEAN_WGSL.as_bytes(),
-    );
-    let registry_toml = write_registry_toml(&[(id, "shaders/compute.wgsl")]);
-    write_project_registry(project_dir, &registry_toml);
+    std::fs::create_dir_all(project_dir.join("assets/shaders")).unwrap();
+    std::fs::write(project_dir.join("assets/shaders/compute.wgsl"), CLEAN_WGSL).unwrap();
 
     let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
-    let error = build_and_pack_content_groups(&ctx)
+    let error = step_import(&ctx)
         .expect_err("compute shaders require the compute package")
         .to_string();
     assert!(error.contains("acacia-compute"), "{error}");
-    assert!(error.contains(&format!("project://{id}")), "{error}");
+    assert!(error.contains("assets/shaders/compute.wgsl"), "{error}");
 }
 
-/// A broken imported `.wgsl` asset fails the library build with a diagnostic that
+/// A broken imported `.wgsl` asset fails import/Stage 2 with a diagnostic that
 /// names the asset file and carries the rewritten `[file:line]` span.
 #[cfg(feature = "acacia-compute")]
 #[test]
@@ -356,21 +339,16 @@ fn pack_fails_on_broken_wgsl_asset() {
     let dir = tempfile::tempdir().unwrap();
     let project_dir = dir.path();
     write_shader_test_manifest(project_dir);
-
-    let id = AssetId::new();
-    write_import_output(
-        project_dir,
-        &test_target(),
-        id,
-        "broken.shader-source",
+    std::fs::create_dir_all(project_dir.join("assets/shaders")).unwrap();
+    std::fs::write(
+        project_dir.join("assets/shaders/broken.wgsl"),
         b"fn oops( -> f32 {\n    return 1.0;\n}\n",
-    );
-    let registry_toml = write_registry_toml(&[(id, "shaders/broken.wgsl")]);
-    write_project_registry(project_dir, &registry_toml);
+    )
+    .unwrap();
 
     let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
-    let err = build_and_pack_content_groups(&ctx)
-        .expect_err("broken shader must fail the pack step")
+    let err = step_import(&ctx)
+        .expect_err("broken shader must fail the build's import step")
         .to_string();
 
     assert!(
@@ -390,8 +368,45 @@ fn pack_resolves_imports_across_packed_shaders() {
     let dir = tempfile::tempdir().unwrap();
     let project_dir = dir.path();
 
-    let id_root = AssetId::new();
-    let id_common = AssetId::new();
+    std::fs::write(
+        project_dir.join("acacia.toml"),
+        r#"
+[project]
+name = "shader-test"
+[engine]
+version = "0.1.0"
+
+[engine.packages]
+enabled = ["acacia-rendering"]
+"#,
+    )
+    .unwrap();
+    std::fs::create_dir_all(project_dir.join("assets/shaders")).unwrap();
+    std::fs::write(
+        project_dir.join("assets/shaders/gray.wgsl"),
+        b"#import \"common.wgsl\"\n@fragment\nfn fs_main() -> @location(0) vec4<f32> {\n    let l = luminance(vec3<f32>(1.0, 0.5, 0.25));\n    return vec4<f32>(l, l, l, 1.0);\n}\n",
+    )
+    .unwrap();
+    std::fs::write(
+        project_dir.join("assets/shaders/common.wgsl"),
+        b"fn luminance(c: vec3<f32>) -> f32 {\n    return dot(c, vec3<f32>(0.2126, 0.7152, 0.0722));\n}\n",
+    )
+    .unwrap();
+
+    let initial_ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    step_import(&initial_ctx).unwrap();
+    let store = acacia_asset::ProjectImportStore::open(project_dir).unwrap();
+    let id_root = store
+        .registry()
+        .lookup_by_path("assets/shaders/gray.wgsl")
+        .unwrap()
+        .id();
+    let id_common = store
+        .registry()
+        .lookup_by_path("assets/shaders/common.wgsl")
+        .unwrap()
+        .id();
+    drop(store);
 
     std::fs::write(
         project_dir.join("acacia.toml"),
@@ -416,26 +431,6 @@ compression = "lz4"
         ),
     )
     .unwrap();
-    std::fs::create_dir_all(project_dir.join("assets")).unwrap();
-    write_import_output(
-        project_dir,
-        &test_target(),
-        id_root,
-        "gray.shader-source",
-        b"#import \"common.wgsl\"\n@fragment\nfn fs_main() -> @location(0) vec4<f32> {\n    let l = luminance(vec3<f32>(1.0, 0.5, 0.25));\n    return vec4<f32>(l, l, l, 1.0);\n}\n",
-    );
-    write_import_output(
-        project_dir,
-        &test_target(),
-        id_common,
-        "common.shader-source",
-        b"fn luminance(c: vec3<f32>) -> f32 {\n    return dot(c, vec3<f32>(0.2126, 0.7152, 0.0722));\n}\n",
-    );
-    let registry_toml = write_registry_toml(&[
-        (id_root, "shaders/gray.wgsl"),
-        (id_common, "shaders/common.wgsl"),
-    ]);
-    write_project_registry(project_dir, &registry_toml);
 
     let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
     build_and_pack_content_groups(&ctx).unwrap();
@@ -461,21 +456,16 @@ fn pack_fails_on_unresolved_wgsl_import() {
     let dir = tempfile::tempdir().unwrap();
     let project_dir = dir.path();
     write_shader_test_manifest(project_dir);
-
-    let id = AssetId::new();
-    write_import_output(
-        project_dir,
-        &test_target(),
-        id,
-        "root.shader-source",
+    std::fs::create_dir_all(project_dir.join("assets/shaders")).unwrap();
+    std::fs::write(
+        project_dir.join("assets/shaders/root.wgsl"),
         b"#import \"nope.wgsl\"\n",
-    );
-    let registry_toml = write_registry_toml(&[(id, "shaders/root.wgsl")]);
-    write_project_registry(project_dir, &registry_toml);
+    )
+    .unwrap();
 
     let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
-    let err = build_and_pack_content_groups(&ctx)
-        .expect_err("unresolved import must fail the pack step")
+    let err = step_import(&ctx)
+        .expect_err("unresolved import must fail the build's import step")
         .to_string();
 
     assert!(
