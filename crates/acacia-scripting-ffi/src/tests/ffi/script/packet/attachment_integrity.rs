@@ -257,3 +257,50 @@ fn prepare_preserves_roots_from_a_neutral_managed_script_entry() {
     );
     assert_eq!(aborted.header().status, PacketStatus::Ok);
 }
+
+#[test]
+fn prepare_rejects_unattached_script_sources() {
+    let mut fixture = Fixture::new(false);
+    let stale_owner = fixture.owner_a;
+    fixture
+        .world
+        .resource_mut::<ManagedScriptStore>()
+        .neutralize(fixture.entity, ScriptTypeId(TYPE_A))
+        .unwrap();
+    {
+        let store = fixture.world.resource::<ManagedScriptStore>();
+        let neutralized = store.get(fixture.entity, ScriptTypeId(TYPE_A)).unwrap();
+        assert_eq!(neutralized.slot().gc_handle, 0);
+        assert_eq!(neutralized.attachment_identity(), 0);
+    }
+
+    let neutralized_prepare = exchange(&mut fixture.world, prepare_packet(stale_owner, 1, 24, 512));
+    assert_eq!(neutralized_prepare.header().status, PacketStatus::NotFound);
+    assert_eq!(response_detail(&neutralized_prepare), "script source is not attached");
+
+    let placeholder_entity = fixture.world.spawn();
+    let placeholder_bits = FfiEntity::from(placeholder_entity).0;
+    fixture
+        .world
+        .resource_mut::<ManagedScriptStore>()
+        .insert(
+            placeholder_entity,
+            ScriptTypeId(TYPE_A),
+            ManagedScriptEntry::new(
+                ScriptSlot::new(GCHandle(0), placeholder_bits, CallbackMask::NONE),
+                vec![0; 8],
+            ),
+            8,
+        )
+        .unwrap();
+    let layout_a = fixture
+        .world
+        .resource::<FieldMapResource>()
+        .script_packet_layout_id(TYPE_A)
+        .unwrap();
+    let placeholder_owner = OwnerKey::script(placeholder_bits, TYPE_A, layout_a, 1).unwrap();
+
+    let placeholder_prepare = exchange(&mut fixture.world, prepare_packet(placeholder_owner, 1, 25, 512));
+    assert_eq!(placeholder_prepare.header().status, PacketStatus::NotFound);
+    assert_eq!(response_detail(&placeholder_prepare), "script source is not attached");
+}

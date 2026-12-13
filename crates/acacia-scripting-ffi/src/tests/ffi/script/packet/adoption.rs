@@ -347,3 +347,166 @@ fn adoption_reference_mutation_and_retirement_commit_only_at_commit() {
         }]
     );
 }
+
+#[test]
+fn prepare_adoption_fields_require_canonical_node_ownership_and_ascending_ids() {
+    let mut fixture = Fixture::new(false);
+    let reference_layout = fixture
+        .world
+        .resource::<FieldMapResource>()
+        .reference_schema()
+        .reference_layout_id(REFERENCE_TYPE)
+        .unwrap()
+        .get();
+    let payload = 42i32.to_le_bytes();
+
+    let canonical_mismatch_layout = exchange(
+        &mut fixture.world,
+        prepare_adoption_packet_with_fields(
+            fixture.owner_a,
+            1,
+            1,
+            1,
+            reference_layout ^ 1,
+            &[
+                TestAdoptionField {
+                    local_reference_id: 1,
+                    field_id: 3,
+                    flags: 0,
+                    data: &payload,
+                },
+                TestAdoptionField {
+                    local_reference_id: 1,
+                    field_id: 4,
+                    flags: 0,
+                    data: &payload,
+                },
+            ],
+            409,
+        ),
+    );
+    assert_eq!(
+        canonical_mismatch_layout.header().status,
+        PacketStatus::IdentityMismatch
+    );
+    assert_ne!(
+        response_detail(&canonical_mismatch_layout),
+        "PREPARE adoption fields are not canonical for their node"
+    );
+
+    let wrong_local_id = exchange(
+        &mut fixture.world,
+        prepare_adoption_packet_with_fields(
+            fixture.owner_a,
+            1,
+            1,
+            1,
+            reference_layout,
+            &[
+                TestAdoptionField {
+                    local_reference_id: 2,
+                    field_id: 3,
+                    flags: 0,
+                    data: &payload,
+                },
+                TestAdoptionField {
+                    local_reference_id: 1,
+                    field_id: 4,
+                    flags: 0,
+                    data: &payload,
+                },
+            ],
+            410,
+        ),
+    );
+    assert_eq!(wrong_local_id.header().status, PacketStatus::InvalidPacket);
+    assert_eq!(
+        response_detail(&wrong_local_id),
+        "PREPARE adoption fields are not canonical for their node"
+    );
+
+    let nonzero_flags = exchange(
+        &mut fixture.world,
+        prepare_adoption_packet_with_fields(
+            fixture.owner_a,
+            1,
+            1,
+            1,
+            reference_layout,
+            &[TestAdoptionField {
+                local_reference_id: 1,
+                field_id: 3,
+                flags: 1,
+                data: &payload,
+            }],
+            411,
+        ),
+    );
+    assert_eq!(nonzero_flags.header().status, PacketStatus::InvalidPacket);
+    assert_eq!(
+        response_detail(&nonzero_flags),
+        "unknown adoption field flags 0x1; known mask is 0x0"
+    );
+
+    let equal_field_ids = exchange(
+        &mut fixture.world,
+        prepare_adoption_packet_with_fields(
+            fixture.owner_a,
+            1,
+            1,
+            1,
+            reference_layout,
+            &[
+                TestAdoptionField {
+                    local_reference_id: 1,
+                    field_id: 3,
+                    flags: 0,
+                    data: &payload,
+                },
+                TestAdoptionField {
+                    local_reference_id: 1,
+                    field_id: 3,
+                    flags: 0,
+                    data: &payload,
+                },
+            ],
+            412,
+        ),
+    );
+    assert_eq!(equal_field_ids.header().status, PacketStatus::InvalidPacket);
+    assert_eq!(
+        response_detail(&equal_field_ids),
+        "PREPARE adoption fields are not canonical for their node"
+    );
+
+    let descending_field_ids = exchange(
+        &mut fixture.world,
+        prepare_adoption_packet_with_fields(
+            fixture.owner_a,
+            1,
+            1,
+            1,
+            reference_layout,
+            &[
+                TestAdoptionField {
+                    local_reference_id: 1,
+                    field_id: 4,
+                    flags: 0,
+                    data: &payload,
+                },
+                TestAdoptionField {
+                    local_reference_id: 1,
+                    field_id: 3,
+                    flags: 0,
+                    data: &payload,
+                },
+            ],
+            413,
+        ),
+    );
+    assert_eq!(descending_field_ids.header().status, PacketStatus::InvalidPacket);
+    assert_eq!(
+        response_detail(&descending_field_ids),
+        "PREPARE adoption fields are not canonical for their node"
+    );
+}
