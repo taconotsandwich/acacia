@@ -1,6 +1,7 @@
 use acacia_gpu::GpuTextureId;
-use acacia_render::debug::compiled_pass_names;
-use acacia_render::feature::{PipelineSlot, RenderingPaths};
+use acacia_render::RenderPipeline;
+use acacia_render::debug::{compiled_pass_names, pass_names};
+use acacia_render::feature::{PipelineSlot, RenderFeature, RenderingPaths};
 use acacia_rhi::{BufferUsages, TextureFormat};
 use encase::ShaderSize;
 use glam::UVec3;
@@ -249,4 +250,59 @@ fn absent_scene_medium_adds_no_fog_passes() {
     world.remove_resource::<acacia_render3d::VolumetricMedium>();
     VolumetricFeature::new().build(&mut graph, &world);
     assert_eq!(graph.pass_count(), before);
+}
+
+struct ScheduledStub(&'static str, fn(&mut RenderGraph));
+
+impl RenderFeature for ScheduledStub {
+    fn id(&self) -> &'static str {
+        self.0
+    }
+
+    fn name(&self) -> &str {
+        self.0
+    }
+
+    fn build(&self, graph: &mut RenderGraph, _world: &World) {
+        (self.1)(graph);
+    }
+}
+
+#[test]
+fn volumetric_skips_atmosphere_apply_when_sky_or_scene_color_copy_is_scheduled() {
+    for (scheduled_id, expects_apply) in [
+        ("acacia::sky", false),
+        ("acacia::scene_color_copy", false),
+        ("acacia::other", true),
+    ] {
+        let mut pipeline = RenderPipeline::new();
+        pipeline.add_feature(Box::new(ScheduledStub("scene", |graph| {
+            graph.add_compute_pass("light_cull", |b| {
+                b.write_buffer("light_buffer", BufferUsages::STORAGE, 65536);
+            });
+            graph.add_pass("lighting", |b| {
+                b.read_buffer("light_buffer");
+                b.write_color("hdr", TextureFormat::Rgba16Float);
+                b.write_depth("depth", TextureFormat::Depth32Float);
+            });
+        })));
+        pipeline.add_feature(Box::new(ScheduledStub(scheduled_id, |_| {})));
+        pipeline.add_feature(Box::new(VolumetricFeature::new()));
+
+        let mut graph = RenderGraph::new(1920, 1080);
+        pipeline.build_graph(&mut graph, &fog_world());
+        let names = pass_names(&graph);
+        assert!(names.contains(&"volumetric_scatter"), "{scheduled_id}: {names:?}");
+        assert!(names.contains(&"volumetric_integrate"), "{scheduled_id}: {names:?}");
+        assert_eq!(
+            names.contains(&"atmosphere_apply_transmittance"),
+            expects_apply,
+            "{scheduled_id}: {names:?}"
+        );
+        assert_eq!(
+            names.contains(&"atmosphere_apply"),
+            expects_apply,
+            "{scheduled_id}: {names:?}"
+        );
+    }
 }

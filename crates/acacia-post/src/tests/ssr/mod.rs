@@ -1,6 +1,7 @@
 use acacia_gpu::{GpuTextureId, TexturePool};
-use acacia_render::debug::{compiled_pass_names, compiled_to_dot};
+use acacia_render::debug::{compiled_pass_names, compiled_to_dot, pass_names};
 use acacia_render::feature::PipelineSlot;
+use acacia_render::pass::PassKind;
 use acacia_render::{
     CameraSourceKind, CompiledGraph, CurrentRenderView, CurrentViewHistory, FrameTargetKind, RenderPipeline,
     RenderViewSpace, ViewHistoryStore, ViewKey, ViewShape, ViewTarget,
@@ -8,7 +9,9 @@ use acacia_render::{
 use encase::ShaderSize;
 use glam::Quat;
 
-use crate::ssr_temporal::{HISTORY_ENCODED, HIZ_ENCODED, SsrProducer, TRACE_ENCODED, prepare_ssr_output};
+use crate::ssr_temporal::{
+    HISTORY_ENCODED, HIZ_ENCODED, RESOLVE_ENCODED, SsrProducer, SsrSourceFrame, TRACE_ENCODED, prepare_ssr_output,
+};
 use crate::uniforms::SsrParamsGpu;
 
 use super::history::SsrSceneHistoryFeature;
@@ -295,4 +298,160 @@ fn reflections_trace_the_scene_colour_published_after_diffusion() {
         compiled_pass_names(&graph, &compiled)[compiled.resource_lifetimes[&source].last_use],
         "ssr"
     );
+}
+
+fn ssr_input_graph(width: u32, height: u32) -> RenderGraph {
+    let mut graph = RenderGraph::new(width, height);
+    graph.add_compute_pass("depth_copy", |b| {
+        b.write_color("depth_linear", TextureFormat::R32Float);
+    });
+    graph.add_pass("gbuffer", |b| {
+        b.write_color("normal", TextureFormat::Rgba16Uint);
+        b.write_color("metallic_roughness", TextureFormat::Rg16Uint);
+    });
+    graph
+}
+
+fn ssr_view_world(store: &mut ViewHistoryStore, key: ViewKey, size: (u32, u32)) -> World {
+    let shape = ViewShape {
+        render_size: size,
+        output_size: size,
+        renderer: None,
+    };
+    let mut world = World::new();
+    world.insert_resource(store.begin(key, shape, None, &mut TexturePool::new()));
+    world.insert_resource(CurrentRenderView::new(
+        None,
+        RenderViewSpace::World3D,
+        Mat4::IDENTITY,
+        Quat::IDENTITY,
+        None,
+    ));
+    world
+}
+
+#[test]
+fn ssr_temporal_resolve_requires_both_history_and_unimported_source_frame() {
+    const SIZE: (u32, u32) = (64, 64);
+    let view = ViewKey {
+        camera: Some(acacia_core::Entity::new(9, 1)),
+        kind: Some(CameraSourceKind::Camera3D),
+        target: ViewTarget::Frame(FrameTargetKind::GameView),
+    };
+    let mut store = ViewHistoryStore::default();
+    let kept = GpuTextureId::PLACEHOLDER;
+
+    // Seed the previous frame's kept scene colour source without private history.
+    let first = ssr_view_world(&mut store, view, SIZE);
+    let history = first.get_resource::<CurrentViewHistory>().unwrap();
+    history
+        .state()
+        .get_or_default::<SsrTemporalState>()
+        .seed_source(SsrSourceFrame {
+            frame: history.frame_index(),
+            handle: kept,
+            width: SIZE.0,
+            height: SIZE.1,
+            pre_exposure: 1.0,
+            view_proj: Mat4::IDENTITY,
+        });
+    store.keep(view, vec![("ssr_scene_color".into(), kept)], &mut TexturePool::new());
+    store.end_frame(&mut TexturePool::new());
+
+    let no_history = ssr_view_world(&mut store, view, SIZE);
+    let mut graph = ssr_input_graph(SIZE.0, SIZE.1);
+    SsrFeature::new().build(&mut graph, &no_history);
+    assert_eq!(pass_names(&graph), ["depth_copy", "gbuffer", "ssr_hiz", "ssr"]);
+    assert_eq!(graph.pass(2).unwrap().kind(), PassKind::Compute);
+    assert_eq!(graph.pass(3).unwrap().kind(), PassKind::Compute);
+    assert_eq!(graph.imported_texture("ssr_source_previous"), Some(kept));
+    assert!(graph.has_resource("ssr_result"));
+    assert!(!graph.has_resource("ssr_trace"));
+
+    // Seed private history too, but block importing `ssr_source_previous`.
+    let state = no_history
+        .get_resource::<CurrentViewHistory>()
+        .unwrap()
+        .state()
+        .get::<SsrTemporalState>()
+        .unwrap();
+    state.seed_history(SIZE.0, SIZE.1);
+    state.seed_source(SsrSourceFrame {
+        frame: no_history.get_resource::<CurrentViewHistory>().unwrap().frame_index(),
+        handle: kept,
+        width: SIZE.0,
+        height: SIZE.1,
+        pre_exposure: 1.0,
+        view_proj: Mat4::IDENTITY,
+    });
+    store.keep(view, vec![("ssr_scene_color".into(), kept)], &mut TexturePool::new());
+    store.end_frame(&mut TexturePool::new());
+
+    let blocked_world = ssr_view_world(&mut store, view, SIZE);
+    let mut blocked_graph = ssr_input_graph(SIZE.0, SIZE.1);
+    blocked_graph.import_texture("ssr_source_previous", kept);
+    SsrFeature::new().build(&mut blocked_graph, &blocked_world);
+    assert_eq!(pass_names(&blocked_graph), ["depth_copy", "gbuffer", "ssr_hiz", "ssr"]);
+    assert!(!blocked_graph.has_resource("ssr_trace"));
+}
+
+#[test]
+fn ssr_build_requires_hiz_trace_history_and_optional_resolve_stages() {
+    const SIZE: (u32, u32) = (32, 32);
+    let pipeline = diffused_frame_pipeline();
+    let view = ViewKey {
+        camera: Some(acacia_core::Entity::new(10, 1)),
+        kind: Some(CameraSourceKind::Camera3D),
+        target: ViewTarget::Frame(FrameTargetKind::GameView),
+    };
+    let mut store = ViewHistoryStore::default();
+    let result_tex = GpuTextureId::from_parts(7, 1).unwrap();
+    let kept = GpuTextureId::PLACEHOLDER;
+
+    // Frame 1 (non-temporal): `ssr_hiz`, `ssr`, and `history` are required; `resolve` is not.
+    let mut world = ssr_view_world(&mut store, view, SIZE);
+    prepare_ssr_output(&mut world);
+    let mut graph = RenderGraph::new(SIZE.0, SIZE.1);
+    pipeline.build_graph(&mut graph, &world);
+    for producer in [SsrProducer::DepthCopy, SsrProducer::GBuffer, SsrProducer::Subsurface] {
+        SsrTemporalState::producer_attempt(&world, &graph, producer)
+            .unwrap()
+            .producer_encoded(producer);
+    }
+    let attempt = SsrTemporalState::attempt(&world, &graph).unwrap();
+    attempt.record_result(result_tex);
+    assert!(!attempt.result_ready(result_tex));
+    attempt.mark_encoded(HIZ_ENCODED);
+    assert!(!attempt.result_ready(result_tex));
+    attempt.mark_encoded(TRACE_ENCODED);
+    assert!(attempt.result_ready(result_tex));
+
+    let state = world
+        .get_resource::<CurrentViewHistory>()
+        .unwrap()
+        .state()
+        .get::<SsrTemporalState>()
+        .unwrap();
+    state.seed_history(SIZE.0, SIZE.1);
+    state.record_source(&attempt, kept, SIZE.0, SIZE.1);
+    store.keep(view, vec![("ssr_scene_color".into(), kept)], &mut TexturePool::new());
+    store.end_frame(&mut TexturePool::new());
+
+    // Frame 2 (temporal): `ssr_temporal` runs and `RESOLVE_ENCODED` is also required.
+    let mut world = ssr_view_world(&mut store, view, SIZE);
+    prepare_ssr_output(&mut world);
+    let mut graph = RenderGraph::new(SIZE.0, SIZE.1);
+    pipeline.build_graph(&mut graph, &world);
+    assert!(pass_names(&graph).contains(&"ssr_temporal"));
+    for producer in [SsrProducer::DepthCopy, SsrProducer::GBuffer, SsrProducer::Subsurface] {
+        SsrTemporalState::producer_attempt(&world, &graph, producer)
+            .unwrap()
+            .producer_encoded(producer);
+    }
+    let attempt = SsrTemporalState::attempt(&world, &graph).unwrap();
+    attempt.mark_encoded(HIZ_ENCODED | TRACE_ENCODED);
+    attempt.record_result(result_tex);
+    assert!(!attempt.result_ready(result_tex));
+    attempt.mark_encoded(RESOLVE_ENCODED);
+    assert!(attempt.result_ready(result_tex));
 }
