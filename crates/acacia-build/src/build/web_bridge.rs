@@ -77,3 +77,7 @@ namespace Acacia.Engine
         },
     )
 }
+
+#[cfg(test)]
+#[path = "../tests/build/web_bridge.rs"]
+mod tests;
