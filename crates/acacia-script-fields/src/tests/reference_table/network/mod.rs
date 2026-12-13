@@ -388,3 +388,142 @@ fn null_only_graph_round_trips_without_allocating_references() {
     transaction.commit().unwrap();
     assert!(destination.is_empty());
 }
+
+#[test]
+fn unreachable_second_node_reports_exact_local_id_and_multi_dynamic_wire_order() {
+    use std::collections::BTreeMap;
+
+    let (source, first, _) = source_cycle();
+    let mut unreachable_graph = source.detach_reference_graph(&[first], limits()).unwrap();
+    unreachable_graph.nodes[0].payload = crate::ReferencePayload::new(
+        0u64.to_le_bytes().to_vec(),
+        BTreeMap::from([("Links".to_owned(), 0i32.to_le_bytes().to_vec())]),
+    );
+    let mut table = ScriptReferenceTable::new(schema());
+    let mut tx = table.transaction();
+    assert_eq!(
+        tx.prepare_detached_reference_graph(&unreachable_graph, limits()),
+        Err(DetachedReferenceGraphError::UnreachableNode { local_id: 2 })
+    );
+    drop(tx);
+
+    let type_multi = ReferenceTypeEntry {
+        full_name: "Game.MultiDynamic".to_owned(),
+        factory_eligible: true,
+        field_blob: field_blob(
+            TYPE_A,
+            0,
+            Vec::new(),
+            vec![
+                DynamicFieldEntry {
+                    former_names: Vec::new(),
+                    replication: Default::default(),
+                    kind: DynamicFieldKind::List,
+                    element_tag: FIELD_TAG_REFERENCE_RID,
+                    key_tag: 0,
+                    value_tag: 0,
+                    name: "Links".to_owned(),
+                    element_layout: Vec::new(),
+                    key_layout: Vec::new(),
+                    value_layout: Vec::new(),
+                },
+                DynamicFieldEntry {
+                    former_names: Vec::new(),
+                    replication: Default::default(),
+                    kind: DynamicFieldKind::List,
+                    element_tag: FIELD_TAG_REFERENCE_RID,
+                    key_tag: 0,
+                    value_tag: 0,
+                    name: "MoreLinks".to_owned(),
+                    element_layout: Vec::new(),
+                    key_layout: Vec::new(),
+                    value_layout: Vec::new(),
+                },
+            ],
+            vec![
+                DynamicFieldDefault {
+                    name: "Links".to_owned(),
+                    bytes: 0i32.to_le_bytes().to_vec(),
+                },
+                DynamicFieldDefault {
+                    name: "MoreLinks".to_owned(),
+                    bytes: 0i32.to_le_bytes().to_vec(),
+                },
+            ],
+        ),
+    };
+    let metadata = seal_field_map_metadata_layout_fingerprints(FieldMapMetadata {
+        script_types: Vec::new(),
+        reference_types: vec![type_multi],
+        reference_contracts: vec![ReferenceContract {
+            declared_type: "Game.IMulti".to_owned(),
+            implementers: vec![ReferenceImplementer {
+                full_name: "Game.MultiDynamic".to_owned(),
+                type_id: TYPE_A,
+            }],
+        }],
+        reference_bindings: vec![
+            ReferenceBinding {
+                owner_kind: SerializedTypeOwnerKind::Reference,
+                owner_type_id: TYPE_A,
+                field_name: "Links".to_owned(),
+                role: ReferenceFieldRole::Dynamic {
+                    role: DynamicReferenceRole::Element,
+                    aggregate_path: None,
+                },
+                contract_id: ReferenceContractId(0),
+            },
+            ReferenceBinding {
+                owner_kind: SerializedTypeOwnerKind::Reference,
+                owner_type_id: TYPE_A,
+                field_name: "MoreLinks".to_owned(),
+                role: ReferenceFieldRole::Dynamic {
+                    role: DynamicReferenceRole::Element,
+                    aggregate_path: None,
+                },
+                contract_id: ReferenceContractId(0),
+            },
+        ],
+    })
+    .unwrap();
+    let multi_schema = FieldMapResource::from_metadata(metadata).reference_schema();
+    let mut multi_table = ScriptReferenceTable::new(multi_schema.clone());
+    let id = multi_table
+        .insert(
+            TYPE_A,
+            crate::ReferencePayload::new(
+                Vec::new(),
+                BTreeMap::from([
+                    ("Links".to_owned(), 0i32.to_le_bytes().to_vec()),
+                    ("MoreLinks".to_owned(), 0i32.to_le_bytes().to_vec()),
+                ]),
+            ),
+        )
+        .unwrap();
+    let graph = multi_table.detach_reference_graph(&[id], limits()).unwrap();
+    let encoded = graph.encode(&multi_schema, limits()).unwrap();
+    let decoded = DetachedReferenceGraph::decode(&encoded, &multi_schema, limits()).unwrap();
+    assert_eq!(decoded, graph);
+
+    let links_start = encoded
+        .windows(b"Links".len())
+        .position(|window| window == b"Links")
+        .unwrap()
+        - 4;
+    let more_start = encoded
+        .windows(b"MoreLinks".len())
+        .position(|window| window == b"MoreLinks")
+        .unwrap()
+        - 4;
+    let mut unsorted = Vec::with_capacity(encoded.len());
+    unsorted.extend_from_slice(&encoded[..links_start]);
+    unsorted.extend_from_slice(&encoded[more_start..]);
+    unsorted.extend_from_slice(&encoded[links_start..more_start]);
+    assert_eq!(
+        DetachedReferenceGraph::decode(&unsorted, &multi_schema, limits()),
+        Err(DetachedReferenceGraphError::NonCanonicalFieldOrder {
+            previous: "MoreLinks".to_owned(),
+            next: "Links".to_owned(),
+        })
+    );
+}
