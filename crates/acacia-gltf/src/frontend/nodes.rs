@@ -1,5 +1,16 @@
+use acacia_core::NodePose3D;
+use acacia_model_import::{ModelInfluence, ModelMesh, ModelMorph, ModelSkin, NodeAttachment, compute_bind_correction};
+use glam::Mat4;
+use gltf::mesh::Mode;
+
+use super::Builder;
+use super::helpers::{
+    camera_to_model, fan_to_triangles, light_to_model, mesh_label, mode_name, morph_target_names, node_name,
+    strip_to_triangles, transform_of,
+};
+
 impl<'a> Builder<'a> {
-    fn build_nodes(&mut self) {
+    pub(super) fn build_nodes(&mut self) {
         let document = self.document;
         let scale = self.settings.scale;
         let order = self.scene_order.clone();
@@ -57,24 +68,16 @@ impl<'a> Builder<'a> {
                 NodeAttachment::None
             };
 
-            let doc_index = self.doc.push_node(
-                name,
-                format!("node/{node_idx}"),
-                transform,
-                parent,
-                attachment,
-            );
+            let doc_index = self
+                .doc
+                .push_node(name, format!("node/{node_idx}"), transform, parent, attachment);
             self.node_index.insert(node_idx, doc_index);
         }
     }
 
     // -- Meshes ----------------------------------------------------------
 
-    fn get_or_build_mesh(
-        &mut self,
-        mesh: &gltf::Mesh<'a>,
-        skin: Option<&gltf::Skin<'a>>,
-    ) -> Vec<usize> {
+    fn get_or_build_mesh(&mut self, mesh: &gltf::Mesh<'a>, skin: Option<&gltf::Skin<'a>>) -> Vec<usize> {
         let key = (mesh.index(), skin.map(|s| s.index()));
         if let Some(existing) = self.mesh_cache.get(&key) {
             return existing.clone();
@@ -137,10 +140,7 @@ impl<'a> Builder<'a> {
             return None;
         }
 
-        let normals: Vec<[f32; 3]> = reader
-            .read_normals()
-            .map(|iter| iter.collect())
-            .unwrap_or_default();
+        let normals: Vec<[f32; 3]> = reader.read_normals().map(|iter| iter.collect()).unwrap_or_default();
 
         let flip_v = self.settings.flip_uv_v;
         let mut uv_sets: Vec<Vec<[f32; 2]>> = Vec::new();
@@ -163,10 +163,7 @@ impl<'a> Builder<'a> {
                     .collect()
             })
             .unwrap_or_default();
-        let tangents: Vec<[f32; 4]> = reader
-            .read_tangents()
-            .map(|iter| iter.collect())
-            .unwrap_or_default();
+        let tangents: Vec<[f32; 4]> = reader.read_tangents().map(|iter| iter.collect()).unwrap_or_default();
 
         let material_slot = self.material_slot_for(&primitive.material());
         let skin_index = self.build_primitive_skin(&reader, positions.len(), skin);
@@ -210,9 +207,7 @@ impl<'a> Builder<'a> {
         let mut joint_sets: Vec<Vec<[u16; 4]>> = Vec::new();
         let mut weight_sets: Vec<Vec<[f32; 4]>> = Vec::new();
         let mut set = 0;
-        while let (Some(joints), Some(weights)) =
-            (reader.read_joints(set), reader.read_weights(set))
-        {
+        while let (Some(joints), Some(weights)) = (reader.read_joints(set), reader.read_weights(set)) {
             joint_sets.push(joints.into_u16().collect());
             weight_sets.push(weights.into_f32().collect());
             set += 1;
@@ -233,9 +228,7 @@ impl<'a> Builder<'a> {
                     }
                 }
             }
-            model_skin
-                .influences
-                .push(ModelInfluence { joints, weights });
+            model_skin.influences.push(ModelInfluence { joints, weights });
         }
         model_skin.set_bind_correction(self.bind_correction(skin));
         let index = self.doc.skins.len();
@@ -291,13 +284,11 @@ impl<'a> Builder<'a> {
             return targets;
         }
         for (target, (positions, normals, _tangents)) in reader.read_morph_targets().enumerate() {
-            let position_deltas: Vec<[f32; 3]> =
-                positions.map(|iter| iter.collect()).unwrap_or_default();
+            let position_deltas: Vec<[f32; 3]> = positions.map(|iter| iter.collect()).unwrap_or_default();
             if position_deltas.is_empty() {
                 continue;
             }
-            let normal_deltas: Vec<[f32; 3]> =
-                normals.map(|iter| iter.collect()).unwrap_or_default();
+            let normal_deltas: Vec<[f32; 3]> = normals.map(|iter| iter.collect()).unwrap_or_default();
             let name = target_names
                 .get(target)
                 .cloned()
@@ -315,4 +306,4 @@ impl<'a> Builder<'a> {
     }
 }
 
-    // -- Animation -------------------------------------------------------
+// -- Animation -------------------------------------------------------

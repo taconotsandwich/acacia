@@ -12,25 +12,23 @@
 //! of every scene-root node (translation and scale multiplied), mirroring how
 //! the FBX importer bakes unit conversion into node transforms.
 
-use std::collections::{HashMap, HashSet};
+mod animation_build;
+mod animation_sampling;
+mod helpers;
+mod materials;
+mod nodes;
+mod skeleton;
+mod textures;
+
+use std::collections::HashMap;
 
 use acacia_asset::AssetRegistryError;
-use acacia_core::{AssetId, FilterMode, MaterialPipelineKind, NodePose3D, TextureColorSpace, TextureWrapMode};
-use acacia_model_import::{
-    CubicSplineMode, MaterialCore, MaterialExt, MaterialSamplers, MaterialTextures, ModelAnimation, ModelBoneTrack,
-    ModelCamera, ModelDocument, ModelInfluence, ModelLight, ModelMaterial, ModelMesh, ModelMorph, ModelMorphTrack,
-    ModelSkeleton, ModelSkin, ModelTexture, NodeAttachment, ResolvedModelImportSettings, TextureBinding,
-    TextureSampler, TextureSource, clamp_camera_aspect, clamp_camera_far, compute_bind_correction,
-    effective_color_space,
-};
-use glam::{Mat4, Quat, Vec3, Vec4};
+use acacia_core::{AssetId, TextureColorSpace};
+use acacia_model_import::{ModelDocument, ResolvedModelImportSettings};
+use glam::Mat4;
 use gltf::Document;
-use gltf::animation::util::ReadOutputs;
-use gltf::animation::{Interpolation, Property};
-use gltf::khr_lights_punctual::Kind;
-use gltf::mesh::Mode;
-use gltf::texture::{MagFilter, MinFilter, WrappingMode};
-use serde_json::Value;
+
+use self::animation_sampling::compute_scene_order;
 
 type MaterialUvTransform = ([f32; 2], f32, [f32; 2]);
 
@@ -137,13 +135,6 @@ impl<'a> Builder<'a> {
     }
 }
 
-include!("frontend/materials.rs");
-include!("frontend/textures.rs");
-include!("frontend/skeleton.rs");
-include!("frontend/nodes.rs");
-include!("frontend/animation_build.rs");
-include!("frontend/animation_sampling.rs");
-include!("frontend/helpers.rs");
 #[cfg(test)]
 #[path = "tests/frontend/mod.rs"]
 mod tests;

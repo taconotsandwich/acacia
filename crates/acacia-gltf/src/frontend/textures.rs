@@ -1,7 +1,15 @@
+use acacia_core::{AssetId, TextureColorSpace};
+use acacia_model_import::{ModelTexture, TextureBinding, TextureSampler, TextureSource, effective_color_space};
+
+use super::helpers::{color_space_name, gltf_sampler_to_model, raw_texture_info_transform};
+use super::{Builder, IDENTITY_MATERIAL_UV_TRANSFORM, MaterialUvTransform};
+
 impl<'a> Builder<'a> {
-    fn diagnose_material_uv_sets(&mut self, name: &str, material: &gltf::Material<'a>) {
+    pub(super) fn diagnose_material_uv_sets(&mut self, name: &str, material: &gltf::Material<'a>) {
         let coord = |info: gltf::texture::Info<'a>| {
-            info.texture_transform().and_then(|transform| transform.tex_coord()).unwrap_or_else(|| info.tex_coord())
+            info.texture_transform()
+                .and_then(|transform| transform.tex_coord())
+                .unwrap_or_else(|| info.tex_coord())
         };
         let pbr = material.pbr_metallic_roughness();
         let mut sets = Vec::new();
@@ -9,41 +17,70 @@ impl<'a> Builder<'a> {
         sets.extend(pbr.metallic_roughness_texture().map(coord));
         sets.extend(material.emissive_texture().map(coord));
         if let Some(info) = material.normal_texture() {
-            sets.push(info.extension_value("KHR_texture_transform")
-                .and_then(|value| value.get("texCoord")).and_then(|value| value.as_u64())
-                .map_or(info.tex_coord(), |value| value as u32));
+            sets.push(
+                info.extension_value("KHR_texture_transform")
+                    .and_then(|value| value.get("texCoord"))
+                    .and_then(|value| value.as_u64())
+                    .map_or(info.tex_coord(), |value| value as u32),
+            );
         }
         if let Some(info) = material.occlusion_texture() {
-            sets.push(info.extension_value("KHR_texture_transform")
-                .and_then(|value| value.get("texCoord")).and_then(|value| value.as_u64())
-                .map_or(info.tex_coord(), |value| value as u32));
+            sets.push(
+                info.extension_value("KHR_texture_transform")
+                    .and_then(|value| value.get("texCoord"))
+                    .and_then(|value| value.as_u64())
+                    .map_or(info.tex_coord(), |value| value as u32),
+            );
         }
         if let Some(specular) = material.specular() {
             sets.extend(specular.specular_texture().map(coord));
             sets.extend(specular.specular_color_texture().map(coord));
         }
-        sets.extend(material.transmission().and_then(|value| value.transmission_texture()).map(coord));
+        sets.extend(
+            material
+                .transmission()
+                .and_then(|value| value.transmission_texture())
+                .map(coord),
+        );
         sets.extend(material.volume().and_then(|value| value.thickness_texture()).map(coord));
         for (extension, slots) in [
-            ("KHR_materials_clearcoat", &["clearcoatTexture", "clearcoatRoughnessTexture", "clearcoatNormalTexture"][..]),
-            ("KHR_materials_sheen", &["sheenColorTexture", "sheenRoughnessTexture"][..]),
+            (
+                "KHR_materials_clearcoat",
+                &[
+                    "clearcoatTexture",
+                    "clearcoatRoughnessTexture",
+                    "clearcoatNormalTexture",
+                ][..],
+            ),
+            (
+                "KHR_materials_sheen",
+                &["sheenColorTexture", "sheenRoughnessTexture"][..],
+            ),
             ("KHR_materials_anisotropy", &["anisotropyTexture"][..]),
         ] {
             for slot in slots {
                 if let Some(info) = material.extension_value(extension).and_then(|value| value.get(slot)) {
-                    let transform = info.get("extensions").and_then(|value| value.get("KHR_texture_transform"));
-                    sets.push(transform.and_then(|value| value.get("texCoord"))
-                        .or_else(|| info.get("texCoord")).and_then(|value| value.as_u64()).unwrap_or(0) as u32);
+                    let transform = info
+                        .get("extensions")
+                        .and_then(|value| value.get("KHR_texture_transform"));
+                    sets.push(
+                        transform
+                            .and_then(|value| value.get("texCoord"))
+                            .or_else(|| info.get("texCoord"))
+                            .and_then(|value| value.as_u64())
+                            .unwrap_or(0) as u32,
+                    );
                 }
             }
         }
         if sets.iter().any(|&set| set != 0) {
-            self.diagnostics.push(format!("material '{name}': packed PBR textures use mismatched or unsupported UV sets; all slots use UV set 0"));
+            self.diagnostics.push(format!(
+                "material '{name}': packed PBR textures use mismatched or unsupported UV sets; all slots use UV set 0"
+            ));
         }
     }
 
-
-    fn diagnose_texture_transform(
+    pub(super) fn diagnose_texture_transform(
         &mut self,
         material_name: &str,
         selected_slot: &str,
@@ -62,9 +99,7 @@ impl<'a> Builder<'a> {
             let source = if selected_slot == "base-color" {
                 "the base-color slot".to_string()
             } else {
-                format!(
-                    "the {selected_slot} slot selected because no base-color texture is authored"
-                )
+                format!("the {selected_slot} slot selected because no base-color texture is authored")
             };
             self.diagnostics.push(format!(
                 "material '{material_name}': KHR_texture_transform on the {slot} slot differs \
@@ -73,7 +108,7 @@ impl<'a> Builder<'a> {
         }
     }
 
-    fn diagnose_extension_texture_transforms(
+    pub(super) fn diagnose_extension_texture_transforms(
         &mut self,
         material_name: &str,
         material: &gltf::Material<'a>,
@@ -82,9 +117,7 @@ impl<'a> Builder<'a> {
         let typed_slots = [
             (
                 "KHR_materials_specular.specularTexture",
-                material
-                    .specular()
-                    .and_then(|specular| specular.specular_texture()),
+                material.specular().and_then(|specular| specular.specular_texture()),
             ),
             (
                 "KHR_materials_specular.specularColorTexture",
@@ -100,9 +133,7 @@ impl<'a> Builder<'a> {
             ),
             (
                 "KHR_materials_volume.thicknessTexture",
-                material
-                    .volume()
-                    .and_then(|volume| volume.thickness_texture()),
+                material.volume().and_then(|volume| volume.thickness_texture()),
             ),
         ];
         for (slot, info) in typed_slots {
@@ -145,8 +176,7 @@ impl<'a> Builder<'a> {
                 let Some(texture_info) = value.get(slot) else {
                     continue;
                 };
-                let transform = raw_texture_info_transform(texture_info)
-                    .unwrap_or(IDENTITY_MATERIAL_UV_TRANSFORM);
+                let transform = raw_texture_info_transform(texture_info).unwrap_or(IDENTITY_MATERIAL_UV_TRANSFORM);
                 if transform == shared_uv_transform {
                     continue;
                 }
@@ -161,7 +191,7 @@ impl<'a> Builder<'a> {
 
     // -- Textures --------------------------------------------------------
 
-    fn resolve_slot(
+    pub(super) fn resolve_slot(
         &mut self,
         override_id: Option<AssetId>,
         texture: Option<gltf::Texture<'a>>,
@@ -179,7 +209,7 @@ impl<'a> Builder<'a> {
         (None, None)
     }
 
-    fn intern_info_with_sampler(
+    pub(super) fn intern_info_with_sampler(
         &mut self,
         info: Option<gltf::texture::Info<'a>>,
         color_space: TextureColorSpace,
@@ -195,7 +225,7 @@ impl<'a> Builder<'a> {
         (index, index.map(|_| sampler))
     }
 
-    fn intern_texture_at_with_sampler(
+    pub(super) fn intern_texture_at_with_sampler(
         &mut self,
         index: Option<usize>,
         color_space: TextureColorSpace,
@@ -251,16 +281,13 @@ impl<'a> Builder<'a> {
 
         let Some(image) = resolved else {
             self.error.get_or_insert_with(|| {
-                format!(
-                    "glTF texture {texture_index} references image {image_index} which is out of range"
-                )
+                format!("glTF texture {texture_index} references image {image_index} which is out of range")
             });
             return None;
         };
         if image.bytes.is_empty() {
-            self.error.get_or_insert_with(|| {
-                format!("glTF texture {texture_index} references empty image {image_index}")
-            });
+            self.error
+                .get_or_insert_with(|| format!("glTF texture {texture_index} references empty image {image_index}"));
             return None;
         }
 
@@ -274,8 +301,7 @@ impl<'a> Builder<'a> {
             sampler: Some(sampler),
             color_space: effective,
         });
-        self.texture_by_gltf
-            .insert(texture_index, (doc_index, effective));
+        self.texture_by_gltf.insert(texture_index, (doc_index, effective));
         Some(TextureBinding::Texture(doc_index))
     }
 }
