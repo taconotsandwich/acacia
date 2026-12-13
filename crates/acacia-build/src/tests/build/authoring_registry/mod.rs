@@ -3,12 +3,6 @@ use super::*;
 #[test]
 fn every_registered_authoring_component_declares_an_editor_icon() {
     let authoring = authoring_components();
-    #[cfg(feature = "acacia-ui")]
-    let authoring = {
-        let mut authoring = authoring;
-        acacia_ui::register_text_renderer_descriptor(&mut authoring.registry);
-        authoring
-    };
     let mut missing = Vec::new();
     for registration in authoring.registry.descriptors() {
         let descriptor = &registration.component_descriptor;
@@ -41,6 +35,12 @@ fn authoring_registry_resolves_authorable_component_names() {
         #[cfg(feature = "acacia-rendering3d")]
         "MeshRenderer3D",
         #[cfg(feature = "acacia-rendering3d")]
+        "RectLight",
+        #[cfg(feature = "acacia-rendering3d")]
+        "DiscLight",
+        #[cfg(feature = "acacia-rendering3d")]
+        "ReflectionProbe",
+        #[cfg(feature = "acacia-rendering3d")]
         "ProbeVolume",
         #[cfg(feature = "acacia-rendering2d")]
         "Camera2D",
@@ -56,6 +56,8 @@ fn authoring_registry_resolves_authorable_component_names() {
         "Tilemap3D",
         #[cfg(feature = "acacia-ui")]
         "UICanvas",
+        #[cfg(feature = "acacia-ui")]
+        "TextRenderer",
         #[cfg(feature = "acacia-audio")]
         "AudioSource2D",
         #[cfg(feature = "acacia-audio")]
@@ -296,5 +298,188 @@ Priority = 0
     assert!(
         message.contains("[engine.packages]"),
         "hints at the acacia.toml fix: {message}"
+    );
+}
+
+/// Guards `register_authoring_ecs_components` against drift: every descriptor
+/// in `authoring_components()` must have its ECS component registered on the
+/// validation world and decode its own default table without errors.
+#[test]
+fn every_authoring_descriptor_registers_its_ecs_component_and_decodes_its_default() {
+    let authoring = authoring_components();
+    let mut app = acacia_app::App::new();
+    register_authoring_ecs_components(&mut app);
+
+    let mut unregistered = Vec::new();
+    let mut decode_failures = Vec::new();
+    for descriptor in authoring.registry.descriptors() {
+        if app.world.component_registry().get(descriptor.type_id).is_none() {
+            unregistered.push(descriptor.name);
+            continue;
+        }
+        let Some(default_fn) = descriptor.default_fn.as_ref() else {
+            continue;
+        };
+        let default_value = match default_fn() {
+            Ok(value) => value,
+            Err(error) => {
+                decode_failures.push(format!("'{}' default failed: {error}", descriptor.name));
+                continue;
+            }
+        };
+        let (dimension, transform) = match descriptor.component_descriptor.dimension {
+            acacia_api_desc::ComponentDimension::Requires2D => (
+                "2d",
+                "[node.transform_2d]\nposition = [0.0, 0.0]\nrotation = 0.0\nscale = [1.0, 1.0]\n",
+            ),
+            acacia_api_desc::ComponentDimension::Requires3D | acacia_api_desc::ComponentDimension::Any => (
+                "3d",
+                "[node.transform_3d]\nposition = [0.0, 0.0, 0.0]\n\
+                 rotation = [0.0, 0.0, 0.0, 1.0]\nscale = [1.0, 1.0, 1.0]\n",
+            ),
+        };
+        let mut node_file = acacia_node::parse_node_file(&format!(
+            r#"[node_file]
+id = "f3a214e9-4c28-4e6a-a264-2e65efaaf920"
+name = "default-check"
+format_version = {format}
+
+[[node]]
+id = "b2f0380c-e332-437f-b66c-6d9a77e050a3"
+name = "Subject"
+order = 0
+dimension = "{dimension}"
+
+{transform}
+"#,
+            format = acacia_node::NODE_FILE_FORMAT
+        ))
+        .unwrap();
+        node_file.nodes[0]
+            .components
+            .insert(descriptor.name.to_string(), default_value);
+
+        let issues = super::super::node_validation::validate_authored_node_file(&authoring, &node_file, None, None);
+        if !issues.is_empty() {
+            decode_failures.push(format!("'{}': {}", descriptor.name, issues.join("; ")));
+        }
+    }
+
+    unregistered.sort_unstable();
+    assert!(
+        unregistered.is_empty(),
+        "authoring descriptors missing ECS registration: {unregistered:?}"
+    );
+    decode_failures.sort();
+    assert!(
+        decode_failures.is_empty(),
+        "authoring descriptor defaults failed validation:\n{}",
+        decode_failures.join("\n")
+    );
+}
+
+#[test]
+fn validator_rejects_component_from_unlinked_package() {
+    let authoring = core_only_authoring_components();
+    let unknown_id = acacia_api_desc::DescriptorKey::new("acacia.render3d.DirectionalLight3D")
+        .unwrap()
+        .descriptor_id();
+    let authored = format!(
+        r#"[node_file]
+id = "f3a214e9-4c28-4e6a-a264-2e65efaaf920"
+name = "unlinked"
+format_version = {format}
+
+[[node]]
+id = "b2f0380c-e332-437f-b66c-6d9a77e050a3"
+name = "Sun"
+order = 0
+dimension = "3d"
+
+[node.transform_3d]
+position = [0.0, 0.0, 0.0]
+rotation = [0.0, 0.0, 0.0, 1.0]
+scale = [1.0, 1.0, 1.0]
+
+[node.components.DirectionalLight3D]
+intensity = 100000.0
+
+[[node]]
+id = "b2f0380c-e332-437f-b66c-6d9a77e050a4"
+name = "CanonicalSun"
+order = 1
+dimension = "3d"
+
+[node.transform_3d]
+position = [0.0, 0.0, 0.0]
+rotation = [0.0, 0.0, 0.0, 1.0]
+scale = [1.0, 1.0, 1.0]
+
+[node.components."{unknown_id}".fields]
+"#,
+        format = acacia_node::NODE_FILE_FORMAT
+    );
+    let node_file = acacia_node::parse_node_file(&authored).unwrap();
+    let issues = super::super::node_validation::validate_authored_node_file(&authoring, &node_file, None, None);
+    assert_eq!(issues.len(), 2, "{issues:?}");
+    assert!(
+        issues.iter().any(|issue| issue.contains("DirectionalLight3D")
+            && issue.contains("Sun")
+            && issue.contains("no runtime descriptor registered")),
+        "authored name from unlinked package must fail: {issues:?}"
+    );
+    assert!(
+        issues.iter().any(|issue| issue.contains(&unknown_id.to_string())
+            && issue.contains("CanonicalSun")
+            && issue.contains("unknown component")),
+        "canonical descriptor id from unlinked package must fail: {issues:?}"
+    );
+}
+
+#[cfg(feature = "acacia-rendering3d")]
+#[test]
+fn validator_checks_enablement_metadata_like_the_runtime() {
+    let authoring = authoring_components();
+    let authored = format!(
+        r#"[node_file]
+id = "f3a214e9-4c28-4e6a-a264-2e65efaaf920"
+name = "enablement"
+format_version = {format}
+
+[[node]]
+id = "b2f0380c-e332-437f-b66c-6d9a77e050a3"
+name = "Sun"
+order = 0
+dimension = "3d"
+
+[node.transform_3d]
+position = [0.0, 0.0, 0.0]
+rotation = [0.0, 0.0, 0.0, 1.0]
+scale = [1.0, 1.0, 1.0]
+
+[node.components.DirectionalLight3D]
+atmosphere_light = "None"
+color = [1.0, 1.0, 1.0]
+intensity = 100000.0
+casts_shadows = true
+contact_shadows = false
+angular_diameter = 0.53
+shadow_resolution = 1024
+__acacia = {{ enabled = true }}
+
+[node.components.RenderLayers]
+mask = 1
+__acacia = {{ enabled = false }}
+"#,
+        format = acacia_node::NODE_FILE_FORMAT
+    );
+    let node_file = acacia_node::parse_node_file(&authored).unwrap();
+    let issues = super::super::node_validation::validate_authored_node_file(&authoring, &node_file, None, None);
+    assert_eq!(issues.len(), 1, "{issues:?}");
+    assert!(
+        issues[0].contains("node 'Sun'")
+            && issues[0].contains("RenderLayers")
+            && issues[0].contains("component does not support enablement metadata"),
+        "non-enableable component with __acacia.enabled must fail: {issues:?}"
     );
 }

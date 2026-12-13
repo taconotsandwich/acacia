@@ -101,6 +101,135 @@ fn check_without_a_path_checks_the_project_instead_of_reading_stdin() {
     assert!(fs::read_dir(directory.path()).unwrap().next().is_none());
 }
 
+#[cfg(not(all(feature = "build", feature = "acacia-rendering3d")))]
+#[test]
+fn check_fails_on_component_from_unlinked_package() {
+    let directory = tempfile::tempdir().unwrap();
+    let world = directory.path().join("main.acacia");
+    fs::write(
+        &world,
+        format!(
+            r#"[node_file]
+id = "970d7a7d-b4bd-49b3-9eb4-e15172f8f039"
+name = "main"
+format_version = {format}
+
+[[node]]
+id = "c7c09921-4f8c-4c18-bf44-5327e97c6c87"
+name = "Directional Light"
+order = 0
+dimension = "3d"
+
+[node.transform_3d]
+position = [0.0, 0.0, 0.0]
+rotation = [0.0, 0.0, 0.0, 1.0]
+scale = [1.0, 1.0, 1.0]
+
+[node.components.DirectionalLight3D]
+intensity = 100000.0
+"#,
+            format = acacia_node::NODE_FILE_FORMAT
+        ),
+    )
+    .unwrap();
+    let arguments = ["check", "main.acacia"];
+    let (stdout, stderr) = finished(run_cli(directory.path(), &arguments), 1, &arguments);
+    assert_eq!(stdout, "");
+    assert!(stderr.contains("main.acacia"), "stderr: {stderr}");
+    assert!(stderr.contains("Directional Light"), "stderr: {stderr}");
+    assert!(stderr.contains("DirectionalLight3D"), "stderr: {stderr}");
+    assert!(stderr.contains("no runtime descriptor registered"), "stderr: {stderr}");
+}
+
+#[cfg(all(feature = "build", feature = "acacia-rendering3d"))]
+#[test]
+fn check_rejects_invalid_and_accepts_valid_directional_light_component_data() {
+    let directory = tempfile::tempdir().unwrap();
+    let broken = directory.path().join("broken.acacia");
+    fs::write(
+        &broken,
+        format!(
+            r#"[node_file]
+id = "970d7a7d-b4bd-49b3-9eb4-e15172f8f039"
+name = "main"
+format_version = {format}
+
+[[node]]
+id = "c7c09921-4f8c-4c18-bf44-5327e97c6c87"
+name = "Directional Light"
+order = 0
+dimension = "3d"
+
+[node.transform_3d]
+position = [0.0, 0.0, 0.0]
+rotation = [0.0, 0.0, 0.0, 1.0]
+scale = [1.0, 1.0, 1.0]
+
+[node.components.DirectionalLight3D]
+atmosphere_light = "None"
+color = [1.0, 1.0, 1.0]
+intensity = 100000.0
+contact_shadows = false
+angular_diameter = 0.53
+shadow_resolution = 1024
+"#,
+            format = acacia_node::NODE_FILE_FORMAT
+        ),
+    )
+    .unwrap();
+    let arguments = ["check", "broken.acacia"];
+    let (stdout, stderr) = finished(run_cli(directory.path(), &arguments), 1, &arguments);
+    assert_eq!(stdout, "");
+    assert!(stderr.contains("broken.acacia"), "stderr: {stderr}");
+    assert!(stderr.contains("Directional Light"), "stderr: {stderr}");
+    assert!(
+        stderr.contains(
+            "component deserialization error: \
+             acacia_light3d::components::DirectionalLight3D: missing field `casts_shadows`"
+        ),
+        "stderr: {stderr}"
+    );
+
+    let valid = directory.path().join("valid.acacia");
+    fs::write(
+        &valid,
+        format!(
+            r#"[node_file]
+id = "970d7a7d-b4bd-49b3-9eb4-e15172f8f039"
+name = "main"
+format_version = {format}
+
+[[node]]
+id = "c7c09921-4f8c-4c18-bf44-5327e97c6c87"
+name = "Directional Light"
+order = 0
+dimension = "3d"
+
+[node.transform_3d]
+position = [0.0, 0.0, 0.0]
+rotation = [0.0, 0.0, 0.0, 1.0]
+scale = [1.0, 1.0, 1.0]
+
+[node.components.DirectionalLight3D]
+atmosphere_light = "None"
+color = [1.0, 1.0, 1.0]
+intensity = 100000.0
+casts_shadows = true
+contact_shadows = false
+angular_diameter = 0.53
+shadow_resolution = 1024
+__acacia = {{ enabled = true }}
+"#,
+            format = acacia_node::NODE_FILE_FORMAT
+        ),
+    )
+    .unwrap();
+    let arguments = ["check", "valid.acacia"];
+    let (stdout, stderr) = finished(run_cli(directory.path(), &arguments), 0, &arguments);
+    assert_eq!(stdout, "");
+    assert!(stderr.contains("checked 1 input(s)"), "stderr: {stderr}");
+}
+
 #[test]
 fn doctor_reports_missing_required_tools_without_modifying_the_project() {
     let directory = tempfile::tempdir().unwrap();

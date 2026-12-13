@@ -257,7 +257,11 @@ fn write_import_output_with_dependencies(
     )
 }
 
-#[cfg(any(feature = "acacia-rendering2d", feature = "acacia-import-gltf"))]
+#[cfg(any(
+    feature = "acacia-rendering2d",
+    feature = "acacia-rendering3d",
+    feature = "acacia-import-gltf"
+))]
 fn write_node_import_output(
     project_root: &Path,
     target: &acacia_asset::ImportTarget,

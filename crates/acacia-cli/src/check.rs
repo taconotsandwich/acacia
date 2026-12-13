@@ -7,7 +7,7 @@ use serde::Serialize;
 use crate::{
     error::CliError,
     manifest::ProjectManifest,
-    validate_node::cmd_validate_node,
+    validate_node::{NodeValidator, find_enclosing_project_root, project_enabled_packages},
     watch::{Input, project_inputs, rerun_on_change},
 };
 
@@ -61,14 +61,50 @@ pub fn cmd_check(args: CheckArgs) -> Result<(), CliError> {
         report.duration_ms = started.elapsed().as_secs_f64() * 1000.0;
         return finish(report, args.json);
     }
-    let path = args.path.as_deref().unwrap_or(&args.project);
-    if path.is_dir() {
-        check_project(path, &mut report);
-    } else {
-        record(&mut report, cmd_validate_node(path, args.path_label.as_deref()));
+    let validator = NodeValidator::new();
+    match args.path.as_deref() {
+        None => check_project(&args.project, &validator, &mut report),
+        Some(path) if path.is_dir() => {
+            if is_project_root(path) {
+                check_project(path, &validator, &mut report);
+            } else {
+                let project_root = find_enclosing_project_root(path);
+                let enabled_packages = project_root.as_deref().and_then(project_enabled_packages);
+                if let Err(error) = check_nodes(
+                    path,
+                    &validator,
+                    project_root.as_deref(),
+                    enabled_packages.as_deref(),
+                    &mut report,
+                ) {
+                    report.errors.push(format!("{}: {error}", path.display()));
+                }
+            }
+        }
+        Some(path) => {
+            let project_root = if path == Path::new("-") {
+                args.project.join("acacia.toml").is_file().then(|| args.project.clone())
+            } else {
+                find_enclosing_project_root(path)
+            };
+            let enabled_packages = project_root.as_deref().and_then(project_enabled_packages);
+            record_file(
+                &mut report,
+                validator.validate_file_issues(
+                    path,
+                    args.path_label.as_deref(),
+                    project_root.as_deref(),
+                    enabled_packages.as_deref(),
+                ),
+            );
+        }
     }
     report.duration_ms = started.elapsed().as_secs_f64() * 1000.0;
     finish(report, args.json)
+}
+
+fn is_project_root(path: &Path) -> bool {
+    path.join("acacia.toml").is_file() || path.join("assets").is_dir()
 }
 
 fn watched_inputs(args: &CheckArgs) -> Result<Vec<Input>, CliError> {
@@ -77,39 +113,64 @@ fn watched_inputs(args: &CheckArgs) -> Result<Vec<Input>, CliError> {
     if let (Some(dlc), Some(base)) = (&args.dlc, &args.against) {
         return Ok(vec![file(dlc), file(base)]);
     }
-    let path = args.path.as_deref().unwrap_or(&args.project);
-    if path == Path::new("-") {
-        return Err(CliError::Other(
+    match args.path.as_deref() {
+        None => Ok(project_inputs(&args.project)),
+        Some(path) if path == Path::new("-") => Err(CliError::Other(
             "--watch needs files to watch, and stdin is not one".to_string(),
-        ));
+        )),
+        Some(path) if path.is_dir() && is_project_root(path) => Ok(project_inputs(path)),
+        Some(path) if path.is_dir() => Ok(vec![Input::Tree(
+            std::path::absolute(path).unwrap_or_else(|_| path.into()),
+        )]),
+        Some(path) => Ok(vec![file(path)]),
     }
-    Ok(if path.is_dir() {
-        project_inputs(path)
-    } else {
-        vec![file(path)]
-    })
 }
 
-fn check_project(root: &Path, report: &mut CheckReport) {
-    record(report, ProjectManifest::load(root).map(|_| ()).map_err(Into::into));
+fn check_project(root: &Path, validator: &NodeValidator, report: &mut CheckReport) {
+    let enabled_packages = match ProjectManifest::load(root) {
+        Ok(manifest) => match manifest.resolve_engine_packages() {
+            Ok(packages) => {
+                let enabled = packages.enabled().to_vec();
+                record(report, validator.validate_compiled_packages(&enabled));
+                Some(enabled)
+            }
+            Err(error) => {
+                record(report, Err(error.into()));
+                None
+            }
+        },
+        Err(error) => {
+            record(report, Err(error.into()));
+            None
+        }
+    };
     let assets = root.join("assets");
     if assets.exists()
-        && let Err(error) = check_nodes(&assets, report)
+        && let Err(error) = check_nodes(&assets, validator, Some(root), enabled_packages.as_deref(), report)
     {
         report.errors.push(format!("{}: {error}", assets.display()));
     }
 }
 
-fn check_nodes(directory: &Path, report: &mut CheckReport) -> Result<(), std::io::Error> {
+fn check_nodes(
+    directory: &Path,
+    validator: &NodeValidator,
+    project_root: Option<&Path>,
+    enabled_packages: Option<&[String]>,
+    report: &mut CheckReport,
+) -> Result<(), std::io::Error> {
     let mut entries = std::fs::read_dir(directory)?.collect::<Result<Vec<_>, _>>()?;
     entries.sort_by_key(|entry| entry.file_name());
     for entry in entries {
         let file_type = entry.file_type()?;
         let path = entry.path();
         if file_type.is_dir() {
-            check_nodes(&path, report)?;
+            check_nodes(&path, validator, project_root, enabled_packages, report)?;
         } else if file_type.is_file() && path.extension().is_some_and(|ext| ext == "acacia") {
-            record(report, cmd_validate_node(&path, None));
+            record_file(
+                report,
+                validator.validate_file_issues(&path, None, project_root, enabled_packages),
+            );
         }
     }
     Ok(())
@@ -119,6 +180,14 @@ fn record(report: &mut CheckReport, result: Result<(), CliError>) {
     report.checked += 1;
     if let Err(error) = result {
         report.errors.push(error.to_string());
+    }
+}
+
+fn record_file(report: &mut CheckReport, result: Result<Vec<String>, CliError>) {
+    report.checked += 1;
+    match result {
+        Ok(issues) => report.errors.extend(issues),
+        Err(error) => report.errors.push(error.to_string()),
     }
 }
 

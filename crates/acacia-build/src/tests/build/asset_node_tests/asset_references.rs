@@ -175,6 +175,7 @@ scale = [1.0, 1.0]
 [node.components.Tilemap2D]
 Tileset = "{DANGLING_ID}"
 TileData = "{subasset_id}"
+Projection = "Orthogonal"
 "#
         ),
     )

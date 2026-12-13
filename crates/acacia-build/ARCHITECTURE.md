@@ -30,7 +30,7 @@ Package: none. Zone: tooling.
 |---|---|
 | `build` | `BuildOptions`, `cmd_build`, `cmd_build_with_options`, `build_project`, `build_project_report_outcome` (an editor-protocol `BuildReport`), and the step order |
 | `context`, `profile_options`, `host_config`, `window_config`, `release_profile`, `scripting_package`, `engine_paths` | `BuildContext` and the checks that run before any work: host profile, window features, release `build-std` settings, the C# scripting package against the sources present |
-| `assets`, `import_lifetime`, `stale_outputs`, `authoring_registry`, `node_capabilities`, `zone_validation`, `packages`, `package_dependencies`, `shader_validation`, `particle_validation`, `package_shaders` | Project packages through `acacia-pkg` (install, `packages.lock`, local overrides); import through the project import service, with each UI document and particle effect it wrote decoded and, where that fails, imported once more from source; package asset merge, node packing with descriptor-id component keys, capabilities derived from packed nodes, zone profile validation; the baked shader library; particle effects and the emitters that play them |
+| `assets`, `import_lifetime`, `stale_outputs`, `authoring_registry`, `node_validation`, `node_capabilities`, `zone_validation`, `packages`, `package_dependencies`, `shader_validation`, `particle_validation`, `package_shaders` | Project packages through `acacia-pkg` (install, `packages.lock`, local overrides); import through the project import service, with each UI document and particle effect it wrote decoded and, where that fails, imported once more from source; package asset merge, node packing with descriptor-id component keys and runtime-equivalent component decoding (`NodeComponentValidator`), capabilities derived from packed nodes, zone profile validation; the baked shader library; particle effects and the emitters that play them |
 | `managed`, `managed_*`, `sdk_prepare`, `dotnet_command`, `dotnet_output`, `web_managed`, `web_bridge`, `web_boot`, `browser_wasm` | C#: IL weaver, `Acacia.Sdk` on-demand engine preparation, CoreCLR or NativeAOT, browser-wasm with a shared cache for relinking and staging, script metadata, project test assemblies, output roots |
 | `native_build`, `native_plugins`, `project_play`, `cargo_graph` | `[build.native.<id>]` project steps (`step_run_native_build_steps`); native plugins built as dylibs into the data directory or handed to the host graph (release, no-std, Rust scripts); script inspection; generated host graph checks (`GeneratedHostPolicy`, `DylibPluginMode::for_build`); engine checkout mismatch checks |
 | `runtime`, `embedded_host`, `no_std_host`, `runtime_cache`, `runtime_toolchain`, `release_paths`, `cargo_jobs`, `gamepad`, `audio_toolchain` | The runtime compile: the generated host crate (linking `$ORIGIN/../lib` on Linux for `ProjectKind::Tool`), its cargo features, cross toolchains, path remapping, the `runtime-build.toml` receipt |
@@ -85,8 +85,8 @@ measure the bundle. The import service shuts down after node packing.
    The package set and `catalog.bin` select package features and decoders.
    Dev adds tooling and can reload plugins. Release applies the log ceiling.
 4. Packed nodes store descriptor-id component keys. `AuthoringComponents`
-   rewrites authored names and fails the build on a component whose
-   package the project does not enable.
+   and `node_validation` rewrite authored names, gate on enabled packages,
+   and decode every component through the runtime's registry and codecs.
 5. The runtime build receipt is written only if the engine identity is
    unchanged since the build started (`require_unchanged`).
 6. Release builds remap home, cargo, engine and project paths
@@ -144,7 +144,7 @@ measure the bundle. The import service shuts down after node packing.
 
 ## Entry points
 
-- `cmd_build`, `cmd_build_with_options`, `build_project` and
-  `build_project_report_outcome` (`acacia-cli`, `acacia-run`);
-  `build_packaged_project_tests` and `compile_managed_project_tests`
+- `cmd_build`, `cmd_build_with_options`, `build_project`, `NodeComponentValidator`
+  and `build_project_report_outcome` (`acacia-cli`, `acacia-run`);
+  `build_packaged_project_tests`, `compile_managed_project_tests`
   (`acacia-test-runner`); `prepare_sdk` and `validate_dlc`.

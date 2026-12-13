@@ -21,7 +21,7 @@ Package: none. Zone: tooling.
 | Module | Responsibility |
 |---|---|
 | `src/main.rs` | The binary: `Cli`, `Commands`, `PkgAction`, `InternalAction`, and `run_cli`, which turns each command into one call on its owning crate |
-| `check`, `validate_node` | `CheckArgs` and `cmd_check`: a project (its manifest and every `.acacia` file in its assets), one node file or stdin (`-`), or a DLC catalog against its base |
+| `check`, `validate_node` | `CheckArgs`, `cmd_check` and `NodeValidator`: a project (manifest, compiled packages and `.acacia` assets), a node directory, one node file or stdin (`-`), decoding components via `acacia_build::NodeComponentValidator` (or core descriptors without `build`), or a DLC catalog against its base |
 | `doctor` | `cmd_doctor`: loads the project manifest and probes `cargo`, `rustc`, `dotnet` and `git` |
 | `new_project` | `cmd_new`: scaffolds through `acacia_project::scaffold::create_project` |
 | `pkg` | The `acacia pkg` commands; `src/pkg/override_path.rs` prints the machine-local override file |
@@ -70,7 +70,7 @@ Package: none. Zone: tooling.
    `lighting` imply `build`. `doctor`, `new`, `check`, `pkg` and
    `internal merge-driver` build with no features.
 3. `check` and `doctor` never modify the project. `check` reports every
-   failing input, not the first.
+   failing input, including unlinked or undecodable component data.
 4. `--watch` counts only writes, waits for files to hold still for
    `QUIET`, and ignores hidden entries and `bin`, `obj`, `target` and
    `caches`, which a build writes itself.

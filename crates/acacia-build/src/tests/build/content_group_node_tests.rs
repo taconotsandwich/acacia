@@ -291,3 +291,96 @@ enabled = ["acacia-rendering2d"]
         "the reference table survives staging"
     );
 }
+
+#[cfg(feature = "acacia-rendering3d")]
+#[test]
+fn imported_node_with_invalid_directional_light_fails_staging() {
+    let dir = tempfile::tempdir().unwrap();
+    let project_dir = dir.path();
+    let id = AssetId::new();
+
+    std::fs::write(
+        project_dir.join("acacia.toml"),
+        format!(
+            r#"
+[project]
+name = "test"
+[engine]
+version = "0.1.0"
+
+[engine.packages]
+enabled = ["acacia-rendering3d"]
+
+[assets.labels]
+world = ["{id}"]
+
+[assets.content_groups.core]
+labels = ["world"]
+compression = "none"
+"#,
+        ),
+    )
+    .unwrap();
+    std::fs::create_dir_all(project_dir.join("assets")).unwrap();
+
+    let broken_light = acacia_node::parse_node_file(&format!(
+        r#"[node_file]
+id = "970d7a7d-b4bd-49b3-9eb4-e15172f8f039"
+name = "main"
+format_version = {NODE_FORMAT}
+
+[[node]]
+id = "c7c09921-4f8c-4c18-bf44-5327e97c6c87"
+name = "Directional Light"
+order = 0
+dimension = "3d"
+
+[node.transform_3d]
+position = [0.0, 0.0, 0.0]
+rotation = [0.0, 0.0, 0.0, 1.0]
+scale = [1.0, 1.0, 1.0]
+
+[node.components.DirectionalLight3D]
+atmosphere_light = "None"
+color = [1.0, 1.0, 1.0]
+intensity = 100000.0
+contact_shadows = false
+angular_diameter = 0.53
+shadow_resolution = 1024
+"#
+    ))
+    .unwrap();
+
+    let imported = acacia_node::binary::write_binary(&broken_light).unwrap();
+    write_node_import_output(
+        project_dir,
+        &test_target(),
+        id,
+        id,
+        "light.bin",
+        &imported,
+    );
+
+    write_project_registry(
+        project_dir,
+        &write_registry_toml(&[(id, "worlds/main.acacia")]),
+    );
+
+    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let err = build_and_pack_content_groups(&ctx)
+        .expect_err("a DirectionalLight3D missing casts_shadows must fail content-group staging")
+        .to_string();
+
+    assert!(
+        err.contains(
+            "component deserialization error: \
+             acacia_light3d::components::DirectionalLight3D: missing field `casts_shadows`"
+        ),
+        "must report the runtime deserialization error: {err}"
+    );
+    assert!(
+        err.contains("assets/worlds/main.acacia"),
+        "must name the asset path: {err}"
+    );
+    assert!(err.contains("Directional Light"), "must name the node: {err}");
+}
