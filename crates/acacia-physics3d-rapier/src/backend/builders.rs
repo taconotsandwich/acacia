@@ -1,4 +1,20 @@
-fn apply_mass_override(mass_override: Option<f32>, body_handle: RigidBodyHandle, backend: &mut RapierBackend3D) {
+use acacia_core::BodyType;
+use acacia_ecs::GlobalTransform3D;
+use acacia_physics_rapier::common::configure_joint_limits_and_motor;
+use acacia_physics_rapier::dim3::{body_type_to_rapier, interaction_groups, isometry_to_rapier, vec3_to_rapier};
+use acacia_physics3d::{
+    Collider3D as EcsCollider, ColliderProps3D, Joint3D, JointAxesMask3D, JointType3D, PhysicsConfig3D, Rigidbody3D,
+};
+use rapier3d::prelude::*;
+use smallvec::SmallVec;
+
+use super::RapierBackend3D;
+
+pub(super) fn apply_mass_override(
+    mass_override: Option<f32>,
+    body_handle: RigidBodyHandle,
+    backend: &mut RapierBackend3D,
+) {
     let Some(desired_mass) = mass_override else {
         return;
     };
@@ -39,7 +55,7 @@ fn apply_mass_override(mass_override: Option<f32>, body_handle: RigidBodyHandle,
     }
 }
 
-fn body_matches(body: &RigidBody, rb: &Rigidbody3D, pose: &Pose) -> bool {
+pub(super) fn body_matches(body: &RigidBody, rb: &Rigidbody3D, pose: &Pose) -> bool {
     let locked = body.locked_axes();
     body.position() == pose
         && body.next_position() == pose
@@ -83,7 +99,7 @@ pub fn build_rapier_collider(collider: &EcsCollider, props: Option<&ColliderProp
     build_rapier_collider_inner(collider, props, false)
 }
 
-fn build_rapier_collider_inner(
+pub(super) fn build_rapier_collider_inner(
     collider: &EcsCollider,
     props: Option<&ColliderProps3D>,
     force_convex_decomposition: bool,
@@ -103,8 +119,7 @@ fn build_rapier_collider_inner(
             if force_convex_decomposition {
                 ColliderBuilder::convex_decomposition(&rapier_verts, indices)
             } else {
-                ColliderBuilder::trimesh(rapier_verts, indices.clone())
-                    .unwrap_or_else(|_| ColliderBuilder::ball(0.5))
+                ColliderBuilder::trimesh(rapier_verts, indices.clone()).unwrap_or_else(|_| ColliderBuilder::ball(0.5))
             }
         }
         EcsCollider::Heightfield { heights, scale } => {
@@ -278,7 +293,7 @@ fn rapier_axes_from_mask(mask: JointAxesMask3D) -> JointAxesMask {
     result
 }
 
-fn collider_interaction_groups(props: Option<&ColliderProps3D>) -> InteractionGroups {
+pub(super) fn collider_interaction_groups(props: Option<&ColliderProps3D>) -> InteractionGroups {
     interaction_groups(props)
 }
 

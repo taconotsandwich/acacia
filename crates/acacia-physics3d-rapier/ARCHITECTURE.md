@@ -21,7 +21,7 @@ Package: `acacia-physics3d`. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `backend` | `RapierBackend3D` and its inherent Rapier-handle helpers; `src/backend/builders.rs` (body, collider and joint builders) is included into it |
+| `backend` | `RapierBackend3D` and its inherent Rapier-handle helpers; `builders` builds Rapier bodies, colliders and joints from the engine components (`build_rapier_body`, `build_rapier_collider`, `build_rapier_joint`) |
 | `backend::physics_backend` | `PhysicsBackend3D` implementation for `RapierBackend3D` |
 | `backend::events`, `backend::query` | Contact and trigger event building; raycasts, shapecasts, overlaps and depenetration |
 | `plugin` | `PhysicsPlugin3D` and `try_register_node_components` |

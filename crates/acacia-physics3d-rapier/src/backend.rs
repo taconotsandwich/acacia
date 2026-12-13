@@ -1,19 +1,13 @@
 //! Rapier 3D physics backend.
 
+pub mod builders;
 mod events;
 mod physics_backend;
 mod query;
 
-use acacia_core::{BodyType, Entity, PhysicsEventPhase};
-use acacia_ecs::GlobalTransform3D;
-use acacia_physics_rapier::common::configure_joint_limits_and_motor;
-use acacia_physics_rapier::dim3::{
-    RapierCore, body_type_to_rapier, interaction_groups, isometry_to_rapier, vec3_to_rapier,
-};
-use acacia_physics3d::{
-    Collider3D as EcsCollider, ColliderProps3D, CollisionEvent3D, Joint3D, JointAxesMask3D, JointType3D,
-    PhysicsConfig3D, Rigidbody3D, TriggerEvent3D,
-};
+use acacia_core::{Entity, PhysicsEventPhase};
+use acacia_physics_rapier::dim3::RapierCore;
+use acacia_physics3d::{CollisionEvent3D, TriggerEvent3D};
 use glam::Vec3;
 use rapier3d::prelude::*;
 use smallvec::SmallVec;
@@ -145,8 +139,6 @@ impl Default for RapierBackend3D {
         Self::new()
     }
 }
-
-::std::include!("backend/builders.rs");
 
 #[cfg(test)]
 #[path = "tests/backend/mod.rs"]

@@ -13,9 +13,10 @@ use acacia_physics3d::{
 use glam::{Quat, Vec3};
 use smallvec::SmallVec;
 
-use super::{
-    RapierBackend3D, apply_mass_override, body_matches, build_rapier_body, build_rapier_collider_inner,
-    build_rapier_joint, collider_interaction_groups,
+use super::RapierBackend3D;
+use super::builders::{
+    apply_mass_override, body_matches, build_rapier_body, build_rapier_collider_inner, build_rapier_joint,
+    collider_interaction_groups,
 };
 
 impl PhysicsBackend3D for RapierBackend3D {
