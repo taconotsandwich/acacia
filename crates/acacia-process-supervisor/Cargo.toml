@@ -5,7 +5,13 @@ edition = "2024"
 publish = false
 
 [features]
-trace = ["dep:tracing", "dep:tracing-subscriber", "dep:serde_json"]
+trace = [
+    "dep:tracing",
+    "dep:tracing-subscriber",
+    "tracing-subscriber/fmt",
+    "tracing-subscriber/env-filter",
+    "dep:serde_json",
+]
 
 [dependencies]
 acacia-file-lock = { path = "../acacia-file-lock" }

@@ -31,14 +31,17 @@ fn main() -> std::process::ExitCode {
             return std::process::ExitCode::FAILURE;
         }
     };
-    let _trace_guard =
-        match acacia_process_supervisor::init_process_tracing(acacia_process_supervisor::TraceConfig::new(trace_out)) {
-            Ok(guard) => guard,
-            Err(error) => {
-                eprintln!("acacia-import-worker: failed to initialize tracing: {error}");
-                return std::process::ExitCode::FAILURE;
-            }
-        };
+    let _trace_guard = match acacia_process_supervisor::init_process_logging(
+        acacia_process_supervisor::TraceConfig::new(trace_out),
+        "warn",
+        None,
+    ) {
+        Ok(guard) => guard,
+        Err(error) => {
+            eprintln!("acacia-import-worker: failed to initialize tracing: {error}");
+            return std::process::ExitCode::FAILURE;
+        }
+    };
     match acacia_import::run_import_worker_stdio() {
         Ok(()) => std::process::ExitCode::SUCCESS,
         Err(error) => {

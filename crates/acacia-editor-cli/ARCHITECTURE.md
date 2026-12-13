@@ -26,7 +26,7 @@ Package: `acacia-editor`. Zone: tooling.
 | Path | Responsibility |
 |---|---|
 | `src/interface.rs` | `EditorAction`, `cmd_editor`: option parsing, target resolution, batch and stream output |
-| `src/interface/lifecycle.rs` | Session start and reuse: `start_session`, `session_for_detached_run`, `spawn_session`, `ephemeral_socket` |
+| `src/interface/lifecycle.rs` | Session start and reuse: `start_session`, `session_for_detached_run`, `spawn_session` (renaming the host's stderr log to `host-<pid>.log`), `ephemeral_socket` |
 | `src/host.rs` | Headless host startup and `serve_headless` |
 | `src/editor.rs` | `InternalEditorAction`, `cmd_internal_editor`, `open_in_process`, `SessionDriver`, the component manifest for a project |
 | `src/package_editors.rs` | Generated `register` calls of the package editor crates |
@@ -92,6 +92,6 @@ command proceeds through `resolve_target` and `EditorClient`.
 
 ## Entry points
 
-- `cmd_editor`, `cmd_internal_editor`, `serve_headless`, called by
-  `acacia-cli`.
+- `cmd_editor`, `cmd_internal_editor`, `serve_headless`, and
+  `console_tracing_layer`, called by `acacia-cli`.
 - `open_in_process`, used by `acacia-dev-inspect`.

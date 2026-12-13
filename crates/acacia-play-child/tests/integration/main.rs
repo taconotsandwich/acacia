@@ -319,3 +319,125 @@ public sealed partial class ManagedMover : AcaciaScript3D, IUpdate {
     assert!(has(&backend, "Second"));
     backend.exit().unwrap();
 }
+
+#[test]
+fn play_child_warning_reaches_parent_stderr_while_ipc_stays_intact() {
+    use std::io::{BufRead, BufReader, Read, Write};
+    use std::process::{Command, Stdio};
+
+    use acacia_editor_play::ipc::{Request, RequestEnvelope, Response, ResponseEnvelope, decode, encode};
+
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path();
+    std::fs::write(
+        root.join("acacia.toml"),
+        "[project]\nname = \"play-logging-test\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n",
+    )
+    .unwrap();
+    let settings_dir = root.join("settings/project");
+    std::fs::create_dir_all(&settings_dir).unwrap();
+    let unknown_settings = settings_dir.join("unknown_provider.acaciadata");
+    std::fs::write(&unknown_settings, "value = 1\n").unwrap();
+    let mut write = acacia_asset::ProjectImportStore::begin_write(root).unwrap();
+    let _ = write.manifest_mut(&acacia_asset::ImportTarget::editor());
+    write.commit().unwrap();
+    let root = root.canonicalize().unwrap();
+
+    let world = acacia_node::parse_node_file(&format!(
+        r#"
+[node_file]
+id = "44000000-0000-0000-0000-000000000000"
+name = "play-logging-world"
+format_version = {node_format}
+[[node]]
+id = "44000000-0000-0000-0000-000000000001"
+name = "WarnNode"
+dimension = "3d"
+"#,
+        node_format = acacia_node::NODE_FILE_FORMAT
+    ))
+    .unwrap();
+
+    let mut child = Command::new(env!("CARGO_BIN_EXE_acacia-play-child"))
+        .env_remove("RUST_LOG")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut stdin = child.stdin.take().unwrap();
+    let mut stdout = BufReader::new(child.stdout.take().unwrap());
+    let mut stderr = child.stderr.take().unwrap();
+
+    let send = |stdin: &mut std::process::ChildStdin,
+                stdout: &mut BufReader<std::process::ChildStdout>,
+                id: u64,
+                request: Request|
+     -> ResponseEnvelope {
+        let frame = encode(&RequestEnvelope::call(id, request)).unwrap();
+        stdin.write_all(frame.as_bytes()).unwrap();
+        stdin.flush().unwrap();
+        let mut line = String::new();
+        let read = stdout.read_line(&mut line).unwrap();
+        assert!(read > 0, "play child closed stdout before answering request {id}");
+        let envelope: ResponseEnvelope =
+            decode(&line).unwrap_or_else(|error| panic!("corrupt IPC stdout line {line:?}: {error}"));
+        assert_eq!(envelope.id, Some(id));
+        envelope
+    };
+
+    let warned = send(
+        &mut stdin,
+        &mut stdout,
+        1,
+        Request::Enter {
+            world: world.clone(),
+            project_root: root.clone(),
+        },
+    );
+    assert!(matches!(warned.response, Response::Step(Err(_))), "{warned:?}");
+
+    std::fs::remove_file(root.join("settings/project/unknown_provider.acaciadata")).unwrap();
+    let entered = send(
+        &mut stdin,
+        &mut stdout,
+        2,
+        Request::Enter {
+            world,
+            project_root: root,
+        },
+    );
+    assert!(matches!(entered.response, Response::Step(Ok(_))), "{entered:?}");
+
+    let snapped = send(&mut stdin, &mut stdout, 3, Request::Snapshot);
+    match snapped.response {
+        Response::Snapshot(Ok(snapshot)) => {
+            assert!(
+                snapshot.nodes.iter().any(|node| node.name.as_ref() == "WarnNode"),
+                "{snapshot:?}"
+            );
+        }
+        other => panic!("unexpected snapshot response: {other:?}"),
+    }
+
+    let shutdown = send(&mut stdin, &mut stdout, 4, Request::Shutdown);
+    assert!(matches!(shutdown.response, Response::ShutdownAck), "{shutdown:?}");
+    drop(stdin);
+
+    let mut trailing = String::new();
+    stdout.read_to_string(&mut trailing).unwrap();
+    assert!(trailing.is_empty(), "unexpected trailing stdout: {trailing:?}");
+
+    let status = child.wait().unwrap();
+    let mut stderr_text = String::new();
+    stderr.read_to_string(&mut stderr_text).unwrap();
+    assert!(status.success(), "play child exited {status}: {stderr_text}");
+    assert!(
+        stderr_text.contains("Cannot load settings 'unknown_provider'"),
+        "expected play child warning on stderr: {stderr_text}"
+    );
+    assert!(
+        !stderr_text.contains("\x1b["),
+        "piped stderr should not emit ANSI: {stderr_text}"
+    );
+}

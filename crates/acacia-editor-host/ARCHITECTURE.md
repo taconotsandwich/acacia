@@ -38,7 +38,7 @@ Package: `acacia-editor`. Zone: tooling.
 | Module | Responsibility |
 |---|---|
 | `startup`, `project_init`, `project_packages`, `new_project` | Startup preparation, dock setup, project creation (`NewProjectDraft`, `NewProjectTemplate`), editor build manifest validation and package changes |
-| `editor_services`, `background_work`, `notifications` | `EditorServices`, `ImportObserver`, `BackgroundWorkCoordinator`, `NotificationQueue` |
+| `editor_services`, `background_work`, `logs`, `notifications` | `EditorServices`, `ImportObserver`, `BackgroundWorkCoordinator`, `LogService` and headless `console_tracing_layer`, `NotificationQueue` |
 | `session_thread`, `snapshot_queries` | `SessionThread`, `SessionHandle`, `SessionReply`, `SnapshotQueryRouter` |
 | `control`, `live_routes`, `live_response` | Unix socket server with `ControlLimits` and `ControlGuard`; `ControlRoute` |
 | `builds`, `script_build`, `play_builds` | `BuildService` and its workers; the play build gate |
@@ -143,8 +143,8 @@ Package: `acacia-editor`. Zone: tooling.
 
 ## Entry points
 
-- `SessionThread::spawn_services` with a constructor that builds
-  `EditorServices`: `prepare_editor` and `EditorServices::new` in the
-  windowed editor, `EditorServices::headless` in the headless host.
+- `SessionThread::spawn_services` with `EditorServices`: `prepare_editor`
+  and `EditorServices::new` in the windowed editor, `EditorServices::headless`
+  (subscribed to `logs::console_tracing_layer`) in the headless host.
 - `SessionThread::spawn` for a bare session (internal session, replay).
 - `control::spawn` for the live control socket.

@@ -34,7 +34,7 @@ Package: none. Zone: tooling.
 | `morph_bindings` | Republishes morph binding descriptors after each commit for the managed source generator |
 | `watcher`, `systems`, `plugin` | `AssetWatcher`, `poll_watcher_system`, `AssetWatcherPlugin` |
 | `rename_detect` | `RenameDetector`, rename detection by content hash |
-| `src/bin/acacia-import-worker.rs` | The worker binary (`import-worker`) |
+| `src/bin/acacia-import-worker.rs` | The worker binary (`import-worker`), initialized with stderr `init_process_logging` (`warn`) |
 
 ## Key types
 

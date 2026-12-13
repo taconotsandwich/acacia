@@ -316,3 +316,54 @@ fn build_player_route_starts_a_job_with_processors_around_it() {
     );
     services.shutdown_with_host();
 }
+
+#[test]
+fn headless_services_capture_tracing_warnings_for_console_queries() {
+    use acacia_editor_protocol::{EditorHostRequest, routes::api};
+    use tracing_subscriber::layer::SubscriberExt;
+
+    let subscriber = tracing_subscriber::registry().with(crate::logs::console_tracing_layer());
+    tracing::subscriber::with_default(subscriber, || {
+        let services = Rc::new(EditorServices::headless(EditorSession::new()).unwrap());
+        services.deliver_editor_events();
+        let host = acacia_editor::host::EditorHost::new();
+        let metrics = crate::render_coordinator::tick::EditorSurfaceMetrics {
+            world: None,
+            asset_preview: None,
+            game_view: None,
+        };
+        tracing::warn!(
+            target: "acacia::test_headless_console",
+            "headless tracing warning reaches console"
+        );
+        let request = EditorHostRequest::new(api::DIAGNOSTICS_EDITOR_CONSOLE_GET_ENTRIES);
+        let response = services.dispatch(&host, metrics, &request);
+        assert!(response.is_success(), "{response:?}");
+        let entries = serde_json::to_value(&response.value).unwrap();
+        let entries = entries.as_array().expect("console entry array");
+        assert!(
+            entries.iter().any(|entry| {
+                entry["level"] == "Warn"
+                    && entry["source"] == "acacia::test_headless_console"
+                    && entry["message"] == "headless tracing warning reaches console"
+            }),
+            "tracing warning missing from console entries: {entries:?}"
+        );
+        services.deliver_editor_events();
+        let page = services
+            .agentic_board
+            .events()
+            .observe(acacia_editor_protocol::agentic::ObserveArguments {
+                topic: Some("console.changed".into()),
+                limit: Some(16),
+                ..Default::default()
+            })
+            .unwrap();
+        let events = page["events"].as_array().expect("console.changed events");
+        assert!(
+            events.iter().any(|event| event["topic"] == "console.changed"),
+            "console.changed event missing: {page}"
+        );
+        services.shutdown();
+    });
+}

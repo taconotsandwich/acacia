@@ -2,7 +2,7 @@ use std::{
     ffi::OsString,
     fmt,
     fs::{self, File, OpenOptions},
-    io::{self, Write},
+    io::{self, IsTerminal, Write},
     path::{Path, PathBuf},
     sync::{
         Arc, Mutex,
@@ -16,7 +16,8 @@ use serde::Serialize;
 use serde_json::{Map, Value};
 use tracing::{field::Visit, span};
 use tracing_subscriber::{
-    layer::{self, SubscriberExt},
+    EnvFilter, Registry,
+    layer::{self, Layer, SubscriberExt},
     registry::LookupSpan,
 };
 
@@ -220,15 +221,55 @@ where
     }
 }
 
-/// Initialize multi-process Chrome/Perfetto tracing when `config.trace_out`
-/// or `ACACIA_TRACE_OUT` is configured.
-pub fn init_process_tracing(config: TraceConfig) -> io::Result<Option<TraceGuard>> {
+/// Initialize process stderr logging and optional multi-process Chrome/Perfetto
+/// tracing on a single subscriber.
+///
+/// The `fmt` layer writes to stderr (with ANSI styling only when stderr is a
+/// terminal) under its own per-layer [`EnvFilter`] loaded from `RUST_LOG`,
+/// falling back to `default_filter` when unset or blank. When
+/// `config.trace_out` or `ACACIA_TRACE_OUT` is configured, a
+/// [`TraceWriterLayer`] attaches unfiltered so spans record regardless of the
+/// stderr filter. An optional `extra_layer` attaches to the same registry
+/// unfiltered.
+pub fn init_process_logging(
+    config: TraceConfig,
+    default_filter: &str,
+    extra_layer: Option<Box<dyn Layer<Registry> + Send + Sync>>,
+) -> io::Result<Option<TraceGuard>> {
+    let filter = resolve_env_filter(default_filter)?;
+    let (trace_layer, guard) = prepare_trace_layer(config)?;
+    let fmt_layer = tracing_subscriber::fmt::layer()
+        .with_writer(io::stderr)
+        .with_ansi(io::stderr().is_terminal())
+        .with_filter(filter);
+    let subscriber = tracing_subscriber::registry()
+        .with(extra_layer)
+        .with(fmt_layer)
+        .with(trace_layer);
+    let _ = tracing::subscriber::set_global_default(subscriber);
+    Ok(guard)
+}
+
+fn resolve_env_filter(default_filter: &str) -> io::Result<EnvFilter> {
+    resolve_env_filter_from(default_filter, std::env::var(EnvFilter::DEFAULT_ENV).ok().as_deref())
+}
+
+pub(crate) fn resolve_env_filter_from(default_filter: &str, rust_log: Option<&str>) -> io::Result<EnvFilter> {
+    let default =
+        EnvFilter::try_new(default_filter).map_err(|error| io::Error::new(io::ErrorKind::InvalidInput, error))?;
+    match rust_log.map(str::trim).filter(|value| !value.is_empty()) {
+        Some(value) => Ok(EnvFilter::try_new(value).unwrap_or(default)),
+        None => Ok(default),
+    }
+}
+
+fn prepare_trace_layer(config: TraceConfig) -> io::Result<(Option<TraceWriterLayer>, Option<TraceGuard>)> {
     let raw_out = config
         .trace_out
         .or_else(|| std::env::var_os(TRACE_OUT_ENV).map(PathBuf::from))
         .filter(|path| !path.as_os_str().is_empty());
     let Some(raw_out) = raw_out else {
-        return Ok(None);
+        return Ok((None, None));
     };
     let output_path = std::path::absolute(&raw_out)?;
     let env_out = std::env::var_os(TRACE_OUT_ENV)
@@ -251,14 +292,14 @@ pub fn init_process_tracing(config: TraceConfig) -> io::Result<Option<TraceGuard
 
     let layer = TraceWriterLayer::new(output_path, epoch_ns);
     let shared = Arc::clone(&layer.shared);
-    let subscriber = tracing_subscriber::registry().with(layer);
-    let _ = tracing::subscriber::set_global_default(subscriber);
-
-    Ok(Some(TraceGuard {
-        shared,
-        is_root,
-        finalized: false,
-    }))
+    Ok((
+        Some(layer),
+        Some(TraceGuard {
+            shared,
+            is_root,
+            finalized: false,
+        }),
+    ))
 }
 
 /// Merge all JSONL sidecar duration events for `path` into valid Chrome Trace JSON

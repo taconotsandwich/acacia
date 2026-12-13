@@ -4,6 +4,7 @@ pub mod editor;
 pub mod error;
 
 pub use acacia_editor::project::EnvOverrides;
+pub use acacia_editor_host::logs::console_tracing_layer;
 pub use acacia_editor_host::managed_editor::enable_modifiable_assemblies;
 pub use editor::{InternalEditorAction, cmd_internal_editor, open_in_process};
 mod host;

@@ -23,7 +23,7 @@ Package: `acacia-editor`. Zone: tooling.
 
 | Module | Responsibility |
 |---|---|
-| `main` (`src/main.rs`) | Option parsing, tracing, target resolution, `serve_stdio` and `serve_http` |
+| `main` (`src/main.rs`) | Option parsing, stderr logging and tracing (`init_process_logging`, default `warn`), target resolution, `serve_stdio` and `serve_http` |
 | `server` | `EditorMcpServer`, the `rmcp` handler, and `REQUEST_TIMEOUT` |
 | `tools` | `tool_list`, `build_request`, `call_tool` and image extraction |
 | `http` | `bind`, `serve_on`, `access_for`, `Access`, `HttpToken`, `TlsFiles`, the token gate and the TLS accept loop |
@@ -66,7 +66,8 @@ Package: `acacia-editor`. Zone: tooling.
 - `src/tests/`: option parsing, request building, tool results, token
   access and agent task flows against test hosts.
 - `tests/integration/`: the binary as a process, including HTTP access,
-  token files, TLS and read-only tokens.
+  token files, TLS, read-only tokens, tracing, and stderr logging under
+  `RUST_LOG` without corrupting stdio.
 - Step: `fast.editor-mcp-tests`.
 
 ## Entry points

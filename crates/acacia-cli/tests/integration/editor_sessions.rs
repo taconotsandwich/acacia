@@ -472,3 +472,187 @@ fn a_temporary_session_stays_up_until_a_job_has_really_finished() {
         "the temporary session is still registered"
     );
 }
+
+fn run_default_log(project: &Path, arguments: &[&str]) -> Output {
+    prepare_pinned_dotnet_sdk();
+    let stdout = tempfile::tempfile().unwrap();
+    let stderr = tempfile::tempfile().unwrap();
+    let mut child = Command::new(env!("CARGO_BIN_EXE_acacia"))
+        .current_dir(project)
+        .env_remove("RUST_LOG")
+        .args(arguments)
+        .stdin(Stdio::null())
+        .stdout(stdout.try_clone().unwrap())
+        .stderr(stderr.try_clone().unwrap())
+        .spawn()
+        .unwrap();
+    if child.wait_timeout(Duration::from_secs(45)).unwrap().is_none() {
+        child.kill().unwrap();
+        child.wait().unwrap();
+        panic!("CLI timed out: {arguments:?}");
+    }
+    use std::io::{Read, Seek};
+    let mut stdout = stdout;
+    let mut stderr = stderr;
+    stdout.rewind().unwrap();
+    stderr.rewind().unwrap();
+    let mut output = Output {
+        status: child.wait().unwrap(),
+        stdout: Vec::new(),
+        stderr: Vec::new(),
+    };
+    stdout.read_to_end(&mut output.stdout).unwrap();
+    stderr.read_to_end(&mut output.stderr).unwrap();
+    output
+}
+
+#[test]
+fn headless_runs_and_batches_print_warnings_on_stderr_while_stdout_stays_json() {
+    let temp = tempfile::tempdir().unwrap();
+    let project = temp.path();
+    project_fixture(project);
+    fs::create_dir_all(project.join(".acacia/editor")).unwrap();
+    fs::write(project.join(".acacia/editor/jobs"), b"blocker").unwrap();
+
+    let snapshot = "Acacia.Editor.Headless.Snapshot";
+    let single = run_default_log(project, &["editor", "headless", "run", snapshot]);
+    let single_stdout = String::from_utf8(single.stdout).unwrap();
+    let single_stderr = String::from_utf8(single.stderr).unwrap();
+    assert!(
+        single.status.success(),
+        "stdout: {single_stdout}\nstderr: {single_stderr}"
+    );
+    let parsed: Value = serde_json::from_str(&single_stdout).expect("single stdout parses as JSON");
+    assert_eq!(parsed["status"], "succeeded", "{parsed}");
+    assert!(
+        single_stderr.contains("Cannot record an editor job"),
+        "expected warning on stderr: {single_stderr}"
+    );
+    assert!(
+        !single_stderr.contains("\x1b["),
+        "piped stderr should not emit ANSI: {single_stderr}"
+    );
+
+    let console_get = "Acacia.Editor.Diagnostics.EditorConsole.GetEntries";
+    let batch = json!([
+        {"operation": snapshot},
+        {"operation": console_get}
+    ])
+    .to_string();
+    let batch_output = run_default_log(project, &["editor", "headless", "run", "--batch", &batch]);
+    let batch_stdout = String::from_utf8(batch_output.stdout).unwrap();
+    let batch_stderr = String::from_utf8(batch_output.stderr).unwrap();
+    assert!(
+        batch_output.status.success(),
+        "stdout: {batch_stdout}\nstderr: {batch_stderr}"
+    );
+    let parsed_batch: Value = serde_json::from_str(&batch_stdout).expect("batch stdout parses as JSON");
+    assert_eq!(parsed_batch["status"], "succeeded", "{parsed_batch}");
+    assert!(
+        batch_stderr.contains("Cannot record an editor job"),
+        "expected batch warning on stderr: {batch_stderr}"
+    );
+    let entries = parsed_batch["result"]["results"][1]["value"]
+        .as_array()
+        .expect("console entries array");
+    assert!(
+        entries.iter().any(|entry| {
+            entry["level"] == "Warn"
+                && entry["message"]
+                    .as_str()
+                    .is_some_and(|message| message.contains("Cannot record an editor job"))
+        }),
+        "tracing warning missing from headless batch console entries: {entries:?}"
+    );
+}
+
+#[test]
+fn persistent_session_log_is_named_after_host_pid_and_captures_warnings_and_console_entries() {
+    let temp = tempfile::tempdir().unwrap();
+    let project = temp.path();
+    project_fixture(project);
+
+    let start_output = run_default_log(project, &["editor", "headless", "run", "session.start"]);
+    let start_stdout = String::from_utf8(start_output.stdout).unwrap();
+    let start_stderr = String::from_utf8(start_output.stderr).unwrap();
+    assert!(
+        start_output.status.success(),
+        "stdout: {start_stdout}\nstderr: {start_stderr}"
+    );
+    let started: Value = serde_json::from_str(&start_stdout).unwrap();
+    let host_pid = started["pid"].as_u64().expect("session.start reports host pid");
+    let session = Session {
+        project,
+        id: started["session"].as_str().unwrap().into(),
+        socket: started["socket"].as_str().unwrap().into(),
+    };
+
+    let sessions_dir = project.join(".acacia/editor/sessions");
+    let expected_log = sessions_dir.join(format!("host-{host_pid}.log"));
+    assert!(
+        expected_log.exists(),
+        "expected host log at {}, found: {:?}",
+        expected_log.display(),
+        fs::read_dir(&sessions_dir)
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name())
+            .collect::<Vec<_>>()
+    );
+    let host_logs: Vec<_> = fs::read_dir(&sessions_dir)
+        .unwrap()
+        .filter_map(|entry| {
+            let name = entry.unwrap().file_name().to_string_lossy().into_owned();
+            (name.starts_with("host-") && name.ends_with(".log")).then_some(name)
+        })
+        .collect();
+    assert_eq!(host_logs, vec![format!("host-{host_pid}.log")]);
+
+    fs::write(project.join(".acacia/editor/jobs"), b"blocker").unwrap();
+    let snapshot = success(
+        project,
+        &[
+            "editor",
+            "headless",
+            "--session",
+            &session.id,
+            "run",
+            "Acacia.Editor.Headless.Snapshot",
+        ],
+    );
+    assert_eq!(snapshot["status"], "succeeded", "{snapshot}");
+
+    let console = success(
+        project,
+        &[
+            "editor",
+            "headless",
+            "--session",
+            &session.id,
+            "run",
+            "Acacia.Editor.Diagnostics.EditorConsole.GetEntries",
+        ],
+    );
+    let entries = console["result"]["value"].as_array().expect("console entries");
+    assert!(
+        entries.iter().any(|entry| {
+            entry["level"] == "Warn"
+                && entry["message"]
+                    .as_str()
+                    .is_some_and(|message| message.contains("Cannot record an editor job"))
+        }),
+        "tracing warning missing from persistent session console entries: {entries:?}"
+    );
+
+    drop(session);
+    let host_log = fs::read_to_string(&expected_log).unwrap();
+    assert!(
+        host_log.contains("editor host startup settled"),
+        "expected info startup log in {}: {host_log}",
+        expected_log.display()
+    );
+    assert!(
+        host_log.contains("Cannot record an editor job"),
+        "expected warning in {}: {host_log}",
+        expected_log.display()
+    );
+}

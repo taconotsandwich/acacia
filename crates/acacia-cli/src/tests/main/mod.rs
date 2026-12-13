@@ -383,3 +383,27 @@ fn build_takes_an_import_cache_retry() {
     assert_eq!(import_cache_retry, Some(ImportCacheRetry::Once));
     assert!(Cli::try_parse_from(["acacia", "build", "--import-cache-retry", "always"]).is_err());
 }
+
+#[test]
+fn default_log_filter_uses_warn_and_switches_to_info_for_editor_host() {
+    let doctor = Cli::try_parse_from(["acacia", "doctor"]).unwrap();
+    assert_eq!(default_log_filter(&doctor.command), "warn");
+
+    #[cfg(feature = "editor")]
+    {
+        let headless = Cli::try_parse_from(["acacia", "editor", "headless", "run", "session.status"]).unwrap();
+        assert_eq!(default_log_filter(&headless.command), "warn");
+
+        let host = Cli::try_parse_from([
+            "acacia",
+            "internal",
+            "editor-host",
+            "--project",
+            ".",
+            "--socket",
+            "editor.sock",
+        ])
+        .unwrap();
+        assert_eq!(default_log_filter(&host.command), "info");
+    }
+}
