@@ -244,3 +244,42 @@
             Ok(2)
         );
     }
+
+    #[test]
+    fn hash_set_remove_and_clear_update_entries_and_stamps() {
+        let mut fields = DynamicScriptFields::default();
+        fields.set(
+            7,
+            "Tags".into(),
+            DynamicFieldValue::binary(set_f32(&[1.0, 2.0])),
+        );
+        let initial_version = fields.get_version(7, "Tags").unwrap();
+
+        assert_eq!(
+            fields.hash_set_remove(7, "Tags", DYNAMIC_TAG_F32, &9.0f32.to_le_bytes()),
+            Ok(false)
+        );
+        assert_eq!(fields.get_version(7, "Tags"), Some(initial_version));
+
+        assert_eq!(
+            fields.hash_set_remove(7, "Tags", DYNAMIC_TAG_F32, &1.0f32.to_le_bytes()),
+            Ok(true)
+        );
+        let removed_version = fields.get_version(7, "Tags").unwrap();
+        assert!(removed_version > initial_version);
+        assert_eq!(fields.hash_set_count(7, "Tags", DYNAMIC_TAG_F32), Ok(1));
+        assert!(!fields
+            .hash_set_contains(7, "Tags", DYNAMIC_TAG_F32, &1.0f32.to_le_bytes())
+            .unwrap());
+        assert!(fields
+            .hash_set_contains(7, "Tags", DYNAMIC_TAG_F32, &2.0f32.to_le_bytes())
+            .unwrap());
+
+        assert_eq!(fields.hash_set_clear(7, "Tags", DYNAMIC_TAG_F32), Ok(true));
+        let cleared_version = fields.get_version(7, "Tags").unwrap();
+        assert!(cleared_version > removed_version);
+        assert_eq!(fields.hash_set_count(7, "Tags", DYNAMIC_TAG_F32), Ok(0));
+
+        assert_eq!(fields.hash_set_clear(7, "Tags", DYNAMIC_TAG_F32), Ok(false));
+        assert_eq!(fields.get_version(7, "Tags"), Some(cleared_version));
+    }
