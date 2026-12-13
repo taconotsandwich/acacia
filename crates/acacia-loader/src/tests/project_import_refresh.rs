@@ -152,3 +152,388 @@ fn replacing_imports_during_a_load_cannot_restore_the_old_generation() {
     resume_tx.send(()).unwrap();
     settle(&server, &handle, "new");
 }
+
+struct DepGameLoader;
+impl AssetLoader for DepGameLoader {
+    type Asset = GameData;
+    fn load(&self, bytes: &[u8], ctx: &mut LoadContext) -> Result<GameData, AssetError> {
+        let text = String::from_utf8(bytes.to_vec()).unwrap();
+        if let Some((dep_str, value)) = text.split_once('|') {
+            ctx.add_dependency(dep_str.parse::<AssetId>().unwrap());
+            Ok(GameData(value.to_string()))
+        } else {
+            Ok(GameData(text))
+        }
+    }
+    fn extensions(&self) -> &[&str] {
+        &["acaciadata"]
+    }
+}
+
+fn publish_records(project: &Path, target: &ImportTarget, records: &[(&str, &str, &[u8], &[AssetId])]) -> Vec<AssetId> {
+    let mut write = ProjectImportStore::begin_write(project).unwrap();
+    let savepoint = write.begin_savepoint().unwrap();
+    let mut staged_paths = Vec::with_capacity(records.len());
+    let mut ids = Vec::with_capacity(records.len());
+    for (index, (path, type_name, bytes, _)) in records.iter().enumerate() {
+        let id = write.registry_mut().register_authored_source(path, *type_name).unwrap();
+        let staged = savepoint.output_dir().join(format!("item-{index}.bin"));
+        std::fs::write(&staged, bytes).unwrap();
+        staged_paths.push(staged);
+        ids.push(id);
+    }
+    let prepared = savepoint.prepare(&staged_paths).unwrap();
+    let digests: Vec<_> = prepared
+        .outputs()
+        .map(|output| output.object_sha256().clone())
+        .collect();
+    for ((id, digest), (path, type_name, bytes, deps)) in ids.iter().copied().zip(digests).zip(records.iter()) {
+        let asset_dependencies: Vec<_> = deps
+            .iter()
+            .copied()
+            .map(|dep| acacia_asset::ImportAssetDependency::new(dep, None, Vec::new()).unwrap())
+            .collect();
+        write
+            .manifest_mut(target)
+            .upsert(ImportRecord {
+                action: ImportActionIdentity::new(
+                    ImportPrimaryInput::new(id, AssetKey::project(*path).unwrap(), hash_bytes(bytes)).unwrap(),
+                    vec![],
+                    asset_dependencies,
+                    ImporterSettings::empty(),
+                    target.clone(),
+                    ImporterActionIdentity::new(
+                        "test",
+                        "1",
+                        "data",
+                        "acacia-loader",
+                        "test-engine",
+                        ImporterImplementation::BuiltIn,
+                    )
+                    .unwrap(),
+                )
+                .unwrap(),
+                outputs: vec![ManifestOutput {
+                    asset_id: id,
+                    subasset: None,
+                    type_name: (*type_name).into(),
+                    object_sha256: digest,
+                    dependencies: deps.to_vec(),
+                }],
+            })
+            .unwrap();
+    }
+    write.publish_savepoint(prepared).unwrap();
+    write.commit().unwrap();
+    ids
+}
+
+fn settle_all(server: &AssetServer, expected: &[(&Handle<GameData>, &str)]) {
+    let deadline = Instant::now() + Duration::from_secs(5);
+    loop {
+        server.process_dependencies();
+        let ready = !server.has_loads_in_flight()
+            && !server.has_pending_import_refreshes()
+            && expected
+                .iter()
+                .all(|(handle, value)| handle.get().is_some_and(|data| data.0 == *value));
+        if ready {
+            return;
+        }
+        assert!(Instant::now() < deadline, "assets did not settle");
+        std::thread::yield_now();
+    }
+}
+
+#[test]
+fn import_refreshes_reload_dependencies_before_dependents() {
+    for catalog_deps in [true, false] {
+        for trial in 0..8 {
+            let project = tempfile::tempdir().unwrap();
+            let target = ImportTarget::editor();
+            let shader_path = format!("assets/shader_{trial}.acaciadata");
+            let mat_shader_path = format!("assets/mat_shader_{trial}.acaciadata");
+            let mat_inst_path = format!("assets/mat_inst_{trial}.acaciadata");
+
+            let ids = publish_records(
+                project.path(),
+                &target,
+                &[
+                    (&shader_path, "GameData", b"shader-v1", &[]),
+                    (&mat_shader_path, "GameData", b"mat-shader-v1", &[]),
+                    (&mat_inst_path, "GameData", b"mat-inst-v1", &[]),
+                ],
+            );
+            let [shader_id, mat_shader_id, mat_inst_id] = [ids[0], ids[1], ids[2]];
+
+            let mat_shader_v1 = if catalog_deps {
+                "mat-shader-v1".to_string()
+            } else {
+                format!("{shader_id}|mat-shader-v1")
+            };
+            let mat_inst_v1 = if catalog_deps {
+                "mat-inst-v1".to_string()
+            } else {
+                format!("{mat_shader_id}|mat-inst-v1")
+            };
+            let shader_dep = if catalog_deps { &[shader_id][..] } else { &[] };
+            let mat_shader_dep = if catalog_deps { &[mat_shader_id][..] } else { &[] };
+            publish_records(
+                project.path(),
+                &target,
+                &[
+                    (&shader_path, "GameData", b"shader-v1", &[]),
+                    (&mat_shader_path, "GameData", mat_shader_v1.as_bytes(), shader_dep),
+                    (&mat_inst_path, "GameData", mat_inst_v1.as_bytes(), mat_shader_dep),
+                ],
+            );
+
+            let mut server = AssetServer::new();
+            server.register_loader(DepGameLoader);
+            mount(&mut server, project.path());
+            let mat_inst = server.load::<GameData>(mat_inst_id);
+            let mat_shader = server.load::<GameData>(mat_shader_id);
+            let shader = server.load::<GameData>(shader_id);
+            settle_all(
+                &server,
+                &[
+                    (&shader, "shader-v1"),
+                    (&mat_shader, "mat-shader-v1"),
+                    (&mat_inst, "mat-inst-v1"),
+                ],
+            );
+            server.drain_events();
+
+            let mat_shader_v2 = if catalog_deps {
+                "mat-shader-v2".to_string()
+            } else {
+                format!("{shader_id}|mat-shader-v2")
+            };
+            let mat_inst_v2 = if catalog_deps {
+                "mat-inst-v2".to_string()
+            } else {
+                format!("{mat_shader_id}|mat-inst-v2")
+            };
+            publish_records(
+                project.path(),
+                &target,
+                &[
+                    (&shader_path, "GameData", b"shader-v2", &[]),
+                    (&mat_shader_path, "GameData", mat_shader_v2.as_bytes(), shader_dep),
+                    (&mat_inst_path, "GameData", mat_inst_v2.as_bytes(), mat_shader_dep),
+                ],
+            );
+            mount(&mut server, project.path());
+            settle_all(
+                &server,
+                &[
+                    (&shader, "shader-v2"),
+                    (&mat_shader, "mat-shader-v2"),
+                    (&mat_inst, "mat-inst-v2"),
+                ],
+            );
+
+            let reloaded: Vec<AssetId> = server
+                .drain_events()
+                .into_iter()
+                .filter_map(|event| match event {
+                    crate::AssetEvent::Reloaded { id } => Some(id),
+                    _ => None,
+                })
+                .collect();
+            assert_eq!(
+                reloaded,
+                vec![shader_id, mat_shader_id, mat_inst_id],
+                "catalog_deps={catalog_deps}, trial={trial}: dependencies must reload before dependents"
+            );
+        }
+    }
+}
+
+#[test]
+fn import_refreshes_terminate_when_reloaded_assets_form_a_dependency_cycle() {
+    let project = tempfile::tempdir().unwrap();
+    let target = ImportTarget::editor();
+    let ids = publish_records(
+        project.path(),
+        &target,
+        &[
+            ("assets/a.acaciadata", "GameData", b"a-v1", &[]),
+            ("assets/b.acaciadata", "GameData", b"b-v1", &[]),
+        ],
+    );
+    let [a_id, b_id] = [ids[0], ids[1]];
+
+    let mut server = AssetServer::new();
+    server.register_loader(GameLoader);
+    mount(&mut server, project.path());
+    let a = server.load::<GameData>(a_id);
+    let b = server.load::<GameData>(b_id);
+    settle_all(&server, &[(&a, "a-v1"), (&b, "b-v1")]);
+
+    publish_records(
+        project.path(),
+        &target,
+        &[
+            ("assets/a.acaciadata", "GameData", b"a-v2", &[b_id]),
+            ("assets/b.acaciadata", "GameData", b"b-v2", &[a_id]),
+        ],
+    );
+    mount(&mut server, project.path());
+    settle_all(&server, &[(&a, "a-v2"), (&b, "b-v2")]);
+}
+
+#[cfg(feature = "async-loading")]
+#[test]
+fn import_refreshes_defer_dependents_while_a_dependency_reload_is_parked() {
+    use std::sync::{Mutex, mpsc};
+
+    struct IncludeData;
+    impl acacia_core::Resource for IncludeData {}
+    impl acacia_core::Asset for IncludeData {
+        const TYPE_NAME: &'static str = "IncludeData";
+    }
+
+    struct BlockingIncludeLoader {
+        started: mpsc::Sender<()>,
+        resume: Mutex<mpsc::Receiver<()>>,
+    }
+    impl AssetLoader for BlockingIncludeLoader {
+        type Asset = IncludeData;
+        fn load(&self, _: &[u8], _: &mut LoadContext) -> Result<IncludeData, AssetError> {
+            self.started.send(()).unwrap();
+            self.resume
+                .lock()
+                .unwrap()
+                .recv_timeout(Duration::from_secs(5))
+                .unwrap();
+            Ok(IncludeData)
+        }
+        fn extensions(&self) -> &[&str] {
+            &["wgsl"]
+        }
+    }
+
+    let project = tempfile::tempdir().unwrap();
+    let target = ImportTarget::editor();
+    let ids = publish_records(
+        project.path(),
+        &target,
+        &[
+            ("assets/shader.acaciadata", "GameData", b"shader-v1", &[]),
+            ("assets/mat_shader.acaciadata", "GameData", b"mat-shader-v1", &[]),
+            ("assets/mat_inst.acaciadata", "GameData", b"mat-inst-v1", &[]),
+        ],
+    );
+    let [shader_id, mat_shader_id, mat_inst_id] = [ids[0], ids[1], ids[2]];
+    publish_records(
+        project.path(),
+        &target,
+        &[
+            ("assets/shader.acaciadata", "GameData", b"shader-v1", &[]),
+            (
+                "assets/mat_shader.acaciadata",
+                "GameData",
+                b"mat-shader-v1",
+                &[shader_id],
+            ),
+            (
+                "assets/mat_inst.acaciadata",
+                "GameData",
+                b"mat-inst-v1",
+                &[mat_shader_id],
+            ),
+        ],
+    );
+
+    let (started_tx, started_rx) = mpsc::channel();
+    let (resume_tx, resume_rx) = mpsc::channel();
+    let mut server = AssetServer::new();
+    server.register_loader(GameLoader);
+    server.register_loader(BlockingIncludeLoader {
+        started: started_tx,
+        resume: Mutex::new(resume_rx),
+    });
+    mount(&mut server, project.path());
+    let mat_inst = server.load::<GameData>(mat_inst_id);
+    let mat_shader = server.load::<GameData>(mat_shader_id);
+    let shader = server.load::<GameData>(shader_id);
+    settle_all(
+        &server,
+        &[
+            (&shader, "shader-v1"),
+            (&mat_shader, "mat-shader-v1"),
+            (&mat_inst, "mat-inst-v1"),
+        ],
+    );
+    server.drain_events();
+
+    let include_id = {
+        let mut write = ProjectImportStore::begin_write(project.path()).unwrap();
+        let id = write
+            .registry_mut()
+            .register_authored_source("assets/include.wgsl", "IncludeData")
+            .unwrap();
+        write.commit().unwrap();
+        id
+    };
+    publish_records(
+        project.path(),
+        &target,
+        &[
+            ("assets/include.wgsl", "IncludeData", b"include-v2", &[]),
+            ("assets/shader.acaciadata", "GameData", b"shader-v2", &[include_id]),
+            (
+                "assets/mat_shader.acaciadata",
+                "GameData",
+                b"mat-shader-v2",
+                &[shader_id],
+            ),
+            (
+                "assets/mat_inst.acaciadata",
+                "GameData",
+                b"mat-inst-v2",
+                &[mat_shader_id],
+            ),
+        ],
+    );
+    mount(&mut server, project.path());
+    server.process_dependencies();
+    started_rx.recv_timeout(Duration::from_secs(5)).unwrap();
+
+    // While shader's reload waits on the blocked include dependency, neither its
+    // direct dependent nor its transitive dependent may swap to v2.
+    server.process_dependencies();
+    assert!(server.has_pending_import_refreshes());
+    assert_eq!(shader.get().unwrap().0, "shader-v1");
+    assert_eq!(mat_shader.get().unwrap().0, "mat-shader-v1");
+    assert_eq!(mat_inst.get().unwrap().0, "mat-inst-v1");
+    let premature_reloads: Vec<_> = server
+        .drain_events()
+        .into_iter()
+        .filter(|event| matches!(event, crate::AssetEvent::Reloaded { .. }))
+        .collect();
+    assert!(
+        premature_reloads.is_empty(),
+        "dependents reloaded before parked dependency completed: {premature_reloads:?}"
+    );
+
+    resume_tx.send(()).unwrap();
+    settle_all(
+        &server,
+        &[
+            (&shader, "shader-v2"),
+            (&mat_shader, "mat-shader-v2"),
+            (&mat_inst, "mat-inst-v2"),
+        ],
+    );
+    let reloaded: Vec<AssetId> = server
+        .drain_events()
+        .into_iter()
+        .filter_map(|event| match event {
+            crate::AssetEvent::Reloaded { id } => Some(id),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(reloaded, vec![shader_id, mat_shader_id, mat_inst_id]);
+}

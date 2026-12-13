@@ -166,7 +166,31 @@ impl AssetServer {
                 }
             }
         }
+        let reload = self.order_reloads_dependencies_first(reload);
         for id in reload {
+            let deps = self.dependencies_of(id);
+            let deferred = {
+                let completions = self
+                    .pending_completions
+                    .lock()
+                    .expect("pending completions poisoned");
+                let mut pending = self
+                    .pending_import_refresh
+                    .lock()
+                    .expect("import refresh poisoned");
+                let dep_reloading = deps.iter().any(|dep| {
+                    *dep != id
+                        && (completions.iter().any(|load| load.parent_id == *dep)
+                            || pending.contains(dep))
+                });
+                if dep_reloading {
+                    pending.insert(id);
+                }
+                dep_reloading
+            };
+            if deferred {
+                continue;
+            }
             match self.fetch_raw_bytes(id) {
                 Ok(bytes) => {
                     // perform_reload reports decoding failures as ReloadFailed.
@@ -182,12 +206,46 @@ impl AssetServer {
         }
     }
 
+    fn order_reloads_dependencies_first(&self, mut reload: Vec<AssetId>) -> Vec<AssetId> {
+        if reload.len() <= 1 {
+            return reload;
+        }
+        let mut remaining: HashSet<AssetId> = reload.iter().copied().collect();
+        let mut ordered = Vec::with_capacity(reload.len());
+        while !remaining.is_empty() {
+            let start = ordered.len();
+            let mut progressed = false;
+            reload.retain(|&id| {
+                let ready = self
+                    .dependencies_of(id)
+                    .iter()
+                    .all(|dep| *dep == id || !remaining.contains(dep));
+                if ready {
+                    ordered.push(id);
+                    progressed = true;
+                    false
+                } else {
+                    true
+                }
+            });
+            for &id in &ordered[start..] {
+                remaining.remove(&id);
+            }
+            if !progressed {
+                ordered.extend(reload);
+                break;
+            }
+        }
+        ordered
+    }
+
     pub fn has_pending_import_refreshes(&self) -> bool {
-        !self
+        let has_pending = !self
             .pending_import_refresh
             .lock()
             .expect("import refresh poisoned")
-            .is_empty()
+            .is_empty();
+        has_pending
             || self
                 .pending_completions
                 .lock()
