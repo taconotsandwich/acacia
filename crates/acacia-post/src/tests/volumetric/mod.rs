@@ -1,9 +1,13 @@
-use super::*;
 use acacia_gpu::GpuTextureId;
 use acacia_render::debug::compiled_pass_names;
 use acacia_render::feature::{PipelineSlot, RenderingPaths};
 use acacia_rhi::{BufferUsages, TextureFormat};
 use encase::ShaderSize;
+use glam::UVec3;
+
+use super::resources::BYTES_PER_CELL;
+use super::uniforms::{FroxelParamsGpu, IntegrateParamsGpu, VolumetricParamsGpu};
+use super::*;
 
 mod uniform_encoding;
 

@@ -1,19 +1,26 @@
+use acacia_ecs::World;
+use acacia_gpu::api::ShaderArtifactPackage;
+use acacia_render3d::render_camera3d;
+use glam::{Mat4, Vec2};
+
+use super::uniforms::FroxelParamsGpu;
+
 /// Bytes per froxel cell: `vec4<f32>` = 16 bytes.
-const BYTES_PER_CELL: u64 = 16;
+pub(super) const BYTES_PER_CELL: u64 = 16;
 
 /// The fallback uses the producer's uniform size; its fields are mirrored in WGSL.
-const SHADOW_UNIFORMS_BYTES: usize = std::mem::size_of::<acacia_light3d::shadow::ShadowBuffer>();
+pub(super) const SHADOW_UNIFORMS_BYTES: usize = std::mem::size_of::<acacia_light3d::shadow::ShadowBuffer>();
 
 /// Resolve the active camera's projection matrix and near/far planes, mirroring
 /// `active_camera_projection` in `ssao.rs`/`ssr.rs`.
-fn active_camera_projection(world: &World) -> (Mat4, f32, f32) {
+pub(super) fn active_camera_projection(world: &World) -> (Mat4, f32, f32) {
     render_camera3d(world)
         .map(|(_, camera, _)| (camera.projection_matrix(), camera.near(), camera.far()))
         .unwrap_or((Mat4::IDENTITY, 0.1, 100.0))
 }
 
 /// The froxel mapping of the active camera's view frustum.
-fn froxel_params(world: &World, grid_size: [u32; 3], viewport_size: [u32; 2]) -> FroxelParamsGpu {
+pub(super) fn froxel_params(world: &World, grid_size: [u32; 3], viewport_size: [u32; 2]) -> FroxelParamsGpu {
     let (projection, near, far) = active_camera_projection(world);
     FroxelParamsGpu {
         grid_size: grid_size.into(),
@@ -28,36 +35,32 @@ fn froxel_params(world: &World, grid_size: [u32; 3], viewport_size: [u32; 2]) ->
 /// Resolve the active camera's view matrix (or identity if no camera is
 /// configured). Used by the scatter pass to convert view-space froxel
 /// positions to world-space for shadow projection.
-fn active_camera_view(world: &World) -> Mat4 {
+pub(super) fn active_camera_view(world: &World) -> Mat4 {
     render_camera3d(world)
         .map(|(_, camera, transform)| camera.view_matrix(&transform))
         .unwrap_or(Mat4::IDENTITY)
 }
 
-struct VolumetricShaderPackages {
-    cluster_params: Option<ShaderArtifactPackage>,
+pub(super) struct VolumetricShaderPackages {
+    pub(super) cluster_params: Option<ShaderArtifactPackage>,
     scatter: Option<ShaderArtifactPackage>,
     scatter_clustered: Option<ShaderArtifactPackage>,
-    integrate: Option<ShaderArtifactPackage>,
+    pub(super) integrate: Option<ShaderArtifactPackage>,
 }
 
 impl VolumetricShaderPackages {
-    fn from_world(world: &World) -> Self {
+    pub(super) fn from_world(world: &World) -> Self {
         let mut clustered = std::collections::BTreeSet::new();
         clustered.insert("CLUSTERED_LIGHTS".to_string());
         Self {
             cluster_params: crate::shader_package::fixed(world, "volumetric_cluster_params"),
             scatter: crate::shader_package::fixed(world, "volumetric_scatter"),
-            scatter_clustered: crate::shader_package::variant(
-                world,
-                "volumetric_scatter",
-                clustered,
-            ),
+            scatter_clustered: crate::shader_package::variant(world, "volumetric_scatter", clustered),
             integrate: crate::shader_package::fixed(world, "volumetric_integrate"),
         }
     }
 
-    fn scatter(&self, clustered: bool) -> Option<&ShaderArtifactPackage> {
+    pub(super) fn scatter(&self, clustered: bool) -> Option<&ShaderArtifactPackage> {
         if clustered {
             self.scatter_clustered.as_ref()
         } else {
@@ -68,4 +71,4 @@ impl VolumetricShaderPackages {
 
 /// Byte size of the light cluster params (12 * u32 = 48 bytes), matching
 /// `LightClusterParamsGpu` in `acacia-material::light_clusters`.
-const LIGHT_CLUSTER_PARAMS_BYTES: u64 = 48;
+pub(super) const LIGHT_CLUSTER_PARAMS_BYTES: u64 = 48;

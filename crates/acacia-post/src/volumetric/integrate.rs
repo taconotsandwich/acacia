@@ -1,7 +1,21 @@
+use std::sync::Arc;
+
+use acacia_gpu::StreamedBuffer;
+use acacia_gpu::api::{BindGroupDescriptor, BindGroupEntry, BindingResource};
+use acacia_render::ResourceSizing;
+use acacia_render::camera::CurrentRenderCameraOutput;
+use acacia_render::graph::RenderGraph;
+
+use crate::pipeline_cache::{PostPipelineCell, PostPipelineKey};
+
+use super::pipelines::VolumetricIntegratePipeline;
+use super::resources::{VolumetricShaderPackages, froxel_params};
+use super::uniforms::IntegrateParamsGpu;
+
 /// Integrates the froxel grid along each froxel column into
 /// `"volumetric_volume"`, a grid-sized Rgba16Float volume whose texel z holds
 /// the fog from the eye to the far edge of slice z.
-fn add_volumetric_integrate_pass(
+pub(super) fn add_volumetric_integrate_pass(
     graph: &mut RenderGraph,
     grid_size: [u32; 3],
     viewport_size: [u32; 2],

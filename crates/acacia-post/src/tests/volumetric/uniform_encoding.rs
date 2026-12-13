@@ -1,4 +1,5 @@
-use crate::{uniform_layout as layout, volumetric::uniforms::*};
+use crate::uniform_layout as layout;
+use crate::volumetric::uniforms::{FroxelParamsGpu, IntegrateParamsGpu, VolumetricParamsGpu};
 use glam::{Mat4, UVec3, Vec2};
 
 fn sample(seed: f32) -> VolumetricParamsGpu {

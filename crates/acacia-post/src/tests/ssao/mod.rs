@@ -1,8 +1,10 @@
-use super::*;
 use acacia_gpu::GpuTextureId;
 use acacia_render::debug::compiled_pass_names;
 use acacia_render::feature::PipelineSlot;
 use encase::ShaderSize;
+
+use super::resources::blur_layout_entries;
+use super::*;
 
 #[test]
 fn ssao_requires_depth_and_normal() {

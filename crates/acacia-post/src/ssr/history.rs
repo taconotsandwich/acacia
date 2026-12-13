@@ -1,3 +1,12 @@
+use acacia_ecs::World;
+use acacia_render::feature::{PipelineSlot, RenderFeature};
+use acacia_render::graph::RenderGraph;
+use acacia_rhi::TextureFormat;
+
+use crate::ssr_temporal::SsrTemporalState;
+
+use super::resources::{SsrShaderPackages, TextureCopyDispatch, run_texture_copy};
+
 /// The SSR source snapshot after scene shading and before display-colour draws.
 /// It shares SsrTemporalState and the existing copy kernel with the trace.
 ///

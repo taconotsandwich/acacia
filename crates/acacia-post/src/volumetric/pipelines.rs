@@ -1,3 +1,17 @@
+use acacia_core::{CompareFunction, FilterMode};
+use acacia_gpu::api::{
+    BindGroupLayout, Buffer, BufferInitDescriptor, ComputePipeline, ComputePipelineDescriptor,
+    PipelineCompilationOptions, PipelineLayoutDescriptor, Sampler, ShaderModuleDescriptor, TextureView,
+};
+use acacia_gpu::{GpuDevice, GpuError, api::ShaderArtifactPackage};
+use acacia_rhi::{
+    BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BufferBindingType, BufferUsages, Extent3d,
+    SamplerBindingType, SamplerDescriptor, ShaderStages, StorageTextureAccess, TextureDescriptor, TextureDimension,
+    TextureFormat, TextureSampleType, TextureUsages, TextureViewDescriptor, TextureViewDimension,
+};
+
+use super::resources::SHADOW_UNIFORMS_BYTES;
+
 // The compute pipelines the fog dispatches. Each is built on the first frame
 // that needs it, through a `PostPipelineCell` the feature owns, and every
 // later frame dispatches the same one.
@@ -42,47 +56,42 @@ fn volumetric_compute_pipeline(
 }
 
 /// Copies `forward_plus_params` (storage) into a uniform-capable buffer.
-struct VolumetricClusterParamsPipeline {
-    layout: BindGroupLayout,
-    pipeline: ComputePipeline,
+pub(super) struct VolumetricClusterParamsPipeline {
+    pub(super) layout: BindGroupLayout,
+    pub(super) pipeline: ComputePipeline,
 }
 
 impl VolumetricClusterParamsPipeline {
-    fn build(gpu: &GpuDevice, package: &ShaderArtifactPackage) -> Result<Self, GpuError> {
+    pub(super) fn build(gpu: &GpuDevice, package: &ShaderArtifactPackage) -> Result<Self, GpuError> {
         let layout_desc = BindGroupLayoutDescriptor::new(vec![
             compute_buffer_entry(0, BufferBindingType::Storage { read_only: true }),
             compute_buffer_entry(1, BufferBindingType::Storage { read_only: false }),
         ])
         .with_label("volumetric_cluster_params_bgl");
         let layout = gpu.create_bind_group_layout(&layout_desc)?;
-        let pipeline =
-            volumetric_compute_pipeline(gpu, "volumetric_cluster_params", &[Some(&layout)], package)?;
+        let pipeline = volumetric_compute_pipeline(gpu, "volumetric_cluster_params", &[Some(&layout)], package)?;
         Ok(Self { layout, pipeline })
     }
 }
 
 /// Scatters the lights into the froxel grid, for one light-list variant,
 /// with what it binds in place of missing shadows.
-struct VolumetricScatterPipeline {
-    layout: BindGroupLayout,
-    environment_layout: BindGroupLayout,
-    no_sky: Buffer,
-    pipeline: ComputePipeline,
+pub(super) struct VolumetricScatterPipeline {
+    pub(super) layout: BindGroupLayout,
+    pub(super) environment_layout: BindGroupLayout,
+    pub(super) no_sky: Buffer,
+    pub(super) pipeline: ComputePipeline,
     /// A 1x1 depth texture bound when the frame has no shadow atlas.
-    no_shadow_atlas: TextureView,
-    no_shadow_array: TextureView,
-    no_shadow_cubes: TextureView,
+    pub(super) no_shadow_atlas: TextureView,
+    pub(super) no_shadow_array: TextureView,
+    pub(super) no_shadow_cubes: TextureView,
     /// Zeroed shadow uniforms bound when the world has none.
-    no_shadow_uniforms: Buffer,
-    shadow_sampler: Sampler,
+    pub(super) no_shadow_uniforms: Buffer,
+    pub(super) shadow_sampler: Sampler,
 }
 
 impl VolumetricScatterPipeline {
-    fn build(
-        gpu: &GpuDevice,
-        package: &ShaderArtifactPackage,
-        clustered: bool,
-    ) -> Result<Self, GpuError> {
+    pub(super) fn build(gpu: &GpuDevice, package: &ShaderArtifactPackage, clustered: bool) -> Result<Self, GpuError> {
         let storage_read = BufferBindingType::Storage { read_only: true };
         // Bindings 0..5: params, lights, froxel grid, shadow atlas, shadow
         // sampler, shadow uniforms (matching `ShadowBuffer`).
@@ -145,8 +154,12 @@ impl VolumetricScatterPipeline {
             contents: &[0; acacia_light3d::ENVIRONMENT_SH_COEFFICIENTS * 16],
             usage: BufferUsages::UNIFORM,
         })?;
-        let pipeline = volumetric_compute_pipeline(gpu, "volumetric_scatter",
-            &[Some(&layout), Some(&environment_layout)], package)?;
+        let pipeline = volumetric_compute_pipeline(
+            gpu,
+            "volumetric_scatter",
+            &[Some(&layout), Some(&environment_layout)],
+            package,
+        )?;
         let fallback = |dimension, layers| -> Result<TextureView, GpuError> {
             let desc = TextureDescriptor::new(
                 Extent3d {
@@ -194,14 +207,15 @@ impl VolumetricScatterPipeline {
 }
 
 /// Integrates each froxel column into the volume texture.
-struct VolumetricIntegratePipeline {
-    layout: BindGroupLayout,
-    pipeline: ComputePipeline,
+pub(super) struct VolumetricIntegratePipeline {
+    pub(super) layout: BindGroupLayout,
+    pub(super) pipeline: ComputePipeline,
 }
 
 impl VolumetricIntegratePipeline {
-    fn build(gpu: &GpuDevice, package: &ShaderArtifactPackage) -> Result<Self, GpuError> {
-        let layout = gpu.create_bind_group_layout(&BindGroupLayoutDescriptor::new(vec![
+    pub(super) fn build(gpu: &GpuDevice, package: &ShaderArtifactPackage) -> Result<Self, GpuError> {
+        let layout = gpu.create_bind_group_layout(
+            &BindGroupLayoutDescriptor::new(vec![
                 compute_buffer_entry(0, BufferBindingType::Uniform),
                 compute_buffer_entry(1, BufferBindingType::Storage { read_only: true }),
                 BindGroupLayoutEntry {
@@ -213,7 +227,10 @@ impl VolumetricIntegratePipeline {
                         view_dimension: TextureViewDimension::D3,
                     },
                     count: None,
-                },]).with_label("volumetric_integrate_bgl"))?;
+                },
+            ])
+            .with_label("volumetric_integrate_bgl"),
+        )?;
         let pipeline = volumetric_compute_pipeline(gpu, "volumetric_integrate", &[Some(&layout)], package)?;
         Ok(Self { layout, pipeline })
     }

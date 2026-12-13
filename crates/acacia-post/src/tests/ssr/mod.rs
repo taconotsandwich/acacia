@@ -1,5 +1,3 @@
-use super::*;
-use crate::ssr_temporal::{SsrProducer, prepare_ssr_output};
 use acacia_gpu::{GpuTextureId, TexturePool};
 use acacia_render::debug::{compiled_pass_names, compiled_to_dot};
 use acacia_render::feature::PipelineSlot;
@@ -9,6 +7,12 @@ use acacia_render::{
 };
 use encase::ShaderSize;
 use glam::Quat;
+
+use crate::ssr_temporal::{HISTORY_ENCODED, HIZ_ENCODED, SsrProducer, TRACE_ENCODED, prepare_ssr_output};
+use crate::uniforms::SsrParamsGpu;
+
+use super::history::SsrSceneHistoryFeature;
+use super::*;
 
 #[test]
 fn ssr_requires_correct_inputs() {
