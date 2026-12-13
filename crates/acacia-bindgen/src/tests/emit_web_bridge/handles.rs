@@ -54,3 +54,42 @@ if (allocated !== 0) throw new Error(`copied ${allocated} bytes for a handle`);
     );
     run_js_module(&script);
 }
+
+#[test]
+fn void_and_empty_struct_pointers_keep_distinct_element_sizes() {
+    let model = ApiModel::load_str(
+        r#"
+[[types]]
+name = "Empty"
+kind = "struct"
+fields = []
+
+[[functions]]
+name = "acacia_void_and_empty_pointers"
+returns = "void"
+params = [
+    { name = "void_ptr_ptr", type = "*const *const void" },
+    { name = "empty_ptr", type = "*const Empty" },
+]
+"#,
+    )
+    .unwrap();
+
+    let js = emit_web_bridge_js(&model);
+    let spec = js_function_spec(&js, "acacia_void_and_empty_pointers");
+    assert!(
+        spec.contains(
+            concat!(
+                r#"{ kind: "ptr", inner: "void", size: 0, align: 1, "#,
+                r#"mutable: false, pointerDepth: 2, lengthParam: null, unsupported: true },"#,
+            )
+        ),
+        "{spec}"
+    );
+    assert!(
+        spec.contains(
+            r#"{ kind: "ptr", inner: "Empty", size: 4, align: 1, mutable: false, pointerDepth: 1, lengthParam: null },"#
+        ),
+        "{spec}"
+    );
+}
