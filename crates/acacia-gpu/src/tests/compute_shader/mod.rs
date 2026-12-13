@@ -1,4 +1,8 @@
+use super::dispatch::{ComputeDispatchContext, ComputeDispatchQueue, PendingDispatch, execute_compute_dispatches};
 use super::*;
+use crate::compute_buffer::ComputeBufferRegistry;
+use crate::runtime_texture::Tex2DRegistry;
+use crate::{SamplerCache, TextureStore};
 use acacia_rhi::{ArtifactFormatId, BackendId, ShaderArtifact, ShaderDescriptor, ShaderEntryPointId, ShaderStage};
 mod fixtures;
 mod sources;

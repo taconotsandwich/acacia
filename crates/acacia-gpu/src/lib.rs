@@ -42,11 +42,14 @@ pub use buffer_store::BufferStore;
 #[cfg(feature = "compute")]
 pub use compute_buffer::{ComputeBufferEntry, ComputeBufferHandle, ComputeBufferRegistry, ComputeBufferType};
 #[cfg(feature = "compute")]
+pub use compute_shader::dispatch::{
+    ComputeDispatchContext, ComputeDispatchQueue, PendingDispatch, execute_compute_dispatches,
+};
+#[cfg(feature = "compute")]
 pub use compute_shader::{
-    ComputeDispatchContext, ComputeDispatchError, ComputeDispatchQueue, ComputeKernel, ComputeKernelDescriptor,
-    ComputeShaderEntry, ComputeShaderHandle, ComputeShaderMetadata, ComputeShaderPackage, ComputeShaderPackageError,
-    ComputeShaderRegistry, ComputeStorageBufferLayout, ComputeTextureLayout, ComputeUniformField, ComputeUniformLayout,
-    PendingDispatch, execute_compute_dispatches,
+    ComputeDispatchError, ComputeKernel, ComputeKernelDescriptor, ComputeShaderEntry, ComputeShaderHandle,
+    ComputeShaderMetadata, ComputeShaderPackage, ComputeShaderPackageError, ComputeShaderRegistry,
+    ComputeStorageBufferLayout, ComputeTextureLayout, ComputeUniformField, ComputeUniformLayout,
 };
 pub use device::{BINDLESS_TEXTURE_ARRAY_SIZE, GpuDevice, GpuDeviceId};
 pub use error::GpuError;

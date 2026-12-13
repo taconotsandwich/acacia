@@ -44,7 +44,6 @@ acacia-gltf	crates/acacia-gltf/src/frontend/materials.rs	included
 acacia-gltf	crates/acacia-gltf/src/frontend/nodes.rs	included
 acacia-gltf	crates/acacia-gltf/src/frontend/skeleton.rs	included
 acacia-gltf	crates/acacia-gltf/src/frontend/textures.rs	included
-acacia-gpu	crates/acacia-gpu/src/compute_shader/dispatch.rs	included
 acacia-input-ffi	crates/acacia-input-ffi/src/ffi_types_input.rs	generated
 acacia-light3d	crates/acacia-light3d/src/lighting_lookup/ltc/block_0.rs	generated
 acacia-light3d	crates/acacia-light3d/src/lighting_lookup/ltc/block_1.rs	generated
