@@ -130,8 +130,8 @@ Package: `acacia-terrain2d`, `acacia-terrain3d`. Zone: runtime.
 
 ## Testing
 
-- `src/tests/` mirrors the modules (`insta`, `proptest`). No step runs the
-  `authoring`+`terrain3d` or `render-3d` unit tests; the mutation run does.
+- `src/tests/` mirrors the modules. Tile codec snapshots cover the
+  typed-payload envelope and encoded terrain data.
   `tests/integration/main.rs` gates a module per feature set;
   `benches/terrain_hot_paths.rs` is `terrain-hot-paths` (`benchmarks.toml`).
 - Steps: the `breadth.acacia-terrain.runtime`, `.terrain2d` and `.render-2d`

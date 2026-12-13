@@ -126,9 +126,10 @@ Package: none. Zone: tooling.
 - `tests/backend_conformance.rs` and `tests/net_impairment.rs` (Linux
   x86_64, `acacia-rendering`, ignored) build and launch client and
   dedicated-server products from `tests/fixtures/backend-conformance`
-  through `tests/product_harness/` (`client_ready` gates connects on
-  client ready markers). The `examples/network_workloads.rs` driver runs
-  the network workload benchmark listed in the root benchmark registry.
+  through `tests/product_harness/` with local MSBuild props to include
+  staged C# sources. It compares receipt formats and dependency slices.
+  `client_ready` gates connects on ready markers.
+  `examples/network_workloads.rs` drives the registered network benchmark.
 - Steps: `breadth.acacia-cli`, `breadth.acacia-cli.editor-sessions`,
   `fast.cli-command-output`, `fast.cli-bake-lighting`,
   `fast.test-framework-cli`, `fast.test-framework-cli-process`,

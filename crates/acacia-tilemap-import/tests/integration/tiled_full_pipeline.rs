@@ -155,7 +155,7 @@ fn tiled_map_round_trips_through_acacia_node_loader() {
     let node_bytes = fs::read(node_path).expect("read packed Node file");
     let node_file: NodeFile = acacia_node::binary::read_binary(&node_bytes).expect("decode packed NodeFile");
     let dimensions = acacia_node::load::resolve_typed_node_dimensions(&node_file)
-        .expect("emitted node file passes strict v1 dimension validation");
+        .expect("emitted node file passes strict dimension validation");
     assert!(
         node_file
             .nodes
@@ -165,8 +165,9 @@ fn tiled_map_round_trips_through_acacia_node_loader() {
     );
 
     assert_eq!(
-        node_file.header.format_version, 1,
-        "node file format version should be 1"
+        node_file.header.format_version,
+        acacia_node::NODE_FILE_FORMAT,
+        "Tiled import emits the node loader's current format"
     );
 
     // Layout: 1 root + 1 tile-layer child + 2 object children (rect + polygon).

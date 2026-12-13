@@ -38,6 +38,8 @@ pub(super) fn prepare(workspace: &Path, destination: &Path) -> PreparedProducts 
         .expect("create network product preparation directory");
     let project = build_stage.path().join("project");
     copy_dir_recursive(&fixture_root("backend-conformance"), &project);
+    // The workspace's props exclude target/ from the C# compile items.
+    fs::write(project.join("Directory.Build.props"), "<Project />\n").expect("isolate staged project MSBuild props");
     acacia_gpu_test_support::play_project_on_linked_gpu(&project);
     let lock = CargoLockSnapshot::capture(workspace);
     build_cli(workspace, &lock);

@@ -31,6 +31,7 @@ impl CargoLockSnapshot {
 
 #[derive(Debug)]
 struct RuntimeBuildInput {
+    version: u32,
     default_features: bool,
     cargo_features: Option<String>,
 }
@@ -127,6 +128,10 @@ pub(super) fn assert_dependency_slices(
 ) {
     let client_input = runtime_build_input(client_build);
     let server_input = runtime_build_input(server_build);
+    assert_eq!(
+        client_input.version, server_input.version,
+        "client and server runtime receipts use different formats"
+    );
     assert!(
         !runtime_feature_enabled(&client_input, "server"),
         "client runtime build receipt enabled the server feature: {client_input:?}"
@@ -171,12 +176,11 @@ fn runtime_build_input(build_dir: &Path) -> RuntimeBuildInput {
     let table = receipt
         .as_table()
         .unwrap_or_else(|| panic!("{} must contain a TOML table", path.display()));
-    assert_eq!(
-        table.get("version").and_then(toml::Value::as_integer),
-        Some(1),
-        "unsupported runtime build receipt {}",
-        path.display()
-    );
+    let version = table
+        .get("version")
+        .and_then(toml::Value::as_integer)
+        .and_then(|version| u32::try_from(version).ok())
+        .unwrap_or_else(|| panic!("{} must contain a u32 receipt version", path.display()));
     assert_eq!(
         table.get("package").and_then(toml::Value::as_str),
         Some("acacia-runtime"),
@@ -211,6 +215,7 @@ fn runtime_build_input(build_dir: &Path) -> RuntimeBuildInput {
         features.to_string()
     });
     RuntimeBuildInput {
+        version,
         default_features,
         cargo_features,
     }
