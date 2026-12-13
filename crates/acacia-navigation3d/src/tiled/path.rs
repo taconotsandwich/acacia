@@ -1,7 +1,19 @@
+use acacia_navigation::area::MAX_AREAS;
+use glam::Vec3;
+use hashbrown::HashMap;
+
+use crate::NavPath3D;
+use crate::navmesh::NavMeshPolygon3D;
+use crate::pathfind::astar::polygon_centroid;
+
+use super::format::{NavMeshTile, PORTAL_EDGE_EPS, TilePortal};
+use super::mesh::TiledNavMesh;
+use super::query::TiledPoly;
+
 /// Cross-tile corridor: a flat list of (tile, poly) entries in traversal order.
 #[derive(Clone, Debug, Default, PartialEq)]
-struct CrossTileCorridor {
-    polygons: Vec<TiledPoly>,
+pub(super) struct CrossTileCorridor {
+    pub(super) polygons: Vec<TiledPoly>,
     cost: f32,
 }
 
@@ -34,9 +46,7 @@ fn resolve_portal_destination(tiled: &TiledNavMesh, portal: &TilePortal) -> Opti
             // Edges are stored CCW on each side, so the matching edge on the
             // neighbor is (p1, p0) reversed. Accept either orientation to
             // tolerate minor inconsistencies.
-            if (vec3_close(p0, eb) && vec3_close(p1, ea))
-                || (vec3_close(p0, ea) && vec3_close(p1, eb))
-            {
+            if (vec3_close(p0, eb) && vec3_close(p1, ea)) || (vec3_close(p0, ea) && vec3_close(p1, eb)) {
                 return Some(idx as u32);
             }
         }
@@ -45,16 +55,14 @@ fn resolve_portal_destination(tiled: &TiledNavMesh, portal: &TilePortal) -> Opti
 }
 
 fn vec3_close(a: Vec3, b: Vec3) -> bool {
-    (a.x - b.x).abs() <= PORTAL_EDGE_EPS
-        && (a.y - b.y).abs() <= PORTAL_EDGE_EPS
-        && (a.z - b.z).abs() <= PORTAL_EDGE_EPS
+    (a.x - b.x).abs() <= PORTAL_EDGE_EPS && (a.y - b.y).abs() <= PORTAL_EDGE_EPS && (a.z - b.z).abs() <= PORTAL_EDGE_EPS
 }
 
 /// Cross-tile A*. The open set is keyed by `(tile, poly)`; neighbors come
 /// from in-tile polygon links plus resolved portal links if the neighbor
 /// tile is loaded. Returns `None` when both endpoints are not reachable
 /// across the loaded set.
-fn cross_tile_corridor(
+pub(super) fn cross_tile_corridor(
     tiled: &TiledNavMesh,
     area_costs: &[f32; MAX_AREAS],
     start: TiledPoly,
@@ -94,15 +102,11 @@ fn cross_tile_corridor(
     impl Eq for OpenNode {}
     impl Ord for OpenNode {
         fn cmp(&self, other: &Self) -> Ordering {
-            other
-                .f
-                .partial_cmp(&self.f)
-                .unwrap_or(Ordering::Equal)
-                .then_with(|| {
-                    let a = (self.node.tile.x, self.node.tile.z, self.node.poly);
-                    let b = (other.node.tile.x, other.node.tile.z, other.node.poly);
-                    b.cmp(&a)
-                })
+            other.f.partial_cmp(&self.f).unwrap_or(Ordering::Equal).then_with(|| {
+                let a = (self.node.tile.x, self.node.tile.z, self.node.poly);
+                let b = (other.node.tile.x, other.node.tile.z, other.node.poly);
+                b.cmp(&a)
+            })
         }
     }
     impl PartialOrd for OpenNode {
@@ -190,11 +194,7 @@ fn cross_tile_corridor(
 
         // Portal neighbors: every portal originating at the current polygon
         // crosses into a (possibly loaded) neighbor tile.
-        for portal in tile
-            .portals
-            .iter()
-            .filter(|p| p.from_poly == current.node.poly)
-        {
+        for portal in tile.portals.iter().filter(|p| p.from_poly == current.node.poly) {
             let to_poly = match resolve_portal_destination(tiled, portal) {
                 Some(p) => p,
                 None => continue, // unloaded neighbor or partition error
@@ -219,8 +219,7 @@ fn cross_tile_corridor(
             }
             let portal_mid = (portal.edge_a + portal.edge_b) * 0.5;
             let neighbor_centroid = polygon_centroid(&neighbor_tile.mesh, to_poly);
-            let edge_geom =
-                current_centroid.distance(portal_mid) + portal_mid.distance(neighbor_centroid);
+            let edge_geom = current_centroid.distance(portal_mid) + portal_mid.distance(neighbor_centroid);
             let edge_cost = edge_geom * area_cost;
             let tentative = current.g + edge_cost;
             let neighbor_node = TiledPoly {
@@ -247,11 +246,7 @@ fn cross_tile_corridor(
     None
 }
 
-fn reconstruct_cross_tile(
-    came_from: &HashMap<TiledPoly, TiledPoly>,
-    goal: TiledPoly,
-    cost: f32,
-) -> CrossTileCorridor {
+fn reconstruct_cross_tile(came_from: &HashMap<TiledPoly, TiledPoly>, goal: TiledPoly, cost: f32) -> CrossTileCorridor {
     let mut chain: Vec<TiledPoly> = vec![goal];
     let mut current = goal;
     while let Some(&prev) = came_from.get(&current) {
@@ -259,17 +254,14 @@ fn reconstruct_cross_tile(
         current = prev;
     }
     chain.reverse();
-    CrossTileCorridor {
-        polygons: chain,
-        cost,
-    }
+    CrossTileCorridor { polygons: chain, cost }
 }
 
 /// Funnel-smooth a cross-tile corridor by building a temporary flat
 /// representation that concatenates vertices across tiles. The funnel walks
 /// the resulting portal list using the same SSFA loop as the single-mesh
 /// path.
-fn smooth_cross_tile_corridor(
+pub(super) fn smooth_cross_tile_corridor(
     tiled: &TiledNavMesh,
     corridor: &CrossTileCorridor,
     start: Vec3,
@@ -458,11 +450,7 @@ fn cross_tile_funnel_walk(portals: &[PortalSegment], start: Vec3, goal: Vec3) ->
         i += 1;
     }
 
-    if path
-        .last()
-        .map(|p| p.distance_squared(goal) > 1e-10)
-        .unwrap_or(true)
-    {
+    if path.last().map(|p| p.distance_squared(goal) > 1e-10).unwrap_or(true) {
         path.push(goal);
     }
     let cleaned = dedupe_close(path);

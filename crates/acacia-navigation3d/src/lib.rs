@@ -39,8 +39,10 @@ pub use resources::{Avoidance3D, NavigationWorld3D, PathHandle3D};
 pub use serialize::{MAGIC, NAVIGATION_MESH_VERSION, NavMeshDeserializeError, read_navmesh, write_navmesh};
 pub use systems::nav_debug_draw_navmesh_3d;
 pub use tiled::{
-    NavMeshTile, TileCoord, TileDeserializeError, TilePortal, TiledNavMesh, TiledNavMeshQuery, TiledPoly, read_tile,
-    write_tile,
+    TileCoord,
+    format::{NavMeshTile, TileDeserializeError, TilePortal, read_tile, write_tile},
+    mesh::TiledNavMesh,
+    query::{TiledNavMeshQuery, TiledPoly},
 };
 #[cfg(not(target_arch = "wasm32"))]
 pub use tiled_streaming::FilesystemTileSource;

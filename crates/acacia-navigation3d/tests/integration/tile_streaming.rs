@@ -19,7 +19,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
-use acacia_navigation3d::tiled::{NavMeshTile, TileCoord, TiledNavMesh, TiledNavMeshQuery};
+use acacia_navigation3d::tiled::{TileCoord, format::NavMeshTile, mesh::TiledNavMesh, query::TiledNavMeshQuery};
 use acacia_navigation3d::{
     FilesystemTileSource, TileRetryPolicy, TileSource, TileSourceError, TileStreamingPolicy, write_tile,
 };

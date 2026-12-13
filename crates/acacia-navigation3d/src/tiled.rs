@@ -56,13 +56,15 @@
 //! envelopes; we provide [`write_tile`] and [`read_tile`] as the primitives.
 
 mod coord;
+pub mod format;
+pub mod mesh;
+mod partition;
+mod path;
+pub mod query;
+mod tile_bvh;
 
 pub use coord::TileCoord;
 
-include!("tiled/format.rs");
-include!("tiled/mesh.rs");
-include!("tiled/query.rs");
-include!("tiled/path.rs");
 #[cfg(test)]
 #[path = "tests/tiled/mod.rs"]
 mod tests;

@@ -475,7 +475,7 @@ impl NavMeshBuilder3D {
 
     /// Tile-aware bake using the wrap-and-split approach: bake the full
     /// mesh via [`Self::bake`], then partition the resulting [`NavMesh3D`]
-    /// into per-tile [`crate::tiled::NavMeshTile`] fragments and serialize
+    /// into per-tile [`crate::tiled::format::NavMeshTile`] fragments and serialize
     /// each fragment to its own ATIL envelope.
     ///
     /// Wrap-and-split keeps the Recast region-building pass on the full
@@ -498,7 +498,10 @@ impl NavMeshBuilder3D {
         settings: &NavMeshBakeSettings3D,
     ) -> Result<TiledBakeOutput, BakeError3D> {
         use crate::pathfind::astar::polygon_centroid;
-        use crate::tiled::{NavMeshTile, TileCoord, write_tile};
+        use crate::tiled::{
+            TileCoord,
+            format::{NavMeshTile, write_tile},
+        };
         if !tile_size.is_finite() || tile_size <= 0.0 {
             return Err(BakeError3D::InvalidSettings {
                 reason: format!("tile_size must be positive and finite, got {}", tile_size),

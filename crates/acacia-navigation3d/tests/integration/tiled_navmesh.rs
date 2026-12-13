@@ -9,7 +9,12 @@ use acacia_navigation::area::AREA_WALKABLE;
 use acacia_navigation3d::bvh::NavBvh;
 use acacia_navigation3d::navmesh::{NavMesh3D, NavMeshPolygon3D};
 use acacia_navigation3d::query::NavMeshQuery3D;
-use acacia_navigation3d::tiled::{NavMeshTile, TileCoord, TiledNavMesh, TiledNavMeshQuery, read_tile, write_tile};
+use acacia_navigation3d::tiled::{
+    TileCoord,
+    format::{NavMeshTile, read_tile, write_tile},
+    mesh::TiledNavMesh,
+    query::TiledNavMeshQuery,
+};
 use glam::Vec3;
 
 /// Build a flat W x H quad grid on the XZ plane occupying the AABB

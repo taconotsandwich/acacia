@@ -9,7 +9,7 @@ use acacia_app::{App, Time};
 use acacia_ecs::{FixedTimestep, GlobalTransform3D, LocalTransform3D};
 use acacia_navigation::area::AREA_WALKABLE;
 use acacia_navigation3d::navmesh::{NavMesh3D, NavMeshPolygon3D};
-use acacia_navigation3d::tiled::{NavMeshTile, TileCoord, TiledNavMesh};
+use acacia_navigation3d::tiled::{TileCoord, format::NavMeshTile, mesh::TiledNavMesh};
 use acacia_navigation3d::{NavBvh, NavigationWorld3D};
 use acacia_navigation3d::{NavMeshAgent3D, NavigationPlugin3D};
 use glam::{Quat, Vec3};

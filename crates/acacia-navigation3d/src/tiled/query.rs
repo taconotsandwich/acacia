@@ -1,5 +1,20 @@
+use std::sync::Arc;
+
+use acacia_navigation::area::MAX_AREAS;
+use glam::Vec3;
+use hashbrown::HashSet;
+
+use crate::NavPath3D;
+use crate::navmesh::NavMeshPolygon3D;
+
+use super::TileCoord;
+use super::format::NavMeshTile;
+use super::mesh::{TiledNavMesh, TiledNavMeshInner};
+use super::path::{cross_tile_corridor, smooth_cross_tile_corridor};
+use super::tile_bvh::TileBvh;
+
 impl TiledNavMeshInner {
-    fn rebuild_tile_bvh(&mut self) {
+    pub(super) fn rebuild_tile_bvh(&mut self) {
         let entries: Vec<(TileCoord, Vec3, Vec3)> = self
             .tiles
             .iter()
@@ -51,11 +66,7 @@ impl TiledNavMeshQuery {
     /// Current cost for the given area.
     pub fn area_cost(&self, area: u8) -> f32 {
         let idx = area as usize;
-        if idx < MAX_AREAS {
-            self.area_costs[idx]
-        } else {
-            0.0
-        }
+        if idx < MAX_AREAS { self.area_costs[idx] } else { 0.0 }
     }
 
     /// Underlying tiled navmesh.
@@ -110,27 +121,19 @@ impl TiledNavMeshQuery {
             None => return NavPath3D::empty(),
         };
 
-        let corridor = match cross_tile_corridor(
-            &self.tiled,
-            &self.area_costs,
-            start_tp,
-            start_pos,
-            goal_tp,
-            goal_pos,
-        ) {
+        let corridor = match cross_tile_corridor(&self.tiled, &self.area_costs, start_tp, start_pos, goal_tp, goal_pos)
+        {
             Some(c) => c,
             None => {
                 // Pathfind failed, but the endpoint tiles are still in
                 // active use -- bump them so concurrent streaming ticks
                 // do not evict them under us.
-                self.tiled
-                    .touch_streaming_lru_batch([start_tp.tile, goal_tp.tile]);
+                self.tiled.touch_streaming_lru_batch([start_tp.tile, goal_tp.tile]);
                 return NavPath3D::empty();
             }
         };
         if corridor.polygons.is_empty() {
-            self.tiled
-                .touch_streaming_lru_batch([start_tp.tile, goal_tp.tile]);
+            self.tiled.touch_streaming_lru_batch([start_tp.tile, goal_tp.tile]);
             return NavPath3D::empty();
         }
 
@@ -249,8 +252,7 @@ fn point_in_polygon_xz_raw(verts: &[Vec3], p: (f32, f32)) -> bool {
         let zi = verts[i].z;
         let xj = verts[j].x;
         let zj = verts[j].z;
-        let intersects =
-            ((zi > pz) != (zj > pz)) && (px < (xj - xi) * (pz - zi) / (zj - zi + 1e-30) + xi);
+        let intersects = ((zi > pz) != (zj > pz)) && (px < (xj - xi) * (pz - zi) / (zj - zi + 1e-30) + xi);
         if intersects {
             inside = !inside;
         }

@@ -1,4 +1,8 @@
-use super::*;
+use glam::Vec3;
+
+use super::TileCoord;
+use super::format::{NavMeshTile, TILED_NAVIGATION_VERSION, TileDeserializeError, TilePortal, read_tile, write_tile};
+use super::mesh::TiledNavMesh;
 
 #[test]
 fn tile_coord_floor_semantics_negative() {
@@ -79,7 +83,7 @@ fn read_tile_rejects_bad_magic() {
 
 #[test]
 fn read_tile_requires_supported_version_and_complete_coverage() {
-    const UNSUPPORTED_VERSION: u32 = super::TILED_NAVIGATION_VERSION + 1;
+    const UNSUPPORTED_VERSION: u32 = TILED_NAVIGATION_VERSION + 1;
     let tile = NavMeshTile::empty(TileCoord::new(0, 0), (Vec3::ZERO, Vec3::ZERO));
     let mut wrong_version = write_tile(&tile);
     wrong_version[4..8].copy_from_slice(&UNSUPPORTED_VERSION.to_le_bytes());

@@ -10,7 +10,10 @@ use std::path::Path;
 use acacia_navigation::area::AREA_WALKABLE;
 use acacia_navigation3d::bvh::NavBvh;
 use acacia_navigation3d::navmesh::{NavMesh3D, NavMeshPolygon3D};
-use acacia_navigation3d::tiled::{NavMeshTile, TileCoord, write_tile};
+use acacia_navigation3d::tiled::{
+    TileCoord,
+    format::{NavMeshTile, write_tile},
+};
 use acacia_navigation3d_ffi::DOMAIN_FFI_EXPORTS;
 use acacia_scripting_core::domain_ffi::unregistered_domain_ffi_exports;
 

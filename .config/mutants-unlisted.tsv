@@ -56,12 +56,6 @@ acacia-loader	crates/acacia-loader/src/server/project_imports.rs	included
 acacia-loader	crates/acacia-loader/src/server/reload.rs	included
 acacia-loader	crates/acacia-loader/src/server/residency.rs	included
 acacia-material	bindings/output/pbr_parameters.rs	generated
-acacia-navigation3d	crates/acacia-navigation3d/src/tiled/format.rs	included
-acacia-navigation3d	crates/acacia-navigation3d/src/tiled/mesh.rs	included
-acacia-navigation3d	crates/acacia-navigation3d/src/tiled/partition.rs	included
-acacia-navigation3d	crates/acacia-navigation3d/src/tiled/path.rs	included
-acacia-navigation3d	crates/acacia-navigation3d/src/tiled/query.rs	included
-acacia-navigation3d	crates/acacia-navigation3d/src/tiled/tile_bvh.rs	included
 acacia-node	crates/acacia-node/src/binary/entries.rs	included
 acacia-node	crates/acacia-node/src/binary/layout.rs	included
 acacia-node	crates/acacia-node/src/binary/read.rs	included

@@ -16,7 +16,7 @@ use crate::navmesh::NavMesh3D;
 use crate::obstacle::ObstacleVolume;
 use crate::pathfind;
 use crate::query::{NavMeshHit3D, NavMeshQuery3D, NavMeshRaycastResult3D};
-use crate::tiled::{TiledNavMesh, TiledNavMeshQuery};
+use crate::tiled::{mesh::TiledNavMesh, query::TiledNavMeshQuery};
 use acacia_ecs::World;
 use acacia_navigation::agent_type::AgentType;
 use acacia_navigation::area::{MAX_AREAS, NavMeshArea};
