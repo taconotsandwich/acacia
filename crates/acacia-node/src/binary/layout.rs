@@ -23,7 +23,7 @@ pub(super) const NO_PARENT: u32 = u32::MAX;
 // because a file where every node is 2D shares a real entry rather than an
 // absent one. Their per-node form stays reachable: a file that mixes kinds or
 // dimensions simply sets the bit.
-pub(super) const FIELD_PARENT: u32 = 1 << 0;
+pub(super) const FIELD_PARENT: u32 = 1;
 pub(super) const FIELD_TRANSFORM: u32 = 1 << 1;
 pub(super) const FIELD_SCRIPTS: u32 = 1 << 2;
 pub(super) const FIELD_ORDER: u32 = 1 << 3;
