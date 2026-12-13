@@ -1,5 +1,36 @@
+#[cfg(not(target_arch = "wasm32"))]
+use std::time::Instant;
+
+use acacia_app::{FrameExecution, Time, WindowMode};
+use acacia_ecs::FixedTimestep;
+use acacia_gpu::TextureStore;
+use acacia_gpu::device::GpuDevice;
+use acacia_gpu::surface::{Surface, SurfaceFrame};
+use acacia_render::FrameTarget;
+#[cfg(target_os = "macos")]
+use acacia_window::WindowTheme;
+use acacia_window::{
+    CurrentRenderWindow, CursorIcon as AcaciaCursorIcon, PRIMARY_WINDOW_ID, WindowCommand, WindowCommands,
+    WindowId as AcaciaWindowId, WindowState, Windows,
+};
+use winit::dpi::PhysicalSize;
+use winit::event_loop::ActiveEventLoop;
+use winit::window::{CursorIcon, Fullscreen};
+
+#[cfg(not(target_os = "macos"))]
+use super::menu;
+#[cfg(not(target_os = "ios"))]
+use super::requested_exit_code;
+#[cfg(target_arch = "wasm32")]
+use super::surface_work::web_now;
+use super::surface_work::{SurfaceRecovery, SurfaceWork};
+#[cfg(target_arch = "wasm32")]
+use super::web::set_web_runtime_error;
+use super::windows::{resolved_window_theme, winit_theme};
+use super::{AcaciaApp, acquisition, drain_window_commands_into_scratch};
+
 impl AcaciaApp {
-    fn redraw(&mut self, event_loop: &ActiveEventLoop) {
+    pub(super) fn redraw(&mut self, event_loop: &ActiveEventLoop) {
         // UIKit may deactivate the scene before its queued engine event is
         // delivered. Never consume demand or present during that interval.
         #[cfg(target_os = "ios")]
@@ -22,9 +53,7 @@ impl AcaciaApp {
         #[cfg(not(target_arch = "wasm32"))]
         let due = self.native_frame_due();
         #[cfg(target_arch = "wasm32")]
-        let due = self
-            .web_hidden_frame_delay()
-            .is_none_or(|delay| delay.is_zero());
+        let due = self.web_hidden_frame_delay().is_none_or(|delay| delay.is_zero());
         let execution = if due {
             self.take_frame_execution()
         } else if self.surface_work.values().any(SurfaceWork::runnable) {
@@ -36,8 +65,7 @@ impl AcaciaApp {
             return;
         };
         #[cfg(not(target_arch = "wasm32"))]
-        let frame_started = tracing::enabled!(target: "acacia_winit::frame", tracing::Level::TRACE)
-            .then(Instant::now);
+        let frame_started = tracing::enabled!(target: "acacia_winit::frame", tracing::Level::TRACE).then(Instant::now);
 
         #[cfg(not(target_arch = "wasm32"))]
         {
@@ -48,7 +76,7 @@ impl AcaciaApp {
         #[cfg(target_arch = "wasm32")]
         {
             if due {
-                self.web_last_frame_start = surface_work::web_now();
+                self.web_last_frame_start = web_now();
             }
         }
 
@@ -60,10 +88,7 @@ impl AcaciaApp {
         } else {
             None
         };
-        if let (Some(dt), Some(fs)) = (
-            frame_delta,
-            self.app.world.get_resource_mut::<FixedTimestep>(),
-        ) {
+        if let (Some(dt), Some(fs)) = (frame_delta, self.app.world.get_resource_mut::<FixedTimestep>()) {
             fs.delta_secs = dt;
         }
 
@@ -115,11 +140,7 @@ impl AcaciaApp {
     /// of which were queued between frames rather than by the frame that just
     /// ran: those waited for the end of a frame they had nothing to do with,
     /// so whatever queued them should queue them from an update instead.
-    fn process_window_commands(
-        &mut self,
-        event_loop: &ActiveEventLoop,
-        queued_between_frames: usize,
-    ) {
+    pub(super) fn process_window_commands(&mut self, event_loop: &ActiveEventLoop, queued_between_frames: usize) {
         let mut drained = std::mem::take(&mut self.window_command_scratch);
         {
             let Some(cmds) = self.app.world.get_resource_mut::<WindowCommands>() else {
@@ -154,9 +175,9 @@ impl AcaciaApp {
                 }
                 WindowCommand::SetMinSize { id, size } => {
                     if let Some(window) = self.windows.get(&id) {
-                        window.set_min_inner_size(size.map(|[width, height]| {
-                            winit::dpi::LogicalSize::new(width.max(1), height.max(1))
-                        }));
+                        window.set_min_inner_size(
+                            size.map(|[width, height]| winit::dpi::LogicalSize::new(width.max(1), height.max(1))),
+                        );
                     }
                 }
                 WindowCommand::SetMaximized { id, maximized } => {
@@ -189,9 +210,7 @@ impl AcaciaApp {
                     if let Some(window) = self.windows.get(&id) {
                         let fullscreen = match mode {
                             WindowMode::Windowed => None,
-                            WindowMode::Borderless => {
-                                Some(Fullscreen::Borderless(window.current_monitor()))
-                            }
+                            WindowMode::Borderless => Some(Fullscreen::Borderless(window.current_monitor())),
                             WindowMode::Exclusive => None,
                         };
                         window.set_fullscreen(fullscreen);
@@ -218,9 +237,7 @@ impl AcaciaApp {
                 WindowCommand::SetCursorVisible { id, .. }
                 | WindowCommand::SetCursorGrab { id, .. }
                 | WindowCommand::SetCursorIcon { id, .. }
-                | WindowCommand::SetCursorImage { id, .. } => {
-                    self.apply_pointer_command(event_loop, id, &cmd)
-                }
+                | WindowCommand::SetCursorImage { id, .. } => self.apply_pointer_command(event_loop, id, &cmd),
                 WindowCommand::SetTextInputPurpose { id, purpose } => {
                     self.update_window_state(id, |state| state.text_input_purpose = purpose);
                     self.apply_text_capture(id);
@@ -287,15 +304,14 @@ impl AcaciaApp {
     /// Brings back a window surface that gave no frame, as wgpu documents for
     /// each acquire error, and keeps the window's demand for one more frame
     /// so it presents without waiting for input.
-    fn recover_surface(&mut self, id: AcaciaWindowId, err: &acacia_gpu::GpuError) {
+    pub(super) fn recover_surface(&mut self, id: AcaciaWindowId, err: &acacia_gpu::GpuError) {
         let recovery = SurfaceRecovery::for_issue(err.surface_issue());
         match recovery {
             SurfaceRecovery::Reconfigure => {
                 let size = self.frame_target_size(id);
-                if let (Some(gpu), Some(surface)) = (
-                    self.app.world.get_resource::<GpuDevice>(),
-                    self.surfaces.get_mut(&id),
-                ) {
+                if let (Some(gpu), Some(surface)) =
+                    (self.app.world.get_resource::<GpuDevice>(), self.surfaces.get_mut(&id))
+                {
                     surface.resize(&gpu, size.width, size.height);
                 }
             }
@@ -325,9 +341,7 @@ impl AcaciaApp {
             return true;
         };
         self.app.world.insert_resource(first.target.clone());
-        self.app
-            .world
-            .insert_resource(CurrentRenderWindow(first.id));
+        self.app.world.insert_resource(CurrentRenderWindow(first.id));
         #[cfg(not(target_arch = "wasm32"))]
         let rendered = {
             self.app.run_frame(FrameExecution::RenderOnly);
@@ -344,15 +358,11 @@ impl AcaciaApp {
         if rendered {
             for frame in rest {
                 self.app.world.insert_resource(frame.target.clone());
-                self.app
-                    .world
-                    .insert_resource(CurrentRenderWindow(frame.id));
+                self.app.world.insert_resource(CurrentRenderWindow(frame.id));
                 acacia_render::render_pipeline_system(&mut self.app.world);
             }
         }
-        self.app
-            .world
-            .insert_resource(CurrentRenderWindow(PRIMARY_WINDOW_ID));
+        self.app.world.insert_resource(CurrentRenderWindow(PRIMARY_WINDOW_ID));
         rendered
     }
 
@@ -441,12 +451,11 @@ impl crate::window_input::FrameSteps for RedrawSteps<'_> {
         host.sync_primary_canvas_backing_size();
 
         host.refresh_content_readiness();
-        let frames =
-            if self.execution.renders() || host.surface_work.values().any(SurfaceWork::runnable) {
-                host.acquire_window_frames()
-            } else {
-                Vec::new()
-            };
+        let frames = if self.execution.renders() || host.surface_work.values().any(SurfaceWork::runnable) {
+            host.acquire_window_frames()
+        } else {
+            Vec::new()
+        };
 
         // A frame that updated but does not render still ends: the systems a
         // rendered frame runs at PostRender run once after its update half.
@@ -514,17 +523,17 @@ impl crate::window_input::FrameSteps for RedrawSteps<'_> {
 }
 
 /// A window's surface frame, imported as its render target until presented.
-struct WindowFrame {
-    id: AcaciaWindowId,
-    frame: SurfaceFrame,
-    target: FrameTarget,
+pub(super) struct WindowFrame {
+    pub(super) id: AcaciaWindowId,
+    pub(super) frame: SurfaceFrame,
+    pub(super) target: FrameTarget,
 }
 
 /// The platform shape winit draws for one of the engine's cursor icons.
 ///
 /// `Hidden` never reaches here: hiding the pointer is a visibility call, not a
 /// shape, so the caller handles it before asking for one.
-fn winit_cursor_icon(icon: AcaciaCursorIcon) -> CursorIcon {
+pub(super) fn winit_cursor_icon(icon: AcaciaCursorIcon) -> CursorIcon {
     match icon {
         AcaciaCursorIcon::Default | AcaciaCursorIcon::Hidden => CursorIcon::Default,
         AcaciaCursorIcon::Pointer => CursorIcon::Pointer,

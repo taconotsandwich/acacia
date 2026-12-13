@@ -1,4 +1,33 @@
-fn finish_event_loop_run(
+use std::sync::Arc;
+
+use acacia_app::App;
+#[cfg(not(target_arch = "wasm32"))]
+use acacia_app::FrameDemand;
+#[cfg(target_arch = "wasm32")]
+use acacia_gpu::surface::Surface;
+use acacia_input_core::cursor::CursorState;
+use acacia_input_core::provider::PendingInputProviders;
+use winit::event_loop::EventLoop;
+#[cfg(target_os = "android")]
+use winit::platform::android::{EventLoopBuilderExtAndroid, activity::AndroidApp};
+#[cfg(target_arch = "wasm32")]
+use winit::platform::web::EventLoopExtWebSys;
+
+use super::input::{SharedInputQueue, WinitInputProvider, WinitInputQueue};
+#[cfg(target_os = "ios")]
+use super::ios_scene;
+#[cfg(any(
+    target_os = "macos",
+    all(target_os = "linux", any(feature = "x11", feature = "wayland"))
+))]
+use super::key_labels;
+#[cfg(target_os = "linux")]
+use super::pointer_conventions;
+#[cfg(all(not(target_arch = "wasm32"), any(not(target_os = "ios"), test)))]
+use super::requested_exit_code;
+use super::{AcaciaApp, AcaciaEvent, AppOwner, WinitError};
+
+pub(super) fn finish_event_loop_run(
     app: &mut AppOwner,
     event_loop_result: Result<(), winit::error::EventLoopError>,
 ) -> Result<(), WinitError> {
@@ -8,16 +37,13 @@ fn finish_event_loop_run(
         (Ok(()), None) => Ok(()),
         (Ok(()), Some(shutdown)) => Err(WinitError::Shutdown(shutdown)),
         (Err(event_loop), None) => Err(WinitError::EventLoop(event_loop)),
-        (Err(event_loop), Some(shutdown)) => Err(WinitError::EventLoopAndShutdown {
-            event_loop,
-            shutdown,
-        }),
+        (Err(event_loop), Some(shutdown)) => Err(WinitError::EventLoopAndShutdown { event_loop, shutdown }),
     }
 }
 
 /// Runs the winit event loop. Takes ownership of the App.
 #[cfg(not(target_arch = "wasm32"))]
-pub fn run(app: App) -> Result<(), WinitError> {
+pub(crate) fn run(app: App) -> Result<(), WinitError> {
     let mut app = AppOwner::new(app);
     if requested_exit_code(&app).is_some() {
         return finish_event_loop_run(&mut app, Ok(()));
@@ -30,11 +56,7 @@ pub fn run(app: App) -> Result<(), WinitError> {
 }
 
 #[cfg(target_arch = "wasm32")]
-pub fn run_web(
-    app: App,
-    canvas: web_sys::HtmlCanvasElement,
-    primary_surface: Surface,
-) -> Result<(), WinitError> {
+pub fn run_web(app: App, canvas: web_sys::HtmlCanvasElement, primary_surface: Surface) -> Result<(), WinitError> {
     let mut app = AppOwner::new(app);
     let event_loop = match EventLoop::<AcaciaEvent>::with_user_event().build() {
         Ok(event_loop) => event_loop,
@@ -56,17 +78,14 @@ pub fn run_android(app: App, android_app: AndroidApp) -> Result<(), WinitError> 
     run_with_event_loop(app, event_loop)
 }
 
-fn prepare_app(app: &mut App) -> (SharedInputQueue, bool) {
+pub(super) fn prepare_app(app: &mut App) -> (SharedInputQueue, bool) {
     let input_queue = Arc::new(std::sync::Mutex::new(WinitInputQueue::default()));
 
-    let input_enabled = if let Some(pending) = app.world.get_resource_mut::<PendingInputProviders>()
-    {
+    let input_enabled = if let Some(pending) = app.world.get_resource_mut::<PendingInputProviders>() {
         // Add — don't replace — so the gamepad provider that `InputPlugin`
         // registered (gilrs, on by default) survives. `set_provider` clears the
         // whole registry, which silently dropped controller support.
-        pending
-            .0
-            .push(Box::new(WinitInputProvider::new(input_queue.clone())));
+        pending.0.push(Box::new(WinitInputProvider::new(input_queue.clone())));
         true
     } else {
         false
@@ -81,10 +100,7 @@ fn prepare_app(app: &mut App) -> (SharedInputQueue, bool) {
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-fn run_with_event_loop(
-    mut app: AppOwner,
-    event_loop: EventLoop<AcaciaEvent>,
-) -> Result<(), WinitError> {
+fn run_with_event_loop(mut app: AppOwner, event_loop: EventLoop<AcaciaEvent>) -> Result<(), WinitError> {
     let (input_queue, input_enabled) = prepare_app(&mut app);
     #[cfg(target_os = "macos")]
     if input_enabled {
@@ -103,8 +119,7 @@ fn run_with_event_loop(
     let mut acacia_app = AcaciaApp::new(app, input_queue, input_enabled, event_proxy);
     #[cfg(all(target_os = "linux", any(feature = "x11", feature = "wayland")))]
     if input_enabled {
-        acacia_app.key_labels =
-            key_labels::linux::LinuxKeyLabels::watch(&event_loop, &acacia_app.input_queue);
+        acacia_app.key_labels = key_labels::linux::LinuxKeyLabels::watch(&event_loop, &acacia_app.input_queue);
     }
     #[cfg(target_os = "linux")]
     {
@@ -130,14 +145,7 @@ fn run_with_event_loop_and_canvas(
     event_loop.set_control_flow(winit::event_loop::ControlFlow::Wait);
     event_loop.set_wait_until_strategy(winit::platform::web::WaitUntilStrategy::Worker);
 
-    let acacia_app = AcaciaApp::new_with_canvas(
-        app,
-        input_queue,
-        input_enabled,
-        canvas,
-        primary_surface,
-        event_proxy,
-    );
+    let acacia_app = AcaciaApp::new_with_canvas(app, input_queue, input_enabled, canvas, primary_surface, event_proxy);
     event_loop.spawn_app(acacia_app);
     Ok(())
 }

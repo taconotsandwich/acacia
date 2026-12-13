@@ -1,5 +1,12 @@
-use super::*;
+#[cfg(not(target_os = "macos"))]
+use acacia_ecs::World;
+#[cfg(target_os = "macos")]
+use acacia_window::PRIMARY_WINDOW_ID;
+#[cfg(not(target_os = "macos"))]
+use acacia_window::WindowInputFrames;
 use acacia_window::WindowMenus;
+
+use super::AcaciaApp;
 
 mod context;
 
@@ -57,7 +64,12 @@ pub(super) fn route_menu_shortcuts_in_world(world: &mut World) {
         inputs
             .iter()
             .filter(|(_, input)| input.focused())
-            .map(|(id, input)| (input.clone(), super::window_text_input_enabled_in_world(world, id)))
+            .map(|(id, input)| {
+                (
+                    input.clone(),
+                    super::app_state::window_text_input_enabled_in_world(world, id),
+                )
+            })
             .collect()
     };
     if let Some(menus) = world.get_resource_mut::<WindowMenus>() {
@@ -72,12 +84,18 @@ pub(super) use macos::NativeMenu;
 
 #[cfg(target_os = "macos")]
 mod macos {
-    use super::*;
-    use acacia_window::{WindowMenu, WindowMenuEntry, WindowShortcut, WindowSystemMenuItem};
+    use std::collections::HashMap;
+
+    use acacia_window::{
+        WindowId as AcaciaWindowId, WindowMenu, WindowMenuEntry, WindowShortcut, WindowSystemMenuItem,
+    };
     use muda::{
         CheckMenuItem, Menu, MenuItem, MenuItemKind, PredefinedMenuItem, Submenu,
         accelerator::{Accelerator, Code, Modifiers},
     };
+    use winit::event_loop::EventLoopProxy;
+
+    use super::super::AcaciaEvent;
 
     #[derive(Default)]
     pub(in super::super) struct NativeMenu {

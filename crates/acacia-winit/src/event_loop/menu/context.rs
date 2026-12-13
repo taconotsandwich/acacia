@@ -1,4 +1,14 @@
-use super::*;
+#[cfg(target_os = "macos")]
+use std::collections::HashMap;
+
+#[cfg(target_os = "macos")]
+use acacia_window::{
+    PointerId, PointerKind, WindowEventKind, WindowId as AcaciaWindowId, WindowInputFrames, WindowMenus,
+};
+
+use super::super::AcaciaApp;
+#[cfg(target_os = "macos")]
+use super::super::AcaciaEvent;
 
 impl AcaciaApp {
     #[cfg(target_os = "macos")]

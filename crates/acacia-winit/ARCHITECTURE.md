@@ -24,15 +24,15 @@ Package: `acacia-window`. Zone: runtime.
 | Module | Responsibility |
 |---|---|
 | `plugin` | `WinitPlugin`, `run_winit` |
-| `event_loop`, `src/event_loop/runner.rs` | `WinitError`, `AcaciaEvent`, `AcaciaApp`; `run`, `run_android`, `run_web` build the loop and prepare the app |
-| `src/event_loop/handler.rs`, `src/event_loop/lifecycle.rs`, `src/event_loop/windows.rs`, `src/event_loop/app_state.rs` | Platform events, suspend and resume, native window creation and removal, window state updates |
-| `src/event_loop/frame.rs`, `acquisition`, `surface_work`, `frame_timing` | One redraw: surface frames, render, present, surface recovery, frame pacing |
+| `event_loop`, `event_loop::runner` | `WinitError`, `AcaciaEvent`, `AcaciaApp`; `run`, `run_android`, `run_web` build the loop and prepare the app |
+| `event_loop::handler`, `event_loop::lifecycle`, `event_loop::windows`, `event_loop::app_state` | Platform events, suspend and resume, native window creation and removal, window state updates |
+| `event_loop::frame`, `acquisition`, `surface_work`, `frame_timing` | One redraw: surface frames, render, present, surface recovery, frame pacing |
 | `window_input` | `FrameSteps` and `run_frame_steps`; gameplay input and text replay; which window captures text and raw motion |
-| `src/event_loop/input.rs` | `WinitInputProvider`, `WinitInputQueue`, `KEY_CODES`, touch slots |
-| `pointer`, `src/event_loop/pointer.rs` | `pointer_capabilities` of the target platform; cursor grab, icon and image |
+| `event_loop::input` | `WinitInputProvider`, `WinitInputQueue`, `KEY_CODES`, touch slots |
+| `pointer`, `event_loop::pointer` | `pointer_capabilities` of the target platform; cursor grab, icon and image |
 | `key_labels` | Key labels from the platform layout (macOS; Linux X11, Wayland, xkb) |
 | `menu`, `clipboard`, `monitor`, `pointer_conventions` | Native menus and context menus; `DesktopClipboard`; monitor pixels per inch; the user's double-click limits (macOS, Windows, X11 XSETTINGS, KDE `kdeglobals`, GNOME's settings portal, Android `ViewConfiguration`), read at start, on resume and when a window gains focus; a thread follows the portal's changes; the web, whose browser keeps them from the page, has the common default |
-| `accessibility` | AccessKit tree updates (including modality, text runs, text selection and table indices, counts and spans) and action requests (feature `accessibility`) |
+| `accessibility`, `event_loop::accessibility` | AccessKit tree updates (including modality, text runs, text selection and table indices, counts and spans), adapter publishing and action requests (feature `accessibility`) |
 | `ios_scene`, `web` | UIKit scene lifecycle; canvas, frame pump and web input bridge |
 | `capture` | PNG capture of one presented frame (feature `frame-capture`) |
 

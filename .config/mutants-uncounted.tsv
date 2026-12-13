@@ -89,5 +89,5 @@ acacia-ui-paint	crates/acacia-ui-paint/src/material/gpu.rs:572:41: replace == wi
 acacia-ui-text	crates/acacia-ui-text/src/line_break.rs:124:19: replace > with >= in allow_cluster_breaks	equivalent	no output can differ
 acacia-video	crates/acacia-video/src/decode/container/geometry.rs:109:18: replace < with <= in parse_segment	equivalent	at cursor == segment.end element() returns None, as the loop exit does
 acacia-winit	crates/acacia-winit/src/capture.rs:106:40: replace | with ^ in FrameCapture::capture	equivalent	BufferUsages flags are disjoint bits, so | and ^ build the same mask
-acacia-winit	crates/acacia-winit/src/event_loop/acquisition.rs:40:9: replace <impl FrameSource for AcaciaApp>::acquire_one -> Option<WindowFrame> with None	production	needs a live AcaciaApp: a window surface from a winit event loop and an OS window
-acacia-winit	crates/acacia-winit/src/event_loop/clipboard.rs:11:9: replace AcaciaApp::exchange_clipboard with ()	production	needs a live AcaciaApp: a winit event loop proxy and a focused OS window
+acacia-winit	crates/acacia-winit/src/event_loop/acquisition.rs:47:9: replace <impl FrameSource for AcaciaApp>::acquire_one -> Option<WindowFrame> with None	production	needs a live AcaciaApp: a window surface from a winit event loop and an OS window
+acacia-winit	crates/acacia-winit/src/event_loop/clipboard.rs:15:9: replace AcaciaApp::exchange_clipboard with ()	production	needs a live AcaciaApp: a winit event loop proxy and a focused OS window

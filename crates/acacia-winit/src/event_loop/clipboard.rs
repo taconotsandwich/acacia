@@ -1,5 +1,9 @@
-use super::{AcaciaApp, AcaciaWindowId, WindowClipboardOutcome, WindowClipboardResult, WindowEventKind};
-use acacia_window::WindowClipboardRequestId;
+use acacia_window::{
+    WindowClipboardOutcome, WindowClipboardRequestId, WindowClipboardResult, WindowEventKind,
+    WindowId as AcaciaWindowId,
+};
+
+use super::AcaciaApp;
 
 impl AcaciaApp {
     pub(super) fn exchange_clipboard(

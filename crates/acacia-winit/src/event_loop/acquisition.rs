@@ -1,7 +1,14 @@
-use super::{
-    AcaciaApp, AcaciaWindowId, Extent3d, FrameTarget, FrameTargetKind, PRIMARY_WINDOW_ID, Poll, ScreenCaptureRequests,
-    Surface, SurfaceWork, TextureStore, TextureUsages, WindowFrame,
-};
+use std::task::Poll;
+
+use acacia_gpu::TextureStore;
+use acacia_gpu::surface::Surface;
+use acacia_render::{FrameTarget, FrameTargetKind, ScreenCaptureRequests};
+use acacia_rhi::{Extent3d, TextureUsages};
+use acacia_window::{PRIMARY_WINDOW_ID, WindowId as AcaciaWindowId};
+
+use super::AcaciaApp;
+use super::frame::WindowFrame;
+use super::surface_work::SurfaceWork;
 
 pub(super) trait FrameSource {
     type Frame;

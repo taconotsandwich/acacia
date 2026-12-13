@@ -1,58 +1,64 @@
+#[cfg(feature = "accessibility")]
+mod accessibility;
+mod acquisition;
+mod app_state;
+mod clipboard;
+mod frame;
+mod frame_timing;
+mod handler;
+mod input;
+#[cfg(any(target_os = "ios", test))]
+mod ios_scene;
+#[cfg(any(
+    target_os = "macos",
+    all(target_os = "linux", any(feature = "x11", feature = "wayland")),
+    test
+))]
+mod key_labels;
+mod lifecycle;
+mod menu;
+mod monitor;
+mod pointer;
+mod pointer_conventions;
+pub(crate) mod runner;
+mod surface_work;
+#[cfg(target_arch = "wasm32")]
+mod web;
+mod windows;
+
 use std::collections::{BTreeMap, HashMap};
 use std::ops::{Deref, DerefMut};
 use std::sync::Arc;
-use std::task::{Poll, Waker};
 #[cfg(not(target_arch = "wasm32"))]
-use std::time::{Duration, Instant};
+use std::time::Instant;
 #[cfg(target_arch = "wasm32")]
 use std::{cell::Cell, rc::Rc};
 
 #[cfg(any(not(target_os = "ios"), test))]
 use acacia_app::AppExit;
-#[cfg(target_arch = "wasm32")]
-use acacia_app::WebCanvasResizePolicy;
-#[cfg(test)]
-use acacia_app::WebRenderScaleMode;
-use acacia_app::{
-    App, ApplicationFocus, ColorSpace, FrameDemand, FrameExecution, FrameWork, PlayerConfig, ShutdownFailure, Time,
-    WindowMode,
-};
-use acacia_core::{CursorLockMode, Rect};
-use acacia_ecs::{FixedTimestep, World};
-use acacia_gpu::TextureStore;
-use acacia_gpu::device::GpuDevice;
-use acacia_gpu::surface::{Surface, SurfaceAlpha, SurfaceFrame};
-use acacia_input_core::control_path::DeviceId;
-use acacia_input_core::cursor::CursorState;
-use acacia_input_core::pointer::PointerOperation;
-use acacia_input_core::provider::{PendingInputProviders, QueuedInputEvent};
-#[cfg(any(not(target_arch = "wasm32"), test))]
+use acacia_app::{App, FrameExecution, FrameWork, ShutdownFailure};
+use acacia_core::Rect;
+use acacia_gpu::surface::Surface;
+#[cfg(not(target_arch = "wasm32"))]
 use acacia_input_core::raw::touch::MAX_FINGERS;
-use acacia_input_core::types::ActionValue;
-use acacia_render::{FrameTarget, FrameTargetKind, ScreenCaptureRequests};
-use acacia_rhi::{Extent3d, TextureUsages};
-use acacia_window::{
-    CurrentRenderWindow, CursorIcon as AcaciaCursorIcon, PRIMARY_WINDOW_ID, PointerId, PointerKind,
-    WindowAccessibility, WindowClipboardOutcome, WindowClipboardResult, WindowCommand, WindowCommands,
-    WindowDescriptor, WindowEvent as AcaciaWindowEvent, WindowEventKind, WindowEvents, WindowId as AcaciaWindowId,
-    WindowInputFrames, WindowPreparation, WindowState, WindowTextEvent, WindowTheme, Windows,
-};
-#[cfg(feature = "accessibility")]
-use accesskit_winit::{Event as AccessKitEvent, WindowEvent as AccessKitWindowEvent};
-use winit::application::ApplicationHandler;
-use winit::dpi::{PhysicalPosition, PhysicalSize};
-// `LogicalSize` feeds desktop windows and the explicit fixed-size web policy.
-// Mobile lets the OS size the window to the device screen.
-#[cfg(not(any(target_os = "ios", target_os = "android")))]
-use winit::dpi::LogicalSize;
-use winit::event::{ElementState, Ime, WindowEvent};
-use winit::event_loop::{ActiveEventLoop, EventLoop, EventLoopProxy};
-use winit::keyboard::PhysicalKey;
-#[cfg(target_os = "android")]
-use winit::platform::android::{EventLoopBuilderExtAndroid, activity::AndroidApp};
+#[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
+use acacia_window::WindowClipboardResult;
 #[cfg(target_arch = "wasm32")]
-use winit::platform::web::{EventLoopExtWebSys, WindowAttributesExtWebSys, WindowExtWebSys};
-use winit::window::{CursorGrabMode, CursorIcon, Fullscreen, Theme, Window, WindowId as WinitWindowId, WindowLevel};
+use acacia_window::WindowEventKind;
+use acacia_window::{WindowCommand, WindowCommands, WindowEvent as AcaciaWindowEvent, WindowId as AcaciaWindowId};
+#[cfg(feature = "accessibility")]
+use accesskit_winit::Event as AccessKitEvent;
+#[cfg(not(target_arch = "wasm32"))]
+use winit::dpi::PhysicalSize;
+use winit::event_loop::EventLoopProxy;
+use winit::window::{Window, WindowId as WinitWindowId};
+
+use self::input::SharedInputQueue;
+use self::surface_work::SurfaceWork;
+#[cfg(target_arch = "wasm32")]
+use self::web::{WebFramePump, WebInputBridge};
+
+pub use input::WinitInputProvider;
 
 #[derive(Debug, thiserror::Error)]
 pub enum WinitError {
@@ -105,44 +111,6 @@ impl From<AccessKitEvent> for AcaciaEvent {
         Self::Accessibility(event)
     }
 }
-
-mod acquisition;
-mod frame_timing;
-mod surface_work;
-use surface_work::{SurfaceRecovery, SurfaceWork};
-mod clipboard;
-mod input;
-#[cfg(any(target_os = "ios", test))]
-mod ios_scene;
-#[cfg(any(
-    target_os = "macos",
-    all(target_os = "linux", any(feature = "x11", feature = "wayland")),
-    test
-))]
-mod key_labels;
-mod menu;
-mod monitor;
-mod pointer_conventions;
-#[cfg(target_arch = "wasm32")]
-mod web;
-
-#[cfg(not(target_arch = "wasm32"))]
-use frame_timing::idle_control_flow;
-#[cfg(test)]
-use frame_timing::web_render_scale_from_values;
-#[cfg(test)]
-use frame_timing::{canvas_scale_factor_from_extents, physical_canvas_size};
-#[cfg(any(not(target_arch = "wasm32"), test))]
-use frame_timing::{native_frame_due, native_frame_interval};
-pub use input::WinitInputProvider;
-use input::{
-    ALTGR_REPORTS_CTRL_ALT, SharedInputQueue, WinitInputQueue, is_command_chord, is_text_input, keycode_to_control_name,
-};
-#[cfg(any(not(target_arch = "wasm32"), test))]
-use input::{TouchKind, allocate_touch_slot, emit_touch_control_events, touch_window_events};
-use input::{pointer_left_window_event, wheel_window_event};
-#[cfg(target_arch = "wasm32")]
-use web::{WebFramePump, WebInputBridge, set_web_runtime_error, sync_canvas_backing_metrics};
 
 fn drain_window_commands_into_scratch(commands: &mut WindowCommands, scratch: &mut Vec<WindowCommand>) {
     scratch.clear();
@@ -309,16 +277,6 @@ struct AcaciaApp {
     /// stated when the app last started, resumed or gained focus.
     pointer_conventions: pointer_conventions::PointerConventions,
 }
-
-#[cfg(feature = "accessibility")]
-include!("event_loop/accessibility.rs");
-include!("event_loop/app_state.rs");
-include!("event_loop/windows.rs");
-include!("event_loop/lifecycle.rs");
-include!("event_loop/frame.rs");
-include!("event_loop/pointer.rs");
-include!("event_loop/handler.rs");
-include!("event_loop/runner.rs");
 
 #[cfg(test)]
 #[path = "tests/event_loop/mod.rs"]
