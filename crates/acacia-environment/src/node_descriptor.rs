@@ -119,7 +119,8 @@ pub fn register_fog_descriptor(registry: &mut NodeComponentRegistry) {
         desc::ComponentCategory::Rendering,
         desc::ComponentClassification::authoring(),
         desc::ComponentDimension::Requires3D,
-    );
+    )
+    .with_icon(desc::EditorIcons::SUN);
     descriptor.fields = vec![
         desc::field_descriptor!("density", "Density", desc::FieldType::F32),
         desc::field_descriptor!("scattering", "Scattering", desc::FieldType::F32),
