@@ -31,7 +31,6 @@ std = [
 ]
 authoring = [
     "std",
-    "node-references",
     "acacia-api-desc/authoring",
     "acacia-binary/authoring",
     "acacia-ecs/authoring",

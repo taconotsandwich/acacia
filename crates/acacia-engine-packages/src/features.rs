@@ -185,6 +185,16 @@ struct BaseMember {
 
 fn base_members_of(context: CargoFeatureContext) -> &'static [BaseMember] {
     match context {
+        CargoFeatureContext::EditorManifest => &[
+            BaseMember {
+                name: "input-authoring",
+                required_packages: &["acacia-input"],
+            },
+            BaseMember {
+                name: "node-references",
+                required_packages: &[],
+            },
+        ],
         CargoFeatureContext::PlayChild => &[BaseMember {
             name: "play-backend",
             required_packages: &[],

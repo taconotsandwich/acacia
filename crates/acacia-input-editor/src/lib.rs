@@ -20,7 +20,7 @@ pub fn register(_registry: &mut acacia_editor_protocol::EditorRegistry) {
     play_keys::register(_registry);
 }
 
-#[cfg(all(test, any(feature = "host", feature = "project-tests")))]
+#[cfg(all(test, any(feature = "host", feature = "runtime")))]
 fn initialize_editor_registry() {
     acacia_editor_protocol::ensure_editor_registry_with(register);
 }

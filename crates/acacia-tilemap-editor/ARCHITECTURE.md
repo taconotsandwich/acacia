@@ -85,7 +85,8 @@ Package: `acacia-tilemap3d`. Zone: tooling.
 - `plugin` (default): `Tilemap3DBrush` and the palette.
 - `routes`: the route specs alone. `host`: `routes` and their handlers.
 - `world-view`: the World View stage, asset status and picking; with
-  `host`, the tileset from a model.
+  `host`, the tileset from a model. The node dependency uses the reference
+  codec to read packed model instances.
 
 ## Testing
 

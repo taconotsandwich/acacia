@@ -442,7 +442,9 @@ fn successful_ack_and_step_responses_round_trip() {
 
 #[test]
 fn snapshot_response_round_trips_a_node_file() {
-    let world: NodeFile = minimal_world();
+    let mut world: NodeFile = minimal_world();
+    let reference = acacia_node::SerializedReferenceEntry::new(7, vec![1, 2, 3, 4], Default::default()).unwrap();
+    world.nodes[0].refs.insert(1, reference).unwrap();
 
     match round_trip_response(Response::Snapshot(Ok(world.clone()))) {
         Response::Snapshot(Ok(decoded)) => {

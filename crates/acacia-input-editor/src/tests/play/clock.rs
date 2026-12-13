@@ -6,6 +6,7 @@ use acacia_input::InputResource;
 
 #[test]
 fn normal_play_input_uses_the_current_frame_delta() {
+    crate::initialize_editor_registry();
     let project = tempfile::tempdir().unwrap();
     write_test_manifest(project.path(), &["acacia-input"], "");
     let world = two_root_world();

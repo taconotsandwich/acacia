@@ -30,6 +30,10 @@ format_version = {node_format}
 id = "00000000-0000-0000-0000-000000000001"
 name = "Root"
 dimension = "2d"
+
+[node.refs.1]
+type_id = "7"
+fixed = [1, 2, 3, 4]
 "#,
         node_format = acacia_node::NODE_FILE_FORMAT
     );
@@ -46,6 +50,11 @@ dimension = "2d"
     let cached = fs::read(&output.output_path).expect("read cache");
     let packed = acacia_node::binary::read_binary(&cached).expect("read packed node");
     assert_eq!(packed.header.id, uuid::Uuid::nil());
+    let references = &packed.nodes[0].refs;
+    assert_eq!(references.len(), 1);
+    let reference = references.get(1).unwrap();
+    assert_eq!(reference.type_id(), 7);
+    assert_eq!(reference.fixed(), [1, 2, 3, 4]);
 }
 
 #[test]

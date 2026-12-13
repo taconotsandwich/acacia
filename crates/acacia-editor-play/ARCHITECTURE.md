@@ -82,7 +82,7 @@ Package: `acacia-editor`. Zone: tooling.
 
 - `acacia-binary`, `acacia-core`, `acacia-inspection`,
   `acacia-process-supervisor`, `acacia-project`, `acacia-node`
-  (`authoring`, so a `NodeFile` travels as JSON), `acacia-paths`,
+  (`authoring`, so a `NodeFile` travels as JSON, with defaults disabled), `acacia-paths`,
   `acacia-rhi`, `acacia-scripting-core`, `acacia-window`, `memmap2`,
   `serde_json`, `uuid`; `rustix` on Linux and `mach2` on macOS for passing
   GPU memory handles. Dev-dependencies include `acacia-asset` (`authoring`)

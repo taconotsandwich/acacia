@@ -80,10 +80,7 @@ pub fn write_binary(tree: &NodeFile) -> Result<Vec<u8>, NodeError> {
                 NodeError::BinarySer("node component count exceeds u32::MAX".to_string())
             })?;
 
-        // Without the capability there is no codec to encode with, so a tree
-        // carrying references cannot be written rather than being written
-        // without them. Only a test build reaches this: `authoring` implies
-        // `node-references`, and no player build compiles a writer at all.
+        // Refuse to write a tree if its reference tables cannot be encoded.
         #[cfg(not(feature = "node-references"))]
         if !node.refs.is_empty() {
             return Err(NodeError::BinarySer(format!(

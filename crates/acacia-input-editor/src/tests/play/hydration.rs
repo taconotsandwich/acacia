@@ -3,6 +3,7 @@ use acacia_input::InputResource;
 
 #[test]
 fn scripting_play_app_loads_authored_input_settings() {
+    crate::initialize_editor_registry();
     let project = tempfile::tempdir().unwrap();
     let settings_dir = project.path().join("settings/project");
     std::fs::create_dir_all(&settings_dir).unwrap();

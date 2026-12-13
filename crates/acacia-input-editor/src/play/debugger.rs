@@ -1,20 +1,10 @@
-use acacia_editor_play::{
-    PlayInputAction, PlayInputContext, PlayInputDevice, PlayInputScheme, PlayInputState, PlayInputUser,
-};
+#[cfg(feature = "input-maps")]
+use acacia_editor_play::{PlayInputAction, PlayInputContext, PlayInputScheme, PlayInputUser};
+use acacia_editor_play::{PlayInputDevice, PlayInputState};
 use acacia_input::{InputProvider, InputResource};
 
-pub(super) fn state(input: &InputResource, handlers: &[acacia_runtime::InputHandlerInfo]) -> PlayInputState {
+pub(super) fn state(input: &InputResource) -> PlayInputState {
     let mut result = PlayInputState {
-        schemes: input
-            .action_maps
-            .schemes
-            .iter()
-            .map(|scheme| PlayInputScheme {
-                name: scheme.name.clone(),
-                requires: scheme.requires.clone(),
-                default: scheme.default,
-            })
-            .collect(),
         devices: input
             .providers
             .devices()
@@ -28,6 +18,25 @@ pub(super) fn state(input: &InputResource, handlers: &[acacia_runtime::InputHand
         ..Default::default()
     };
     result.devices.sort_by_key(|device| device.id);
+    result
+}
+
+#[cfg(feature = "input-maps")]
+pub(super) fn with_actions(
+    mut result: PlayInputState,
+    input: &InputResource,
+    handlers: &[acacia_runtime::InputHandlerInfo],
+) -> PlayInputState {
+    result.schemes = input
+        .action_maps
+        .schemes
+        .iter()
+        .map(|scheme| PlayInputScheme {
+            name: scheme.name.clone(),
+            requires: scheme.requires.clone(),
+            default: scheme.default,
+        })
+        .collect();
     for user in input.users() {
         let state = input.user(user).expect("the registry yields live users");
         let index = user.index().expect("the registry yields valid handles");

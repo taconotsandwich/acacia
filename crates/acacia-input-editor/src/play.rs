@@ -48,6 +48,9 @@ impl PlaySessionExtension for Input {
             PlayInput::Scroll { x, y } => queue_scroll(session, [*x, *y]),
             PlayInput::MouseMotion { x, y } => queue_mouse_motion(session, [*x, *y]),
             PlayInput::Composition(step) => queue_composition(session, step),
+            #[cfg(not(feature = "gamepad"))]
+            PlayInput::Gamepad { .. } => Ok(()),
+            #[cfg(feature = "gamepad")]
             PlayInput::Gamepad { pad, control, value } => queue_gamepad(session, *pad, control, *value),
             PlayInput::FreeCursor => return None,
         })
@@ -63,6 +66,13 @@ impl PlaySessionExtension for Input {
         session: &mut PlaySession,
         command: &acacia_test::TestCommand,
     ) -> Option<Result<(), PlayError>> {
+        #[cfg(not(feature = "gamepad"))]
+        if matches!(
+            command,
+            acacia_test::TestCommand::SetGamepadButton { .. } | acacia_test::TestCommand::SetGamepadAxis { .. }
+        ) {
+            return Some(Ok(()));
+        }
         let (world, pending) = session.world_and_domain::<PendingInput>();
         Some(acacia_test_host::input::queue(world, pending, command).map_err(PlayError::backend))
     }
@@ -132,7 +142,12 @@ pub(crate) fn debug_state(session: &PlaySession) -> Result<PlayInputState, PlayE
     let input = session.world().get_resource::<InputResource>().ok_or_else(|| {
         PlayError::backend("this play session has no input state (only scripted sessions expose input)")
     })?;
-    let handlers = acacia_runtime::managed_input_handlers(session.world()).map_err(PlayError::backend)?;
+    let state = debugger::state(&input);
+    #[cfg(feature = "input-maps")]
+    let state = {
+        let handlers = acacia_runtime::managed_input_handlers(session.world()).map_err(PlayError::backend)?;
+        debugger::with_actions(state, &input, &handlers)
+    };
     let keyboard_down = sorted_control_names(input.raw_state.keyboard.down_this_frame.iter(), &input.interner);
     let keyboard_held = sorted_control_names(input.raw_state.keyboard.held.iter(), &input.interner);
     let keyboard_up = sorted_control_names(input.raw_state.keyboard.up_this_frame.iter(), &input.interner);
@@ -152,7 +167,7 @@ pub(crate) fn debug_state(session: &PlaySession) -> Result<PlayInputState, PlayE
         pending_events: session
             .domain::<PendingInput>()
             .map_or(0, PendingInput::pending_event_count),
-        ..debugger::state(&input, &handlers)
+        ..state
     })
 }
 
@@ -260,6 +275,7 @@ pub(crate) fn queue_mouse_motion(session: &mut PlaySession, delta: [f32; 2]) -> 
     Ok(())
 }
 
+#[cfg(feature = "gamepad")]
 pub(crate) fn queue_gamepad(
     session: &mut PlaySession,
     pad: u32,

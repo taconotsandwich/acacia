@@ -126,7 +126,7 @@ decodes each component through the registry, and runs the
 - `node-references` (default): the packed reference table codec.
 - `dimension-2d`, `dimension-3d` (default): transforms and propagation.
 - `authoring`: TOML, saving, merge, canonical form and lazy reads; turns
-  on `node-references`, `managed-scripting` and both dimensions.
+  on `managed-scripting` and both dimensions, with a separate packed codec.
 
 ## Testing
 

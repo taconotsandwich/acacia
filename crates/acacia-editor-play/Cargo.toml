@@ -21,7 +21,7 @@ acacia-process-supervisor = { path = "../acacia-process-supervisor" }
 acacia-project = { path = "../acacia-project" }
 # `authoring` carries the hand-written `NodeFile` serde impls, which is what
 # lets a world travel over the IPC wire as JSON.
-acacia-node = { path = "../acacia-node", features = ["authoring"] }
+acacia-node = { path = "../acacia-node", default-features = false, features = ["authoring"] }
 acacia-paths = { path = "../acacia-paths" }
 # The memory of the shared textures Play presents into, which the child takes
 # over a channel of its own.

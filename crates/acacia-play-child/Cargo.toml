@@ -84,6 +84,9 @@ default = [
 # that only publishes what its scripts declare builds without it and links no
 # engine at all - the manifest half needs the registry, not a running world.
 play-backend = [
+    "gamepad",
+    "input-maps",
+    "node-references",
     "dep:acacia-editor-play",
     "dep:acacia-editor-runtime",
     "dep:acacia-inspection",
@@ -97,6 +100,9 @@ play-backend = [
     "dep:acacia-editor-manifest",
     "dep:acacia-runtime",
 ]
+gamepad = ["acacia-input-editor?/gamepad"]
+input-maps = ["acacia-runtime?/input-maps", "acacia-input-editor?/input-maps"]
+node-references = ["acacia-runtime?/node-references"]
 test-support = ["play-backend", "acacia-editor-runtime/test-support", "acacia-rendering-editor?/test-support"]
 
 project-tests = ["play-backend", "acacia-editor-runtime/project-tests", "acacia-rendering3d-editor?/project-tests", "dep:acacia-test-host", "acacia-input-editor?/project-tests"]

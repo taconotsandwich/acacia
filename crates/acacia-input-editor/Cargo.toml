@@ -10,12 +10,14 @@ publish = false
 [features]
 # Play input: what the editor sends a play session reaches its game through
 # the input provider, and the play input debugger reads it back.
-runtime = ["dep:acacia-editor-runtime", "dep:acacia-runtime", "dep:acacia-window"]
+runtime = ["dep:acacia-editor-runtime", "dep:acacia-window"]
+input-maps = ["acacia-input/action-maps", "dep:acacia-runtime", "acacia-runtime/input-maps"]
+gamepad = ["acacia-input/gilrs"]
 # Project tests queue their input through the session's pending input.
 project-tests = ["runtime", "acacia-editor-runtime/project-tests", "dep:acacia-test", "dep:acacia-test-host"]
 # The control scheme settings, the play key checks, the key labels and the
 # gamepads the editor reads for Play.
-host = ["dep:acacia-core", "dep:acacia-editor", "dep:acacia-editor-host", "dep:toml_edit", "dep:tracing"]
+host = ["dep:acacia-core", "dep:acacia-editor", "dep:acacia-editor-host", "dep:toml_edit", "dep:tracing", "gamepad", "input-maps", "acacia-input/authoring"]
 
 [dependencies]
 acacia-editor-protocol = { path = "../acacia-editor-protocol" }
@@ -26,7 +28,7 @@ acacia-editor = { path = "../acacia-editor", default-features = false, optional 
 acacia-editor-host = { path = "../acacia-editor-host", default-features = false, optional = true }
 acacia-editor-play = { path = "../acacia-editor-play" }
 acacia-editor-runtime = { path = "../acacia-editor-runtime", default-features = false, optional = true }
-acacia-input = { path = "../acacia-input", features = ["authoring"] }
+acacia-input = { path = "../acacia-input", default-features = false }
 # The input handlers of the managed scripts, for the play input debugger.
 acacia-runtime = { path = "../acacia-runtime", default-features = false, features = ["scripting"], optional = true }
 acacia-test = { path = "../acacia-test", features = ["native"], optional = true }
