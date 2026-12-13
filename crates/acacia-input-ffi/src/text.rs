@@ -22,6 +22,7 @@ struct TextSession {
     /// Where it composes, as x, y, width and height in the window's physical
     /// pixels.
     candidate_area: Option<[f32; 4]>,
+    #[cfg(feature = "input-maps")]
     blocks_gameplay_keys: bool,
 }
 
@@ -68,6 +69,7 @@ fn with_sessions<T>(f: impl FnOnce(&mut TextInputSessions) -> T) -> Result<T, St
 
 fn settle(world: &mut World) {
     let sessions = world.resource::<TextInputSessions>();
+    #[cfg(feature = "input-maps")]
     let blocks = sessions.open.iter().any(|session| session.blocks_gameplay_keys);
     let claimed = !sessions.open.is_empty();
     #[cfg(feature = "window")]
@@ -81,6 +83,7 @@ fn settle(world: &mut World) {
     });
     drop(sessions);
     if let Some(input) = world.get_resource_mut::<InputResource>() {
+        #[cfg(feature = "input-maps")]
         input.set_gameplay_keys_blocked(blocks);
         input.set_text_input_claimed(claimed);
     }
@@ -111,14 +114,10 @@ pub extern "C" fn acacia_input_text_session_begin(
         Ok(area) => area,
         Err(_) => return 0,
     };
-    let blocks_gameplay_keys = match block_gameplay_keys {
-        0 => false,
-        1 => true,
-        _ => {
-            set_last_error("invalid gameplay key blocking flag");
-            return 0;
-        }
-    };
+    if block_gameplay_keys > 1 {
+        set_last_error("invalid gameplay key blocking flag");
+        return 0;
+    }
     with_sessions(|sessions| {
         sessions.next += 1;
         let handle = sessions.next;
@@ -126,7 +125,8 @@ pub extern "C" fn acacia_input_text_session_begin(
             handle,
             generation,
             candidate_area,
-            blocks_gameplay_keys,
+            #[cfg(feature = "input-maps")]
+            blocks_gameplay_keys: block_gameplay_keys == 1,
         });
         handle
     })

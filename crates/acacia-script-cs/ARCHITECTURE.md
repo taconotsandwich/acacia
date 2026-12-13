@@ -109,8 +109,8 @@ pointers with `re_resolve_callbacks`, and restores the state.
 - Package features (`acacia-*`, `scripting`, `scripting-rs`), generated
   as above: each links its package FFI crates into `package_ffi`. Among
   them, `acacia-networking` also turns on `acacia-net` `script-bridge`.
-- `authoring`, `profiler`: forward to `acacia-scripting-ffi`.
-- `dimension-2d`, `dimension-3d`: forward to the FFI crates.
+- `authoring` and `profiler` forward to `acacia-scripting-ffi`. Dimension
+  features forward to the FFI crates, and `input-maps` to `acacia-input-ffi`.
 - `internal-terrain-authoring`: the terrain authoring exports, reached
   through `acacia-runtime` from the editor.
 - `audio-wav`, `audio-convolution`, `audio-analysis`: forward to

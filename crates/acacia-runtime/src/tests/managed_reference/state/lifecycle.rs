@@ -3,6 +3,7 @@ use super::*;
 #[cfg(all(
     not(target_arch = "wasm32"),
     feature = "acacia-input",
+    feature = "input-maps",
     feature = "acacia-audio",
     feature = "acacia-video"
 ))]
@@ -206,4 +207,5 @@ fn managed_reference_lifecycle_survives_clone_reload_and_node_round_trip() {
     MANAGED_REFERENCE_COLLECTION_MODE.store(0, Ordering::SeqCst);
 }
 
+#[cfg(feature = "input-maps")]
 include!("input_lifecycle.rs");

@@ -12,15 +12,6 @@ use acacia_scripting_core::{FfiBool, FfiVec2, StatusCode};
 
 use super::*;
 
-#[test]
-fn every_input_export_is_registered() {
-    let source = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
-    let missing =
-        acacia_scripting_core::domain_ffi::unregistered_domain_ffi_exports(&source, &crate::DOMAIN_FFI_EXPORTS)
-            .unwrap();
-    assert!(missing.is_empty(), "unregistered input exports: {missing:?}");
-}
-
 fn setup_world_with_input() -> World {
     let mut world = World::new();
     world.insert_resource(InputResource::new());

@@ -1,3 +1,24 @@
+// Keep one signature per export in both builds. Disabled exports report the
+// same switch through the error buffer and return the ABI's failure value.
+macro_rules! with_input_maps {
+    (($($argument:ident),*), $failure:expr, $enabled:block) => {{
+        #[cfg(feature = "input-maps")]
+        $enabled
+        #[cfg(not(feature = "input-maps"))]
+        {
+            let _ = ($($argument,)*);
+            crate::input_maps_unavailable($failure)
+        }
+    }};
+}
+use with_input_maps;
+
+#[cfg(not(feature = "input-maps"))]
+fn input_maps_unavailable<T>(failure: T) -> T {
+    acacia_scripting_core::error_buffer::set_last_error("input action maps require [build.features] input_maps");
+    failure
+}
+
 mod provider_layouts;
 pub use provider_layouts::acacia_input_provider_layouts;
 mod provider_actions;
@@ -112,10 +133,11 @@ pub use text::{
 // Tests
 // ---------------------------------------------------------------------------
 
-#[cfg(test)]
+#[cfg(all(test, feature = "input-maps"))]
 #[path = "tests/mod.rs"]
 mod tests;
 
+#[cfg(feature = "input-maps")]
 mod user_access;
 
 mod users;
@@ -169,6 +191,7 @@ mod touch;
 pub use touch::{acacia_input_get_touch, acacia_input_touch_count, acacia_input_touchscreen_available};
 
 pub mod conversions;
+#[cfg(feature = "input-maps")]
 mod data_asset;
 mod registration;
 pub fn register() {
@@ -317,6 +340,10 @@ acacia_scripting_core::domain_ffi_exports! {
 pub mod ffi_types {
     include!("ffi_types_input.rs");
 }
+
+#[cfg(all(test, not(feature = "input-maps")))]
+#[path = "tests/raw_only.rs"]
+mod raw_only_tests;
 
 #[cfg(test)]
 #[path = "tests/ffi_types.rs"]

@@ -234,7 +234,10 @@ fn complete_managed_play_shutdown(world: &mut acacia_ecs::World) -> Result<(), S
     finish_managed_play_shutdown(world)?;
     #[cfg(feature = "acacia-input")]
     if let Some(input) = world.get_resource_mut::<acacia_input::InputResource>() {
+        #[cfg(feature = "input-maps")]
         input.end_play();
+        #[cfg(not(feature = "input-maps"))]
+        input.set_text_input_claimed(false);
     }
     remove_managed_play_resources(world);
     Ok(())

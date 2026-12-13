@@ -38,7 +38,10 @@ pub(crate) fn has_open_provider_contexts(world: &acacia_ecs::world::World) -> bo
 pub extern "C" fn acacia_input_provider_create(resolution: u8, panel: Option<PanelCallback>) -> u64 {
     let resolution = match resolution {
         0 => acacia_input::InputResolution::Bindings,
+        #[cfg(feature = "input-maps")]
         1 => acacia_input::InputResolution::Actions,
+        #[cfg(not(feature = "input-maps"))]
+        1 => return crate::input_maps_unavailable(0),
         _ => return 0,
     };
     write_world(|world| {

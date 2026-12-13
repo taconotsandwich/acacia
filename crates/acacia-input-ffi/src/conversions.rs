@@ -1,7 +1,11 @@
+#[cfg(feature = "input-maps")]
 use crate::ffi_types::FfiActionEvent;
+#[cfg(feature = "input-maps")]
 use crate::ffi_types::FfiActionPhase;
+#[cfg(feature = "input-maps")]
 use crate::ffi_types::FfiIntentEntry;
 
+#[cfg(feature = "input-maps")]
 pub fn action_phase_to_ffi(p: acacia_input::ActionPhase) -> FfiActionPhase {
     match p {
         acacia_input::ActionPhase::Waiting => FfiActionPhase::WAITING,
@@ -11,6 +15,7 @@ pub fn action_phase_to_ffi(p: acacia_input::ActionPhase) -> FfiActionPhase {
     }
 }
 
+#[cfg(feature = "input-maps")]
 pub fn action_phase_from_ffi(p: FfiActionPhase) -> acacia_input::ActionPhase {
     match p {
         FfiActionPhase::STARTED => acacia_input::ActionPhase::Started,
@@ -42,6 +47,7 @@ pub fn action_value_to_ffi_parts(value: &acacia_input::ActionValue) -> FfiAction
     }
 }
 
+#[cfg(feature = "input-maps")]
 pub fn intent_to_ffi_entry(i: &acacia_input::ActionIntent) -> FfiIntentEntry {
     let value = action_value_to_ffi_parts(&i.value);
     FfiIntentEntry {
@@ -68,6 +74,7 @@ pub fn intent_to_ffi_entry(i: &acacia_input::ActionIntent) -> FfiIntentEntry {
     }
 }
 
+#[cfg(feature = "input-maps")]
 pub fn intent_to_ffi_event(i: &acacia_input::ActionIntent) -> FfiActionEvent {
     let value = action_value_to_ffi_parts(&i.value);
     FfiActionEvent {
@@ -92,6 +99,6 @@ pub fn intent_to_ffi_event(i: &acacia_input::ActionIntent) -> FfiActionEvent {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "input-maps"))]
 #[path = "tests/conversions.rs"]
 mod tests;

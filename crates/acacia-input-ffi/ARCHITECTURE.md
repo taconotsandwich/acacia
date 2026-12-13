@@ -53,6 +53,9 @@ Package: `acacia-input`. Zone: runtime.
 
 ## Features
 
+- `input-maps` enables actions, user pairing, contexts, rebinding and
+  action callbacks. Disabled action exports report `input_maps` through
+  the error buffer. Raw devices, controls and text stay available.
 - `window`: the primary window's id for cursors, custom cursor pictures
   from runtime textures, and text input claims through `acacia-window`
   and `acacia-window-ffi`. `acacia-script-cs` `acacia-window` turns it on.

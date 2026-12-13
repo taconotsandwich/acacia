@@ -132,9 +132,15 @@ fn jump_input() -> acacia_input::InputResource {
 ))]
 fn tap_jump(world: &mut acacia_ecs::World) {
     for held in [&["Space"][..], &[][..]] {
+        let mut events = world
+            .remove_resource::<acacia_events::EngineEventQueue>()
+            .unwrap_or_default();
+        events.begin_frame();
         let input = world.resource_mut::<acacia_input::InputResource>();
         input.drive_keyboard_held(held);
         input.resolve_current_raw_state(1.0 / 60.0);
+        input.publish_pending_engine_events(&mut events);
+        world.insert_resource(events);
         acacia_script_cs::systems::script_swap_events(world);
     }
 }

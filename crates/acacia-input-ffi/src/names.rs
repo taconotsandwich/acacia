@@ -7,6 +7,14 @@ pub(super) fn name(input: &InputResource, id: u32) -> Option<&str> {
     input.interner.resolve(id.checked_sub(1)?)
 }
 
+pub(super) fn intern(input: &mut InputResource, text: &str) -> u32 {
+    if text.is_empty() {
+        0
+    } else {
+        input.interner.intern(text) + 1
+    }
+}
+
 /// # Safety
 /// `text_ptr` points to `text_len` readable bytes, or `text_len` is 0.
 ///

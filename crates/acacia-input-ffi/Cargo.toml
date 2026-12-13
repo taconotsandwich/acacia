@@ -5,6 +5,7 @@ edition = "2024"
 publish = false
 
 [features]
+input-maps = ["acacia-input/action-maps"]
 test-support = []
 window = ["dep:acacia-window", "dep:acacia-gpu", "dep:acacia-rhi", "dep:acacia-window-ffi"]
 
@@ -14,7 +15,7 @@ acacia-scripting-ffi = { path = "../acacia-scripting-ffi", default-features = fa
 acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std"] }
 acacia-events = { path = "../acacia-events", default-features = false, features = ["std", "ecs"] }
-acacia-input = { path = "../acacia-input", default-features = false, features = ["action-maps"] }
+acacia-input = { path = "../acacia-input", default-features = false }
 acacia-app = { path = "../acacia-app" }
 acacia-binary = { path = "../acacia-binary" }
 acacia-window = { path = "../acacia-window", optional = true }
