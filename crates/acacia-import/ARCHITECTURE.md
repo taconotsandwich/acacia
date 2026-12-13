@@ -107,8 +107,8 @@ and manifest as one store generation and republishes morph bindings.
   containment; `acacia-import-core`: importer trait and request hooks.
 - `acacia-project` (manifests, native artifacts), `acacia-paths`,
   `acacia-core`; `acacia-fs` (`watch`), `acacia-loader` (`hot-reload`),
-  `acacia-ecs`, `acacia-app` for hot reload; `acacia-node`,
-  `acacia-binary` for built-in importers; `ureq` for the action cache.
+  `acacia-ecs`, `acacia-app` for hot reload; `acacia-node` with its reference
+  codec and `acacia-binary` for importers; `ureq` for the action cache.
 - Engine package features add the format and domain import crates;
   `import-worker` adds `acacia-dylib`, `acacia-engine-packages` and
   `acacia-script-cs`.

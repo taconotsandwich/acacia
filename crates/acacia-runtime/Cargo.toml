@@ -120,7 +120,6 @@ editor-host = [
     "acacia-audio?/authoring",
     "acacia-behavior?/inspection",
     "acacia-graph-view-ui?/authoring",
-    "acacia-input?/authoring",
     "acacia-light2d?/authoring",
     "acacia-navigation2d?/authoring",
     "acacia-navigation3d?/authoring",
@@ -171,11 +170,8 @@ content-zstd = ["acacia-loader/zstd"]
 # when the acacia-input package is enabled. The runtime-graph edges to
 # acacia-input declare `default-features = false`, so this entry is the single
 # switch that turns gilrs (and its controller database) on or off in a game
-# build. Editor-graph edges keep acacia-input defaults, so the editor always
-# has gamepad support. Forwards `gilrs` by name rather than acacia-input's
-# `default`: `default` now also carries `action-maps`, and forwarding it
-# wholesale would let `gamepad = true` silently switch the action-map layer
-# back on behind `input_maps = false`.
+# build. Editor tooling requests gilrs through its input host feature.
+# This forward selects gilrs independently of action maps.
 gamepad = ["acacia-input?/gilrs"]
 # The action-map layer: input config parsing, bindings, processors,
 # interactions, contexts, the intent log, accessibility, rebinding and frame
@@ -183,9 +179,9 @@ gamepad = ["acacia-input?/gilrs"]
 # still polls its providers and maintains `raw_state`, so a game reading raw
 # controls -- `interner.intern(path)` and `raw_state.keyboard.is_down(id)` --
 # is unaffected, while the serde deserializer tree that decodes an input
-# config asset leaves the binary. Editor-graph edges keep acacia-input
-# defaults, so the editor always has action maps.
-input-maps = ["acacia-input?/action-maps"]
+# config asset leaves the binary. Managed input uses the same switch for
+# action-only exports. Editor input authoring requests its own map support.
+input-maps = ["acacia-input?/action-maps", "acacia-script-cs?/input-maps"]
 # Lock-free asset handle payload slots. Strong forward: every runtime-graph
 # edge to acacia-loader disables its defaults, so this entry is the single
 # switch. Off, the payload slot becomes the `parking_lot` `RwLock` cell the

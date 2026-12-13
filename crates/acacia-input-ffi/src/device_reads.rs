@@ -18,18 +18,20 @@ pub extern "C" fn acacia_input_device_connected(device: u32) -> u8 {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_device_user(device: u32) -> i32 {
-    read_resource::<InputResource, _>(|input| {
-        input
-            .users()
-            .find(|user| {
-                input
-                    .user(*user)
-                    .is_ok_and(|state| state.paired_devices().any(|id| id.0 == device))
-            })
-            .and_then(|user| user.index())
-            .map_or(-1, |index| index as i32)
+    crate::with_input_maps!((device), -1, {
+        read_resource::<InputResource, _>(|input| {
+            input
+                .users()
+                .find(|user| {
+                    input
+                        .user(*user)
+                        .is_ok_and(|state| state.paired_devices().any(|id| id.0 == device))
+                })
+                .and_then(|user| user.index())
+                .map_or(-1, |index| index as i32)
+        })
+        .unwrap_or(-1)
     })
-    .unwrap_or(-1)
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]

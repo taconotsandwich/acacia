@@ -1,17 +1,36 @@
-use super::bindings::{intern, status};
+#[cfg(feature = "input-maps")]
+use super::bindings::status;
+#[cfg(feature = "input-maps")]
+use super::names::intern;
+#[cfg(feature = "input-maps")]
 use crate::ffi_types::FfiInputBindingOverrideIssue;
+#[cfg(feature = "input-maps")]
 use crate::ffi_types::FfiInputOverrideSummary;
+#[cfg(not(feature = "input-maps"))]
+use crate::ffi_types::{FfiInputBindingOverrideIssue, FfiInputOverrideSummary};
+#[cfg(feature = "input-maps")]
 use acacia_input::InputResource;
+#[cfg(feature = "input-maps")]
 use acacia_input::rebind::BindingOverrides;
+#[cfg(not(feature = "input-maps"))]
+use acacia_scripting_core::StatusCode;
+#[cfg(not(feature = "input-maps"))]
+use acacia_scripting_core::abi::Out;
+#[cfg(feature = "input-maps")]
 use acacia_scripting_core::abi::{ArgError, Out, query_out_slice, utf8};
+#[cfg(feature = "input-maps")]
 use acacia_scripting_core::ffi::access::write_resource;
+#[cfg(feature = "input-maps")]
 use acacia_scripting_core::{StatusCode, report};
+#[cfg(feature = "input-maps")]
 use std::mem::MaybeUninit;
 
 /// Issue slots as read from C#: the checked buffer, or the argument error to
 /// report after the summary check.
+#[cfg(feature = "input-maps")]
 type IssueSlots<'a> = Result<&'a mut [MaybeUninit<FfiInputBindingOverrideIssue>], ArgError>;
 
+#[cfg(feature = "input-maps")]
 fn copy(
     input: &mut InputResource,
     snapshot: BindingOverrides,
@@ -56,13 +75,19 @@ pub unsafe extern "C" fn acacia_input_binding_overrides_save(
     out_issues: *mut FfiInputBindingOverrideIssue,
     capacity: i32,
 ) -> StatusCode {
-    // SAFETY: C# passes `out_issues` as `capacity` writable entries, or null to skip the issues.
-    let out_issues = unsafe { query_out_slice(out_issues, capacity) };
-    super::user_access::write_user(user_index, |input, user| match input.save_binding_overrides(user) {
-        Ok(saved) => copy(input, saved, out_summary, out_issues),
-        Err(error) => status(Err(error)),
-    })
-    .unwrap_or_else(|status| status)
+    crate::with_input_maps!(
+        (user_index, out_summary, out_issues, capacity),
+        StatusCode::Unsupported,
+        {
+            // SAFETY: C# passes `out_issues` as `capacity` writable entries, or null to skip the issues.
+            let out_issues = unsafe { query_out_slice(out_issues, capacity) };
+            super::user_access::write_user(user_index, |input, user| match input.save_binding_overrides(user) {
+                Ok(saved) => copy(input, saved, out_summary, out_issues),
+                Err(error) => status(Err(error)),
+            })
+            .unwrap_or_else(|status| status)
+        }
+    )
 }
 
 /// # Safety
@@ -81,18 +106,24 @@ pub unsafe extern "C" fn acacia_input_binding_overrides_parse(
     out_issues: *mut FfiInputBindingOverrideIssue,
     capacity: i32,
 ) -> StatusCode {
-    // SAFETY: C# passes `text_ptr` as `text_len` readable UTF-8 bytes.
-    let text = match unsafe { utf8(text_ptr, text_len) } {
-        Ok(text) => text,
-        Err(err) => return report("text_ptr", err),
-    };
-    // SAFETY: C# passes `out_issues` as `capacity` writable entries, or null to skip the issues.
-    let out_issues = unsafe { query_out_slice(out_issues, capacity) };
-    write_resource::<InputResource, _>(|input| {
-        let parsed = input.parse_binding_overrides(text);
-        copy(input, parsed, out_summary, out_issues)
-    })
-    .unwrap_or(StatusCode::InternalError)
+    crate::with_input_maps!(
+        (text_ptr, text_len, out_summary, out_issues, capacity),
+        StatusCode::Unsupported,
+        {
+            // SAFETY: C# passes `text_ptr` as `text_len` readable UTF-8 bytes.
+            let text = match unsafe { utf8(text_ptr, text_len) } {
+                Ok(text) => text,
+                Err(err) => return report("text_ptr", err),
+            };
+            // SAFETY: C# passes `out_issues` as `capacity` writable entries, or null to skip the issues.
+            let out_issues = unsafe { query_out_slice(out_issues, capacity) };
+            write_resource::<InputResource, _>(|input| {
+                let parsed = input.parse_binding_overrides(text);
+                copy(input, parsed, out_summary, out_issues)
+            })
+            .unwrap_or(StatusCode::InternalError)
+        }
+    )
 }
 
 /// # Safety
@@ -107,14 +138,16 @@ pub unsafe extern "C" fn acacia_input_binding_overrides_load(
     text_ptr: *const u8,
     text_len: i32,
 ) -> StatusCode {
-    // SAFETY: C# passes `text_ptr` as `text_len` readable UTF-8 bytes.
-    let text = match unsafe { utf8(text_ptr, text_len) } {
-        Ok(text) => text,
-        Err(err) => return report("text_ptr", err),
-    };
-    super::user_access::write_user(user_index, |input, user| {
-        let parsed = input.parse_binding_overrides(text);
-        status(input.load_binding_overrides(user, &parsed).map(|_| ()))
+    crate::with_input_maps!((user_index, text_ptr, text_len), StatusCode::Unsupported, {
+        // SAFETY: C# passes `text_ptr` as `text_len` readable UTF-8 bytes.
+        let text = match unsafe { utf8(text_ptr, text_len) } {
+            Ok(text) => text,
+            Err(err) => return report("text_ptr", err),
+        };
+        super::user_access::write_user(user_index, |input, user| {
+            let parsed = input.parse_binding_overrides(text);
+            status(input.load_binding_overrides(user, &parsed).map(|_| ()))
+        })
+        .unwrap_or_else(|status| status)
     })
-    .unwrap_or_else(|status| status)
 }

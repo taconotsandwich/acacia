@@ -38,7 +38,7 @@ acacia-console = { path = "../acacia-console", features = ["tracing-layer"] }
 acacia-dylib = { path = "../acacia-dylib", features = ["loader"] }
 acacia-core = { path = "../acacia-core" }
 acacia-editor = { path = "../acacia-editor", default-features = false }
-acacia-editor-manifest = { path = "../acacia-editor-manifest", default-features = false }
+acacia-editor-manifest = { path = "../acacia-editor-manifest", default-features = false, features = ["input-authoring", "node-references"] }
 acacia-editor-protocol = { path = "../acacia-editor-protocol" }
 acacia-scripting-tools = { path = "../acacia-scripting-tools" }
 acacia-engine-packages = { path = "../acacia-engine-packages" }

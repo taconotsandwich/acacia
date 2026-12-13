@@ -125,9 +125,9 @@ Package: `acacia-editor`. Zone: tooling.
 
 ## Features
 
-- `test-support`: fixtures shared with the package editors' live tests.
-- `route-samples`: exposes `route_samples`.
-- `benchmarks`: the `session_latency` and `control_shutdown` examples.
+- The manifest provides input settings and packed node reference decoding.
+- `test-support`: live package editor fixtures.
+- `route-samples`: route fixtures. `benchmarks`: session latency and shutdown.
 - `profiler-tracy`, `profiler-tracy-gpu`, `import-worker-fixtures`.
 
 ## Testing
@@ -136,7 +136,7 @@ Package: `acacia-editor`. Zone: tooling.
   declaration reload, managed editor (fixtures use `acacia-paths` script
   metadata paths), render ticks, capture, import watcher, play gates,
   presentation, profiler metrics, world views, gizmos, light handle,
-  viewport overlays, settings pages, Rust extension windows.
+  viewport overlays, settings pages and Rust extension windows.
 - Steps: `breadth.acacia-editor-host`, `fast.editor-host-tests`,
   `editor.declaration-reload`, `isolation.editor-host-cli-lint`,
   `isolation.editor-host-ui-lint`, `formal.reachability.benchmark-workloads`.

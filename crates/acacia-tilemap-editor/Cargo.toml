@@ -62,7 +62,7 @@ acacia-editor-protocol = { path = "../acacia-editor-protocol" }
 acacia-editor-rs = { path = "../acacia-editor-rs", optional = true }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"], optional = true }
 acacia-mesh = { path = "../acacia-mesh", optional = true }
-acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "authoring", "dimension-3d"], optional = true }
+acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "authoring", "dimension-3d", "node-references"], optional = true }
 acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["std", "plugin"], optional = true }
 acacia-tilemap = { path = "../acacia-tilemap", default-features = false, features = ["tilemap3d"], optional = true }
 base64 = { workspace = true, optional = true }

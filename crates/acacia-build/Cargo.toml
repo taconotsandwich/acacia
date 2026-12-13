@@ -292,7 +292,7 @@ acacia-file-lock = { path = "../acacia-file-lock" }
 acacia-fs = { path = "../acacia-fs" }
 acacia-import = { path = "../acacia-import", default-features = false }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std", "lz4", "zstd", "authoring"] }
-acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "authoring", "scripting"] }
+acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "authoring", "scripting", "node-references"] }
 acacia-paths = { path = "../acacia-paths" }
 acacia-pkg = { path = "../acacia-pkg" }
 acacia-project = { path = "../acacia-project" }

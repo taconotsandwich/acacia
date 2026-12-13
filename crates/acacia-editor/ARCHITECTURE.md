@@ -112,7 +112,7 @@ Package: `acacia-editor`. Zone: tooling.
 
 - `acacia-editor-protocol`, `acacia-editor-play`, `acacia-editor-theme`,
   `acacia-api-desc`, `acacia-api-manifest`, `acacia-app`, `acacia-asset`,
-  `acacia-node`, `acacia-ecs`, `acacia-import`, `acacia-project`,
+  `acacia-node` (packed references), `acacia-ecs`, `acacia-import`, `acacia-project`,
   `acacia-engine-packages`, `acacia-scripting-build`,
   `acacia-script-fields`, `acacia-inspection`, `acacia-profiler`,
   `acacia-render`, `acacia-ui-controls`, `acacia-pkg`, `acacia-fs`,

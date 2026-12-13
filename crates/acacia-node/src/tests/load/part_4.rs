@@ -52,14 +52,16 @@ fn missing_reference_types_are_rejected_before_spawning() {
     assert!(matches!(error, NodeError::ReferenceTable { .. }));
     assert!(world.lookup_by_id(Uuid::from_u128(0x10)).is_none());
 
-    let packed = crate::binary::write_binary(&source_file).unwrap();
-    let unpacked = crate::binary::read_binary(&packed).unwrap();
-    let mut packed_world = setup_world();
-    packed_world.insert_resource(missing_type_reference_field_map());
-    let packed_error =
-        load_node_file(&mut packed_world, &setup_registry(), &unpacked).unwrap_err();
-    assert!(matches!(packed_error, NodeError::ReferenceTable { .. }));
-    assert!(packed_world.lookup_by_id(Uuid::from_u128(0x10)).is_none());
+    #[cfg(feature = "node-references")]
+    {
+        let packed = crate::binary::write_binary(&source_file).unwrap();
+        let unpacked = crate::binary::read_binary(&packed).unwrap();
+        let mut packed_world = setup_world();
+        packed_world.insert_resource(missing_type_reference_field_map());
+        let packed_error = load_node_file(&mut packed_world, &setup_registry(), &unpacked).unwrap_err();
+        assert!(matches!(packed_error, NodeError::ReferenceTable { .. }));
+        assert!(packed_world.lookup_by_id(Uuid::from_u128(0x10)).is_none());
+    }
 }
 
 #[cfg(feature = "managed-scripting")]

@@ -1,8 +1,7 @@
-#[cfg(feature = "node-references")]
 use alloc::collections::BTreeMap;
 
 use super::*;
-use crate::file::NodeSettings;
+use crate::file::{NodeSettings, SerializedReferenceEntry};
 
 pub(super) fn make_test_tree() -> NodeFile {
     let node_file_id = Uuid::parse_str("aaaaaaaa-0000-0000-0000-000000000001").unwrap();
@@ -68,7 +67,6 @@ pub(super) fn make_test_tree() -> NodeFile {
     }
 }
 
-#[cfg(feature = "node-references")]
 fn reference_fixture() -> SerializedReferenceTable {
     let mut refs = SerializedReferenceTable::new();
     let mut first_fixed = Vec::new();
@@ -111,6 +109,22 @@ fn write_read_round_trip() {
     let data = write_binary(&tree).unwrap();
     let restored = read_binary(&data).unwrap();
     assert_eq!(tree, restored);
+}
+
+#[cfg(not(feature = "node-references"))]
+#[test]
+fn writing_reference_tables_requires_the_codec() {
+    let mut tree = make_test_tree();
+    tree.nodes[0].refs = reference_fixture();
+    let error = write_binary(&tree).unwrap_err();
+    assert!(matches!(
+        error,
+        NodeError::BinarySer(message)
+            if message == format!(
+                "node {} carries serialized reference tables, which requires the node-references capability",
+                tree.nodes[0].id
+            )
+    ));
 }
 
 #[cfg(feature = "node-references")]

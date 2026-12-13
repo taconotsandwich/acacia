@@ -60,7 +60,7 @@ Key-produced text reaches the window feed beside its owning press.
 
 ## Dependencies
 
-- Always: `acacia-input` (`authoring`), `acacia-editor-play`,
+- Always: `acacia-input` (defaults disabled), `acacia-editor-play`,
   `acacia-editor-protocol`, `acacia-app`, `acacia-ecs`.
 - `runtime`: `acacia-editor-runtime`, `acacia-runtime` (`scripting`, for
   `managed_input_handlers`), `acacia-window` (`input-injection`).
@@ -73,6 +73,9 @@ Key-produced text reaches the window feed beside its owning press.
 
 - `runtime`: the play session extension; `acacia-play-child` and
   `acacia-acceptance` turn it on.
+- `input-maps` adds actions, users and trace data to the debugger and
+  enables managed action exports through the runtime.
+- `gamepad` enables polling and accepts forwarded gamepad input in Play.
 - `project-tests`: `queue_test_input`, which queues test commands through
   `acacia-test-host` and reports frames through it; `acacia-play-child`
   `project-tests` turns it on.

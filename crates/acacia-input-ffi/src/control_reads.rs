@@ -45,7 +45,7 @@ pub unsafe extern "C" fn acacia_input_read_control_custom(
     match with_world(|world| {
         let input = world.resource::<InputResource>();
         let value = acacia_input::raw_control::resolve_control_value(path, &input.raw_state, &input.interner);
-        let value = input.action_maps.normalize_action_value(value);
+        let value = validated_control_value(&input, value);
         let ActionValue::Custom {
             type_id: value_type_id,
             schema_hash: value_schema_hash,
@@ -57,12 +57,6 @@ pub unsafe extern "C" fn acacia_input_read_control_custom(
             return StatusCode::ComponentNotFound;
         };
         if value_type_id != type_id || value_schema_hash != schema_hash {
-            return StatusCode::ComponentNotFound;
-        }
-        if !input
-            .action_maps
-            .validate_custom_payload(value_type_id, value_schema_hash, &bytes)
-        {
             return StatusCode::ComponentNotFound;
         }
         let Ok(required) = i32::try_from(bytes.len()) else {

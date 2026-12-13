@@ -15,7 +15,7 @@ extern "C" fn record_panel(context: u64, user: i32) -> u8 {
 #[test]
 fn binding_panel_calls_the_typed_provider_callback() {
     let mut world = setup_world_with_input();
-    let layout = super::super::bindings::intern(world.resource_mut::<InputResource>(), "Gamepad");
+    let layout = super::super::names::intern(world.resource_mut::<InputResource>(), "Gamepad");
     enter_world(&mut world, |_| {
         let context = acacia_input_provider_create(0, Some(record_panel));
         assert_ne!(context, 0);
@@ -83,8 +83,8 @@ path = "Keyboard/Enter"
     let mut world = World::new();
     world.insert_resource(res);
 
-    let layout = super::super::bindings::intern(world.resource_mut::<InputResource>(), "Gamepad");
-    let south = super::super::bindings::intern(world.resource_mut::<InputResource>(), "Gamepad/South");
+    let layout = super::super::names::intern(world.resource_mut::<InputResource>(), "Gamepad");
+    let south = super::super::names::intern(world.resource_mut::<InputResource>(), "Gamepad/South");
     let glyph_bytes: [u8; 16] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16];
 
     enter_world(&mut world, |scope| {

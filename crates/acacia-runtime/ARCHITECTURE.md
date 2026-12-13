@@ -112,9 +112,9 @@ an app that recorded a `StartupFailure` and returns the error.
   `project-tests`: `build_test_app`, `TestAppOptions`. `editor-host`:
   dependencies' authoring features. `test-fixtures`, `test-support`: off.
 - Knobs `acacia-build` selects: `content-lz4` or `content-zstd`, `gamepad`,
-  `input-maps`, `parallel`, `physics3d-parallel`, `audio-web-worklet`,
-  `wgpu-alternative`, `env-filter`, `tracing-max-*`. `internal-server-*`
-  gives a server the data side of presentation packages.
+  `input-maps` (native and managed), `parallel`, `physics3d-parallel`,
+  `audio-web-worklet`, `wgpu-alternative`, `env-filter`, `tracing-max-*`.
+  `internal-server-*` gives a server the data side of presentation packages.
 
 ## Testing
 

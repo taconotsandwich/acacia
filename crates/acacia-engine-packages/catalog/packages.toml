@@ -80,9 +80,7 @@ runtime_features = ["acacia-input"]
 editor_features = ["editor-package-acacia-input"]
 runtime_feature_entries = ["dep:acacia-input", "acacia-script-cs?/acacia-input"]
 scripting_feature_entries = ["dep:acacia-input-ffi"]
-# The FFI surface exposes action maps, contexts and the intent log to managed
-# scripts, so it needs the layer the runtime can switch off.
-editor_manifest_feature_entries = ["dep:acacia-input", "acacia-input/authoring"]
+editor_manifest_feature_entries = ["dep:acacia-input"]
 editor_app_feature_entries = ["acacia-input-editor/host"]
 editor_cli_feature_entries = ["dep:acacia-input-editor", "acacia-input-editor/host"]
 facade_features = ["acacia-input"]

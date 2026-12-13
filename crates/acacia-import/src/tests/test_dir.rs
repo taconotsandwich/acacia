@@ -17,6 +17,7 @@ impl TestDir {
 
     /// A fresh `subdirectory` inside a fresh directory whose name starts with
     /// `prefix`; the path is the subdirectory, the removal covers both.
+    #[cfg(feature = "import-worker-fixtures")]
     pub(crate) fn with_subdirectory(prefix: &str, subdirectory: &str) -> Self {
         Self::create(prefix, Some(subdirectory))
     }

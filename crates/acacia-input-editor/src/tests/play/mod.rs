@@ -4,8 +4,11 @@ use acacia_editor_runtime::RuntimePlayBackend;
 use acacia_input::DeviceId;
 
 mod clock;
+#[cfg(feature = "input-maps")]
 mod debugger;
+#[cfg(feature = "gamepad")]
 mod edges;
+#[cfg(feature = "input-maps")]
 mod hydration;
 #[cfg(feature = "project-tests")]
 mod project_tests;
@@ -13,6 +16,7 @@ mod viewport;
 
 /// A session on a plain world that reads input as a scripted one does.
 fn input_backend() -> RuntimePlayBackend {
+    crate::initialize_editor_registry();
     let project = acacia_editor_runtime::test_support::TestProjectDir::new();
     let mut backend = RuntimePlayBackend::new(&[]);
     backend
@@ -40,6 +44,7 @@ fn mouse_button_validation_requires_canonical_names() {
     assert!(canonical_mouse_button_name("Left").is_err());
 }
 
+#[cfg(feature = "gamepad")]
 #[test]
 fn a_forwarded_gamepad_reaches_the_game_as_its_own_pad() {
     let mut backend = input_backend();
@@ -83,6 +88,77 @@ fn a_forwarded_gamepad_reaches_the_game_as_its_own_pad() {
             .is_err(),
         "the keyboard's id is no pad's"
     );
+    backend.exit().unwrap();
+}
+
+#[cfg(not(feature = "gamepad"))]
+#[test]
+fn forwarded_gamepad_input_is_dropped() {
+    let mut backend = input_backend();
+    backend
+        .send_input(gamepad(100, "South", PlayGamepadValue::Button(true)))
+        .unwrap();
+    backend
+        .send_input(gamepad(100, "LeftStickX", PlayGamepadValue::Axis(-0.5)))
+        .unwrap();
+    #[cfg(feature = "project-tests")]
+    Input
+        .queue_test_input(
+            backend.play_session_mut().unwrap(),
+            &acacia_test::TestCommand::SetGamepadButton {
+                device: 100,
+                button: 0,
+                pressed: true,
+            },
+        )
+        .unwrap()
+        .unwrap();
+    assert_eq!(debug_state(backend.play_session().unwrap()).unwrap().pending_events, 0);
+    backend.step(1).unwrap();
+    {
+        let input = backend.play_session().unwrap().world().resource::<InputResource>();
+        assert!(
+            input
+                .raw_state
+                .gamepads
+                .iter()
+                .all(|pad| pad.device_id != DeviceId(100))
+        );
+    }
+    backend.exit().unwrap();
+}
+
+#[cfg(not(feature = "input-maps"))]
+#[test]
+fn debugger_reports_raw_input_and_devices_without_maps() {
+    let mut backend = input_backend();
+    backend
+        .play_session_mut()
+        .unwrap()
+        .world_mut()
+        .resource_mut::<InputResource>()
+        .set_text_input_claimed(true);
+    backend.send_input(PlayInput::Keys(vec!["Space".into()])).unwrap();
+    backend
+        .send_input(PlayInput::Pointer {
+            x: 12.0,
+            y: 20.0,
+            buttons: vec!["LeftButton".into()],
+        })
+        .unwrap();
+    backend.send_input(PlayInput::Text("hello".into())).unwrap();
+    backend.step(1).unwrap();
+    let state = debug_state(backend.play_session().unwrap()).unwrap();
+    assert_eq!(state.keyboard_held, ["Keyboard/Space"]);
+    assert_eq!(state.keyboard_text, "hello");
+    assert_eq!(state.mouse_held, ["Mouse/LeftButton"]);
+    assert_eq!(state.mouse_position, [12.0, 20.0]);
+    assert!(state.devices.iter().any(|device| device.kind == "Keyboard"));
+    assert!(state.devices.iter().any(|device| device.kind == "Mouse"));
+    assert!(state.schemes.is_empty());
+    assert!(state.users.is_empty());
+    assert!(state.actions.is_empty());
+    assert!(state.trace.is_empty());
     backend.exit().unwrap();
 }
 

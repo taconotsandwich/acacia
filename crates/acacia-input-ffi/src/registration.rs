@@ -20,6 +20,7 @@ fn install_input_schedule(app: &mut App) {
 /// Run the managed `FixedStep` input handlers once per fixed step, before the
 /// managed fixed updates. Each handler holds a fixed reader, so a world
 /// without readers has no handler and sends nothing.
+#[cfg(feature = "input-maps")]
 fn dispatch_input_fixed_step(world: &mut World) {
     if !world
         .get_resource::<acacia_input::InputResource>()
@@ -52,9 +53,13 @@ pub(crate) fn register() {
     );
     acacia_scripting_ffi::package_hooks::register_system_hooks::<Input>(
         acacia_scripting_ffi::package_hooks::SystemHooks {
+            #[cfg(feature = "input-maps")]
             fixed_step: Some(dispatch_input_fixed_step),
+            #[cfg(not(feature = "input-maps"))]
+            fixed_step: None,
             input_providers: Some(dispatch_input_providers),
         },
     );
+    #[cfg(feature = "input-maps")]
     crate::data_asset::register();
 }

@@ -43,6 +43,7 @@ fn window_facts(backend: &RuntimePlayBackend) -> WindowFacts {
 
 #[test]
 fn play_window_reports_the_game_views_scale_factor_and_focus() {
+    crate::initialize_editor_registry();
     let game_view = PlayViewport {
         width: 640,
         height: 360,

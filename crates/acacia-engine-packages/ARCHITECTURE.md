@@ -72,6 +72,9 @@ them when asked. It then adds the contracts: `editor-build-profiles`,
 
 ## Invariants and decisions
 
+The manifest default selection includes input settings authoring.
+Package entries select input independently of settings authoring.
+
 1. The catalog is the single source. Host manifests carry their package
    features below a generated marker, and anything the catalog does not
    generate in those features is a mismatch.

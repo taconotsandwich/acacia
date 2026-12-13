@@ -100,7 +100,8 @@ Package: `acacia-rendering3d`. Zone: tooling.
 ## Features
 
 - `scene`: compiles `scene_bake` and its public items; without it the
-  crate is the scene-agnostic tracer alone. Turned on by `acacia-cli` and
+  crate is the scene-agnostic tracer alone. The scene loader requests
+  the node reference codec to read packed instances. Turned on by `acacia-cli` and
   `acacia-rendering3d-editor`.
 
 ## Testing
