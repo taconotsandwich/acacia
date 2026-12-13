@@ -18,7 +18,7 @@ enum SurfaceUpdate {
 
 impl ViewportRenderer {
     pub(crate) fn pipelines_need_frame(&self) -> bool {
-        self.pipeline_frame_pending || self.view_turning()
+        self.pipeline_frame_pending || self.view_turning() || self.asset_server_busy()
     }
 
     /// Render one frame of `surface` into `target`, a texture of this
@@ -115,12 +115,7 @@ impl ViewportRenderer {
     }
 
     pub(super) fn capture_assets_ready(&self) -> Result<bool, String> {
-        if self
-            .app
-            .world
-            .get_resource::<acacia_loader::AssetServer>()
-            .is_some_and(|server| server.has_pending_import_refreshes())
-        {
+        if self.asset_server_busy() {
             return Ok(false);
         }
         let assets = self.viewport_asset_status();
