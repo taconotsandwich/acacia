@@ -128,8 +128,8 @@ only tests call `install_backends`, so playback decodes with rav1d.
 ## Testing
 
 - `src/tests/` mirrors the modules; `src/tests/decode/av1` checks fixture
-  hashes against `src/decode/fixtures/manifest.json`, and
-  `src/tests/stream/stress_soak` runs `acacia-video-fixtures --large`.
+  hashes against `src/decode/fixtures/manifest.json`. `stress_soak` runs
+  `acacia-video-fixtures --large` from the test's Cargo profile.
   `tests/installed_backends.rs` and `tests/late_backend_install.rs` are
   binaries of their own because installation is process-wide.
 - `src/decode/fixtures/`: the WebM matrix, its rav1d `references` and
