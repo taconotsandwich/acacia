@@ -622,7 +622,7 @@ fn entry_dynamic_reference_indexes_track_exact_offsets_and_zero_node_rollback_gu
             None,
         )
         .unwrap();
-    let adopted = mutation.adopted()[0].clone();
+    let adopted = mutation.adopted()[0];
     let rollback = mutation.rollback();
     let wrong_layout_rollback = super::mutation::ReferenceMutationRollback::new(
         rollback.owner(),

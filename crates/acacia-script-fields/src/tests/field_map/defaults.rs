@@ -387,7 +387,7 @@ fn parse_accepts_empty_uuid_string_in_dynamic_reference_collection_default() {
     })
     .expect("seal canonical v1 field-map fixture");
     let empty_uuid_data =
-        replace_single_entry_defaults(build_field_map_bin(&[empty_entry.clone()]), r#"{"Targets":[""]}"#);
+        replace_single_entry_defaults(build_field_map_bin(std::slice::from_ref(&empty_entry)), r#"{"Targets":[""]}"#);
     let parsed = parse_field_map(&empty_uuid_data).unwrap();
     assert_eq!(parsed.script_types, vec![empty_entry]);
 }
