@@ -126,8 +126,8 @@ Package: none. Zone: tooling.
 - `tests/backend_conformance.rs` and `tests/net_impairment.rs` (Linux
   x86_64, `acacia-rendering`, ignored) build and launch client and
   dedicated-server products from `tests/fixtures/backend-conformance`
-  through `tests/product_harness/`. Their runtime receipts share a format
-  and identify the dependency features checked for each product.
+  through `tests/product_harness/` with local MSBuild props to include
+  staged C# sources. It compares receipt formats and dependency slices.
   `client_ready` gates connects on ready markers.
   `examples/network_workloads.rs` drives the registered network benchmark.
 - Steps: `breadth.acacia-cli`, `breadth.acacia-cli.editor-sessions`,
