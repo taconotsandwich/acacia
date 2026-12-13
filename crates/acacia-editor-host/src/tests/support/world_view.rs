@@ -102,6 +102,12 @@ pub struct TestWorldView {
     pub(crate) gizmo_pivot: Rc<Cell<Option<GizmoPivotMode>>>,
     /// How many times `frame_origin` was called on the view, shared with the test.
     pub(crate) framed_origin: Rc<Cell<usize>>,
+    /// The project root last configured via `set_project_root`.
+    pub(crate) project_root: Option<std::path::PathBuf>,
+    /// When set, `set_project_import_store` returns an error.
+    pub(crate) fail_import_store_mount: bool,
+    /// How many times `reload_world` or `reload_runtime_world` ran on this view.
+    pub(crate) reload_count: Rc<Cell<usize>>,
 }
 
 impl TestWorldView {
@@ -133,6 +139,9 @@ impl TestWorldView {
             anchor_script: None,
             gizmo_pivot: Rc::default(),
             framed_origin: Rc::default(),
+            project_root: None,
+            fail_import_store_mount: false,
+            reload_count: Rc::default(),
         }
     }
 
@@ -151,8 +160,30 @@ impl TestWorldView {
     }
 
     fn keep_world(&mut self, world: &NodeFile) -> Result<(), String> {
+        self.reload_count.set(self.reload_count.get() + 1);
         let mut app = authoring_app();
-        let loaded = acacia_node::load_node_file_into_world_with_sources(&mut app.world, world)
+        let canonical = if world.nodes.iter().any(|node| node.instance.is_some()) {
+            let project_root = self
+                .project_root
+                .as_deref()
+                .ok_or("project root is required to load node instances")?;
+            let registry = app
+                .world
+                .get_resource::<acacia_node::NodeComponentRegistry>()
+                .ok_or("node component registry is not registered")?;
+            let mut failed_loads = Vec::new();
+            let (canonical, _) = crate::world_view::canonicalize::canonicalize_project_node_file(
+                world,
+                &registry,
+                false,
+                project_root,
+                &mut failed_loads,
+            )?;
+            canonical
+        } else {
+            world.clone()
+        };
+        let loaded = acacia_node::load_node_file_into_world_with_sources(&mut app.world, &canonical)
             .map_err(|error| error.to_string())?;
         self.entity_to_node = loaded
             .source_entities
@@ -160,7 +191,7 @@ impl TestWorldView {
             .map(|(node, entity)| (entity, node.to_string()))
             .collect();
         self.app = app;
-        self.authored = Some(world.clone());
+        self.authored = Some(canonical);
         Ok(())
     }
 }
@@ -171,10 +202,17 @@ impl WorldView for TestWorldView {
         _project_root: std::path::PathBuf,
         _target: acacia_asset::ImportTarget,
     ) -> Result<(), acacia_asset::AssetRegistryError> {
+        if self.fail_import_store_mount {
+            return Err(acacia_asset::AssetRegistryError::Import(
+                "simulated import store mount failure".into(),
+            ));
+        }
         Ok(())
     }
 
-    fn set_project_root(&mut self, _project_root: std::path::PathBuf) {}
+    fn set_project_root(&mut self, project_root: std::path::PathBuf) {
+        self.project_root = Some(project_root);
+    }
 
     fn apply_renderer_configuration(
         &mut self,

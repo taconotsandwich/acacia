@@ -76,6 +76,14 @@ impl BackgroundWorkCoordinator {
         }
     }
 
+    /// Hand a newly opened thumbnail renderer to the background thumbnail
+    /// worker, replacing any GPU-less placeholder.
+    pub(crate) fn replace_thumbnail_renderer(&self, renderer: Box<dyn WorldView>) {
+        if let Some(state) = self.state.borrow_mut().as_mut() {
+            state.model_thumbnails.replace_renderer(renderer);
+        }
+    }
+
     pub fn start_lighting_bake(
         &self,
         session: &mut EditorSession,

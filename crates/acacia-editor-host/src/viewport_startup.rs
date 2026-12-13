@@ -21,6 +21,11 @@ pub fn project_supports_render(project_root: &Path) -> bool {
     }
 }
 
+pub(crate) fn session_supports_render(session: &EditorSession) -> bool {
+    let project = session.project_path();
+    project.is_empty() || project_supports_render(Path::new(project))
+}
+
 /// Load the world to display in the viewport. Honors an
 /// `ACACIA_EDITOR_WORLD_FILE` path override (a NodeFile `.toml`, handy for
 /// dogfooding a specific node tree); otherwise serializes the editor's current
@@ -35,14 +40,17 @@ pub fn load_initial_world(session: &EditorSession) -> Result<Option<NodeFile>, S
     }
     match session.to_node_file() {
         Ok(world) => Ok(Some(world)),
+        Err(acacia_editor::state::EditorStateError::NoWorldDocument) => Ok(None),
         Err(err) => Err(format!("could not serialize the editor world: {err}")),
     }
 }
 
 pub fn configure_viewport_project_assets(renderer: &mut dyn WorldView, project_root: &Path) -> Result<(), String> {
+    // Set the project root before mounting the import store so node-instance
+    // resolution still knows the project even when the store cannot be mounted.
+    renderer.set_project_root(project_root.to_path_buf());
     renderer
         .set_project_import_store(project_root.to_path_buf(), acacia_asset::ImportTarget::editor())
         .map_err(|error| format!("failed to mount viewport project imports: {error}"))?;
-    renderer.set_project_root(project_root.to_path_buf());
     Ok(())
 }

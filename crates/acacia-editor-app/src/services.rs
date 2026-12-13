@@ -27,22 +27,31 @@ pub fn create(
     startup.step(StartupStep::Renderers);
     #[cfg(feature = "editor-package-acacia-rendering3d")]
     let (session, world_views) = {
-        use acacia_editor_host::{model_thumbnails::THUMBNAIL_RENDER_SIZE, startup::renderers::initialize_renderers};
-        use acacia_rendering_editor::{startup::Renderers, viewport::ViewportRenderer};
-        let renderer = |width, height| ViewportRenderer::new_with_gpu(width, height, gpu.clone());
-        let mut renderers = Renderers {
-            viewport: renderer(1, 1),
-            asset_preview: renderer(1, 1),
-            game_view: renderer(1, 1),
-            thumbnails: renderer(THUMBNAIL_RENDER_SIZE, THUMBNAIL_RENDER_SIZE),
+        use acacia_editor_host::{
+            model_thumbnails::THUMBNAIL_RENDER_SIZE, startup::renderers::initialize_renderers,
+            viewport_startup::project_supports_render,
         };
-        renderers.viewport.publish_frames_to(sources.world);
-        renderers.asset_preview.publish_frames_to(sources.asset_preview);
-        renderers.game_view.publish_frames_to(sources.game_view);
-        let mut world_views = renderers.into_world_views();
+        use acacia_rendering_editor::{startup::Renderers, viewport::ViewportRenderer};
         let mut session = prepared.session;
-        initialize_renderers(&mut session, &mut world_views, dock.user_paths());
-        (session, Some(world_views))
+        let project_path = session.project_path();
+        if !project_path.is_empty() && !project_supports_render(Path::new(project_path)) {
+            drop((gpu, sources));
+            (session, None)
+        } else {
+            let renderer = |width, height| ViewportRenderer::new_with_gpu(width, height, gpu.clone());
+            let mut renderers = Renderers {
+                viewport: renderer(1, 1),
+                asset_preview: renderer(1, 1),
+                game_view: renderer(1, 1),
+                thumbnails: renderer(THUMBNAIL_RENDER_SIZE, THUMBNAIL_RENDER_SIZE),
+            };
+            renderers.viewport.publish_frames_to(sources.world);
+            renderers.asset_preview.publish_frames_to(sources.asset_preview);
+            renderers.game_view.publish_frames_to(sources.game_view);
+            let mut world_views = renderers.into_world_views();
+            initialize_renderers(&mut session, &mut world_views, dock.user_paths());
+            (session, Some(world_views))
+        }
     };
     // An editor without 3D rendering links no World View.
     #[cfg(not(feature = "editor-package-acacia-rendering3d"))]

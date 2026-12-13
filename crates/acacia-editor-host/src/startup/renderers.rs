@@ -7,12 +7,26 @@ use acacia_paths::AcaciaPaths;
 /// Native renderer construction belongs to the frontend; all four render
 /// domains then receive the same project configuration through this path.
 pub fn initialize_renderers(session: &mut EditorSession, visible: &mut WorldViews, user_paths: Option<&AcaciaPaths>) {
-    crate::viewport_input::apply_active_tool(&mut *visible.viewport, &session.snapshot().active_tool);
+    let snapshot = session.snapshot();
+    crate::viewport_input::apply_active_tool(&mut *visible.viewport, &snapshot.active_tool);
+    visible
+        .viewport
+        .set_selection(&crate::world_view::view_selection(&snapshot));
     if session.project_path().is_empty() {
         return;
     }
     let project = std::path::PathBuf::from(session.project_path());
     if !project_supports_render(&project) {
+        // Callers for projects without `acacia-rendering` register no views;
+        // if views are passed directly, still bind their root so none stay rootless.
+        for renderer in [
+            &mut *visible.viewport,
+            &mut *visible.game_view,
+            &mut *visible.asset_preview,
+            &mut *visible.thumbnails,
+        ] {
+            renderer.set_project_root(project.clone());
+        }
         return;
     }
     for (renderer, source) in [

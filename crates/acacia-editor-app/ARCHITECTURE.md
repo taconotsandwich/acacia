@@ -70,7 +70,8 @@ Package: `acacia-editor`. Zone: tooling.
    wakes it through the `FrameDemand` waker.
 3. Viewports render on the device the window presents with, so the UI
    samples their frames without leaving the GPU. An editor that links no
-   World View shows no rendered frames.
+   World View, or opens a project without `acacia-rendering`, registers
+   no World Views and shows no rendered frames.
 4. Editor UI documents are compiled by the project import and left out
    of player builds.
 5. A failed floating window returns its panel to the dock before the

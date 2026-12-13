@@ -9,18 +9,14 @@ Package: `acacia-editor`. Zone: tooling.
 
 ## Responsibilities
 
-- Prepares a project for the editor before windows open
-  (`prepare_editor`) and builds the services around the session
-  (`EditorServices` from `EditorServiceInputs`). Both report the steps of
-  an editor start to a `StartupProgress`: `prepare_editor` the Packages
-  step and, through `open_project_with_progress`, the Project, Import and
-  World steps; `initialize_extensions` the Extensions and Layout steps.
-- Runs the session and its services on a thread of their own behind a
-  `SessionHandle` (`SessionThread`), answering query routes from the
-  snapshot on the calling thread (`SnapshotQueryRouter`).
-- Serves the live control socket (`control`) that `acacia-editor-mcp`
-  and NDJSON clients use, and the routes bound to the live editor
-  (`live_routes`), answered in the host's response envelope.
+- Prepares a project (`prepare_editor`) and builds services (`EditorServices`
+  from `EditorServiceInputs`), reporting `StartupProgress` steps: Packages,
+  Project, Import and World during open, Extensions and Layout in
+  `initialize_extensions`.
+- Runs the session on its own thread (`SessionThread` / `SessionHandle`),
+  answering queries from snapshots on the caller (`SnapshotQueryRouter`).
+- Serves the live control socket (`control`) and live routes (`live_routes`)
+  for `acacia-editor-mcp` and NDJSON clients.
 - Coordinates script, player and platform builds (`BuildService`),
   auto-import (`ImportWatcher`), lighting and navigation bakes and other
   background work (`BackgroundWorkCoordinator`).
@@ -77,8 +73,12 @@ Package: `acacia-editor`. Zone: tooling.
 4. Control connections run side by side, each answered in order;
    connection count and line length are bounded, and a client that
    stops reading never pins shutdown.
-5. The World View is linked in by the composition root, or none; a request
-   that needs it answers accordingly. No lighting package, no light bake.
+5. World Views are registered only when the composition root links them
+   and the project enables `acacia-rendering`; requests needing one answer
+   accordingly. `EditorServices::headless` initializes views through
+   `initialize_renderers` (project root set before import mount), and
+   offscreen open hands thumbnails to `BackgroundWorkCoordinator` without
+   reflecting open projects twice. No lighting package, no light bake.
 6. The play child opens no devices, so the editor reads the devices a
    package names and forwards them only while Play runs.
 7. A Rust editor hook keeps a token, not the editor, calls it only on
@@ -143,8 +143,7 @@ Package: `acacia-editor`. Zone: tooling.
 
 ## Entry points
 
-- `SessionThread::spawn_services` with a constructor that builds
-  `EditorServices`: `prepare_editor` and `EditorServices::new` in the
-  windowed editor, `EditorServices::headless` in the headless host.
-- `SessionThread::spawn` for a bare session (internal session, replay).
-- `control::spawn` for the live control socket.
+- `SessionThread::spawn_services` builds `EditorServices` via
+  `prepare_editor` and `EditorServices::new` (windowed) or
+  `EditorServices::headless` (headless).
+- `SessionThread::spawn` (bare session) and `control::spawn` (control socket).

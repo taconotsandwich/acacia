@@ -129,19 +129,29 @@ impl EditorServices {
         self.extensions_active.get() && self.extension_invocations.borrow().uses_coreclr()
     }
 
-    pub fn headless(session: EditorSession) -> Result<Self, String> {
+    pub fn headless(mut session: EditorSession) -> Result<Self, String> {
+        #[cfg(test)]
+        crate::initialize_editor_registry();
         let (_, logs) = acacia_console::LogCollector::channel();
-        let renderer = || create_headless_world_view(1, 1);
-        let services = Self::new(EditorServiceInputs {
-            session: Rc::new(RefCell::new(session)),
-            managed_editor: Rc::default(),
-            dock: DockState::new(),
-            world_views: Some(WorldViews {
+        let dock = DockState::new();
+        let world_views = if crate::viewport_startup::session_supports_render(&session) {
+            let renderer = || create_headless_world_view(1, 1);
+            let mut views = WorldViews {
                 viewport: renderer(),
                 asset_preview: renderer(),
                 game_view: renderer(),
                 thumbnails: renderer(),
-            }),
+            };
+            crate::startup::renderers::initialize_renderers(&mut session, &mut views, dock.user_paths());
+            Some(views)
+        } else {
+            None
+        };
+        let services = Self::new(EditorServiceInputs {
+            session: Rc::new(RefCell::new(session)),
+            managed_editor: Rc::default(),
+            dock,
+            world_views,
             logs,
         })?;
         services.agentic_board.set_headless(true);
