@@ -21,41 +21,18 @@
 //! `sorting_order` then unsorted/back-to-front camera distance, and draw through
 //! `draw_gpu.wgsl` (`vs_billboard`, `vs_mesh`, `vs_trail`).
 
-use std::collections::{BTreeSet, HashMap};
-use std::sync::Arc;
-
-use crate::effect::{BlendMode, ParticleEffect, RenderConfig, RenderMode, SortMode};
-use crate::emitter::{ParticleBackend, ParticleSystemComponent, ParticleSystemExt};
-use crate::events::ParticleDimension;
-use crate::geometry::VfxGeometryVertex;
-use crate::render_gpu::{GpuDrawList, GpuDrawShape, GpuEmitterId, GpuParticleState};
-use crate::space::SimVec;
-use acacia_app::App;
-use acacia_core::{AssetId, AssetRef, ComponentTypeId, Entity, Resource};
-use acacia_ecs::Phase;
-use acacia_ecs::world::World;
-use acacia_gpu::{GpuDevice, GpuError, GpuTextureId, TextureStore};
-use acacia_image::Texture;
-use acacia_loader::AssetServer;
-use acacia_render::feature::{PipelineSlot, RenderFeature};
-use acacia_render::graph::RenderGraph;
-use acacia_render::target_settings::RenderTargetSettings;
-use acacia_shader::{ShaderError, ShaderLibrary, ShaderVariantCache, VariantKey};
-use bytemuck::{Pod, Zeroable};
-use glam::Vec3;
-
-include!("render/targets.rs");
-include!("render/resources.rs");
-include!("render/registry.rs");
-include!("render/draw_order.rs");
-include!("render/draw_ring.rs");
-include!("render/scratch.rs");
-include!("render/textures.rs");
-include!("render/view.rs");
-include!("render/prepare.rs");
-include!("render/output_depth.rs");
-include!("render/feature.rs");
-include!("render/gpu_draw.rs");
+mod draw_order;
+pub(super) mod draw_ring;
+pub(super) mod feature;
+pub(super) mod gpu_draw;
+mod output_depth;
+mod prepare;
+pub(super) mod registry;
+pub(super) mod resources;
+mod scratch;
+pub(super) mod targets;
 #[cfg(test)]
 #[path = "tests/render/mod.rs"]
 mod tests;
+mod textures;
+pub(super) mod view;

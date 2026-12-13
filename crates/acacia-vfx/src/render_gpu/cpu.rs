@@ -2,7 +2,31 @@
 // CPU-simulated particles on the GPU draw and sort path
 // ---------------------------------------------------------------------------
 
-use super::*;
+use std::collections::HashSet;
+use std::sync::Arc;
+
+use acacia_core::{AssetId, Entity};
+use acacia_ecs::IncludeInactive;
+use acacia_ecs::world::World;
+use acacia_gpu::{GpuDevice, GpuError};
+use acacia_render::keyed_sort::KeyedSortLayout;
+use glam::{Quat, Vec3};
+
+use crate::buffer::{MAX_PARTICLE_CAPACITY, ParticleBuffer, ParticleVec, TRAIL_SAMPLES};
+use crate::compiled::{CompiledEffect, CompiledEffectCache};
+use crate::effect::RenderMode;
+use crate::emitter::runtime::{ParticleSystemComponent, ParticleSystemExt};
+use crate::emitter::{EmitterState, ParticleBackend};
+use crate::gpu::{BufferPool, GpuDrawEmitter, GpuParticle, GpuProgram, PoolLayout, sort_mode};
+use crate::mesh_source::VfxMeshSource;
+use crate::render::view::{emitter_on_camera_layers, try_resolve_effect_ref};
+use crate::space::SimVec;
+
+use super::compute::{FrameCameras, GpuEmitterId, compiled_sheet_grid};
+use super::registry::GpuExecutor;
+use super::schedule::push_sort;
+use super::slot::{PoolSlot, UniformRing};
+use super::state::{CpuRenderState, DrawMeshCache, GpuDrawItem, GpuDrawList, GpuDrawShape};
 
 /// `PARTICLE_ALIVE` flag in `particle_common.wgsl`.
 pub(crate) const PARTICLE_ALIVE: u32 = 1;

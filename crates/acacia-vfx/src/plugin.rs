@@ -31,8 +31,9 @@ use acacia_loader::AssetServer;
 use acacia_render::RenderPipeline;
 
 use crate::budget::VfxBudget;
-use crate::render::{VfxBillboardFeature, VfxBillboardTarget, register_vfx_render_systems};
-use crate::simulate::vfx_budget_begin_frame;
+use crate::render::feature::{VfxBillboardFeature, register_vfx_render_systems};
+use crate::render::targets::VfxBillboardTarget;
+use crate::simulate::systems::vfx_budget_begin_frame;
 
 /// System-set label for the particle simulation systems within `Update`.
 pub const PARTICLE_SIMULATE_SET: &str = "ParticleSimulate";
@@ -188,8 +189,8 @@ pub fn build_particle_plugin<Cpu, Gpu, SimCpu, SimCpuMarker, SimGpu, SimGpuMarke
     register_descriptors: fn(&mut acacia_node::NodeComponentRegistry),
     simulate: (SimCpu, SimGpu),
 ) where
-    Cpu: crate::emitter::ParticleSystemComponent,
-    Gpu: crate::emitter::ParticleSystemComponent,
+    Cpu: crate::emitter::runtime::ParticleSystemComponent,
+    Gpu: crate::emitter::runtime::ParticleSystemComponent,
     SimCpu: acacia_ecs::system::IntoSystem<SimCpuMarker, System: 'static>,
     SimGpu: acacia_ecs::system::IntoSystem<SimGpuMarker, System: 'static>,
 {
@@ -205,12 +206,12 @@ pub fn build_particle_plugin<Cpu, Gpu, SimCpu, SimCpuMarker, SimGpu, SimGpuMarke
     app.schedule.add_system_to_set(
         Phase::Update,
         PARTICLE_BUDGET_ACCOUNT_SET,
-        crate::simulate::vfx_budget_account::<Cpu>,
+        crate::simulate::systems::vfx_budget_account::<Cpu>,
     );
     app.schedule.add_system_to_set(
         Phase::Update,
         PARTICLE_BUDGET_ACCOUNT_SET,
-        crate::simulate::vfx_budget_account::<Gpu>,
+        crate::simulate::systems::vfx_budget_account::<Gpu>,
     );
     app.schedule
         .add_system_to_set(Phase::Update, PARTICLE_SIMULATE_SET, simulate.0);

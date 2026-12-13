@@ -1,3 +1,9 @@
+use acacia_curve::Curve;
+use glam::Vec4;
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
+
+use super::{BareOrTagged, RandomMode, is_one, is_uniform, one};
+
 // ---------------------------------------------------------------------------
 // Colors
 // ---------------------------------------------------------------------------
@@ -92,11 +98,7 @@ impl ParticleColor {
 
     /// Every number this color is authored with, for finiteness checks.
     pub(crate) fn authored_numbers(&self) -> Vec<f32> {
-        let gradient = |g: &Curve<Vec4>| -> Vec<f32> {
-            g.keyframes()
-                .flat_map(|key| key.value.to_array())
-                .collect()
-        };
+        let gradient = |g: &Curve<Vec4>| -> Vec<f32> { g.keyframes().flat_map(|key| key.value.to_array()).collect() };
         match self {
             Self::Constant(color) => color.to_array().to_vec(),
             Self::Range { min, max, .. } => [min.to_array(), max.to_array()].concat(),
@@ -148,13 +150,7 @@ impl From<TaggedColor> for ParticleColor {
             TaggedColor::Gradient { gradient } => Self::Gradient { gradient },
             TaggedColor::TwoGradients { min, max } => Self::TwoGradients { min, max },
             TaggedColor::RandomColor { gradient } => Self::RandomColor { gradient },
-            TaggedColor::Binding {
-                parameter,
-                intensity,
-            } => Self::Binding {
-                parameter,
-                intensity,
-            },
+            TaggedColor::Binding { parameter, intensity } => Self::Binding { parameter, intensity },
             TaggedColor::Expression { source } => Self::Expression { source },
         }
     }
@@ -197,13 +193,7 @@ impl Serialize for ParticleColor {
             Self::Gradient { gradient } => TaggedColorRef::Gradient { gradient },
             Self::TwoGradients { min, max } => TaggedColorRef::TwoGradients { min, max },
             Self::RandomColor { gradient } => TaggedColorRef::RandomColor { gradient },
-            Self::Binding {
-                parameter,
-                intensity,
-            } => TaggedColorRef::Binding {
-                parameter,
-                intensity,
-            },
+            Self::Binding { parameter, intensity } => TaggedColorRef::Binding { parameter, intensity },
             Self::Expression { source } => TaggedColorRef::Expression { source },
         };
         tagged.serialize(serializer)

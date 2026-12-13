@@ -1,3 +1,17 @@
+use acacia_core::{AssetId, Entity};
+use acacia_loader::AssetServer;
+
+use crate::budget::VfxBudget;
+use crate::compiled::CompiledEffectCache;
+use crate::emitter::runtime::{ParticleSystemComponent, ParticleSystemExt};
+use crate::events::CollisionProvider;
+use crate::mesh_source::SurfaceSamples;
+use crate::space::{EmitterTransform, SimVec};
+use crate::validate::capability::ValidationTarget;
+
+use super::core::StepInputs;
+use super::systems::{ParticleOutputs, culling_radius, publish_emitter_events, release_sub_emitters, resolve_effect};
+
 pub struct SimulationInputs<'a, V: SimVec> {
     pub owner: Entity,
     pub transform: Option<(V, V::Rotation)>,

@@ -1,4 +1,5 @@
 use super::*;
+use crate::render_gpu::collision::{DEPTH_LINEAR, register_depth_collision_pass};
 
 #[test]
 fn depth_collision_keeps_depth_copy_in_compiled_graph() {

@@ -8,8 +8,8 @@ use acacia_core::AssetId;
 use glam::{Quat, Vec2, Vec3};
 
 use crate::effect::{Burst, SubEmitterEventDesc};
-use crate::emitter::StopBehavior;
-use crate::emitter::{ParticleSystemComponent, ParticleSystemExt};
+use crate::emitter::control::StopBehavior;
+use crate::emitter::runtime::{ParticleSystemComponent, ParticleSystemExt};
 use crate::events::{CollisionMode, CollisionProvider};
 use crate::test_support::components::{TestCpuSystem, TestGpuSystem};
 use crate::test_support::events::{TestCollisionEvent, TestDeathEvent};

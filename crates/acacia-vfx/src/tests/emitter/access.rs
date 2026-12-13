@@ -1,6 +1,8 @@
 //! Emit overrides, instance parameters and per-particle read/write.
 
 use super::*;
+use crate::emitter::control::StopBehavior;
+use crate::emitter::runtime::ParticleSystemExt;
 use acacia_core::{AssetId, Color};
 use acacia_value::{Value, ValueShape};
 

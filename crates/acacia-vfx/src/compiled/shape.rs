@@ -1,3 +1,12 @@
+use acacia_core::AssetId;
+use glam::{EulerRot, Quat, Vec2, Vec3};
+
+use crate::effect::{EmitFrom, EmitterShapeDesc, ShapeOptions};
+use crate::events::ParticleDimension;
+use crate::mesh_source::SurfaceSamples;
+use crate::random::{ParticleRandom, channel};
+use crate::space::SimVec;
+
 // ---------------------------------------------------------------------------
 // Compiled emitter shape
 // ---------------------------------------------------------------------------
@@ -44,19 +53,11 @@ pub(crate) struct CompiledShape {
 }
 
 fn finite_or_zero(value: f32) -> f32 {
-    if value.is_finite() {
-        value
-    } else {
-        0.0
-    }
+    if value.is_finite() { value } else { 0.0 }
 }
 
 fn finite_vec3(value: Vec3) -> Vec3 {
-    if value.is_finite() {
-        value
-    } else {
-        Vec3::ZERO
-    }
+    if value.is_finite() { value } else { Vec3::ZERO }
 }
 
 impl CompiledShape {
@@ -100,17 +101,11 @@ impl CompiledShape {
         let offset = finite_vec3(options.offset);
         let randomize = finite_or_zero(options.randomize_direction).clamp(0.0, 1.0);
         let spherize = finite_or_zero(options.spherize_direction).clamp(0.0, 1.0);
-        let placed = offset != Vec3::ZERO
-            || euler != Vec3::ZERO
-            || scale != Vec3::ONE
-            || randomize > 0.0
-            || spherize > 0.0;
+        let placed =
+            offset != Vec3::ZERO || euler != Vec3::ZERO || scale != Vec3::ONE || randomize > 0.0 || spherize > 0.0;
         Self {
             form,
-            mesh: desc
-                .mesh()
-                .filter(|mesh| !mesh.is_nil())
-                .map(|mesh| mesh.id()),
+            mesh: desc.mesh().filter(|mesh| !mesh.is_nil()).map(|mesh| mesh.id()),
             emit_from: options.emit_from,
             arc: if options.arc.is_finite() {
                 options.arc.clamp(0.0, std::f32::consts::TAU)
@@ -152,11 +147,7 @@ impl CompiledShape {
 
     /// Sample a `(position, direction)` pair in `V`'s dimension, in the
     /// emitter's frame, with the shape options applied.
-    pub(crate) fn sample<V: SimVec>(
-        &self,
-        random: ParticleRandom,
-        mesh: Option<&dyn SurfaceSamples>,
-    ) -> (V, V) {
+    pub(crate) fn sample<V: SimVec>(&self, random: ParticleRandom, mesh: Option<&dyn SurfaceSamples>) -> (V, V) {
         let (position, direction) = match V::DIMENSION {
             ParticleDimension::D3 => self.sample_3d(random, mesh),
             ParticleDimension::D2 => {
@@ -169,11 +160,7 @@ impl CompiledShape {
 
     /// Sample a `(position, direction)` pair for a 3D emitter. Shapes with
     /// no 3D form spawn like `Point`.
-    pub(crate) fn sample_3d(
-        &self,
-        random: ParticleRandom,
-        mesh: Option<&dyn SurfaceSamples>,
-    ) -> (Vec3, Vec3) {
+    pub(crate) fn sample_3d(&self, random: ParticleRandom, mesh: Option<&dyn SurfaceSamples>) -> (Vec3, Vec3) {
         let volume = self.emit_from == EmitFrom::Volume;
         let (position, direction) = match self.form {
             ShapeForm::Sphere { radius } | ShapeForm::Hemisphere { radius } => {
@@ -226,10 +213,7 @@ impl CompiledShape {
             }
         }
         if self.randomize > 0.0 {
-            let other = random.unit_sphere(
-                channel::RANDOMIZE_DIRECTION,
-                channel::RANDOMIZE_DIRECTION + 1,
-            );
+            let other = random.unit_sphere(channel::RANDOMIZE_DIRECTION, channel::RANDOMIZE_DIRECTION + 1);
             direction = direction.lerp(other, self.randomize).normalize_or(other);
         }
         (position, direction)
@@ -279,14 +263,7 @@ impl CompiledShape {
 }
 
 /// The six box face normals in the order the GPU kernel picks them.
-const BOX_FACES: [Vec3; 6] = [
-    Vec3::X,
-    Vec3::NEG_X,
-    Vec3::Y,
-    Vec3::NEG_Y,
-    Vec3::Z,
-    Vec3::NEG_Z,
-];
+const BOX_FACES: [Vec3; 6] = [Vec3::X, Vec3::NEG_X, Vec3::Y, Vec3::NEG_Y, Vec3::Z, Vec3::NEG_Z];
 
 fn sample_box(half: Vec3, from: EmitFrom, random: ParticleRandom) -> (Vec3, Vec3) {
     let mut position = Vec3::new(
@@ -325,10 +302,7 @@ fn sample_box(half: Vec3, from: EmitFrom, random: ParticleRandom) -> (Vec3, Vec3
 
 fn sample_rectangle(half: Vec2, volume: bool, random: ParticleRandom) -> (Vec2, Vec2) {
     const EDGES: [Vec2; 4] = [Vec2::X, Vec2::NEG_X, Vec2::Y, Vec2::NEG_Y];
-    let mut position = Vec2::new(
-        random.range(0xC1, -half.x, half.x),
-        random.range(0xC2, -half.y, half.y),
-    );
+    let mut position = Vec2::new(random.range(0xC1, -half.x, half.x), random.range(0xC2, -half.y, half.y));
     if volume {
         return (position, EDGES[(random.bits(0xC3) % 4) as usize]);
     }

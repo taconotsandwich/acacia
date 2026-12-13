@@ -1,3 +1,24 @@
+use acacia_core::Entity;
+use glam::Vec4;
+
+use crate::budget::{VfxBudget, should_simulate_while_culled};
+use crate::buffer::{MAX_PARTICLE_CAPACITY, ParticleInit};
+use crate::compiled::CompiledEffect;
+use crate::compiled::values::EvalContext;
+use crate::emitter::control::EmitParams;
+use crate::emitter::core::EmitterCore;
+use crate::emitter::playback::{PlanInputs, RunState};
+use crate::events::CollisionProvider;
+use crate::events::kit::ParticleEvents;
+use crate::lod::lod_spawn_scale;
+use crate::mesh_source::SurfaceSamples;
+use crate::parameters::ParameterOverrides;
+use crate::random::{ParticleRandom, channel, fold_seed, particle_seed};
+use crate::space::{EmitterTransform, SimFrame, SimVec};
+use crate::sub_emitter::TriggerPoint;
+
+use super::execute::{OpContext, integrate, kill_expired_in, run_ops};
+
 /// Upper bound (seconds) on a single simulation step's delta time.
 ///
 /// `Time::delta_secs()` is not upper-bounded, so a hitch or a resumed window
@@ -6,11 +27,11 @@
 pub(crate) const MAX_DELTA_SECS: f32 = 1.0;
 
 /// The fixed step prewarming and seeking simulate in.
-const PREWARM_STEP: f32 = 1.0 / 30.0;
+pub(super) const PREWARM_STEP: f32 = 1.0 / 30.0;
 
 /// The most fixed steps one prewarm or seek runs (about five and a half
 /// minutes of simulated time).
-const MAX_FIXED_STEPS: u32 = 10_000;
+pub(super) const MAX_FIXED_STEPS: u32 = 10_000;
 
 /// Set once a prewarm or seek has been cut short, so the warning is given
 /// once.
@@ -21,11 +42,7 @@ static FIXED_STEPS_CUT: std::sync::atomic::AtomicBool = std::sync::atomic::Atomi
 /// add up to `seconds`. At most [`MAX_FIXED_STEPS`] run; a longer span is
 /// cut short, with a one-time warning.
 pub(crate) fn fixed_steps(seconds: f32) -> impl Iterator<Item = f32> {
-    let seconds = if seconds.is_finite() {
-        seconds.max(0.0)
-    } else {
-        0.0
-    };
+    let seconds = if seconds.is_finite() { seconds.max(0.0) } else { 0.0 };
     let steps = seconds / PREWARM_STEP;
     // Within rounding of a whole number of steps, there is no remainder.
     let nearest = steps.round();
@@ -36,9 +53,7 @@ pub(crate) fn fixed_steps(seconds: f32) -> impl Iterator<Item = f32> {
         (whole, seconds - whole * PREWARM_STEP)
     };
     let wanted = whole + if remainder > 0.0 { 1.0 } else { 0.0 };
-    if wanted > MAX_FIXED_STEPS as f32
-        && !FIXED_STEPS_CUT.swap(true, std::sync::atomic::Ordering::Relaxed)
-    {
+    if wanted > MAX_FIXED_STEPS as f32 && !FIXED_STEPS_CUT.swap(true, std::sync::atomic::Ordering::Relaxed) {
         tracing::warn!(
             seconds,
             max_steps = MAX_FIXED_STEPS,
@@ -204,10 +219,7 @@ pub(crate) fn drive_emitter<V: SimVec, E: ParticleEvents, R: StepRunner<V, E>>(
     core.collision_events.clear();
     core.collision_seeds.clear();
     core.births.clear();
-    let seek = core
-        .seek
-        .take()
-        .filter(|_| core.playback.run != RunState::Stopped);
+    let seek = core.seek.take().filter(|_| core.playback.run != RunState::Stopped);
     let frozen = !should_simulate_while_culled(inputs.visible, &effect.culling);
     let dt = sanitize_dt(dt);
     if seek.is_none() && (core.playback.run != RunState::Running || frozen || dt <= 0.0) {
@@ -367,8 +379,7 @@ fn step<V: SimVec, E: ParticleEvents>(
     };
     run_ops(&mut core.particles, effect, &ops, &mut core.scratch);
     let capture_collisions = ctx.capture && (effect.events.collision || effect.fires.collision);
-    let collisions =
-        capture_collisions.then_some((&mut core.collision_events, &mut core.collision_seeds));
+    let collisions = capture_collisions.then_some((&mut core.collision_events, &mut core.collision_seeds));
     integrate::<V, E>(
         &mut core.particles,
         &core.scratch.offset,
@@ -416,8 +427,8 @@ fn spawn_batch<V: SimVec, E: ParticleEvents>(
                 inherit += factor.eval(0.0, random, *channel, eval);
             }
             init.position = frame.transform.point_to_world(shape_position);
-            init.velocity = frame.transform.vector_to_world(direction) * finite(speed)
-                + ctx.emitter_velocity * finite(inherit);
+            init.velocity =
+                frame.transform.vector_to_world(direction) * finite(speed) + ctx.emitter_velocity * finite(inherit);
         }
         if let Some(params) = params {
             apply_emit_params(&mut init, params, frame, shape_position);
@@ -476,21 +487,16 @@ pub(crate) fn initial_values<V: SimVec>(
     ParticleInit {
         position: V::zero(),
         velocity: V::zero(),
-        lifetime: if lifetime.is_finite() {
-            lifetime.max(0.0)
-        } else {
-            0.0
-        },
+        lifetime: if lifetime.is_finite() { lifetime.max(0.0) } else { 0.0 },
         seed: random.seed(),
         color: finite_vec4(initial.color.eval(x, random, channel::COLOR, eval)),
         size: finite(initial.size.eval(x, random, channel::SIZE, eval)),
         rotation: finite(initial.rotation.eval(x, random, channel::ROTATION, eval)),
-        angular_velocity: finite(initial.angular_velocity.eval(
-            x,
-            random,
-            channel::ANGULAR_VELOCITY,
-            eval,
-        )),
+        angular_velocity: finite(
+            initial
+                .angular_velocity
+                .eval(x, random, channel::ANGULAR_VELOCITY, eval),
+        ),
     }
 }
 

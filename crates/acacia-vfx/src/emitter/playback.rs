@@ -1,3 +1,11 @@
+use glam::Vec4;
+
+use crate::compiled::values::EvalContext;
+use crate::compiled::{CompiledBurst, CompiledEffect};
+use crate::random::{ParticleRandom, channel, event_seed};
+
+use super::EmitterState;
+
 // ---------------------------------------------------------------------------
 // Playback: the emitter lifecycle and its per-step spawn plan
 // ---------------------------------------------------------------------------
@@ -169,12 +177,7 @@ impl Playback {
 
     /// Draw this play's start delay. Returns whether the effect asks for a
     /// prewarm.
-    pub(crate) fn begin(
-        &mut self,
-        effect: &CompiledEffect,
-        seed: u32,
-        parameters: &[Vec4],
-    ) -> bool {
+    pub(crate) fn begin(&mut self, effect: &CompiledEffect, seed: u32, parameters: &[Vec4]) -> bool {
         self.start_pending = false;
         let ctx = EvalContext {
             luts: &effect.luts,
@@ -182,21 +185,12 @@ impl Playback {
         };
         let random = ParticleRandom::new(event_seed(seed, channel::START_DELAY, self.plays));
         let delay = effect.lifecycle.start_delay.eval(0.0, random, 0, ctx);
-        self.delay = if delay.is_finite() {
-            delay.max(0.0)
-        } else {
-            0.0
-        };
+        self.delay = if delay.is_finite() { delay.max(0.0) } else { 0.0 };
         effect.lifecycle.prewarm
     }
 
     /// Advance the timeline by `inputs.dt` and list what spawns this step.
-    pub(crate) fn plan(
-        &mut self,
-        effect: &CompiledEffect,
-        inputs: PlanInputs<'_>,
-        out: &mut Vec<SpawnBatch>,
-    ) {
+    pub(crate) fn plan(&mut self, effect: &CompiledEffect, inputs: PlanInputs<'_>, out: &mut Vec<SpawnBatch>) {
         out.clear();
         self.steps = self.steps.wrapping_add(1);
         self.time += inputs.dt;
@@ -245,8 +239,7 @@ impl Playback {
         }
         let x = self.progress(effect);
         if self.emitting && self.delay <= 0.0 && inputs.moved > 0.0 {
-            let random =
-                ParticleRandom::new(event_seed(inputs.seed, channel::RATE + 1, self.steps));
+            let random = ParticleRandom::new(event_seed(inputs.seed, channel::RATE + 1, self.steps));
             let rate = finite_rate(effect.rate_over_distance.eval(x, random, 0, ctx));
             self.distance_carry += rate * inputs.moved * inputs.lod_scale;
             push_whole(&mut self.distance_carry, x, out);
@@ -283,12 +276,7 @@ impl Playback {
                 break;
             }
             let time = burst.time + burst.interval * fire as f32;
-            if time >= end
-                || effect
-                    .lifecycle
-                    .duration
-                    .is_some_and(|length| time >= length)
-            {
+            if time >= end || effect.lifecycle.duration.is_some_and(|length| time >= length) {
                 break;
             }
             if time >= start {
@@ -312,11 +300,7 @@ impl Playback {
 
 /// A rate or count that cannot be negative or non-finite.
 fn finite_rate(value: f32) -> f32 {
-    if value.is_finite() {
-        value.max(0.0)
-    } else {
-        0.0
-    }
+    if value.is_finite() { value.max(0.0) } else { 0.0 }
 }
 
 /// Move the whole part of `carry` into a batch, keeping the fraction.

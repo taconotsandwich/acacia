@@ -1,3 +1,34 @@
+use std::collections::HashSet;
+use std::sync::Arc;
+
+use acacia_core::{AssetId, Entity};
+use acacia_ecs::world::World;
+use acacia_loader::AssetServer;
+use acacia_render::graph::RenderGraph;
+use glam::{Quat, Vec3};
+
+use crate::buffer::TRAIL_SAMPLES;
+use crate::compiled::{CompiledEffect, CompiledEffectCache};
+use crate::effect::{RenderMode, SubEmitterEventDesc};
+use crate::emitter::runtime::{ParticleSystemComponent, ParticleSystemExt};
+use crate::emitter::{EmitterState, ParticleBackend};
+use crate::events::ParticleDimension;
+#[cfg(not(target_arch = "wasm32"))]
+use crate::gpu::AliveSample;
+use crate::gpu::program::{EVENT_BASE, EVENT_KINDS, EVENT_WORDS, STEP_CAPTURE};
+use crate::gpu::{GpuFramePlan, GpuParticle};
+use crate::mesh_source::VfxMeshSource;
+use crate::space::SimVec;
+
+use super::compute::GpuEmitterId;
+use super::cpu::CpuStaging;
+use super::encode::{WORKGROUP_SIZE, workgroups};
+use super::readback::{AliveReadback, READBACK_INTERVAL, ReadbackEntry, samples};
+use super::registry::GpuExecutorRegistry;
+use super::resize::{SlotFit, SlotShape, event_region};
+use super::schedule::{child_step, main_step};
+use super::slot::{child_layout, events_bytes, events_capacity, pool_layout, storage_cost};
+use super::state::{GpuDrawItem, GpuDrawList, GpuDrawShape, GpuParticleState, TRAIL_INDEX_COUNT, trail_indices};
 use super::*;
 
 use crate::effect::{ParticleEffect, SubEmitterDesc};
@@ -225,7 +256,7 @@ fn collect_cpu_dimension_skips_stopped_and_inactive_draw_data() {
     world.register_component::<TestCpuSystem>("TestCpuSystem");
     crate::test_support::components::register_gpu_executor(&mut world);
     let effect = compiled(&crate::test_support::rate_effect(0.0, 10.0));
-    let inputs = crate::simulate::StepInputs::standalone(crate::space::EmitterTransform::default(), 1, 100);
+    let inputs = crate::simulate::core::StepInputs::standalone(crate::space::EmitterTransform::default(), 1, 100);
     let mut playing = TestCpuSystem::default();
     playing.emit(1);
     playing.simulate_compiled(&effect, 0.1, inputs);

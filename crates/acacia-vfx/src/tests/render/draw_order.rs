@@ -1,5 +1,8 @@
 use super::*;
 use crate::effect::SortMode;
+use crate::render::draw_order::{DrawRank, compare_draws};
+use crate::render::resources::EmitterKey;
+use crate::render::view::{emitter_on_camera_layers, emitter_sort_depth};
 
 fn rank(depth: Option<f32>) -> DrawRank {
     DrawRank {

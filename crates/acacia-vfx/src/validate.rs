@@ -16,12 +16,10 @@
 
 use std::fmt;
 
-use crate::compiled::CompiledEffect;
 use crate::effect::{EmitterShapeDesc, ModifierDesc, ParticleEffect};
-use crate::emitter::ParticleBackend;
-use crate::events::{CollisionMode, ParticleDimension};
 use crate::parameters::{ParameterDecl, binds_to, is_valid_parameter_value};
-use crate::value::{ParticleColor, ParticleValue, ValueType};
+use crate::value::color::ParticleColor;
+use crate::value::{ParticleValue, ValueType};
 
 /// How serious a [`Diagnostic`] is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -396,8 +394,7 @@ impl Checker<'_> {
     }
 }
 
-include!("validate/capability.rs");
-
+pub(super) mod capability;
 #[cfg(test)]
 #[path = "tests/validate/mod.rs"]
 mod tests;

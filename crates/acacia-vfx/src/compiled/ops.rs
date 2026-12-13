@@ -1,3 +1,12 @@
+use glam::{UVec2, Vec3, Vec4};
+
+use crate::effect::{InheritModeDesc, ModifierDesc, SimulationSpace};
+use crate::parameters::ParameterDecl;
+use crate::random::channel;
+
+use super::lut::LutAtlas;
+use super::values::{CompiledColor, CompiledValue};
+
 // ---------------------------------------------------------------------------
 // Compiled modifiers
 // ---------------------------------------------------------------------------
@@ -72,19 +81,11 @@ pub(crate) struct CompiledOps {
 }
 
 fn finite_or(value: f32, fallback: f32) -> f32 {
-    if value.is_finite() {
-        value
-    } else {
-        fallback
-    }
+    if value.is_finite() { value } else { fallback }
 }
 
 impl CompiledOps {
-    pub(crate) fn compile(
-        modifiers: &[ModifierDesc],
-        luts: &mut LutAtlas,
-        params: &[ParameterDecl],
-    ) -> Self {
+    pub(crate) fn compile(modifiers: &[ModifierDesc], luts: &mut LutAtlas, params: &[ParameterDecl]) -> Self {
         let mut out = Self::default();
         for (index, modifier) in modifiers.iter().enumerate() {
             let channel = channel::modifier(index);

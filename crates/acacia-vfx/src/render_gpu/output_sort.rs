@@ -1,3 +1,17 @@
+use acacia_ecs::world::World;
+use acacia_gpu::{GpuDevice, GpuError};
+use acacia_render::keyed_sort::KeyedSortLayout;
+use glam::{Quat, Vec3};
+
+use crate::emitter::ParticleBackend;
+use crate::events::ParticleDimension;
+use crate::gpu::sort_mode;
+use crate::render::view::emitter_on_camera_layers;
+
+use super::encode::{bind_slots, encode_pool_sort};
+use super::schedule::push_sort;
+use super::state::{GpuDrawList, GpuParticleState};
+
 pub fn prepare_particle_draw_order(world: &mut World, dimension: ParticleDimension, camera: Vec3, mask: u32) {
     let Some(gpu) = world.get_resource::<GpuDevice>().map(|gpu| gpu.clone()) else {
         return;
@@ -27,7 +41,8 @@ fn sort_output(
     for item in &draws.items {
         if item.id.dimension != dimension
             || item.effect.render.sort != crate::effect::SortMode::ByDistance
-            || !emitter_on_camera_layers(world, item.id.entity, mask) {
+            || !emitter_on_camera_layers(world, item.id.entity, mask)
+        {
             continue;
         }
         let Some(pool) = state.pool_slot(item.id, item.sub) else {
@@ -60,7 +75,8 @@ fn sort_output(
     });
     {
         let mut pass = encoder.begin_compute_pass(&acacia_gpu::api::ComputePassDescriptor {
-            label: Some("acacia.particles.gpu.output_sort"), timestamp_writes: None,
+            label: Some("acacia.particles.gpu.output_sort"),
+            timestamp_writes: None,
         });
         for (id, sub, offsets) in &work {
             if let Some(pool) = state.pool_slot(*id, *sub) {

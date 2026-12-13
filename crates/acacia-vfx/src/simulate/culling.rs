@@ -1,3 +1,9 @@
+use crate::compiled::CompiledEffect;
+use crate::compiled::ops::Op;
+use crate::emitter::core::EmitterCore;
+use crate::events::kit::ParticleEvents;
+use crate::space::SimVec;
+
 /// Radius of an emitter's bounding sphere: the distance from the emitter's
 /// world position to its farthest live particle.
 ///
@@ -6,10 +12,7 @@
 /// measured from the emitter origin they are stored relative to. `f32::max`
 /// drops `NaN`, so a particle whose position went non-finite cannot poison
 /// the radius.
-fn emitter_bounding_radius<V: SimVec, E: ParticleEvents>(
-    core: &EmitterCore<V, E>,
-    world_pos: V,
-) -> f32 {
+pub(super) fn emitter_bounding_radius<V: SimVec, E: ParticleEvents>(core: &EmitterCore<V, E>, world_pos: V) -> f32 {
     let origin = if core.local { V::zero() } else { world_pos };
     core.particles
         .positions()
@@ -29,7 +32,7 @@ fn emitter_bounding_radius<V: SimVec, E: ParticleEvents>(
 /// further than that (forces, velocity offsets, noise, inherited velocity)
 /// makes the bound unbounded, so such an emitter is never culled. World-space
 /// particles left behind by a moving emitter can fall outside the bound.
-fn gpu_effect_bound_radius(effect: &CompiledEffect) -> f32 {
+pub(super) fn gpu_effect_bound_radius(effect: &CompiledEffect) -> f32 {
     let Some(shape) = effect.shape.extent() else {
         return f32::INFINITY;
     };
@@ -43,23 +46,15 @@ fn gpu_effect_bound_radius(effect: &CompiledEffect) -> f32 {
                 Some(acceleration) => gravity += acceleration.length(),
                 None => return f32::INFINITY,
             },
-            Op::Force { .. }
-            | Op::VelocityOffset { .. }
-            | Op::Noise { .. }
-            | Op::InheritCurrent { .. } => return f32::INFINITY,
+            Op::Force { .. } | Op::VelocityOffset { .. } | Op::Noise { .. } | Op::InheritCurrent { .. } => {
+                return f32::INFINITY;
+            }
             _ => {}
         }
     }
-    let (Some(speed), Some(life)) = (
-        effect.initial.speed.max_abs(&effect.luts),
-        effect.max_lifetime,
-    ) else {
+    let (Some(speed), Some(life)) = (effect.initial.speed.max_abs(&effect.luts), effect.max_lifetime) else {
         return f32::INFINITY;
     };
     let radius = shape.abs() + speed * life + 0.5 * gravity * life * life;
-    if radius.is_finite() {
-        radius
-    } else {
-        f32::INFINITY
-    }
+    if radius.is_finite() { radius } else { f32::INFINITY }
 }

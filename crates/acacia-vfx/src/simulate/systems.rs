@@ -1,3 +1,21 @@
+use std::sync::Arc;
+
+use acacia_core::{AssetId, AssetState, Entity};
+use acacia_ecs::{Commands, EventWriter, IncludeInactive, Query, ResMut};
+use acacia_loader::AssetServer;
+
+use crate::budget::VfxBudget;
+use crate::compiled::{CompiledEffect, CompiledEffectCache};
+use crate::effect::ParticleEffect;
+use crate::emitter::ParticleBackend;
+use crate::emitter::control::FinishedAction;
+use crate::emitter::runtime::{ParticleSystemComponent, ParticleSystemExt};
+use crate::events::ParticleDimension;
+use crate::events::kit::ParticleEvents;
+use crate::validate::capability::ValidationTarget;
+
+use super::culling::{emitter_bounding_radius, gpu_effect_bound_radius};
+
 // ---------------------------------------------------------------------------
 // Asset resolution
 // ---------------------------------------------------------------------------
@@ -8,7 +26,7 @@
 /// loading. Mirrors the resolve helpers in `acacia-animation3d`: prefer an
 /// existing handle, otherwise kick off a load (so a freshly-referenced effect
 /// starts loading and resolves on a later frame).
-fn resolve_effect(server: &AssetServer, id: AssetId) -> Option<Arc<ParticleEffect>> {
+pub(super) fn resolve_effect(server: &AssetServer, id: AssetId) -> Option<Arc<ParticleEffect>> {
     if id == AssetId::NIL {
         return None;
     }
@@ -30,7 +48,7 @@ fn resolve_effect(server: &AssetServer, id: AssetId) -> Option<Arc<ParticleEffec
 ///
 /// Must run before the death/collision event drains below: the release reads
 /// those buffers.
-fn release_sub_emitters<C: ParticleSystemComponent>(
+pub(super) fn release_sub_emitters<C: ParticleSystemComponent>(
     server: &AssetServer,
     cache: &mut CompiledEffectCache,
     emitter: &mut C,
@@ -138,7 +156,7 @@ fn report_finished<E: ParticleEvents>(
 
 /// Forward an emitter's events from its last step and report it if it
 /// finished.
-fn publish_emitter_events<C: ParticleSystemComponent>(
+pub(super) fn publish_emitter_events<C: ParticleSystemComponent>(
     emitter: &mut C,
     entity: Entity,
     dimension: ParticleDimension,
@@ -194,7 +212,7 @@ fn publish_emitter_events<C: ParticleSystemComponent>(
 
 /// The emitter's bounding radius for culling: a GPU system's particles stay
 /// on the device, so its bound comes from the effect alone.
-fn culling_radius<C: ParticleSystemComponent>(
+pub(super) fn culling_radius<C: ParticleSystemComponent>(
     emitter: &C,
     compiled: &CompiledEffect,
     position: C::Vec,

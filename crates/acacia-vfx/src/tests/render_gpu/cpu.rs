@@ -1,5 +1,13 @@
 use super::*;
+use crate::render_gpu::compute::{
+    GpuEmitterId, collect_frames_and_cpu, has_vfx_render_target, needs_gpu_state, should_collect_cpu,
+};
 use crate::render_gpu::cpu as render_cpu;
+use crate::render_gpu::cpu::CpuStaging;
+use crate::render_gpu::registry::{
+    GpuExecutorRegistry, is_gpu_particle_system_registered, register_gpu_particle_system,
+};
+use crate::render_gpu::state::{CpuRenderState, GpuDrawShape};
 
 use crate::effect::{ParticleEffect, RenderMode, SortMode, SubEmitterDesc};
 use crate::test_support::components::TestCpuSystem;
@@ -152,7 +160,7 @@ fn collect_cpu_dimension_handles_zero_particles_trails_and_sub_emitters() {
     insert_effect(&mut assets, trail_main_id, &trail_effect);
     world.insert_resource(assets);
 
-    let inputs = crate::simulate::StepInputs::standalone(crate::space::EmitterTransform::default(), 1, 100);
+    let inputs = crate::simulate::core::StepInputs::standalone(crate::space::EmitterTransform::default(), 1, 100);
 
     let zero_emitter = TestCpuSystem::from_ref(AssetRef::new(billboard_id));
     let zero_entity = world.spawn();
@@ -169,7 +177,7 @@ fn collect_cpu_dimension_handles_zero_particles_trails_and_sub_emitters() {
     parent_emitter.simulate_compiled(
         &parent_compiled,
         0.1,
-        crate::simulate::StepInputs::standalone(crate::space::EmitterTransform::default(), 1, 100),
+        crate::simulate::core::StepInputs::standalone(crate::space::EmitterTransform::default(), 1, 100),
     );
     parent_emitter.simulate_sub_emitters(
         &parent_compiled,
@@ -295,7 +303,7 @@ fn collect_cpu_dimension_applies_layers_node_pose_and_parameters() {
     assets.load_from_bytes::<ParticleEffect>(effect_id, &acacia_binary::binary_value::encode(&value).unwrap());
     world.insert_resource(assets);
 
-    let inputs = || crate::simulate::StepInputs::standalone(crate::space::EmitterTransform::default(), 1, 100);
+    let inputs = || crate::simulate::core::StepInputs::standalone(crate::space::EmitterTransform::default(), 1, 100);
     let mut visible = TestCpuSystem::from_ref(AssetRef::new(effect_id));
     visible.parameters_mut().set("scale", acacia_value::Value::Float(4.5));
     visible.emit(1);
@@ -349,13 +357,13 @@ fn collect_cpu_dimension_applies_layers_node_pose_and_parameters() {
 
 #[test]
 fn collect_frames_and_cpu_gates_cpu_collection_on_render_state() {
-    use crate::render::VfxBillboardTarget;
+    use crate::render::targets::VfxBillboardTarget;
 
     let mut world = World::new();
     world.register_component::<TestCpuSystem>("TestCpuSystem");
     crate::test_support::components::register_gpu_executor(&mut world);
     let effect = compiled(&crate::test_support::rate_effect(0.0, 10.0));
-    let inputs = crate::simulate::StepInputs::standalone(crate::space::EmitterTransform::default(), 1, 100);
+    let inputs = crate::simulate::core::StepInputs::standalone(crate::space::EmitterTransform::default(), 1, 100);
     let mut emitter = TestCpuSystem::default();
     emitter.emit(1);
     emitter.simulate_compiled(&effect, 0.1, inputs);

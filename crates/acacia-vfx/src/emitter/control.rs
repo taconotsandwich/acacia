@@ -1,3 +1,6 @@
+use glam::Vec4;
+use serde::{Deserialize, Serialize};
+
 // ---------------------------------------------------------------------------
 // Playback controls: stop behavior, seeding, finished actions, emit overrides
 // ---------------------------------------------------------------------------

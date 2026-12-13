@@ -1,5 +1,7 @@
 use super::*;
 use crate::effect::StretchConfig;
+use crate::render::draw_ring::draw_slot_stride;
+use crate::render::targets::{BLEND_MODES, VfxDrawUniform, blend_pipeline_state, blend_slot};
 use std::collections::HashSet;
 
 #[test]

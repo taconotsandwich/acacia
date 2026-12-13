@@ -377,16 +377,17 @@ pub use effect::{
     RenderMode, RotationModifier, ShapeOptions, SimulationSpace, SizeModifier, SortMode, StretchConfig, SubEmitterDesc,
     SubEmitterEventDesc, TextureSheetModifier, TrailConfig, VelocityModifier, decode_effect,
 };
-pub use emitter::{EmitParams, EmitterState, FinishedAction, Particle, ParticleBackend, SeedMode, StopBehavior};
+pub use emitter::access::Particle;
+pub use emitter::control::{EmitParams, FinishedAction, SeedMode, StopBehavior};
+pub use emitter::{EmitterState, ParticleBackend};
 pub use events::{CollisionConfig, CollisionMode, EventConfig, ParticleDimension};
 pub use lod::LodConfig;
 pub use parameters::{ParameterDecl, ParameterId, ParameterOverrides};
 pub use plugin::{PARTICLE_SIMULATE_SET, VfxPlugin, VfxRenderPlugin};
-pub use validate::{
-    CAPABILITIES, Capability, Diagnostic, EffectReport, Severity, ValidationTarget, validate_effect,
-    validate_effect_for,
-};
-pub use value::{ParticleColor, ParticleValue, RandomMode, ValueType};
+pub use validate::capability::{CAPABILITIES, Capability, ValidationTarget, validate_effect_for};
+pub use validate::{Diagnostic, EffectReport, Severity, validate_effect};
+pub use value::color::ParticleColor;
+pub use value::{ParticleValue, RandomMode, ValueType};
 
 /// Engine tooling hooks: node-descriptor registration for the authoring
 /// registry and the shader sources the offline compiler bakes.
@@ -414,10 +415,9 @@ pub mod unstable {
     pub mod component_kit {
         pub use crate::buffer::ParticleVec;
         pub use crate::compiled::CompiledEffectCache;
+        pub use crate::emitter::core::EmitterCore;
+        pub use crate::emitter::runtime::{AuthoredParticleSystem, ParticleSystemAuthored, ParticleSystemComponent};
         pub use crate::emitter::system;
-        pub use crate::emitter::{
-            AuthoredParticleSystem, EmitterCore, ParticleSystemAuthored, ParticleSystemComponent,
-        };
         pub use crate::events::kit::ParticleEvents;
         pub use crate::events::{
             CollisionHit, CollisionProvider, publish_collision_to_engine_queue, publish_death_to_engine_queue,
@@ -430,15 +430,14 @@ pub mod unstable {
         };
         pub use crate::node_descriptors::{ParticleSystemDescriptor, register_particle_system_descriptor};
         pub use crate::plugin::{PARTICLE_BUDGET_ACCOUNT_SET, build_particle_plugin, build_particle_render_plugin};
-        pub use crate::render::{VfxViewCamera, VfxViewDescriptor, VfxViewRegistry, VfxViewUniform, register_vfx_view};
+        pub use crate::render::registry::{VfxViewCamera, VfxViewDescriptor, VfxViewRegistry, register_vfx_view};
+        pub use crate::render::targets::VfxViewUniform;
         #[cfg(not(target_arch = "wasm32"))]
-        pub use crate::render_gpu::read_gpu_pool;
-        pub use crate::render_gpu::{
-            is_gpu_particle_system_registered, prepare_particle_draw_order, register_gpu_particle_system,
-        };
-        pub use crate::simulate::{
-            ParticleOutputs, SimulationInputs, SimulationResources, simulate_particle_system, vfx_budget_account,
-        };
+        pub use crate::render_gpu::inspect::read_gpu_pool;
+        pub use crate::render_gpu::output_sort::prepare_particle_draw_order;
+        pub use crate::render_gpu::registry::{is_gpu_particle_system_registered, register_gpu_particle_system};
+        pub use crate::simulate::frame::{SimulationInputs, SimulationResources, simulate_particle_system};
+        pub use crate::simulate::systems::{ParticleOutputs, vfx_budget_account};
         pub use crate::space::SimVec;
         pub use acacia_core::ClockId;
     }
@@ -446,7 +445,7 @@ pub mod unstable {
     /// Run the GPU particle executor once, as `PreRender` does: replay every
     /// GPU emitter's recorded frame plan on the world's device.
     pub fn run_gpu_particles(world: &mut acacia_ecs::world::World) {
-        crate::render_gpu::prepare_gpu_particles_system(world);
+        crate::render_gpu::compute::prepare_gpu_particles_system(world);
     }
 
     /// Turn the GPU particle alive-count readback off (or back on), as it is
@@ -455,9 +454,9 @@ pub mod unstable {
     #[cfg(not(target_arch = "wasm32"))]
     pub fn set_gpu_particle_readback(world: &mut acacia_ecs::world::World, enabled: bool) {
         if enabled {
-            world.remove_resource::<crate::render_gpu::GpuReadbackOff>();
+            world.remove_resource::<crate::render_gpu::readback::GpuReadbackOff>();
         } else {
-            world.insert_resource(crate::render_gpu::GpuReadbackOff);
+            world.insert_resource(crate::render_gpu::readback::GpuReadbackOff);
         }
     }
 }

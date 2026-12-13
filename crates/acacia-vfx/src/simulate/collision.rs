@@ -1,3 +1,7 @@
+use glam::Vec3;
+
+use crate::events::{CollisionConfig, CollisionHit};
+
 // ---------------------------------------------------------------------------
 // Contact response
 // ---------------------------------------------------------------------------
@@ -17,14 +21,11 @@ const CONTACT_CLEARANCE: f32 = 1.0e-3;
 /// The reflection is `v' = v - (1 + bounce) * dot(v, n) * n`, then `dampen`
 /// scales the whole reflected velocity. Every knob is per-effect, so nothing
 /// has to survive the kill pass's swap-remove reordering.
-fn bounce(hit: &CollisionHit, velocity: Vec3, config: &CollisionConfig) -> (Vec3, Vec3) {
+pub(super) fn bounce(hit: &CollisionHit, velocity: Vec3, config: &CollisionConfig) -> (Vec3, Vec3) {
     // [`CollisionProvider`] is a public trait and does not contract a
     // unit-length normal; the reflection is only correct for one that is.
     let normal = hit.normal.normalize_or_zero();
     let reflected = velocity - normal * ((1.0 + config.bounce) * velocity.dot(normal));
     let retained = 1.0 - config.dampen.clamp(0.0, 1.0);
-    (
-        hit.position + normal * CONTACT_CLEARANCE,
-        reflected * retained,
-    )
+    (hit.position + normal * CONTACT_CLEARANCE, reflected * retained)
 }

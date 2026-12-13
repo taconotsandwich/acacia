@@ -2,6 +2,8 @@
 //! seeking.
 
 use super::*;
+use crate::emitter::control::{SeedMode, StopBehavior};
+use crate::emitter::runtime::ParticleSystemExt;
 use acacia_core::AssetId;
 
 use crate::test_support::{Env, rate_effect, step_env};

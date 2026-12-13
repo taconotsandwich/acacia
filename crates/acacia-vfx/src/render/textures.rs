@@ -1,3 +1,18 @@
+use std::collections::HashMap;
+use std::sync::Arc;
+
+use acacia_core::{AssetId, ComponentTypeId, Resource};
+use acacia_ecs::world::World;
+use acacia_gpu::{GpuDevice, GpuTextureId, TextureStore};
+use acacia_image::Texture;
+use acacia_loader::AssetServer;
+
+use crate::emitter::runtime::{ParticleSystemComponent, ParticleSystemExt};
+
+use super::registry::VfxViewRegistry;
+use super::resources::VfxRenderResources;
+use super::view::resolve_effect_texture;
+
 // ---------------------------------------------------------------------------
 // Authored particle textures
 // ---------------------------------------------------------------------------
@@ -46,7 +61,7 @@ impl VfxParticleTextures {
 /// both need their images uploaded. Each dimension is gated on its own
 /// feature, like the instance-upload walk, so a build with neither dimension
 /// compiled in has nothing to collect.
-fn collect_authored_texture_ids(world: &World, out: &mut Vec<AssetId>) {
+pub(super) fn collect_authored_texture_ids(world: &World, out: &mut Vec<AssetId>) {
     out.clear();
     if let Some(registry) = world.get_resource::<VfxViewRegistry>() {
         for view in &registry.entries {
@@ -56,7 +71,7 @@ fn collect_authored_texture_ids(world: &World, out: &mut Vec<AssetId>) {
 }
 
 /// [`collect_authored_texture_ids`] for the `C` systems.
-fn collect_system_texture_ids<C: ParticleSystemComponent>(world: &World, out: &mut Vec<AssetId>) {
+pub(super) fn collect_system_texture_ids<C: ParticleSystemComponent>(world: &World, out: &mut Vec<AssetId>) {
     let emitter_tid = ComponentTypeId::of::<C>();
     for table in world.archetypes().tables() {
         if !table.has_component(emitter_tid) {
@@ -77,7 +92,7 @@ fn collect_system_texture_ids<C: ParticleSystemComponent>(world: &World, out: &m
 
 /// The uploaded texture ids in `cache` that no emitter in `referenced` names.
 /// Pure, so the eviction rule is unit-testable without a device.
-fn unreferenced_textures(cache: &VfxParticleTextures, referenced: &[AssetId]) -> Vec<AssetId> {
+pub(super) fn unreferenced_textures(cache: &VfxParticleTextures, referenced: &[AssetId]) -> Vec<AssetId> {
     cache
         .entries
         .keys()
@@ -104,19 +119,13 @@ fn push_texture_id(out: &mut Vec<AssetId>, id: Option<AssetId>) {
 /// yields `None` and is simply retried next frame.
 fn resolve_texture_image(world: &World, texture_id: AssetId) -> Option<Arc<Texture>> {
     let server = world.get_resource::<AssetServer>()?;
-    let handle = server.get_handle::<Texture>(texture_id).or_else(|| {
-        server
-            .has_catalog_entry(texture_id)
-            .then(|| server.load(texture_id))
-    })?;
+    let handle = server
+        .get_handle::<Texture>(texture_id)
+        .or_else(|| server.has_catalog_entry(texture_id).then(|| server.load(texture_id)))?;
     handle.get()
 }
 
-fn upload_particle_image(
-    gpu: &GpuDevice,
-    textures: &mut TextureStore,
-    image: &Texture,
-) -> Option<GpuTextureId> {
+fn upload_particle_image(gpu: &GpuDevice, textures: &mut TextureStore, image: &Texture) -> Option<GpuTextureId> {
     acacia_render::texture_upload::upload_image_texture(
         gpu,
         textures,
@@ -175,9 +184,7 @@ pub fn prepare_vfx_particle_textures_system(world: &mut World) {
     let mut textures = world
         .remove_resource::<TextureStore>()
         .expect("TextureStore confirmed present above");
-    let mut cache = world
-        .remove_resource::<VfxParticleTextures>()
-        .unwrap_or_default();
+    let mut cache = world.remove_resource::<VfxParticleTextures>().unwrap_or_default();
     let mut resources = world
         .remove_resource::<VfxRenderResources>()
         .expect("VfxRenderResources confirmed present above");

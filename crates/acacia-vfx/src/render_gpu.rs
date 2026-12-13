@@ -37,60 +37,28 @@
 //! plans) are unit-tested in [`crate::gpu`]; the kernels are tested against
 //! the CPU backend on a software adapter.
 
-use std::collections::{BTreeSet, HashMap, HashSet};
-use std::sync::Arc;
-
 use acacia_app::App;
-use acacia_core::{AssetId, Entity, Resource};
-use acacia_ecs::world::World;
-use acacia_ecs::{IncludeInactive, Phase};
-use acacia_gpu::{GpuDevice, GpuError};
-use acacia_loader::AssetServer;
-use acacia_render::graph::RenderGraph;
-use acacia_render::keyed_sort::{KeyedSort, KeyedSortLayout};
-use acacia_shader::{ShaderError, ShaderLibrary, ShaderVariantCache, VariantKey};
-use bytemuck::{Pod, Zeroable};
-use glam::{Mat4, Quat, Vec3};
+use acacia_ecs::Phase;
 
-use crate::buffer::{MAX_PARTICLE_CAPACITY, ParticleBuffer, ParticleVec, TRAIL_SAMPLES};
-use crate::compiled::{CompiledEffect, CompiledEffectCache, LUT_WIDTH};
-use crate::effect::{RenderMode, SubEmitterEventDesc};
-use crate::emitter::{EmitterState, ParticleBackend, ParticleSystemComponent, ParticleSystemExt};
-use crate::events::{CollisionMode, ParticleDimension};
-use crate::geometry::VfxGeometryVertex;
-#[cfg(not(target_arch = "wasm32"))]
-use crate::gpu::AliveSample;
-use crate::gpu::program::{EVENT_BASE, EVENT_CAPACITY, EVENT_KINDS, EVENT_WORDS, STEP_CAPTURE, STEP_TRAIL_TIMED};
-use crate::gpu::{
-    AdmissionDecision, BudgetState, BufferPool, GpuDrawEmitter, GpuFramePlan, GpuParticle, GpuProgram, GpuSortKeys,
-    GpuStep, ParticlePool, PoolLayout, ProgramRole, SpawnRecord, StorageCost, decide_admission, lut_texels, sort_mode,
-    step_frame,
-};
-use crate::mesh_source::{MeshSampleDataCache, SurfaceSamples, VfxMeshSource, resolve_mesh_geometry};
-use crate::render::{
-    PipelineBatch, draw_slot_stride, emitter_on_camera_layers, gpu_emitter_bind_group_layout, is_pipeline_not_ready,
-    try_resolve_effect_ref, vfx_view_camera,
-};
-use crate::space::SimVec;
+use self::compute::prepare_gpu_particles_system;
 
-include!("render_gpu/pipelines.rs");
-include!("render_gpu/upload.rs");
-include!("render_gpu/slot.rs");
-include!("render_gpu/resize.rs");
-include!("render_gpu/state.rs");
+pub(super) mod collision;
+pub(super) mod compute;
+mod encode;
+pub(super) mod inspect;
+pub(super) mod output_sort;
+mod pipelines;
 // The web has no blocking buffer map, so it reads no alive counts back.
-#[cfg(not(target_arch = "wasm32"))]
-include!("render_gpu/readback.rs");
-include!("render_gpu/compute.rs");
-include!("render_gpu/registry.rs");
-include!("render_gpu/schedule.rs");
 #[path = "render_gpu/cpu.rs"]
 pub(crate) mod cpu;
-use cpu::{CpuDeviceState, CpuEmitterSlot, CpuSortScript, CpuStaging, collect_cpu_dimension, prepare_cpu_frames};
-include!("render_gpu/encode.rs");
-include!("render_gpu/output_sort.rs");
-include!("render_gpu/collision.rs");
-include!("render_gpu/inspect.rs");
+#[cfg(not(target_arch = "wasm32"))]
+pub(super) mod readback;
+pub(super) mod registry;
+mod resize;
+mod schedule;
+pub(super) mod slot;
+pub(super) mod state;
+mod upload;
 
 /// Register the GPU executor in `PreRender`. Called by the render module's
 /// registration, between the view uniform and the instance prep.

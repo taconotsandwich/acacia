@@ -1,4 +1,7 @@
 use super::*;
+use crate::render_gpu::compute::{GpuEmitterId, collect_frames};
+use crate::render_gpu::readback::{ReadbackEntry, samples};
+use crate::render_gpu::registry::emitter_mut;
 use crate::test_support::components::TestGpuSystem;
 use acacia_loader::AssetServer;
 
@@ -34,7 +37,7 @@ fn replacement_rejects_an_old_readback_and_has_a_different_pool_key() {
     // Replacement happens entirely between executor passes.
     world.remove_component::<Emitter>(entity);
     let effect = CompiledEffect::compile(&crate::test_support::rate_effect(0.0, 10.0));
-    let inputs = || crate::simulate::StepInputs::standalone(crate::space::EmitterTransform::default(), 1, 100);
+    let inputs = || crate::simulate::core::StepInputs::standalone(crate::space::EmitterTransform::default(), 1, 100);
     let mut replacement = Emitter::default();
     replacement.emit(1);
     replacement.simulate_compiled(&effect, 0.1, inputs());
@@ -75,7 +78,7 @@ fn clear_rejects_readbacks_and_drops_queued_device_work() {
     let old_generation = emitter.clear_generation();
     let effect = crate::test_support::rate_effect(100.0, 10.0);
     let compiled = CompiledEffect::compile(&effect);
-    let inputs = crate::simulate::StepInputs::standalone(crate::space::EmitterTransform::default(), 1, 100);
+    let inputs = crate::simulate::core::StepInputs::standalone(crate::space::EmitterTransform::default(), 1, 100);
     emitter.simulate_compiled(&compiled, 0.1, inputs);
     assert!(!emitter.core().gpu.plan.is_empty());
     emitter.clear();
@@ -109,7 +112,7 @@ fn cloning_and_deserializing_create_fresh_gpu_instances() {
 fn a_plan_the_executor_could_not_submit_releases_its_reservation() {
     let mut emitter = Emitter::default();
     let effect = CompiledEffect::compile(&crate::test_support::rate_effect(100.0, 10.0));
-    let inputs = crate::simulate::StepInputs::standalone(crate::space::EmitterTransform::default(), 1, 100);
+    let inputs = crate::simulate::core::StepInputs::standalone(crate::space::EmitterTransform::default(), 1, 100);
     emitter.simulate_compiled(&effect, 0.1, inputs);
     let plan = emitter.take_gpu_plan();
     assert_eq!(emitter.core().budget_count(), 10);
@@ -121,7 +124,7 @@ fn a_plan_the_executor_could_not_submit_releases_its_reservation() {
 fn an_unsimulated_system_discards_pending_work_but_keeps_executed_particles_charged() {
     let mut emitter = Emitter::default();
     let effect = CompiledEffect::compile(&crate::test_support::rate_effect(100.0, 10.0));
-    let inputs = || crate::simulate::StepInputs::standalone(crate::space::EmitterTransform::default(), 1, 100);
+    let inputs = || crate::simulate::core::StepInputs::standalone(crate::space::EmitterTransform::default(), 1, 100);
     emitter.simulate_compiled(&effect, 0.1, inputs());
     let plan = emitter.take_gpu_plan();
     emitter.record_gpu_execution(plan.frame, &[0.1], 0.1);

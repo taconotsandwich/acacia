@@ -1,18 +1,27 @@
+use acacia_core::Resource;
+use acacia_gpu::{GpuDevice, GpuError};
+
+use crate::gpu::AliveSample;
+
+use super::compute::GpuEmitterId;
+use super::schedule::SlotScript;
+use super::state::GpuParticleState;
+
 // ---------------------------------------------------------------------------
 // Alive-count readback
 // ---------------------------------------------------------------------------
 
 /// Frames between alive-count readbacks.
-const READBACK_INTERVAL: u64 = 4;
+pub(super) const READBACK_INTERVAL: u64 = 4;
 
 /// One emitter's place in a readback: which plan frame the counts belong to
 /// and how many sub-emitter pools follow its own.
 #[derive(Debug, Clone, Copy)]
-struct ReadbackEntry {
-    id: GpuEmitterId,
-    clear_generation: u32,
-    frame: u64,
-    children: u32,
+pub(super) struct ReadbackEntry {
+    pub(super) id: GpuEmitterId,
+    pub(super) clear_generation: u32,
+    pub(super) frame: u64,
+    pub(super) children: u32,
 }
 
 /// The finished counts of one readback.
@@ -34,13 +43,13 @@ struct ReadbackResult {
 /// no readback: there a finishing emitter falls back to the longest lifetime
 /// any of its particles can have.
 #[derive(Default)]
-struct AliveReadback {
+pub(super) struct AliveReadback {
     /// Frames executed, for the readback cadence.
-    frame: u64,
+    pub(super) frame: u64,
     worker: Option<ReadbackWorker>,
-    in_flight: bool,
+    pub(super) in_flight: bool,
     /// Off, as the web is ([`GpuReadbackOff`]).
-    off: bool,
+    pub(super) off: bool,
 }
 
 /// Turns the alive-count readback off on a native device, so tests see the
@@ -70,15 +79,11 @@ impl ReadbackWorker {
             .name("acacia-particle-readback".to_string())
             .spawn(move || {
                 while let Ok(job) = job_receiver.recv() {
-                    let counts = pollster::block_on(job.gpu.read_buffer(
-                        &job.staging,
-                        0..job.bytes,
-                        Some(job.after),
-                    ))
-                    .map(|bytes| {
-                        let (words, _) = bytes.as_chunks::<4>();
-                        words.iter().map(|word| u32::from_le_bytes(*word)).collect()
-                    });
+                    let counts = pollster::block_on(job.gpu.read_buffer(&job.staging, 0..job.bytes, Some(job.after)))
+                        .map(|bytes| {
+                            let (words, _) = bytes.as_chunks::<4>();
+                            words.iter().map(|word| u32::from_le_bytes(*word)).collect()
+                        });
                     let result = ReadbackResult {
                         entries: job.entries,
                         counts,
@@ -99,12 +104,12 @@ impl ReadbackWorker {
 
 impl AliveReadback {
     /// Whether this frame should copy the counts out.
-    fn due(&self) -> bool {
+    pub(super) fn due(&self) -> bool {
         !self.off && !self.in_flight && self.frame.is_multiple_of(READBACK_INTERVAL)
     }
 
     /// The samples of a finished readback, if one finished.
-    fn drain(&mut self) -> Vec<(GpuEmitterId, AliveSample)> {
+    pub(super) fn drain(&mut self) -> Vec<(GpuEmitterId, AliveSample)> {
         let Some(worker) = self.worker.as_ref() else {
             return Vec::new();
         };
@@ -154,7 +159,7 @@ impl AliveReadback {
 
 /// Submit the frame, first copying every executed pool's live count out
 /// when a readback is due, and hand that copy to the worker.
-fn submit_with_readback(
+pub(super) fn submit_with_readback(
     gpu: &GpuDevice,
     mut encoder: acacia_gpu::api::CommandEncoder,
     state: &mut GpuParticleState,
@@ -167,9 +172,7 @@ fn submit_with_readback(
     };
     let submission = gpu.submit(encoder.finish())?;
     if let Some((staging, bytes, entries)) = readback {
-        state
-            .readback
-            .submit(gpu, staging, bytes, submission, entries);
+        state.readback.submit(gpu, staging, bytes, submission, entries);
     }
     Ok(())
 }
@@ -184,11 +187,7 @@ fn copy_alive_counts(
     let mut entries = Vec::new();
     let mut pools: Vec<&acacia_gpu::api::Buffer> = Vec::new();
     for script in scripts {
-        let Some(slot) = state
-            .slots
-            .get(&script.id)
-            .filter(|slot| slot.last_frame > 0)
-        else {
+        let Some(slot) = state.slots.get(&script.id).filter(|slot| slot.last_frame > 0) else {
             continue;
         };
         let children: Vec<&acacia_gpu::api::Buffer> = slot
@@ -225,7 +224,7 @@ fn copy_alive_counts(
 
 /// Split a readback's counts into per-emitter samples. Counts above a
 /// pool's capacity cannot happen; a short buffer yields no samples.
-fn samples(entries: &[ReadbackEntry], counts: &[u32]) -> Vec<(GpuEmitterId, AliveSample)> {
+pub(super) fn samples(entries: &[ReadbackEntry], counts: &[u32]) -> Vec<(GpuEmitterId, AliveSample)> {
     let mut at = 0usize;
     let mut out = Vec::with_capacity(entries.len());
     for entry in entries {
@@ -240,9 +239,7 @@ fn samples(entries: &[ReadbackEntry], counts: &[u32]) -> Vec<(GpuEmitterId, Aliv
                 clear_generation: entry.clear_generation,
                 frame: entry.frame,
                 alive: window[0],
-                children: window[1..]
-                    .iter()
-                    .fold(0u32, |sum, count| sum.saturating_add(*count)),
+                children: window[1..].iter().fold(0u32, |sum, count| sum.saturating_add(*count)),
             },
         ));
     }

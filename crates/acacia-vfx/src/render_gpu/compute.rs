@@ -1,3 +1,39 @@
+use std::sync::Arc;
+
+use acacia_core::Entity;
+use acacia_ecs::IncludeInactive;
+use acacia_ecs::world::World;
+use acacia_gpu::{GpuDevice, GpuError};
+use acacia_shader::ShaderVariantCache;
+use glam::{Mat4, Quat, Vec3};
+
+use crate::buffer::{MAX_PARTICLE_CAPACITY, ParticleVec};
+use crate::compiled::ops::Op;
+use crate::compiled::{CompiledEffect, CompiledEffectCache};
+use crate::emitter::runtime::{ParticleSystemComponent, ParticleSystemExt};
+use crate::emitter::{EmitterState, ParticleBackend};
+use crate::events::ParticleDimension;
+#[cfg(not(target_arch = "wasm32"))]
+use crate::gpu::AliveSample;
+use crate::gpu::{
+    AdmissionDecision, BufferPool, GpuFramePlan, GpuProgram, GpuStep, ProgramRole, StorageCost, decide_admission,
+    step_frame,
+};
+use crate::render::gpu_draw::is_pipeline_not_ready;
+use crate::render::registry::vfx_view_camera;
+use crate::render::resources::VfxRenderResources;
+use crate::render::targets::VfxBillboardTarget;
+use crate::render::view::{emitter_on_camera_layers, try_resolve_effect_ref};
+use crate::space::SimVec;
+
+use super::cpu::CpuStaging;
+use super::encode::run_frames;
+#[cfg(not(target_arch = "wasm32"))]
+use super::readback::GpuReadbackOff;
+use super::registry::{GpuExecutor, GpuExecutorRegistry, emitter_mut};
+use super::slot::{ChildSlot, GpuEmitterSlot, PoolSlot, child_layout, events_bytes, storage_cost};
+use super::state::{GpuDrawList, GpuParticleState, GpuParticlesUnavailable};
+
 // ---------------------------------------------------------------------------
 // The per-frame executor: collecting emitters and preparing their slots
 // ---------------------------------------------------------------------------
@@ -36,7 +72,7 @@ impl PartialOrd for GpuEmitterId {
 
 /// The half of an emitter component the executor writes: it takes the
 /// recorded plan, hands it back, and reports alive counts.
-trait GpuPlanExchange {
+pub(super) trait GpuPlanExchange {
     fn take_plan(&mut self) -> GpuFramePlan;
     fn return_plan(&mut self, plan: GpuFramePlan);
     #[cfg(not(target_arch = "wasm32"))]
@@ -45,30 +81,30 @@ trait GpuPlanExchange {
 }
 
 /// One GPU emitter as this frame runs it.
-struct EmitterFrame {
-    id: GpuEmitterId,
-    plan: GpuFramePlan,
-    effect: Arc<CompiledEffect>,
+pub(super) struct EmitterFrame {
+    pub(super) id: GpuEmitterId,
+    pub(super) plan: GpuFramePlan,
+    pub(super) effect: Arc<CompiledEffect>,
     /// Each authored sub-emitter's compiled child (`None` while it loads).
-    children: Vec<Option<Arc<CompiledEffect>>>,
+    pub(super) children: Vec<Option<Arc<CompiledEffect>>>,
     /// The particle cap the emitter asks for.
-    requested: u32,
-    clear_generation: u32,
+    pub(super) requested: u32,
+    pub(super) clear_generation: u32,
     /// The parameters the emitter's values read this frame.
-    parameters: Vec<glam::Vec4>,
+    pub(super) parameters: Vec<glam::Vec4>,
     /// The transform the emitter's last step ran with, in 3D (a 2D emitter
     /// sits on the z = 0 plane and turns about +Z).
-    position: Vec3,
-    rotation: Quat,
+    pub(super) position: Vec3,
+    pub(super) rotation: Quat,
     /// Whether the emitter shows this frame (active, enabled, on a layer the
     /// particle camera renders).
-    drawn: bool,
-    sorting_order: i32,
+    pub(super) drawn: bool,
+    pub(super) sorting_order: i32,
 }
 
 impl EmitterFrame {
     /// Whether the emitter's particles move in the z = 0 plane.
-    fn planar(&self) -> bool {
+    pub(super) fn planar(&self) -> bool {
         self.id.dimension == ParticleDimension::D2
     }
 }
@@ -102,7 +138,7 @@ impl FrameCameras {
     }
 
     /// The position `dimension`'s particles sort against.
-    fn sort_position(&self, dimension: ParticleDimension) -> Vec3 {
+    pub(super) fn sort_position(&self, dimension: ParticleDimension) -> Vec3 {
         match dimension {
             ParticleDimension::D2 => self.d2,
             ParticleDimension::D3 => self.d3.map(|camera| camera.position),
@@ -112,40 +148,31 @@ impl FrameCameras {
 
     /// The camera `dimension`'s depth collisions read: the 3D camera, whose
     /// depth the scene wrote; none for 2D particles.
-    fn depth(&self, dimension: ParticleDimension) -> Option<FrameCamera> {
+    pub(super) fn depth(&self, dimension: ParticleDimension) -> Option<FrameCamera> {
         self.d3.filter(|_| dimension == ParticleDimension::D3)
     }
 }
 
 /// The texture-sheet grid of an effect's first texture-sheet op.
-fn compiled_sheet_grid(effect: &CompiledEffect) -> Option<(u32, u32)> {
+pub(super) fn compiled_sheet_grid(effect: &CompiledEffect) -> Option<(u32, u32)> {
     effect.ops.ops.iter().find_map(|op| match &op.op {
-        crate::compiled::Op::TextureSheet { grid, .. } => Some((grid.x.max(1), grid.y.max(1))),
+        Op::TextureSheet { grid, .. } => Some((grid.x.max(1), grid.y.max(1))),
         _ => None,
     })
 }
 
 /// Whether a render target or render resources exist to draw particles.
-fn has_vfx_render_target(world: &World) -> bool {
-    world
-        .get_resource::<crate::render::VfxRenderResources>()
-        .is_some()
-        || world
-            .get_resource::<crate::render::VfxBillboardTarget>()
-            .is_some()
+pub(super) fn has_vfx_render_target(world: &World) -> bool {
+    world.get_resource::<VfxRenderResources>().is_some() || world.get_resource::<VfxBillboardTarget>().is_some()
 }
 
 /// Whether CPU emitters should be staged for GPU drawing this frame.
-fn should_collect_cpu(world: &World) -> bool {
+pub(super) fn should_collect_cpu(world: &World) -> bool {
     has_vfx_render_target(world) || world.get_resource::<GpuParticleState>().is_some()
 }
 
 /// Whether [`GpuParticleState`] must be initialized for this frame's emitters.
-fn needs_gpu_state(
-    frames: &[EmitterFrame],
-    has_render_target: bool,
-    staging: &CpuStaging,
-) -> bool {
+pub(super) fn needs_gpu_state(frames: &[EmitterFrame], has_render_target: bool, staging: &CpuStaging) -> bool {
     !frames.is_empty() || (has_render_target && staging.has_draws())
 }
 
@@ -169,8 +196,7 @@ pub(crate) fn prepare_gpu_particles_system(world: &mut World) {
                     }
                 }
             }
-            if has_cpu_jobs || !state.cpu.slots.is_empty() || !frames.is_empty() || !state.slots.is_empty()
-            {
+            if has_cpu_jobs || !state.cpu.slots.is_empty() || !frames.is_empty() || !state.slots.is_empty() {
                 run_frames(world, &gpu, &mut state, &frames, &staging, &mut draws);
             }
             world.insert_resource(state);
@@ -210,21 +236,16 @@ pub(crate) fn take_gpu_state(world: &mut World, gpu: &GpuDevice, needed: bool) -
 }
 
 #[cfg(test)]
-fn collect_frames(world: &mut World) -> Vec<EmitterFrame> {
+pub(super) fn collect_frames(world: &mut World) -> Vec<EmitterFrame> {
     let mut staging = CpuStaging::default();
     collect_frames_and_cpu(world, &mut staging).0
 }
 
 /// Every GPU system with something to run this frame and every non-stopped
 /// CPU system whose particles draw on the device.
-fn collect_frames_and_cpu(
-    world: &mut World,
-    staging: &mut CpuStaging,
-) -> (Vec<EmitterFrame>, bool) {
+pub(super) fn collect_frames_and_cpu(world: &mut World, staging: &mut CpuStaging) -> (Vec<EmitterFrame>, bool) {
     staging.clear();
-    let mut cache = world
-        .remove_resource::<CompiledEffectCache>()
-        .unwrap_or_default();
+    let mut cache = world.remove_resource::<CompiledEffectCache>().unwrap_or_default();
     let mut frames = Vec::new();
     let collect_cpu = should_collect_cpu(world);
     if let Some(registry) = world.get_resource::<GpuExecutorRegistry>() {
@@ -247,7 +268,7 @@ fn collect_frames_and_cpu(
 }
 
 /// The frames of every `C` system with something to run.
-fn collect_dimension<C: ParticleSystemComponent>(
+pub(super) fn collect_dimension<C: ParticleSystemComponent>(
     world: &World,
     cache: &mut CompiledEffectCache,
     executor: &GpuExecutor,
@@ -277,10 +298,7 @@ fn emitter_frame<C: ParticleSystemComponent>(
     let children = effect
         .sub_emitters
         .iter()
-        .map(|desc| {
-            try_resolve_effect_ref(world, desc.effect)
-                .map(|child| cache.get(desc.effect.id(), &child))
-        })
+        .map(|desc| try_resolve_effect_ref(world, desc.effect).map(|child| cache.get(desc.effect.id(), &child)))
         .collect();
     let core = emitter.core();
     let (position, rotation) = match core.transform {
@@ -321,7 +339,7 @@ fn emitter_frame<C: ParticleSystemComponent>(
 /// particles that cost `cost`, the `held` bytes it already occupies counted
 /// as free. Reclaims the warm pool when that is what makes it fit; `None`
 /// when not even one particle fits.
-fn grant(
+pub(super) fn grant(
     state: &mut GpuParticleState,
     requested: u32,
     cost: StorageCost,
@@ -343,7 +361,7 @@ fn grant(
 
 /// Admit a new emitter under the memory budget: reclaim the warm pool and
 /// reduce the capacity when needed, or leave it inactive (warning once).
-fn admit(
+pub(super) fn admit(
     gpu: &GpuDevice,
     state: &mut GpuParticleState,
     frame: &EmitterFrame,
@@ -385,18 +403,14 @@ fn admit(
 /// keep the pools whose shape still fits, (re)create the others, release
 /// the ones whose child went away. A child whose program does not fit the
 /// kernels gets no pool.
-fn sync_children(
+pub(super) fn sync_children(
     gpu: &GpuDevice,
     pool: &mut BufferPool,
     slot: &mut GpuEmitterSlot,
     children: &[Option<Arc<CompiledEffect>>],
     planar: bool,
 ) -> Result<(), GpuError> {
-    let wanted = if slot.events_capacity == 0 {
-        0
-    } else {
-        children.len()
-    };
+    let wanted = if slot.events_capacity == 0 { 0 } else { children.len() };
     while slot.children.len() > wanted {
         if let Some(Some(child)) = slot.children.pop() {
             child.slot.pool.release(pool);
@@ -417,10 +431,7 @@ fn sync_children(
         let Some(child) = child else {
             continue;
         };
-        let role = ProgramRole {
-            child: true,
-            planar,
-        };
+        let role = ProgramRole { child: true, planar };
         let Ok(program) = GpuProgram::encode(child, &child.default_parameters, 0, role) else {
             continue;
         };
@@ -441,7 +452,7 @@ fn sync_children(
 
 /// Bring a sub-emitter pool's program up to date with its child effect
 /// (a reloaded effect of the same shape keeps its pool).
-fn refresh_child(
+pub(super) fn refresh_child(
     gpu: &GpuDevice,
     child: &mut ChildSlot,
     effect: &Arc<CompiledEffect>,
@@ -450,10 +461,7 @@ fn refresh_child(
     if Arc::ptr_eq(&child.slot.effect, effect) {
         return Ok(true);
     }
-    let role = ProgramRole {
-        child: true,
-        planar,
-    };
+    let role = ProgramRole { child: true, planar };
     let Ok(program) = GpuProgram::encode(effect, &effect.default_parameters, 0, role) else {
         return Ok(false);
     };
@@ -463,7 +471,7 @@ fn refresh_child(
 }
 
 /// The step uniform that empties a pool (`cs_clear`).
-fn clear_step(capacity: u32, index_count: u32) -> GpuStep {
+pub(super) fn clear_step(capacity: u32, index_count: u32) -> GpuStep {
     let mut step = GpuStep {
         spawn: [capacity, 0, 0, 0],
         misc: [0, 0, 0, index_count],

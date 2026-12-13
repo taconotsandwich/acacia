@@ -1,5 +1,7 @@
-use super::*;
 use acacia_curve::CurveKey;
+
+use super::color::ParticleColor;
+use super::*;
 
 /// Parse `v = <source>` through the engine's binary value model, the path the
 /// asset loader takes.

@@ -1,10 +1,24 @@
+use acacia_ecs::world::World;
+use acacia_gpu::{GpuDevice, GpuError};
+use acacia_render::graph::RenderGraph;
+use bytemuck::{Pod, Zeroable};
+
+use crate::compiled::CompiledEffect;
+use crate::events::CollisionMode;
+
+use super::compute::{EmitterFrame, FrameCamera, GpuEmitterId};
+use super::encode::workgroups;
+use super::slot::{GpuEmitterSlot, bind_group, buffer_entry, view_entry};
+use super::state::GpuParticleState;
+use super::upload::FrameUpload;
+
 // ---------------------------------------------------------------------------
 // Depth-buffer collision
 // ---------------------------------------------------------------------------
 
 /// The scene depth the collision kernel reads: NDC depth in an `R32Float`
 /// texture, written by the deferred pipeline's depth copy.
-const DEPTH_LINEAR: &str = "depth_linear";
+pub(super) const DEPTH_LINEAR: &str = "depth_linear";
 
 /// One emitter's collision uniform (`CollisionStep` in
 /// `particle_collision.wgsl`, 208 bytes).
@@ -28,17 +42,17 @@ const _: () = assert!(std::mem::size_of::<GpuCollisionStep>() == 208);
 
 /// An emitter's depth collision state.
 pub(crate) struct CollisionSlot {
-    uniform: FrameUpload,
+    pub(super) uniform: FrameUpload,
     /// Whether the collision pass runs for the emitter this frame (it
     /// stepped, and a camera exists).
-    active: bool,
+    pub(super) active: bool,
 }
 
 /// The collision uniform of an emitter whose effect collides with the depth
 /// buffer, for a frame whose own step simulated `dt` seconds. `None` when
 /// the effect does not collide with the depth buffer, or nothing (response,
 /// sub-emitters) needs the collisions.
-fn depth_collision_step(
+pub(super) fn depth_collision_step(
     effect: &CompiledEffect,
     frame: &EmitterFrame,
     slot: &GpuEmitterSlot,
@@ -57,24 +71,14 @@ fn depth_collision_step(
         camera: camera.position.extend(dt).to_array(),
         emitter_position: frame.position.extend(local).to_array(),
         emitter_rotation: frame.rotation.to_array(),
-        response: [
-            collision.bounce,
-            collision.dampen,
-            collision.lifetime_loss,
-            0.0,
-        ],
-        flags: [
-            slot.capacity(),
-            u32::from(collision.response),
-            u32::from(records),
-            0,
-        ],
+        response: [collision.bounce, collision.dampen, collision.lifetime_loss, 0.0],
+        flags: [slot.capacity(), u32::from(collision.response), u32::from(records), 0],
     })
 }
 
 /// Upload this frame's collision uniform, or mark the slot's collision pass
 /// idle.
-fn update_collision(
+pub(super) fn update_collision(
     gpu: &GpuDevice,
     slot: &mut GpuEmitterSlot,
     step: Option<GpuCollisionStep>,
@@ -92,10 +96,7 @@ fn update_collision(
             acacia_rhi::BufferUsages::UNIFORM,
             bytemuck::bytes_of(&step),
         )?;
-        slot.collision = Some(CollisionSlot {
-            uniform,
-            active: false,
-        });
+        slot.collision = Some(CollisionSlot { uniform, active: false });
     }
     let collision = slot.collision.as_mut().expect("created above");
     collision.active = false;
@@ -139,7 +140,7 @@ pub(crate) fn add_depth_collision_pass(graph: &mut RenderGraph, world: &World) {
     register_depth_collision_pass(graph);
 }
 
-fn register_depth_collision_pass(graph: &mut RenderGraph) {
+pub(super) fn register_depth_collision_pass(graph: &mut RenderGraph) {
     graph.add_compute_pass("vfx_particle_collision", |b| {
         let depth_id = b.read(DEPTH_LINEAR);
         // Particle and event storage belongs to the executor, outside the graph.

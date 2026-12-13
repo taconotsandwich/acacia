@@ -1,3 +1,8 @@
+use acacia_curve::Curve;
+use glam::Vec4;
+
+use crate::value::ValueType;
+
 // ---------------------------------------------------------------------------
 // Curve lookup tables
 // ---------------------------------------------------------------------------
@@ -40,11 +45,7 @@ impl LutAtlas {
         let Some(row) = self.rows.get(row as usize) else {
             return Vec4::ZERO;
         };
-        let x = if x.is_finite() {
-            x.clamp(0.0, 1.0)
-        } else {
-            0.0
-        };
+        let x = if x.is_finite() { x.clamp(0.0, 1.0) } else { 0.0 };
         let f = x * (LUT_WIDTH - 1) as f32;
         let lo = f.floor();
         let hi = (lo + 1.0).min((LUT_WIDTH - 1) as f32);

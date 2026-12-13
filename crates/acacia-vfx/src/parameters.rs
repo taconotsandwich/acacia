@@ -1,7 +1,7 @@
 //! Named effect parameters and per-instance overrides.
 //!
 //! An effect declares parameters with defaults; any [`ParticleValue::Binding`](crate::value::ParticleValue)
-//! or [`ParticleColor::Binding`](crate::value::ParticleColor) anywhere in the
+//! or [`ParticleColor::Binding`](crate::value::color::ParticleColor) anywhere in the
 //! effect reads the parameter's current value; each emitter instance can
 //! override any declared parameter without touching the shared asset. This is
 //! the user-parameter model of Niagara and Unity's VFX Graph exposed

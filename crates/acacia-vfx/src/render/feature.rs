@@ -1,3 +1,27 @@
+use std::collections::HashMap;
+
+use acacia_app::App;
+use acacia_ecs::Phase;
+use acacia_ecs::world::World;
+use acacia_gpu::TextureStore;
+use acacia_render::feature::{PipelineSlot, RenderFeature};
+use acacia_render::graph::RenderGraph;
+use acacia_render::target_settings::RenderTargetSettings;
+
+use crate::render_gpu::state::GpuParticleState;
+
+use super::gpu_draw::draw_gpu_pool;
+use super::output_depth::{VFX_OUTPUT_DEPTH_TARGET, add_vfx_output_depth, prepare_vfx_output_depth_gpu};
+use super::prepare::{
+    prepare_vfx_instances_system, prepare_vfx_render_resources_system, prepare_vfx_view_uniform_system,
+};
+use super::registry::VfxViewRegistry;
+use super::resources::VfxRenderResources;
+use super::scratch::VfxInstancePrepScratch;
+use super::targets::{VFX_COLOR_TARGET, VFX_DEPTH_TARGET, billboard_color_format};
+use super::textures::{VfxParticleTextures, prepare_vfx_particle_textures_system};
+use super::view::VfxViewBuffer;
+
 // ---------------------------------------------------------------------------
 // Render feature
 // ---------------------------------------------------------------------------
@@ -42,14 +66,15 @@ impl VfxBillboardFeature {
     /// [`VfxBillboardTarget`] so the cached pipeline's color format agrees.
     #[cfg(test)]
     pub fn with_target(target: impl Into<std::borrow::Cow<'static, str>>) -> Self {
-        Self {
-            target: target.into(),
-        }
+        Self { target: target.into() }
     }
 
     fn depth_target(&self) -> &'static str {
-        if self.target == acacia_render::FRAME_TARGET_GRAPH_OUTPUT { VFX_OUTPUT_DEPTH_TARGET }
-        else { VFX_DEPTH_TARGET }
+        if self.target == acacia_render::FRAME_TARGET_GRAPH_OUTPUT {
+            VFX_OUTPUT_DEPTH_TARGET
+        } else {
+            VFX_DEPTH_TARGET
+        }
     }
 
     /// The graph color target this feature writes.
@@ -94,32 +119,48 @@ impl RenderFeature for VfxBillboardFeature {
             .unwrap_or_default()
             .depth_format;
         let target = self.target.clone();
-        let output_extent = graph.imported_texture(&self.target)
-            .and_then(|handle| {
-                let textures = world.get_resource::<TextureStore>()?;
-                let texture = textures.texture(handle).ok()?;
-                Some(acacia_rhi::Extent3d {
-                    width: texture.width(), height: texture.height(), depth_or_array_layers: 1,
-                })
-            });
+        let output_extent = graph.imported_texture(&self.target).and_then(|handle| {
+            let textures = world.get_resource::<TextureStore>()?;
+            let texture = textures.texture(handle).ok()?;
+            Some(acacia_rhi::Extent3d {
+                width: texture.width(),
+                height: texture.height(),
+                depth_or_array_layers: 1,
+            })
+        });
         let clips_output = self.target == acacia_render::FRAME_TARGET_GRAPH_OUTPUT;
         let depth_target = self.depth_target();
         if clips_output && let Some(extent) = output_extent {
             add_vfx_output_depth(graph, depth_format, extent);
         }
         let native = graph.native_output_rect();
-        let (width, height) = output_extent.map(|extent| (extent.width, extent.height))
+        let (width, height) = output_extent
+            .map(|extent| (extent.width, extent.height))
             .unwrap_or((graph.viewport_width(), graph.viewport_height()));
         let native_rect = acacia_render::CameraViewportPixels {
-            x: native.0, y: native.1, width: native.2, height: native.3,
+            x: native.0,
+            y: native.1,
+            width: native.2,
+            height: native.3,
         };
-        let output_rects: HashMap<_, _> = world.get_resource::<VfxViewRegistry>()
-            .map(|registry| registry.entries.iter().map(|view| (
-                view.dimension, (view.descriptor.output_rect)(world, native_rect, width, height),
-            )).collect()).unwrap_or_default();
+        let output_rects: HashMap<_, _> = world
+            .get_resource::<VfxViewRegistry>()
+            .map(|registry| {
+                registry
+                    .entries
+                    .iter()
+                    .map(|view| {
+                        (
+                            view.dimension,
+                            (view.descriptor.output_rect)(world, native_rect, width, height),
+                        )
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
 
         // GPU particles collide with the scene depth before they draw.
-        crate::render_gpu::add_depth_collision_pass(graph, world);
+        crate::render_gpu::collision::add_depth_collision_pass(graph, world);
 
         graph.add_pass("vfx_billboard", move |b| {
             // Composite over whatever earlier features wrote into the color
@@ -194,10 +235,16 @@ pub(crate) fn register_vfx_render_systems(app: &mut App) {
     app.add_exclusive_system(Phase::PreRender, prepare_vfx_render_resources_system);
     app.add_exclusive_system(Phase::PreRender, prepare_vfx_particle_textures_system);
     crate::render_gpu::register_vfx_gpu_systems(app);
-    if app.world.get_resource::<acacia_render::RenderOutputPreparers>().is_none() {
+    if app
+        .world
+        .get_resource::<acacia_render::RenderOutputPreparers>()
+        .is_none()
+    {
         app.add_resource(acacia_render::RenderOutputPreparers::default());
     }
-    app.world.resource_mut::<acacia_render::RenderOutputPreparers>().register(&["acacia::vfx_billboard"], prepare_vfx_output);
+    app.world
+        .resource_mut::<acacia_render::RenderOutputPreparers>()
+        .register(&["acacia::vfx_billboard"], prepare_vfx_output);
 }
 
 fn prepare_vfx_output(world: &mut World) {
@@ -205,8 +252,10 @@ fn prepare_vfx_output(world: &mut World) {
     prepare_vfx_render_resources_system(world);
     prepare_vfx_particle_textures_system(world);
     prepare_vfx_view_uniform_system(world);
-    let views = world.get_resource::<VfxViewRegistry>()
-        .map(|registry| registry.entries.clone()).unwrap_or_default();
+    let views = world
+        .get_resource::<VfxViewRegistry>()
+        .map(|registry| registry.entries.clone())
+        .unwrap_or_default();
     for view in views {
         (view.descriptor.prepare_draw_order)(world);
     }

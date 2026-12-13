@@ -1,3 +1,15 @@
+use acacia_curve::Curve;
+use glam::{UVec2, Vec2, Vec3};
+
+use crate::effect::{ModifierDesc, ParticleEffect, RenderMode};
+use crate::random::{ParticleRandom, channel};
+use crate::value::color::ParticleColor;
+use crate::value::{ParticleValue, RandomMode};
+
+use super::lut::LutAtlas;
+use super::ops::{Op, sheet_frame};
+use super::shape::CompiledShape;
+use super::values::{CompiledValue, EvalContext};
 use super::*;
 
 use crate::effect::{

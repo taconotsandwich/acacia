@@ -10,13 +10,15 @@ use acacia_value::Value;
 
 use crate::parameters::{ParameterId, is_valid_parameter_value};
 use crate::random::fold_seed;
-use crate::simulate::StepInputs;
+use crate::simulate::core::StepInputs;
 use crate::space::{EmitterTransform, SimVec};
 
-use super::{
-    EmitParams, EmitterCore, EmitterState, Particle, ParticleSystemComponent, ParticleSystemExt, RunState,
-    StopBehavior, draw_random_seed,
-};
+use super::EmitterState;
+use super::access::Particle;
+use super::control::{EmitParams, StopBehavior, draw_random_seed};
+use super::core::EmitterCore;
+use super::playback::RunState;
+use super::runtime::{ParticleSystemComponent, ParticleSystemExt};
 
 /// The runtime state of a new system with the authored `seed`: playing when
 /// `auto_play`, stopped otherwise.

@@ -1,6 +1,5 @@
-use super::*;
-
 use acacia_core::Color;
+use acacia_curve::Curve;
 use acacia_value::Value;
 use glam::{UVec2, Vec3};
 
@@ -8,7 +7,11 @@ use crate::effect::{
     Burst, ColorModifier, EmitterShapeDesc, LimitVelocityModifier, NoiseModifier, SizeModifier, SubEmitterDesc,
     SubEmitterEventDesc, TextureSheetModifier,
 };
-use acacia_curve::Curve;
+use crate::emitter::ParticleBackend;
+use crate::events::ParticleDimension;
+
+use super::capability::{ValidationTarget, validate_effect_for};
+use super::*;
 
 fn paths(report: &EffectReport, severity: Severity) -> Vec<&str> {
     report

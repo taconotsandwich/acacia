@@ -1,5 +1,21 @@
-use super::*;
+use std::sync::Arc;
+
+use acacia_core::AssetRef;
+use glam::Vec4;
+
+use crate::compiled::CompiledEffect;
+use crate::effect::ParticleEffect;
+#[cfg(not(target_arch = "wasm32"))]
+use crate::gpu::AliveSample;
+use crate::gpu::GpuFramePlan;
+use crate::simulate::core::StepInputs;
+use crate::space::EmitterTransform;
+use crate::sub_emitter::TriggerPoint;
 use crate::test_support::events::{TestCollisionEvent, TestDeathEvent};
+
+use super::control::StopBehavior;
+use super::runtime::{ParticleSystemComponent, ParticleSystemExt};
+use super::*;
 
 use crate::test_support::components::{TestCpuSystem, TestEmitParams, TestGpuSystem, TestParticle};
 use glam::Quat;
@@ -423,8 +439,8 @@ fn gpu_plans_clamp_a_huge_dt() {
     let mut emitter = gpu_emitter();
     let plan = gpu_plan(&mut emitter, &moving_effect(0.0, 1000), 1000.0, true, None);
     let planned: f32 = plan.steps.iter().map(|step| step.dt).sum();
-    assert!((planned - crate::simulate::MAX_DELTA_SECS).abs() < 1e-5);
-    assert_eq!(emitter.playback_time(), crate::simulate::MAX_DELTA_SECS);
+    assert!((planned - crate::simulate::core::MAX_DELTA_SECS).abs() < 1e-5);
+    assert_eq!(emitter.playback_time(), crate::simulate::core::MAX_DELTA_SECS);
 }
 
 #[test]

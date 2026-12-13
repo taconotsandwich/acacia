@@ -1,4 +1,5 @@
 use super::*;
+use crate::emitter::runtime::ParticleSystemComponent;
 
 macro_rules! event_readback_helpers {
     ($system:ident, $vec:ty) => {

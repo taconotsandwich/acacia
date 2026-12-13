@@ -1,62 +1,85 @@
+use std::sync::Arc;
+
+use acacia_core::AssetId;
+use acacia_ecs::world::World;
+use acacia_gpu::{GpuDevice, GpuError};
+use acacia_loader::AssetServer;
+use acacia_render::keyed_sort::KeyedSortLayout;
+use glam::{Quat, Vec3};
+
+use crate::compiled::CompiledEffect;
+use crate::effect::SubEmitterEventDesc;
+use crate::gpu::program::{EVENT_KINDS, STEP_CAPTURE, STEP_TRAIL_TIMED};
+use crate::gpu::{GpuDrawEmitter, GpuFramePlan, GpuProgram, GpuSortKeys, GpuStep, ProgramRole, sort_mode, step_frame};
+use crate::mesh_source::{MeshSampleDataCache, VfxMeshSource};
+
+use super::collision::{depth_collision_step, update_collision};
+use super::compute::{
+    EmitterFrame, FrameCameras, GpuEmitterId, admit, clear_step, compiled_sheet_grid, refresh_child, sync_children,
+};
+use super::resize::{GrowCopy, SlotFit, grow_slot};
+use super::slot::UniformRing;
+use super::state::{GpuDrawItem, GpuDrawShape, GpuParticleState};
+
 // ---------------------------------------------------------------------------
 // The per-frame executor: what each slot runs
 // ---------------------------------------------------------------------------
 
 /// One sub-emitter pool's work this frame.
-struct ChildScript {
-    index: usize,
+pub(super) struct ChildScript {
+    pub(super) index: usize,
     /// Dynamic offset of the pool's clear, when it needs one.
-    clear: Option<u32>,
+    pub(super) clear: Option<u32>,
     /// The step's dynamic offset and its release threads.
-    step: Option<(u32, u32)>,
+    pub(super) step: Option<(u32, u32)>,
 }
 
 /// One sorted pool's bitonic passes: the dynamic offsets of the key pass
 /// (reused by the write pass), then of every compare-and-swap pass.
-struct SortScript {
+pub(super) struct SortScript {
     /// `None` for the emitter's own pool, `Some(i)` for sub-emitter `i`'s.
-    pool: Option<usize>,
-    offsets: Vec<u32>,
+    pub(super) pool: Option<usize>,
+    pub(super) offsets: Vec<u32>,
 }
 
 /// What one emitter's slot runs this frame, recorded before the uniform
 /// ring is uploaded and encoded after.
-struct SlotScript {
-    id: GpuEmitterId,
-    frame: u64,
-    step_deltas: Vec<f32>,
-    child_dt: f32,
+pub(super) struct SlotScript {
+    pub(super) id: GpuEmitterId,
+    pub(super) frame: u64,
+    pub(super) step_deltas: Vec<f32>,
+    pub(super) child_dt: f32,
     /// Dynamic offset of the emitter pool's clear, when it needs one.
-    clear: Option<u32>,
+    pub(super) clear: Option<u32>,
     /// Each step's dynamic offset and spawn threads.
-    steps: Vec<(u32, u32)>,
-    children: Vec<ChildScript>,
-    sorts: Vec<SortScript>,
+    pub(super) steps: Vec<(u32, u32)>,
+    pub(super) children: Vec<ChildScript>,
+    pub(super) sorts: Vec<SortScript>,
     /// Leading bytes of the events buffer to zero before the frame: the
     /// birth and death counters, plus the collision counter after a clear.
-    clear_events: Option<u64>,
+    pub(super) clear_events: Option<u64>,
     /// The sub-emitters released this frame, consuming the collision events
     /// the previous frame recorded.
-    released: bool,
+    pub(super) released: bool,
     /// The draws this slot contributes once the frame is submitted.
-    draws: Vec<GpuDrawItem>,
+    pub(super) draws: Vec<GpuDrawItem>,
     /// The pool the emitter's particles move out of, when it grew this
     /// frame.
-    grow: Option<GrowCopy>,
+    pub(super) grow: Option<GrowCopy>,
 }
 
 /// The step uniform of one planned emitter step, in a pool of `capacity`
 /// that spawns up to `limit` live particles.
-fn main_step(
+pub(super) fn main_step(
     plan: &GpuFramePlan,
     step: &crate::gpu::GpuStepPlan,
     effect: &CompiledEffect,
     (capacity, limit): (u32, u32),
     index_count: u32,
 ) -> GpuStep {
-    let (residual, shift, timed) = step.trail.map_or((0.0, 0, false), |tick| {
-        (tick.residual, tick.shift, tick.timed)
-    });
+    let (residual, shift, timed) = step
+        .trail
+        .map_or((0.0, 0, false), |tick| (tick.residual, tick.shift, tick.timed));
     let mut flags = 0;
     if timed {
         flags |= STEP_TRAIL_TIMED;
@@ -71,12 +94,7 @@ fn main_step(
         limits: [limit, 0, 0, 0],
         ..GpuStep::default()
     };
-    step_frame(
-        &mut gpu_step,
-        plan.position,
-        plan.rotation,
-        step.emitter_velocity,
-    );
+    step_frame(&mut gpu_step, plan.position, plan.rotation, step.emitter_velocity);
     gpu_step
 }
 
@@ -90,20 +108,15 @@ fn event_kind(event: SubEmitterEventDesc) -> u32 {
 }
 
 /// The step uniform of one sub-emitter's release and step.
-fn child_step(step: &crate::gpu::GpuChildStep, capacity: u32, index_count: u32) -> GpuStep {
-    let (residual, shift, timed) = step.trail.map_or((0.0, 0, false), |tick| {
-        (tick.residual, tick.shift, tick.timed)
-    });
+pub(super) fn child_step(step: &crate::gpu::GpuChildStep, capacity: u32, index_count: u32) -> GpuStep {
+    let (residual, shift, timed) = step
+        .trail
+        .map_or((0.0, 0, false), |tick| (tick.residual, tick.shift, tick.timed));
     let mut gpu_step = GpuStep {
         time: [step.dt, step.time, residual, step.effect.trail_interval],
         spawn: [capacity, step.count, event_kind(step.event), 0],
         limits: [step.spawn, 0, 0, 0],
-        misc: [
-            step.seed,
-            shift,
-            if timed { STEP_TRAIL_TIMED } else { 0 },
-            index_count,
-        ],
+        misc: [step.seed, shift, if timed { STEP_TRAIL_TIMED } else { 0 }, index_count],
         ..GpuStep::default()
     };
     step_frame(&mut gpu_step, Vec3::ZERO, Quat::IDENTITY, Vec3::ZERO);
@@ -112,7 +125,7 @@ fn child_step(step: &crate::gpu::GpuChildStep, capacity: u32, index_count: u32) 
 
 /// Push one sorted pool's keys uniform, then its keyed sort's passes, into
 /// the ring.
-fn push_sort(
+pub(super) fn push_sort(
     ring: &mut UniformRing,
     layout: KeyedSortLayout,
     mode: u32,
@@ -132,10 +145,10 @@ fn push_sort(
 }
 
 /// Everything a slot's preparation reads besides the slot.
-struct SlotInputs<'a> {
-    world: &'a World,
-    budget_bytes: u64,
-    cameras: FrameCameras,
+pub(super) struct SlotInputs<'a> {
+    pub(super) world: &'a World,
+    pub(super) budget_bytes: u64,
+    pub(super) cameras: FrameCameras,
 }
 
 /// The `MeshSurface` triangles `frame`'s spawn kernel samples, uploaded on
@@ -163,7 +176,7 @@ fn spawn_mesh_of(
 /// Get `frame`'s slot ready for this frame (admitted, its sub-emitter pools
 /// matched, its programs, records and draw states uploaded) and record what
 /// it runs. `None` when the emitter does not run on the device this frame.
-fn prepare_slot(
+pub(super) fn prepare_slot(
     gpu: &GpuDevice,
     state: &mut GpuParticleState,
     mesh_cache: &mut MeshSampleDataCache,
@@ -175,10 +188,7 @@ fn prepare_slot(
     let planar = frame.planar();
     let spawn_mesh = spawn_mesh_of(gpu, state, mesh_cache, inputs.world, frame);
     let triangles = spawn_mesh.map_or(0, |(_, triangles)| triangles);
-    let role = ProgramRole {
-        child: false,
-        planar,
-    };
+    let role = ProgramRole { child: false, planar };
     let Ok(program) = GpuProgram::encode(effect, &frame.parameters, triangles, role) else {
         // The capability report named the limit it exceeds.
         state.release(id);
@@ -258,8 +268,7 @@ fn prepare_slot(
     slot.mesh = spawn_mesh.map(|(mesh, _)| mesh);
     let plan = &frame.plan;
     if !plan.records.is_empty() {
-        slot.records
-            .upload(gpu, bytemuck::cast_slice(&plan.records))?;
+        slot.records.upload(gpu, bytemuck::cast_slice(&plan.records))?;
     }
     if !plan.is_empty() {
         slot.last_frame = plan.frame;
@@ -302,13 +311,7 @@ fn prepare_slot(
         }
     }
     for step in &plan.steps {
-        let offset = ring.push(&main_step(
-            plan,
-            step,
-            effect,
-            (capacity, limit),
-            index_count,
-        ));
+        let offset = ring.push(&main_step(plan, step, effect, (capacity, limit), index_count));
         script.steps.push((offset, step.spawn.min(limit)));
     }
     if !plan.steps.is_empty() && slot.events_capacity > 0 {
@@ -320,8 +323,8 @@ fn prepare_slot(
         };
         let child_capacity = child.slot.capacity();
         let child_indices = child_index_counts.get(step.index).copied().unwrap_or(0);
-        let clear = std::mem::take(&mut child.slot.needs_clear)
-            .then(|| ring.push(&clear_step(child_capacity, child_indices)));
+        let clear =
+            std::mem::take(&mut child.slot.needs_clear).then(|| ring.push(&clear_step(child_capacity, child_indices)));
         let offset = ring.push(&child_step(step, child_capacity, child_indices));
         let threads = slot
             .events_capacity
@@ -369,10 +372,7 @@ fn prepare_slot(
             id,
             sub: None,
             effect: Arc::clone(effect),
-            shape: GpuDrawShape::of(
-                effect,
-                inputs.world.get_resource::<VfxMeshSource>().is_some(),
-            ),
+            shape: GpuDrawShape::of(effect, inputs.world.get_resource::<VfxMeshSource>().is_some()),
             position: frame.position,
             sorting_order: frame.sorting_order,
         });
@@ -393,10 +393,7 @@ fn prepare_slot(
                 id,
                 sub: Some(index as u32),
                 effect: Arc::clone(child_effect),
-                shape: GpuDrawShape::of(
-                    child_effect,
-                    inputs.world.get_resource::<VfxMeshSource>().is_some(),
-                ),
+                shape: GpuDrawShape::of(child_effect, inputs.world.get_resource::<VfxMeshSource>().is_some()),
                 position: frame.position,
                 sorting_order: frame.sorting_order,
             });

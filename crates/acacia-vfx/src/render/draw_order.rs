@@ -1,21 +1,26 @@
+use acacia_gpu::GpuDevice;
+
+use super::resources::{EmitterKey, VfxRenderResources};
+use super::targets::VfxDrawUniform;
+
 // ---------------------------------------------------------------------------
 // Draw order: the one ordered list the particle pass replays
 // ---------------------------------------------------------------------------
 
 impl VfxRenderResources {
     /// Whether anything draws this frame.
-    fn has_draws(&self) -> bool {
+    pub(super) fn has_draws(&self) -> bool {
         !self.draw_order.is_empty()
     }
 
     /// The `@group(2)` bind group every draw selects its slot of.
-    fn draw_bind_group(&self) -> Option<&acacia_gpu::api::BindGroup> {
+    pub(super) fn draw_bind_group(&self) -> Option<&acacia_gpu::api::BindGroup> {
         self.draw_ring.bind_group.as_ref()
     }
 
     /// Record this frame's draw order and upload each drawn emitter's draw
     /// uniform into the slot matching its place in that order.
-    fn set_draw_order(&mut self, gpu: &GpuDevice, ordered: &[(EmitterKey, VfxDrawUniform)]) {
+    pub(super) fn set_draw_order(&mut self, gpu: &GpuDevice, ordered: &[(EmitterKey, VfxDrawUniform)]) {
         self.draw_order.clear();
         let uniforms: Vec<VfxDrawUniform> = ordered.iter().map(|(_, uniform)| *uniform).collect();
         if let Err(error) = self.draw_ring.write(gpu, &self.draw_bgl, &uniforms) {
@@ -34,12 +39,12 @@ impl VfxRenderResources {
 
 /// Where an emitter draws among the others this frame.
 #[derive(Clone, Copy, Debug, PartialEq)]
-struct DrawRank {
+pub(super) struct DrawRank {
     /// The emitter's `sorting_order`: lower draws first, so higher shows on
     /// top.
-    sorting_order: i32,
+    pub(super) sorting_order: i32,
     /// Squared camera distance, or `None` when its effect sorts nothing.
-    depth: Option<f32>,
+    pub(super) depth: Option<f32>,
 }
 
 /// The order of this frame's draws. `sorting_order` decides first, lowest
@@ -48,7 +53,7 @@ struct DrawRank {
 /// emitters that sort (every other [`SortMode`]) follow back to front by their
 /// squared distance to the camera, ties broken by key. Pure, so the order the
 /// draw loop replays is unit-testable without a device.
-fn compare_draws(
+pub(super) fn compare_draws(
     (a_key, a): (EmitterKey, DrawRank),
     (b_key, b): (EmitterKey, DrawRank),
 ) -> std::cmp::Ordering {

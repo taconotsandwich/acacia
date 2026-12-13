@@ -78,7 +78,7 @@ impl TestCollisionEvent {
 /// Emitted when an emitter finishes: it reached
 /// [`Stopped`](crate::emitter::EmitterState::Stopped) on its own because its
 /// emission ended (or it was stopped with
-/// [`StopBehavior::StopEmitting`](crate::emitter::StopBehavior::StopEmitting))
+/// [`StopBehavior::StopEmitting`](crate::emitter::control::StopBehavior::StopEmitting))
 /// and its last particle died. An immediate stop that clears the particles
 /// does not finish the emitter this way.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]

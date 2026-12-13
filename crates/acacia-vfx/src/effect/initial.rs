@@ -2,7 +2,8 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::value::{ParticleColor, ParticleValue};
+use crate::value::ParticleValue;
+use crate::value::color::ParticleColor;
 
 fn one() -> ParticleValue<f32> {
     ParticleValue::Constant(1.0)

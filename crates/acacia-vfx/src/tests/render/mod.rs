@@ -1,4 +1,36 @@
-use super::*;
+use std::collections::HashMap;
+use std::sync::Arc;
+
+use acacia_app::App;
+use acacia_core::{AssetId, AssetRef, Entity};
+use acacia_ecs::world::World;
+use acacia_gpu::GpuError;
+use acacia_render::feature::{PipelineSlot, RenderFeature};
+use acacia_render::target_settings::RenderTargetSettings;
+use acacia_shader::ShaderError;
+use glam::Vec3;
+
+use crate::effect::{BlendMode, ParticleEffect, RenderConfig, RenderMode};
+use crate::emitter::ParticleBackend;
+use crate::events::ParticleDimension;
+use crate::render_gpu::compute::GpuEmitterId;
+use crate::render_gpu::state::{GpuDrawList, GpuDrawShape};
+
+use super::draw_order::DrawRank;
+use super::feature::{VfxBillboardFeature, register_vfx_render_systems};
+use super::gpu_draw::{GpuStageView, GpuStaged, PipelineBatch, is_pipeline_not_ready, stage_gpu_draws};
+use super::output_depth::VFX_OUTPUT_DEPTH_TARGET;
+use super::prepare::{
+    prepare_vfx_instances_system, prepare_vfx_render_resources_system, prepare_vfx_view_uniform_system,
+};
+use super::resources::{EmitterKey, VfxRenderResources, select_texture_bind_group};
+use super::scratch::VfxInstancePrepScratch;
+use super::targets::{
+    VFX_COLOR_TARGET, VFX_DEPTH_TARGET, VFX_HDR_COLOR_TARGET, VfxBillboardTarget, VfxDrawUniform, VfxViewUniform,
+    billboard_color_format,
+};
+use super::textures::{VfxParticleTextures, collect_authored_texture_ids, prepare_vfx_particle_textures_system};
+use super::view::{VfxViewBuffer, effect_texture, resolve_effect_texture, target_formats};
 mod registry;
 use crate::test_support::components::TestCpuSystem;
 
@@ -88,7 +120,7 @@ fn staging_filters_gpu_draw_list_by_dimension_and_camera_layers() {
 
     world.insert_resource(GpuDrawList {
         items: vec![
-            crate::render_gpu::GpuDrawItem {
+            crate::render_gpu::state::GpuDrawItem {
                 id: GpuEmitterId {
                     entity: visible,
                     dimension: ParticleDimension::D3,
@@ -101,7 +133,7 @@ fn staging_filters_gpu_draw_list_by_dimension_and_camera_layers() {
                 position: Vec3::ZERO,
                 sorting_order: 0,
             },
-            crate::render_gpu::GpuDrawItem {
+            crate::render_gpu::state::GpuDrawItem {
                 id: GpuEmitterId {
                     entity: hidden,
                     dimension: ParticleDimension::D3,
@@ -114,7 +146,7 @@ fn staging_filters_gpu_draw_list_by_dimension_and_camera_layers() {
                 position: Vec3::ZERO,
                 sorting_order: 0,
             },
-            crate::render_gpu::GpuDrawItem {
+            crate::render_gpu::state::GpuDrawItem {
                 id: GpuEmitterId {
                     entity: other_dim,
                     dimension: ParticleDimension::D2,
