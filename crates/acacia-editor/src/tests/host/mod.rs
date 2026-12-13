@@ -16,7 +16,7 @@ use acacia_script_fields::field_map::{
     DynamicReferenceRole, FIELD_TAG_REFERENCE_RID, FieldBlobEntry, FieldEntry, FieldMapMetadata, FieldMapResource,
     ReferenceBinding, ReferenceContract as FieldMapReferenceContract, ReferenceContractId, ReferenceFieldRole,
     ReferenceImplementer as FieldMapReferenceImplementer, ReferenceTypeEntry, SerializedTypeOwnerKind,
-    dynamic_value_to_binary, seal_field_map_metadata_layout_fingerprints,
+    dynamic_value_to_binary, reflection::seal_field_map_metadata_layout_fingerprints,
 };
 use std::path::Path;
 

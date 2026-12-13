@@ -190,22 +190,14 @@ pub fn blob_to_value_table(blob: &[u8], fields: &[FieldEntry]) -> acacia_binary:
 /// Deserialize a value table into a field blob using field metadata.
 /// Returns a zeroed blob with values populated from matching TOML keys.
 /// Missing keys in the value table leave those bytes as zero (default).
-pub fn value_table_to_blob(
-    table: &acacia_binary::Table,
-    fields: &[FieldEntry],
-    blob_size: usize,
-) -> Vec<u8> {
+pub fn value_table_to_blob(table: &acacia_binary::Table, fields: &[FieldEntry], blob_size: usize) -> Vec<u8> {
     let mut blob = vec![0u8; blob_size];
     apply_value_table_to_blob(table, fields, &mut blob);
     blob
 }
 
 /// Overlay matching TOML keys onto an existing field blob.
-pub fn apply_value_table_to_blob(
-    table: &acacia_binary::Table,
-    fields: &[FieldEntry],
-    blob: &mut [u8],
-) {
+pub fn apply_value_table_to_blob(table: &acacia_binary::Table, fields: &[FieldEntry], blob: &mut [u8]) {
     for field in fields {
         let value = match field_value(table, &field.name) {
             Some(v) => v,
@@ -215,9 +207,7 @@ pub fn apply_value_table_to_blob(
         match field.type_tag {
             0 => {
                 // f32
-                if let Some(v) = value
-                    .as_float()
-                    .or_else(|| value.as_integer().map(|i| i as f64))
+                if let Some(v) = value.as_float().or_else(|| value.as_integer().map(|i| i as f64))
                     && offset + 4 <= blob.len()
                 {
                     blob[offset..offset + 4].copy_from_slice(&(v as f32).to_le_bytes());
@@ -241,9 +231,7 @@ pub fn apply_value_table_to_blob(
             }
             3 => {
                 // f64
-                if let Some(v) = value
-                    .as_float()
-                    .or_else(|| value.as_integer().map(|i| i as f64))
+                if let Some(v) = value.as_float().or_else(|| value.as_integer().map(|i| i as f64))
                     && offset + 8 <= blob.len()
                 {
                     blob[offset..offset + 8].copy_from_slice(&v.to_le_bytes());
@@ -288,10 +276,7 @@ pub fn apply_value_table_to_blob(
                     && offset + 8 <= blob.len()
                 {
                     for (i, elem) in arr.iter().take(2).enumerate() {
-                        if let Some(v) = elem
-                            .as_float()
-                            .or_else(|| elem.as_integer().map(|i| i as f64))
-                        {
+                        if let Some(v) = elem.as_float().or_else(|| elem.as_integer().map(|i| i as f64)) {
                             let off = offset + i * 4;
                             blob[off..off + 4].copy_from_slice(&(v as f32).to_le_bytes());
                         }
@@ -305,10 +290,7 @@ pub fn apply_value_table_to_blob(
                     && offset + 12 <= blob.len()
                 {
                     for (i, elem) in arr.iter().take(3).enumerate() {
-                        if let Some(v) = elem
-                            .as_float()
-                            .or_else(|| elem.as_integer().map(|i| i as f64))
-                        {
+                        if let Some(v) = elem.as_float().or_else(|| elem.as_integer().map(|i| i as f64)) {
                             let off = offset + i * 4;
                             blob[off..off + 4].copy_from_slice(&(v as f32).to_le_bytes());
                         }
@@ -322,10 +304,7 @@ pub fn apply_value_table_to_blob(
                     && offset + 16 <= blob.len()
                 {
                     for (i, elem) in arr.iter().take(4).enumerate() {
-                        if let Some(v) = elem
-                            .as_float()
-                            .or_else(|| elem.as_integer().map(|i| i as f64))
-                        {
+                        if let Some(v) = elem.as_float().or_else(|| elem.as_integer().map(|i| i as f64)) {
                             let off = offset + i * 4;
                             blob[off..off + 4].copy_from_slice(&(v as f32).to_le_bytes());
                         }
@@ -411,9 +390,7 @@ pub fn try_apply_value_table_to_blob(
                 write_strict(blob, offset, &value.to_le_bytes(), field)?;
             }
             2 => {
-                let value = value
-                    .as_bool()
-                    .ok_or_else(|| field_error(field, "must be a boolean"))?;
+                let value = value.as_bool().ok_or_else(|| field_error(field, "must be a boolean"))?;
                 write_strict(blob, offset, &[u8::from(value)], field)?;
             }
             3 => {
@@ -424,9 +401,7 @@ pub fn try_apply_value_table_to_blob(
                 write_strict(blob, offset, &value.to_le_bytes(), field)?;
             }
             4 => {
-                let value = value
-                    .as_integer()
-                    .ok_or_else(|| field_error(field, "must be an i64"))?;
+                let value = value.as_integer().ok_or_else(|| field_error(field, "must be an i64"))?;
                 write_strict(blob, offset, &value.to_le_bytes(), field)?;
             }
             5 => {
@@ -444,8 +419,7 @@ pub fn try_apply_value_table_to_blob(
                 write_strict(blob, offset, &value.to_le_bytes(), field)?;
             }
             7 => {
-                let value =
-                    value_to_u64(value).ok_or_else(|| field_error(field, "must be a u64"))?;
+                let value = value_to_u64(value).ok_or_else(|| field_error(field, "must be a u64"))?;
                 write_strict(blob, offset, &value.to_le_bytes(), field)?;
             }
             8 => write_strict_vector(blob, offset, value, field, 2)?,
@@ -490,16 +464,11 @@ pub fn try_apply_value_table_to_blob(
                     .as_integer()
                     .and_then(|rid| u64::try_from(rid).ok())
                     .filter(|rid| *rid <= MAX_REFERENCE_RID)
-                    .ok_or_else(|| {
-                        field_error(field, "must be a reference RID between 0 and i64::MAX")
-                    })?;
+                    .ok_or_else(|| field_error(field, "must be a reference RID between 0 and i64::MAX"))?;
                 write_strict(blob, offset, &rid.to_le_bytes(), field)?;
             }
             tag => {
-                return Err(field_error(
-                    field,
-                    &format!("uses unsupported fixed type tag {tag}"),
-                ));
+                return Err(field_error(field, &format!("uses unsupported fixed type tag {tag}")));
             }
         }
     }
@@ -540,12 +509,7 @@ fn write_strict_vector(
     write_strict(blob, offset, &encoded, field)
 }
 
-fn write_strict(
-    blob: &mut [u8],
-    offset: usize,
-    bytes: &[u8],
-    field: &FieldEntry,
-) -> Result<(), String> {
+fn write_strict(blob: &mut [u8], offset: usize, bytes: &[u8], field: &FieldEntry) -> Result<(), String> {
     let end = offset
         .checked_add(bytes.len())
         .filter(|end| *end <= blob.len())
@@ -558,10 +522,7 @@ fn field_error(field: &FieldEntry, reason: &str) -> String {
     format!("fixed script field {} {reason}", field.name)
 }
 
-fn field_value<'a>(
-    table: &'a acacia_binary::Table,
-    path: &str,
-) -> Option<&'a acacia_binary::Value> {
+fn field_value<'a>(table: &'a acacia_binary::Table, path: &str) -> Option<&'a acacia_binary::Value> {
     if table.contains_key(path) {
         return table.get(path);
     }

@@ -1,9 +1,11 @@
 use std::collections::{BTreeMap, HashSet};
 use std::num::{NonZeroU32, NonZeroU64};
 
-use acacia_script_fields::field_map::{DeterministicFieldIds, FieldStorage as PacketFieldStorage};
 use acacia_script_fields::field_map::{
     DynamicFieldEntry, FIELD_TAG_REFERENCE_RID, FieldMapResource, element_fixed_size,
+};
+use acacia_script_fields::field_map::{
+    field_ids::DeterministicFieldIds, field_ids::FieldStorage as PacketFieldStorage,
 };
 
 use super::super::schema::ScriptReplicationSchema;

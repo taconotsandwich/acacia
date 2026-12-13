@@ -1,5 +1,9 @@
+use crate::field_map::{HashCollectionError, HashCollectionIndex, HashCollectionSpec, build_hash_collection_index};
+
+use super::{DynamicFieldEncoding, DynamicFieldValue, DynamicScriptFields};
+
 impl DynamicScriptFields {
-    fn ensure_collection_index(
+    pub(super) fn ensure_collection_index(
         &mut self,
         type_id: u64,
         field_name: &str,
@@ -29,7 +33,7 @@ impl DynamicScriptFields {
         Ok(())
     }
 
-    fn collection_index(
+    pub(super) fn collection_index(
         &self,
         type_id: u64,
         field_name: &str,
@@ -40,28 +44,20 @@ impl DynamicScriptFields {
             .ok_or(HashCollectionError::MalformedPayload)
     }
 
-    fn collection_bytes(
-        &self,
-        type_id: u64,
-        field_name: &str,
-    ) -> Result<&[u8], HashCollectionError> {
+    pub(super) fn collection_bytes(&self, type_id: u64, field_name: &str) -> Result<&[u8], HashCollectionError> {
         self.get(type_id, field_name)
             .map(|value| value.bytes.as_slice())
             .ok_or(HashCollectionError::FieldNotFound)
     }
 
-    fn replace_collection(
+    pub(super) fn replace_collection(
         &mut self,
         type_id: u64,
         field_name: &str,
         bytes: Vec<u8>,
         spec: HashCollectionSpec,
     ) -> Result<(), HashCollectionError> {
-        self.set(
-            type_id,
-            field_name.to_owned(),
-            DynamicFieldValue::binary(bytes),
-        );
+        self.set(type_id, field_name.to_owned(), DynamicFieldValue::binary(bytes));
         self.ensure_collection_index(type_id, field_name, spec)
     }
 }

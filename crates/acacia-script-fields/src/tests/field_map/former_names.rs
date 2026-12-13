@@ -11,7 +11,7 @@ fn former_names_entry(fixed_former: &[&str], dynamic_former: &[&str]) -> FieldBl
         key_layout: Vec::new(),
         value_layout: Vec::new(),
     };
-    crate::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
+    crate::field_map::reflection::seal_script_layout_fingerprint(FieldBlobEntry {
         network_schema_id: 0,
         type_id: 0xF0F0,
         layout_fingerprint: 0,
@@ -85,7 +85,7 @@ fn aggregate_former_entry(leaf_former: &[&str]) -> FieldBlobEntry {
         tag: DYNAMIC_TAG_I32,
         former_names,
     };
-    crate::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
+    crate::field_map::reflection::seal_script_layout_fingerprint(FieldBlobEntry {
         network_schema_id: 0,
         type_id: 0xF0F1,
         layout_fingerprint: 0,
@@ -146,7 +146,7 @@ fn field_map_v1_round_trips_aggregate_leaf_former_names_outside_the_layout_ident
 }
 
 fn fieldless_script_entry(name: &str) -> FieldBlobEntry {
-    crate::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
+    crate::field_map::reflection::seal_script_layout_fingerprint(FieldBlobEntry {
         network_schema_id: 0,
         type_id: xxhash_rust::xxh64::xxh64(name.as_bytes(), 0),
         layout_fingerprint: 0,

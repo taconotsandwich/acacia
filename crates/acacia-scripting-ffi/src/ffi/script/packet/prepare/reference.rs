@@ -1,7 +1,7 @@
 use acacia_ecs::World;
 use acacia_script_fields::ScriptReferenceTable;
 use acacia_script_fields::field_map::FieldMapResource;
-use acacia_script_fields::reference_table::{ReferenceId, ReferenceMutationSource};
+use acacia_script_fields::reference_table::{mutation::ReferenceMutationSource, types::ReferenceId};
 use acacia_scripting_core::script_packet::transaction::PreparedReferenceTransaction;
 use acacia_scripting_core::script_packet::wire::{PacketStatus, PrepareSourceRecord};
 

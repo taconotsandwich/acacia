@@ -1,4 +1,4 @@
-use acacia_script_fields::reference_table::ReferenceTableError;
+use acacia_script_fields::reference_table::table_tail::ReferenceTableError;
 use thiserror::Error;
 
 #[derive(Debug, Error)]

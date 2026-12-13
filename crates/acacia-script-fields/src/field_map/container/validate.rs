@@ -1,10 +1,6 @@
 use super::*;
 
-pub(super) fn validate_fixed_layout(
-    fields: &[FieldEntry],
-    blob_size: u32,
-    blob_alignment: u32,
-) -> io::Result<()> {
+pub(super) fn validate_fixed_layout(fields: &[FieldEntry], blob_size: u32, blob_alignment: u32) -> io::Result<()> {
     let mut previous_offset = None;
     let mut previous_end = 0u32;
     let mut required_blob_alignment = 1u32;
@@ -66,9 +62,7 @@ pub(super) fn fixed_tag_layout(tag: u8) -> Option<(u32, u32)> {
         DYNAMIC_TAG_BOOL | DYNAMIC_TAG_U8 | DYNAMIC_TAG_I8 => Some((1, 1)),
         DYNAMIC_TAG_I16 | DYNAMIC_TAG_U16 | DYNAMIC_TAG_CHAR => Some((2, 2)),
         DYNAMIC_TAG_F32 | DYNAMIC_TAG_I32 | DYNAMIC_TAG_U32 => Some((4, 4)),
-        DYNAMIC_TAG_F64 | DYNAMIC_TAG_I64 | DYNAMIC_TAG_U64 | FIELD_TAG_REFERENCE_RID => {
-            Some((8, 8))
-        }
+        DYNAMIC_TAG_F64 | DYNAMIC_TAG_I64 | DYNAMIC_TAG_U64 | FIELD_TAG_REFERENCE_RID => Some((8, 8)),
         DYNAMIC_TAG_VECTOR2 => Some((8, 4)),
         DYNAMIC_TAG_VECTOR3 => Some((12, 4)),
         DYNAMIC_TAG_VECTOR4 | DYNAMIC_TAG_QUATERNION => Some((16, 4)),
@@ -148,9 +142,10 @@ pub(super) fn validate_reference_defaults(
     owner_kind: SerializedTypeOwnerKind,
     owner_type_id: u64,
 ) -> io::Result<()> {
-    for binding in bindings.iter().filter(|binding| {
-        binding.owner_kind == owner_kind && binding.owner_type_id == owner_type_id
-    }) {
+    for binding in bindings
+        .iter()
+        .filter(|binding| binding.owner_kind == owner_kind && binding.owner_type_id == owner_type_id)
+    {
         let field_default = defaults.get(&binding.field_name).ok_or_else(|| {
             invalid_data(format!(
                 "missing declaration default for reference field {}",
@@ -165,19 +160,17 @@ pub(super) fn validate_reference_defaults(
                         binding.field_name
                     )));
                 }
-                if !fields.iter().any(|field| {
-                    field.name == binding.field_name && field.type_tag == FIELD_TAG_REFERENCE_RID
-                }) {
+                if !fields
+                    .iter()
+                    .any(|field| field.name == binding.field_name && field.type_tag == FIELD_TAG_REFERENCE_RID)
+                {
                     return Err(invalid_data(format!(
                         "reference binding for {} does not match a fixed RID field",
                         binding.field_name
                     )));
                 }
             }
-            ReferenceFieldRole::Dynamic {
-                role,
-                aggregate_path,
-            } => {
+            ReferenceFieldRole::Dynamic { role, aggregate_path } => {
                 let field = dynamic_fields
                     .iter()
                     .find(|field| field.name == binding.field_name)
@@ -187,12 +180,7 @@ pub(super) fn validate_reference_defaults(
                             binding.field_name
                         ))
                     })?;
-                validate_dynamic_reference_default(
-                    field_default,
-                    field,
-                    *role,
-                    aggregate_path.as_deref(),
-                )?;
+                validate_dynamic_reference_default(field_default, field, *role, aggregate_path.as_deref())?;
             }
         }
     }
@@ -219,14 +207,13 @@ pub(super) fn validate_dynamic_reference_default(
     }
     let path = aggregate_path.expect("checked above");
     let values = match (field.kind, role) {
-        (
-            DynamicFieldKind::Array | DynamicFieldKind::List | DynamicFieldKind::Set,
-            DynamicReferenceRole::Element,
-        ) => value
-            .as_array()
-            .ok_or_else(|| invalid_reference_aggregate_default(field))?
-            .iter()
-            .collect::<Vec<_>>(),
+        (DynamicFieldKind::Array | DynamicFieldKind::List | DynamicFieldKind::Set, DynamicReferenceRole::Element) => {
+            value
+                .as_array()
+                .ok_or_else(|| invalid_reference_aggregate_default(field))?
+                .iter()
+                .collect::<Vec<_>>()
+        }
         (DynamicFieldKind::Dictionary, DynamicReferenceRole::Value) => value
             .as_array()
             .ok_or_else(|| invalid_reference_aggregate_default(field))?
@@ -242,8 +229,7 @@ pub(super) fn validate_dynamic_reference_default(
         _ => return Err(invalid_reference_aggregate_default(field)),
     };
     for aggregate in values {
-        let leaf = json_dotted_value(aggregate, path)
-            .ok_or_else(|| invalid_reference_aggregate_default(field))?;
+        let leaf = json_dotted_value(aggregate, path).ok_or_else(|| invalid_reference_aggregate_default(field))?;
         if !is_null_reference_default(leaf) {
             return Err(invalid_data(format!(
                 "declaration default for reference leaf {}.{} must be null or RID zero",
@@ -278,10 +264,7 @@ pub(super) fn invalid_reference_aggregate_default(field: &DynamicFieldEntry) -> 
     ))
 }
 
-pub(super) fn validate_script_paths(
-    fields: &[FieldEntry],
-    dynamic_fields: &[DynamicFieldEntry],
-) -> io::Result<()> {
+pub(super) fn validate_script_paths(fields: &[FieldEntry], dynamic_fields: &[DynamicFieldEntry]) -> io::Result<()> {
     let mut accepted = Vec::new();
     for field in fields {
         validate_path(&field.name, "fixed field")?;
@@ -335,9 +318,7 @@ pub(super) fn validate_accepted_paths(paths: &[&str], label: &str) -> io::Result
     for (index, path) in paths.iter().enumerate() {
         for candidate in &paths[index + 1..] {
             if path == candidate {
-                return Err(invalid_data(format!(
-                    "{label} path {path:?} is claimed more than once"
-                )));
+                return Err(invalid_data(format!("{label} path {path:?} is claimed more than once")));
             }
             if is_path_prefix(path, candidate) || is_path_prefix(candidate, path) {
                 return Err(invalid_data(format!(
@@ -350,8 +331,7 @@ pub(super) fn validate_accepted_paths(paths: &[&str], label: &str) -> io::Result
 }
 
 pub(super) fn is_path_prefix(prefix: &str, path: &str) -> bool {
-    path.strip_prefix(prefix)
-        .is_some_and(|suffix| suffix.starts_with('.'))
+    path.strip_prefix(prefix).is_some_and(|suffix| suffix.starts_with('.'))
 }
 
 pub(super) fn validate_default_keys(
@@ -369,10 +349,7 @@ pub(super) fn validate_default_keys(
             "field-map declaration defaults must contain exactly the canonical field paths",
         ));
     }
-    if let Some(unexpected) = defaults
-        .keys()
-        .find(|name| !expected.contains(name.as_str()))
-    {
+    if let Some(unexpected) = defaults.keys().find(|name| !expected.contains(name.as_str())) {
         return Err(invalid_data(format!(
             "field-map declaration defaults contain non-canonical field {unexpected:?}"
         )));
@@ -397,18 +374,15 @@ pub(super) fn validate_dynamic_field_tags(field: &DynamicFieldEntry) -> io::Resu
         )
     };
     let require_supported = |tag: u8, layout: &[AggregateLeaf], role: &str| {
-        validate_dynamic_role(tag, layout)
-            .map_err(|reason| invalid(format!("uses invalid {role} role: {reason}")))
+        validate_dynamic_role(tag, layout).map_err(|reason| invalid(format!("uses invalid {role} role: {reason}")))
     };
     let require_unused = |tag: u8, layout: &[AggregateLeaf], role: &str| {
-        (tag == 0 && layout.is_empty())
-            .then_some(())
-            .ok_or_else(|| {
-                invalid(format!(
-                    "must set unused {role} tag to 0 and its layout empty, found tag {tag} with {} leaves",
-                    layout.len()
-                ))
-            })
+        (tag == 0 && layout.is_empty()).then_some(()).ok_or_else(|| {
+            invalid(format!(
+                "must set unused {role} tag to 0 and its layout empty, found tag {tag} with {} leaves",
+                layout.len()
+            ))
+        })
     };
 
     match field.kind {
@@ -471,10 +445,7 @@ pub(super) fn is_supported_dynamic_scalar_tag(tag: u8) -> bool {
 pub(super) fn is_supported_dictionary_key_tag(tag: u8, layout: &[AggregateLeaf]) -> bool {
     (tag == DYNAMIC_TAG_AGGREGATE && !layout.is_empty())
         || (is_supported_dynamic_scalar_tag(tag)
-            && !matches!(
-                tag,
-                FIELD_TAG_ASSET_REF | FIELD_TAG_NODE_REF | FIELD_TAG_REFERENCE_RID
-            ))
+            && !matches!(tag, FIELD_TAG_ASSET_REF | FIELD_TAG_NODE_REF | FIELD_TAG_REFERENCE_RID))
 }
 
 pub(super) fn validate_dynamic_role(tag: u8, layout: &[AggregateLeaf]) -> Result<(), String> {
@@ -498,10 +469,7 @@ pub(super) fn validate_aggregate_layout(layout: &[AggregateLeaf]) -> Result<(), 
         validate_path(&leaf.path, "aggregate leaf").map_err(|error| error.to_string())?;
         paths.push(leaf.path.as_str());
         if !is_supported_dynamic_scalar_tag(leaf.tag) {
-            return Err(format!(
-                "leaf {} uses unsupported scalar tag {}",
-                leaf.path, leaf.tag
-            ));
+            return Err(format!("leaf {} uses unsupported scalar tag {}", leaf.path, leaf.tag));
         }
     }
     for former in layout.iter().flat_map(|leaf| &leaf.former_names) {
@@ -520,9 +488,6 @@ pub(super) fn has_native_declaration_default(field: &DynamicFieldEntry) -> bool 
         DynamicFieldKind::Scalar => {
             matches!(field.value_tag, DYNAMIC_TAG_STRING | DYNAMIC_TAG_AGGREGATE)
         }
-        DynamicFieldKind::Array
-        | DynamicFieldKind::List
-        | DynamicFieldKind::Dictionary
-        | DynamicFieldKind::Set => true,
+        DynamicFieldKind::Array | DynamicFieldKind::List | DynamicFieldKind::Dictionary | DynamicFieldKind::Set => true,
     }
 }

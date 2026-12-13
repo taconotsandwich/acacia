@@ -5,7 +5,7 @@ use super::super::schema::{MetadataSnapshot, ScriptMetadata};
 use acacia_core::Entity;
 use acacia_ecs::World;
 use acacia_script_fields::field_map::{DynamicFieldDefault, FIELD_TAG_REFERENCE_RID, FieldBlobEntry};
-use acacia_script_fields::reference_table::{CollectedReference, ReferencePayload};
+use acacia_script_fields::reference_table::{types::CollectedReference, types::ReferencePayload};
 use acacia_scripting_core::script_packet::RetirementIdentity;
 use std::collections::{BTreeMap, BTreeSet};
 use {

@@ -6,8 +6,8 @@ use crate::rpc::{ScriptRpcCall, ScriptRpcDirection, ScriptRpcInbox, ScriptRpcMet
 
 fn replicated_pair() -> (App, App, acacia_core::Entity, NetworkEntityId) {
     use acacia_script_fields::field_map::{
-        DYNAMIC_TAG_I32, FieldBlobEntry, FieldEntry, ReplicationPolicy, canonical_network_schema_id,
-        canonical_script_layout_fingerprint,
+        DYNAMIC_TAG_I32, FieldBlobEntry, FieldEntry, ReplicationPolicy, reflection::canonical_network_schema_id,
+        reflection::canonical_script_layout_fingerprint,
     };
     use {
         acacia_script_fields::GCHandle,
@@ -137,7 +137,7 @@ fn entity_rpc_explicit_target_outside_interest_is_rejected() {
 }
 
 fn register(app: &mut App, direction: ScriptRpcDirection) {
-    use acacia_script_fields::field_map::{FieldBlobEntry, seal_script_layout_fingerprint};
+    use acacia_script_fields::field_map::{FieldBlobEntry, reflection::seal_script_layout_fingerprint};
     use acacia_scripting_core::{CallbackMask, ScriptTypeId};
     if app.world.resource::<FieldMapResource>().get_by_id(2).is_none() {
         let entry = seal_script_layout_fingerprint(FieldBlobEntry {

@@ -3,7 +3,7 @@ use super::*;
 /// A field map with a single fixed `speed: f32` field for the test script.
 pub(crate) fn speed_field_map() -> FieldMapResource {
     FieldMapResource::from_entries(vec![
-        acacia_script_fields::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
+        acacia_script_fields::field_map::reflection::seal_script_layout_fingerprint(FieldBlobEntry {
             type_id: TYPE_ID.0,
             layout_fingerprint: 0,
             network_schema_id: 0,

@@ -6,8 +6,9 @@ use acacia_ecs::world::ComponentHook;
 use acacia_script_fields::field_map::{
     DYNAMIC_TAG_I32, DYNAMIC_TAG_STRING, DynamicFieldEntry, DynamicFieldKind, FIELD_TAG_REFERENCE_RID, FieldEntry,
     FieldMapMetadata, ReferenceBinding, ReferenceContract, ReferenceContractId, ReferenceFieldRole,
-    ReferenceImplementer, ReferenceTypeEntry, ReplicationPolicy, SerializedTypeOwnerKind, canonical_network_schema_id,
-    canonical_script_layout_fingerprint, seal_field_map_metadata_layout_fingerprints,
+    ReferenceImplementer, ReferenceTypeEntry, ReplicationPolicy, SerializedTypeOwnerKind,
+    reflection::canonical_network_schema_id, reflection::canonical_script_layout_fingerprint,
+    reflection::seal_field_map_metadata_layout_fingerprints,
 };
 use acacia_scripting_core::dispatch::ManagedScriptDispatchPacketFn;
 use acacia_scripting_core::script_packet::{

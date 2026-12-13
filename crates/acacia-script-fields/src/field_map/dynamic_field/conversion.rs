@@ -1,3 +1,12 @@
+use std::io::Cursor;
+
+use super::super::cursor::{read_i32, write_i32};
+use super::super::hash_collection::{HashCollectionSpec, index::build_hash_collection_index};
+use super::super::types::{DynamicFieldEntry, DynamicFieldKind};
+use super::aggregate::{read_dynamic_role, read_role_slice, write_dynamic_role};
+use super::validation::{cursor_at_end, normalize_collection_payload, null_collection_payload};
+use super::{dictionary_row, dictionary_row_values, is_null_value, null_value};
+
 /// Convert a TOML field value into the generated binary dynamic-field format.
 pub fn dynamic_value_to_binary(value: &acacia_binary::Value, field: &DynamicFieldEntry) -> Option<Vec<u8>> {
     let mut bytes = Vec::new();
@@ -99,11 +108,7 @@ pub fn dynamic_binary_to_value(bytes: &[u8], field: &DynamicFieldEntry) -> Optio
             let mut rows = Vec::with_capacity(index.entries.len());
             for entry in index.entries {
                 let key = read_role_slice(bytes.get(entry.key)?, field.key_tag, &field.key_layout)?;
-                let value = read_role_slice(
-                    bytes.get(entry.value?)?,
-                    field.value_tag,
-                    &field.value_layout,
-                )?;
+                let value = read_role_slice(bytes.get(entry.value?)?, field.value_tag, &field.value_layout)?;
                 rows.push(dictionary_row(key, value));
             }
             Some(acacia_binary::Value::Array(rows))
@@ -122,13 +127,7 @@ pub fn dynamic_binary_to_value(bytes: &[u8], field: &DynamicFieldEntry) -> Optio
             let values = index
                 .entries
                 .into_iter()
-                .map(|entry| {
-                    read_role_slice(
-                        bytes.get(entry.key)?,
-                        field.element_tag,
-                        &field.element_layout,
-                    )
-                })
+                .map(|entry| read_role_slice(bytes.get(entry.key)?, field.element_tag, &field.element_layout))
                 .collect::<Option<Vec<_>>>()?;
             Some(acacia_binary::Value::Array(values))
         }

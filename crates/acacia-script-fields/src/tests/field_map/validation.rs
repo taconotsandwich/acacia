@@ -13,7 +13,7 @@ fn reference_reload_requires_the_exact_active_schema() {
         .field_blob
         .layout_fingerprint = 0;
     let changed_metadata =
-        crate::field_map::seal_field_map_metadata_layout_fingerprints(changed_metadata)
+        crate::field_map::reflection::seal_field_map_metadata_layout_fingerprints(changed_metadata)
             .expect("seal changed reference schema");
     let changed = FieldMapResource::from_metadata(changed_metadata);
     let error = active
@@ -240,7 +240,7 @@ fn field_map_rejects_unsupported_versions() {
 
 #[test]
 fn field_map_v1_rejects_rid_roles_without_a_contract() {
-    let entry = crate::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
+    let entry = crate::field_map::reflection::seal_script_layout_fingerprint(FieldBlobEntry {
         network_schema_id: 0,
         type_id: 0x20,
         layout_fingerprint: 0,
@@ -415,7 +415,7 @@ fn field_map_rejects_unsorted_and_unused_reference_contracts() {
 }
 
 fn strict_field_map_entry() -> FieldBlobEntry {
-    crate::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
+    crate::field_map::reflection::seal_script_layout_fingerprint(FieldBlobEntry {
         network_schema_id: 0,
         type_id: 10,
         layout_fingerprint: 0,

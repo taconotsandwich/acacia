@@ -33,7 +33,7 @@ use acacia_core::ComponentTypeId;
 #[cfg(test)]
 use acacia_script_fields::field_map::{DynamicFieldDefault, FieldBlobEntry, FieldMapResource};
 #[cfg(test)]
-use acacia_script_fields::reference_table::ScriptReferenceTable;
+use acacia_script_fields::reference_table::table_types::ScriptReferenceTable;
 #[cfg(test)]
 use acacia_scripting_core::script_packet::OwnerKey;
 #[cfg(test)]

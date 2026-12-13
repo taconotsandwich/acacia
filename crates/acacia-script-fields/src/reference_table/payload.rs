@@ -1,4 +1,17 @@
-fn extract_dynamic_links(
+use crate::field_map::{
+    AggregateLeaf, DYNAMIC_TAG_AGGREGATE, DYNAMIC_TAG_BOOL, DYNAMIC_TAG_CHAR, DYNAMIC_TAG_F32, DYNAMIC_TAG_F64,
+    DYNAMIC_TAG_I8, DYNAMIC_TAG_I16, DYNAMIC_TAG_I32, DYNAMIC_TAG_I64, DYNAMIC_TAG_QUATERNION, DYNAMIC_TAG_STRING,
+    DYNAMIC_TAG_U8, DYNAMIC_TAG_U16, DYNAMIC_TAG_U32, DYNAMIC_TAG_U64, DYNAMIC_TAG_VECTOR2, DYNAMIC_TAG_VECTOR3,
+    DYNAMIC_TAG_VECTOR4, DynamicFieldEntry, DynamicFieldKind, DynamicReferenceRole, FIELD_TAG_ASSET_REF,
+    FIELD_TAG_NODE_REF, FIELD_TAG_REFERENCE_RID, ReferenceFieldRole, SerializedTypeOwnerKind, array_get_element_slice,
+};
+
+use super::schema_types::ReferenceSchema;
+use super::table_tail::ReferenceTableError;
+use super::types::{ReferenceEdgeSlot, ReferenceEdgeStorage, ReferenceId, ReferenceLink};
+use super::utilities::ReferenceByteCursor;
+
+pub(super) fn extract_dynamic_links(
     schema: &ReferenceSchema,
     owner_kind: SerializedTypeOwnerKind,
     owner_type_id: u64,
@@ -184,8 +197,7 @@ fn parse_dynamic_scalar(
             role,
             aggregate_path: aggregate_path.map(str::to_owned),
         };
-        let (contract_id, _) =
-            schema.contract_for(owner_kind, owner_type_id, &field.name, binding_role)?;
+        let (contract_id, _) = schema.contract_for(owner_kind, owner_type_id, &field.name, binding_role)?;
         links.push(ReferenceLink {
             slot: ReferenceEdgeSlot::Dynamic {
                 field: field.name.clone(),
@@ -217,24 +229,21 @@ fn parse_dynamic_scalar(
             if length < 0 {
                 return Err(invalid_dynamic(owner_kind, owner_type_id, field));
             }
-            usize::try_from(length)
-                .map_err(|_| invalid_dynamic(owner_kind, owner_type_id, field))?
+            usize::try_from(length).map_err(|_| invalid_dynamic(owner_kind, owner_type_id, field))?
         }
         _ => return Err(invalid_dynamic(owner_kind, owner_type_id, field)),
     };
     cursor.skip(fixed_size)
 }
 
-fn canonicalize_remapped_set(
+pub(super) fn canonicalize_remapped_set(
     field: &DynamicFieldEntry,
     bytes: &mut Vec<u8>,
 ) -> Result<(), ReferenceTableError> {
     if field.kind != DynamicFieldKind::Set || !field.contains_reference_rid() {
         return Ok(());
     }
-    let count_bytes = bytes
-        .get(..4)
-        .ok_or(ReferenceTableError::MalformedReferencePayload)?;
+    let count_bytes = bytes.get(..4).ok_or(ReferenceTableError::MalformedReferencePayload)?;
     let count = i32::from_le_bytes(
         count_bytes
             .try_into()
@@ -243,12 +252,10 @@ fn canonicalize_remapped_set(
     if count == -1 || count == 0 {
         return Ok(());
     }
-    let count =
-        usize::try_from(count).map_err(|_| ReferenceTableError::MalformedReferencePayload)?;
+    let count = usize::try_from(count).map_err(|_| ReferenceTableError::MalformedReferencePayload)?;
     let mut elements = Vec::with_capacity(count);
     for index in 0..count {
-        let index =
-            i32::try_from(index).map_err(|_| ReferenceTableError::MalformedReferencePayload)?;
+        let index = i32::try_from(index).map_err(|_| ReferenceTableError::MalformedReferencePayload)?;
         let element = array_get_element_slice(bytes, field.element_tag, index)
             .ok_or(ReferenceTableError::MalformedReferencePayload)?;
         elements.push(element.to_vec());
@@ -261,8 +268,7 @@ fn canonicalize_remapped_set(
             .ok_or(ReferenceTableError::MalformedReferencePayload)
     })?;
     let mut canonical = Vec::with_capacity(total);
-    let canonical_count = i32::try_from(elements.len())
-        .map_err(|_| ReferenceTableError::MalformedReferencePayload)?;
+    let canonical_count = i32::try_from(elements.len()).map_err(|_| ReferenceTableError::MalformedReferencePayload)?;
     canonical.extend_from_slice(&canonical_count.to_le_bytes());
     for element in elements {
         canonical.extend_from_slice(&element);
@@ -271,7 +277,7 @@ fn canonicalize_remapped_set(
     Ok(())
 }
 
-fn write_role_rid(
+pub(super) fn write_role_rid(
     payload: &mut [u8],
     offset: usize,
     bytes: &[u8; 8],
@@ -293,7 +299,7 @@ fn write_role_rid(
     Ok(())
 }
 
-fn detached_dynamic_rid_offsets(
+pub(super) fn detached_dynamic_rid_offsets(
     owner_kind: SerializedTypeOwnerKind,
     owner_type_id: u64,
     field: &DynamicFieldEntry,
@@ -457,15 +463,14 @@ fn collect_detached_scalar_offset(
             if length < 0 {
                 return Err(invalid_dynamic(owner_kind, owner_type_id, field));
             }
-            usize::try_from(length)
-                .map_err(|_| invalid_dynamic(owner_kind, owner_type_id, field))?
+            usize::try_from(length).map_err(|_| invalid_dynamic(owner_kind, owner_type_id, field))?
         }
         _ => return Err(invalid_dynamic(owner_kind, owner_type_id, field)),
     };
     cursor.skip(fixed_size)
 }
 
-fn remap_rid_at(
+pub(super) fn remap_rid_at(
     bytes: &mut [u8],
     offset: usize,
     remap: &mut impl FnMut(u64) -> Result<ReferenceId, ReferenceTableError>,
@@ -496,7 +501,7 @@ fn invalid_dynamic(
     }
 }
 
-fn fixed_field_wire_size(tag: u8) -> Option<usize> {
+pub(super) fn fixed_field_wire_size(tag: u8) -> Option<usize> {
     match tag {
         DYNAMIC_TAG_BOOL | DYNAMIC_TAG_U8 | DYNAMIC_TAG_I8 => Some(1),
         DYNAMIC_TAG_I16 | DYNAMIC_TAG_U16 | DYNAMIC_TAG_CHAR => Some(2),

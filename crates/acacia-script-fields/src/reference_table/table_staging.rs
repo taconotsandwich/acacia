@@ -1,5 +1,14 @@
+use std::collections::BTreeSet;
+use std::sync::Arc;
+
+use super::GCHandle;
+use super::mutation::{AdoptedReference, DetachedReferenceNode, ReferenceEntry};
+use super::table_tail::{ReferenceTableError, remap_detached_reference_id};
+use super::table_types::ScriptReferenceTable;
+use super::types::{MAX_REFERENCE_ID, ReferenceId, ReferenceLink, ReferenceOwnerId, ReferencePayload};
+
 impl ScriptReferenceTable {
-    fn snapshot(&self) -> Self {
+    pub(super) fn snapshot(&self) -> Self {
         Self {
             schema: Arc::clone(&self.schema),
             owner: self.owner,
@@ -11,19 +20,19 @@ impl ScriptReferenceTable {
         }
     }
 
-    fn next_revision(&self) -> Result<u64, ReferenceTableError> {
+    pub(super) fn next_revision(&self) -> Result<u64, ReferenceTableError> {
         self.revision
             .checked_add(1)
             .ok_or(ReferenceTableError::RevisionExhausted)
     }
 
-    fn next_graph_revision(&self) -> Result<u64, ReferenceTableError> {
+    pub(super) fn next_graph_revision(&self) -> Result<u64, ReferenceTableError> {
         self.graph_revision
             .checked_add(1)
             .ok_or(ReferenceTableError::RevisionExhausted)
     }
 
-    fn allocate_id(&mut self) -> Result<ReferenceId, ReferenceTableError> {
+    pub(super) fn allocate_id(&mut self) -> Result<ReferenceId, ReferenceTableError> {
         if self.next_id > MAX_REFERENCE_ID {
             return Err(ReferenceTableError::ReferenceIdExhausted);
         }
@@ -35,12 +44,12 @@ impl ScriptReferenceTable {
         Ok(id)
     }
 
-    fn create_staged(&mut self, concrete_type_id: u64) -> Result<ReferenceId, ReferenceTableError> {
+    pub(super) fn create_staged(&mut self, concrete_type_id: u64) -> Result<ReferenceId, ReferenceTableError> {
         let payload = self.schema.default_reference_payload(concrete_type_id)?;
         self.insert_staged(concrete_type_id, payload)
     }
 
-    fn insert_staged(
+    pub(super) fn insert_staged(
         &mut self,
         concrete_type_id: u64,
         payload: ReferencePayload,
@@ -57,7 +66,7 @@ impl ScriptReferenceTable {
         Ok(id)
     }
 
-    fn adopt_graph_staged(
+    pub(super) fn adopt_graph_staged(
         &mut self,
         nodes: &[DetachedReferenceNode],
         external_owner: Option<ReferenceOwnerId>,
@@ -84,15 +93,13 @@ impl ScriptReferenceTable {
         let mut adopted = Vec::with_capacity(nodes.len());
 
         for (index, node) in nodes.iter().enumerate() {
-            let payload =
-                schema.remap_detached_payload(node.concrete_type_id, &node.payload, |raw| {
-                    remap_detached_reference_id(raw, &ids, external_owner, self.owner, &preexisting)
-                })?;
-            let entry =
-                schema.build_reference_entry(node.concrete_type_id, payload, GCHandle(0))?;
+            let payload = schema.remap_detached_payload(node.concrete_type_id, &node.payload, |raw| {
+                remap_detached_reference_id(raw, &ids, external_owner, self.owner, &preexisting)
+            })?;
+            let entry = schema.build_reference_entry(node.concrete_type_id, payload, GCHandle(0))?;
             let id = ids[index];
-            let local_id = u64::try_from(index + 1)
-                .map_err(|_| ReferenceTableError::DetachedGraphTooLarge(nodes.len()))?;
+            let local_id =
+                u64::try_from(index + 1).map_err(|_| ReferenceTableError::DetachedGraphTooLarge(nodes.len()))?;
             adopted.push(AdoptedReference {
                 local_id,
                 id,
@@ -107,7 +114,7 @@ impl ScriptReferenceTable {
         Ok(adopted)
     }
 
-    fn insert_loaded_staged(
+    pub(super) fn insert_loaded_staged(
         &mut self,
         id: ReferenceId,
         concrete_type_id: u64,
@@ -135,15 +142,12 @@ impl ScriptReferenceTable {
         Ok(())
     }
 
-    fn replace_payload_staged(
+    pub(super) fn replace_payload_staged(
         &mut self,
         id: ReferenceId,
         payload: ReferencePayload,
     ) -> Result<(), ReferenceTableError> {
-        let current = self
-            .entries
-            .get(&id)
-            .ok_or(ReferenceTableError::MissingReference(id))?;
+        let current = self.entries.get(&id).ok_or(ReferenceTableError::MissingReference(id))?;
         let concrete_type_id = current.concrete_type_id;
         let gc_handle = current.gc_handle;
         let previous_payload = current.payload.clone();
@@ -169,10 +173,7 @@ impl ScriptReferenceTable {
             previous_fixed_revision
         };
         for (field_name, bytes) in &entry.payload.dynamic {
-            let previous_revision = previous_dynamic_revisions
-                .get(field_name)
-                .copied()
-                .unwrap_or(0);
+            let previous_revision = previous_dynamic_revisions.get(field_name).copied().unwrap_or(0);
             let changed = previous_payload.dynamic.get(field_name) != Some(bytes);
             let next = if changed {
                 previous_revision
@@ -197,7 +198,7 @@ impl ScriptReferenceTable {
         Ok(())
     }
 
-    fn remove_staged(&mut self, id: ReferenceId) -> Result<ReferenceEntry, ReferenceTableError> {
+    pub(super) fn remove_staged(&mut self, id: ReferenceId) -> Result<ReferenceEntry, ReferenceTableError> {
         if !self.entries.contains_key(&id) {
             return Err(ReferenceTableError::MissingReference(id));
         }
@@ -212,7 +213,7 @@ impl ScriptReferenceTable {
         Ok(entry)
     }
 
-    fn validate_links(
+    pub(super) fn validate_links(
         &self,
         source: Option<ReferenceId>,
         links: &[ReferenceLink],
@@ -221,13 +222,14 @@ impl ScriptReferenceTable {
             if link.target.is_null() {
                 continue;
             }
-            let target = self.entries.get(&link.target).ok_or_else(|| {
-                ReferenceTableError::MissingReferenceTarget {
+            let target = self
+                .entries
+                .get(&link.target)
+                .ok_or_else(|| ReferenceTableError::MissingReferenceTarget {
                     source_id: source,
                     slot: Box::new(link.slot.clone()),
                     target: link.target,
-                }
-            })?;
+                })?;
             let contract = self.schema.contracts.get(link.contract_id).ok_or_else(|| {
                 ReferenceTableError::InvalidSchema(format!(
                     "derived reference edge names absent contract {}",

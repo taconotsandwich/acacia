@@ -248,7 +248,7 @@ fn extended_fixed_integer_tags_round_trip_through_defaults_and_toml() {
     default_blob[0] = (-7i8).to_le_bytes()[0];
     default_blob[2..4].copy_from_slice(&65000u16.to_le_bytes());
     default_blob[4..6].copy_from_slice(&937u16.to_le_bytes());
-    let entry = crate::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
+    let entry = crate::field_map::reflection::seal_script_layout_fingerprint(FieldBlobEntry {
         network_schema_id: 0,
         type_id: 0xE17E,
         layout_fingerprint: 0,

@@ -13,7 +13,8 @@ use acacia_net::replication::script::{
     decode_script_snapshot, discover_world_script_replication_catalog, encode_script_snapshot,
 };
 use acacia_script_fields::field_map::{
-    DYNAMIC_TAG_I32, FieldBlobEntry, FieldEntry, FieldMapResource, ReplicationPolicy, seal_script_layout_fingerprint,
+    DYNAMIC_TAG_I32, FieldBlobEntry, FieldEntry, FieldMapResource, ReplicationPolicy,
+    reflection::seal_script_layout_fingerprint,
 };
 use acacia_script_rs::{
     Awake, NativeScriptRegistry, OnDestroy, ScriptCtx, attach_pending_native_scripts,

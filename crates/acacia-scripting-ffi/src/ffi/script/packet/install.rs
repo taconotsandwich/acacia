@@ -3,7 +3,7 @@ use std::collections::{BTreeMap, HashSet};
 use acacia_ecs::World;
 use acacia_script_fields::ScriptReferenceTable;
 use acacia_script_fields::reference_table::GCHandle;
-use acacia_script_fields::reference_table::ReferenceId;
+use acacia_script_fields::reference_table::types::ReferenceId;
 use acacia_scripting_core::script_packet::ScriptStorageEpoch;
 use acacia_scripting_core::script_packet::wire::{
     INSTALL_HANDLE_RESULT_FLAG_EXISTING_WINNER, INSTALL_HANDLE_RESULT_FLAG_INSTALLED_CANDIDATE, InstallHandleRecord,

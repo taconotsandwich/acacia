@@ -1,5 +1,19 @@
+use crate::field_map::{
+    DYNAMIC_TAG_AGGREGATE, DynamicFieldKind, FIELD_TAG_REFERENCE_RID, ReferenceFieldRole, SerializedTypeOwnerKind,
+    validate_dynamic_field_payload,
+};
+
+use super::mutation::{ReferenceMutationPatch, ReferenceMutationSource};
+use super::payload::{
+    canonicalize_remapped_set, detached_dynamic_rid_offsets, extract_dynamic_links, fixed_field_wire_size, remap_rid_at,
+};
+use super::schema_types::ReferenceSchema;
+use super::table_tail::ReferenceTableError;
+use super::types::{ReferenceEdgeSlot, ReferenceEdgeStorage, ReferenceId, ReferenceLink, ReferencePayload};
+use super::utilities::validate_mutation_patch_order;
+
 impl ReferenceSchema {
-    fn validate_owner_payload(
+    pub(super) fn validate_owner_payload(
         &self,
         owner_kind: SerializedTypeOwnerKind,
         owner_type_id: u64,
@@ -8,7 +22,7 @@ impl ReferenceSchema {
         self.validate_owner_payload_inner(owner_kind, owner_type_id, payload, true)
     }
 
-    fn validate_owner_payload_inner(
+    pub(super) fn validate_owner_payload_inner(
         &self,
         owner_kind: SerializedTypeOwnerKind,
         owner_type_id: u64,
@@ -16,12 +30,12 @@ impl ReferenceSchema {
         require_all_dynamic: bool,
     ) -> Result<Vec<ReferenceLink>, ReferenceTableError> {
         self.ensure_valid()?;
-        let layout = self.owner_layout(owner_kind, owner_type_id).ok_or(
-            ReferenceTableError::UnknownSerializedType {
-                owner_kind,
-                owner_type_id,
-            },
-        )?;
+        let layout =
+            self.owner_layout(owner_kind, owner_type_id)
+                .ok_or(ReferenceTableError::UnknownSerializedType {
+                    owner_kind,
+                    owner_type_id,
+                })?;
         let canonical_owner_type_id = layout.type_id;
         let expected_fixed = usize::try_from(layout.blob_size).map_err(|_| {
             ReferenceTableError::InvalidSchema(format!(
@@ -38,11 +52,7 @@ impl ReferenceSchema {
         }
 
         for field_name in payload.dynamic.keys() {
-            if !layout
-                .dynamic_fields
-                .iter()
-                .any(|field| field.name == *field_name)
-            {
+            if !layout.dynamic_fields.iter().any(|field| field.name == *field_name) {
                 return Err(ReferenceTableError::UnexpectedDynamicField {
                     owner_kind,
                     owner_type_id,
@@ -58,20 +68,15 @@ impl ReferenceSchema {
             }
             let start = usize::from(field.ecs_offset);
             let end = start.checked_add(8).ok_or_else(|| {
-                ReferenceTableError::InvalidSchema(format!(
-                    "RID field {:?} offset overflows",
-                    field.name
-                ))
+                ReferenceTableError::InvalidSchema(format!("RID field {:?} offset overflows", field.name))
             })?;
             let bytes = payload.fixed.get(start..end).ok_or_else(|| {
-                ReferenceTableError::InvalidSchema(format!(
-                    "RID field {:?} lies outside its fixed blob",
-                    field.name
-                ))
+                ReferenceTableError::InvalidSchema(format!("RID field {:?} lies outside its fixed blob", field.name))
             })?;
-            let target = ReferenceId::new(u64::from_le_bytes(bytes.try_into().map_err(|_| {
-                ReferenceTableError::InvalidSchema("RID slot is not eight bytes".to_owned())
-            })?))?;
+            let target =
+                ReferenceId::new(u64::from_le_bytes(bytes.try_into().map_err(|_| {
+                    ReferenceTableError::InvalidSchema("RID slot is not eight bytes".to_owned())
+                })?))?;
             let (contract_id, _) = self.contract_for(
                 owner_kind,
                 canonical_owner_type_id,
@@ -94,10 +99,7 @@ impl ReferenceSchema {
             if field.kind == DynamicFieldKind::Dictionary
                 && (field.key_tag == FIELD_TAG_REFERENCE_RID
                     || (field.key_tag == DYNAMIC_TAG_AGGREGATE
-                        && field
-                            .key_layout
-                            .iter()
-                            .any(|leaf| leaf.tag == FIELD_TAG_REFERENCE_RID)))
+                        && field.key_layout.iter().any(|leaf| leaf.tag == FIELD_TAG_REFERENCE_RID)))
             {
                 return Err(ReferenceTableError::InvalidSchema(format!(
                     "{owner_kind:?} type {owner_type_id:#018x} field {:?} contains a RID dictionary key",
@@ -121,20 +123,13 @@ impl ReferenceSchema {
                     field_name: field.name.clone(),
                 });
             }
-            extract_dynamic_links(
-                self,
-                owner_kind,
-                canonical_owner_type_id,
-                field,
-                bytes,
-                &mut links,
-            )?;
+            extract_dynamic_links(self, owner_kind, canonical_owner_type_id, field, bytes, &mut links)?;
         }
 
         Ok(links)
     }
 
-    fn canonical_owner_type_id(
+    pub(super) fn canonical_owner_type_id(
         &self,
         owner_kind: SerializedTypeOwnerKind,
         owner_type_id: u64,
@@ -147,7 +142,7 @@ impl ReferenceSchema {
             })
     }
 
-    fn apply_detached_patches(
+    pub(super) fn apply_detached_patches(
         &self,
         source: ReferenceMutationSource,
         current: &ReferencePayload,
@@ -155,21 +150,17 @@ impl ReferenceSchema {
         mut remap: impl FnMut(u64) -> Result<ReferenceId, ReferenceTableError>,
     ) -> Result<ReferencePayload, ReferenceTableError> {
         validate_mutation_patch_order(patches)?;
-        let layout = self
-            .owner_layout(source.owner_kind, source.owner_type_id)
-            .ok_or(ReferenceTableError::UnknownSerializedType {
+        let layout = self.owner_layout(source.owner_kind, source.owner_type_id).ok_or(
+            ReferenceTableError::UnknownSerializedType {
                 owner_kind: source.owner_kind,
                 owner_type_id: source.owner_type_id,
-            })?;
+            },
+        )?;
         self.validate_owner_payload(source.owner_kind, source.owner_type_id, current)?;
         let mut next = current.clone();
 
         for patch in patches {
-            if let Some(field) = layout
-                .fields
-                .iter()
-                .find(|field| field.name == patch.field_name)
-            {
+            if let Some(field) = layout.fields.iter().find(|field| field.name == patch.field_name) {
                 let width = fixed_field_wire_size(field.type_tag).ok_or_else(|| {
                     ReferenceTableError::InvalidSchema(format!(
                         "{owner_kind:?} type {owner_type_id:#018x} field {field_name:?} has unsupported fixed tag {tag}",
@@ -215,25 +206,22 @@ impl ReferenceSchema {
                 .iter()
                 .find(|field| field.name == patch.field_name)
             {
-                let previous = current.dynamic.get(&field.name).ok_or_else(|| {
-                    ReferenceTableError::MissingDynamicField {
-                        owner_kind: source.owner_kind,
-                        owner_type_id: source.owner_type_id,
-                        field_name: field.name.clone(),
-                    }
-                })?;
+                let previous =
+                    current
+                        .dynamic
+                        .get(&field.name)
+                        .ok_or_else(|| ReferenceTableError::MissingDynamicField {
+                            owner_kind: source.owner_kind,
+                            owner_type_id: source.owner_type_id,
+                            field_name: field.name.clone(),
+                        })?;
                 if previous != &patch.expected {
                     return Err(ReferenceTableError::MutationPatchStale {
                         field_name: patch.field_name.clone(),
                     });
                 }
                 let mut replacement = patch.replacement.clone();
-                let offsets = detached_dynamic_rid_offsets(
-                    source.owner_kind,
-                    layout.type_id,
-                    field,
-                    &replacement,
-                )?;
+                let offsets = detached_dynamic_rid_offsets(source.owner_kind, layout.type_id, field, &replacement)?;
                 for offset in offsets {
                     remap_rid_at(&mut replacement, offset, &mut remap)?;
                 }
@@ -253,7 +241,7 @@ impl ReferenceSchema {
         Ok(next)
     }
 
-    fn restore_patches(
+    pub(super) fn restore_patches(
         &self,
         source: ReferenceMutationSource,
         current: &ReferencePayload,
@@ -261,21 +249,17 @@ impl ReferenceSchema {
         mut remap: impl FnMut(u64) -> Result<ReferenceId, ReferenceTableError>,
     ) -> Result<ReferencePayload, ReferenceTableError> {
         validate_mutation_patch_order(patches)?;
-        let layout = self
-            .owner_layout(source.owner_kind, source.owner_type_id)
-            .ok_or(ReferenceTableError::UnknownSerializedType {
+        let layout = self.owner_layout(source.owner_kind, source.owner_type_id).ok_or(
+            ReferenceTableError::UnknownSerializedType {
                 owner_kind: source.owner_kind,
                 owner_type_id: source.owner_type_id,
-            })?;
+            },
+        )?;
         self.validate_owner_payload(source.owner_kind, source.owner_type_id, current)?;
         let mut restored = current.clone();
 
         for patch in patches {
-            if let Some(field) = layout
-                .fields
-                .iter()
-                .find(|field| field.name == patch.field_name)
-            {
+            if let Some(field) = layout.fields.iter().find(|field| field.name == patch.field_name) {
                 let width = fixed_field_wire_size(field.type_tag).ok_or_else(|| {
                     ReferenceTableError::InvalidSchema(format!(
                         "unsupported fixed tag {} for field {:?}",
@@ -318,20 +302,17 @@ impl ReferenceSchema {
                 .iter()
                 .find(|field| field.name == patch.field_name)
             {
-                let current_bytes = current.dynamic.get(&field.name).ok_or_else(|| {
-                    ReferenceTableError::MissingDynamicField {
-                        owner_kind: source.owner_kind,
-                        owner_type_id: source.owner_type_id,
-                        field_name: field.name.clone(),
-                    }
-                })?;
+                let current_bytes =
+                    current
+                        .dynamic
+                        .get(&field.name)
+                        .ok_or_else(|| ReferenceTableError::MissingDynamicField {
+                            owner_kind: source.owner_kind,
+                            owner_type_id: source.owner_type_id,
+                            field_name: field.name.clone(),
+                        })?;
                 let mut committed = patch.replacement.clone();
-                let offsets = detached_dynamic_rid_offsets(
-                    source.owner_kind,
-                    layout.type_id,
-                    field,
-                    &committed,
-                )?;
+                let offsets = detached_dynamic_rid_offsets(source.owner_kind, layout.type_id, field, &committed)?;
                 for offset in offsets {
                     remap_rid_at(&mut committed, offset, &mut remap)?;
                 }
@@ -341,9 +322,7 @@ impl ReferenceSchema {
                         field_name: patch.field_name.clone(),
                     });
                 }
-                restored
-                    .dynamic
-                    .insert(field.name.clone(), patch.expected.clone());
+                restored.dynamic.insert(field.name.clone(), patch.expected.clone());
                 continue;
             }
 
@@ -358,7 +337,7 @@ impl ReferenceSchema {
         Ok(restored)
     }
 
-    fn ensure_valid(&self) -> Result<(), ReferenceTableError> {
+    pub(super) fn ensure_valid(&self) -> Result<(), ReferenceTableError> {
         match &self.build_error {
             Some(error) => Err(ReferenceTableError::InvalidSchema(error.clone())),
             None => Ok(()),

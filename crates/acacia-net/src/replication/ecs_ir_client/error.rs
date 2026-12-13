@@ -1,7 +1,7 @@
 use std::num::NonZeroU64;
 
 use acacia_core::Entity;
-use acacia_script_fields::reference_table::ReferenceTableError;
+use acacia_script_fields::reference_table::table_tail::ReferenceTableError;
 use thiserror::Error;
 
 use crate::core::net::ConnectionId;

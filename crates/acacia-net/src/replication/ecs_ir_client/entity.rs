@@ -2,7 +2,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use acacia_core::Entity;
 use acacia_ecs::World;
-use acacia_script_fields::reference_table::ScriptReferenceTable;
+use acacia_script_fields::reference_table::table_types::ScriptReferenceTable;
 use acacia_scripting_core::managed_dispatch::has_managed_dispatch_callback;
 use {
     acacia_script_fields::{PendingScriptFieldOrigin, PendingScriptFields},

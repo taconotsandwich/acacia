@@ -2,7 +2,7 @@ use acacia_node::NODE_FILE_FORMAT as NODE_FORMAT;
 
 use acacia_script_fields::field_map::{
     AggregateLeaf, DYNAMIC_TAG_AGGREGATE, DynamicFieldEntry, DynamicFieldKind, FIELD_TAG_ASSET_REF, FieldBlobEntry,
-    FieldEntry, FieldMapResource, seal_script_layout_fingerprint,
+    FieldEntry, FieldMapResource, reflection::seal_script_layout_fingerprint,
 };
 
 const SCRIPT_NAME: &str = "Game.Jukebox";

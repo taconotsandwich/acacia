@@ -1,4 +1,10 @@
-use super::*;
+use super::super::super::types::{
+    DYNAMIC_TAG_AGGREGATE, DYNAMIC_TAG_F32, DYNAMIC_TAG_F64, DYNAMIC_TAG_I32, DYNAMIC_TAG_QUATERNION,
+    DYNAMIC_TAG_VECTOR2, DYNAMIC_TAG_VECTOR3, DYNAMIC_TAG_VECTOR4,
+};
+use super::super::index::{build_hash_collection_index, validate_standalone};
+use super::super::scalars::{scalar_equal, scalar_hash};
+use super::super::{HashCollectionError, HashCollectionSpec};
 
 fn dictionary(entries: &[(&[u8], &[u8])]) -> Vec<u8> {
     let mut payload = (entries.len() as i32).to_le_bytes().to_vec();
@@ -93,10 +99,7 @@ fn managed_vector_equality_canonicalizes_each_float_component() {
         let right = encoded(&right);
 
         assert!(scalar_equal(tag, &left, &right).unwrap());
-        assert_eq!(
-            scalar_hash(tag, &left).unwrap(),
-            scalar_hash(tag, &right).unwrap()
-        );
+        assert_eq!(scalar_hash(tag, &left).unwrap(), scalar_hash(tag, &right).unwrap());
 
         let mut different = right.clone();
         different[0..4].copy_from_slice(&1.0f32.to_le_bytes());

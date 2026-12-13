@@ -1,11 +1,20 @@
+use std::collections::HashMap;
+
+use super::super::types::{
+    DYNAMIC_TAG_AGGREGATE, DYNAMIC_TAG_BOOL, DYNAMIC_TAG_CHAR, DYNAMIC_TAG_F32, DYNAMIC_TAG_F64, DYNAMIC_TAG_I8,
+    DYNAMIC_TAG_I16, DYNAMIC_TAG_I32, DYNAMIC_TAG_I64, DYNAMIC_TAG_QUATERNION, DYNAMIC_TAG_STRING, DYNAMIC_TAG_U8,
+    DYNAMIC_TAG_U16, DYNAMIC_TAG_U32, DYNAMIC_TAG_U64, DYNAMIC_TAG_VECTOR2, DYNAMIC_TAG_VECTOR3, DYNAMIC_TAG_VECTOR4,
+    FIELD_TAG_ASSET_REF, FIELD_TAG_NODE_REF, FIELD_TAG_REFERENCE_RID,
+};
+use super::scalars::{scalar_equal, scalar_hash, scalar_range};
+use super::{HashCollectionEntry, HashCollectionError, HashCollectionIndex, HashCollectionSpec};
+
 pub(crate) fn build_hash_collection_index(
     payload: &[u8],
     spec: HashCollectionSpec,
 ) -> Result<HashCollectionIndex, HashCollectionError> {
     validate_spec(spec)?;
-    let count_bytes = payload
-        .get(..4)
-        .ok_or(HashCollectionError::MalformedPayload)?;
+    let count_bytes = payload.get(..4).ok_or(HashCollectionError::MalformedPayload)?;
     let count = i32::from_le_bytes(
         count_bytes
             .try_into()
@@ -42,9 +51,7 @@ pub(crate) fn build_hash_collection_index(
 
     for _ in 0..count {
         let (key_tag, value_tag, reject_null_key) = match spec {
-            HashCollectionSpec::Dictionary { key_tag, value_tag } => {
-                (key_tag, Some(value_tag), true)
-            }
+            HashCollectionSpec::Dictionary { key_tag, value_tag } => (key_tag, Some(value_tag), true),
             HashCollectionSpec::Set { element_tag } => (element_tag, None, false),
         };
         let key = scalar_range(payload, key_tag, position, reject_null_key)?;
@@ -57,9 +64,7 @@ pub(crate) fn build_hash_collection_index(
             None
         };
 
-        let key_bytes = payload
-            .get(key.clone())
-            .ok_or(HashCollectionError::MalformedPayload)?;
+        let key_bytes = payload.get(key.clone()).ok_or(HashCollectionError::MalformedPayload)?;
         let hash = scalar_hash(key_tag, key_bytes)?;
         let duplicate = index.buckets.get(&hash).and_then(|candidates| {
             candidates.iter().copied().find(|candidate| {
@@ -85,11 +90,7 @@ pub(crate) fn build_hash_collection_index(
     Ok(index)
 }
 
-pub(crate) fn validate_standalone(
-    tag: u8,
-    bytes: &[u8],
-    reject_null_string: bool,
-) -> Result<(), HashCollectionError> {
+pub(crate) fn validate_standalone(tag: u8, bytes: &[u8], reject_null_string: bool) -> Result<(), HashCollectionError> {
     let range = scalar_range(bytes, tag, 0, reject_null_string).map_err(|error| match error {
         HashCollectionError::InvalidTag(tag) => HashCollectionError::InvalidTag(tag),
         _ => HashCollectionError::InvalidElement,
@@ -113,7 +114,7 @@ fn validate_spec(spec: HashCollectionSpec) -> Result<(), HashCollectionError> {
     Ok(())
 }
 
-fn scalar_fixed_size(tag: u8) -> Result<Option<usize>, HashCollectionError> {
+pub(super) fn scalar_fixed_size(tag: u8) -> Result<Option<usize>, HashCollectionError> {
     let size = match tag {
         DYNAMIC_TAG_BOOL | DYNAMIC_TAG_U8 | DYNAMIC_TAG_I8 => Some(1),
         DYNAMIC_TAG_I16 | DYNAMIC_TAG_U16 | DYNAMIC_TAG_CHAR => Some(2),
@@ -134,4 +135,3 @@ fn minimum_scalar_width(tag: u8) -> usize {
         .expect("collection spec was validated")
         .unwrap_or(4)
 }
-

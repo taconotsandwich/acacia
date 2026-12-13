@@ -4,8 +4,9 @@ use std::num::{NonZeroU32, NonZeroU64};
 use acacia_script_fields::field_map::SerializedTypeOwnerKind;
 use acacia_script_fields::reference_table::{
     DetachedReferenceGraph, DetachedReferenceGraphError, DetachedReferenceGraphLimits, DetachedReferenceId,
-    MAX_REFERENCE_ID, ReferenceFieldRemapError, ReferenceFieldStorage, ReferenceId, ReferenceMark, ReferenceSchema,
-    ReferenceTableError, ReferenceTableTransaction, ScriptReferenceTable,
+    ReferenceFieldRemapError, ReferenceFieldStorage, schema_types::ReferenceSchema, table_tail::ReferenceTableError,
+    table_types::ReferenceTableTransaction, table_types::ScriptReferenceTable, types::MAX_REFERENCE_ID,
+    types::ReferenceId, types::ReferenceMark,
 };
 use thiserror::Error;
 
@@ -119,7 +120,7 @@ impl NetworkReferenceApplyContext {
 struct NetworkReferenceDefinition {
     concrete_type_id: u64,
     layout_id: u64,
-    payload: acacia_script_fields::reference_table::ReferencePayload,
+    payload: acacia_script_fields::reference_table::types::ReferencePayload,
 }
 
 pub fn detach_script_reference_fields(

@@ -1,3 +1,14 @@
+use std::collections::{BTreeMap, HashMap};
+use std::io;
+use std::sync::Arc;
+
+use crate::field_map::field_ids::DeterministicFieldIds;
+use crate::reference_table::{fingerprints::script_packet_layout_fingerprint, schema_types::ReferenceSchema};
+
+use super::super::types::{FieldBlobEntry, FieldMapMetadata};
+use super::loading::invalid_registration;
+use super::{FieldMapResource, mint_field_map_instance_id};
+
 impl FieldMapResource {
     fn insert_script_entry(&mut self, entry: FieldBlobEntry) {
         let type_id = entry.type_id;
@@ -6,9 +17,8 @@ impl FieldMapResource {
                 .get_or_insert_with(|| "script metadata contains reserved type ID zero".to_owned());
         }
         if self.entries.contains_key(&type_id) {
-            self.script_metadata_error.get_or_insert_with(|| {
-                format!("script metadata repeats canonical type ID {type_id:#018x}")
-            });
+            self.script_metadata_error
+                .get_or_insert_with(|| format!("script metadata repeats canonical type ID {type_id:#018x}"));
         }
         self.entries.insert(type_id, entry);
     }
@@ -41,7 +51,7 @@ impl FieldMapResource {
                         entry.type_id, entry.layout_fingerprint
                     ));
                 }
-                let computed_network_schema_id = super::canonical_network_schema_id_with_contracts(
+                let computed_network_schema_id = super::super::reflection::canonical_network_schema_id_with_contracts(
                     entry,
                     &self.reference_contracts,
                     &self.reference_bindings,
@@ -52,9 +62,7 @@ impl FieldMapResource {
                         entry.type_id, entry.network_schema_id
                     ));
                 }
-                if let Some((previous_type_id, previous)) =
-                    signatures.get(&entry.layout_fingerprint)
-                {
+                if let Some((previous_type_id, previous)) = signatures.get(&entry.layout_fingerprint) {
                     if previous != &signature {
                         return Err(format!(
                             "script packet layouts {previous_type_id:#018x} and {:#018x} collide at {:#018x}",
@@ -98,8 +106,7 @@ impl FieldMapResource {
                     packet_fields.insert(entry.field_blob.type_id, fields);
                 }
                 Err(error) => {
-                    self.script_packet_metadata_error =
-                        Some(format!("invalid reference packet field IDs: {error}"));
+                    self.script_packet_metadata_error = Some(format!("invalid reference packet field IDs: {error}"));
                     self.reference_packet_fields.clear();
                     return;
                 }
@@ -146,13 +153,13 @@ impl FieldMapResource {
         res
     }
 
-    pub fn with_script_types(
-        &self,
-        entries: impl IntoIterator<Item = FieldBlobEntry>,
-    ) -> Result<Self, String> {
-        if let Some(error) = self.script_metadata_error.as_ref()
+    pub fn with_script_types(&self, entries: impl IntoIterator<Item = FieldBlobEntry>) -> Result<Self, String> {
+        if let Some(error) = self
+            .script_metadata_error
+            .as_ref()
             .or(self.reference_metadata_error.as_ref())
-            .or(self.script_packet_metadata_error.as_ref()) {
+            .or(self.script_packet_metadata_error.as_ref())
+        {
             return Err(error.clone());
         }
         let mut scripts = self.script_types().cloned().collect::<Vec<_>>();
@@ -176,18 +183,18 @@ impl FieldMapResource {
         for entry in metadata.reference_types {
             let type_id = entry.field_blob.type_id;
             if resource.reference_types.contains_key(&type_id) {
-                resource.reference_metadata_error.get_or_insert_with(|| {
-                    format!("reference metadata repeats canonical type ID {type_id:#018x}")
-                });
+                resource
+                    .reference_metadata_error
+                    .get_or_insert_with(|| format!("reference metadata repeats canonical type ID {type_id:#018x}"));
             }
             if resource
                 .reference_name_to_id
                 .insert(entry.full_name.clone(), type_id)
                 .is_some()
             {
-                resource.reference_metadata_error.get_or_insert_with(|| {
-                    format!("reference metadata repeats full name {:?}", entry.full_name)
-                });
+                resource
+                    .reference_metadata_error
+                    .get_or_insert_with(|| format!("reference metadata repeats full name {:?}", entry.full_name));
             }
             resource.reference_types.insert(type_id, entry);
         }
@@ -216,12 +223,7 @@ impl FieldMapResource {
 
     /// Validate one runtime registration against sealed paired metadata. An
     /// unsealed programmatic resource enforces the nonzero fingerprint invariant.
-    pub fn validate_canonical_registration(
-        &self,
-        name: &str,
-        type_id: u64,
-        layout_fingerprint: u64,
-    ) -> io::Result<()> {
+    pub fn validate_canonical_registration(&self, name: &str, type_id: u64, layout_fingerprint: u64) -> io::Result<()> {
         if layout_fingerprint == 0 {
             return Err(invalid_registration(format!(
                 "runtime script {name:?} ({type_id:#018x}) uses reserved layout fingerprint zero"
@@ -256,5 +258,4 @@ impl FieldMapResource {
             ))),
         }
     }
-
 }

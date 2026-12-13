@@ -1,4 +1,6 @@
-fn encode_dictionary_payload(
+use crate::field_map::{HashCollectionError, HashCollectionIndex};
+
+pub(super) fn encode_dictionary_payload(
     payload: &[u8],
     index: &HashCollectionIndex,
     replacement: Option<(usize, &[u8])>,
@@ -29,15 +31,8 @@ fn encode_dictionary_payload(
             bytes.extend_from_slice(replacement);
             continue;
         }
-        let value = entry
-            .value
-            .clone()
-            .ok_or(HashCollectionError::MalformedPayload)?;
-        bytes.extend_from_slice(
-            payload
-                .get(value)
-                .ok_or(HashCollectionError::MalformedPayload)?,
-        );
+        let value = entry.value.clone().ok_or(HashCollectionError::MalformedPayload)?;
+        bytes.extend_from_slice(payload.get(value).ok_or(HashCollectionError::MalformedPayload)?);
     }
     if let Some((key, value)) = append {
         bytes.extend_from_slice(key);
@@ -46,7 +41,7 @@ fn encode_dictionary_payload(
     Ok(bytes)
 }
 
-fn encode_set_payload(
+pub(super) fn encode_set_payload(
     payload: &[u8],
     index: &HashCollectionIndex,
     append: Option<&[u8]>,
@@ -76,4 +71,3 @@ fn encode_set_payload(
     }
     Ok(bytes)
 }
-

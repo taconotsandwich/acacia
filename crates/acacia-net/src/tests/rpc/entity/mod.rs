@@ -113,7 +113,9 @@ fn disconnect_and_session_restart_discard_queued_calls_and_sequence_state() {
 #[test]
 fn rpc_admission_uses_the_shared_contract_instead_of_local_script_identity() {
     use crate::replication::script::discover_script_replication_catalog;
-    use acacia_script_fields::field_map::{FieldBlobEntry, FieldMapResource, seal_script_layout_fingerprint};
+    use acacia_script_fields::field_map::{
+        FieldBlobEntry, FieldMapResource, reflection::seal_script_layout_fingerprint,
+    };
     use acacia_scripting_core::{CallbackMask, ScriptTypeId, ScriptTypeMap};
     let build = |local_id| {
         let entry = seal_script_layout_fingerprint(FieldBlobEntry {

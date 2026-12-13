@@ -1,6 +1,6 @@
 #[test]
 fn parse_seeds_native_dictionary_defaults() {
-    let entry = crate::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
+    let entry = crate::field_map::reflection::seal_script_layout_fingerprint(FieldBlobEntry {
         network_schema_id: 0,
         type_id: 0xD1C7,
         layout_fingerprint: 0,
@@ -32,7 +32,7 @@ fn parse_seeds_native_dictionary_defaults() {
 
 #[test]
 fn parse_accepts_ordered_pair_defaults_for_string_key_dictionaries() {
-    let entry = crate::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
+    let entry = crate::field_map::reflection::seal_script_layout_fingerprint(FieldBlobEntry {
         network_schema_id: 0,
         type_id: 0xD1C8,
         layout_fingerprint: 0,
@@ -75,7 +75,7 @@ fn parse_accepts_ordered_pair_defaults_for_string_key_dictionaries() {
 
 #[test]
 fn parse_rejects_json_object_dictionary_declaration_defaults() {
-    let entry = crate::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
+    let entry = crate::field_map::reflection::seal_script_layout_fingerprint(FieldBlobEntry {
         network_schema_id: 0,
         type_id: 0xD1C9,
         layout_fingerprint: 0,
@@ -115,7 +115,7 @@ fn parse_rejects_json_object_dictionary_declaration_defaults() {
 fn field_map_v1_parses_set_kind_and_declaration_default() {
     let mut default = 1i32.to_le_bytes().to_vec();
     default.extend_from_slice(&7i32.to_le_bytes());
-    let entry = crate::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
+    let entry = crate::field_map::reflection::seal_script_layout_fingerprint(FieldBlobEntry {
         network_schema_id: 0,
         type_id: 0x5E7,
         layout_fingerprint: 0,
@@ -147,7 +147,7 @@ fn field_map_v1_parses_set_kind_and_declaration_default() {
 
 #[test]
 fn parse_does_not_seed_unwoven_dynamic_scalar_defaults() {
-    let entry = crate::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
+    let entry = crate::field_map::reflection::seal_script_layout_fingerprint(FieldBlobEntry {
         network_schema_id: 0,
         type_id: 0xD1C8,
         layout_fingerprint: 0,
@@ -176,7 +176,7 @@ fn parse_does_not_seed_unwoven_dynamic_scalar_defaults() {
 
 #[test]
 fn parse_rejects_malformed_fixed_declaration_default() {
-    let entry = crate::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
+    let entry = crate::field_map::reflection::seal_script_layout_fingerprint(FieldBlobEntry {
         network_schema_id: 0,
         type_id: 0xBAD1,
         layout_fingerprint: 0,
@@ -201,7 +201,7 @@ fn parse_rejects_malformed_fixed_declaration_default() {
 
 #[test]
 fn parse_accepts_csharp_round_trip_text_for_f32_max() {
-    let entry = crate::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
+    let entry = crate::field_map::reflection::seal_script_layout_fingerprint(FieldBlobEntry {
         network_schema_id: 0,
         type_id: 0xF32A,
         layout_fingerprint: 0,
@@ -253,7 +253,7 @@ fn parse_accepts_csharp_round_trip_text_for_dynamic_f32_max() {
         value_tag: 0,
         name: "Values".to_owned(),
     };
-    let entry = crate::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
+    let entry = crate::field_map::reflection::seal_script_layout_fingerprint(FieldBlobEntry {
         network_schema_id: 0,
         type_id: 0xF32B,
         layout_fingerprint: 0,
@@ -296,7 +296,7 @@ fn parse_rejects_out_of_range_dynamic_float_default() {
     };
     let mut bytes = 1i32.to_le_bytes().to_vec();
     bytes.extend_from_slice(&1.0f32.to_le_bytes());
-    let entry = crate::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
+    let entry = crate::field_map::reflection::seal_script_layout_fingerprint(FieldBlobEntry {
         network_schema_id: 0,
         type_id: 0xBAD2,
         layout_fingerprint: 0,
@@ -331,7 +331,7 @@ fn parse_rejects_invalid_dynamic_reference_default() {
     };
     let mut bytes = 1i32.to_le_bytes().to_vec();
     bytes.extend_from_slice(&[0; 16]);
-    let entry = crate::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
+    let entry = crate::field_map::reflection::seal_script_layout_fingerprint(FieldBlobEntry {
         network_schema_id: 0,
         type_id: 0xBAD3,
         layout_fingerprint: 0,
@@ -356,7 +356,7 @@ fn parse_rejects_invalid_dynamic_reference_default() {
 #[test]
 fn parse_multiple_entries() {
     let entries = vec![
-        crate::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
+        crate::field_map::reflection::seal_script_layout_fingerprint(FieldBlobEntry {
             network_schema_id: 0,
             type_id: 1,
             layout_fingerprint: 0,
@@ -373,7 +373,7 @@ fn parse_multiple_entries() {
             dynamic_defaults: Vec::new(),
         })
         .expect("seal canonical v1 field-map fixture"),
-        crate::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
+        crate::field_map::reflection::seal_script_layout_fingerprint(FieldBlobEntry {
             network_schema_id: 0,
             type_id: 2,
             layout_fingerprint: 0,

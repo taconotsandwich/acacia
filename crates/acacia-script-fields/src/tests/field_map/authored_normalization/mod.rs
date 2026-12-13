@@ -1,9 +1,10 @@
-use super::*;
 use crate::field_map::dynamic_field::dictionary_row;
 use crate::field_map::{DYNAMIC_TAG_I32, DynamicFieldDefault, FIELD_TAG_NODE_REF, FieldEntry};
 
+use super::*;
+
 fn entry() -> FieldBlobEntry {
-    crate::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
+    crate::field_map::reflection::seal_script_layout_fingerprint(FieldBlobEntry {
         network_schema_id: 0,
         type_id: 1,
         layout_fingerprint: 0,
@@ -55,9 +56,7 @@ fn canonicalizes_nested_paths_and_preserves_unknowns() {
     assert_eq!(normalized["Stats.Count"].as_integer(), Some(3));
     assert_eq!(normalized["Unknown"].as_integer(), Some(7));
     assert!(!normalized.contains_key("Stats"));
-    let target = normalized["Targets"].as_array().unwrap()[0]
-        .as_table()
-        .unwrap();
+    let target = normalized["Targets"].as_array().unwrap()[0].as_table().unwrap();
     assert!(target.contains_key("Node.Id"));
     assert!(!target.contains_key("Node"));
 }
@@ -129,32 +128,22 @@ fn canonicalizes_aggregate_dictionary_key_value_and_set_roles() {
     let row = dictionary_row(aggregate(1), aggregate(2));
     let table = acacia_binary::Table::from_iter([
         ("Map".into(), acacia_binary::Value::Array(vec![row])),
-        (
-            "Set".into(),
-            acacia_binary::Value::Array(vec![aggregate(3)]),
-        ),
+        ("Set".into(), acacia_binary::Value::Array(vec![aggregate(3)])),
     ]);
 
     let normalized = canonicalize_authored_script_table(&table, &entry).unwrap();
     let row = normalized["Map"].as_array().unwrap()[0].as_table().unwrap();
     assert_eq!(row["Key"]["New.Id"].as_integer(), Some(1));
     assert_eq!(row["Value"]["New.Id"].as_integer(), Some(2));
-    assert_eq!(
-        normalized["Set"].as_array().unwrap()[0]["New.Id"].as_integer(),
-        Some(3)
-    );
+    assert_eq!(normalized["Set"].as_array().unwrap()[0]["New.Id"].as_integer(), Some(3));
 }
 
 fn renamed_entry() -> FieldBlobEntry {
     let mut entry = entry();
     entry.fields[0].name = "Vitals.Count".into();
-    entry.fields[0].former_names = vec![
-        "Vitals.Total".into(),
-        "Stats.Count".into(),
-        "Stats.Total".into(),
-    ];
+    entry.fields[0].former_names = vec!["Vitals.Total".into(), "Stats.Count".into(), "Stats.Total".into()];
     entry.dynamic_fields[0].former_names = vec!["Aims".into()];
-    crate::field_map::seal_script_layout_fingerprint(entry).expect("seal renamed fixture")
+    crate::field_map::reflection::seal_script_layout_fingerprint(entry).expect("seal renamed fixture")
 }
 
 #[test]
@@ -175,9 +164,7 @@ fn reads_a_renamed_field_from_its_former_paths() {
     assert_eq!(normalized["Unknown"].as_integer(), Some(7));
     assert!(!normalized.contains_key("Stats"));
     assert!(!normalized.contains_key("Aims"));
-    let target = normalized["Targets"].as_array().unwrap()[0]
-        .as_table()
-        .unwrap();
+    let target = normalized["Targets"].as_array().unwrap()[0].as_table().unwrap();
     assert!(target.contains_key("Node.Id"));
 }
 
@@ -209,8 +196,7 @@ fn keeps_the_current_key_and_drops_former_ones_when_both_are_stored() {
 #[test]
 fn reads_a_renamed_aggregate_leaf_from_its_former_paths() {
     let mut entry = entry();
-    entry.dynamic_fields[0].element_layout[0].former_names =
-        vec!["Node.Guid".into(), "Target.Id".into()];
+    entry.dynamic_fields[0].element_layout[0].former_names = vec!["Node.Guid".into(), "Target.Id".into()];
     let table: acacia_binary::Table = toml::from_str(
         r#"
             Targets = [
@@ -223,10 +209,7 @@ fn reads_a_renamed_aggregate_leaf_from_its_former_paths() {
     let normalized = canonicalize_authored_script_table(&table, &entry).unwrap();
     let targets = normalized["Targets"].as_array().unwrap();
     let first = targets[0].as_table().unwrap();
-    assert_eq!(
-        first["Node.Id"].as_str(),
-        Some("00000000-0000-0000-0000-000000000001")
-    );
+    assert_eq!(first["Node.Id"].as_str(), Some("00000000-0000-0000-0000-000000000001"));
     assert_eq!(
         first.keys().map(String::as_str).collect::<Vec<_>>(),
         ["Extra", "Node.Id"]
@@ -237,8 +220,5 @@ fn reads_a_renamed_aggregate_leaf_from_its_former_paths() {
         Some("00000000-0000-0000-0000-000000000002"),
         "the current leaf key wins over a former one"
     );
-    assert_eq!(
-        second.keys().map(String::as_str).collect::<Vec<_>>(),
-        ["Node.Id"]
-    );
+    assert_eq!(second.keys().map(String::as_str).collect::<Vec<_>>(), ["Node.Id"]);
 }

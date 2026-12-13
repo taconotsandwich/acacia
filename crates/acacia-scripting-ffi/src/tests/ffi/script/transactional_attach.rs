@@ -4,7 +4,7 @@ use super::support::*;
 fn standalone_attachment_saves_its_live_fields_without_the_scripting_plugin() {
     let mut world = setup_world();
     world.remove_resource::<ManagedScriptStore>();
-    let entry = acacia_script_fields::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
+    let entry = acacia_script_fields::field_map::reflection::seal_script_layout_fingerprint(FieldBlobEntry {
         network_schema_id: 0,
         type_id: TYPE_ID.0,
         layout_fingerprint: 0,
@@ -64,35 +64,36 @@ fn attach_with_lifecycle_callbacks_rejects_missing_managed_dispatcher() {
     world.insert_resource(ScriptDispatcher::new());
     world.insert_resource(ManagedScriptStore::new());
     enter_world(&mut world, |scope| {
-        let field_map_entry = acacia_script_fields::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
-            network_schema_id: 0,
-            type_id: TYPE_ID.0,
-            layout_fingerprint: 0,
-            blob_size: 4,
-            blob_alignment: 4,
-            fields: vec![FieldEntry {
-                former_names: Vec::new(),
-                replication: Default::default(),
-                type_tag: DYNAMIC_TAG_I32,
-                ecs_offset: 0,
-                name: "Count".to_owned(),
-            }],
-            dynamic_fields: vec![DynamicFieldEntry {
-                former_names: Vec::new(),
-                replication: Default::default(),
-                kind: DynamicFieldKind::Scalar,
-                element_tag: 0,
-                key_tag: 0,
-                value_tag: DYNAMIC_TAG_STRING,
-                name: "Label".to_owned(),
-                element_layout: Vec::new(),
-                key_layout: Vec::new(),
-                value_layout: Vec::new(),
-            }],
-            default_blob: 11i32.to_le_bytes().to_vec(),
-            dynamic_defaults: Vec::new(),
-        })
-        .expect("seal missing-dispatch attach field map");
+        let field_map_entry =
+            acacia_script_fields::field_map::reflection::seal_script_layout_fingerprint(FieldBlobEntry {
+                network_schema_id: 0,
+                type_id: TYPE_ID.0,
+                layout_fingerprint: 0,
+                blob_size: 4,
+                blob_alignment: 4,
+                fields: vec![FieldEntry {
+                    former_names: Vec::new(),
+                    replication: Default::default(),
+                    type_tag: DYNAMIC_TAG_I32,
+                    ecs_offset: 0,
+                    name: "Count".to_owned(),
+                }],
+                dynamic_fields: vec![DynamicFieldEntry {
+                    former_names: Vec::new(),
+                    replication: Default::default(),
+                    kind: DynamicFieldKind::Scalar,
+                    element_tag: 0,
+                    key_tag: 0,
+                    value_tag: DYNAMIC_TAG_STRING,
+                    name: "Label".to_owned(),
+                    element_layout: Vec::new(),
+                    key_layout: Vec::new(),
+                    value_layout: Vec::new(),
+                }],
+                default_blob: 11i32.to_le_bytes().to_vec(),
+                dynamic_defaults: Vec::new(),
+            })
+            .expect("seal missing-dispatch attach field map");
         let layout_fingerprint = field_map_entry.layout_fingerprint;
         scope.with_mut(|world| world.insert_resource(FieldMapResource::from_entries(vec![field_map_entry])));
         assert_eq!(

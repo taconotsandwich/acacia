@@ -7,7 +7,7 @@ fn named_field_map_loader_requires_exact_manifest_entries_including_fieldless_be
     let fieldless_id = xxhash_rust::xxh64::xxh64(b"Game.Fieldless", 0);
     let mut current = strict_field_map_entry();
     current.type_id = current_id;
-    let fieldless = crate::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
+    let fieldless = crate::field_map::reflection::seal_script_layout_fingerprint(FieldBlobEntry {
         network_schema_id: 0,
         type_id: fieldless_id,
         layout_fingerprint: 0,
@@ -139,7 +139,7 @@ fn parse_single_entry() {
     let mut default_blob = Vec::new();
     default_blob.extend_from_slice(&12.5f32.to_le_bytes());
     default_blob.extend_from_slice(&42i32.to_le_bytes());
-    let entry = crate::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
+    let entry = crate::field_map::reflection::seal_script_layout_fingerprint(FieldBlobEntry {
         network_schema_id: 0,
         type_id: 0xDEADBEEF,
         layout_fingerprint: 0,
@@ -172,7 +172,7 @@ fn parse_single_entry() {
 
 #[test]
 fn parse_dynamic_fields() {
-    let entry = crate::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
+    let entry = crate::field_map::reflection::seal_script_layout_fingerprint(FieldBlobEntry {
         network_schema_id: 0,
         type_id: 0xD1A,
         layout_fingerprint: 0,
@@ -257,7 +257,7 @@ fn field_map_v1_parses_math_collection_declaration_defaults() {
     for component in [1.25f32, -2.5, 3.75] {
         default.extend_from_slice(&component.to_le_bytes());
     }
-    let entry = crate::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
+    let entry = crate::field_map::reflection::seal_script_layout_fingerprint(FieldBlobEntry {
         network_schema_id: 0,
         type_id: 0x0A7A,
         layout_fingerprint: 0,
@@ -289,7 +289,7 @@ fn field_map_v1_parses_math_collection_declaration_defaults() {
 
 #[test]
 fn field_map_rejects_malformed_math_collection_declaration_defaults() {
-    let entry = crate::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
+    let entry = crate::field_map::reflection::seal_script_layout_fingerprint(FieldBlobEntry {
         network_schema_id: 0,
         type_id: 0x0A7B,
         layout_fingerprint: 0,

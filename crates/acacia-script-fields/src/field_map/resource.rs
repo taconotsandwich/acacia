@@ -1,32 +1,25 @@
 //! The ECS world resource that holds every loaded [`FieldBlobEntry`], indexed
 //! both by type id and by script type name for the script-attach path.
 
+pub(super) mod loading;
+mod lookup;
+mod metadata;
+mod registration;
+
 use std::collections::{BTreeMap, HashMap};
-use std::io;
-use std::path::Path;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use crate::reference_table::{ReferenceSchema, script_packet_layout_fingerprint};
-use crate::field_map::DeterministicFieldIds;
-use crate::field_map::QuarantinedScript;
+use crate::field_map::field_ids::DeterministicFieldIds;
+use crate::reference_table::schema_types::ReferenceSchema;
 
-use super::BEHAVIOR_MANIFEST_SCHEMA;
-use super::container::parse_field_map;
-use super::types::{
-    FieldBlobEntry, FieldMapMetadata, ReferenceBinding, ReferenceContract, ReferenceContractId,
-    ReferenceTypeEntry,
-};
-#[cfg(test)]
-use super::types::{ReferenceFieldRole, SerializedTypeOwnerKind};
+use super::types::{FieldBlobEntry, ReferenceBinding, ReferenceContract, ReferenceTypeEntry};
 
 static NEXT_FIELD_MAP_INSTANCE_ID: AtomicU64 = AtomicU64::new(1);
 
 fn mint_field_map_instance_id() -> u64 {
     NEXT_FIELD_MAP_INSTANCE_ID
-        .try_update(Ordering::Relaxed, Ordering::Relaxed, |current| {
-            current.checked_add(1)
-        })
+        .try_update(Ordering::Relaxed, Ordering::Relaxed, |current| current.checked_add(1))
         .expect("field-map instance identity space exhausted")
 }
 
@@ -59,8 +52,3 @@ pub struct FieldMapResource {
     script_packet_metadata_error: Option<String>,
     script_packet_metadata_build_count: usize,
 }
-
-include!("resource/metadata.rs");
-include!("resource/lookup.rs");
-include!("resource/registration.rs");
-include!("resource/loading.rs");

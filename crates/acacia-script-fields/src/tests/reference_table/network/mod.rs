@@ -1,13 +1,19 @@
 use std::sync::Arc;
 
-use super::*;
 use crate::field_map::{
     DYNAMIC_TAG_I32, DynamicFieldDefault, DynamicFieldEntry, DynamicFieldKind, DynamicReferenceRole,
     FIELD_TAG_REFERENCE_RID, FieldBlobEntry, FieldEntry, FieldMapMetadata, FieldMapResource, ReferenceBinding,
     ReferenceContract, ReferenceContractId, ReferenceFieldRole, ReferenceImplementer, ReferenceTypeEntry,
-    seal_field_map_metadata_layout_fingerprints,
+    SerializedTypeOwnerKind, reflection::seal_field_map_metadata_layout_fingerprints,
 };
 use crate::reference_table::GCHandle;
+
+use super::super::schema_types::ReferenceSchema;
+use super::super::table_types::{ReferenceTableTransaction, ScriptReferenceTable};
+use super::super::types::ReferenceId;
+use super::errors::{DetachedReferenceGraphError, ReferenceFieldRemapError};
+use super::field::{DETACHED_GRAPH_VERSION, ReferenceFieldStorage};
+use super::graph::{DetachedReferenceGraph, DetachedReferenceGraphLimits, DetachedReferenceId};
 
 const TYPE_A: u64 = 0xa1;
 const TYPE_B: u64 = 0xb2;

@@ -183,10 +183,7 @@ impl DynamicFieldEntry {
     pub fn contains_reference_rid(&self) -> bool {
         fn role_contains(tag: u8, layout: &[AggregateLeaf]) -> bool {
             tag == FIELD_TAG_REFERENCE_RID
-                || (tag == DYNAMIC_TAG_AGGREGATE
-                    && layout
-                        .iter()
-                        .any(|leaf| leaf.tag == FIELD_TAG_REFERENCE_RID))
+                || (tag == DYNAMIC_TAG_AGGREGATE && layout.iter().any(|leaf| leaf.tag == FIELD_TAG_REFERENCE_RID))
         }
 
         match self.kind {
@@ -195,8 +192,7 @@ impl DynamicFieldEntry {
                 role_contains(self.element_tag, &self.element_layout)
             }
             DynamicFieldKind::Dictionary => {
-                role_contains(self.key_tag, &self.key_layout)
-                    || role_contains(self.value_tag, &self.value_layout)
+                role_contains(self.key_tag, &self.key_layout) || role_contains(self.value_tag, &self.value_layout)
             }
         }
     }

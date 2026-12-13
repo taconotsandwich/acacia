@@ -44,7 +44,7 @@ fn mixed_patch_invalid_dynamic_payload_keeps_fixed_storage_unchanged() {
         )
         .unwrap();
     world.insert_resource(store);
-    let blob = acacia_script_fields::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
+    let blob = acacia_script_fields::field_map::reflection::seal_script_layout_fingerprint(FieldBlobEntry {
         network_schema_id: 0,
         type_id: TYPE_ID,
         layout_fingerprint: 0,

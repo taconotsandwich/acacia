@@ -88,7 +88,7 @@ fn canonical_network_digest_is_order_independent_and_covers_reference_factories(
     let mut layout_changed = original;
     layout_changed.reference_types[1].field_blob.fields[0].name = "OtherValue".to_owned();
     let layout_changed =
-        crate::field_map::seal_field_map_metadata_layout_fingerprints(layout_changed).unwrap();
+        crate::field_map::reflection::seal_field_map_metadata_layout_fingerprints(layout_changed).unwrap();
     assert_ne!(
         FieldMapResource::from_metadata(layout_changed)
             .reference_schema()
@@ -330,7 +330,7 @@ fn replicated_digest_maps_script_owners_and_excludes_unreachable_private_types()
         role: ReferenceFieldRole::Fixed,
         contract_id,
     });
-    let client = crate::field_map::seal_field_map_metadata_layout_fingerprints(client).unwrap();
+    let client = crate::field_map::reflection::seal_field_map_metadata_layout_fingerprints(client).unwrap();
     let client = FieldMapResource::from_metadata(client).reference_schema();
     assert_eq!(
         baseline,
@@ -343,7 +343,7 @@ fn replicated_digest_maps_script_owners_and_excludes_unreachable_private_types()
 
     let mut changed = original.clone();
     changed.reference_types[1].field_blob.fields[0].name = "DifferentValue".into();
-    let changed = crate::field_map::seal_field_map_metadata_layout_fingerprints(changed).unwrap();
+    let changed = crate::field_map::reflection::seal_field_map_metadata_layout_fingerprints(changed).unwrap();
     assert_ne!(
         baseline,
         FieldMapResource::from_metadata(changed)

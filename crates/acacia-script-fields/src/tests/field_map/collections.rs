@@ -487,7 +487,7 @@ fn round_trip_via_file() {
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("field_map.bin");
 
-    let entry = crate::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
+    let entry = crate::field_map::reflection::seal_script_layout_fingerprint(FieldBlobEntry {
         network_schema_id: 0,
         type_id: 42,
         layout_fingerprint: 0,

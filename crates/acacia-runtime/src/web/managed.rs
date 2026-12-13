@@ -57,7 +57,7 @@ pub(super) fn install_web_script_metadata(
         .as_deref()
         .cloned()
         .unwrap_or_default();
-    acacia_script_fields::field_map::replace_script_reference_fields(
+    acacia_script_fields::field_map::reflection::replace_script_reference_fields(
         &mut reference_fields,
         app.world
             .get_resource::<acacia_script_fields::field_map::FieldMapResource>()

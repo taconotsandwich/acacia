@@ -1,5 +1,6 @@
-use super::*;
-use crate::field_map::DynamicFieldKind;
+use crate::field_map::{DynamicFieldEntry, DynamicFieldKind, FieldEntry};
+
+use super::{DeterministicFieldIds, FieldIdError};
 
 fn fixed(name: &str, ecs_offset: u16, type_tag: u8) -> FieldEntry {
     FieldEntry {
@@ -43,18 +44,12 @@ fn field_ids_follow_fixed_layout_then_utf16_ordinal_dynamic_names() {
         .iter()
         .map(|assignment| assignment.canonical_name.as_str())
         .collect::<Vec<_>>();
-    assert_eq!(
-        names,
-        vec![supplementary, private_use, "laterOffset", "alpha", "zeta"]
-    );
+    assert_eq!(names, vec![supplementary, private_use, "laterOffset", "alpha", "zeta"]);
     assert_eq!(ids.id_for_name("missing"), None);
 }
 
 #[test]
 fn field_id_assignment_rejects_duplicate_names() {
     let duplicate = DeterministicFieldIds::new(&[fixed("same", 0, 1)], &[dynamic("same")]);
-    assert!(matches!(
-        duplicate,
-        Err(FieldIdError::DuplicateCanonicalName { .. })
-    ));
+    assert!(matches!(duplicate, Err(FieldIdError::DuplicateCanonicalName { .. })));
 }

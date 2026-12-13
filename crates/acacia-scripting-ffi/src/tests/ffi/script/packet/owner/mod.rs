@@ -1,5 +1,5 @@
 use acacia_ecs::World;
-use acacia_script_fields::field_map::{FieldBlobEntry, FieldMapResource, seal_script_layout_fingerprint};
+use acacia_script_fields::field_map::{FieldBlobEntry, FieldMapResource, reflection::seal_script_layout_fingerprint};
 use acacia_scripting_core::script_packet::wire::OwnerKey;
 use acacia_scripting_core::{
     ScriptMutationJournal, ScriptStorageMutation, begin_script_storage_mutation_publication,

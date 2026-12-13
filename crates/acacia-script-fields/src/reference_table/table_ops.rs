@@ -1,19 +1,28 @@
+use std::collections::BTreeSet;
+use std::sync::Arc;
+
+use acacia_core::ComponentTypeId;
+use acacia_ecs::world::World;
+
+use crate::field_map::{ReferenceFieldRole, SerializedTypeOwnerKind};
+
+use super::GCHandle;
+use super::mutation::ReferenceEntry;
+use super::table_tail::ReferenceTableError;
+use super::table_types::{ReferenceTableTransaction, ScriptReferenceTable};
+use super::types::{
+    CollectedReference, DrainedReferenceHandle, ReferenceId, ReferenceMark, ReferenceOwnerId, ReferencePayload,
+    ReferenceRoot, mint_reference_owner_id,
+};
+
 impl ScriptReferenceTable {
-    pub fn replace_payload(
-        &mut self,
-        id: ReferenceId,
-        payload: ReferencePayload,
-    ) -> Result<(), ReferenceTableError> {
+    pub fn replace_payload(&mut self, id: ReferenceId, payload: ReferencePayload) -> Result<(), ReferenceTableError> {
         let mut transaction = self.transaction();
         transaction.replace_payload(id, payload)?;
         transaction.commit()
     }
 
-    pub fn replace_fixed(
-        &mut self,
-        id: ReferenceId,
-        fixed: Vec<u8>,
-    ) -> Result<(), ReferenceTableError> {
+    pub fn replace_fixed(&mut self, id: ReferenceId, fixed: Vec<u8>) -> Result<(), ReferenceTableError> {
         let mut transaction = self.transaction();
         transaction.replace_fixed(id, fixed)?;
         transaction.commit()
@@ -138,10 +147,7 @@ impl ScriptReferenceTable {
         if !id.is_null() && !self.entries.contains_key(&id) {
             return Err(ReferenceTableError::MissingReference(id));
         }
-        Ok(ReferenceRoot {
-            owner: self.owner,
-            id,
-        })
+        Ok(ReferenceRoot { owner: self.owner, id })
     }
 
     pub fn resolve_target(
@@ -153,32 +159,31 @@ impl ScriptReferenceTable {
         target_rid: ReferenceId,
     ) -> Result<Option<&ReferenceEntry>, ReferenceTableError> {
         self.schema.ensure_valid()?;
-        let owner_layout = self.schema.owner_layout(owner_kind, owner_type_id).ok_or(
-            ReferenceTableError::UnknownSerializedType {
-                owner_kind,
-                owner_type_id,
-            },
-        )?;
-        let canonical_owner_type_id = owner_layout.type_id;
-        let (_, contract) = self.schema.contract_for(
-            owner_kind,
-            canonical_owner_type_id,
-            field_name,
-            role.clone(),
-        )?;
-        let (slot, _) =
+        let owner_layout =
             self.schema
-                .role_slot(owner_kind, canonical_owner_type_id, field_name, &role)?;
+                .owner_layout(owner_kind, owner_type_id)
+                .ok_or(ReferenceTableError::UnknownSerializedType {
+                    owner_kind,
+                    owner_type_id,
+                })?;
+        let canonical_owner_type_id = owner_layout.type_id;
+        let (_, contract) = self
+            .schema
+            .contract_for(owner_kind, canonical_owner_type_id, field_name, role.clone())?;
+        let (slot, _) = self
+            .schema
+            .role_slot(owner_kind, canonical_owner_type_id, field_name, &role)?;
         if target_rid.is_null() {
             return Ok(None);
         }
-        let target = self.entries.get(&target_rid).ok_or_else(|| {
-            ReferenceTableError::MissingReferenceTarget {
+        let target = self
+            .entries
+            .get(&target_rid)
+            .ok_or_else(|| ReferenceTableError::MissingReferenceTarget {
                 source_id: None,
                 slot: Box::new(slot.clone()),
                 target: target_rid,
-            }
-        })?;
+            })?;
         if !contract.accepts(target.concrete_type_id) {
             let actual_type = self
                 .schema
@@ -210,19 +215,14 @@ impl ScriptReferenceTable {
         owner_type_id: u64,
         payload: &ReferencePayload,
     ) -> Result<Vec<ReferenceRoot>, ReferenceTableError> {
-        let links = self
-            .schema
-            .validate_owner_payload(owner_kind, owner_type_id, payload)?;
+        let links = self.schema.validate_owner_payload(owner_kind, owner_type_id, payload)?;
         self.validate_links(None, &links)?;
         let roots = links
             .iter()
             .filter_map(|link| (!link.target.is_null()).then_some(link.target))
             .collect::<BTreeSet<_>>()
             .into_iter()
-            .map(|id| ReferenceRoot {
-                owner: self.owner,
-                id,
-            })
+            .map(|id| ReferenceRoot { owner: self.owner, id })
             .collect();
         Ok(roots)
     }
@@ -259,10 +259,7 @@ impl ScriptReferenceTable {
             if !reachable.insert(id) {
                 continue;
             }
-            let entry = self
-                .entries
-                .get(&id)
-                .ok_or(ReferenceTableError::MissingReference(id))?;
+            let entry = self.entries.get(&id).ok_or(ReferenceTableError::MissingReference(id))?;
             pending.extend(
                 entry
                     .links
@@ -278,10 +275,7 @@ impl ScriptReferenceTable {
         })
     }
 
-    pub fn sweep(
-        &mut self,
-        mark: ReferenceMark,
-    ) -> Result<Vec<CollectedReference>, ReferenceTableError> {
+    pub fn sweep(&mut self, mark: ReferenceMark) -> Result<Vec<CollectedReference>, ReferenceTableError> {
         if mark.owner != self.owner {
             return Err(ReferenceTableError::CrossOwner {
                 expected: self.owner,
@@ -318,15 +312,12 @@ impl ScriptReferenceTable {
         Ok(collected)
     }
 
-    pub fn mark_and_sweep(
-        &mut self,
-        roots: &[ReferenceRoot],
-    ) -> Result<Vec<CollectedReference>, ReferenceTableError> {
+    pub fn mark_and_sweep(&mut self, roots: &[ReferenceRoot]) -> Result<Vec<CollectedReference>, ReferenceTableError> {
         let mark = self.mark(roots)?;
         self.sweep(mark)
     }
 
-    fn clone_detached(&self) -> Self {
+    pub(super) fn clone_detached(&self) -> Self {
         let mut entries = self.entries.clone();
         for entry in entries.values_mut() {
             entry.gc_handle = GCHandle(0);
@@ -348,10 +339,7 @@ impl ScriptReferenceTable {
 
     pub fn transaction(&mut self) -> ReferenceTableTransaction<'_> {
         let working = self.snapshot();
-        ReferenceTableTransaction {
-            target: self,
-            working,
-        }
+        ReferenceTableTransaction { target: self, working }
     }
 
     pub fn staged_snapshot(&self) -> Self {

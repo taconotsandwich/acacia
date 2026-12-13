@@ -15,7 +15,7 @@ use acacia_node::{
 use acacia_script_fields::field_map::FieldMapResource;
 use acacia_script_fields::field_map::{
     DYNAMIC_TAG_STRING, DynamicFieldEntry, DynamicFieldKind, FieldBlobEntry, FieldEntry, dynamic_binary_to_value,
-    seal_script_layout_fingerprint,
+    reflection::seal_script_layout_fingerprint,
 };
 use acacia_scripting_core::script_packet::{
     DispatchControlRecord, PACKET_FLAG_RESPONSE, PACKET_HEADER_BYTES, PacketHeader, PacketStatus, PacketView,

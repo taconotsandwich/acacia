@@ -1,3 +1,11 @@
+use std::collections::{BTreeMap, HashMap};
+use std::io;
+
+use crate::field_map::QuarantinedScript;
+
+use super::FieldMapResource;
+use super::loading::invalid_registration;
+
 impl FieldMapResource {
     /// Require manifest name/type rows to match the paired field map exactly.
     pub fn validate_canonical_registrations<'a>(
@@ -82,7 +90,7 @@ impl FieldMapResource {
             .collect())
     }
 
-    fn seal_canonical_names(&mut self) {
+    pub(super) fn seal_canonical_names(&mut self) {
         self.canonical_names_sealed = true;
     }
 }

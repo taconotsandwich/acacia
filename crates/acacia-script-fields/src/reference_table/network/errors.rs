@@ -1,3 +1,11 @@
+use thiserror::Error;
+
+use super::super::table_tail::ReferenceTableError;
+use super::super::types::ReferenceEdgeSlot;
+use super::field::DETACHED_GRAPH_VERSION;
+use super::field::ReferenceFieldStorage;
+use crate::field_map::SerializedTypeOwnerKind;
+
 #[derive(Clone, Debug, Error, Eq, PartialEq)]
 pub enum ReferenceFieldRemapError {
     #[error(transparent)]
@@ -8,9 +16,7 @@ pub enum ReferenceFieldRemapError {
         owner_type_id: u64,
         field_name: String,
     },
-    #[error(
-        "{owner_kind:?} type {owner_type_id:#018x} field {field_name:?} uses {expected:?} storage, not {actual:?}"
-    )]
+    #[error("{owner_kind:?} type {owner_type_id:#018x} field {field_name:?} uses {expected:?} storage, not {actual:?}")]
     StorageMismatch {
         owner_kind: SerializedTypeOwnerKind,
         owner_type_id: u64,
@@ -18,9 +24,7 @@ pub enum ReferenceFieldRemapError {
         expected: ReferenceFieldStorage,
         actual: ReferenceFieldStorage,
     },
-    #[error(
-        "{owner_kind:?} type {owner_type_id:#018x} {storage:?} field {field_name:?} has no RID slots"
-    )]
+    #[error("{owner_kind:?} type {owner_type_id:#018x} {storage:?} field {field_name:?} has no RID slots")]
     NoReferenceSlots {
         owner_kind: SerializedTypeOwnerKind,
         owner_type_id: u64,
@@ -50,10 +54,7 @@ pub enum DetachedReferenceGraphError {
         actual: usize,
     },
     #[error("{resource} length {actual} exceeds the detached graph wire range")]
-    LengthOutOfRange {
-        resource: &'static str,
-        actual: usize,
-    },
+    LengthOutOfRange { resource: &'static str, actual: usize },
     #[error("detached reference graph wire length overflowed")]
     WireLengthOverflow,
     #[error("detached reference graph has invalid magic")]
@@ -70,13 +71,9 @@ pub enum DetachedReferenceGraphError {
     TrailingBytes(usize),
     #[error("detached reference dynamic field name is not valid UTF-8")]
     InvalidFieldNameUtf8,
-    #[error(
-        "detached reference dynamic fields are not in canonical order: {previous:?} precedes {next:?}"
-    )]
+    #[error("detached reference dynamic fields are not in canonical order: {previous:?} precedes {next:?}")]
     NonCanonicalFieldOrder { previous: String, next: String },
-    #[error(
-        "detached reference root {root_index} targets local ID {local_id}, outside graph range 1..={node_count}"
-    )]
+    #[error("detached reference root {root_index} targets local ID {local_id}, outside graph range 1..={node_count}")]
     RootOutOfRange {
         root_index: usize,
         local_id: u32,
@@ -91,9 +88,7 @@ pub enum DetachedReferenceGraphError {
         local_id: u64,
         node_count: usize,
     },
-    #[error(
-        "detached reference node order is not canonical: expected local ID {expected}, encountered {actual}"
-    )]
+    #[error("detached reference node order is not canonical: expected local ID {expected}, encountered {actual}")]
     NonCanonicalNodeOrder { expected: usize, actual: usize },
     #[error("detached reference node {local_id} is unreachable from the selected roots")]
     UnreachableNode { local_id: usize },

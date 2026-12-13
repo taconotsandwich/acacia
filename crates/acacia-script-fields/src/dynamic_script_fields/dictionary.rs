@@ -1,3 +1,8 @@
+use crate::field_map::{DictionaryUpsertOutcome, HashCollectionError, HashCollectionSpec, validate_standalone};
+
+use super::encoding::encode_dictionary_payload;
+use super::{DynamicDictionaryEntry, DynamicScriptFields};
+
 impl DynamicScriptFields {
     /// Number of unique entries in a non-null dictionary field.
     pub fn dictionary_count(
@@ -75,8 +80,7 @@ impl DynamicScriptFields {
         validate_standalone(value_tag, value, false)?;
         let existing = {
             let payload = self.collection_bytes(type_id, field_name)?;
-            self.collection_index(type_id, field_name)?
-                .find(payload, key)?
+            self.collection_index(type_id, field_name)?.find(payload, key)?
         };
         if existing.is_some() && add_only {
             return Ok(DictionaryUpsertOutcome::AlreadyExists);
@@ -115,8 +119,7 @@ impl DynamicScriptFields {
         self.ensure_collection_index(type_id, field_name, spec)?;
         let existing = {
             let payload = self.collection_bytes(type_id, field_name)?;
-            self.collection_index(type_id, field_name)?
-                .find(payload, key)?
+            self.collection_index(type_id, field_name)?.find(payload, key)?
         };
         let Some(existing) = existing else {
             return Ok(false);
@@ -141,14 +144,9 @@ impl DynamicScriptFields {
         value_tag: u8,
         entry_index: usize,
     ) -> Result<Option<DynamicDictionaryEntry>, HashCollectionError> {
-        self.with_dictionary_entry(
-            type_id,
-            field_name,
-            key_tag,
-            value_tag,
-            entry_index,
-            |entry| entry.map(|(key, value)| (key.to_vec(), value.to_vec())),
-        )
+        self.with_dictionary_entry(type_id, field_name, key_tag, value_tag, entry_index, |entry| {
+            entry.map(|(key, value)| (key.to_vec(), value.to_vec()))
+        })
     }
 
     pub fn with_dictionary_entry<R>(
@@ -167,10 +165,7 @@ impl DynamicScriptFields {
         let Some(entry) = index.entries.get(entry_index) else {
             return Ok(callback(None));
         };
-        let value_range = entry
-            .value
-            .as_ref()
-            .ok_or(HashCollectionError::MalformedPayload)?;
+        let value_range = entry.value.as_ref().ok_or(HashCollectionError::MalformedPayload)?;
         let key = payload
             .get(entry.key.start..entry.key.end)
             .ok_or(HashCollectionError::MalformedPayload)?;
@@ -191,15 +186,10 @@ impl DynamicScriptFields {
     ) -> Result<bool, HashCollectionError> {
         let spec = HashCollectionSpec::Dictionary { key_tag, value_tag };
         self.ensure_collection_index(type_id, field_name, spec)?;
-        if self
-            .collection_index(type_id, field_name)?
-            .entries
-            .is_empty()
-        {
+        if self.collection_index(type_id, field_name)?.entries.is_empty() {
             return Ok(false);
         }
         self.replace_collection(type_id, field_name, 0i32.to_le_bytes().to_vec(), spec)?;
         Ok(true)
     }
-
 }

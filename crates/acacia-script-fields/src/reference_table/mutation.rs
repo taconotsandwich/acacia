@@ -1,7 +1,21 @@
+use std::collections::BTreeMap;
+
+use crate::field_map::SerializedTypeOwnerKind;
+
+use super::GCHandle;
+use super::table_tail::ReferenceTableError;
+use super::types::ReferenceEdgeSlot;
+use super::types::ReferenceEdgeStorage;
+use super::types::ReferenceId;
+use super::types::ReferenceLayoutId;
+use super::types::ReferenceLink;
+use super::types::ReferenceOwnerId;
+use super::types::ReferencePayload;
+
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct DetachedReferenceNode {
-    concrete_type_id: u64,
-    payload: ReferencePayload,
+    pub(super) concrete_type_id: u64,
+    pub(super) payload: ReferencePayload,
 }
 
 impl DetachedReferenceNode {
@@ -23,17 +37,17 @@ impl DetachedReferenceNode {
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct AdoptedReference {
-    local_id: u64,
-    id: ReferenceId,
-    concrete_type_id: u64,
-    layout_id: ReferenceLayoutId,
+    pub(super) local_id: u64,
+    pub(super) id: ReferenceId,
+    pub(super) concrete_type_id: u64,
+    pub(super) layout_id: ReferenceLayoutId,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ReferenceMutationPatch {
-    field_name: String,
-    expected: Vec<u8>,
-    replacement: Vec<u8>,
+    pub(super) field_name: String,
+    pub(super) expected: Vec<u8>,
+    pub(super) replacement: Vec<u8>,
 }
 
 impl ReferenceMutationPatch {
@@ -60,9 +74,9 @@ impl ReferenceMutationPatch {
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct ReferenceMutationSource {
-    owner_kind: SerializedTypeOwnerKind,
-    owner_type_id: u64,
-    source_id: ReferenceId,
+    pub(super) owner_kind: SerializedTypeOwnerKind,
+    pub(super) owner_type_id: u64,
+    pub(super) source_id: ReferenceId,
 }
 
 impl ReferenceMutationSource {
@@ -97,8 +111,8 @@ impl ReferenceMutationSource {
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct ReferencePayloadFingerprint {
-    low: u64,
-    high: u64,
+    pub(super) low: u64,
+    pub(super) high: u64,
 }
 
 impl ReferencePayloadFingerprint {
@@ -117,12 +131,12 @@ impl ReferencePayloadFingerprint {
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ReferenceMutationRollback {
-    owner: ReferenceOwnerId,
-    revision: u64,
-    source: ReferenceMutationSource,
-    pre_payload_fingerprint: ReferencePayloadFingerprint,
-    post_payload_fingerprint: ReferencePayloadFingerprint,
-    adopted: Vec<AdoptedReference>,
+    pub(super) owner: ReferenceOwnerId,
+    pub(super) revision: u64,
+    pub(super) source: ReferenceMutationSource,
+    pub(super) pre_payload_fingerprint: ReferencePayloadFingerprint,
+    pub(super) post_payload_fingerprint: ReferencePayloadFingerprint,
+    pub(super) adopted: Vec<AdoptedReference>,
 }
 
 impl ReferenceMutationRollback {
@@ -171,9 +185,9 @@ impl ReferenceMutationRollback {
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ReferenceMutation {
-    payload: ReferencePayload,
-    adopted: Vec<AdoptedReference>,
-    rollback: ReferenceMutationRollback,
+    pub(super) payload: ReferencePayload,
+    pub(super) adopted: Vec<AdoptedReference>,
+    pub(super) rollback: ReferenceMutationRollback,
 }
 
 impl ReferenceMutation {
@@ -189,24 +203,13 @@ impl ReferenceMutation {
         &self.rollback
     }
 
-    pub fn into_parts(
-        self,
-    ) -> (
-        ReferencePayload,
-        Vec<AdoptedReference>,
-        ReferenceMutationRollback,
-    ) {
+    pub fn into_parts(self) -> (ReferencePayload, Vec<AdoptedReference>, ReferenceMutationRollback) {
         (self.payload, self.adopted, self.rollback)
     }
 }
 
 impl AdoptedReference {
-    pub const fn new(
-        local_id: u64,
-        id: ReferenceId,
-        concrete_type_id: u64,
-        layout_id: ReferenceLayoutId,
-    ) -> Self {
+    pub const fn new(local_id: u64, id: ReferenceId, concrete_type_id: u64, layout_id: ReferenceLayoutId) -> Self {
         Self {
             local_id,
             id,
@@ -234,15 +237,15 @@ impl AdoptedReference {
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ReferenceEntry {
-    concrete_type_id: u64,
-    layout_id: ReferenceLayoutId,
-    payload: ReferencePayload,
-    links: Vec<ReferenceLink>,
-    gc_handle: GCHandle,
-    owner_revision: u64,
-    fixed_revision: u64,
-    dynamic_revisions: BTreeMap<String, u64>,
-    dynamic_reference_indexes: BTreeMap<String, Vec<ReferenceFieldIndexEntry>>,
+    pub(super) concrete_type_id: u64,
+    pub(super) layout_id: ReferenceLayoutId,
+    pub(super) payload: ReferencePayload,
+    pub(super) links: Vec<ReferenceLink>,
+    pub(super) gc_handle: GCHandle,
+    pub(super) owner_revision: u64,
+    pub(super) fixed_revision: u64,
+    pub(super) dynamic_revisions: BTreeMap<String, u64>,
+    pub(super) dynamic_reference_indexes: BTreeMap<String, Vec<ReferenceFieldIndexEntry>>,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -316,13 +319,11 @@ impl ReferenceEntry {
     }
 
     pub fn dynamic_reference_index(&self, field_name: &str) -> Option<&[ReferenceFieldIndexEntry]> {
-        self.dynamic_reference_indexes
-            .get(field_name)
-            .map(Vec::as_slice)
+        self.dynamic_reference_indexes.get(field_name).map(Vec::as_slice)
     }
 }
 
-fn build_dynamic_reference_indexes(
+pub(super) fn build_dynamic_reference_indexes(
     links: &[ReferenceLink],
 ) -> Result<BTreeMap<String, Vec<ReferenceFieldIndexEntry>>, ReferenceTableError> {
     let mut indexes = BTreeMap::<String, Vec<ReferenceFieldIndexEntry>>::new();
@@ -331,9 +332,7 @@ fn build_dynamic_reference_indexes(
             continue;
         };
         let byte_offset = u32::try_from(link.byte_offset()).map_err(|_| {
-            ReferenceTableError::InvalidSchema(
-                "dynamic reference byte offset exceeds packet index range".to_owned(),
-            )
+            ReferenceTableError::InvalidSchema("dynamic reference byte offset exceeds packet index range".to_owned())
         })?;
         indexes
             .entry(field.clone())

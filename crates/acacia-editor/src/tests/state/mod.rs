@@ -12,7 +12,7 @@ use acacia_script_fields::field_map::{
     FieldMapResource, ReferenceBinding, ReferenceContract as FieldMapReferenceContract, ReferenceContractId,
     ReferenceFieldRole, ReferenceImplementer as FieldMapReferenceImplementer, ReferenceTypeEntry,
     SerializedTypeOwnerKind, dynamic_binary_to_value, dynamic_value_to_binary,
-    seal_field_map_metadata_layout_fingerprints,
+    reflection::seal_field_map_metadata_layout_fingerprints,
 };
 use uuid::Uuid;
 
