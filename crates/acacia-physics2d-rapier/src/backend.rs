@@ -1,22 +1,23 @@
-//! The rapier2d-backed implementation of [`PhysicsBackend2D`].
+//! The rapier2d-backed implementation of [`acacia_physics2d::backend::PhysicsBackend2D`].
 
-use std::any::Any;
+mod builders;
+mod physics_backend;
 
-use acacia_core::{BodyType, Entity, PhysicsEventPhase};
-use acacia_physics_rapier::common::configure_joint_limits_and_motor;
-use acacia_physics_rapier::dim2::{
-    RapierCore, body_type_to_rapier, combine_rule, interaction_groups, pos_angle_from_pose, pose_from_pos_angle,
-    vec2_from_rapier,
-};
-use acacia_physics2d::backend::{PhysicsBackend2D, PhysicsLiveEntities2D};
-use acacia_physics2d::components::{Collider2D, ColliderProps2D, Joint2D, JointType2D, Rigidbody2D};
+use acacia_core::Entity;
+use acacia_physics_rapier::dim2::RapierCore;
+use acacia_physics2d::components::{Collider2D, ColliderProps2D};
 use acacia_physics2d::events::{CollisionEvent2D, TriggerEvent2D};
-use acacia_physics2d::queries::{OverlapHit2D, PhysicsHit2D, PhysicsQuery2D, QueryShape2D, QueryTriggerMode2D};
-use acacia_physics2d::resources::force_buffer::ForceEntry2D;
+use acacia_physics2d::queries::{PhysicsQuery2D, QueryTriggerMode2D};
 use glam::Vec2;
-use rapier2d::parry::query::ShapeCastOptions;
-use rapier2d::prelude::*;
-use smallvec::SmallVec;
+use rapier2d::prelude::{
+    Collider, ColliderHandle, GenericJoint, ImpulseJointHandle, QueryFilter, RigidBody, RigidBodyHandle,
+};
+#[cfg(kani)]
+use rapier2d::prelude::{ColliderBuilder, Group, InteractionGroups, InteractionTestMode};
+
+use self::builders::build_rapier_collider;
+#[cfg(kani)]
+use self::builders::compute_interaction_groups;
 
 /// One rapier2d simulation context driving [`acacia_physics2d::PhysicsWorld2D`].
 pub struct RapierBackend2D {
@@ -137,19 +138,13 @@ impl Default for RapierBackend2D {
     }
 }
 
-::std::include!("backend/physics_backend/core.rs");
-::std::include!("backend/physics_backend/queries.rs");
-
-impl PhysicsBackend2D for RapierBackend2D {
-    physics_backend_core!();
-    physics_backend_queries!();
-}
-
-::std::include!("backend/builders.rs");
-
 #[cfg(test)]
 #[path = "tests/backend/mod.rs"]
 mod tests;
+
+#[cfg(kani)]
+#[path = "proofs/groups.rs"]
+mod group_proofs;
 
 #[cfg(kani)]
 #[path = "proofs/query.rs"]

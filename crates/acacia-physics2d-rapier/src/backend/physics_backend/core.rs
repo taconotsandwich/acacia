@@ -1,5 +1,22 @@
-macro_rules! physics_backend_core {
-    () => {
+use std::any::Any;
+
+use acacia_core::{Entity, PhysicsEventPhase};
+use acacia_physics_rapier::dim2::{body_type_to_rapier, pos_angle_from_pose, pose_from_pos_angle, vec2_from_rapier};
+use acacia_physics2d::backend::{PhysicsBackend2D, PhysicsLiveEntities2D};
+use acacia_physics2d::components::{Collider2D, ColliderProps2D, Joint2D, Rigidbody2D};
+use acacia_physics2d::events::{CollisionEvent2D, TriggerEvent2D};
+use acacia_physics2d::queries::{OverlapHit2D, PhysicsHit2D, PhysicsQuery2D, QueryShape2D};
+use acacia_physics2d::resources::force_buffer::ForceEntry2D;
+use glam::Vec2;
+use smallvec::SmallVec;
+
+use super::super::RapierBackend2D;
+use super::super::builders::{
+    apply_mass_override, build_rapier_body, build_rapier_collider, build_rapier_joint_2d, compute_interaction_groups,
+};
+use super::queries;
+
+impl PhysicsBackend2D for RapierBackend2D {
     fn sync_entity(
         &mut self,
         entity: Entity,
@@ -269,5 +286,55 @@ macro_rules! physics_backend_core {
     fn trigger_events(&self) -> &[TriggerEvent2D] {
         &self.pending_trigger_events
     }
-    };
+
+    fn raycast(&self, origin: Vec2, dir: Vec2, max_distance: f32, query: PhysicsQuery2D) -> Option<PhysicsHit2D> {
+        queries::raycast(self, origin, dir, max_distance, query)
+    }
+
+    fn raycast_all(&self, origin: Vec2, dir: Vec2, max_distance: f32, query: PhysicsQuery2D) -> Vec<PhysicsHit2D> {
+        queries::raycast_all(self, origin, dir, max_distance, query)
+    }
+
+    fn shapecast(
+        &self,
+        shape: QueryShape2D,
+        origin: Vec2,
+        angle: f32,
+        dir: Vec2,
+        max_distance: f32,
+        query: PhysicsQuery2D,
+    ) -> Option<PhysicsHit2D> {
+        queries::shapecast(self, shape, origin, angle, dir, max_distance, query)
+    }
+
+    fn depenetration(
+        &self,
+        shape: QueryShape2D,
+        origin: Vec2,
+        angle: f32,
+        skin_width: f32,
+        query: PhysicsQuery2D,
+    ) -> Vec2 {
+        queries::depenetration(self, shape, origin, angle, skin_width, query)
+    }
+
+    fn overlap_circle(&self, center: Vec2, radius: f32, query: PhysicsQuery2D) -> Vec<OverlapHit2D> {
+        queries::overlap_circle(self, center, radius, query)
+    }
+
+    fn overlap_box(&self, center: Vec2, half_extents: Vec2, angle: f32, query: PhysicsQuery2D) -> Vec<OverlapHit2D> {
+        queries::overlap_box(self, center, half_extents, angle, query)
+    }
+
+    fn point_inside(&self, point: Vec2, query: PhysicsQuery2D) -> Vec<OverlapHit2D> {
+        queries::point_inside(self, point, query)
+    }
+
+    fn as_any(&self) -> &dyn Any {
+        self
+    }
+
+    fn as_any_mut(&mut self) -> &mut dyn Any {
+        self
+    }
 }
