@@ -1,4 +1,24 @@
-fn prepare_script(
+use acacia_ecs::World;
+use acacia_script_fields::field_map::FieldMapResource;
+use acacia_script_fields::reference_table::ReferenceMutationSource;
+use acacia_scripting_core::script_host::ScriptTypeId;
+use acacia_scripting_core::script_packet::transaction::PreparedReferenceTransaction;
+use acacia_scripting_core::script_packet::wire::{PacketStatus, PrepareSourceRecord};
+use acacia_scripting_core::script_type_map::ScriptTypeMap;
+use {acacia_script_fields::ScriptReferenceTable, acacia_scripting_core::ManagedScriptStore};
+
+use super::super::decode::{PacketFailure, PacketResult};
+use super::super::fetch::{copy_fixed, script_payload};
+use super::super::owner::{ScriptOwnerIdentity, ScriptPacketRevisionStore, entity_from_bits};
+use super::super::transaction::{PreparedEntry, PreparedScriptSource, PreparedSource, TransactionLock, staged_bytes};
+
+use super::mutation::{
+    build_mutation_patches, build_nodes, changed_field_ids, collect_script_roots, external_owner, revision_conflict,
+    script_dynamic_versions, stage_script_dynamic,
+};
+use super::{DecodedNode, DecodedPatch};
+
+pub(super) fn prepare_script(
     world: &mut World,
     request: PrepareSourceRecord,
     decoded_patches: &[DecodedPatch],
@@ -18,9 +38,7 @@ fn prepare_script(
             fields
                 .get_by_id(request.owner.concrete_type_id)
                 .cloned()
-                .ok_or_else(|| {
-                    PacketFailure::new(PacketStatus::NotFound, "script source type is unknown")
-                })?,
+                .ok_or_else(|| PacketFailure::new(PacketStatus::NotFound, "script source type is unknown"))?,
             fields
                 .script_packet_field_ids(request.owner.concrete_type_id)
                 .map_err(|error| PacketFailure::new(PacketStatus::Internal, error))?
@@ -40,19 +58,14 @@ fn prepare_script(
         let types = world.resource::<ScriptTypeMap>();
         let info = types
             .get(ScriptTypeId(request.owner.concrete_type_id))
-            .ok_or_else(|| {
-                PacketFailure::new(PacketStatus::NotFound, "script source is not registered")
-            })?;
+            .ok_or_else(|| PacketFailure::new(PacketStatus::NotFound, "script source is not registered"))?;
         info.field_blob_size
     };
     let script_type_id = ScriptTypeId(request.owner.concrete_type_id);
-    let attachment = world
-        .get_resource::<ManagedScriptStore>()
-        .and_then(|store| {
-            let entry = store.get(entity, script_type_id)?;
-            (entry.slot().gc_handle != 0 && entry.attachment_identity() != 0)
-                .then_some((entry.attachment_identity(), store.topology_revision()))
-        });
+    let attachment = world.get_resource::<ManagedScriptStore>().and_then(|store| {
+        let entry = store.get(entity, script_type_id)?;
+        (entry.slot().gc_handle != 0).then_some((entry.attachment_identity(), store.topology_revision()))
+    });
     let Some((attachment_identity, topology_revision)) = attachment else {
         return Err(PacketFailure::new(
             PacketStatus::NotFound,
@@ -74,22 +87,16 @@ fn prepare_script(
         .observe(identity, &observed_versions)
         .map_err(|error| PacketFailure::new(PacketStatus::Internal, error.to_string()))?;
     if observed.changed {
-        super::advance_storage_epoch(world)
+        super::super::advance_storage_epoch(world)
             .map_err(|error| PacketFailure::new(PacketStatus::Internal, error.to_string()))?;
     }
     if observed.owner_revision != request.expected_owner_revision {
-        return Err(revision_conflict(
-            "script source owner revision changed before PREPARE",
-        ));
+        return Err(revision_conflict("script source owner revision changed before PREPARE"));
     }
     let existing_table = world.get_component::<ScriptReferenceTable>(entity);
-    let actual_graph_revision = existing_table
-        .as_deref()
-        .map_or(1, |table| table.graph_revision());
+    let actual_graph_revision = existing_table.as_deref().map_or(1, |table| table.graph_revision());
     if actual_graph_revision != request.expected_graph_revision {
-        return Err(revision_conflict(
-            "script reference graph changed before PREPARE",
-        ));
+        return Err(revision_conflict("script reference graph changed before PREPARE"));
     }
     if existing_table.is_none() && request.external_table_owner_id != 0 {
         return Err(PacketFailure::new(
@@ -133,7 +140,7 @@ fn prepare_script(
             &nodes,
         )
     }
-    .map_err(super::transaction::map_transaction_error)?;
+    .map_err(super::super::transaction::map_transaction_error)?;
     drop(existing_table);
     let roots = collect_script_roots(
         world,
@@ -143,7 +150,7 @@ fn prepare_script(
     )?;
     transaction
         .stage_mark_and_sweep(&roots)
-        .map_err(super::transaction::map_transaction_error)?;
+        .map_err(super::super::transaction::map_transaction_error)?;
     let (staged_dynamic, dynamic_commits) = stage_script_dynamic(
         world,
         entity,
@@ -156,12 +163,7 @@ fn prepare_script(
     let changed = fixed_changed || dynamic_commits.iter().any(|entry| entry.2);
     let revision_commit = world
         .resource::<ScriptPacketRevisionStore>()
-        .prepare_commit_patch(
-            identity,
-            fixed_changed,
-            &dynamic_commits,
-            changed,
-        )
+        .prepare_commit_patch(identity, fixed_changed, &dynamic_commits, changed)
         .map_err(|error| PacketFailure::new(PacketStatus::Internal, error.to_string()))?;
     let predicted = revision_commit.result();
     let created_table = table_absent && !transaction.staged_table().is_empty();

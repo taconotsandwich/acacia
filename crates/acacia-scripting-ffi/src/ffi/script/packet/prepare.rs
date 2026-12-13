@@ -1,37 +1,23 @@
-use std::collections::{BTreeMap, BTreeSet};
+mod decode;
+mod mutation;
+mod reference;
+mod script;
 
 use acacia_ecs::World;
-use acacia_script_fields::field_map::{
-    FieldBlobEntry, FieldMapResource, element_fixed_size, validate_dynamic_field_payload,
-};
-use acacia_script_fields::reference_table::{
-    DetachedReferenceNode, ReferenceId, ReferenceMutationPatch, ReferenceMutationSource, ReferenceOwnerId,
-    ReferencePayload, ReferenceRoot,
-};
-use acacia_scripting_core::script_host::ScriptTypeId;
-use acacia_scripting_core::script_packet::limits::ensure_owner_payload_bytes;
-use acacia_scripting_core::script_packet::transaction::PreparedReferenceTransaction;
+use acacia_scripting_core::script_packet::revision::ScriptStorageEpoch;
 use acacia_scripting_core::script_packet::wire::{
-    AdoptionField, AdoptionNode, MutationPatch, OwnerKind, PATCH_FLAG_DETACHED_REFERENCE_IDS,
-    PREPARE_RECEIPT_FLAG_CREATED_TABLE, PREPARE_RECEIPT_FLAG_HAS_RETIREMENTS, PREPARE_RECEIPT_FLAG_NO_TABLE,
-    PacketStatus, PacketView, PrepareReceipt, PrepareSourceRecord, WireRange, WireRecord,
-};
-use acacia_scripting_core::script_type_map::ScriptTypeMap;
-use {
-    acacia_script_fields::field_map::FieldStorage, acacia_scripting_core::script_packet::revision::ScriptStorageEpoch,
-};
-use {
-    acacia_script_fields::{DynamicFieldValue, DynamicScriptFields, PendingScriptFields, ScriptReferenceTable},
-    acacia_scripting_core::ManagedScriptStore,
+    AdoptionField, AdoptionNode, MutationPatch, OwnerKind, PREPARE_RECEIPT_FLAG_CREATED_TABLE,
+    PREPARE_RECEIPT_FLAG_HAS_RETIREMENTS, PREPARE_RECEIPT_FLAG_NO_TABLE, PacketStatus, PacketView, PrepareReceipt,
+    PrepareSourceRecord, WireRecord,
 };
 
 use super::decode::{PacketFailure, PacketResult, ResponseEncoder, validate_top_level};
-use super::fetch::{copy_fixed, script_payload};
-use super::owner::{ScriptOwnerIdentity, ScriptPacketRevisionStore, entity_from_bits, validate_script_attachment};
-use super::transaction::{
-    PreparedEntry, PreparedScriptSource, PreparedSource, PreparedTransactionRegistry, TransactionLock, digest_to_wire,
-    require_active_serial, staged_bytes,
-};
+use super::owner::validate_script_attachment;
+use super::transaction::{PreparedTransactionRegistry, digest_to_wire, require_active_serial};
+
+use self::decode::decode_body;
+use self::reference::prepare_reference;
+use self::script::prepare_script;
 
 const _: () = assert!(PrepareReceipt::SIZE <= PrepareSourceRecord::SIZE);
 
@@ -123,8 +109,3 @@ pub(super) fn handle(view: &PacketView<'_>, world: &mut World) -> PacketResult<V
     }
     encoded
 }
-
-include!("prepare/decode.rs");
-include!("prepare/script.rs");
-include!("prepare/reference.rs");
-include!("prepare/mutation.rs");

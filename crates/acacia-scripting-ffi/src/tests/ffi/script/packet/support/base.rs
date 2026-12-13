@@ -19,7 +19,7 @@ pub(crate) use acacia_scripting_core::managed_dispatch::{
 pub(crate) use acacia_scripting_core::script_packet::ScriptStorageEpoch;
 pub(crate) use acacia_scripting_core::script_packet::transaction::PreparedTransactionState;
 pub(crate) use acacia_scripting_core::script_packet::wire::{
-    AdoptionIdentity, AdoptionNode, CommitBody, CommitHandleRecord, CommitReceipt,
+    AdoptionField, AdoptionIdentity, AdoptionNode, CommitBody, CommitHandleRecord, CommitReceipt,
     DYNAMIC_FIELD_FLAG_CONTAINS_REFERENCES, DYNAMIC_FIELD_FLAG_IS_NULL, Digest128, DispatchControlRecord,
     DynamicFieldRecord, FETCH_FLAG_ALL_DYNAMIC_FIELDS, FETCH_FLAG_FIXED_BLOB, FETCH_FLAG_METADATA_ONLY,
     FETCH_FLAG_RESOLVE_REFERENCES, FetchQuery, INSTALL_HANDLE_RESULT_FLAG_EXISTING_WINNER,

@@ -1,17 +1,15 @@
+mod response;
+
 use std::collections::{BTreeMap, HashSet};
 
 use acacia_ecs::World;
-use acacia_script_fields::field_map::{
-    DynamicFieldEntry, DynamicFieldKind, FieldBlobEntry, FieldMapResource, SerializedTypeOwnerKind,
-};
-use acacia_script_fields::reference_table::{ReferenceEdgeSlot, ReferenceEdgeStorage, ReferenceId, ReferencePayload};
+use acacia_script_fields::field_map::{DynamicFieldEntry, FieldBlobEntry, FieldMapResource};
+use acacia_script_fields::reference_table::{ReferenceId, ReferencePayload};
 use acacia_scripting_core::script_host::ScriptTypeId;
 use acacia_scripting_core::script_packet::wire::{
-    DYNAMIC_FIELD_FLAG_CONTAINS_REFERENCES, DYNAMIC_FIELD_FLAG_IS_NULL, DynamicEncoding, DynamicFieldRecord,
-    FETCH_FLAG_ALL_DYNAMIC_FIELDS, FETCH_FLAG_FIXED_BLOB, FETCH_FLAG_METADATA_ONLY, FETCH_FLAG_RESOLVE_REFERENCES,
-    FetchQuery, OwnerKey, OwnerKind, OwnerSnapshot, PACKET_FLAG_UNCHANGED, PacketStatus, PacketView,
-    RESOLVED_REFERENCE_FLAG_HANDLE_PRESENT, RESOLVED_REFERENCE_FLAG_NAME_PRESENT, RESOLVED_REFERENCE_FLAG_NULL,
-    ReferenceRole, ResolvedReferenceRecord, WireRange, read_u32,
+    FETCH_FLAG_ALL_DYNAMIC_FIELDS, FETCH_FLAG_FIXED_BLOB, FETCH_FLAG_RESOLVE_REFERENCES, FetchQuery, OwnerKey,
+    OwnerKind, OwnerSnapshot, PACKET_FLAG_UNCHANGED, PacketStatus, PacketView, ResolvedReferenceRecord, WireRange,
+    read_u32,
 };
 use acacia_scripting_core::script_type_map::ScriptTypeMap;
 use {acacia_script_fields::ScriptReferenceTable, acacia_scripting_core::ManagedScriptStore};
@@ -21,6 +19,8 @@ use {
 
 use super::decode::{PacketFailure, PacketResult, ResponseEncoder, validate_top_level};
 use super::owner::{ScriptOwnerIdentity, ScriptPacketRevisionStore, entity_from_bits, validate_script_attachment};
+
+use self::response::{encode_response, resolve_references};
 
 struct DynamicValue {
     field_id: u32,
@@ -448,5 +448,3 @@ pub(super) fn script_payload(
     }
     Ok(ReferencePayload::new(fixed, dynamic))
 }
-
-include!("fetch/response.rs");

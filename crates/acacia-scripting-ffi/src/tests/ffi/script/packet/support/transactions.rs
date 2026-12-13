@@ -106,6 +106,13 @@ pub(crate) fn prepare_patches_packet(
     packet
 }
 
+pub(crate) struct TestAdoptionField<'a> {
+    pub(crate) local_reference_id: u32,
+    pub(crate) field_id: u32,
+    pub(crate) flags: u32,
+    pub(crate) data: &'a [u8],
+}
+
 pub(crate) fn prepare_adoption_packet(
     owner: OwnerKey,
     expected_owner_revision: u64,
@@ -114,8 +121,46 @@ pub(crate) fn prepare_adoption_packet(
     expected_reference_layout: u64,
     request_id: u64,
 ) -> Vec<u8> {
-    let used = 256usize;
-    let mut packet = vec![0; 512];
+    prepare_adoption_packet_with_fields(
+        owner,
+        expected_owner_revision,
+        expected_graph_revision,
+        field_revision,
+        expected_reference_layout,
+        &[],
+        request_id,
+    )
+}
+
+pub(crate) fn prepare_adoption_packet_with_fields(
+    owner: OwnerKey,
+    expected_owner_revision: u64,
+    expected_graph_revision: u64,
+    field_revision: u64,
+    expected_reference_layout: u64,
+    fields: &[TestAdoptionField<'_>],
+    request_id: u64,
+) -> Vec<u8> {
+    let node_fields_offset = if fields.is_empty() { 0 } else { 232 };
+    let mut cursor = 232 + fields.len() * AdoptionField::SIZE;
+    let replacement_offset = cursor;
+    cursor += 8;
+    let fixed_offset = cursor;
+    cursor += 16;
+    let mut field_ranges = Vec::with_capacity(fields.len());
+    for field in fields {
+        if field.data.is_empty() {
+            field_ranges.push((0u32, 0u32));
+        } else {
+            cursor = (cursor + 7) & !7;
+            let data_offset = cursor as u32;
+            let data_length = field.data.len() as u32;
+            cursor += field.data.len();
+            field_ranges.push((data_offset, data_length));
+        }
+    }
+    let used = cursor;
+    let mut packet = vec![0; used.max(512)];
     PrepareSourceRecord {
         owner,
         expected_owner_revision,
@@ -125,8 +170,8 @@ pub(crate) fn prepare_adoption_packet(
         patch_count: 1,
         nodes_offset: 192,
         node_count: 1,
-        node_fields_offset: 0,
-        node_field_count: 0,
+        node_fields_offset,
+        node_field_count: fields.len() as u32,
     }
     .encode(&mut packet[64..160])
     .unwrap();
@@ -134,7 +179,7 @@ pub(crate) fn prepare_adoption_packet(
         field_id: 1,
         flags: PATCH_FLAG_DETACHED_REFERENCE_IDS,
         expected_field_revision: field_revision,
-        replacement_offset: 232,
+        replacement_offset: replacement_offset as u32,
         replacement_length: 8,
     }
     .encode(&mut packet[160..192])
@@ -144,19 +189,38 @@ pub(crate) fn prepare_adoption_packet(
         dynamic_start: 0,
         concrete_type_id: REFERENCE_TYPE,
         expected_layout_id: expected_reference_layout,
-        fixed_offset: 240,
+        fixed_offset: fixed_offset as u32,
         fixed_length: 16,
-        dynamic_count: 0,
+        dynamic_count: fields.len() as u32,
     }
     .encode(&mut packet[192..232])
     .unwrap();
-    packet[232..240].copy_from_slice(&1u64.to_le_bytes());
+    for (index, (field, &(data_offset, data_length))) in fields.iter().zip(&field_ranges).enumerate() {
+        let record_start = 232 + index * AdoptionField::SIZE;
+        AdoptionField {
+            local_reference_id: field.local_reference_id,
+            field_id: field.field_id,
+            data_offset,
+            data_length,
+            flags: 0,
+        }
+        .encode(&mut packet[record_start..record_start + AdoptionField::SIZE])
+        .unwrap();
+        if field.flags != 0 {
+            packet[record_start + 16..record_start + 20].copy_from_slice(&field.flags.to_le_bytes());
+        }
+        if !field.data.is_empty() {
+            let start = data_offset as usize;
+            packet[start..start + field.data.len()].copy_from_slice(field.data);
+        }
+    }
+    packet[replacement_offset..replacement_offset + 8].copy_from_slice(&1u64.to_le_bytes());
     let mut header = PacketHeader::request(Opcode::Prepare, request_id);
     header.used_bytes = used as u32;
     header.record_count = 1;
     header.records_offset = 64;
     header.payload_offset = 160;
-    header.payload_length = 96;
+    header.payload_length = (used - 160) as u32;
     header.encode(&mut packet).unwrap();
     packet
 }

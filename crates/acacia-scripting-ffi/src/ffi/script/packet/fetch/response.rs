@@ -1,4 +1,22 @@
-fn resolve_references(
+use std::collections::HashSet;
+
+use acacia_ecs::World;
+use acacia_script_fields::ScriptReferenceTable;
+use acacia_script_fields::field_map::{DynamicFieldKind, FieldMapResource, SerializedTypeOwnerKind};
+use acacia_script_fields::reference_table::{ReferenceEdgeSlot, ReferenceEdgeStorage, ReferencePayload};
+use acacia_scripting_core::script_packet::wire::{
+    DYNAMIC_FIELD_FLAG_CONTAINS_REFERENCES, DYNAMIC_FIELD_FLAG_IS_NULL, DynamicEncoding, DynamicFieldRecord,
+    FETCH_FLAG_ALL_DYNAMIC_FIELDS, FETCH_FLAG_FIXED_BLOB, FETCH_FLAG_METADATA_ONLY, FetchQuery, OwnerKey, OwnerKind,
+    OwnerSnapshot, PacketStatus, PacketView, RESOLVED_REFERENCE_FLAG_HANDLE_PRESENT,
+    RESOLVED_REFERENCE_FLAG_NAME_PRESENT, RESOLVED_REFERENCE_FLAG_NULL, ReferenceRole, ResolvedReferenceRecord,
+};
+
+use super::super::decode::{PacketFailure, PacketResult, ResponseEncoder};
+use super::super::owner::entity_from_bits;
+
+use super::{OwnerData, ResolvedValue};
+
+pub(super) fn resolve_references(
     world: &World,
     owner: OwnerKey,
     field_ids: &acacia_script_fields::field_map::DeterministicFieldIds,
@@ -29,35 +47,26 @@ fn resolve_references(
                 (field.as_str(), ReferenceRole::Fixed)
             }
             ReferenceEdgeSlot::Dynamic { field, .. } => {
-                let field_id = field_ids.id_for_name(field).ok_or_else(|| {
-                    PacketFailure::new(PacketStatus::Internal, "reference role has no field ID")
-                })?;
+                let field_id = field_ids
+                    .id_for_name(field)
+                    .ok_or_else(|| PacketFailure::new(PacketStatus::Internal, "reference role has no field ID"))?;
                 if !include_all_dynamic && !requested.contains(&field_id) {
                     continue;
                 }
                 let role = match role.storage() {
-                    ReferenceEdgeStorage::Array
-                    | ReferenceEdgeStorage::List
-                    | ReferenceEdgeStorage::Set => ReferenceRole::DynamicElement,
-                    ReferenceEdgeStorage::Direct | ReferenceEdgeStorage::DictionaryValue => {
-                        ReferenceRole::DynamicValue
+                    ReferenceEdgeStorage::Array | ReferenceEdgeStorage::List | ReferenceEdgeStorage::Set => {
+                        ReferenceRole::DynamicElement
                     }
+                    ReferenceEdgeStorage::Direct | ReferenceEdgeStorage::DictionaryValue => ReferenceRole::DynamicValue,
                 };
                 (field.as_str(), role)
             }
         };
         let field_id = field_ids.id_for_name(field_name).ok_or_else(|| {
-            PacketFailure::new(
-                PacketStatus::Internal,
-                "reference role has no deterministic field ID",
-            )
+            PacketFailure::new(PacketStatus::Internal, "reference role has no deterministic field ID")
         })?;
-        let wire_offset = u32::try_from(role.byte_offset()).map_err(|_| {
-            PacketFailure::new(
-                PacketStatus::LimitExceeded,
-                "reference byte offset exceeds u32",
-            )
-        })?;
+        let wire_offset = u32::try_from(role.byte_offset())
+            .map_err(|_| PacketFailure::new(PacketStatus::LimitExceeded, "reference byte offset exceeds u32"))?;
         if role.target().is_null() {
             resolved.push(ResolvedValue {
                 record: ResolvedReferenceRecord {
@@ -78,20 +87,15 @@ fn resolve_references(
             });
             continue;
         }
-        let table = table.as_deref().ok_or_else(|| {
-            PacketFailure::new(
-                PacketStatus::IdentityMismatch,
-                "nonnull RID has no reference table",
-            )
-        })?;
-        let target = table.get(role.target()).ok_or_else(|| {
-            PacketFailure::new(PacketStatus::IdentityMismatch, "RID target is absent")
-        })?;
+        let table = table
+            .as_deref()
+            .ok_or_else(|| PacketFailure::new(PacketStatus::IdentityMismatch, "nonnull RID has no reference table"))?;
+        let target = table
+            .get(role.target())
+            .ok_or_else(|| PacketFailure::new(PacketStatus::IdentityMismatch, "RID target is absent"))?;
         let name = table
             .canonical_reference_type_name(target.concrete_type_id())
-            .ok_or_else(|| {
-                PacketFailure::new(PacketStatus::Internal, "target type name is absent")
-            })?
+            .ok_or_else(|| PacketFailure::new(PacketStatus::Internal, "target type name is absent"))?
             .to_owned();
         let mut target_flags = RESOLVED_REFERENCE_FLAG_NAME_PRESENT;
         if target.gc_handle().0 != 0 {
@@ -123,14 +127,13 @@ fn resolve_references(
         )
     });
     for (index, value) in resolved.iter_mut().enumerate() {
-        value.record.occurrence_id = u32::try_from(index + 1).map_err(|_| {
-            PacketFailure::new(PacketStatus::LimitExceeded, "reference occurrence overflow")
-        })?;
+        value.record.occurrence_id = u32::try_from(index + 1)
+            .map_err(|_| PacketFailure::new(PacketStatus::LimitExceeded, "reference occurrence overflow"))?;
     }
     Ok(resolved)
 }
 
-fn encode_response(
+pub(super) fn encode_response(
     view: &PacketView<'_>,
     query: FetchQuery,
     data: &mut OwnerData,
@@ -138,10 +141,8 @@ fn encode_response(
 ) -> PacketResult<Vec<u8>> {
     let metadata_only = query.flags & FETCH_FLAG_METADATA_ONLY != 0;
     let mut response = ResponseEncoder::new::<OwnerSnapshot>(view.header(), 0, storage_epoch, 1)?;
-    let (dynamic_offset, dynamic_count) =
-        response.reserve_records::<DynamicFieldRecord>(data.dynamic.len())?;
-    let (resolved_offset, resolved_count) =
-        response.reserve_records::<ResolvedReferenceRecord>(data.resolved.len())?;
+    let (dynamic_offset, dynamic_count) = response.reserve_records::<DynamicFieldRecord>(data.dynamic.len())?;
+    let (resolved_offset, resolved_count) = response.reserve_records::<ResolvedReferenceRecord>(data.resolved.len())?;
     let (fixed_offset, fixed_length) = if metadata_only {
         (0, 0)
     } else {
@@ -182,8 +183,7 @@ fn encode_response(
         }
         response.set_reserved_record(resolved_offset, index, &value.record)?;
     }
-    let (canonical_name_offset, canonical_name_length) =
-        response.append_bytes(data.canonical_name.as_bytes())?;
+    let (canonical_name_offset, canonical_name_length) = response.append_bytes(data.canonical_name.as_bytes())?;
     response.set_top_record(
         0,
         &OwnerSnapshot {

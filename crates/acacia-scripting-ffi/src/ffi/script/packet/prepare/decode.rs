@@ -1,12 +1,18 @@
-fn decode_body(
+use acacia_scripting_core::script_packet::limits::ensure_owner_payload_bytes;
+use acacia_scripting_core::script_packet::wire::{
+    AdoptionField, AdoptionNode, MutationPatch, PATCH_FLAG_DETACHED_REFERENCE_IDS, PacketStatus, PacketView,
+    PrepareSourceRecord, WireRange,
+};
+
+use super::super::decode::{PacketFailure, PacketResult};
+
+use super::{DecodedNode, DecodedNodeField, DecodedPatch};
+
+pub(super) fn decode_body(
     view: &PacketView<'_>,
     source: PrepareSourceRecord,
 ) -> PacketResult<(Vec<DecodedPatch>, Vec<DecodedNode>)> {
-    let patch_records = view.records::<MutationPatch>(
-        source.patches_offset,
-        source.patch_count,
-        "PREPARE patches",
-    )?;
+    let patch_records = view.records::<MutationPatch>(source.patches_offset, source.patch_count, "PREPARE patches")?;
     if patch_records
         .windows(2)
         .any(|pair| pair[0].field_id >= pair[1].field_id)
@@ -25,11 +31,8 @@ fn decode_body(
             "PREPARE patches require detached-reference encoding",
         ));
     }
-    let node_records = view.records::<AdoptionNode>(
-        source.nodes_offset,
-        source.node_count,
-        "PREPARE adoption nodes",
-    )?;
+    let node_records =
+        view.records::<AdoptionNode>(source.nodes_offset, source.node_count, "PREPARE adoption nodes")?;
     let field_records = view.records::<AdoptionField>(
         source.node_fields_offset,
         source.node_field_count,
@@ -37,16 +40,8 @@ fn decode_body(
     )?;
 
     let mut ranges = vec![
-        WireRange::records::<MutationPatch>(
-            source.patches_offset,
-            source.patch_count,
-            "PREPARE patches",
-        )?,
-        WireRange::records::<AdoptionNode>(
-            source.nodes_offset,
-            source.node_count,
-            "PREPARE adoption nodes",
-        )?,
+        WireRange::records::<MutationPatch>(source.patches_offset, source.patch_count, "PREPARE patches")?,
+        WireRange::records::<AdoptionNode>(source.nodes_offset, source.node_count, "PREPARE adoption nodes")?,
         WireRange::records::<AdoptionField>(
             source.node_fields_offset,
             source.node_field_count,
@@ -72,9 +67,7 @@ fn decode_body(
         }
         let field_end = field_cursor
             .checked_add(node.dynamic_count as usize)
-            .ok_or_else(|| {
-                PacketFailure::new(PacketStatus::LimitExceeded, "adoption field range overflow")
-            })?;
+            .ok_or_else(|| PacketFailure::new(PacketStatus::LimitExceeded, "adoption field range overflow"))?;
         let fields = field_records.get(field_cursor..field_end).ok_or_else(|| {
             PacketFailure::new(
                 PacketStatus::InvalidPacket,
@@ -84,9 +77,7 @@ fn decode_body(
         if fields
             .iter()
             .any(|field| field.local_reference_id != node.local_reference_id || field.flags != 0)
-            || fields
-                .windows(2)
-                .any(|pair| pair[0].field_id >= pair[1].field_id)
+            || fields.windows(2).any(|pair| pair[0].field_id >= pair[1].field_id)
         {
             return Err(PacketFailure::new(
                 PacketStatus::InvalidPacket,
@@ -164,11 +155,7 @@ fn decode_body(
             .map(|field| {
                 Ok(DecodedNodeField {
                     data: view
-                        .byte_range(
-                            field.data_offset,
-                            field.data_length,
-                            "PREPARE adoption field bytes",
-                        )?
+                        .byte_range(field.data_offset, field.data_length, "PREPARE adoption field bytes")?
                         .to_vec(),
                     wire: field,
                 })
@@ -176,32 +163,22 @@ fn decode_body(
             .collect::<PacketResult<Vec<_>>>()?;
         nodes.push(DecodedNode {
             fixed: view
-                .byte_range(
-                    wire.fixed_offset,
-                    wire.fixed_length,
-                    "PREPARE adoption fixed bytes",
-                )?
+                .byte_range(wire.fixed_offset, wire.fixed_length, "PREPARE adoption fixed bytes")?
                 .to_vec(),
             fields,
             wire,
         });
     }
-    let staged_owner_bytes = patches
-        .iter()
-        .map(|patch| patch.replacement.len())
-        .chain(nodes.iter().flat_map(|node| {
-            std::iter::once(node.fixed.len())
-                .chain(node.fields.iter().map(|field| field.data.len()))
-        }))
-        .try_fold(0usize, |total, bytes| total.checked_add(bytes))
-        .ok_or_else(|| {
-            PacketFailure::new(
-                PacketStatus::LimitExceeded,
-                "PREPARE owner byte total overflow",
-            )
-        })?;
+    let staged_owner_bytes =
+        patches
+            .iter()
+            .map(|patch| patch.replacement.len())
+            .chain(nodes.iter().flat_map(|node| {
+                std::iter::once(node.fixed.len()).chain(node.fields.iter().map(|field| field.data.len()))
+            }))
+            .try_fold(0usize, |total, bytes| total.checked_add(bytes))
+            .ok_or_else(|| PacketFailure::new(PacketStatus::LimitExceeded, "PREPARE owner byte total overflow"))?;
     ensure_owner_payload_bytes(staged_owner_bytes)
         .map_err(|error| PacketFailure::new(PacketStatus::LimitExceeded, error.to_string()))?;
     Ok((patches, nodes))
 }
-
