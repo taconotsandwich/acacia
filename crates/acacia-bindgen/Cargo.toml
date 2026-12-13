@@ -19,6 +19,7 @@ required-features = ["ui"]
 
 [dependencies]
 acacia-api-desc = { path = "../acacia-api-desc", default-features = false }
+acacia-audio-plugin-api = { path = "../acacia-audio-plugin-api" }
 acacia-editor-protocol = { path = "../acacia-editor-protocol" }
 acacia-ui-style = { path = "../acacia-ui-style", optional = true }
 acacia-ui-api = { path = "../acacia-ui-api" }
@@ -28,7 +29,6 @@ thiserror.workspace = true
 xxhash-rust.workspace = true
 
 [dev-dependencies]
-acacia-audio-plugin-api = { path = "../acacia-audio-plugin-api" }
 insta.workspace = true
 tempfile.workspace = true
 toml = { workspace = true, features = ["display"] }

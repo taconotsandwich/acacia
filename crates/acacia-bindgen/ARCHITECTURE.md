@@ -104,10 +104,11 @@ output names. It never writes. `--plugin-api` writes one plugin's
 
 ## Dependencies
 
-- `acacia-api-desc` (component descriptor keys), `acacia-editor-protocol`
-  (`RouteId`), `acacia-ui-api` (the UI contract), `acacia-ui-style` under
-  `ui`. Third-party: `serde`, `toml`, `thiserror`, `xxhash-rust`.
-- Dev: `acacia-audio-plugin-api` for `audio_processor_abi`.
+- `acacia-api-desc` (component descriptor keys),
+  `acacia-audio-plugin-api` (`AUDIO_PROCESSOR_ABI_VERSION`, which the
+  browser bridge checks), `acacia-editor-protocol` (`RouteId`),
+  `acacia-ui-api` (the UI contract), `acacia-ui-style` under `ui`.
+  Third-party: `serde`, `toml`, `thiserror`, `xxhash-rust`.
 - Dependents: `acacia-build`, `acacia-editor-cli`,
   `acacia-audio-authoring-editor`, `acacia-audio-mixer-editor`,
   `acacia-audio-session-editor`; dev: `acacia-acceptance`.
