@@ -167,20 +167,56 @@ impl ProjectImportStore {
         let Some(manifest) = self.manifest(target) else {
             return Ok(None);
         };
-        let Some(output) = manifest.output(asset_id) else {
+        let Some(output) = manifest.published_output(asset_id) else {
             return Ok(None);
         };
-        Ok(Some(read::validated_output_path(&self.objects_root, output)?))
+        Ok(Some(read::validated_object_path(
+            &self.objects_root,
+            &output.object_sha256,
+        )?))
     }
 
     pub fn read_output(&self, target: &ImportTarget, asset_id: AssetId) -> Result<Option<Vec<u8>>, AssetRegistryError> {
         let Some(manifest) = self.manifest(target) else {
             return Ok(None);
         };
+        let Some(output) = manifest.published_output(asset_id) else {
+            return Ok(None);
+        };
+        Ok(Some(read::read_object_bytes(
+            &self.objects_root,
+            &output.object_sha256,
+        )?))
+    }
+
+    pub fn read_raw_output(
+        &self,
+        target: &ImportTarget,
+        asset_id: AssetId,
+    ) -> Result<Option<Vec<u8>>, AssetRegistryError> {
+        let Some(manifest) = self.manifest(target) else {
+            return Ok(None);
+        };
         let Some(output) = manifest.output(asset_id) else {
             return Ok(None);
         };
-        Ok(Some(read::read_output_bytes(&self.objects_root, output)?))
+        Ok(Some(read::read_object_bytes(
+            &self.objects_root,
+            &output.object_sha256,
+        )?))
+    }
+
+    pub fn read_shader_library(&self, target: &ImportTarget) -> Result<Option<Vec<u8>>, AssetRegistryError> {
+        let Some(manifest) = self.manifest(target) else {
+            return Ok(None);
+        };
+        let Some(library) = manifest.shader_library() else {
+            return Ok(None);
+        };
+        Ok(Some(read::read_object_bytes(
+            &self.objects_root,
+            &library.object_sha256,
+        )?))
     }
 
     /// The failed load of the output `target`'s manifest publishes for
@@ -191,10 +227,10 @@ impl ProjectImportStore {
         asset_id: AssetId,
         message: impl Into<String>,
     ) -> Option<FailedLoad> {
-        let output = self.manifest(target)?.output(asset_id)?;
+        let output = self.manifest(target)?.published_output(asset_id)?;
         Some(FailedLoad {
             asset_id,
-            object_sha256: output.object_sha256.clone(),
+            object_sha256: output.object_sha256,
             message: message.into(),
         })
     }

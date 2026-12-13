@@ -173,8 +173,16 @@ pub(super) fn load_generation(
         }
         for record in manifest.all_records() {
             for output in &record.outputs {
-                validate_output_reference(&layout.live_root, output)?;
+                validate_object_reference(&layout.live_root, &output.object_sha256)?;
             }
+        }
+        for compiled in manifest.compiled_outputs() {
+            if let Some(digest) = compiled.state.object_sha256() {
+                validate_object_reference(&layout.live_root, digest)?;
+            }
+        }
+        if let Some(library) = manifest.shader_library() {
+            validate_object_reference(&layout.live_root, &library.object_sha256)?;
         }
         manifests.insert(entry.target_key, manifest);
     }
@@ -188,10 +196,10 @@ pub(super) fn load_generation(
     ))
 }
 
-pub(super) fn validated_output_path(root: &Path, output: &ManifestOutput) -> Result<PathBuf, AssetRegistryError> {
-    let path = validate_output_reference(root, output)?;
+pub(super) fn validated_object_path(root: &Path, object_sha256: &Sha256Digest) -> Result<PathBuf, AssetRegistryError> {
+    let path = validate_object_reference(root, object_sha256)?;
     let file = open_confined_regular_file(root, &path, "project import object", FileAccess::Read)?;
-    if hash_reader(file)? != output.object_sha256 {
+    if &hash_reader(file)? != object_sha256 {
         return Err(AssetRegistryError::Import(format!(
             "object {} does not match its SHA-256 digest",
             path.display()
@@ -201,7 +209,7 @@ pub(super) fn validated_output_path(root: &Path, output: &ManifestOutput) -> Res
 }
 
 pub(super) fn output_is_valid(root: &Path, output: &ManifestOutput) -> Result<bool, AssetRegistryError> {
-    let path = validate_output_reference(root, output)?;
+    let path = validate_object_reference(root, &output.object_sha256)?;
     match std::fs::symlink_metadata(&path) {
         Ok(metadata) if metadata.file_type().is_file() => {}
         Ok(_) => {
@@ -230,18 +238,21 @@ pub(super) fn record_outputs_are_valid(root: &Path, record: &ImportRecord) -> Re
     Ok(valid)
 }
 
-pub(super) fn validate_output_reference(root: &Path, output: &ManifestOutput) -> Result<PathBuf, AssetRegistryError> {
-    let path = object_path(root, &output.object_sha256);
+pub(super) fn validate_object_reference(
+    root: &Path,
+    object_sha256: &Sha256Digest,
+) -> Result<PathBuf, AssetRegistryError> {
+    let path = object_path(root, object_sha256);
     validate_existing_components(root, &path)?;
     Ok(path)
 }
 
-pub(super) fn read_output_bytes(root: &Path, output: &ManifestOutput) -> Result<Vec<u8>, AssetRegistryError> {
-    let path = validate_output_reference(root, output)?;
+pub(super) fn read_object_bytes(root: &Path, object_sha256: &Sha256Digest) -> Result<Vec<u8>, AssetRegistryError> {
+    let path = validate_object_reference(root, object_sha256)?;
     let mut file = open_confined_regular_file(root, &path, "project import object", FileAccess::Read)?;
     let mut bytes = Vec::new();
     file.read_to_end(&mut bytes)?;
-    if hash_bytes(&bytes) != output.object_sha256 {
+    if &hash_bytes(&bytes) != object_sha256 {
         return Err(AssetRegistryError::Import(format!(
             "object {} does not match its SHA-256 digest",
             path.display()

@@ -338,3 +338,162 @@ fn collector_rejects_a_writer_after_object_publication_starts() {
         b"uncommitted"
     );
 }
+
+#[test]
+fn collector_keeps_compiled_outputs_last_good_and_shader_library_and_sweeps_superseded() {
+    use crate::{CompiledArtifactRef, CompiledOutput, CompiledOutputState, CompiledShaderLibrary};
+
+    let project = tempfile::tempdir().expect("project");
+    let active = target("linux");
+
+    let mut first = ProjectImportStore::begin_write(project.path()).expect("first writer");
+    let (ready_id, _, ready_raw) = add_output(&mut first, &active, "assets/ready.wgsl", b"raw-ready");
+    let (regressed_id, _, regressed_raw) = add_output(&mut first, &active, "assets/regressed.wgsl", b"raw-regressed");
+    let ready_v1 = publish_bytes(&first, "ready-v1.bin", b"compiled-ready-v1");
+    let last_good_v1 = publish_bytes(&first, "last-good-v1.bin", b"compiled-last-good-v1");
+    let library_v1 = publish_bytes(&first, "library-v1.acsl", b"compiled-library-v1");
+    first
+        .manifest_mut(&active)
+        .set_compiled_outputs(
+            vec![
+                CompiledOutput {
+                    asset_id: ready_id,
+                    type_name: "acacia.shader.shader".to_owned(),
+                    state: CompiledOutputState::Ready {
+                        object_sha256: ready_v1.clone(),
+                        dependencies: Vec::new(),
+                        input_sha256: ready_raw.clone(),
+                    },
+                },
+                CompiledOutput {
+                    asset_id: regressed_id,
+                    type_name: "acacia.shader.shader".to_owned(),
+                    state: CompiledOutputState::Failed {
+                        source_path: "assets/regressed.wgsl".to_owned(),
+                        message: "error v1".to_owned(),
+                        input_sha256: regressed_raw.clone(),
+                        last_good: Some(CompiledArtifactRef {
+                            object_sha256: last_good_v1.clone(),
+                            dependencies: Vec::new(),
+                        }),
+                    },
+                },
+            ],
+            Some(CompiledShaderLibrary {
+                object_sha256: library_v1.clone(),
+                backends: vec!["wgpu".to_owned()],
+                compilation_stamp: hash_bytes(b"stamp-v1"),
+            }),
+        )
+        .expect("set v1 compiled outputs");
+    let first_store = first.commit().expect("commit v1");
+    let first_generation = first_store.generation_sha256().expect("v1 generation").clone();
+
+    let mut collector = ProjectImportStore::begin_write(project.path()).expect("v1 collector");
+    assert_eq!(collector.collect_unreferenced_objects().expect("gc v1"), 0);
+    for digest in [&ready_raw, &regressed_raw, &ready_v1, &last_good_v1, &library_v1] {
+        assert_object_exists(&collector, digest);
+    }
+    drop(collector);
+
+    let mut second = ProjectImportStore::begin_write(project.path()).expect("second writer");
+    let ready_v2 = publish_bytes(&second, "ready-v2.bin", b"compiled-ready-v2");
+    let last_good_v2 = publish_bytes(&second, "last-good-v2.bin", b"compiled-last-good-v2");
+    let library_v2 = publish_bytes(&second, "library-v2.acsl", b"compiled-library-v2");
+    second
+        .manifest_mut(&active)
+        .set_compiled_outputs(
+            vec![
+                CompiledOutput {
+                    asset_id: ready_id,
+                    type_name: "acacia.shader.shader".to_owned(),
+                    state: CompiledOutputState::Ready {
+                        object_sha256: ready_v2.clone(),
+                        dependencies: Vec::new(),
+                        input_sha256: ready_raw.clone(),
+                    },
+                },
+                CompiledOutput {
+                    asset_id: regressed_id,
+                    type_name: "acacia.shader.shader".to_owned(),
+                    state: CompiledOutputState::Failed {
+                        source_path: "assets/regressed.wgsl".to_owned(),
+                        message: "error v2".to_owned(),
+                        input_sha256: regressed_raw.clone(),
+                        last_good: Some(CompiledArtifactRef {
+                            object_sha256: last_good_v2.clone(),
+                            dependencies: Vec::new(),
+                        }),
+                    },
+                },
+            ],
+            Some(CompiledShaderLibrary {
+                object_sha256: library_v2.clone(),
+                backends: vec!["wgpu".to_owned()],
+                compilation_stamp: hash_bytes(b"stamp-v2"),
+            }),
+        )
+        .expect("set v2 compiled outputs");
+    second.commit().expect("commit v2");
+
+    let orphans = publish_orphans(
+        project.path(),
+        &[
+            ("orphan-compiled.bin", b"orphan-compiled"),
+            ("orphan-library.acsl", b"orphan-library"),
+        ],
+    );
+    let mut collector = ProjectImportStore::begin_write(project.path()).expect("retained collector");
+    assert_eq!(collector.collect_unreferenced_objects().expect("sweep orphans"), 2);
+    for (_, path) in &orphans {
+        assert!(!path.exists());
+    }
+    for digest in [
+        &ready_raw,
+        &regressed_raw,
+        &ready_v1,
+        &last_good_v1,
+        &library_v1,
+        &ready_v2,
+        &last_good_v2,
+        &library_v2,
+    ] {
+        assert_object_exists(&collector, digest);
+    }
+    drop(collector);
+
+    std::fs::remove_dir_all(
+        project
+            .path()
+            .join("caches/imports/generations")
+            .join(first_generation.as_str()),
+    )
+    .expect("retire superseded v1 generation");
+
+    let mut collector = ProjectImportStore::begin_write(project.path()).expect("post-retire collector");
+    assert_eq!(
+        collector.collect_unreferenced_objects().expect("sweep superseded v1"),
+        3
+    );
+    for swept in [&ready_v1, &last_good_v1, &library_v1] {
+        assert!(!collector.object_path(swept).exists(), "expected {swept} to be swept");
+    }
+    for kept in [&ready_raw, &regressed_raw, &ready_v2, &last_good_v2, &library_v2] {
+        assert_object_exists(&collector, kept);
+    }
+    drop(collector);
+
+    let reopened = ProjectImportStore::open(project.path()).expect("reopen v2");
+    assert_eq!(
+        reopened.read_output(&active, ready_id).unwrap(),
+        Some(b"compiled-ready-v2".to_vec())
+    );
+    assert_eq!(
+        reopened.read_output(&active, regressed_id).unwrap(),
+        Some(b"compiled-last-good-v2".to_vec())
+    );
+    assert_eq!(
+        reopened.read_shader_library(&active).unwrap(),
+        Some(b"compiled-library-v2".to_vec())
+    );
+}

@@ -65,7 +65,10 @@ pub use importer_settings::{
 #[cfg(any(feature = "authoring", all(test, feature = "std")))]
 pub use kind::{asset_kind_for_extension, asset_type_for_path, model_source_extensions};
 #[cfg(any(feature = "authoring", all(test, feature = "std")))]
-pub use manifest::{IMPORT_MANIFEST_SCHEMA, ImportManifest, ImportRecord, ManifestOutput};
+pub use manifest::{
+    CompiledArtifactRef, CompiledOutput, CompiledOutputState, CompiledShaderLibrary, IMPORT_MANIFEST_SCHEMA,
+    ImportManifest, ImportRecord, ManifestOutput,
+};
 #[cfg(any(feature = "authoring", all(test, feature = "std")))]
 pub use node_instance::ProjectNodeInstanceSourceResolver;
 #[cfg(any(feature = "authoring", all(test, feature = "std")))]

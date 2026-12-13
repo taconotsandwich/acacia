@@ -133,3 +133,100 @@ fn rebasing_refuses_a_stale_current_generation_and_a_protected_source() {
     .expect("rebase over a protected source");
     assert_eq!(refused, None);
 }
+
+#[test]
+fn rebasing_refuses_changes_that_alter_compiled_outputs_or_shader_library() {
+    use crate::{CompiledOutput, CompiledOutputState, CompiledShaderLibrary};
+
+    let stage = |write: &ProjectImportWrite, name: &str, bytes: &[u8]| {
+        let savepoint = write.begin_savepoint().expect("savepoint");
+        let staged = savepoint.output_dir().join(name);
+        std::fs::write(&staged, bytes).expect("stage");
+        let prepared = savepoint.prepare(core::slice::from_ref(&staged)).expect("prepare");
+        let digest = prepared.outputs().next().unwrap().object_sha256().clone();
+        write.publish_savepoint(prepared).expect("publish");
+        digest
+    };
+
+    let history = history();
+    let linux = target("linux");
+    let mut write = ProjectImportStore::begin_write(history.project.path()).expect("compiled write");
+    let compiled_sha = stage(&write, "compiled.bin", b"compiled");
+    write
+        .manifest_mut(&linux)
+        .set_compiled_outputs(
+            vec![CompiledOutput {
+                asset_id: history.added,
+                type_name: "TestAsset".to_owned(),
+                state: CompiledOutputState::Ready {
+                    object_sha256: compiled_sha,
+                    dependencies: Vec::new(),
+                    input_sha256: history.added_object.clone(),
+                },
+            }],
+            None,
+        )
+        .expect("set compiled");
+    let with_compiled = commit(write);
+
+    let result = ProjectImportStore::rebase_independent_history(
+        history.project.path(),
+        &history.current,
+        &with_compiled,
+        &BTreeSet::from([history.historical.clone(), history.current.clone()]),
+        &BTreeSet::new(),
+    )
+    .expect("rebase compiled change");
+    assert_eq!(result, None);
+
+    let mut write = ProjectImportStore::begin_write(history.project.path()).expect("library write");
+    let library_sha = stage(&write, "library.acsl", b"library");
+    let existing = write.manifest(&linux).unwrap().compiled_outputs().cloned().collect();
+    write
+        .manifest_mut(&linux)
+        .set_compiled_outputs(
+            existing,
+            Some(CompiledShaderLibrary {
+                object_sha256: library_sha.clone(),
+                backends: vec!["wgpu".to_owned()],
+                compilation_stamp: hash_bytes(b"stamp"),
+            }),
+        )
+        .expect("set shader library");
+    let with_library = commit(write);
+
+    let library_result = ProjectImportStore::rebase_independent_history(
+        history.project.path(),
+        &with_compiled,
+        &with_library,
+        &BTreeSet::from([history.historical.clone(), with_compiled.clone()]),
+        &BTreeSet::new(),
+    )
+    .expect("rebase shader library change");
+    assert_eq!(library_result, None);
+
+    let android = target("android");
+    let mut write = ProjectImportStore::begin_write(history.project.path()).expect("new target library write");
+    write
+        .manifest_mut(&android)
+        .set_compiled_outputs(
+            Vec::new(),
+            Some(CompiledShaderLibrary {
+                object_sha256: library_sha,
+                backends: vec!["wgpu".to_owned()],
+                compilation_stamp: hash_bytes(b"android-stamp"),
+            }),
+        )
+        .expect("set new target library");
+    let with_android_library = commit(write);
+
+    let android_result = ProjectImportStore::rebase_independent_history(
+        history.project.path(),
+        &with_library,
+        &with_android_library,
+        &BTreeSet::from([history.historical, with_library.clone()]),
+        &BTreeSet::new(),
+    )
+    .expect("rebase new target with shader library");
+    assert_eq!(android_result, None);
+}

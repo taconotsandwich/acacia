@@ -356,3 +356,515 @@ fn malformed_current_manifest_and_unknown_schema_are_rejected() {
         format!("import manifest: unsupported version {UNSUPPORTED}; expected {IMPORT_MANIFEST_SCHEMA}")
     );
 }
+
+#[test]
+fn compiled_outputs_and_shader_library_round_trip_canonical_toml() {
+    let target = ImportTarget::standard("macos", ImportRole::Editor).unwrap();
+    let raw_id = AssetId::new();
+    let ready_id = AssetId::new();
+    let build_only_id = AssetId::new();
+    let failed_no_good_id = AssetId::new();
+    let failed_with_good_id = AssetId::new();
+
+    let mut manifest = ImportManifest::new(target.clone());
+    for (path, id) in [
+        ("assets/raw.bin", raw_id),
+        ("assets/ready.wgsl", ready_id),
+        ("assets/include.wgsl", build_only_id),
+        ("assets/broken.wgsl", failed_no_good_id),
+        ("assets/regressed.acaciadata", failed_with_good_id),
+    ] {
+        manifest.upsert(record(path, id, target.clone(), Vec::new())).unwrap();
+    }
+
+    // Empty compiled state is omitted from canonical TOML.
+    let without_compiled = manifest.to_toml().unwrap();
+    assert!(!without_compiled.contains("compiled_outputs"));
+    assert!(!without_compiled.contains("shader_library"));
+    assert_eq!(
+        ImportManifest::from_toml(&without_compiled).unwrap().to_toml().unwrap(),
+        without_compiled
+    );
+
+    let ready_compiled = CompiledOutput {
+        asset_id: ready_id,
+        type_name: "acacia.shader.shader".to_owned(),
+        state: CompiledOutputState::Ready {
+            object_sha256: hash_bytes(b"compiled ready"),
+            dependencies: vec![raw_id, raw_id],
+            input_sha256: hash_bytes(b"ready input"),
+        },
+    };
+    let build_only_compiled = CompiledOutput {
+        asset_id: build_only_id,
+        type_name: "acacia.shader.shader".to_owned(),
+        state: CompiledOutputState::BuildOnly {
+            input_sha256: hash_bytes(b"include input"),
+        },
+    };
+    let failed_no_good_compiled = CompiledOutput {
+        asset_id: failed_no_good_id,
+        type_name: "acacia.shader.shader".to_owned(),
+        state: CompiledOutputState::Failed {
+            source_path: "assets/broken.wgsl".to_owned(),
+            message: "assets/broken.wgsl:3:1\nexpected `;`".to_owned(),
+            input_sha256: hash_bytes(b"broken input"),
+            last_good: None,
+        },
+    };
+    let failed_with_good_compiled = CompiledOutput {
+        asset_id: failed_with_good_id,
+        type_name: "acacia.render.material_shader".to_owned(),
+        state: CompiledOutputState::Failed {
+            source_path: "assets/regressed.acaciadata".to_owned(),
+            message: "unknown uniform `tint`".to_owned(),
+            input_sha256: hash_bytes(b"regressed input"),
+            last_good: Some(CompiledArtifactRef {
+                object_sha256: hash_bytes(b"last good material"),
+                dependencies: vec![ready_id, raw_id, ready_id],
+            }),
+        },
+    };
+    let shader_library = CompiledShaderLibrary {
+        object_sha256: hash_bytes(b"project shader library"),
+        backends: vec!["wgpu".to_owned(), "metal".to_owned(), "wgpu".to_owned()],
+        compilation_stamp: hash_bytes(b"stamp-v1"),
+    };
+
+    let mut reversed = manifest.clone();
+    manifest
+        .set_compiled_outputs(
+            vec![
+                ready_compiled.clone(),
+                build_only_compiled.clone(),
+                failed_no_good_compiled.clone(),
+                failed_with_good_compiled.clone(),
+            ],
+            Some(shader_library.clone()),
+        )
+        .unwrap();
+    reversed
+        .set_compiled_outputs(
+            vec![
+                failed_with_good_compiled,
+                failed_no_good_compiled,
+                build_only_compiled,
+                ready_compiled,
+            ],
+            Some(CompiledShaderLibrary {
+                backends: vec!["metal".to_owned(), "wgpu".to_owned()],
+                ..shader_library
+            }),
+        )
+        .unwrap();
+
+    let serialized = manifest.to_toml().unwrap();
+    assert_eq!(serialized, reversed.to_toml().unwrap());
+    let reparsed = ImportManifest::from_toml(&serialized).unwrap();
+    assert_eq!(reparsed.to_toml().unwrap(), serialized);
+
+    assert_eq!(reparsed.compiled_outputs().count(), 4);
+    assert!(reparsed.compiled_output(raw_id).is_none());
+    assert!(matches!(
+        reparsed.compiled_output(ready_id).map(|entry| &entry.state),
+        Some(CompiledOutputState::Ready { dependencies, .. }) if dependencies == &vec![raw_id]
+    ));
+    assert!(reparsed.is_build_only(build_only_id));
+    assert!(!reparsed.is_build_only(raw_id));
+    assert!(!reparsed.is_build_only(ready_id));
+    assert!(!reparsed.is_build_only(failed_no_good_id));
+    assert!(!reparsed.is_build_only(failed_with_good_id));
+    assert!(!reparsed.is_build_only(AssetId::new()));
+    assert_eq!(
+        reparsed.shader_library().map(|lib| lib.backends.as_slice()),
+        Some(["metal".to_owned(), "wgpu".to_owned()].as_slice())
+    );
+    match reparsed.compiled_output(failed_no_good_id).map(|entry| &entry.state) {
+        Some(CompiledOutputState::Failed { message, last_good, .. }) => {
+            assert_eq!(message, "assets/broken.wgsl:3:1\nexpected `;`");
+            assert!(last_good.is_none());
+        }
+        other => panic!("unexpected failed_no_good state: {other:?}"),
+    }
+    let mut expected_good_deps = vec![ready_id, raw_id];
+    expected_good_deps.sort_by_key(AssetId::uuid);
+    match reparsed.compiled_output(failed_with_good_id).map(|entry| &entry.state) {
+        Some(CompiledOutputState::Failed {
+            last_good: Some(last_good),
+            ..
+        }) => {
+            assert_eq!(last_good.object_sha256, hash_bytes(b"last good material"));
+            assert_eq!(last_good.dependencies, expected_good_deps);
+        }
+        other => panic!("unexpected failed_with_good state: {other:?}"),
+    }
+}
+
+#[test]
+fn published_outputs_follow_the_publishing_rule() {
+    let target = ImportTarget::editor();
+    let raw_id = AssetId::new();
+    let ready_id = AssetId::new();
+    let build_only_id = AssetId::new();
+    let failed_no_good_id = AssetId::new();
+    let failed_with_good_id = AssetId::new();
+    let dep_id = AssetId::new();
+
+    let mut manifest = ImportManifest::new(target.clone());
+    for (path, id) in [
+        ("assets/raw.bin", raw_id),
+        ("assets/ready.wgsl", ready_id),
+        ("assets/include.wgsl", build_only_id),
+        ("assets/broken.wgsl", failed_no_good_id),
+        ("assets/regressed.acaciadata", failed_with_good_id),
+    ] {
+        manifest.upsert(record(path, id, target.clone(), Vec::new())).unwrap();
+    }
+
+    let raw_stage1 = manifest.output(raw_id).unwrap().clone();
+    let ready_stage1 = manifest.output(ready_id).unwrap().clone();
+    let ready_compiled_sha = hash_bytes(b"ready compiled");
+    let last_good_sha = hash_bytes(b"last good compiled");
+
+    manifest
+        .set_compiled_outputs(
+            vec![
+                CompiledOutput {
+                    asset_id: ready_id,
+                    type_name: "acacia.shader.shader".to_owned(),
+                    state: CompiledOutputState::Ready {
+                        object_sha256: ready_compiled_sha.clone(),
+                        dependencies: vec![dep_id],
+                        input_sha256: hash_bytes(b"ready in"),
+                    },
+                },
+                CompiledOutput {
+                    asset_id: build_only_id,
+                    type_name: "acacia.shader.shader".to_owned(),
+                    state: CompiledOutputState::BuildOnly {
+                        input_sha256: hash_bytes(b"include in"),
+                    },
+                },
+                CompiledOutput {
+                    asset_id: failed_no_good_id,
+                    type_name: "acacia.shader.shader".to_owned(),
+                    state: CompiledOutputState::Failed {
+                        source_path: "assets/broken.wgsl".to_owned(),
+                        message: "syntax error".to_owned(),
+                        input_sha256: hash_bytes(b"broken in"),
+                        last_good: None,
+                    },
+                },
+                CompiledOutput {
+                    asset_id: failed_with_good_id,
+                    type_name: "acacia.render.material_instance".to_owned(),
+                    state: CompiledOutputState::Failed {
+                        source_path: "assets/regressed.acaciadata".to_owned(),
+                        message: "bad property".to_owned(),
+                        input_sha256: hash_bytes(b"regressed in"),
+                        last_good: Some(CompiledArtifactRef {
+                            object_sha256: last_good_sha.clone(),
+                            dependencies: vec![ready_id],
+                        }),
+                    },
+                },
+            ],
+            None,
+        )
+        .unwrap();
+
+    assert_eq!(manifest.output(ready_id), Some(&ready_stage1));
+    assert_eq!(manifest.published_output(raw_id), Some(raw_stage1.clone()));
+    assert_eq!(
+        manifest.published_output(ready_id),
+        Some(ManifestOutput {
+            asset_id: ready_id,
+            subasset: None,
+            type_name: "acacia.shader.shader".to_owned(),
+            object_sha256: ready_compiled_sha,
+            dependencies: vec![dep_id],
+        })
+    );
+    assert_eq!(manifest.published_output(build_only_id), None);
+    assert_eq!(manifest.published_output(failed_no_good_id), None);
+    assert_eq!(
+        manifest.published_output(failed_with_good_id),
+        Some(ManifestOutput {
+            asset_id: failed_with_good_id,
+            subasset: None,
+            type_name: "acacia.render.material_instance".to_owned(),
+            object_sha256: last_good_sha,
+            dependencies: vec![ready_id],
+        })
+    );
+    assert_eq!(manifest.published_output(AssetId::new()), None);
+
+    let published = manifest.published_outputs();
+    assert_eq!(published.len(), 3);
+    assert_eq!(published, {
+        let mut expected = vec![
+            raw_stage1,
+            manifest.published_output(ready_id).unwrap(),
+            manifest.published_output(failed_with_good_id).unwrap(),
+        ];
+        expected.sort_by_key(|output| output.asset_id.uuid());
+        expected
+    });
+}
+
+#[test]
+fn set_compiled_outputs_rejects_unknown_assets_duplicates_and_invalid_fields() {
+    let target = ImportTarget::editor();
+    let known = AssetId::new();
+    let unknown = AssetId::new();
+    let mut manifest = ImportManifest::new(target.clone());
+    manifest
+        .upsert(record("assets/known.wgsl", known, target, Vec::new()))
+        .unwrap();
+
+    let initial_compiled = CompiledOutput {
+        asset_id: known,
+        type_name: "acacia.shader.shader".to_owned(),
+        state: CompiledOutputState::BuildOnly {
+            input_sha256: hash_bytes(b"initial"),
+        },
+    };
+    let initial_library = CompiledShaderLibrary {
+        object_sha256: hash_bytes(b"lib"),
+        backends: vec!["wgpu".to_owned()],
+        compilation_stamp: hash_bytes(b"stamp"),
+    };
+    manifest
+        .set_compiled_outputs(vec![initial_compiled.clone()], Some(initial_library.clone()))
+        .unwrap();
+
+    let unknown_err = manifest
+        .set_compiled_outputs(
+            vec![CompiledOutput {
+                asset_id: unknown,
+                type_name: "acacia.shader.shader".to_owned(),
+                state: CompiledOutputState::BuildOnly {
+                    input_sha256: hash_bytes(b"unknown"),
+                },
+            }],
+            None,
+        )
+        .unwrap_err();
+    assert!(matches!(unknown_err, AssetRegistryError::Import(_)));
+    assert_eq!(manifest.compiled_output(known), Some(&initial_compiled));
+    assert_eq!(manifest.shader_library(), Some(&initial_library));
+
+    let duplicate_err = manifest
+        .set_compiled_outputs(
+            vec![
+                initial_compiled.clone(),
+                CompiledOutput {
+                    asset_id: known,
+                    type_name: "acacia.shader.shader".to_owned(),
+                    state: CompiledOutputState::Ready {
+                        object_sha256: hash_bytes(b"dup"),
+                        dependencies: Vec::new(),
+                        input_sha256: hash_bytes(b"dup in"),
+                    },
+                },
+            ],
+            None,
+        )
+        .unwrap_err();
+    assert!(matches!(duplicate_err, AssetRegistryError::Duplicate(_)));
+    assert_eq!(manifest.compiled_output(known), Some(&initial_compiled));
+
+    assert!(
+        manifest
+            .set_compiled_outputs(
+                vec![CompiledOutput {
+                    asset_id: known,
+                    type_name: "acacia.shader.shader".to_owned(),
+                    state: CompiledOutputState::Ready {
+                        object_sha256: hash_bytes(b"self dep"),
+                        dependencies: vec![known],
+                        input_sha256: hash_bytes(b"in"),
+                    },
+                }],
+                None,
+            )
+            .is_err()
+    );
+    assert!(
+        manifest
+            .set_compiled_outputs(
+                vec![CompiledOutput {
+                    asset_id: known,
+                    type_name: "acacia.shader.shader".to_owned(),
+                    state: CompiledOutputState::Failed {
+                        source_path: "assets/known.wgsl".to_owned(),
+                        message: "error".to_owned(),
+                        input_sha256: hash_bytes(b"in"),
+                        last_good: Some(CompiledArtifactRef {
+                            object_sha256: hash_bytes(b"self dep"),
+                            dependencies: vec![known],
+                        }),
+                    },
+                }],
+                None,
+            )
+            .is_err()
+    );
+    assert!(
+        manifest
+            .set_compiled_outputs(
+                vec![CompiledOutput {
+                    asset_id: known,
+                    type_name: " ".to_owned(),
+                    state: CompiledOutputState::BuildOnly {
+                        input_sha256: hash_bytes(b"in"),
+                    },
+                }],
+                None,
+            )
+            .is_err()
+    );
+    assert!(
+        manifest
+            .set_compiled_outputs(
+                vec![CompiledOutput {
+                    asset_id: known,
+                    type_name: "acacia.shader.shader".to_owned(),
+                    state: CompiledOutputState::Failed {
+                        source_path: String::new(),
+                        message: "error".to_owned(),
+                        input_sha256: hash_bytes(b"in"),
+                        last_good: None,
+                    },
+                }],
+                None,
+            )
+            .is_err()
+    );
+    assert!(
+        manifest
+            .set_compiled_outputs(
+                vec![CompiledOutput {
+                    asset_id: known,
+                    type_name: "acacia.shader.shader".to_owned(),
+                    state: CompiledOutputState::Failed {
+                        source_path: "assets/known.wgsl".to_owned(),
+                        message: " \n\t ".to_owned(),
+                        input_sha256: hash_bytes(b"in"),
+                        last_good: None,
+                    },
+                }],
+                None,
+            )
+            .is_err()
+    );
+    assert!(
+        manifest
+            .set_compiled_outputs(
+                Vec::new(),
+                Some(CompiledShaderLibrary {
+                    object_sha256: hash_bytes(b"lib"),
+                    backends: vec![String::new()],
+                    compilation_stamp: hash_bytes(b"stamp"),
+                }),
+            )
+            .is_err()
+    );
+}
+
+#[test]
+fn removing_or_replacing_a_source_prunes_orphaned_compiled_outputs() {
+    let target = ImportTarget::editor();
+    let primary_id = AssetId::new();
+    let fragment = "variant/0";
+    let subasset_id = AssetId::subasset(primary_id, fragment);
+
+    let mut with_subasset = record("assets/shader.wgsl", primary_id, target.clone(), Vec::new());
+    with_subasset.outputs.push(ManifestOutput {
+        asset_id: subasset_id,
+        subasset: Some(fragment.to_owned()),
+        type_name: "TestAsset".to_owned(),
+        object_sha256: hash_bytes(b"subasset"),
+        dependencies: Vec::new(),
+    });
+
+    let mut manifest = ImportManifest::new(target.clone());
+    manifest.upsert(with_subasset).unwrap();
+    manifest
+        .set_compiled_outputs(
+            vec![
+                CompiledOutput {
+                    asset_id: primary_id,
+                    type_name: "acacia.shader.shader".to_owned(),
+                    state: CompiledOutputState::Ready {
+                        object_sha256: hash_bytes(b"primary compiled"),
+                        dependencies: Vec::new(),
+                        input_sha256: hash_bytes(b"primary in"),
+                    },
+                },
+                CompiledOutput {
+                    asset_id: subasset_id,
+                    type_name: "acacia.shader.shader".to_owned(),
+                    state: CompiledOutputState::BuildOnly {
+                        input_sha256: hash_bytes(b"sub in"),
+                    },
+                },
+            ],
+            None,
+        )
+        .unwrap();
+
+    manifest
+        .upsert(record("assets/shader.wgsl", primary_id, target.clone(), Vec::new()))
+        .unwrap();
+    assert!(manifest.compiled_output(primary_id).is_some());
+    assert!(manifest.compiled_output(subasset_id).is_none());
+    let round_tripped = ImportManifest::from_toml(&manifest.to_toml().unwrap()).unwrap();
+    assert!(round_tripped.compiled_output(primary_id).is_some());
+
+    // Moving a source to a new path also prunes dropped subassets' compiled outputs.
+    let mut moved_with_sub = record("assets/shader.wgsl", primary_id, target.clone(), Vec::new());
+    moved_with_sub.outputs.push(ManifestOutput {
+        asset_id: subasset_id,
+        subasset: Some(fragment.to_owned()),
+        type_name: "TestAsset".to_owned(),
+        object_sha256: hash_bytes(b"subasset"),
+        dependencies: Vec::new(),
+    });
+    manifest.upsert(moved_with_sub).unwrap();
+    manifest
+        .set_compiled_outputs(
+            vec![
+                CompiledOutput {
+                    asset_id: primary_id,
+                    type_name: "acacia.shader.shader".to_owned(),
+                    state: CompiledOutputState::Ready {
+                        object_sha256: hash_bytes(b"primary compiled"),
+                        dependencies: Vec::new(),
+                        input_sha256: hash_bytes(b"primary in"),
+                    },
+                },
+                CompiledOutput {
+                    asset_id: subasset_id,
+                    type_name: "acacia.shader.shader".to_owned(),
+                    state: CompiledOutputState::BuildOnly {
+                        input_sha256: hash_bytes(b"sub in"),
+                    },
+                },
+            ],
+            None,
+        )
+        .unwrap();
+    manifest
+        .upsert(record("assets/moved.wgsl", primary_id, target, Vec::new()))
+        .unwrap();
+    assert!(manifest.compiled_output(primary_id).is_some());
+    assert!(manifest.compiled_output(subasset_id).is_none());
+
+    let moved_key = AssetKey::project("assets/moved.wgsl").unwrap();
+    manifest.remove_source(&moved_key).unwrap();
+    assert!(manifest.compiled_output(primary_id).is_none());
+    assert_eq!(manifest.compiled_outputs().count(), 0);
+    let round_tripped = ImportManifest::from_toml(&manifest.to_toml().unwrap()).unwrap();
+    assert_eq!(round_tripped.compiled_outputs().count(), 0);
+}

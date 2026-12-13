@@ -1,7 +1,9 @@
+use alloc::collections::BTreeMap;
 use std::collections::{HashMap, HashSet};
 
 use acacia_core::AssetId;
 use serde::{Deserialize, Serialize};
+use uuid::Uuid;
 
 use crate::{
     AssetKey, ImportActionIdentity, ImportAssetDependency, ImportTarget, Sha256Digest, error::AssetRegistryError,
@@ -28,6 +30,65 @@ pub struct ImportRecord {
     pub outputs: Vec<ManifestOutput>,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CompiledArtifactRef {
+    pub object_sha256: Sha256Digest,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub dependencies: Vec<AssetId>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum CompiledOutputState {
+    Ready {
+        object_sha256: Sha256Digest,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        dependencies: Vec<AssetId>,
+        input_sha256: Sha256Digest,
+    },
+    BuildOnly {
+        input_sha256: Sha256Digest,
+    },
+    Failed {
+        source_path: String,
+        message: String,
+        input_sha256: Sha256Digest,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        last_good: Option<CompiledArtifactRef>,
+    },
+}
+
+impl CompiledOutputState {
+    pub(crate) fn object_sha256(&self) -> Option<&Sha256Digest> {
+        match self {
+            Self::Ready { object_sha256, .. } => Some(object_sha256),
+            Self::Failed {
+                last_good: Some(last_good),
+                ..
+            } => Some(&last_good.object_sha256),
+            Self::BuildOnly { .. } | Self::Failed { last_good: None, .. } => None,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CompiledOutput {
+    pub asset_id: AssetId,
+    pub type_name: String,
+    pub state: CompiledOutputState,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CompiledShaderLibrary {
+    pub object_sha256: Sha256Digest,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub backends: Vec<String>,
+    pub compilation_stamp: Sha256Digest,
+}
+
 #[cfg(any(feature = "authoring", all(test, feature = "std")))]
 #[derive(Debug, Deserialize)]
 struct ManifestSchema {
@@ -41,12 +102,18 @@ struct ManifestFile {
     schema: u32,
     target: ImportTarget,
     records: Vec<ImportRecord>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    compiled_outputs: Vec<CompiledOutput>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    shader_library: Option<CompiledShaderLibrary>,
 }
 
 #[derive(Debug, Clone)]
 pub struct ImportManifest {
     target: ImportTarget,
     records: HashMap<AssetKey, ImportRecord>,
+    compiled_outputs: BTreeMap<Uuid, CompiledOutput>,
+    shader_library: Option<CompiledShaderLibrary>,
 }
 
 impl ImportManifest {
@@ -54,6 +121,8 @@ impl ImportManifest {
         Self {
             target,
             records: HashMap::new(),
+            compiled_outputs: BTreeMap::new(),
+            shader_library: None,
         }
     }
 
@@ -77,6 +146,7 @@ impl ImportManifest {
         for record in file.records {
             manifest.insert_new(record)?;
         }
+        manifest.set_compiled_outputs(file.compiled_outputs, file.shader_library)?;
         Ok(manifest)
     }
 
@@ -94,10 +164,14 @@ impl ImportManifest {
                 .source_key()
                 .cmp(right.action.primary().source_key())
         });
+        let compiled_outputs = self.compiled_outputs.values().cloned().collect();
+        let shader_library = self.shader_library.clone();
         Ok(toml::to_string(&ManifestFile {
             schema: IMPORT_MANIFEST_SCHEMA,
             target: self.target.clone(),
             records,
+            compiled_outputs,
+            shader_library,
         })?)
     }
 
@@ -118,12 +192,138 @@ impl ImportManifest {
         let mut replacing = moved.clone();
         replacing.push(key.clone());
         self.validate_output_ownership(&record, &replacing)?;
-        let superseded = moved.iter().filter_map(|other| self.records.remove(other)).last();
-        Ok(self.records.insert(key, record).or(superseded))
+        let next_ids: HashSet<AssetId> = record.outputs.iter().map(|output| output.asset_id).collect();
+        let mut superseded = None;
+        for other in &moved {
+            if let Some(removed) = self.records.remove(other) {
+                self.prune_compiled_outputs(&removed, Some(&next_ids));
+                superseded = Some(removed);
+            }
+        }
+        let replaced = self.records.insert(key, record);
+        if let Some(removed) = &replaced {
+            self.prune_compiled_outputs(removed, Some(&next_ids));
+        }
+        Ok(replaced.or(superseded))
     }
 
     pub fn remove_source(&mut self, source_key: &AssetKey) -> Option<ImportRecord> {
-        self.records.remove(source_key)
+        let removed = self.records.remove(source_key)?;
+        self.prune_compiled_outputs(&removed, None);
+        Some(removed)
+    }
+
+    pub fn compiled_output(&self, asset_id: AssetId) -> Option<&CompiledOutput> {
+        self.compiled_outputs.get(&asset_id.uuid())
+    }
+
+    pub fn compiled_outputs(&self) -> impl Iterator<Item = &CompiledOutput> {
+        self.compiled_outputs.values()
+    }
+
+    pub fn set_compiled_outputs(
+        &mut self,
+        outputs: Vec<CompiledOutput>,
+        shader_library: Option<CompiledShaderLibrary>,
+    ) -> Result<(), AssetRegistryError> {
+        let mut validated = BTreeMap::new();
+        for compiled in outputs {
+            let compiled = canonicalize_compiled_output(compiled)?;
+            if self.output(compiled.asset_id).is_none() {
+                return Err(AssetRegistryError::Import(format!(
+                    "compiled output {} does not match any manifest output",
+                    compiled.asset_id
+                )));
+            }
+            let key = compiled.asset_id.uuid();
+            if validated.contains_key(&key) {
+                return Err(AssetRegistryError::Duplicate(format!(
+                    "compiled output {}",
+                    compiled.asset_id
+                )));
+            }
+            validated.insert(key, compiled);
+        }
+        let validated_library = shader_library.map(canonicalize_shader_library).transpose()?;
+        self.compiled_outputs = validated;
+        self.shader_library = validated_library;
+        Ok(())
+    }
+
+    pub fn shader_library(&self) -> Option<&CompiledShaderLibrary> {
+        self.shader_library.as_ref()
+    }
+
+    pub fn published_outputs(&self) -> Vec<ManifestOutput> {
+        let mut outputs: Vec<ManifestOutput> = self
+            .records
+            .values()
+            .flat_map(|record| record.outputs.iter())
+            .filter_map(|raw| self.publish_output(raw))
+            .collect();
+        outputs.sort_by_key(|output| output.asset_id.uuid());
+        outputs
+    }
+
+    pub fn published_output(&self, asset_id: AssetId) -> Option<ManifestOutput> {
+        let raw = self.output(asset_id)?;
+        self.publish_output(raw)
+    }
+
+    pub fn is_build_only(&self, asset_id: AssetId) -> bool {
+        matches!(
+            self.compiled_output(asset_id),
+            Some(CompiledOutput {
+                state: CompiledOutputState::BuildOnly { .. },
+                ..
+            })
+        )
+    }
+
+    fn publish_output(&self, raw: &ManifestOutput) -> Option<ManifestOutput> {
+        let Some(compiled) = self.compiled_output(raw.asset_id) else {
+            return Some(raw.clone());
+        };
+        match &compiled.state {
+            CompiledOutputState::Ready {
+                object_sha256,
+                dependencies,
+                ..
+            } => Some(ManifestOutput {
+                asset_id: raw.asset_id,
+                subasset: raw.subasset.clone(),
+                type_name: compiled.type_name.clone(),
+                object_sha256: object_sha256.clone(),
+                dependencies: dependencies.clone(),
+            }),
+            CompiledOutputState::Failed {
+                last_good: Some(last_good),
+                ..
+            } => Some(ManifestOutput {
+                asset_id: raw.asset_id,
+                subasset: raw.subasset.clone(),
+                type_name: compiled.type_name.clone(),
+                object_sha256: last_good.object_sha256.clone(),
+                dependencies: last_good.dependencies.clone(),
+            }),
+            CompiledOutputState::BuildOnly { .. } | CompiledOutputState::Failed { last_good: None, .. } => None,
+        }
+    }
+
+    fn prune_compiled_outputs(&mut self, removed: &ImportRecord, retained: Option<&HashSet<AssetId>>) {
+        for output in &removed.outputs {
+            if retained.is_none_or(|kept| !kept.contains(&output.asset_id)) {
+                self.compiled_outputs.remove(&output.asset_id.uuid());
+            }
+        }
+    }
+
+    pub(crate) fn has_compiled_state(&self) -> bool {
+        !self.compiled_outputs.is_empty() || self.shader_library.is_some()
+    }
+
+    pub(crate) fn has_same_compiled_state(&self, other: &Self) -> bool {
+        self.compiled_outputs == other.compiled_outputs && self.shader_library == other.shader_library
     }
 
     pub fn get(&self, source_key: &AssetKey) -> Option<&ImportRecord> {
@@ -360,6 +560,55 @@ fn reject_duplicate_asset_ids(ids: impl IntoIterator<Item = AssetId>, name: &str
     normalize_dependencies(&mut ids);
     if ids.len() != original_len {
         return Err(AssetRegistryError::Duplicate(name.to_string()));
+    }
+    Ok(())
+}
+
+fn canonicalize_compiled_output(mut output: CompiledOutput) -> Result<CompiledOutput, AssetRegistryError> {
+    validate_canonical_value("compiled output type_name", &output.type_name)?;
+    match &mut output.state {
+        CompiledOutputState::Ready { dependencies, .. } => {
+            normalize_dependencies(dependencies);
+            reject_self_dependency(output.asset_id, dependencies, "compiled output")?;
+        }
+        CompiledOutputState::BuildOnly { .. } => {}
+        CompiledOutputState::Failed {
+            source_path,
+            message,
+            last_good,
+            ..
+        } => {
+            validate_canonical_value("compiled output source_path", source_path)?;
+            if message.trim().is_empty() {
+                return Err(AssetRegistryError::Import(
+                    "compiled output message must be nonempty".to_owned(),
+                ));
+            }
+            if let Some(last_good) = last_good {
+                normalize_dependencies(&mut last_good.dependencies);
+                reject_self_dependency(output.asset_id, &last_good.dependencies, "compiled output")?;
+            }
+        }
+    }
+    Ok(output)
+}
+
+fn canonicalize_shader_library(
+    mut library: CompiledShaderLibrary,
+) -> Result<CompiledShaderLibrary, AssetRegistryError> {
+    for backend in &library.backends {
+        validate_canonical_value("compiled shader library backend", backend)?;
+    }
+    library.backends.sort();
+    library.backends.dedup();
+    Ok(library)
+}
+
+fn reject_self_dependency(asset_id: AssetId, dependencies: &[AssetId], kind: &str) -> Result<(), AssetRegistryError> {
+    if dependencies.contains(&asset_id) {
+        return Err(AssetRegistryError::Import(format!(
+            "{kind} {asset_id} cannot depend on itself"
+        )));
     }
     Ok(())
 }

@@ -193,29 +193,47 @@ impl ProjectImportWrite {
     /// import, which treats a missing object as stale and rebuilds it.
     fn validate_manifest_outputs(&self, target_key: &str, manifest: &ImportManifest) -> Result<(), AssetRegistryError> {
         let written = self.written_targets.contains(target_key);
-        for record in manifest.all_records() {
-            for output in &record.outputs {
-                let (stage, result) = if written {
-                    (
-                        "object materialisation",
-                        validated_output_path(&self.layout.live_root, output),
-                    )
-                } else {
-                    (
-                        "object reference validation",
-                        validate_output_reference(&self.layout.live_root, output),
-                    )
-                };
-                result.map_err(|cause| AssetRegistryError::ManifestOutputRejected {
-                    object_path: self.layout.object(&output.object_sha256).into_boxed_path(),
+        let check = |digest: &Sha256Digest, source_key: &str| -> Result<(), AssetRegistryError> {
+            let (stage, result) = if written {
+                (
+                    "object materialisation",
+                    validated_object_path(&self.layout.live_root, digest),
+                )
+            } else {
+                (
+                    "object reference validation",
+                    validate_object_reference(&self.layout.live_root, digest),
+                )
+            };
+            result
+                .map(|_| ())
+                .map_err(|cause| AssetRegistryError::ManifestOutputRejected {
+                    object_path: self.layout.object(digest).into_boxed_path(),
                     stage,
                     target_role: manifest.target().role().as_str(),
                     target_key: target_key.into(),
-                    source_key: record.action.primary().source_key().as_str().into(),
-                    object_sha256: output.object_sha256.as_str().into(),
+                    source_key: source_key.into(),
+                    object_sha256: digest.as_str().into(),
                     cause: Box::new(cause),
-                })?;
+                })
+        };
+        for record in manifest.all_records() {
+            let source_key = record.action.primary().source_key().as_str();
+            for output in &record.outputs {
+                check(&output.object_sha256, source_key)?;
             }
+        }
+        for compiled in manifest.compiled_outputs() {
+            let Some(digest) = compiled.state.object_sha256() else {
+                continue;
+            };
+            let source_key = manifest
+                .record_for_output(compiled.asset_id)
+                .map_or("<compiled>", |record| record.action.primary().source_key().as_str());
+            check(digest, source_key)?;
+        }
+        if let Some(library) = manifest.shader_library() {
+            check(&library.object_sha256, "<shader_library>")?;
         }
         Ok(())
     }
