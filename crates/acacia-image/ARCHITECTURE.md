@@ -69,9 +69,8 @@ sniff the format; TGA has no signature, so it is not recognised there.
 
 - `codecs` (default): loose image decoding through `image`. Runtime
   edges turn default features off; `acacia-runtime` forwards its
-  `runtime-codecs` feature here, and `acacia-build` turns that on for
-  every non-release build and for a release build whose project keeps
-  `runtime_codecs`.
+  `runtime-codecs` feature here. In both dev and release, `acacia-build`
+  selects it according to the project's `runtime_codecs` switch.
 
 ## Testing
 

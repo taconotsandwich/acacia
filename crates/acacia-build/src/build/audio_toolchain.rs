@@ -12,7 +12,3 @@ pub(super) fn configure(ctx: &BuildContext, command: &mut Command) -> Result<(),
     }
     Ok(())
 }
-
-#[cfg(test)]
-#[path = "../tests/build/audio_toolchain.rs"]
-mod tests;

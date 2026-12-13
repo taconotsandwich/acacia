@@ -1,5 +1,5 @@
 use super::*;
-use crate::build::runtime::build_features_cargo_features;
+use crate::{build::runtime::build_features_cargo_features, platform::BuildProfile};
 
 #[test]
 fn unsupported_targets_never_select_the_gamepad_backend_in_either_profile() {
@@ -15,12 +15,12 @@ fn unsupported_targets_never_select_the_gamepad_backend_in_either_profile() {
                     gamepad,
                     ..Default::default()
                 };
-                let expected = if profile == BuildProfile::Release && !gamepad {
+                let expected = if !gamepad {
                     GamepadBackend::Disabled
                 } else {
                     GamepadBackend::Unsupported
                 };
-                assert_eq!(select(&features, profile, target), expected);
+                assert_eq!(select(&features, target), expected);
                 assert!(
                     !build_features_cargo_features(&features, profile, target)
                         .iter()
@@ -32,7 +32,7 @@ fn unsupported_targets_never_select_the_gamepad_backend_in_either_profile() {
 }
 
 #[test]
-fn supported_targets_preserve_gamepad_profile_and_knob_selection() {
+fn supported_targets_follow_the_gamepad_switch_in_either_profile() {
     for target in [
         TargetPlatform::Windows,
         TargetPlatform::Linux,
@@ -48,8 +48,8 @@ fn supported_targets_preserve_gamepad_profile_and_knob_selection() {
                     gamepad,
                     ..Default::default()
                 };
-                let enabled = profile == BuildProfile::Dev || gamepad;
-                assert_eq!(select(&features, profile, target) == GamepadBackend::Gilrs, enabled);
+                let enabled = gamepad;
+                assert_eq!(select(&features, target) == GamepadBackend::Gilrs, enabled);
                 assert_eq!(
                     build_features_cargo_features(&features, profile, target)
                         .iter()

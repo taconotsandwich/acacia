@@ -373,9 +373,8 @@ pub struct BuildSection {
     #[serde(default)]
     pub release: BuildReleaseSection,
 
-    /// `[build.features]`: forward-declared runtime capability knobs for
-    /// size gating. Parsed and validated; consumers land with the
-    /// size-gating build steps.
+    /// `[build.features]`: runtime capability switches shared by the dev
+    /// and release profiles, with profile-specific hot reload and tracing.
     #[serde(default)]
     pub features: BuildFeaturesSection,
 

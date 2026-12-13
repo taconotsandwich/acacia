@@ -2,6 +2,8 @@ use acacia_core::PackCompression;
 
 use super::*;
 
+mod runtime_features;
+
 fn parse_release(toml: &str) -> Result<BuildReleaseSection, toml::de::Error> {
     toml::from_str(toml)
 }

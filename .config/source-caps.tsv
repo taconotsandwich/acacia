@@ -291,7 +291,6 @@ crates/acacia-build/src/tests/build/browser_wasm.rs	-	1
 crates/acacia-build/src/tests/build/cargo_graph/artifacts.rs	-	1
 crates/acacia-build/src/tests/build/command_control.rs	-	1
 crates/acacia-build/src/tests/build/input_scheme_tests.rs	-	4
-crates/acacia-build/src/tests/build/managed_runtime_tests/runtime.rs	-	4
 crates/acacia-build/src/tests/build/mod.rs	-	1
 crates/acacia-build/src/tests/build/native_plugin_control.rs	-	2
 crates/acacia-build/src/tests/build/no_std_host/mod.rs	-	6
