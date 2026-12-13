@@ -99,6 +99,7 @@ impl AcaciaApp {
 
 impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
     fn resumed(&mut self, event_loop: &ActiveEventLoop) {
+        #[cfg(not(target_os = "ios"))]
         if requested_exit_code(&self.app).is_some() {
             event_loop.exit();
             return;
