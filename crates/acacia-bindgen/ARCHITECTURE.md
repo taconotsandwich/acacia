@@ -29,7 +29,7 @@ Package: none. Zone: tooling.
 | `emit_rust`, `emit_layout_hashes`, `emit_material` | Rust FFI types, layout assertions, managed component enablement and the retain list; xxh3 layout hashes; PBR parameter and slot tables for Rust and C# |
 | `emit_csharp` | C# FFI types and native methods, engine package conditions (`src/emit_csharp/packages.rs`), managed component kinds, descriptor keys |
 | `emit_c_header` | `acacia.h` |
-| `emit_web_bridge` | The browser bridge in C and JS (`emit_web_bridge_c`, `emit_web_bridge_js`), assembled from the Rust, C and JS files under `src/emit_web_bridge/` |
+| `emit_web_bridge` | The browser bridge in C and JS (`emitters::emit_web_bridge_c`, `emitters::emit_web_bridge_js`), with `lowering` (`undeclared_web_length`), `types`, `audio_processors`, `runtime` and the C and JS files under `src/emit_web_bridge/` |
 | `emit_timeline`, `timeline_loader`, `timeline_validate` | Timeline track C# from `api/timeline/timeline.toml` |
 | `emit_ui_contract`, `emit_ui_properties`, `emit_ui_property_accessors` | `UiAbi.g.cs` from `acacia-ui-api`: ABI layouts, enums, and the event table's payloads and `UiEventIdExtensions` (`Bubbles`, `Composed`, `Cancelable`); UI property ids and typed accessors from `acacia-ui-style` |
 | `emit_editor_routes` | Managed editor route constants from `RouteId`s |
@@ -113,9 +113,8 @@ output names. It never writes. `--plugin-api` writes one plugin's
   `acacia-audio-authoring-editor`, `acacia-audio-mixer-editor`,
   `acacia-audio-session-editor`; dev: `acacia-acceptance`.
 - Generated-file readers include `crates/acacia-scripting-core/src/types.rs`,
-  `crates/acacia-runtime/src/lib.rs`,
-  `crates/acacia-scripting-ffi/src/ffi/component_probe.rs`,
-  `crates/acacia-material/src/pbr.rs` and
+  `crates/acacia-runtime/src/lib.rs`, `crates/acacia-material/src/pbr.rs`,
+  `crates/acacia-scripting-ffi/src/ffi/component_probe.rs` and
   `crates/acacia-audio-plugin-api/src/lib.rs`.
 
 ## Features

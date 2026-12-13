@@ -30,11 +30,6 @@ acacia-audio-ffi	crates/acacia-audio-ffi/src/ffi_types_audio/part_0.rs	generated
 acacia-audio-ffi	crates/acacia-audio-ffi/src/ffi_types_audio/part_1.rs	generated
 acacia-audio-plugin-api	bindings/output/ffi_acacia_audio_plugin_api.rs	generated
 acacia-behavior-ffi	crates/acacia-behavior-ffi/src/ffi_types_behavior.rs	generated
-acacia-bindgen	crates/acacia-bindgen/src/emit_web_bridge/audio_processors.rs	included
-acacia-bindgen	crates/acacia-bindgen/src/emit_web_bridge/emitters.rs	included
-acacia-bindgen	crates/acacia-bindgen/src/emit_web_bridge/lowering.rs	included
-acacia-bindgen	crates/acacia-bindgen/src/emit_web_bridge/runtime.rs	included
-acacia-bindgen	crates/acacia-bindgen/src/emit_web_bridge/types.rs	included
 acacia-cloth-ffi	crates/acacia-cloth-ffi/src/ffi_types_cloth.rs	generated
 acacia-collections-ffi	crates/acacia-collections-ffi/src/ffi_types_collections.rs	generated
 acacia-gltf	crates/acacia-gltf/src/frontend/animation_build.rs	included
