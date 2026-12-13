@@ -43,7 +43,7 @@ path = "examples/editor_perf/tests.rs"
 test = false
 
 # The tests route menu shortcuts with Command, as the macOS menu bar does, so
-# fast.editor-ui-macos-menu-bar runs them on macOS, and a plain `cargo test`
+# ui-mac.editor-menu-bar runs them on macOS, and a plain `cargo test`
 # leaves them out.
 [[test]]
 name = "macos_menu_bar"

@@ -341,12 +341,6 @@ fast-editor-ui-tests: import-fixture-worker editor-managed-declarations
 fast-graph-editor-tests: import-fixture-worker editor-managed-declarations
     cargo nextest run --no-fail-fast -p acacia-graph-editor --features host,shell --test integration --locked
 
-# authored editor UI menu shortcuts routed with Command, as the macOS menu bar routes them
-[private, group("fast")]
-[metadata("id=fast.editor-ui-macos-menu-bar", "timeout=1800", "host=macos-aarch64", "kind=libtest")]
-fast-editor-ui-macos-menu-bar:
-    cargo test -p acacia-editor-ui --test macos_menu_bar --locked
-
 # authored launcher UI tests
 [private, group("fast")]
 [metadata("id=fast.launcher-ui-tests", "timeout=900", "host=dev-only-host", "kind=libtest", "packages=acacia-editor")]

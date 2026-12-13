@@ -134,13 +134,13 @@ Package: `acacia-editor`. Zone: tooling.
 - The editor driver these tests share routes menu shortcuts with Control
   as the primary modifier on every host; `tests/macos_menu_bar.rs` routes
   Cmd+K as the macOS menu bar does and checks the palette dialog's open
-  state. Only `fast.editor-ui-macos-menu-bar` runs it.
+  state. Only `ui-mac.editor-menu-bar` runs it.
 - `examples/editor_perf/`: the editor-perf harness; its checks in
   `examples/editor_perf/tests.rs` run as the `editor_perf` test. Orbit
   starts and releases a viewport drag while the settled UI counters stay at zero.
 - Steps: `breadth.acacia-editor-ui`, `breadth.acacia-editor-ui.doc`,
   `breadth.acacia-editor-ui.integration`, `fast.editor-ui-tests`,
-  `fast.editor-ui-macos-menu-bar`, `gpu.editor-perf`,
+  `ui-mac.editor-menu-bar`, `gpu.editor-perf`,
   `formal.reachability.benchmark-workloads`.
 
 ## Entry points
