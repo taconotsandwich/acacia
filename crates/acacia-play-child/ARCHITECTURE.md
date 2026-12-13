@@ -89,7 +89,13 @@ The Play input extension forwards a text-bearing key as one IPC request.
   the package into the runtime, manifest and shader library, and its
   editor runtime crate where it has one.
 - `dimension-2d`, `dimension-3d`: forwarded to `acacia-editor-runtime`.
-- `project-tests`: serves project tests through `acacia-test-host`.
+- `project-tests`: serves discovery and `TestHost::App` project tests
+  through `acacia-test-host`, keeping `acacia-editor` and
+  `acacia-rendering3d-editor/project-tests` out so project switch features
+  stay under `[build.features]`.
+- `editor-project-tests`: implies `project-tests` and turns on
+  `acacia-editor-runtime/editor-project-tests` and
+  `acacia-rendering3d-editor?/project-tests` for `TestHost::Editor` cases.
 - `test-support`, `benchmarks`: test doubles and benchmark workloads.
 
 ## Testing

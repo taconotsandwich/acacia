@@ -25,7 +25,7 @@ mod app_stack;
 mod backend;
 pub mod camera_status;
 mod clock;
-#[cfg(feature = "project-tests")]
+#[cfg(feature = "editor-project-tests")]
 pub mod editor_capture;
 mod enter;
 mod failed_loads;
@@ -77,7 +77,7 @@ pub struct RuntimePlayBackend {
     test_host: Option<acacia_test::TestHost>,
     #[cfg(feature = "project-tests")]
     test_gpu_adapter: Option<acacia_test::TestGpuAdapter>,
-    #[cfg(feature = "project-tests")]
+    #[cfg(feature = "editor-project-tests")]
     test_editor_viewport: Option<std::rc::Weak<testing::CaptureCell>>,
     viewport: PlayViewport,
     /// Where play shows its frames. A session entered with it draws through
@@ -120,7 +120,7 @@ impl RuntimePlayBackend {
             test_host: None,
             #[cfg(feature = "project-tests")]
             test_gpu_adapter: None,
-            #[cfg(feature = "project-tests")]
+            #[cfg(feature = "editor-project-tests")]
             test_editor_viewport: None,
             viewport: PlayViewport::default(),
             present: None,

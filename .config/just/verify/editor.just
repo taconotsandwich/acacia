@@ -84,7 +84,7 @@ editor-project-tests-logs:
 [metadata("id=editor.project-tests-authoring", "timeout=1800", "host=dev-only-host", "kind=libtest")]
 [metadata("fixtures=import-worker")]
 editor-project-tests-authoring: import-fixture-worker
-    cargo test --locked -p acacia-editor-runtime --features project-tests,import-worker-fixtures --lib testing::editor::tests
+    cargo test --locked -p acacia-editor-runtime --features editor-project-tests,import-worker-fixtures --lib testing::editor::tests
 
 # native project test isolation and gameplay conformance
 [private, group("test-framework")]

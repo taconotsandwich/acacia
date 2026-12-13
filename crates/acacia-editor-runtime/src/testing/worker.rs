@@ -9,17 +9,23 @@ impl ProjectTestWorker for RuntimePlayBackend {
     }
 
     fn shutdown_test_worker(&mut self) -> Result<(), TestFailure> {
+        #[cfg(feature = "editor-project-tests")]
         let (case, editor_host) = match self.test_session.take() {
             Some(TestSession { case, _editor_host }) => (Some(case), _editor_host),
             None => (None, None),
         };
+        #[cfg(not(feature = "editor-project-tests"))]
+        let case = self.test_session.take().map(|TestSession { case }| case);
         let result = pollster::block_on(acacia_test_host::shutdown(self, case));
         self.test_offscreen = false;
         self.test_host = None;
         self.test_gpu_adapter = None;
-        self.test_editor_viewport = None;
-        // Managed async cleanup continues using this authoring session.
-        drop(editor_host);
+        #[cfg(feature = "editor-project-tests")]
+        {
+            self.test_editor_viewport = None;
+            // Managed async cleanup continues using this authoring session.
+            drop(editor_host);
+        }
         result
     }
 }

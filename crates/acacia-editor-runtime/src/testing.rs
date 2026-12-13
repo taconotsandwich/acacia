@@ -11,6 +11,7 @@ use super::presenter::PlayAdapter;
 use super::{ControlledClock, RuntimePlayBackend};
 
 mod adapter;
+#[cfg(feature = "editor-project-tests")]
 mod editor;
 mod fixture;
 mod managed;
@@ -22,6 +23,7 @@ pub(super) use acacia_test_host::evidence::{capture_logs, prepare_frame};
 
 /// The offscreen World View an Editor test captures from, shared between the
 /// authoring session that owns it and the backend that captures through it.
+#[cfg(feature = "editor-project-tests")]
 pub(super) type CaptureCell = std::cell::RefCell<Box<dyn super::editor_capture::EditorCapture>>;
 
 /// The adapter a project test's device opens on, from the one the test asks for.
@@ -43,6 +45,7 @@ struct CaseStart {
 
 pub(super) struct TestSession {
     case: acacia_test_host::TestSession,
+    #[cfg(feature = "editor-project-tests")]
     _editor_host: Option<editor::EditorTestHost>,
 }
 
@@ -146,6 +149,7 @@ impl RuntimePlayBackend {
             update_baselines,
             import_worker,
         } = case;
+        #[cfg(feature = "editor-project-tests")]
         let mut editor_host = if options.host == TestHost::Editor {
             Some(editor::EditorTestHost::open(
                 root,
@@ -155,6 +159,7 @@ impl RuntimePlayBackend {
         } else {
             None
         };
+        #[cfg(feature = "editor-project-tests")]
         if options.presentation == TestPresentation::Offscreen
             && let Some(host) = &mut editor_host
         {
@@ -162,15 +167,26 @@ impl RuntimePlayBackend {
             let (width, height) = self.viewport_size();
             self.test_editor_viewport = Some(host.install_viewport(open, width, height, options.gpu_adapter)?);
         }
+        #[cfg(not(feature = "editor-project-tests"))]
+        {
+            let _ = import_worker;
+            if options.host == TestHost::Editor {
+                return Err(editor_host_unavailable());
+            }
+        }
+        #[cfg(feature = "editor-project-tests")]
         let mut world = if editor_host.is_some() {
             fixture::empty()
         } else {
             fixture::load(root, &options.fixture).map_err(setup)?
         };
+        #[cfg(not(feature = "editor-project-tests"))]
+        let mut world = fixture::load(root, &options.fixture).map_err(setup)?;
         let aliases = fixture::aliases(&world);
         let native_descriptor = native::discover()?.into_iter().find(|test| test.id == id);
         if native_descriptor.is_some() {
             native::begin(id, aliases.clone(), options.clone())?;
+            #[cfg(feature = "editor-project-tests")]
             if let Some(host) = &editor_host {
                 native::install_editor_host(host.native_callback())?;
             }
@@ -218,10 +234,14 @@ impl RuntimePlayBackend {
                 .ok_or_else(|| setup(format!("unknown project test: {id}")))?,
         };
         descriptor.options = options;
+        #[cfg(feature = "editor-project-tests")]
         let callback = editor_host.as_ref().map(editor::EditorTestHost::managed_callback);
+        #[cfg(not(feature = "editor-project-tests"))]
+        let callback = None;
         let managed = descriptor.language == TestLanguage::Csharp;
         let mut session = TestSession {
             case: acacia_test_host::TestSession::new(descriptor, evidence, aliases),
+            #[cfg(feature = "editor-project-tests")]
             _editor_host: editor_host,
         };
         let start = if managed {
@@ -250,7 +270,10 @@ impl RuntimePlayBackend {
         self.test_offscreen = false;
         self.test_host = None;
         self.test_gpu_adapter = None;
-        self.test_editor_viewport = None;
+        #[cfg(feature = "editor-project-tests")]
+        {
+            self.test_editor_viewport = None;
+        }
         Ok(TestSessionResponse::Finished {
             result: Box::new(result),
         })
@@ -259,6 +282,14 @@ impl RuntimePlayBackend {
 
 fn setup(error: impl std::fmt::Display) -> TestFailure {
     TestFailure::new(FailureKind::Setup, error.to_string())
+}
+
+#[cfg(not(feature = "editor-project-tests"))]
+fn editor_host_unavailable() -> TestFailure {
+    TestFailure::new(
+        FailureKind::Capability,
+        "Editor project tests require a worker built with the editor-project-tests feature",
+    )
 }
 
 /// The engine packages the project at `root` resolves.
@@ -279,7 +310,10 @@ fn preflight(root: &Path, options: &TestOptions, linked_packages: &[&str]) -> Re
         ));
     }
     if options.host == TestHost::Editor {
+        #[cfg(feature = "editor-project-tests")]
         editor::validate_fixture(root, &options.fixture)?;
+        #[cfg(not(feature = "editor-project-tests"))]
+        return Err(editor_host_unavailable());
     }
     let packages = resolve_packages(root)?;
     let rendering = packages.contains("acacia-rendering");
@@ -289,6 +323,7 @@ fn preflight(root: &Path, options: &TestOptions, linked_packages: &[&str]) -> Re
             "GPU-backed tests require the rendering package in the project and worker",
         ));
     }
+    #[cfg(feature = "editor-project-tests")]
     if options.host == TestHost::Editor && options.presentation == TestPresentation::Offscreen {
         super::editor_capture::opener(&packages)?;
     }

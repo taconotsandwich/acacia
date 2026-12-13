@@ -69,6 +69,7 @@ impl acacia_test_host::Host for RuntimePlayBackend {
     fn capture_frame(&mut self) -> acacia_test_host::CaptureFuture<'_> {
         Box::pin(async move {
             if self.test_host == Some(acacia_test::TestHost::Editor) {
+                #[cfg(feature = "editor-project-tests")]
                 if let Some(viewport) = self.test_editor_viewport.as_ref().and_then(std::rc::Weak::upgrade) {
                     return viewport
                         .try_borrow_mut()

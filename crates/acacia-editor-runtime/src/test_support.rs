@@ -91,11 +91,11 @@ pub fn play_adapter(adapter: Option<acacia_test::TestGpuAdapter>) -> super::pres
 }
 
 /// An observer of a scoped Editor capture's lifetime.
-#[cfg(feature = "project-tests")]
+#[cfg(feature = "editor-project-tests")]
 pub type CaptureObserver = std::rc::Weak<std::cell::RefCell<Box<dyn super::editor_capture::EditorCapture>>>;
 
 /// Observe when the scoped Editor capture is released after a project test.
-#[cfg(feature = "project-tests")]
+#[cfg(feature = "editor-project-tests")]
 pub fn editor_capture(backend: &RuntimePlayBackend) -> Option<CaptureObserver> {
     backend.test_editor_viewport.clone()
 }
