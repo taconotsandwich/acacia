@@ -75,6 +75,10 @@ cull = "back"
     );
     assert_eq!(descriptor.properties[1].name, "albedo_texture");
     assert_eq!(descriptor.properties[1].kind, MaterialPropertyKind::Texture);
+    assert_eq!(
+        descriptor.properties[1].resolved_default().unwrap(),
+        Value::Asset(acacia_core::AssetId::NIL)
+    );
     assert_eq!(descriptor.properties[1].sampler.as_deref(), Some("main_sampler"));
     assert_eq!(
         descriptor.properties[1].color_space,
@@ -112,4 +116,24 @@ fn ui_pass_phase_defaults_depth_write_off() {
     assert_eq!(phase, MaterialPassPhase::Ui);
     assert!(!phase.default_depth_write());
     assert!(MaterialPassPhase::Opaque.default_depth_write());
+}
+
+#[test]
+fn texture_default_value_is_nil_and_other_kinds_use_shape_defaults() {
+    assert_eq!(
+        MaterialPropertyKind::Texture.default_value(),
+        Value::Asset(acacia_core::AssetId::NIL)
+    );
+    for kind in [
+        MaterialPropertyKind::Float,
+        MaterialPropertyKind::Vec2,
+        MaterialPropertyKind::Vec3,
+        MaterialPropertyKind::Vec4,
+        MaterialPropertyKind::Color,
+        MaterialPropertyKind::Int,
+        MaterialPropertyKind::UInt,
+        MaterialPropertyKind::Bool,
+    ] {
+        assert_eq!(kind.default_value(), Value::default_for(kind.shape()));
+    }
 }

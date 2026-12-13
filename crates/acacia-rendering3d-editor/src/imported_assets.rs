@@ -2,12 +2,13 @@
 //! project's import store into a world drawn outside the World View, and
 //! the placeholders that stand in for what the store cannot serve.
 
-use acacia_core::{AssetId, Entity};
+use acacia_core::{Asset, AssetId, Entity};
 use acacia_ecs::{IncludeInactive, World};
 use acacia_editor_runtime::imported_assets::ImportedAssetHydrator;
-use acacia_loader::{ArtifactReader, Handle};
-use acacia_material::{MaterialStore, UnlitMaterial};
+use acacia_loader::{ArtifactReader, AssetServer, Handle};
+use acacia_material::{AuthoredMaterialStore, MaterialStore, UnlitMaterial};
 use acacia_mesh::{Mesh, cube_mesh};
+use acacia_render::material::MaterialInstance;
 use acacia_render3d::SkinnedMeshRenderer3D;
 use acacia_render3d::components::{MaterialId, MeshFilter3D, MeshRenderer3D};
 
@@ -66,7 +67,13 @@ fn inject_placeholder_geometry(world: &mut World) {
 
         let has_material = world
             .get_resource::<MaterialStore>()
-            .is_some_and(|store| store.contains(material));
+            .is_some_and(|store| store.contains(material))
+            || world
+                .get_resource::<AuthoredMaterialStore>()
+                .is_some_and(|store| store.contains(material))
+            || world.get_resource::<AssetServer>().is_some_and(|server| {
+                server.type_name_for_id(material.0).as_deref() == Some(MaterialInstance::TYPE_NAME)
+            });
         if !has_material && let Some(store) = world.get_resource_mut::<MaterialStore>() {
             store.insert(
                 material,

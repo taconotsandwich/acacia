@@ -16,6 +16,7 @@ acacia-loader = { path = "../acacia-loader", default-features = false, features 
 ] }
 acacia-material = { path = "../acacia-material" }
 acacia-mesh = { path = "../acacia-mesh" }
+acacia-render = { path = "../acacia-render" }
 acacia-render3d = { path = "../acacia-render3d" }
 tracing = { workspace = true }
 

@@ -77,11 +77,11 @@ Package: `acacia-rendering3d`. Zone: tooling.
    and effects of the camera the runtime main-camera rule would pick,
    and `CameraEffectAvailability` turns lens effects off when none is
    followed.
-4. The World View and offscreen worlds both hydrate through
-   `acacia-world-hydrate`, handing undecodable outputs to their reader.
-   Offscreen, a renderer whose mesh cannot resolve gets a placeholder
-   cube and loses `SkinnedMeshRenderer3D`, which would drop it; a
-   missing material becomes an unlit placeholder.
+4. World View and offscreen worlds hydrate through `acacia-world-hydrate`,
+   handing undecodable outputs back to their reader. Offscreen, an
+   unresolved mesh gets a placeholder cube (dropping `SkinnedMeshRenderer3D`);
+   a missing builtin material gets an unlit placeholder, leaving authored
+   `MaterialInstance` assets for `AuthoredMaterialStore`.
 5. One lighting bake runs at a time. A bake whose saved world stops
    matching its `Input` is retired before publication, worker panics
    become failures, an undecodable input fails the job and is reported

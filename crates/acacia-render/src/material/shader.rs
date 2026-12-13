@@ -113,7 +113,10 @@ impl MaterialPropertyKind {
 
     /// Returns the zero/nil fallback `Value` for omitted property defaults.
     pub fn default_value(self) -> Value {
-        Value::default_for(self.shape())
+        match self {
+            Self::Texture => Value::Asset(AssetId::NIL),
+            _ => Value::default_for(self.shape()),
+        }
     }
 
     /// Validates that `value` matches this property kind's shape and scalar limits.

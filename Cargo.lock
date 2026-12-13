@@ -6764,6 +6764,7 @@ dependencies = [
  "acacia-loader",
  "acacia-material",
  "acacia-mesh",
+ "acacia-render",
  "acacia-render3d",
  "image",
  "toml",
