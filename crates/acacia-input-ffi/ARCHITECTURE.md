@@ -65,7 +65,8 @@ Package: `acacia-input`. Zone: runtime.
 
 - `src/tests/`, a module per area; `every_input_export_is_registered`
   holds invariant 1 and `schedule` holds invariants 2 and 3.
-- Steps: `breadth.acacia-input-ffi.full`, `fast.bindgen-consistency`.
+- Steps: `breadth.acacia-input-ffi.full`, `breadth.acacia-input-ffi.raw`,
+  `fast.bindgen-consistency`.
 
 ## Entry points
 
