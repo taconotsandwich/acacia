@@ -137,7 +137,9 @@ generation and republishes morph bindings.
   catalog scoping, service, failed loads, built-in importers, watcher and
   rename detection; `tests/integration/` imports through a real worker.
 - Steps: `breadth.acacia-import` (with `import-worker-fixtures`),
-  `isolation.import-default-check`, `isolation.editor-only-lint`.
+  `breadth.acacia-import.shader-compiler` (with `import-worker-fixtures` and
+  `shader-compiler`), `isolation.import-default-check`,
+  `isolation.editor-only-lint`.
 
 ## Entry points
 

@@ -216,6 +216,37 @@ fn non_managed_breadth_rows_do_not_declare_dotnet() {
 }
 
 #[test]
+fn acacia_import_default_and_shader_compiler_rows_coexist_with_expected_wiring() {
+    let (breadth, _) = workspace_rows();
+    let default_row = breadth
+        .iter()
+        .find(|row| row.id == "breadth.acacia-import")
+        .expect("default breadth.acacia-import row");
+    assert_eq!(default_row.waits, ["import.fixture-worker"]);
+    assert!(default_row.needs().contains(&"dotnet"));
+    assert_eq!(default_row.resources(), ["acacia-cli-bin", "acacia-import-worker-bin"]);
+
+    let compiler_row = breadth
+        .iter()
+        .find(|row| row.id == "breadth.acacia-import.shader-compiler")
+        .expect("breadth.acacia-import.shader-compiler row");
+    assert_eq!(compiler_row.timeout, 1200);
+    assert_eq!(compiler_row.waits, ["import.fixture-worker"]);
+    assert!(compiler_row.needs().contains(&"dotnet"));
+    assert!(compiler_row.resources().is_empty());
+    assert!(
+        compiler_row
+            .workspace_env
+            .contains(&("ACACIA_IMPORT_FIXTURE_WORKER_PATH", IMPORT_FIXTURE_WORKER))
+    );
+    let RowKind::Libtest(libtest) = &compiler_row.kind else {
+        panic!("breadth.acacia-import.shader-compiler must be a libtest row");
+    };
+    assert_eq!(libtest.suites.len(), 1);
+    assert_eq!(libtest.suites[0].target, CargoTestTarget::Lib);
+}
+
+#[test]
 fn rows_reject_unknown_families() {
     for args in [Vec::new(), vec!["acceptance".to_owned()]] {
         assert_eq!(rows(args).unwrap_err(), USAGE);

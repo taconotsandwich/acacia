@@ -32,16 +32,16 @@ pub const BIN_LANES: &[(&str, &str)] = &[
     ("acacia-dev-bundle", "acacia-import-worker-bin"),
     ("acacia-dev-inspect", "acacia-dev-test-bin"),
     ("acacia-dev-packages", "acacia-dev-packages-bin"),
-    ("acacia-import", "acacia-cli-bin"),
-    ("acacia-import", "acacia-import-worker-bin"),
     ("acacia-play-child", "acacia-play-child-bin"),
     ("acacia-validation", "acacia-validation-bin"),
 ];
 
-/// Rows whose tests run a bin that starts another package's bin from beside
-/// itself, by row: they hold that bin's lane as well as their own.
+/// Rows whose tests build or run a bin that shares a lane, by row rather than
+/// every row of their package.
 pub const ROW_BIN_LANES: &[(&str, &str)] = &[
     ("breadth.acacia-cli.editor-sessions", "acacia-play-child-bin"),
+    ("breadth.acacia-import", "acacia-cli-bin"),
+    ("breadth.acacia-import", "acacia-import-worker-bin"),
     ("breadth.acacia-target-device-runner", "acacia-cli-bin"),
 ];
 
@@ -189,7 +189,10 @@ impl Row {
                 ) {
                     needs.push("node");
                 }
-                if matches!(self.id, "breadth.acacia-import" | "breadth.acacia-editor-host") {
+                if matches!(
+                    self.id,
+                    "breadth.acacia-import" | "breadth.acacia-import.shader-compiler" | "breadth.acacia-editor-host"
+                ) {
                     needs.push("dotnet");
                 }
                 needs
