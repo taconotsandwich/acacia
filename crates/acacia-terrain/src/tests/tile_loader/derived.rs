@@ -73,3 +73,44 @@ fn derived_data_rejects_non_finite_r32_height() {
     .expect_err("NaN height must fail");
     assert!(matches!(error, TileBlobError::NonFiniteHeight { x: 0, y: 0 }));
 }
+
+#[test]
+fn bake_normal_map_rejects_non_finite_height_range() {
+    let resolution = 2;
+    let bytes = vec![0; (resolution * resolution * 4) as usize];
+    for range in [
+        (f32::NEG_INFINITY, 10.0),
+        (0.0, f32::INFINITY),
+        (f32::NAN, 10.0),
+        (0.0, f32::NAN),
+    ] {
+        let error = bake_normal_map(&bytes, resolution, HeightmapFormat::R32Float, range, 1.0)
+            .expect_err("non-finite height range must fail");
+        assert!(
+            matches!(
+                error,
+                TileBlobError::InvalidHeightRange { min, max }
+                    if min.to_bits() == range.0.to_bits() && max.to_bits() == range.1.to_bits()
+            ),
+            "expected InvalidHeightRange for {range:?}, got {error:?}"
+        );
+    }
+}
+
+#[test]
+fn bake_normal_map_rejects_equal_or_inverted_height_range() {
+    let resolution = 2;
+    let bytes = r16_grid(resolution, |_, _| 0);
+    for range in [(5.0, 5.0), (10.0, 0.0)] {
+        let error = bake_normal_map(&bytes, resolution, HeightmapFormat::R16Unorm, range, 1.0)
+            .expect_err("non-increasing height range must fail");
+        assert!(
+            matches!(
+                error,
+                TileBlobError::InvalidHeightRange { min, max }
+                    if min == range.0 && max == range.1
+            ),
+            "expected InvalidHeightRange for {range:?}, got {error:?}"
+        );
+    }
+}
