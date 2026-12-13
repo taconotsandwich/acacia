@@ -1,4 +1,16 @@
-fn build_rapier_body(rb: &Rigidbody2D, pose: rapier2d::math::Pose) -> RigidBody {
+use acacia_core::BodyType;
+use acacia_physics_rapier::common::configure_joint_limits_and_motor;
+use acacia_physics_rapier::dim2::{combine_rule, interaction_groups};
+use acacia_physics2d::components::{Collider2D, ColliderProps2D, Joint2D, JointType2D, Rigidbody2D};
+use glam::Vec2;
+use rapier2d::prelude::{
+    Collider, ColliderBuilder, ColliderHandle, FixedJoint, GenericJoint, InteractionGroups, PrismaticJoint,
+    RevoluteJoint, RigidBody, RigidBodyBuilder, RigidBodyHandle, RopeJoint, SpringJoint,
+};
+
+use super::RapierBackend2D;
+
+pub(super) fn build_rapier_body(rb: &Rigidbody2D, pose: rapier2d::math::Pose) -> RigidBody {
     let mut builder = match rb.body_type {
         BodyType::Dynamic => RigidBodyBuilder::dynamic(),
         BodyType::Kinematic => RigidBodyBuilder::kinematic_position_based(),
@@ -17,7 +29,7 @@ fn build_rapier_body(rb: &Rigidbody2D, pose: rapier2d::math::Pose) -> RigidBody 
     builder.build()
 }
 
-fn build_rapier_collider(collider: &Collider2D, props: Option<&ColliderProps2D>) -> Option<Collider> {
+pub(super) fn build_rapier_collider(collider: &Collider2D, props: Option<&ColliderProps2D>) -> Option<Collider> {
     let mut builder = match collider {
         Collider2D::Circle { radius } => ColliderBuilder::ball(*radius),
         Collider2D::Box { half_extents } => ColliderBuilder::cuboid(half_extents.x, half_extents.y),
@@ -28,7 +40,10 @@ fn build_rapier_collider(collider: &Collider2D, props: Option<&ColliderProps2D>)
                 tracing::warn!("Collider2D::Edge needs at least two finite points, skipping collider");
                 return None;
             }
-            let points = points.iter().map(|v| acacia_physics_rapier::dim2::vec2_to_rapier(*v)).collect();
+            let points = points
+                .iter()
+                .map(|v| acacia_physics_rapier::dim2::vec2_to_rapier(*v))
+                .collect();
             ColliderBuilder::polyline(points, None)
         }
     };
@@ -49,11 +64,11 @@ fn build_rapier_collider(collider: &Collider2D, props: Option<&ColliderProps2D>)
     Some(builder.build())
 }
 
-fn compute_interaction_groups(props: Option<&ColliderProps2D>) -> InteractionGroups {
+pub(super) fn compute_interaction_groups(props: Option<&ColliderProps2D>) -> InteractionGroups {
     interaction_groups(props)
 }
 
-fn apply_mass_override(mass_override: Option<f32>, body_handle: RigidBodyHandle, pw: &mut RapierBackend2D) {
+pub(super) fn apply_mass_override(mass_override: Option<f32>, body_handle: RigidBodyHandle, pw: &mut RapierBackend2D) {
     let Some(desired) = mass_override else {
         return;
     };
@@ -74,7 +89,7 @@ fn apply_mass_override(mass_override: Option<f32>, body_handle: RigidBodyHandle,
     }
 }
 
-pub(crate) fn build_rapier_joint_2d(joint: &Joint2D) -> GenericJoint {
+pub(super) fn build_rapier_joint_2d(joint: &Joint2D) -> GenericJoint {
     let anchor_a = acacia_physics_rapier::dim2::vec2_to_rapier(joint.anchor_a);
     let anchor_b = acacia_physics_rapier::dim2::vec2_to_rapier(joint.anchor_b);
 
@@ -144,10 +159,6 @@ pub(crate) fn build_rapier_joint_2d(joint: &Joint2D) -> GenericJoint {
     }
 }
 
-#[cfg(kani)]
-#[path = "../proofs/groups.rs"]
-mod group_proofs;
-
 fn polygon_collider_builder(vertices: &[Vec2]) -> Option<ColliderBuilder> {
     if vertices.len() < 3 || !vertices.iter().all(|v| v.is_finite()) {
         tracing::warn!("Collider2D::Polygon needs at least three finite vertices, skipping collider");
@@ -162,7 +173,10 @@ fn polygon_collider_builder(vertices: &[Vec2]) -> Option<ColliderBuilder> {
         tracing::warn!("Collider2D::Polygon outline has no area, skipping collider");
         return None;
     }
-    let mut points: Vec<_> = vertices.iter().map(|v| acacia_physics_rapier::dim2::vec2_to_rapier(*v)).collect();
+    let mut points: Vec<_> = vertices
+        .iter()
+        .map(|v| acacia_physics_rapier::dim2::vec2_to_rapier(*v))
+        .collect();
     if area < 0.0 {
         points.reverse();
     }
@@ -210,12 +224,7 @@ fn polygon_self_intersects(vertices: &[Vec2]) -> bool {
             if i == 0 && j == n - 1 {
                 return false;
             }
-            segments_intersect(
-                vertices[i],
-                vertices[(i + 1) % n],
-                vertices[j],
-                vertices[(j + 1) % n],
-            )
+            segments_intersect(vertices[i], vertices[(i + 1) % n], vertices[j], vertices[(j + 1) % n])
         })
     })
 }

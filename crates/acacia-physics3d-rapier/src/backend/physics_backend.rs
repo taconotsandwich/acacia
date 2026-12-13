@@ -1,3 +1,23 @@
+use std::any::Any;
+
+use acacia_core::{BodyType, Entity, PhysicsEventPhase};
+use acacia_ecs::GlobalTransform3D;
+use acacia_physics_rapier::dim3::{
+    body_type_to_rapier, isometry_from_rapier, isometry_to_rapier, quat_to_rapier, vec3_from_rapier, vec3_to_rapier,
+};
+use acacia_physics3d::queries::{OverlapHit3D, PhysicsHit3D, PhysicsQueryFilter3D, QueryShape3D};
+use acacia_physics3d::{
+    Collider3D as EcsCollider, ColliderProps3D, CollisionEvent3D, ForceEntry3D, Joint3D, PhysicsBackend3D,
+    PhysicsConfig3D, Rigidbody3D, TriggerEvent3D,
+};
+use glam::{Quat, Vec3};
+use smallvec::SmallVec;
+
+use super::{
+    RapierBackend3D, apply_mass_override, body_matches, build_rapier_body, build_rapier_collider_inner,
+    build_rapier_joint, collider_interaction_groups,
+};
+
 impl PhysicsBackend3D for RapierBackend3D {
     #[allow(clippy::too_many_arguments)]
     fn sync_entity(
@@ -42,7 +62,12 @@ impl PhysicsBackend3D for RapierBackend3D {
                     !rb.freeze_position.z,
                     true,
                 );
-                body.set_enabled_rotations(!rb.freeze_rotation.x, !rb.freeze_rotation.y, !rb.freeze_rotation.z, true);
+                body.set_enabled_rotations(
+                    !rb.freeze_rotation.x,
+                    !rb.freeze_rotation.y,
+                    !rb.freeze_rotation.z,
+                    true,
+                );
                 body.enable_ccd(rb.ccd_enabled);
             }
             apply_mass_override(rb.mass_override, body_handle, self);
