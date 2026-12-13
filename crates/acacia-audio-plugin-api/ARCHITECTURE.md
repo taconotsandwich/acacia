@@ -22,8 +22,7 @@ Package: none. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `src/processor_abi_version.rs` | `AUDIO_PROCESSOR_ABI_VERSION`, also included by the browser bridge generator |
-| `src/lib.rs` | The contract docs, `AUDIO_PLUGIN_DESCRIPTOR_SYMBOL` and the `Default` for `FfiAudioProcessorDescriptor`; includes `bindings/output/ffi_acacia_audio_plugin_api.rs` |
+| `src/lib.rs` | The contract docs, `AUDIO_PROCESSOR_ABI_VERSION`, `AUDIO_PLUGIN_DESCRIPTOR_SYMBOL` and the `Default` for `FfiAudioProcessorDescriptor`; includes `bindings/output/ffi_acacia_audio_plugin_api.rs` |
 
 ## Key types
 
@@ -54,8 +53,8 @@ Package: none. Zone: runtime.
   `crates/acacia-dev-policy/tests/integration/dependency_contract.rs`.
 - Dependents: `acacia-audio-dsp` (wraps native descriptors),
   `acacia-audio-mixer` (loads plugin libraries), `acacia-audio-ffi`,
-  `acacia-benchmark-support`; `acacia-audio` and `acacia-bindgen` in
-  tests.
+  `acacia-benchmark-support`, `acacia-bindgen` (the browser bridge
+  checks `AUDIO_PROCESSOR_ABI_VERSION`); `acacia-audio` in tests.
 
 ## Testing
 
