@@ -1,6 +1,5 @@
 use crate::field_map::{
-    DYNAMIC_TAG_AGGREGATE, DynamicFieldKind, FIELD_TAG_REFERENCE_RID, ReferenceFieldRole, SerializedTypeOwnerKind,
-    validate_dynamic_field_payload,
+    FIELD_TAG_REFERENCE_RID, ReferenceFieldRole, SerializedTypeOwnerKind, validate_dynamic_field_payload,
 };
 
 use super::mutation::{ReferenceMutationPatch, ReferenceMutationSource};
@@ -96,16 +95,6 @@ impl ReferenceSchema {
         }
 
         for field in &layout.dynamic_fields {
-            if field.kind == DynamicFieldKind::Dictionary
-                && (field.key_tag == FIELD_TAG_REFERENCE_RID
-                    || (field.key_tag == DYNAMIC_TAG_AGGREGATE
-                        && field.key_layout.iter().any(|leaf| leaf.tag == FIELD_TAG_REFERENCE_RID)))
-            {
-                return Err(ReferenceTableError::InvalidSchema(format!(
-                    "{owner_kind:?} type {owner_type_id:#018x} field {:?} contains a RID dictionary key",
-                    field.name
-                )));
-            }
             let Some(bytes) = payload.dynamic.get(&field.name) else {
                 if require_all_dynamic {
                     return Err(ReferenceTableError::MissingDynamicField {
