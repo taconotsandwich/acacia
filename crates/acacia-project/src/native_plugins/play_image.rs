@@ -7,7 +7,14 @@ use acacia_engine_identity::{EngineBuildIdentity, capture};
 use serde::{Deserialize, Serialize};
 
 pub use super::engine_source::EngineSource;
-use super::{ResolvedNativePlugin, image_manifest::render};
+use super::{
+    ResolvedNativePlugin,
+    image_manifest::{ImageFeatures, render_selected},
+};
+use crate::manifest::{BuildFeaturesSection, ProjectManifest};
+
+#[cfg(test)]
+use super::image_manifest::render;
 
 #[cfg(any(test, feature = "benchmarks"))]
 pub mod benchmarks;
@@ -51,20 +58,96 @@ pub struct ProjectPlayImage {
     pub engine_source: EngineSource,
 }
 
+#[derive(Serialize, Deserialize)]
+struct PlayImageReceipt {
+    #[serde(flatten)]
+    image: ProjectPlayImage,
+    input_fingerprint: Sha256Digest,
+}
+
+#[derive(Serialize)]
+struct ImageInputs {
+    target: String,
+    mode: &'static str,
+    tests: bool,
+    release: bool,
+    server: bool,
+    features: ImageFeatures,
+}
+
+impl ImageInputs {
+    fn resolve(
+        project: &ProjectManifest,
+        target: String,
+        options: ProjectImageBuildOptions<'_>,
+        runtime: Vec<&'static str>,
+    ) -> Result<Self, String> {
+        Ok(Self {
+            target,
+            mode: options.mode.name(),
+            tests: options.tests,
+            release: options.release,
+            server: options.server,
+            features: ImageFeatures::resolve(project, options.mode, options.tests, runtime, options.server)?,
+        })
+    }
+
+    fn fingerprint(&self) -> Result<Sha256Digest, String> {
+        serde_json::to_vec(self)
+            .map(|bytes| hash_bytes(&bytes))
+            .map_err(|error| error.to_string())
+    }
+}
+
 impl ProjectPlayImage {
+    /// Read the published image for its script metadata.
     pub fn load(project_root: &Path) -> Result<Self, String> {
+        let manifest = ProjectManifest::load(project_root).map_err(|error| error.to_string())?;
+        let plugins = super::resolve_native_plugins(project_root, &manifest, None, &|| false)
+            .map_err(|error| error.to_string())?;
+        Self::read_receipt(project_root, &plugins, None)
+    }
+
+    /// Fingerprint of the current host's normal editor Play inputs.
+    pub fn fingerprint(manifest: &ProjectManifest) -> Result<Sha256Digest, String> {
+        editor_fingerprint(manifest, manifest.build.features.play_cargo_features())
+    }
+
+    /// Load the matching image for Play, or select the prebuilt child with `None`.
+    pub fn load_for_play(
+        project_root: &Path,
+        manifest: &ProjectManifest,
+        plugins: &[ResolvedNativePlugin],
+    ) -> Result<Option<Self>, String> {
+        let runtime = manifest.build.features.play_cargo_features();
+        if matches_prebuilt_child(&runtime) && !plugins.iter().any(|plugin| plugin.links_script_api) {
+            return Ok(None);
+        }
+        let fingerprint = editor_fingerprint(manifest, runtime)?;
+        Self::read_receipt(project_root, plugins, Some(&fingerprint)).map(Some)
+    }
+
+    fn read_receipt(
+        project_root: &Path,
+        plugins: &[ResolvedNativePlugin],
+        fingerprint: Option<&Sha256Digest>,
+    ) -> Result<Self, String> {
         let project_root = project_root.canonicalize().map_err(|error| error.to_string())?;
         let path = image_root(&project_root).join("current.json");
         let bytes =
             std::fs::read(&path).map_err(|error| format!("read project Play image {}: {error}", path.display()))?;
-        let mut image: Self = serde_json::from_slice(&bytes).map_err(|error| error.to_string())?;
+        let PlayImageReceipt {
+            mut image,
+            input_fingerprint,
+        } = serde_json::from_slice(&bytes).map_err(|error| error.to_string())?;
+        if fingerprint.is_some_and(|expected| expected != &input_fingerprint) {
+            return Err("project Play image build features or packages changed; rebuild the Play image".to_owned());
+        }
         image.engine_source.require_current()?;
-        let manifest = crate::manifest::ProjectManifest::load(&project_root).map_err(|error| error.to_string())?;
-        let expected = super::resolve_native_plugins(&project_root, &manifest, None, &|| false)
-            .map_err(|error| error.to_string())?
-            .into_iter()
+        let expected = plugins
+            .iter()
             .filter(|plugin| plugin.links_script_api)
-            .map(|plugin| plugin.crate_dir)
+            .map(|plugin| plugin.crate_dir.clone())
             .collect::<Vec<_>>();
         let owned = image_root(&project_root)
             .join("images")
@@ -95,6 +178,26 @@ impl ProjectPlayImage {
     }
 }
 
+pub(super) fn matches_prebuilt_child(runtime: &[&str]) -> bool {
+    runtime == BuildFeaturesSection::default().play_cargo_features()
+}
+
+fn editor_fingerprint(project: &ProjectManifest, runtime: Vec<&'static str>) -> Result<Sha256Digest, String> {
+    ImageInputs::resolve(
+        project,
+        super::TARGET_TRIPLE.to_owned(),
+        ProjectImageBuildOptions {
+            target: None,
+            release: false,
+            server: false,
+            mode: ScriptImageMode::Play,
+            tests: false,
+        },
+        runtime,
+    )?
+    .fingerprint()
+}
+
 #[derive(Clone, Copy, Debug)]
 pub struct ProjectImageBuildOptions<'a> {
     pub target: Option<&'a str>,
@@ -117,7 +220,7 @@ pub struct ProjectImageBuild {
     target: Option<String>,
     release: bool,
     server: bool,
-    audio_asio: bool,
+    inputs: ImageInputs,
     script_crates: Vec<PathBuf>,
 }
 
@@ -139,20 +242,30 @@ impl ProjectImageBuild {
         let project_root = project_root.canonicalize().map_err(|error| error.to_string())?;
         let (root, lock) = lock_build(&project_root, mode, tests, deadline, should_cancel)?;
         let source = root.join("source/src");
+        let project_manifest =
+            crate::manifest::ProjectManifest::load(&project_root).map_err(|error| error.to_string())?;
         let engine_source = EngineSource::resolve(&project_root, &root, plugins, options, deadline, should_cancel)?;
         let engine_root = engine_source.root.clone();
         let engine_identity = engine_source.identity.clone();
         let build_dir = super::shared_build::directory(&engine_source, &project_root, target, deadline, should_cancel)?;
-        let project_manifest =
-            crate::manifest::ProjectManifest::load(&project_root).map_err(|error| error.to_string())?;
-        let (manifest, main) = render(
+        let build_target = match target {
+            Some(target) => target.to_owned(),
+            None => super::rustc_host_target(deadline, should_cancel).map_err(|error| error.to_string())?,
+        };
+        let inputs = ImageInputs::resolve(
+            &project_manifest,
+            build_target,
+            options,
+            project_manifest.build.features.play_cargo_features(),
+        )?;
+        let (manifest, main) = render_selected(
             &project_root,
             &engine_root,
             plugins,
             server,
             mode,
             tests,
-            &project_manifest,
+            &inputs.features,
         )?;
         write_if_changed(&root.join("source/Cargo.toml"), manifest.as_bytes())?;
         write_if_changed(&source.join("main.rs"), main.as_bytes())?;
@@ -175,7 +288,7 @@ impl ProjectImageBuild {
             target: target.map(str::to_owned),
             release,
             server,
-            audio_asio: project_manifest.build.features.audio_asio,
+            inputs,
             script_crates: plugins.iter().map(|plugin| plugin.crate_dir.clone()).collect(),
         })
     }
@@ -204,19 +317,12 @@ impl ProjectImageBuild {
         if self.server {
             command.env("ACACIA_SERVER", "1");
         }
-        if self.audio_asio && !self.server && self.mode == ScriptImageMode::Play {
-            let host;
-            let target = if let Some(target) = &self.target {
-                target.as_str()
-            } else {
-                host = super::rustc_host_target(None, &|| false)
-                    .map_err(|error| PlayImageBuildError::Other(error.to_string()))?;
-                host.as_str()
-            };
-            if target.contains("-windows-") {
-                crate::toolchain::configure_asio(&mut command, target)
-                    .map_err(|error| PlayImageBuildError::Other(error.to_string()))?;
-            }
+        if self.inputs.features.runtime.contains(&"audio-asio")
+            && self.mode == ScriptImageMode::Play
+            && self.inputs.target.contains("-windows-")
+        {
+            crate::toolchain::configure_asio(&mut command, &self.inputs.target)
+                .map_err(|error| PlayImageBuildError::Other(error.to_string()))?;
         }
         acacia_engine_identity::toolchain::configure(&mut command, &self.engine_root)?;
         Ok(command)
@@ -290,11 +396,34 @@ impl ProjectImageBuild {
         if self.server || self.mode == ScriptImageMode::Inspection {
             return Ok(image);
         }
-        let bytes = serde_json::to_vec(&image).map_err(|error| error.to_string())?;
+        let input_fingerprint = self.inputs.fingerprint()?;
+        let receipt = PlayImageReceipt {
+            image,
+            input_fingerprint,
+        };
+        let bytes = serde_json::to_vec(&receipt).map_err(|error| error.to_string())?;
         let pending = self.root.join("current.pending");
         std::fs::write(&pending, bytes).map_err(|error| error.to_string())?;
+        capture::require_unchanged(&self.engine_root, &self.engine_identity)?;
+        let project = ProjectManifest::load(&self.project_root).map_err(|error| error.to_string())?;
+        let current_inputs = ImageInputs::resolve(
+            &project,
+            self.inputs.target.clone(),
+            ProjectImageBuildOptions {
+                target: self.target.as_deref(),
+                release: self.release,
+                server: self.server,
+                mode: self.mode,
+                tests: self.inputs.tests,
+            },
+            project.build.features.play_cargo_features(),
+        )?;
+        if current_inputs.fingerprint()? != receipt.input_fingerprint {
+            return Err("project Play image inputs changed during the build".to_owned().into());
+        }
+        acacia_process_supervisor::check_cancellation("publish project Play image", deadline, should_cancel)?;
         std::fs::rename(pending, self.root.join("current.json")).map_err(|error| error.to_string())?;
-        Ok(image)
+        Ok(receipt.image)
     }
 
     fn emit_metadata(

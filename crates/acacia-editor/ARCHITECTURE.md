@@ -85,10 +85,9 @@ Package: `acacia-editor`. Zone: tooling.
 7. Previews have owners, and the session tears them down when a document
    closes, an asset is replaced, the project switches or Play starts or
    stops. Preview ids are never reused.
-8. `PlaySessionState` belongs to the session alone; other surfaces read
-   it as a projection. `PlayDomain::enter` runs matching host `dev`
-   `[build.native.<id>]` steps before entering the play backend, so native
-   outputs are staged before Play starts and never spend its IPC timeout.
+8. `PlaySessionState` belongs to the session alone. Play builds run
+   outside IPC deadlines and include feature-specific images for projects
+   without Rust scripts.
    The loads Play failed to decode, from each enter, step, poll, frame
    and refusal, and those editor code reports (`EditorState::report_failed_load`)
    reach the host's import service through `take_failed_loads`.

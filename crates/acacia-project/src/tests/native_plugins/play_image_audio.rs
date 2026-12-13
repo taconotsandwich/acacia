@@ -28,20 +28,19 @@ fn project_backend_flags_reach_the_generated_app_runtime() {
             toml::from_str(&std::fs::read_to_string(image.root.join("source/Cargo.toml")).unwrap()).unwrap();
         let runtime = &manifest["dependencies"]["acacia-runtime"];
         assert_eq!(runtime["default-features"].as_bool(), Some(false));
+        let mut expected = BuildFeaturesSection::default().play_cargo_features();
+        expected.extend(["audio-jack", "audio-pipewire", "audio-pulseaudio"]);
+        expected.sort_unstable();
         assert_eq!(
             runtime["features"].as_array().unwrap(),
-            &vec![
-                toml::Value::from("audio-jack"),
-                "audio-pipewire".into(),
-                "audio-pulseaudio".into(),
-            ],
+            &expected.into_iter().map(toml::Value::from).collect::<Vec<_>>()
         );
         assert!(std::path::Path::new(runtime["path"].as_str().unwrap()).is_dir());
     }
 }
 
 #[test]
-fn backend_selection_does_not_expand_inspection_or_server_images() {
+fn backend_selection_does_not_expand_inspection_images() {
     for audio_asio in [false, true] {
         let project = ProjectManifest {
             build: BuildSection {
@@ -68,12 +67,16 @@ fn backend_selection_does_not_expand_inspection_or_server_images() {
                     .unwrap();
                     let manifest: toml::Table = toml::from_str(&manifest).unwrap();
                     let runtime = manifest["dependencies"].get("acacia-runtime");
-                    let selected = audio_asio && mode == ScriptImageMode::Play && !server;
-                    assert_eq!(runtime.is_some(), selected);
+                    assert_eq!(runtime.is_some(), mode == ScriptImageMode::Play);
                     if let Some(runtime) = runtime {
+                        let mut expected = BuildFeaturesSection::default().play_cargo_features();
+                        if audio_asio && !server {
+                            expected.push("audio-asio");
+                            expected.sort_unstable();
+                        }
                         assert_eq!(
                             runtime["features"].as_array().unwrap(),
-                            &[toml::Value::from("audio-asio")],
+                            &expected.into_iter().map(toml::Value::from).collect::<Vec<_>>(),
                         );
                     }
                 }

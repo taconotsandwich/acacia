@@ -2,30 +2,62 @@ use std::path::Path;
 
 use super::{ResolvedNativePlugin, play_image::ScriptImageMode};
 
-pub(super) fn render(
+#[derive(Debug, PartialEq, Eq, serde::Serialize)]
+pub(super) struct ImageFeatures {
+    pub(super) packages: Vec<String>,
+    pub(super) child: Vec<String>,
+    pub(super) runtime: Vec<&'static str>,
+}
+
+impl ImageFeatures {
+    pub(super) fn resolve(
+        project: &crate::manifest::ProjectManifest,
+        mode: ScriptImageMode,
+        tests: bool,
+        mut runtime: Vec<&'static str>,
+        server: bool,
+    ) -> Result<Self, String> {
+        if mode == ScriptImageMode::Inspection {
+            return Ok(Self {
+                packages: Vec::new(),
+                child: Vec::new(),
+                runtime: Vec::new(),
+            });
+        }
+        let backend = if tests { "project-tests" } else { "play-backend" };
+        // Play accepts both node dimensions even when no render package is on.
+        let mut child = [backend, "dimension-2d", "dimension-3d"].map(str::to_owned).to_vec();
+        let packages = project.resolve_engine_packages().map_err(|error| error.to_string())?;
+        let mut package_features = acacia_engine_packages::cargo_features_for_packages(
+            acacia_engine_packages::CargoFeatureContext::PlayChild,
+            &packages,
+        );
+        package_features.sort_unstable();
+        child.extend(package_features);
+        let mut packages = packages.enabled().to_vec();
+        packages.sort_unstable();
+        if server {
+            let backends = project.build.features.audio_backend_cargo_features();
+            runtime.retain(|feature| !backends.contains(feature));
+        }
+        Ok(Self {
+            packages,
+            child,
+            runtime,
+        })
+    }
+}
+
+pub(super) fn render_selected(
     project_root: &Path,
     engine_root: &Path,
     plugins: &[ResolvedNativePlugin],
     server: bool,
     mode: ScriptImageMode,
     tests: bool,
-    project: &crate::manifest::ProjectManifest,
+    features: &ImageFeatures,
 ) -> Result<(String, String), String> {
     let crates = engine_root.join("crates");
-    // The child's default features are every engine package, so the image
-    // turns them off and names the packages the project enables: those are
-    // the ones its Play host refuses to run without.
-    let mut child_features = Vec::new();
-    if mode == ScriptImageMode::Play {
-        let backend = if tests { "project-tests" } else { "play-backend" };
-        child_features.push(backend.to_owned());
-        // Play accepts both node dimensions even when no render package is on.
-        child_features.extend(["dimension-2d", "dimension-3d"].map(str::to_owned));
-        child_features.extend(acacia_engine_packages::cargo_features_for_packages(
-            acacia_engine_packages::CargoFeatureContext::PlayChild,
-            &project.resolve_engine_packages().map_err(|error| error.to_string())?,
-        ));
-    }
     let mut manifest = toml::Table::new();
     let mut package = toml::Table::from_iter([
         ("name".into(), mode.name().into()),
@@ -39,7 +71,13 @@ pub(super) fn render(
     );
     manifest.insert("package".into(), toml::Value::Table(package));
     manifest.insert("workspace".into(), toml::Value::Table(toml::Table::new()));
-    manifest.insert("profile".into(), crate::cargo_workspace::profiles(project_root)?.into());
+    let project_cargo = crate::cargo_workspace::root(project_root).join("Cargo.toml");
+    let profiles = if plugins.is_empty() && !project_cargo.try_exists().map_err(|error| error.to_string())? {
+        toml::Table::new()
+    } else {
+        crate::cargo_workspace::profiles(project_root)?
+    };
+    manifest.insert("profile".into(), profiles.into());
     let mut dependencies = toml::Table::new();
     dependencies.insert(
         "acacia-play-child".into(),
@@ -51,15 +89,13 @@ pub(super) fn render(
             ("default-features".into(), false.into()),
             (
                 "features".into(),
-                toml::Value::Array(child_features.into_iter().map(Into::into).collect()),
+                toml::Value::Array(features.child.iter().cloned().map(Into::into).collect()),
             ),
         ])),
     );
     let mut main = String::new();
-    let audio_backends = project.build.features.audio_backend_cargo_features();
-    if mode == ScriptImageMode::Play && !server && !audio_backends.is_empty() {
-        // Share the same optional backend features as packaged Players. Cargo
-        // unifies this runtime dependency with the play child's runtime graph.
+    if mode == ScriptImageMode::Play {
+        // Cargo unifies this edge with the Play child's runtime graph.
         dependencies.insert(
             "acacia-runtime".into(),
             toml::Value::Table(toml::Table::from_iter([
@@ -70,7 +106,7 @@ pub(super) fn render(
                 ("default-features".into(), false.into()),
                 (
                     "features".into(),
-                    toml::Value::Array(audio_backends.into_iter().map(Into::into).collect()),
+                    toml::Value::Array(features.runtime.iter().copied().map(Into::into).collect()),
                 ),
             ])),
         );
@@ -131,6 +167,33 @@ pub(super) fn script_dependencies(
         dependencies.insert(alias.clone(), toml::Value::Table(dependency));
     }
     Ok(dependencies)
+}
+
+#[cfg(test)]
+pub(super) fn render(
+    project_root: &Path,
+    engine_root: &Path,
+    plugins: &[ResolvedNativePlugin],
+    server: bool,
+    mode: ScriptImageMode,
+    tests: bool,
+    project: &crate::manifest::ProjectManifest,
+) -> Result<(String, String), String> {
+    render_selected(
+        project_root,
+        engine_root,
+        plugins,
+        server,
+        mode,
+        tests,
+        &ImageFeatures::resolve(
+            project,
+            mode,
+            tests,
+            project.build.features.play_cargo_features(),
+            server,
+        )?,
+    )
 }
 
 #[cfg(test)]

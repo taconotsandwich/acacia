@@ -71,9 +71,10 @@ Package: `acacia-editor`. Zone: tooling.
    is killed and reaped and the failure is kept for the calls that
    follow. Dropping the proxy retires its child, so no child outlives its
    host. A navmesh bake runs in a child of its own with a longer deadline.
-5. A project with Rust scripts plays in its own linked play executable;
-   otherwise the child named by `ACACIA_PLAY_CHILD_PATH`, or the
-   `acacia-play-child` installed beside the editor, runs it.
+5. Play uses a project image when linked Rust scripts or the effective
+   runtime switches require one. Projects without linked Rust scripts
+   and with the default selection use the prebuilt child. Image selection
+   and validation happen before any IPC request.
 6. Only the node the Inspector shows travels whole in a world diff; every
    other node travels as its outline. A mirror that missed a revision is
    answered with the whole world.

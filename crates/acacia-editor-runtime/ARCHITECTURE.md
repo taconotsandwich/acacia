@@ -101,6 +101,11 @@ Package: `acacia-editor`. Zone: tooling.
 
 ## Features
 
+- The Play backend renders offscreen into Game View. The shared runtime
+  keeps its winit backends linkable on Linux, and a project's X11,
+  Wayland, decorations and platform accessibility switches apply only
+  to its native-window builds. The Play image selects its own codec,
+  effect, input-map and parallel runtime features.
 - `native-play`: loads project plugin dylibs and registers their Rust
   scripts in process.
 - `project-tests`: project test sessions; implies `native-play` and

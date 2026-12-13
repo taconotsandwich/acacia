@@ -160,7 +160,11 @@ fn published_document(project: &Path, crate_dir: &Path) -> std::path::PathBuf {
         project_root: project,
         script_crates: vec![crate_dir.canonicalize().unwrap()],
     };
-    std::fs::write(root.join("current.json"), serde_json::to_vec(&image).unwrap()).unwrap();
+    let project_manifest = acacia_project::manifest::ProjectManifest::default();
+    let mut receipt = serde_json::to_value(&image).unwrap();
+    receipt["input_fingerprint"] =
+        serde_json::to_value(ProjectPlayImage::fingerprint(&project_manifest).unwrap()).unwrap();
+    std::fs::write(root.join("current.json"), serde_json::to_vec(&receipt).unwrap()).unwrap();
     manifest
 }
 

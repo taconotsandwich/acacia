@@ -84,7 +84,7 @@ Package: `acacia-editor`. Zone: tooling.
 7. A Rust editor hook keeps a token, not the editor, calls it only on
    the session thread that bound it, and fails once its code unloads.
 8. Both compiled halves of a project, C# and Rust, are checked on every
-   Play entry, and the prompt names what is stale.
+   Play entry, including a feature-specific image without Rust scripts.
 9. The viewport has one set of colors: extensions read
    `WorldViewInfo::palette`, the 3D guides take it too, and script gizmo
    shapes with no color of their own, such as `Axes`, draw from the

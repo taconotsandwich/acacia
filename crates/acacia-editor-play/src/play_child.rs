@@ -340,22 +340,20 @@ pub(crate) fn reload_needs_restart(running: Option<&Path>, current: &Path) -> bo
     running != Some(current)
 }
 
-fn project_has_rust_scripts(project_root: &Path) -> Result<bool, PlayError> {
+fn project_executable(project_root: &Path) -> Result<PathBuf, PlayError> {
+    use acacia_project::native_plugins::{play_image::ProjectPlayImage, resolve_native_plugins};
+
     let manifest = acacia_project::manifest::ProjectManifest::load(project_root)
         .map_err(|error| PlayError::backend(error.to_string()))?;
-    let plugins = acacia_project::native_plugins::resolve_native_plugins(project_root, &manifest, None, &|| false)
+    let plugins = resolve_native_plugins(project_root, &manifest, None, &|| false)
         .map_err(|error| PlayError::backend(error.to_string()))?;
-    Ok(plugins.iter().any(|plugin| plugin.links_script_api))
-}
-
-fn project_executable(project_root: &Path) -> Result<PathBuf, PlayError> {
-    if project_has_rust_scripts(project_root)? {
-        return acacia_project::native_plugins::play_image::ProjectPlayImage::load(project_root)
-            .map(|image| image.executable)
-            .map_err(|reason| PlayError::NativeScriptsNotBuilt {
-                project_root: project_root.to_path_buf(),
-                reason,
-            });
+    if let Some(image) = ProjectPlayImage::load_for_play(project_root, &manifest, &plugins).map_err(|reason| {
+        PlayError::NativeScriptsNotBuilt {
+            project_root: project_root.to_path_buf(),
+            reason,
+        }
+    })? {
+        return Ok(image.executable);
     }
     if let Some(path) = std::env::var_os(CHILD_PATH_VAR) {
         return Ok(PathBuf::from(path));

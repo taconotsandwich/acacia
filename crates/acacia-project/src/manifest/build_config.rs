@@ -320,6 +320,21 @@ impl BuildFeaturesSection {
         features
     }
 
+    /// Runtime Cargo features for offscreen editor Play, in canonical order.
+    pub fn play_cargo_features(&self) -> Vec<&'static str> {
+        let mut features = self.runtime_cargo_features();
+        features.retain(|feature| {
+            !matches!(
+                *feature,
+                "platform-accessibility" | "linux-x11" | "linux-wayland" | "linux-decorations"
+            )
+        });
+        features.extend(self.gamepad.then_some("gamepad"));
+        features.extend((self.node_references != Some(false)).then_some("node-references"));
+        features.sort_unstable();
+        features
+    }
+
     /// Cargo features for explicitly enabled native audio backends.
     pub fn audio_backend_cargo_features(&self) -> Vec<&'static str> {
         [
