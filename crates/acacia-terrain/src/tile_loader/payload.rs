@@ -1,13 +1,15 @@
+use acacia_core::{Asset, HeightmapFormat};
 use serde::Deserialize;
 #[cfg(any(feature = "authoring", test))]
 use serde::Serialize;
 
-use acacia_core::Asset;
-
-use acacia_core::HeightmapFormat;
+use crate::MAX_RESOLUTION;
 use crate::data::TileData;
 use crate::hole_mask::HoleMask;
-use crate::MAX_RESOLUTION;
+
+#[cfg(any(feature = "authoring", test))]
+use super::derived::validate_base_heightmap;
+use super::derived::validate_derived_tile_data;
 
 const MAX_SPLATMAPS: usize = 4;
 
@@ -29,16 +31,10 @@ pub enum TileBlobError {
     #[error("resolution mismatch: heightmap={heightmap}, other={other}")]
     ResolutionMismatch { heightmap: u32, other: u32 },
     #[error("invalid resolution {resolution}: must be in {min}..={max}")]
-    InvalidResolution {
-        resolution: u32,
-        min: u32,
-        max: u32,
-    },
+    InvalidResolution { resolution: u32, min: u32, max: u32 },
     #[error("splatmap position {position} declares index {index}")]
     SplatmapIndexMismatch { position: usize, index: u32 },
-    #[error(
-        "{label} payload length {actual} does not match expected {expected} for resolution {resolution}"
-    )]
+    #[error("{label} payload length {actual} does not match expected {expected} for resolution {resolution}")]
     PayloadLengthMismatch {
         label: &'static str,
         resolution: u32,
@@ -70,23 +66,23 @@ pub enum TileBlobError {
 #[cfg_attr(any(feature = "authoring", test), derive(Serialize))]
 pub(crate) struct RawTileData {
     coord: glam::UVec2,
-    heightmap_resolution: u32,
+    pub(super) heightmap_resolution: u32,
     heightmap: Vec<u8>,
-    heightmap_mips_resolution: u32,
-    heightmap_mips: Vec<Vec<u8>>,
-    splatmaps: Vec<RawSplatmap>,
-    hole_mask: HoleMask,
-    detail_density_resolution: u32,
+    pub(super) heightmap_mips_resolution: u32,
+    pub(super) heightmap_mips: Vec<Vec<u8>>,
+    pub(super) splatmaps: Vec<RawSplatmap>,
+    pub(super) hole_mask: HoleMask,
+    pub(super) detail_density_resolution: u32,
     detail_density: Vec<u8>,
-    normal_map_resolution: u32,
+    pub(super) normal_map_resolution: u32,
     normal_map: Vec<u8>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
 #[cfg_attr(any(feature = "authoring", test), derive(Serialize))]
-struct RawSplatmap {
-    resolution: u32,
-    index: u32,
+pub(super) struct RawSplatmap {
+    pub(super) resolution: u32,
+    pub(super) index: u32,
     payload: Vec<u8>,
 }
 
@@ -95,10 +91,7 @@ impl TryFrom<RawTileData> for TileData {
 
     fn try_from(raw: RawTileData) -> Result<Self, Self::Error> {
         validate_resolution(raw.heightmap_resolution)?;
-        let heightmap_format = infer_heightmap_format(
-            raw.heightmap_resolution,
-            raw.heightmap.len(),
-        )?;
+        let heightmap_format = infer_heightmap_format(raw.heightmap_resolution, raw.heightmap.len())?;
 
         validate_resolution(raw.heightmap_mips_resolution)?;
         validate_matching_resolution(raw.heightmap_resolution, raw.heightmap_mips_resolution)?;
@@ -173,20 +166,10 @@ impl From<TileData> for RawTileData {
 }
 
 #[cfg(any(feature = "authoring", test))]
-pub fn encode_tile(
-    tile: &TileData,
-    heightmap_format: HeightmapFormat,
-) -> Result<Vec<u8>, TileBlobError> {
-    validate_base_heightmap(
-        &tile.heightmap,
-        tile.hole_mask.resolution(),
-        heightmap_format,
-    )?;
+pub fn encode_tile(tile: &TileData, heightmap_format: HeightmapFormat) -> Result<Vec<u8>, TileBlobError> {
+    validate_base_heightmap(&tile.heightmap, tile.hole_mask.resolution(), heightmap_format)?;
     let validated = TileData::try_from(RawTileData::from(tile.clone()))?;
-    Ok(acacia_binary::typed_payload::encode(
-        TileData::TYPE_NAME,
-        &validated,
-    )?)
+    Ok(acacia_binary::typed_payload::encode(TileData::TYPE_NAME, &validated)?)
 }
 
 pub fn decode_tile(bytes: &[u8]) -> Result<TileData, TileBlobError> {
@@ -194,10 +177,7 @@ pub fn decode_tile(bytes: &[u8]) -> Result<TileData, TileBlobError> {
         .map_err(|error| TileBlobError::Deserialize(error.to_string()))
 }
 
-fn validate_tile_data(
-    tile: &TileData,
-    heightmap_format: HeightmapFormat,
-) -> Result<(), TileBlobError> {
+fn validate_tile_data(tile: &TileData, heightmap_format: HeightmapFormat) -> Result<(), TileBlobError> {
     let resolution = tile.hole_mask.resolution();
     let expected_splatmap = payload_len(resolution, 4);
     for splatmap in &tile.splatmaps {
@@ -205,19 +185,11 @@ fn validate_tile_data(
     }
 
     let expected_detail = payload_len(resolution, 1);
-    validate_payload_len(
-        "detail_density",
-        resolution,
-        expected_detail,
-        tile.detail_density.len(),
-    )?;
+    validate_payload_len("detail_density", resolution, expected_detail, tile.detail_density.len())?;
     validate_derived_tile_data(tile, heightmap_format)
 }
 
-fn infer_heightmap_format(
-    resolution: u32,
-    actual: usize,
-) -> Result<HeightmapFormat, TileBlobError> {
+fn infer_heightmap_format(resolution: u32, actual: usize) -> Result<HeightmapFormat, TileBlobError> {
     let r16 = payload_len(resolution, HeightmapFormat::R16Unorm.bytes_per_texel());
     let r32 = payload_len(resolution, HeightmapFormat::R32Float.bytes_per_texel());
     match actual {

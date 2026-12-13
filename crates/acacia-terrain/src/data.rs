@@ -198,8 +198,11 @@ impl Asset for TerrainData {
 /// construct them empty only until `rebuild_derived_tile_data` runs.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[cfg_attr(any(feature = "authoring", test), derive(Serialize))]
-#[serde(try_from = "crate::tile_loader::RawTileData")]
-#[cfg_attr(any(feature = "authoring", test), serde(into = "crate::tile_loader::RawTileData"))]
+#[serde(try_from = "crate::tile_loader::payload::RawTileData")]
+#[cfg_attr(
+    any(feature = "authoring", test),
+    serde(into = "crate::tile_loader::payload::RawTileData")
+)]
 pub struct TileData {
     /// Tile grid coordinate (column, row) into the parent terrain.
     pub coord: UVec2,

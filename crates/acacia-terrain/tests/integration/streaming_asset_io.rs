@@ -28,7 +28,7 @@ use acacia_core::{AssetId, Entity, HeightmapFormat};
 use acacia_ecs::hierarchy::{Children, Parent};
 use acacia_ecs::world::World;
 use acacia_loader::{AssetServer, DevelopmentCatalog, DevelopmentProvider, Handle};
-use acacia_terrain::tile_loader::{encode_tile, rebuild_derived_tile_data};
+use acacia_terrain::tile_loader::{derived::rebuild_derived_tile_data, payload::encode_tile};
 use acacia_terrain::{
     HoleMask, StreamingConfig, Terrain3D, TerrainData, TerrainTile, TileData, TileDataLoader, TileState,
     terrain_streaming_system,

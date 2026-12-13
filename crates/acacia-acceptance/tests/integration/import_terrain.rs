@@ -191,7 +191,7 @@ fn split_setting_emits_one_primary_and_three_subassets() {
         .iter()
         .map(|output| {
             let bytes = fs::read(&output.output_path).expect("read split tile");
-            acacia_terrain::tile_loader::decode_tile(&bytes)
+            acacia_terrain::tile_loader::payload::decode_tile(&bytes)
                 .expect("decode split tile")
                 .coord
                 .to_array()

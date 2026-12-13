@@ -1,3 +1,11 @@
+use acacia_core::HeightmapFormat;
+
+use crate::MAX_RESOLUTION;
+use crate::data::TileData;
+
+use super::mips::{downsample_heightmap_mip, mip_resolution};
+use super::payload::{MAX_MIP_LEVELS, NORMAL_MAP_BYTES_PER_TEXEL, TileBlobError};
+
 /// Number of derived heightmap levels required after the base level.
 pub fn required_heightmap_mip_count(base_resolution: u32) -> usize {
     let mut resolution = base_resolution;
@@ -34,10 +42,7 @@ pub fn bake_normal_map(
     if !(tile_world_size.is_finite() && tile_world_size > 0.0) {
         return Err(TileBlobError::InvalidTileWorldSize(tile_world_size));
     }
-    if !(height_range.0.is_finite()
-        && height_range.1.is_finite()
-        && height_range.0 < height_range.1)
-    {
+    if !(height_range.0.is_finite() && height_range.1.is_finite() && height_range.0 < height_range.1) {
         return Err(TileBlobError::InvalidHeightRange {
             min: height_range.0,
             max: height_range.1,
@@ -81,20 +86,11 @@ pub fn rebuild_derived_tile_data(
 ) -> Result<(), TileBlobError> {
     let resolution = tile.hole_mask.resolution();
     tile.heightmap_mips = build_heightmap_mips(&tile.heightmap, resolution, format)?;
-    tile.normal_map = bake_normal_map(
-        &tile.heightmap,
-        resolution,
-        format,
-        height_range,
-        tile_world_size,
-    )?;
+    tile.normal_map = bake_normal_map(&tile.heightmap, resolution, format, height_range, tile_world_size)?;
     Ok(())
 }
 
-pub(crate) fn validate_derived_tile_data(
-    tile: &TileData,
-    format: HeightmapFormat,
-) -> Result<(), TileBlobError> {
+pub(crate) fn validate_derived_tile_data(tile: &TileData, format: HeightmapFormat) -> Result<(), TileBlobError> {
     let resolution = tile.hole_mask.resolution();
     validate_base_heightmap(&tile.heightmap, resolution, format)?;
 
@@ -139,7 +135,7 @@ pub(crate) fn validate_derived_tile_data(
     Ok(())
 }
 
-fn validate_base_heightmap(
+pub(super) fn validate_base_heightmap(
     heightmap: &[u8],
     resolution: u32,
     format: HeightmapFormat,

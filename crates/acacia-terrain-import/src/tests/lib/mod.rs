@@ -206,7 +206,7 @@ fn import_tile_minimal_path_decodes_back() {
         detail_density: None,
     };
     let bytes = import_tile(input).unwrap();
-    let tile_data = acacia_terrain::tile_loader::decode_tile(&bytes).unwrap();
+    let tile_data = acacia_terrain::tile_loader::payload::decode_tile(&bytes).unwrap();
     assert_eq!(tile_data.heightmap.len(), 9 * 9 * 2);
     assert_eq!(tile_data.splatmaps.len(), 0);
     assert_eq!(tile_data.coord, UVec2::new(0, 0));
@@ -237,7 +237,7 @@ fn import_tile_with_splatmap_and_hole_mask() {
         detail_density: None,
     };
     let bytes = import_tile(input).unwrap();
-    let tile_data = acacia_terrain::tile_loader::decode_tile(&bytes).unwrap();
+    let tile_data = acacia_terrain::tile_loader::payload::decode_tile(&bytes).unwrap();
     assert_eq!(tile_data.coord, UVec2::new(3, 7));
     assert_eq!(tile_data.splatmaps.len(), 1);
     // All bits of hole_mask should be 1 since threshold=127 and

@@ -439,7 +439,8 @@ fn decoded_primary_tile(project: &Path, asset_id: AssetId) -> Result<acacia_terr
         .read_output(&ImportTarget::default(), asset_id)
         .map_err(|error| format!("read terrain output: {error}"))?
         .ok_or_else(|| "primary terrain output is absent".to_owned())?;
-    acacia_terrain::tile_loader::decode_tile(&bytes).map_err(|error| format!("decode public terrain tile: {error}"))
+    acacia_terrain::tile_loader::payload::decode_tile(&bytes)
+        .map_err(|error| format!("decode public terrain tile: {error}"))
 }
 
 fn independent_r32_normals(heightmap: &[u8], resolution: u32, tile_size: f32) -> Result<Vec<u8>, String> {

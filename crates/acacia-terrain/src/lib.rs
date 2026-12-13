@@ -191,7 +191,7 @@ pub use streaming::{
     terrain_streaming_system, terrain_streaming_system_with_sources,
 };
 #[cfg(feature = "terrain3d")]
-pub use tile_loader::{TileBlobError, TileDataLoader};
+pub use tile_loader::{loader::TileDataLoader, payload::TileBlobError};
 #[cfg(feature = "render-3d")]
 pub use upload::{
     SPLATMAP_CHUNKS_PER_TILE, heightmap_mip_levels_for, splatmap_layer_index, upload_tile_heightmap,

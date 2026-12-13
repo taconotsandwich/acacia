@@ -17,7 +17,7 @@ use acacia_render::{FrameTargetDescriptor, FrameTargetKind, RenderPipeline};
 use acacia_render3d::{Camera3D, MaterialId, MeshFilter3D, MeshRenderer3D};
 use acacia_rhi::TextureFormat;
 use acacia_shader::ShaderVariantSet;
-use acacia_terrain::tile_loader::rebuild_derived_tile_data;
+use acacia_terrain::tile_loader::derived::rebuild_derived_tile_data;
 use acacia_terrain::{
     HoleMask, MAX_BASE_RESOLUTION, StreamingConfig, Terrain3D, TerrainData, TerrainDebugSettings,
     TerrainRenderPlugin3D, TerrainTile, TileData, TileState,

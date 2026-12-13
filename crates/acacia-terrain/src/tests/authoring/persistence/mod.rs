@@ -2,7 +2,7 @@ use super::*;
 use crate::components::StreamingConfig;
 use crate::data::TileData;
 use crate::hole_mask::HoleMask;
-use crate::tile_loader::decode_tile;
+use crate::tile_loader::payload::decode_tile;
 use acacia_core::AssetId;
 use acacia_core::HeightmapFormat;
 use acacia_ecs::hierarchy::{Children, Parent};

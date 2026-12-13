@@ -188,7 +188,7 @@ fn schedule_upload(
 
     let upload_tile = if dirty.is_some() {
         let mut refreshed = tile_data.as_ref().clone();
-        if let Err(err) = crate::tile_loader::rebuild_derived_tile_data(
+        if let Err(err) = crate::tile_loader::derived::rebuild_derived_tile_data(
             &mut refreshed,
             terrain_data.heightmap_format,
             terrain_data.height_range,
@@ -211,7 +211,9 @@ fn schedule_upload(
     } else {
         tile_data.as_ref().clone()
     };
-    if let Err(err) = crate::tile_loader::validate_derived_tile_data(&upload_tile, terrain_data.heightmap_format) {
+    if let Err(err) =
+        crate::tile_loader::derived::validate_derived_tile_data(&upload_tile, terrain_data.heightmap_format)
+    {
         tracing::warn!(
             "upload_active_tiles_system: invalid derived data for tile {:?}: {err}",
             tile.coord,

@@ -166,10 +166,11 @@ acacia-scripting-core	crates/acacia-scripting-core/src/script_commands/overlays/
 acacia-scripting-core	crates/acacia-scripting-core/src/script_packet/transaction/digests.rs	included
 acacia-scripting-core	crates/acacia-scripting-core/src/script_packet/transaction/error.rs	included
 acacia-scripting-ffi	bindings/output/managed_component_enablement.rs	generated
-acacia-terrain	crates/acacia-terrain/src/tile_loader/derived.rs	included
-acacia-terrain	crates/acacia-terrain/src/tile_loader/loader.rs	included
-acacia-terrain	crates/acacia-terrain/src/tile_loader/mips.rs	included
-acacia-terrain	crates/acacia-terrain/src/tile_loader/payload.rs	included
+acacia-scripting-ffi	crates/acacia-scripting-ffi/src/ffi/script/packet/fetch/response.rs	included
+acacia-scripting-ffi	crates/acacia-scripting-ffi/src/ffi/script/packet/prepare/decode.rs	included
+acacia-scripting-ffi	crates/acacia-scripting-ffi/src/ffi/script/packet/prepare/mutation.rs	included
+acacia-scripting-ffi	crates/acacia-scripting-ffi/src/ffi/script/packet/prepare/reference.rs	included
+acacia-scripting-ffi	crates/acacia-scripting-ffi/src/ffi/script/packet/prepare/script.rs	included
 acacia-terrain2d-ffi	crates/acacia-terrain2d-ffi/src/ffi_types_terrain2d.rs	generated
 acacia-terrain3d-ffi	crates/acacia-terrain3d-ffi/src/ffi_types_terrain3d.rs	generated
 acacia-tween-ffi	crates/acacia-tween-ffi/src/ffi_types_tween.rs	generated
