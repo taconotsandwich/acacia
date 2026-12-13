@@ -137,7 +137,13 @@ fn update_until(world: &mut World, condition: impl Fn(&World) -> bool) {
     }
 }
 
-fn install_catalog_video(world: &mut World, key: &str, asset_id: acacia_core::AssetId, bytes: &[u8]) {
+fn install_catalog_with_provider(
+    world: &mut World,
+    key: &str,
+    asset_id: acacia_core::AssetId,
+    size: usize,
+    provider: impl acacia_loader::AssetProvider,
+) {
     let catalog = TomlCatalog::from_toml(&format!(
         r#"
 schema = {FIXTURE_CATALOG_SCHEMA}
@@ -155,15 +161,78 @@ offset = 0
 compressed_size = {size}
 uncompressed_size = {size}
 keys = ["{key}"]
-"#,
-        size = bytes.len()
+"#
     ))
     .expect("video catalog");
-    let mut provider = MemoryProvider::new();
-    provider.insert(asset_id, bytes.to_vec());
     let server = world.resource_mut::<AssetServer>();
     server.add_catalog(catalog);
     server.add_provider(provider);
+}
+
+fn install_catalog_video(world: &mut World, key: &str, asset_id: acacia_core::AssetId, bytes: &[u8]) {
+    let mut provider = MemoryProvider::new();
+    provider.insert(asset_id, bytes.to_vec());
+    install_catalog_with_provider(world, key, asset_id, bytes.len(), provider);
+}
+
+struct LoadGate {
+    state: std::sync::Arc<(std::sync::Mutex<bool>, std::sync::Condvar)>,
+}
+
+impl LoadGate {
+    fn release(&self) {
+        let (released, notify) = &*self.state;
+        *released.lock().expect("load gate lock") = true;
+        notify.notify_all();
+    }
+}
+
+impl Drop for LoadGate {
+    fn drop(&mut self) {
+        self.release();
+    }
+}
+
+struct GatedProvider {
+    id: acacia_core::AssetId,
+    bytes: Vec<u8>,
+    gate: std::sync::Arc<(std::sync::Mutex<bool>, std::sync::Condvar)>,
+}
+
+impl acacia_loader::AssetProvider for GatedProvider {
+    fn can_serve(&self, _group: &acacia_loader::GroupDescriptor, entry: &acacia_loader::CatalogEntry) -> bool {
+        entry.asset_id == self.id
+    }
+
+    fn fetch(
+        &self,
+        _group: &acacia_loader::GroupDescriptor,
+        entry: &acacia_loader::CatalogEntry,
+    ) -> Result<Vec<u8>, acacia_loader::AssetError> {
+        if entry.asset_id != self.id {
+            return Err(acacia_loader::AssetError::NotFound(format!(
+                "asset {} not in gated provider",
+                entry.asset_id
+            )));
+        }
+        let (released, notify) = &*self.gate;
+        let mut guard = released.lock().expect("load gate lock");
+        while !*guard {
+            guard = notify.wait(guard).expect("load gate wait");
+        }
+        Ok(self.bytes.clone())
+    }
+}
+
+fn install_gated_catalog_video(world: &mut World, key: &str, asset_id: acacia_core::AssetId, bytes: &[u8]) -> LoadGate {
+    let state = std::sync::Arc::new((std::sync::Mutex::new(false), std::sync::Condvar::new()));
+    let provider = GatedProvider {
+        id: asset_id,
+        bytes: bytes.to_vec(),
+        gate: std::sync::Arc::clone(&state),
+    };
+    install_catalog_with_provider(world, key, asset_id, bytes.len(), provider);
+    LoadGate { state }
 }
 
 #[test]

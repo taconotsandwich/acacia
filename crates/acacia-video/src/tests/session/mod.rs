@@ -136,6 +136,37 @@ fn a_seek_is_held_until_a_tick_can_clamp_it() {
 }
 
 #[test]
+fn a_seek_held_while_loading_lands_on_the_first_ready_tick() {
+    const WEBM: &[u8] = include_bytes!("../../decode/fixtures/contracts/tiny_av1_opus.webm");
+
+    let handle = Handle::new(AssetId::new());
+    assert!(handle.set_loading());
+    let mut session = PlaybackSession::new(
+        handle.clone(),
+        "clip.webm".into(),
+        Arc::new(crate::decode::budget::DecodeBudget::for_host()),
+    );
+    session.seek(1.0e6);
+    let loading = session.tick(0.0, no_audio!());
+    assert_eq!(loading.readiness, Readiness::Loading);
+    assert_eq!(session.position(), 0.0);
+    assert_eq!(session.pending_seek(), Some(1.0e6));
+
+    let clip = VideoClip::from_bytes(WEBM).expect("fixture loads");
+    let duration = clip.duration;
+    assert!(handle.set_loaded(clip));
+
+    let ready = session.tick(0.0, no_audio!());
+    assert_eq!(ready.readiness, Readiness::Ready);
+    assert_eq!(session.pending_seek(), None);
+    assert!(
+        (session.position() - duration).abs() < 1e-6,
+        "expected seek to clamp to {duration}, got {}",
+        session.position()
+    );
+}
+
+#[test]
 fn a_non_finite_seek_is_not_a_request() {
     let mut session = session();
     session.seek(f64::NAN);

@@ -293,7 +293,7 @@ fn a_seek_issued_while_the_source_is_loading_still_lands() {
     let key = "project://assets/videos/seek-while-loading.webm";
     let markup = format!("<div><Video id=\"clip\" src=\"{key}\"/></div>");
     let (mut world, entity) = world_with_video(&markup);
-    install_catalog_video(&mut world, key, acacia_core::AssetId::new(), WEBM);
+    let gate = install_gated_catalog_video(&mut world, key, acacia_core::AssetId::new(), WEBM);
     acacia_ui_mount::ui_extension_system(&mut world);
 
     assert_eq!(
@@ -312,18 +312,33 @@ fn a_seek_issued_while_the_source_is_loading_still_lands() {
         .surface_by_element(entity, "clip")
         .expect("surface")
         .seek(1.0e6);
+    assert_eq!(
+        world
+            .resource::<VideoState>()
+            .sessions
+            .values()
+            .next()
+            .expect("session")
+            .pending_seek(),
+        Some(1.0e6)
+    );
+    gate.release();
 
+    // `session.readiness()` reads the asset handle directly before a tick runs;
+    // waiting for `selection()` as well ensures a tick has observed the loaded
+    // clip and applied pending seeks.
     update_until(&mut world, |world| {
         world
             .resource::<VideoState>()
             .sessions
             .values()
             .next()
-            .is_some_and(|session| session.readiness() == Readiness::Ready)
+            .is_some_and(|session| session.readiness() == Readiness::Ready && session.selection().is_some())
     });
 
     let state = world.resource::<VideoState>();
     let session = state.sessions.values().next().expect("session");
+    assert_eq!(session.pending_seek(), None);
     assert!(
         (session.position() - session.duration()).abs() < 1e-6,
         "a seek past the end is clamped against the duration the tick knows, \
