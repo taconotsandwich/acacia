@@ -24,6 +24,8 @@ pub mod graphics;
 mod offscreen_render;
 #[cfg(feature = "runtime")]
 mod present;
+#[cfg(any(feature = "runtime", feature = "host"))]
+mod project_shaders;
 
 #[cfg(all(test, feature = "runtime"))]
 mod tests;

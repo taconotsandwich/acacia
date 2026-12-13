@@ -68,10 +68,14 @@ pub(super) fn mount_project_imports(app: &mut App, project_root: &Path) -> Resul
         acacia_asset::ProjectImportStore::open(project_root)
             .map_err(|error| PlayError::backend(format!("failed to open Play imports: {error}")))?,
     );
+    let target = acacia_asset::ImportTarget::editor();
+    if let Some(presenter) = presenter::linked() {
+        presenter.sync_project_shaders(&mut app.world, &store, &target)?;
+    }
     acacia_loader::development::mount_project_imports(
         app.world.resource_mut::<acacia_loader::AssetServer>(),
         store.clone(),
-        acacia_asset::ImportTarget::editor(),
+        target,
     )
     .map_err(|error| PlayError::backend(format!("failed to mount imported Play assets: {error}")))?;
     app.world.insert_resource(ServedImports(store));

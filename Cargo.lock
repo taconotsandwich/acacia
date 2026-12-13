@@ -2258,6 +2258,7 @@ dependencies = [
  "acacia-editor-manifest",
  "acacia-editor-play",
  "acacia-editor-protocol",
+ "acacia-editor-shaders",
  "acacia-file-lock",
  "acacia-graph-editor",
  "acacia-import",

@@ -15,13 +15,13 @@ Package: `acacia-rendering`. Zone: tooling.
   selection, picking, tool overlays and transform gizmos.
 - Publishes frames as textures the editor UI samples (`PublishedFrames`)
   and answers explicit captures through a GPU-to-CPU readback.
-- Compiles the project's authored renderer for the scene view and Game
-  View with `compile_authored_renderer`, as player bakes do.
-- Provides `WORLD_VIEW_FACTORY`, the headless and offscreen World Views
-  and the app they run, which `acacia-rendering3d-editor` extends.
-- Registers the Play presenter (`PlayPresenter`): opens the player's
-  device and plugin assembly, renders offscreen at the Game View's size
-  and fills the shared frame ring by readback or slot-texture GPU copy.
+- Compiles the project's authored renderer (`compile_authored_renderer`),
+  syncs compiled project shaders from `ProjectImportStore` onto
+  `acacia_editor_shaders::editor_shader_library()` via
+  `ShaderVariantCache::replace_library` without compiling shaders, provides
+  `WORLD_VIEW_FACTORY` and registers `PlayPresenter` (opens the player's
+  device and plugin assembly, syncs project shaders, draws offscreen at
+  Game View size and fills the shared frame ring by readback or GPU copy).
 
 ## Layout
 
@@ -32,7 +32,7 @@ Package: `acacia-rendering`. Zone: tooling.
 | `src/viewport/world_view.rs` | The `WorldView` implementation |
 | `viewport_world` | The World View app (`build_editor_viewport_app_with_gpu`), its stages, `EditorViewportPipeline`, `compile_project_renderer` |
 | `world_view_factory`, `startup` | `WORLD_VIEW_FACTORY`; `Renderers` |
-| `present`, `src/present/slots.rs` | The Play presenter and the GPU slot ring |
+| `present`, `src/present/slots.rs`, `project_shaders` | The Play presenter, the GPU slot ring and compiled project shader library sync |
 | `offscreen_render`, `graphics`, `gpu`, `frame_slots` | Settled offscreen captures, the project's graphics config, offscreen devices, slot texture layout |
 | `play_tick_workload`, `startup_workload` | Workloads for benchmarks and tests |
 
@@ -121,9 +121,9 @@ Package: `acacia-rendering`. Zone: tooling.
 - `acacia-render` (`authoring`, `profiler-gpu`), `acacia-runtime`,
   `acacia-gpu` (`editor-backend`), `acacia-app`, `acacia-asset`,
   `acacia-project`, `acacia-editor-protocol`; with `host` the editor
-  crates (`acacia-editor`, `acacia-editor-host`, `acacia-editor-theme`,
-  `acacia-editor-shaders`), `acacia-gizmos`, `acacia-window`; with
-  `runtime` `acacia-editor-runtime` and `acacia-editor-play`.
+  crates (`acacia-editor`, `acacia-editor-host`, `acacia-editor-theme`),
+  `acacia-gizmos`, `acacia-window`; with `runtime` `acacia-editor-runtime`,
+  `acacia-editor-play`; with either `acacia-editor-shaders`, `acacia-shader`.
 - Dependents: `acacia-editor-app`, `acacia-editor-cli`, `acacia-play-child`,
   `acacia-rendering3d-editor`, `acacia-environment3d-editor`,
   `acacia-acceptance`; `acacia-lighting2d-editor` in its tests.
