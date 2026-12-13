@@ -122,7 +122,9 @@ Package: `acacia-audio`. Zone: tooling.
   `tests/integration/audio/audio_documents/documents_window.cs`, to the
   same behavior), `audio_editor`, `audio_live`, `audio_preview`, and one
   `audio_authoring` module per sibling part. `audio_qualification`
-  (`graph`) runs the whole workflow in one project and one session.
+  (`graph`) runs the whole workflow in one project and one session. The
+  mixer console tests derive expected fader values from the mounted track
+  and thumb geometry and check that Apply records one undo step.
 - Steps: `breadth.acacia-audio-workspace-editor`,
   `breadth.acacia-audio-workspace-editor.doc`,
   `breadth.acacia-audio-workspace-editor.integration` (all but
