@@ -57,6 +57,7 @@ default = [
 ]
 import-worker = [
     "acacia-ui",
+    "acacia-node/node-references",
     "acacia-process-supervisor/trace",
     "dep:acacia-dylib",
     "dep:acacia-engine-packages",
@@ -221,7 +222,7 @@ acacia-process-supervisor = { path = "../acacia-process-supervisor" }
 acacia-script-cs = { path = "../acacia-script-cs", optional = true }
 acacia-video-import = { path = "../acacia-video-import", optional = true }
 acacia-loader = { path = "../acacia-loader", features = ["hot-reload"] }
-acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "authoring", "scripting", "node-references"] }
+acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "authoring", "scripting"] }
 acacia-paths = { path = "../acacia-paths" }
 acacia-project = { path = "../acacia-project" }
 # Stage 1 importers emit CPU asset data only. Stage 2 project shader and
@@ -254,6 +255,7 @@ acacia-image = { path = "../acacia-image" }
 acacia-import-test-support = { path = "../acacia-import-test-support" }
 acacia-dylib = { path = "../acacia-dylib", default-features = false, features = ["std", "native-importer"] }
 acacia-engine-packages = { path = "../acacia-engine-packages" }
+acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "authoring", "scripting", "node-references"] }
 acacia-script-cs = { path = "../acacia-script-cs", features = ["dotnet"] }
 acacia-scripting-build = { path = "../acacia-scripting-build" }
 insta = { workspace = true }

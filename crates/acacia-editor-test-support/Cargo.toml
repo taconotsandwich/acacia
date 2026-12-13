@@ -19,7 +19,7 @@ acacia-render2d = { path = "../acacia-render2d", optional = true }
 acacia-tilemap = { path = "../acacia-tilemap", optional = true }
 acacia-binary = { path = "../acacia-binary", optional = true }
 acacia-ecs = { path = "../acacia-ecs", optional = true }
-acacia-node = { path = "../acacia-node", optional = true }
+acacia-node = { path = "../acacia-node", default-features = false, features = ["authoring"], optional = true }
 acacia-asset = { path = "../acacia-asset", features = ["authoring"], optional = true }
 acacia-ui-mount = { path = "../acacia-ui-mount", optional = true }
 acacia-ui-core = { path = "../acacia-ui-core", optional = true }
