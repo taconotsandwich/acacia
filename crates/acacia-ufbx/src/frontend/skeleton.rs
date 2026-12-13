@@ -81,7 +81,7 @@ impl<'a> Builder<'a> {
             let bone_idx = skeleton.bone_names.len() as u16;
             self.bone_index.insert(id, bone_idx);
             skeleton.bone_names.push(bone_name(node));
-            let parent = nearest_bone_parent(node, &is_bone, &self.bone_index);
+            let parent = nearest_bone_parent(node, &self.bone_index);
             let parent_world = if parent < 0 {
                 Mat4::IDENTITY
             } else {
@@ -177,9 +177,7 @@ impl<'a> Builder<'a> {
                 continue;
             };
             for node in &baked.nodes {
-                if !node.translation_keys.is_empty() || !node.rotation_keys.is_empty() || !node.scale_keys.is_empty() {
-                    animated_nodes.insert(node.element_id);
-                }
+                animated_nodes.insert(node.element_id);
             }
             for element in &baked.elements {
                 if morph_channels.contains(&element.element_id)

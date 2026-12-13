@@ -1,4 +1,4 @@
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 
 use acacia_core::NodePose3D;
 use acacia_model_import::{
@@ -50,9 +50,8 @@ pub(super) fn build_morph(channel: &BlendChannel, shape: &BlendShape, control_po
         let d = shape.position_offsets[i];
         position_by_cp.insert(cp, [d.x as f32, d.y as f32, d.z as f32]);
     }
-    let has_normals = shape.normal_offsets.len() == shape.offset_vertices.len() && !shape.normal_offsets.is_empty();
     let mut normal_by_cp: HashMap<u32, [f32; 3]> = HashMap::new();
-    if has_normals {
+    if shape.normal_offsets.len() == count {
         for i in 0..count {
             let cp = shape.offset_vertices[i];
             let d = shape.normal_offsets[i];
@@ -171,12 +170,11 @@ pub(super) fn resolve_camera_frame(
     (width / height, height)
 }
 
-pub(super) fn nearest_bone_parent(node: &Node, is_bone: &HashSet<u32>, bone_index: &HashMap<u32, u16>) -> i16 {
+pub(super) fn nearest_bone_parent(node: &Node, bone_index: &HashMap<u32, u16>) -> i16 {
     let mut current = node.parent.as_ref();
     while let Some(parent) = current {
-        let pid = parent.element.element_id;
-        if is_bone.contains(&pid) {
-            return bone_index.get(&pid).copied().map(|v| v as i16).unwrap_or(-1);
+        if let Some(&idx) = bone_index.get(&parent.element.element_id) {
+            return idx as i16;
         }
         current = parent.parent.as_ref();
     }
