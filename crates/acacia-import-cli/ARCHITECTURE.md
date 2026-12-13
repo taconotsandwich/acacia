@@ -24,7 +24,7 @@ Package: none. Zone: tooling.
 
 | Module | Responsibility |
 |---|---|
-| `import` | `cmd_import` and `cmd_import_report`: import everything under the assets folder for one target, with the caller's import cache retry or the project's, and return the `ImportReport` |
+| `import` | `cmd_import` and `cmd_import_report`: import everything under the assets folder for one target, print retried cache entries and Stage 2 compile diagnostics to stderr, and return the `ImportReport` |
 | `import_model` | `cmd_import_source`, `stage_external_model`, `cmd_import_model_with_service` (`import-worker-fixtures`); `ImportModelReport`, `StagedModel`, `StagedDependency`, `StagedDependencyKind`; path safety and the texture settings table |
 | `import_model::format` | `ModelFormat` from the file extension and its `dependencies`, through each format crate's model dependency function |
 | `error` | `ImportCliError`, wrapping manifest, import, registry, loader and I/O errors |
@@ -84,8 +84,9 @@ force-imports the model and commits.
 ## Features
 
 - Engine package features (the `default` list) forward to the same
-  features of `acacia-import`; `just packages sync --write` writes them
-  from the package catalog.
+  features of `acacia-import` (`acacia-rendering` also enables
+  `acacia-import/shader-compiler`); `just packages sync --write` writes
+  them from the package catalog.
 - `acacia-import-gltf`, `acacia-import-fbx`, `acacia-import-obj`: also
   add the format crate, so staging can find that format's dependencies.
 - `import-worker-fixtures`: forwards to `acacia-import` and exports

@@ -67,6 +67,7 @@ acacia-input = [
 acacia-rendering = [
     "acacia-core",
     "acacia-import/acacia-rendering",
+    "acacia-import/shader-compiler",
 ]
 acacia-compute = [
     "acacia-rendering",

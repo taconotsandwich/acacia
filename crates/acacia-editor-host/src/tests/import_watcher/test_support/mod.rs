@@ -44,6 +44,7 @@ impl super::ImportWatcher {
                 completion: ImportBatchCompletion::Published {
                     outcomes: vec![outcome],
                     generation_sha256,
+                    compiled_diagnostics: Vec::new(),
                 },
                 dependency_index: Some(dependency_index),
             })

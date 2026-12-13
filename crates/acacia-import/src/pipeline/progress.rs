@@ -4,7 +4,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use acacia_asset::{ImportProgressSink, ImportProgressUpdate, Sha256Digest};
 use acacia_core::AssetId;
 
-use super::ImportOutcome;
+use super::{CompiledAssetDiagnostic, ImportOutcome};
 
 #[derive(Clone, Default)]
 pub struct ImportBatchCancellation {
@@ -99,6 +99,7 @@ pub enum ImportBatchCompletion {
     Published {
         outcomes: Vec<ImportOutcome>,
         generation_sha256: Sha256Digest,
+        compiled_diagnostics: Vec<CompiledAssetDiagnostic>,
     },
     Cancelled,
 }

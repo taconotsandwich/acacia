@@ -150,7 +150,7 @@ fn compare_artifacts(
     changes
 }
 
-fn artifact_contents_equal(previous: &ManifestOutput, current: &ManifestOutput) -> bool {
+pub(super) fn artifact_contents_equal(previous: &ManifestOutput, current: &ManifestOutput) -> bool {
     previous.asset_id == current.asset_id
         && previous.subasset == current.subasset
         && previous.type_name == current.type_name

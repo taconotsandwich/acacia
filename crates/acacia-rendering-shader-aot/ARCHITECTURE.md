@@ -84,7 +84,10 @@ Package: `acacia-rendering`. Zone: tooling.
    Corrupt or truncated files are discarded and recomputed cleanly.
 5. Process cancellation and deadlines abort even when `isolate_failures`
    is true, and compute shaders are rejected whenever `allow_compute` is
-   false, including on cache hits.
+   false, including on cache hits. Off macOS, a Metal target skips
+   `xcrun` fingerprinting so include-only `.wgsl` files succeed as
+   `BuildOnly`, while runnable `.wgsl` shaders abort naming Metal and
+   `xcrun`.
 6. The crate stays out of every shipped runtime graph; the test
    `absent_from_shipped_runtime_graph` in
    `crates/acacia-shader-aot/tests/integration/runtime_graph.rs` checks it.
@@ -96,7 +99,8 @@ Package: `acacia-rendering`. Zone: tooling.
   `acacia-gpu` (`compute`), `acacia-rhi`, `acacia-binary` (`authoring`),
   `acacia-paths`, `acacia-process-supervisor`, `acacia-value`,
   `acacia-core`; `naga`, `serde_json`, `sha2`.
-- Dependents: `acacia-build` and `acacia-editor-shaders` (through their
+- Dependents: `acacia-import` (behind its `shader-compiler` feature),
+  `acacia-build` and `acacia-editor-shaders` (through their
   `package_shaders.rs`), the other `-shader-aot` crates, which register
   this group in their tests, and `acacia-acceptance`.
 

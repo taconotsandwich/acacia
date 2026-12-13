@@ -287,3 +287,74 @@ fn asset_import_diagnostics_replace_prune_and_reset_with_asset_lifecycle() {
     state.set_project("Replacement project", "/replacement/project", "Ready");
     assert!(state.snapshot().diagnostics.is_empty());
 }
+
+#[test]
+fn compiled_asset_diagnostic_attaches_once_replaces_on_change_and_clears_on_delete() {
+    let project = tempfile::tempdir().unwrap();
+    let shader_id = AssetId::new();
+    let other_id = AssetId::new();
+    let mut session = session_with_assets(
+        project.path(),
+        vec![
+            test_asset(shader_id, "assets/shaders/surface.wgsl"),
+            test_asset(other_id, "assets/models/cube.obj"),
+        ],
+    );
+
+    let first = acacia_import::CompiledAssetDiagnostic {
+        asset_id: shader_id,
+        source_path: "assets/shaders/surface.wgsl".to_string(),
+        message: "shader 'assets/shaders/surface.wgsl':\n:3:1: syntax error \
+                  [assets/shaders/surface.wgsl:3]"
+            .to_string(),
+        input_sha256: acacia_asset::hash_bytes(b"first-broken"),
+    };
+    assert!(session.set_asset_import_diagnostic(&first));
+    // Re-attaching the identical diagnostic produces zero duplicates.
+    assert!(session.set_asset_import_diagnostic(&first));
+
+    let snapshot = session.snapshot();
+    assert!(snapshot.console_entries.is_empty());
+    assert_eq!(snapshot.diagnostics.len(), 1);
+    assert_eq!(console_entries_with_diagnostics(&snapshot).len(), 1);
+    assert_eq!(snapshot.diagnostics[0].asset_id(), Some(shader_id.to_string().as_str()));
+    assert!(snapshot.diagnostics[0].message.contains("syntax error"));
+
+    // Updating the error message replaces the existing diagnostic in place.
+    let second = acacia_import::CompiledAssetDiagnostic {
+        asset_id: shader_id,
+        source_path: "assets/shaders/surface.wgsl".to_string(),
+        message: "unknown identifier 'foo'".to_string(),
+        input_sha256: acacia_asset::hash_bytes(b"second-broken"),
+    };
+    assert!(session.set_asset_import_diagnostic(&second));
+    let updated = session.snapshot();
+    assert_eq!(updated.diagnostics.len(), 1);
+    assert_eq!(console_entries_with_diagnostics(&updated).len(), 1);
+    assert!(updated.diagnostics[0].message.contains("assets/shaders/surface.wgsl"));
+    assert!(updated.diagnostics[0].message.contains("unknown identifier 'foo'"));
+
+    // An unscoped diagnostic falls back to one Console entry instead of dropping silently.
+    let unknown_id = AssetId::new();
+    let unscoped = acacia_import::CompiledAssetDiagnostic {
+        asset_id: unknown_id,
+        source_path: "assets/shaders/unlisted.wgsl".to_string(),
+        message: "unlisted failure".to_string(),
+        input_sha256: acacia_asset::hash_bytes(b"unlisted"),
+    };
+    assert!(!session.set_asset_import_diagnostic(&unscoped));
+    let after_unscoped = session.snapshot();
+    assert_eq!(after_unscoped.console_entries.len(), 1);
+    assert!(after_unscoped.console_entries[0].message.contains("unlisted failure"));
+
+    // Deleting the asset prunes its diagnostic from both Inspector and Console.
+    let mut state = EditorState::default();
+    state.set_project("Compiled diagnostics", project.path().to_string_lossy(), "Ready");
+    let shader = test_asset(shader_id, "assets/shaders/surface.wgsl");
+    let other = test_asset(other_id, "assets/models/cube.obj");
+    state.set_assets(vec![shader.clone(), other.clone()]);
+    assert!(state.set_compiled_asset_diagnostic(&shader, &second));
+    assert_eq!(state.snapshot().diagnostics.len(), 1);
+    state.set_refreshed_assets(vec![other], false);
+    assert!(state.snapshot().diagnostics.is_empty());
+}

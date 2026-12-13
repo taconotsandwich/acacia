@@ -31,6 +31,19 @@ pub fn cmd_import(
         report.executed_count + report.skipped_count,
         target_platform
     );
+    if report.project_materials.compiled {
+        let stats = report.project_materials;
+        eprintln!(
+            "compiled project shaders/materials: shader_backends={} (cache_hits={}), \
+             material_shaders={} (cache_hits={}), material_instances={} (cache_hits={})",
+            stats.shader_backend_compiles,
+            stats.shader_backend_cache_hits,
+            stats.material_shader_compiles,
+            stats.material_shader_cache_hits,
+            stats.material_instance_compiles,
+            stats.material_instance_cache_hits,
+        );
+    }
     Ok(())
 }
 
@@ -74,6 +87,12 @@ pub fn cmd_import_report(
         eprintln!(
             "cleared the import cache of {} and imported it again from source after: {}",
             retried.source_path, retried.first_attempt
+        );
+    }
+    for diagnostic in &report.compiled_diagnostics {
+        eprintln!(
+            "project shader/material compile error ({}): {}",
+            diagnostic.source_path, diagnostic.message
         );
     }
     if publish_baseline {

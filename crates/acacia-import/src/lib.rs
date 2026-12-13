@@ -68,10 +68,13 @@ pub(crate) use acaciadata_importer::AcaciaDataImporter;
 pub use action_cache::ActionCacheStats;
 pub use evaluation::{ImportEvaluation, ImportEvaluationStatus};
 pub use pipeline::{
-    ArtifactChange, ArtifactChangeKind, ImportActionTiming, ImportBatchAction, ImportBatchActionCompletion,
-    ImportBatchCancellation, ImportBatchCompletion, ImportBatchProgress, ImportOptions, ImportOutcome, ImportReport,
-    RegistryValidationMode, RetriedImport,
+    ArtifactChange, ArtifactChangeKind, CompiledAssetDiagnostic, ImportActionTiming, ImportBatchAction,
+    ImportBatchActionCompletion, ImportBatchCancellation, ImportBatchCompletion, ImportBatchProgress, ImportOptions,
+    ImportOutcome, ImportReport, ProjectMaterialCompileReport, RegistryValidationMode, RetriedImport,
+    root_compiled_asset_diagnostics,
 };
+#[cfg(feature = "shader-compiler")]
+pub use pipeline::{ProjectMaterialInputs, collect_project_material_inputs};
 pub use plugin::AssetWatcherPlugin;
 pub use project_catalog::HostPluginRole;
 pub use project_service::{

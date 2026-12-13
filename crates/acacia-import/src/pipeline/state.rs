@@ -3,8 +3,8 @@ use acacia_import_protocol::{ImportFailure, ImportFailureKind, ImportFailurePhas
 
 use crate::morph_bindings::publish_morph_bindings;
 
-use super::ImportPipeline;
 use super::failure::project_failure;
+use super::{ImportBatchCancellation, ImportPipeline};
 
 impl ImportPipeline {
     /// Acquire the project import transaction and load one exact generation.
@@ -25,6 +25,15 @@ impl ImportPipeline {
 
     /// Commit registry, this target manifest, and artifacts as one generation.
     pub(crate) fn save_state(&mut self) -> Result<Sha256Digest, ImportFailure> {
+        self.save_state_with_cancellation(None)
+    }
+
+    /// Commit registry, this target manifest, Stage 2 compiled shader/material
+    /// outputs, and artifacts as one generation.
+    pub(crate) fn save_state_with_cancellation(
+        &mut self,
+        cancellation: Option<&ImportBatchCancellation>,
+    ) -> Result<Sha256Digest, ImportFailure> {
         let _span = tracing::info_span!(target: "acacia::import", "import_publish_commit").entered();
         let commit_started = std::time::Instant::now();
         self.load_state()?;
@@ -41,6 +50,7 @@ impl ImportPipeline {
             .write
             .take()
             .expect("ensure_write installs a project import transaction");
+        let previous_manifest = write.manifest(&self.target).cloned();
         let deleted_sources = write
             .registry()
             .all_entries()
@@ -52,6 +62,7 @@ impl ImportPipeline {
         for source in deleted_sources {
             write.remove_source_records(&source);
         }
+        let stage2 = self.run_stage2(&write, previous_manifest.as_ref(), cancellation)?;
         *write.registry_mut() = self.registry.clone();
         *write.manifest_mut(&self.target) = self.manifest.clone();
         let snapshot = write.commit().map_err(|error| {
@@ -73,6 +84,9 @@ impl ImportPipeline {
             .cloned()
             .unwrap_or_else(|| ImportManifest::new(self.target.clone()));
         self.snapshot = Some(snapshot);
+        self.last_report.project_materials = stage2.report;
+        self.last_report.compiled_diagnostics = stage2.compiled_diagnostics.clone();
+        self.last_stage2 = Some(stage2);
         self.publish_generated_bindings();
         if let Some(started) = self.active_batch.started.take() {
             self.last_report.publish_ms += commit_started.elapsed().as_secs_f64() * 1000.0;
@@ -110,5 +124,6 @@ impl ImportPipeline {
         self.registry = baseline_registry;
         self.manifest = baseline_manifest;
         self.snapshot = None;
+        self.last_stage2 = None;
     }
 }

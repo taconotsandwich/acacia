@@ -30,6 +30,8 @@ mod paths;
 mod planning;
 #[path = "pipeline/progress.rs"]
 mod progress;
+#[path = "pipeline/project_materials/mod.rs"]
+mod project_materials;
 #[path = "pipeline/pruning.rs"]
 mod pruning;
 #[path = "pipeline/publication.rs"]
@@ -53,6 +55,10 @@ pub use progress::{
     ImportBatchAction, ImportBatchActionCompletion, ImportBatchCancellation, ImportBatchCompletion, ImportBatchProgress,
 };
 pub(crate) use progress::{ImportBatchProgressReporter, ImportBatchRun};
+pub use project_materials::{CompiledAssetDiagnostic, ProjectMaterialCompileReport, root_compiled_asset_diagnostics};
+#[cfg(feature = "shader-compiler")]
+pub use project_materials::{ProjectMaterialInputs, collect_project_material_inputs};
+pub(crate) use project_materials::{Stage2PublishResult, merge_stage2_outcomes, merge_stage2_single_outcome};
 pub(crate) use published_graph::{PublishedImportGraph, current_source_key};
 pub use retry::RetriedImport;
 
@@ -71,6 +77,7 @@ pub(crate) struct ImportPipeline {
     reported_worker_spawns: u64,
     active_batch: ImportBatchMetrics,
     last_report: ImportReport,
+    last_stage2: Option<Stage2PublishResult>,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -117,6 +124,12 @@ pub struct ImportReport {
     /// again, each with the failure that cleared it.
     #[serde(default)]
     pub retried: Vec<RetriedImport>,
+    /// Stage 2 project shader and material compilation summary for the commit.
+    #[serde(default)]
+    pub project_materials: ProjectMaterialCompileReport,
+    /// Root Stage 2 diagnostics newly emitted or updated during publication.
+    #[serde(default)]
+    pub compiled_diagnostics: Vec<CompiledAssetDiagnostic>,
 }
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
@@ -216,6 +229,7 @@ impl ImportPipeline {
                 target: format!("{}-{}", target.platform(), target.role().as_str()),
                 ..ImportReport::default()
             },
+            last_stage2: None,
         }
     }
 
@@ -234,9 +248,13 @@ impl ImportPipeline {
         &self.last_report
     }
 
+    pub(crate) fn take_last_stage2(&mut self) -> Option<Stage2PublishResult> {
+        self.last_stage2.take()
+    }
+
     pub(crate) fn output_path(&self, id: AssetId) -> Result<Option<PathBuf>, AssetRegistryError> {
         if let Some(write) = &self.write {
-            let Some(output) = self.manifest.output(id) else {
+            let Some(output) = self.manifest.published_output(id) else {
                 return Ok(None);
             };
             return Ok(Some(write.object_path(&output.object_sha256)));

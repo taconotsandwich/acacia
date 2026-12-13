@@ -26,7 +26,7 @@ Package: none. Zone: tooling.
 |---|---|
 | `project_service` | `ProjectImportService`, `ProjectImportTransaction`, `ProjectGenerationActivation`, `ImportPreparationControl`, `EditorTargetHeal`, `EditorTargetImportReason`, `EditorTargetPreparationProgress`, `FailedLoadRetry`; incremental editor target preparation (`prepare_editor_target`), importer reload, cache settings, failed load retry, batch progress |
 | `project_catalog` | `HostPluginRole` and a project's `WorkerInitialization`: engine packages, native importer artifacts for the host role, script crates under the assets |
-| `pipeline` | `ImportPipeline`: discovery, pruning, analysis and planning (`batch_graph`, `claims`), scheduling, stale cache retry (`retry`), resolution, publication and state; `ImportOptions`, `ImportOutcome`, `ImportReport`, `RetriedImport`, `ImportBatchProgress`, `RegistryValidationMode` |
+| `pipeline` | `ImportPipeline`: discovery, pruning, analysis and planning (`batch_graph`, `claims`), scheduling, stale cache retry (`retry`), resolution, publication, Stage 2 project shader/material compilation (`project_materials`) and state; `ImportOptions`, `ImportOutcome`, `ImportReport`, `ProjectMaterialCompileReport`, `CompiledAssetDiagnostic`, `RetriedImport`, `ImportBatchProgress`, `RegistryValidationMode` |
 | `registry`, `evaluation` | `ImporterRegistry`, the worker catalog and supervisor behind `analyze` and `execute`; `ImportEvaluation`, whether a recorded action is current |
 | `action_cache` | `ActionCacheTransport`, `HttpActionCacheTransport`, `ActionCacheStats` |
 | `worker` | Coordinator: `WorkerSupervisor` (`client`), `WorkerProcess` and its protocol driver (`process`), `WorkerPoolConfig`, executable lookup, failures. Worker: `runtime`, `capabilities`, `builtins` |
@@ -46,7 +46,8 @@ Package: none. Zone: tooling.
 - `ImporterRegistry`: the catalog the first worker reported and the
   `WorkerSupervisor` that sends requests to the pool.
 - `ImportReport`: timings, executed and skipped counts, worker spawns,
-  action cache statistics and the retried sources of one batch.
+  action cache statistics, retried sources, Stage 2 compile stats and
+  emitted `CompiledAssetDiagnostic`s of one batch.
 
 ## Flow
 
@@ -60,8 +61,13 @@ The scheduler admits ready actions on scoped threads up to the pool size. Each
 action takes a shared cache hit, reuses a current local record or executes in
 a worker; its source is then analyzed again and its outputs validated. A
 failed step that read cache entries holds back its dependents, and the batch
-plans again with those sources imported from source. Commit writes registry
-and manifest as one store generation and republishes morph bindings.
+plans again with those sources imported from source. Before commit, Stage 2
+compiles project `.wgsl`, `MaterialShader` and `MaterialInstance` outputs
+through `acacia-rendering-shader-aot` (or skips in O(1) when the stamp
+matches), stages compiled objects and `shaders.acsl` via a savepoint, folds
+downstream artifact changes into `ImportOutcome`s and emits root-only
+`CompiledAssetDiagnostic`s. Commit writes registry and manifest as one
+generation and republishes morph bindings.
 
 ## Invariants and decisions
 
@@ -102,49 +108,42 @@ and manifest as one store generation and republishes morph bindings.
 
 ## Dependencies
 
-- `acacia-asset` (`authoring`): registry, manifest, store, requests;
-  `acacia-import-protocol`: worker wire; `acacia-process-supervisor`:
-  containment; `acacia-import-core`: importer trait and request hooks.
-- `acacia-project` (manifests, native artifacts), `acacia-paths`,
-  `acacia-core`; `acacia-fs` (`watch`), `acacia-loader` (`hot-reload`),
-  `acacia-ecs`, `acacia-app` for hot reload; `acacia-node` with its reference
-  codec and `acacia-binary` for importers; `ureq` for the action cache.
-- Engine package features add the format and domain import crates;
+- `acacia-asset` (`authoring`), `acacia-import-protocol`,
+  `acacia-process-supervisor`, `acacia-import-core`, `acacia-project`,
+  `acacia-paths`, `acacia-core`, `acacia-fs` (`watch`), `acacia-loader`
+  (`hot-reload`), `acacia-ecs`, `acacia-app`, `acacia-node`,
+  `acacia-binary`, `ureq`.
+- Engine package features add format and domain import crates;
   `import-worker` adds `acacia-dylib`, `acacia-engine-packages` and
-  `acacia-script-cs`.
+  `acacia-script-cs`; `shader-compiler` adds
+  `acacia-rendering-shader-aot`, `acacia-shader` and `acacia-shader-aot`.
 - Dependents: `acacia-editor`, `acacia-editor-host`, `acacia-editor-app`,
   `acacia-editor-cli`, `acacia-build`, `acacia-import-cli`,
-  `acacia-test-runner`, `acacia-dev-fixtures`, the domain editor crates
-  and `acacia-acceptance`.
+  `acacia-test-runner`, `acacia-dev-fixtures`, domain editor crates and
+  `acacia-acceptance`.
 
 ## Features
 
 - Engine package features (the `default` list), written by `just
   packages sync --write`; each adds the importers of one package.
-- `import-worker`: the worker runtime and binary, with `acacia-ui`,
-  `acacia-process-supervisor/trace`, .NET hosting and native importers.
-- `import-worker-fixtures`: test importers inside the worker and the
-  fixture constructors such as `start_project_import_service_fixture`.
+- `import-worker`: worker runtime and binary, excluding shader AOT crates.
+- `import-worker-fixtures`: test importers and fixture constructors.
+- `shader-compiler`: Stage 2 shader/material compilation in pipeline hosts.
 
 ## Testing
 
-- `src/tests/` covers planning, claims, batch graphs, scheduling, action
-  cache, stale cache retry, state, evaluation, worker startup and cleanup,
-  supervisor control, request hooks, catalog scoping, capabilities, the
-  service and failed loads, built-in importers, morph bindings, the watcher
-  and rename detection. `test_dir.rs` removes temp directories on drop.
-- `tests/integration/` imports through a real worker: selective
-  reimport, ids kept on identical content, deletion cleanup, corrupt and
-  large files, the strict catalog contract, and a native importer built
-  from `tests/fixtures/native-importer-workflow`, including an abort.
-- Steps: `breadth.acacia-import` (with `import-worker-fixtures` and the
-  import worker fixture), `isolation.import-default-check`,
+- `src/tests/` covers planning, claims, batch graphs, scheduling, cache and
+  retry, state, Stage 2 shader/material compilation, worker lifecycle and
+  catalog scoping, service, failed loads, built-in importers, watcher and
+  rename detection; `tests/integration/` imports through a real worker.
+- Steps: `breadth.acacia-import` (with `import-worker-fixtures`),
+  `breadth.acacia-import.shader-compiler` (with `import-worker-fixtures` and
+  `shader-compiler`), `isolation.import-default-check`,
   `isolation.editor-only-lint`.
 
 ## Entry points
 
 - `ProjectImportService::open`, `open_editor`, `prepare_editor_target`,
-  `retry_failed_load`, used by the editor, `acacia-build`,
-  `acacia-test-runner` and `acacia-import-cli`.
-- `run_import_worker_stdio`, the body of the worker binary.
-- `AssetWatcherPlugin` for hot reload.
+  `retry_failed_load`, `collect_project_material_inputs` (`shader-compiler`),
+  `root_compiled_asset_diagnostics`, `run_import_worker_stdio` and
+  `AssetWatcherPlugin`.

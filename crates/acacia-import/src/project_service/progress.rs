@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use acacia_import_protocol::ImportFailure;
+use acacia_import_protocol::{ImportFailure, ImportFailureKind};
 
 use crate::pipeline::{
     ImportBatchCancellation, ImportBatchCompletion, ImportBatchProgress, ImportBatchProgressReporter, ImportBatchRun,
@@ -104,7 +104,14 @@ impl ProjectImportService {
         if reporter.is_cancelled() {
             return Ok((ImportBatchCompletion::Cancelled, None));
         }
-        let (generation_sha256, report) = transaction.commit_report()?;
+        let (generation_sha256, outcomes, compiled_diagnostics, report) =
+            match transaction.commit_batch(outcomes, cancellation) {
+                Ok(committed) => committed,
+                Err(failure) if cancellation.is_cancelled() || failure.kind() == ImportFailureKind::Canceled => {
+                    return Ok((ImportBatchCompletion::Cancelled, None));
+                }
+                Err(failure) => return Err(failure),
+            };
         reporter.emit(ImportBatchProgress::Published {
             completed: total,
             total,
@@ -114,6 +121,7 @@ impl ProjectImportService {
             ImportBatchCompletion::Published {
                 outcomes,
                 generation_sha256,
+                compiled_diagnostics,
             },
             Some(report),
         ))

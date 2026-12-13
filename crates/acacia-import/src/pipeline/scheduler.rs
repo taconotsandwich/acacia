@@ -368,6 +368,8 @@ impl ImportPipeline {
             action_cache,
             actions: completed.iter().map(|action| action.timing.clone()).collect(),
             retried,
+            project_materials: super::ProjectMaterialCompileReport::default(),
+            compiled_diagnostics: Vec::new(),
         };
     }
 }

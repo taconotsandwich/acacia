@@ -120,6 +120,7 @@ domain crates; then the hosts that compose them: `acacia-runtime`,
 | `acacia-shader-aot` and the `-shader-aot` crates stay out of every shipped runtime graph | `crates/acacia-shader-aot/tests/integration/runtime_graph.rs` |
 | `dimension-2d` and `dimension-3d` features forward only their own dimension; a single-dimension crate never depends on the other; only `acacia`, `acacia-build` and `acacia-editor-manifest` hold both outside a gate | `acacia-dev-policy`, `dependency_contract` |
 | The editor app runs no project script in its own process; `acacia-editor-cli` never links `acacia-script-rs` | `acacia-dev-policy`, `dependency_contract` |
+| The import worker (`acacia-import-worker`) links no `*-shader-aot` compiler crate; Stage 2 compilation lives behind `acacia-import`'s opt-in `shader-compiler` feature | `acacia-dev-policy`, `dependency_contract` |
 | The CI tools (`acacia-dev-check`, `acacia-dev-catalog`, `acacia-bench`, ...) link no engine crate | `acacia-dev-policy`, `ci_tools.rs` |
 | What a game ships (`acacia`, `acacia-runtime`, `acacia-runtime-cdylib`, all features, no dev-dependencies) passes `.config/deny-player.toml`. FFmpeg (`acacia-video-ffmpeg`) serves only the editor and the importer | `just deps copyleft` |
 
@@ -161,7 +162,10 @@ How they connect:
 - The import pipeline in `acacia-import` spawns import workers, writes a
   session token on each worker's stdin, reads its `WorkerHello`, then
   exchanges the length-prefixed JSON frames of `acacia-import-protocol`.
-  An import is for an `ImportRole`: `editor`, `client` or `server`.
+  An import is for an `ImportRole`: `editor`, `client` or `server`. When
+  `shader-compiler` is enabled, `ImportPipeline::save_state` runs Stage 2
+  project shader and material compilation in-process before committing
+  each generation.
 - On Unix the editor serves a control socket (`control` in
   `acacia-editor-host`): one NDJSON request, one NDJSON response.
   `acacia-editor-client` speaks it for `acacia editor` and the MCP server.

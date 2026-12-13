@@ -1,13 +1,72 @@
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashMap, HashSet};
 
-use acacia_import::{ImportFailure, ImportOutcome};
+use acacia_asset::ImportManifest;
+use acacia_import::{CompiledAssetDiagnostic, ImportFailure, ImportOutcome};
 
-use super::{AssetEntry, EditorDiagnostic, EditorState};
+use super::{AssetEntry, ConsoleEntry, EditorDiagnostic, EditorState};
 
 impl EditorState {
     pub(crate) fn set_asset_import_diagnostic(&mut self, asset: &AssetEntry, failure: &ImportFailure) {
         self.asset_import_diagnostics
             .insert(asset.id.clone(), EditorDiagnostic::asset_import_failure(asset, failure));
+    }
+
+    pub(crate) fn set_compiled_asset_diagnostic(
+        &mut self,
+        asset: &AssetEntry,
+        diagnostic: &CompiledAssetDiagnostic,
+    ) -> bool {
+        let next = EditorDiagnostic::compiled_asset_failure(asset, diagnostic);
+        if self.asset_import_diagnostics.get(&asset.id) == Some(&next) {
+            return false;
+        }
+        self.asset_import_diagnostics.insert(asset.id.clone(), next);
+        true
+    }
+
+    pub(crate) fn sync_compiled_asset_diagnostics(
+        &mut self,
+        manifest: &ImportManifest,
+        emitted: &[CompiledAssetDiagnostic],
+    ) -> bool {
+        let mut changed = false;
+        let root_by_id: HashMap<String, CompiledAssetDiagnostic> =
+            acacia_import::root_compiled_asset_diagnostics(manifest)
+                .into_iter()
+                .map(|diagnostic| (diagnostic.asset_id.to_string(), diagnostic))
+                .collect();
+
+        let to_clear: Vec<String> = manifest
+            .compiled_outputs()
+            .map(|compiled| compiled.asset_id.to_string())
+            .filter(|id| !root_by_id.contains_key(id))
+            .collect();
+        changed |= self.clear_asset_import_diagnostics(to_clear.iter().map(String::as_str));
+
+        let mut attached_ids = HashSet::new();
+        for (asset_id, diagnostic) in &root_by_id {
+            if let Some(asset) = self
+                .assets
+                .iter()
+                .find(|asset| asset.id == *asset_id || asset.path == diagnostic.source_path)
+                .cloned()
+            {
+                changed |= self.set_compiled_asset_diagnostic(&asset, diagnostic);
+                attached_ids.insert(diagnostic.asset_id);
+            }
+        }
+        for diagnostic in emitted {
+            if !attached_ids.contains(&diagnostic.asset_id) {
+                let message = if diagnostic.message.contains(&diagnostic.source_path) {
+                    diagnostic.message.clone()
+                } else {
+                    format!("{}: {}", diagnostic.source_path, diagnostic.message)
+                };
+                self.push_console_entry(ConsoleEntry::error(message, "assets"));
+                changed = true;
+            }
+        }
+        changed
     }
 
     pub(crate) fn clear_asset_import_diagnostics<'a>(&mut self, asset_ids: impl IntoIterator<Item = &'a str>) -> bool {

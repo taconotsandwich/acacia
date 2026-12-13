@@ -29,6 +29,7 @@ pub enum ImporterResolutionError {
 
 pub struct ImporterRegistry {
     target: ImportTarget,
+    engine_packages: Vec<String>,
     catalog: ImporterCatalog,
     worker: WorkerSupervisor,
 }
@@ -56,6 +57,7 @@ impl ImporterRegistry {
         let (worker, catalog) = WorkerSupervisor::start(executable, initialization, config, hooks, control)?;
         Ok(Self {
             target: initialization.target().clone(),
+            engine_packages: initialization.engine_packages().to_vec(),
             catalog,
             worker,
         })
@@ -224,6 +226,10 @@ impl ImporterRegistry {
 
     pub fn target(&self) -> &ImportTarget {
         &self.target
+    }
+
+    pub(crate) fn engine_packages(&self) -> &[String] {
+        &self.engine_packages
     }
 }
 

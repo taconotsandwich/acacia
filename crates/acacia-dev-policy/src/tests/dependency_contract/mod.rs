@@ -30,6 +30,16 @@ const EDITOR_CLI: &str = "acacia-editor-cli";
 /// used as this test's positive control.
 const PLAY_CHILD: &str = "acacia-play-child";
 
+/// The crate that builds `acacia-import-worker` and hosts the import pipeline.
+const IMPORT_CRATE: &str = "acacia-import";
+
+/// The feature that opts an import host into Stage 2 shader/material
+/// compilation, used as the worker-isolation test's positive control.
+const IMPORT_SHADER_COMPILER_FEATURE: &str = "shader-compiler";
+
+/// Suffix shared by every build-time shader compiler crate.
+const SHADER_AOT_SUFFIX: &str = "-shader-aot";
+
 #[test]
 fn the_editor_app_does_not_play_projects_in_process() {
     let root = workspace_root();
@@ -77,6 +87,56 @@ fn the_headless_editor_does_not_link_the_script_runtime() {
          script manifest document, while {PLAY_CHILD} is the image that links the script \
          runtime. Found {offenders:?}"
     );
+}
+
+#[test]
+fn the_import_worker_does_not_link_shader_aot_compilers() {
+    let root = workspace_root();
+
+    // The positive control enables the pipeline's Stage 2 compiler feature so
+    // we prove this check actually detects `*-shader-aot` crates in the tree.
+    let control = cargo_tree(
+        &root,
+        IMPORT_CRATE,
+        &[
+            "--no-default-features",
+            "--features",
+            IMPORT_SHADER_COMPILER_FEATURE,
+            "--prefix",
+            "none",
+        ],
+    );
+    let control_aot = lines_ending_with(&control, SHADER_AOT_SUFFIX);
+    assert!(
+        !control_aot.is_empty(),
+        "{IMPORT_CRATE} with {IMPORT_SHADER_COMPILER_FEATURE} links Stage 2 shader compilers, \
+         so its tree must name a *{SHADER_AOT_SUFFIX} crate; reading it as clean means this \
+         test cannot see the edge:\n{control}"
+    );
+
+    let worker_configs: &[(&str, &[&str])] = &[
+        ("default + import-worker", &["--features", "import-worker"]),
+        (
+            "no-default + import-worker + acacia-rendering",
+            &["--no-default-features", "--features", "import-worker,acacia-rendering"],
+        ),
+        (
+            "default + import-worker-fixtures",
+            &["--features", "import-worker-fixtures"],
+        ),
+    ];
+    for (label, feature_args) in worker_configs {
+        let mut args = feature_args.to_vec();
+        args.extend(["--prefix", "none"]);
+        let tree = cargo_tree(&root, IMPORT_CRATE, &args);
+        let offenders = lines_ending_with(&tree, SHADER_AOT_SUFFIX);
+        assert!(
+            offenders.is_empty(),
+            "acacia-import-worker ({label}) must not reach any *{SHADER_AOT_SUFFIX} crate: \
+             Stage 2 compilation runs in the pipeline host, never inside the worker process. \
+             Found {offenders:?}"
+        );
+    }
 }
 
 fn workspace_root() -> std::path::PathBuf {
@@ -133,5 +193,15 @@ fn cargo_tree(root: &Path, package: &str, args: &[&str]) -> String {
 fn lines_naming<'a>(tree: &'a str, package: &str) -> Vec<&'a str> {
     tree.lines()
         .filter(|line| line.split_whitespace().next() == Some(package))
+        .collect()
+}
+
+fn lines_ending_with<'a>(tree: &'a str, suffix: &str) -> Vec<&'a str> {
+    tree.lines()
+        .filter(|line| {
+            line.split_whitespace()
+                .next()
+                .is_some_and(|name| name.ends_with(suffix))
+        })
         .collect()
 }

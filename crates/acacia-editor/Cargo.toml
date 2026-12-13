@@ -35,7 +35,7 @@ acacia-inspection = { path = "../acacia-inspection", features = ["profiler", "re
 acacia-profiler = { path = "../acacia-profiler" }
 acacia-editor-theme = { path = "../acacia-editor-theme" }
 acacia-fs = { path = "../acacia-fs" }
-acacia-import = { path = "../acacia-import", default-features = false, features = ["acacia-rendering", "acacia-ui"] }
+acacia-import = { path = "../acacia-import", default-features = false, features = ["acacia-rendering", "acacia-ui", "shader-compiler"] }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "authoring", "console", "scripting", "node-references"] }
 acacia-paths = { path = "../acacia-paths" }
 acacia-pkg = { path = "../acacia-pkg" }

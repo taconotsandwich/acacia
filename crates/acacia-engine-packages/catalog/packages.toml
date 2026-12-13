@@ -105,12 +105,13 @@ scripting_feature_entries = ["dep:acacia-rendering-ffi", "dep:acacia-gizmos-ffi"
 editor_manifest_feature_entries = ["dep:acacia-render", "acacia-render/authoring"]
 facade_features = ["acacia-rendering"]
 facade_feature_entries = ["dep:acacia-gpu", "dep:acacia-image", "dep:acacia-gizmos", "dep:acacia-render", "dep:acacia-shader"]
-editor_app_feature_entries = ["acacia-rendering-editor/host"]
-editor_cli_feature_entries = ["dep:acacia-rendering-editor", "acacia-rendering-editor/host"]
-build_feature_entries = ["dep:acacia-render", "dep:acacia-shader"]
+editor_app_feature_entries = ["acacia-rendering-editor/host", "acacia-import/shader-compiler"]
+editor_cli_feature_entries = ["dep:acacia-rendering-editor", "acacia-rendering-editor/host", "acacia-import/shader-compiler"]
+import_cli_feature_entries = ["acacia-import/shader-compiler"]
+build_feature_entries = ["dep:acacia-render", "dep:acacia-shader", "acacia-import/shader-compiler"]
 test_runner_feature_entries = ["dep:acacia-gpu-test-support"]
 cli_feature_entries = ["dep:acacia-gpu-test-support"]
-acceptance_feature_entries = ["dep:acacia-gpu", "dep:acacia-image", "dep:acacia-gizmos", "dep:acacia-render", "dep:acacia-rendering-ffi", "dep:acacia-rhi", "dep:acacia-shader", "dep:acacia-gpu-test-support", "dep:acacia-shader-test-support", "dep:acacia-rendering-editor"]
+acceptance_feature_entries = ["dep:acacia-gpu", "dep:acacia-image", "dep:acacia-gizmos", "dep:acacia-render", "dep:acacia-rendering-ffi", "dep:acacia-rhi", "dep:acacia-shader", "dep:acacia-gpu-test-support", "dep:acacia-shader-test-support", "dep:acacia-rendering-editor", "acacia-import?/shader-compiler"]
 
 editor_crates = ["acacia-rendering-editor"]
 
