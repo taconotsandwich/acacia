@@ -462,7 +462,7 @@ impl TiledNavMesh {
                 };
                 candidates.sort_by_key(|(_, t)| *t);
                 let mut current_count = loaded.len();
-                if current_count > policy.max_loaded_tiles && in_range.len() > policy.max_loaded_tiles {
+                if in_range.len() > policy.max_loaded_tiles {
                     tracing::warn!(
                         in_range = in_range.len(),
                         budget = policy.max_loaded_tiles,

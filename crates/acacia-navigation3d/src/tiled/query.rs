@@ -252,7 +252,7 @@ fn point_in_polygon_xz_raw(verts: &[Vec3], p: (f32, f32)) -> bool {
         let zi = verts[i].z;
         let xj = verts[j].x;
         let zj = verts[j].z;
-        let intersects = ((zi > pz) != (zj > pz)) && (px < (xj - xi) * (pz - zi) / (zj - zi + 1e-30) + xi);
+        let intersects = ((zi > pz) != (zj > pz)) && (px < (xj - xi) * (pz - zi) / (zj - zi) + xi);
         if intersects {
             inside = !inside;
         }
