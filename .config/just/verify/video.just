@@ -1,12 +1,11 @@
-# video fixture generator, built before the playback core tests: their
-# large-fixture test runs it with `cargo run` under a 120 second limit while
-# the rest of the suite decodes, so that run must only find it fresh
+# Publish the generator for playback outside the fixture suite's Cargo profile.
 [private, metadata("id=video.fixture-generator", "timeout=900", "host=dev-only-host")]
 video-fixture-generator:
-    cargo build --locked -p acacia-video-fixtures
+    cargo run -p acacia-dev-fixtures --locked -- fixture video-fixture-generator
 
 # video playback core tests
-[private, metadata("id=video.playback-core", "timeout=900", "host=per-host", "resource=acacia-video-fixtures-bin", "kind=libtest")]
+[private, metadata("id=video.playback-core", "timeout=900", "host=per-host", "kind=libtest")]
+[metadata("fixtures=video-fixture-generator")]
 video-playback-core: video-fixture-generator
     cargo test -p acacia-video --locked --no-fail-fast
 

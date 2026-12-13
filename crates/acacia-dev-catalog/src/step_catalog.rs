@@ -114,7 +114,6 @@ pub const RESOURCES: &[&str] = &[
     "acacia-import-worker-bin",
     "acacia-play-child-bin",
     "acacia-validation-bin",
-    "acacia-video-fixtures-bin",
     "audio-device",
     "dotnet-output",
     "feature-coverage",

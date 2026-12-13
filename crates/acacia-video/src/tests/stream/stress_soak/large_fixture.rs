@@ -14,6 +14,7 @@ use crate::stream::StreamState;
 const DECODE_CHILD_FILTER: &str =
     "stream::tests::stress_soak::large_fixture::four_simultaneous_1080p_surfaces_decode_child";
 const FIXTURE_PATH_ENVIRONMENT: &str = "ACACIA_VIDEO_LARGE_FIXTURE";
+const GENERATOR_PATH_ENVIRONMENT: &str = "ACACIA_VIDEO_FIXTURE_GENERATOR_PATH";
 const FIXTURE_UNAVAILABLE_EXIT_CODE: i32 = 77;
 // Bound the fixture encode on hosts sharing resources with other tests.
 const FIXTURE_GENERATOR_TIMEOUT: Duration = Duration::from_secs(120);
@@ -50,17 +51,12 @@ fn generate_large_fixture() -> Option<GeneratedFixture> {
         path: output_dir.join("full_hd.webm"),
         directory: output_dir,
     };
-    // Cargo places this test in the profile's deps directory and the
-    // generator built by the producer in the profile directory itself.
-    let test_binary = std::env::current_exe().expect("locate the video test binary");
-    let profile_dir = test_binary
-        .parent()
-        .and_then(Path::parent)
-        .expect("Cargo profile directory above the test's deps directory");
-    let generator = profile_dir.join(format!("acacia-video-fixtures{}", std::env::consts::EXE_SUFFIX));
+    let generator = PathBuf::from(
+        std::env::var_os(GENERATOR_PATH_ENVIRONMENT).expect("video.fixture-generator supplies the staged executable"),
+    );
     assert!(
         generator.is_file(),
-        "missing fixture generator {}; run cargo build --locked -p acacia-video-fixtures in the test profile",
+        "missing fixture generator {}; run the video.fixture-generator step",
         generator.display()
     );
     let mut command = Command::new(generator);

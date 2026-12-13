@@ -36,7 +36,6 @@ pub const BIN_LANES: &[(&str, &str)] = &[
     ("acacia-import", "acacia-import-worker-bin"),
     ("acacia-play-child", "acacia-play-child-bin"),
     ("acacia-validation", "acacia-validation-bin"),
-    ("acacia-video-fixtures", "acacia-video-fixtures-bin"),
 ];
 
 /// Rows whose tests run a bin that starts another package's bin from beside

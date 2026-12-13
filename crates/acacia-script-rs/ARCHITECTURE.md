@@ -131,11 +131,11 @@ Package: `acacia-core`. Zone: runtime.
   `tests/fixtures/scripting/` run by its step.
 - No breadth step (`NAMED_STEP_PACKAGES`). Steps: `fast.script-rs-tests`,
   `fast.script-rs-parallel-tests`, `fast.script-rs-doc-tests`,
-  `fast.script-rs-persistence-tests`, `fast.coroutines-sequential`,
-  `fast.coroutines-sequential-registration`, `fast.coroutines-parallel`,
-  `fast.coroutines-parallel-registration`, `net.native-script-sdk`,
-  `net.native-asset-api`, `quality.scripting-diagnostics`,
-  `isolation.node-file-users-unified-check`,
+  `fast.script-rs-persistence-tests`, `fast.script-rs-node-components-tests`,
+  `fast.coroutines-sequential`, `fast.coroutines-sequential-registration`,
+  `fast.coroutines-parallel`, `fast.coroutines-parallel-registration`,
+  `net.native-script-sdk`, `net.native-asset-api`,
+  `quality.scripting-diagnostics`, `isolation.node-file-users-unified-check`,
   `isolation.engine-no-std-aarch64-check`; `net.native-script-field-codec`
   runs `native_fields_round_trip_through_the_canonical_script_codec`.
 

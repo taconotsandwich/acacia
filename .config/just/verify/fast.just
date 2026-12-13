@@ -195,6 +195,12 @@ fast-script-rs-doc-tests:
 fast-script-rs-persistence-tests:
     cargo test -p acacia-script-rs --features persistence --test integration --locked -- persistence_interop::
 
+# Rust script attach with the node component registry
+[private, group("fast")]
+[metadata("id=fast.script-rs-node-components-tests", "timeout=900", "host=any", "kind=libtest")]
+fast-script-rs-node-components-tests:
+    cargo test -p acacia-script-rs --features node-components --lib --locked -- attach::tests::requirements::
+
 # default-feature import format contracts
 [private, group("fast")]
 [metadata("id=fast.import-format-contracts", "timeout=900", "host=dev-only-host", "kind=libtest", "packages=every")]
