@@ -39,7 +39,8 @@ The managed listener host dispatches through the scripting command window.
 
 - `acacia-ui-mount`, `acacia-ui-script`, `acacia-ui-api`,
   `acacia-ui-core`, `acacia-scripting-core`, `acacia-scripting-ffi`;
-  `acacia-ffi-abi` on Windows MSVC. Dependent: `acacia-script-cs`.
+  `acacia-ffi-abi` on Windows MSVC. `test-fixtures` adds
+  `acacia-ui-compiler`. Dependent: `acacia-script-cs`.
 
 ## Testing
 

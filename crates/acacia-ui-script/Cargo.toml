@@ -18,7 +18,6 @@ acacia-ui-mount = { path = "../acacia-ui-mount" }
 acacia-ui-style = { path = "../acacia-ui-style" }
 acacia-value = { path = "../acacia-value" }
 acacia-window = { path = "../acacia-window" }
-glam = { workspace = true }
 tracing.workspace = true
 uuid.workspace = true
 

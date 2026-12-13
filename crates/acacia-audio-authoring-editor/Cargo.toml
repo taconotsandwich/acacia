@@ -4,9 +4,6 @@ version = "0.1.0"
 edition = "2024"
 publish = false
 
-[package.metadata.cargo-machete]
-ignored = ["acacia-script-rs"]
-
 [features]
 default = ["shell"]
 shell = [
@@ -26,7 +23,6 @@ shell = [
     "dep:acacia-editor-rs",
     "dep:acacia-loader",
     "dep:acacia-script-rs",
-    "dep:acacia-ui-style",
     "dep:serde",
     "dep:toml",
 ]
@@ -45,7 +41,6 @@ acacia-editor-protocol = { path = "../acacia-editor-protocol" }
 acacia-editor-rs = { path = "../acacia-editor-rs", optional = true }
 acacia-loader = { path = "../acacia-loader", optional = true }
 acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["std", "plugin"], optional = true }
-acacia-ui-style = { path = "../acacia-ui-style", optional = true }
 serde = { workspace = true, optional = true }
 toml = { workspace = true, features = ["parse", "display"], optional = true }
 

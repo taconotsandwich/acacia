@@ -102,9 +102,9 @@ Package: `acacia-ui`. Zone: runtime.
 ## Dependencies
 
 - `acacia-ui-mount` (document store, presentation functions, action
-  records), `acacia-ui-api`, `acacia-ui-style`, `acacia-ecs`,
-  `acacia-app`, `acacia-events`, `acacia-value`, `acacia-window`,
-  `acacia-core`.
+  records), `acacia-ui-api` (presentation values), `acacia-ui-style`,
+  `acacia-ecs`, `acacia-app`, `acacia-events`, `acacia-value`,
+  `acacia-window`, `acacia-core`.
 - Must not depend on `acacia-editor`, `acacia-editor-host` or
   `acacia-editor-app` (`runtime_facing_crates_exclude_the_editor` in
   `dependency_contract`).
