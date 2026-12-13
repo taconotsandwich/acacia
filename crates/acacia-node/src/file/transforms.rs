@@ -1,10 +1,15 @@
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+use serde::Deserialize;
+#[cfg(all(
+    any(feature = "dimension-2d", feature = "dimension-3d"),
+    any(feature = "authoring", all(test, feature = "std"))
+))]
+use serde::Serialize;
+
 /// Transform data as stored in TOML.
 #[cfg(feature = "dimension-3d")]
 #[derive(Deserialize, Debug, Clone, PartialEq)]
-#[cfg_attr(
-    any(feature = "authoring", all(test, feature = "std")),
-    derive(Serialize)
-)]
+#[cfg_attr(any(feature = "authoring", all(test, feature = "std")), derive(Serialize))]
 #[serde(deny_unknown_fields)]
 pub struct TransformData3D {
     #[serde(default = "default_position")]
@@ -42,10 +47,7 @@ fn default_scale() -> [f32; 3] {
 /// 2D transform data as stored in TOML. `[node.transform_2d]` table.
 #[cfg(feature = "dimension-2d")]
 #[derive(Deserialize, Debug, Clone, PartialEq)]
-#[cfg_attr(
-    any(feature = "authoring", all(test, feature = "std")),
-    derive(Serialize)
-)]
+#[cfg_attr(any(feature = "authoring", all(test, feature = "std")), derive(Serialize))]
 #[serde(deny_unknown_fields)]
 pub struct TransformData2D {
     #[serde(default = "default_position_2d")]

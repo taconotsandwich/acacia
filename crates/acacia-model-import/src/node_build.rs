@@ -151,13 +151,13 @@ pub(crate) fn build_node_file(
         },
         nodes,
     };
-    let bytes = acacia_node::binary::write_binary(&file)
+    let bytes = acacia_node::binary::write::write_binary(&file)
         .map_err(|err| AssetRegistryError::Import(format!("node binary serialization failed: {err}")))?;
     Ok(Some(bytes))
 }
 
 pub(crate) fn node_dependencies(bytes: &[u8]) -> Result<Vec<AssetId>, AssetRegistryError> {
-    let file = acacia_node::binary::read_binary(bytes)
+    let file = acacia_node::binary::read::read_binary(bytes)
         .map_err(|err| AssetRegistryError::Import(format!("node binary dependency scan failed: {err}")))?;
     let mut dependencies = Vec::new();
     for node in file.nodes {

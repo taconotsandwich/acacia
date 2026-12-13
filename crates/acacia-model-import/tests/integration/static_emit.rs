@@ -100,7 +100,7 @@ fn mesh_only_emission_omits_animation_owned_assets_and_components() {
         .find(|output| output.type_name == "acacia.node.nodeasset")
         .expect("generated node");
     let bytes = std::fs::read(&node.output_path).expect("read node");
-    let file = acacia_node::binary::read_binary(&bytes).expect("decode packed node");
+    let file = acacia_node::binary::read::read_binary(&bytes).expect("decode packed node");
     for key in [
         "acacia.animation.SkeletonRef",
         "acacia.animation.SkinRef",

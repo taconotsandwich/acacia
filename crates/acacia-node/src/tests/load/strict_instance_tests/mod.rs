@@ -1,8 +1,11 @@
-use crate::NODE_FILE_FORMAT as NODE_FORMAT;
+use alloc::format;
 
-use super::*;
-use crate::registry::NodeComponentRegistry;
 use acacia_ecs::World;
+
+use crate::NODE_FILE_FORMAT as NODE_FORMAT;
+use crate::error::NodeError;
+use crate::load::components::load_node;
+use crate::registry::NodeComponentRegistry;
 
 #[test]
 fn instance_without_resolver_is_rejected() {

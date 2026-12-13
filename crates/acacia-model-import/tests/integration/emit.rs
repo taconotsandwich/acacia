@@ -22,7 +22,7 @@ use acacia_model_import::{
     ModelImportSettings, ModelInfluence, ModelMaterial, ModelMesh, ModelMorph, ModelNode, ModelSkeleton, ModelSkin,
     ModelTexture, NodeAttachment, PassthroughEncoder, TextureBinding, TextureSource, emit_model,
 };
-use acacia_node::binary::read_binary;
+use acacia_node::binary::read::read_binary;
 use glam::{Mat4, Quat, Vec3};
 use mesh_fixtures::grid;
 

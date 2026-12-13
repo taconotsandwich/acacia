@@ -23,7 +23,7 @@ fn canonicalize_file_expands_imported_model_fragment_instance() {
     let staged_subasset = savepoint.output_dir().join(format!("{subasset_id}.bin"));
     std::fs::write(
         &staged_subasset,
-        acacia_node::binary::write_binary(&single_root_node_file("Hero")).unwrap(),
+        acacia_node::binary::write::write_binary(&single_root_node_file("Hero")).unwrap(),
     )
     .unwrap();
     let prepared = savepoint.prepare(&[staged_primary, staged_subasset]).unwrap();

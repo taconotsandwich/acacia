@@ -1,8 +1,6 @@
 use super::*;
 use crate::error::NodeError;
-use crate::file::{
-    component_storage_key, encode_component_payload, NodeData, NodeFile, NodeHeader,
-};
+use crate::file::{NodeData, NodeFile, NodeHeader, component_storage_key, encode_component_payload};
 use crate::operation::NodeLoadOpState;
 use crate::registry::{NodeComponentDescriptor, NodeComponentRegistry};
 #[cfg(feature = "dimension-3d")]
@@ -13,6 +11,8 @@ use acacia_app::App;
 use acacia_console::{CommandRegistry, CommandResult};
 use acacia_core::{AssetId, ComponentTypeId};
 #[cfg(feature = "dimension-3d")]
+use acacia_ecs::World;
+#[cfg(feature = "dimension-3d")]
 use acacia_ecs::hierarchy::{Children, Parent};
 #[cfg(all(feature = "dimension-2d", feature = "dimension-3d"))]
 use acacia_ecs::layers::RenderLayers;
@@ -20,8 +20,6 @@ use acacia_ecs::layers::RenderLayers;
 use acacia_ecs::transform2d::{GlobalTransform2D, LocalTransform2D};
 #[cfg(feature = "dimension-3d")]
 use acacia_ecs::transform3d::{GlobalTransform3D, LocalTransform3D};
-#[cfg(feature = "dimension-3d")]
-use acacia_ecs::World;
 use acacia_loader::{AssetLoaderPlugin, AssetServer};
 use alloc::sync::Arc;
 #[cfg(feature = "dimension-3d")]
@@ -47,15 +45,10 @@ fn node_plugin_full_round_trip() {
         let registry = app.world.resource_mut::<NodeComponentRegistry>();
         registry.register_with_fields::<CustomComponent>(
             "CustomComponent",
-            vec![acacia_api_desc::field_descriptor!(
-                "value",
-                "Value",
-                FieldType::F32
-            )],
+            vec![acacia_api_desc::field_descriptor!("value", "Value", FieldType::F32)],
         );
     }
-    app.world
-        .register_component::<CustomComponent>("CustomComponent");
+    app.world.register_component::<CustomComponent>("CustomComponent");
 
     let root = app.world.spawn();
     app.world.assign_id(root);
@@ -68,8 +61,7 @@ fn node_plugin_full_round_trip() {
             scale: Vec3::ONE,
         },
     );
-    app.world
-        .add_component(root, CustomComponent { value: 42.0 });
+    app.world.add_component(root, CustomComponent { value: 42.0 });
 
     let child = app.world.spawn();
     app.world.assign_id(child);
@@ -96,15 +88,10 @@ fn node_plugin_full_round_trip() {
         let registry = app2.world.resource_mut::<NodeComponentRegistry>();
         registry.register_with_fields::<CustomComponent>(
             "CustomComponent",
-            vec![acacia_api_desc::field_descriptor!(
-                "value",
-                "Value",
-                FieldType::F32
-            )],
+            vec![acacia_api_desc::field_descriptor!("value", "Value", FieldType::F32)],
         );
     }
-    app2.world
-        .register_component::<CustomComponent>("CustomComponent");
+    app2.world.register_component::<CustomComponent>("CustomComponent");
 
     let result = load_node_into_world(&mut app2.world, &toml_str).unwrap();
 
@@ -113,10 +100,7 @@ fn node_plugin_full_round_trip() {
 
     let root_uuid = app.world.get_entity_id(root).unwrap();
     let loaded_root = app2.world.lookup_by_id(root_uuid).unwrap();
-    let custom = app2
-        .world
-        .get_component::<CustomComponent>(loaded_root)
-        .unwrap();
+    let custom = app2.world.get_component::<CustomComponent>(loaded_root).unwrap();
     assert_eq!(custom.value, 42.0);
 }
 
@@ -148,7 +132,7 @@ dimension = "{dimension}"
     );
 
     let node_file = crate::parse_node_file(&toml).unwrap();
-    let payload = crate::binary::write_binary(&node_file).unwrap();
+    let payload = crate::binary::write::write_binary(&node_file).unwrap();
     let handle = app
         .world
         .resource::<AssetServer>()
@@ -222,14 +206,10 @@ fn node_dimension_code_round_trips() {
 /// A general node parents, and hangs off, a node of any kind; a 2D and a 3D
 /// node never parent each other. The scripting parent guard answers through
 /// the hook the runtime installs, so it gives the same answer as the rule.
-#[cfg(all(
-    feature = "scripting",
-    feature = "dimension-2d",
-    feature = "dimension-3d"
-))]
+#[cfg(all(feature = "scripting", feature = "dimension-2d", feature = "dimension-3d"))]
 #[test]
 fn scripting_parent_guard_follows_the_node_edge_rule() {
-    use NodeDimension::{General, D2, D3};
+    use NodeDimension::{D2, D3, General};
 
     let mut world = World::new();
     ensure_node_runtime(&mut world);
@@ -253,11 +233,7 @@ fn scripting_parent_guard_follows_the_node_edge_rule() {
 
 fn temp_node_path(name: &str) -> std::path::PathBuf {
     let mut path = std::env::temp_dir();
-    path.push(format!(
-        "acacia_node_test_{}_{}.acacia",
-        name,
-        Uuid::new_v4()
-    ));
+    path.push(format!("acacia_node_test_{}_{}.acacia", name, Uuid::new_v4()));
     path
 }
 
@@ -297,7 +273,7 @@ fn load_node_async_returns_operation() {
 
     let path = temp_node_path("async_returns_operation");
     let tree = minimal_node_file("Async Test");
-    std::fs::write(&path, crate::binary::write_binary(&tree).unwrap()).unwrap();
+    std::fs::write(&path, crate::binary::write::write_binary(&tree).unwrap()).unwrap();
 
     let op = load_node_async(&mut app.world, path.to_str().unwrap());
     assert_eq!(op.state(), NodeLoadOpState::Loading);
@@ -317,7 +293,7 @@ fn node_load_operation_tick_advances_state() {
 
     let path = temp_node_path("async_tick_ready");
     let tree = minimal_node_file("Async Ready");
-    std::fs::write(&path, crate::binary::write_binary(&tree).unwrap()).unwrap();
+    std::fs::write(&path, crate::binary::write::write_binary(&tree).unwrap()).unwrap();
 
     let op = load_node_async(&mut app.world, path.to_str().unwrap());
 
@@ -399,21 +375,9 @@ fn save_world_node_allows_multiple_roots() {
     app.world.add_component(root_b, NodeDimension::D3);
     app.world.add_component(root_b, LocalTransform3D::default());
 
-    let tree = save_world_node(
-        &app.world,
-        Uuid::new_v4(),
-        "Two Root World",
-        &[root_a, root_b],
-    )
-    .unwrap();
+    let tree = save_world_node(&app.world, Uuid::new_v4(), "Two Root World", &[root_a, root_b]).unwrap();
 
-    assert_eq!(
-        tree.nodes
-            .iter()
-            .filter(|node| node.parent.is_none())
-            .count(),
-        2
-    );
+    assert_eq!(tree.nodes.iter().filter(|node| node.parent.is_none()).count(), 2);
 }
 
 #[test]
@@ -431,15 +395,9 @@ fn node_asset_refs_are_collected_from_stable_component_fields() {
     let descriptor = registry.get_by_name("CustomAssetComponent").unwrap();
     let asset = AssetId::new();
     let mut fields = acacia_binary::Table::new();
-    fields.insert(
-        "asset".to_string(),
-        acacia_binary::Value::String(asset.to_string()),
-    );
-    let payload = encode_component_payload(
-        &descriptor.component_descriptor,
-        acacia_binary::Value::Table(fields),
-    )
-    .unwrap();
+    fields.insert("asset".to_string(), acacia_binary::Value::String(asset.to_string()));
+    let payload =
+        encode_component_payload(&descriptor.component_descriptor, acacia_binary::Value::Table(fields)).unwrap();
 
     let mut source = minimal_node_file("Asset Refs");
     let mut node = source.nodes.remove(0);
@@ -472,11 +430,8 @@ fn node_asset_refs_can_use_component_owned_collector() {
         .clone();
     descriptor.display_name = "CustomCollectorComponent".to_string();
 
-    let serialize_fn: crate::registry::SerializeFn = Arc::new(|_world, _entity| {
-        Ok(Some(acacia_binary::Value::Table(
-            acacia_binary::Table::new(),
-        )))
-    });
+    let serialize_fn: crate::registry::SerializeFn =
+        Arc::new(|_world, _entity| Ok(Some(acacia_binary::Value::Table(acacia_binary::Table::new()))));
     let deserialize_fn: crate::registry::DeserializeFn = Arc::new(|_world, _entity, _value| Ok(()));
     let collected_asset = asset;
     let descriptor = NodeComponentDescriptor::with_component_descriptor(
@@ -532,23 +487,19 @@ fn load_node_async_missing_node_file_fails_operation() {
 fn node_load_console_command_loads_node_immediately() {
     let path = temp_node_path("console_load");
     let tree = minimal_node_file("Console Load");
-    std::fs::write(&path, crate::binary::write_binary(&tree).unwrap()).unwrap();
+    std::fs::write(&path, crate::binary::write::write_binary(&tree).unwrap()).unwrap();
 
     let mut registry = CommandRegistry::new();
     register_node_console_commands(&mut registry);
 
     let mut world = World::new();
-    let result =
-        registry.execute_with_world(&format!("node.load {}", path.display()), Some(&mut world));
+    let result = registry.execute_with_world(&format!("node.load {}", path.display()), Some(&mut world));
 
     match result {
         CommandResult::Ok(Some(text)) => {
             assert!(text.contains("Loaded node 'Console Load'"));
             assert_eq!(world.alive_count(), 1);
-            assert_eq!(
-                world.resource::<LoadedNodeRegistry>().loaded_nodes().len(),
-                1
-            );
+            assert_eq!(world.resource::<LoadedNodeRegistry>().loaded_nodes().len(), 1);
         }
         other => panic!("expected successful node.load, got {other:?}"),
     }

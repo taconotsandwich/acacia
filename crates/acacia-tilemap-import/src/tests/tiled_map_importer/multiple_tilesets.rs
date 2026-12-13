@@ -128,7 +128,7 @@ fn tile_layer_dispatches_across_multiple_tilesets() {
         .find(|o| o.type_name == "acacia.node.nodeasset")
         .expect("Node output");
     let node_file = read_packed_node(Path::new(&node_output.output_path));
-    acacia_node::load::resolve_typed_node_dimensions(&node_file)
+    acacia_node::load::validation::resolve_typed_node_dimensions(&node_file)
         .expect("emitted node file passes strict v1 dimension validation");
 
     let tilemap_key = DescriptorKey::new("acacia.render2d.Tilemap2D")

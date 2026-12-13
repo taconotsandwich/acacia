@@ -1,4 +1,15 @@
-use super::*;
+use alloc::collections::BTreeMap;
+use alloc::format;
+use alloc::string::ToString;
+use alloc::vec;
+use alloc::vec::Vec;
+
+use uuid::Uuid;
+
+use super::{
+    NODE_FILE_FORMAT, NodeData, NodeFile, NodeHeader, NodeSettings, SerializedReferenceEntry, SerializedReferenceTable,
+    try_decode_component_payload,
+};
 
 fn entry(type_id: u64, fixed: Vec<u8>) -> SerializedReferenceEntry {
     let mut dynamic = BTreeMap::new();

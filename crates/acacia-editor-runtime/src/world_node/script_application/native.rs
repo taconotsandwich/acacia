@@ -42,7 +42,7 @@ pub(super) fn prepare(
         let table = authored
             .and_then(|value| value.as_table())
             .ok_or_else(|| PlayError::backend(format!("native script '{name}' fields must be a table")))?;
-        acacia_node::file::validate_component_table_metadata(table).map_err(PlayError::backend)?;
+        acacia_node::file::metadata::validate_component_table_metadata(table).map_err(PlayError::backend)?;
         let fields = component_fields_without_metadata(table);
         let payload = acacia_binary::binary_value::encode_table(&fields)
             .map_err(|error| PlayError::backend(format!("native script '{name}' fields cannot be encoded: {error}")))?;

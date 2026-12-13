@@ -100,7 +100,7 @@ fn fixture(
     world.insert_resource(NetworkEntityRegistry::new());
     let mut loader = AssetServer::new();
     loader.register_loader(acacia_node::NodeAssetLoader);
-    let bytes = acacia_node::binary::write_binary(file).unwrap();
+    let bytes = acacia_node::binary::write::write_binary(file).unwrap();
     let handle = loader.load_from_bytes::<NodeAsset>(asset, &bytes);
     assert_eq!(handle.state(), AssetState::Loaded);
     world.insert_resource(loader);

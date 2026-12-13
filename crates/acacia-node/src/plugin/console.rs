@@ -22,7 +22,7 @@ fn load_node_file_from_console(world: &mut World, node_path: &str) -> Result<Str
     ensure_node_runtime(world);
 
     let bytes = std::fs::read(node_path)?;
-    let node_file = crate::binary::read_binary(&bytes)?;
+    let node_file = crate::binary::read::read_binary(&bytes)?;
     let load = load_registered_node_file(world, node_path, &node_file)?;
 
     Ok(format!(

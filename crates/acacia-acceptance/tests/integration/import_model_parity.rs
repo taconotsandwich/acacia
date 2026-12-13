@@ -151,9 +151,9 @@ fn read_node_file(artifacts: &[ArtifactChange]) -> NodeFile {
         .find(|output| output.type_name == "acacia.node.nodeasset")
         .expect("a node file output");
     let bytes = fs::read(&output.output_path).expect("read packed node file");
-    let file = acacia_node::binary::read_binary(&bytes).expect("decode packed node file");
+    let file = acacia_node::binary::read::read_binary(&bytes).expect("decode packed node file");
     // Node-instance expansion requires a dimension on every decoded node.
-    acacia_node::load::resolve_typed_node_dimensions(&file)
+    acacia_node::load::validation::resolve_typed_node_dimensions(&file)
         .expect("emitted node file passes canonical dimension validation");
     file
 }

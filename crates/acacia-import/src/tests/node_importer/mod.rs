@@ -48,7 +48,7 @@ fixed = [1, 2, 3, 4]
 
     assert_eq!(output.type_name, "acacia.node.nodeasset");
     let cached = fs::read(&output.output_path).expect("read cache");
-    let packed = acacia_node::binary::read_binary(&cached).expect("read packed node");
+    let packed = acacia_node::binary::read::read_binary(&cached).expect("read packed node");
     assert_eq!(packed.header.id, uuid::Uuid::nil());
     let references = &packed.nodes[0].refs;
     assert_eq!(references.len(), 1);

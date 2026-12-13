@@ -1,7 +1,23 @@
 use alloc::collections::BTreeMap;
+use alloc::string::ToString;
+use alloc::vec;
+use alloc::vec::Vec;
 
-use super::*;
-use crate::file::{NodeSettings, SerializedReferenceEntry};
+use uuid::Uuid;
+
+use crate::error::NodeError;
+#[cfg(feature = "node-references")]
+use crate::file::MAX_SERIALIZED_REFERENCE_ID;
+#[cfg(feature = "dimension-2d")]
+use crate::file::transforms::TransformData2D;
+#[cfg(feature = "dimension-3d")]
+use crate::file::transforms::TransformData3D;
+use crate::file::{NodeData, NodeFile, NodeHeader, NodeSettings, SerializedReferenceEntry, SerializedReferenceTable};
+
+use super::read::read_binary;
+#[cfg(feature = "node-references")]
+use super::references::decode_reference_table;
+use super::write::write_binary;
 
 pub(super) fn make_test_tree() -> NodeFile {
     let node_file_id = Uuid::parse_str("aaaaaaaa-0000-0000-0000-000000000001").unwrap();

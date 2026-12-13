@@ -1,3 +1,7 @@
+mod fields;
+pub mod metadata;
+pub mod transforms;
+
 use alloc::collections::BTreeMap;
 use alloc::format;
 use alloc::string::{String, ToString};
@@ -5,9 +9,9 @@ use alloc::sync::Arc;
 use alloc::vec::Vec;
 use core::fmt;
 
-use acacia_core::__private::collections::HashSet;
-
-use acacia_api_desc::{ComponentDescriptor, DescriptorId, DescriptorKey, FieldDescriptor, FieldId, FieldType};
+use acacia_api_desc::{ComponentDescriptor, DescriptorId, DescriptorKey, FieldId};
+#[cfg(feature = "managed-scripting")]
+use acacia_script_fields::{ReferenceId, ReferencePayload, ReferenceSchema, ReferenceTableError, ScriptReferenceTable};
 use serde::de::{Error as DeError, MapAccess, Visitor};
 #[cfg(any(feature = "authoring", all(test, feature = "std")))]
 use serde::ser::SerializeMap;
@@ -18,8 +22,12 @@ use serde::{Deserialize, Deserializer};
 use serde::{Serialize, Serializer};
 use uuid::Uuid;
 
-#[cfg(feature = "managed-scripting")]
-use acacia_script_fields::{ReferenceId, ReferencePayload, ReferenceSchema, ReferenceTableError, ScriptReferenceTable};
+use self::fields::{encode_component_fields, field_path_by_id, set_nested_value};
+use self::metadata::{component_fields_without_metadata, component_table_enabled, validate_component_table_metadata};
+#[cfg(feature = "dimension-2d")]
+use self::transforms::TransformData2D;
+#[cfg(feature = "dimension-3d")]
+use self::transforms::TransformData3D;
 
 pub const COMPONENT_FIELDS_FIELD: &str = "fields";
 pub const COMPONENT_METADATA_TABLE: &str = "__acacia";
@@ -273,7 +281,7 @@ impl Serialize for NodeFile {
     where
         S: Serializer,
     {
-        crate::load::validate_node_file(self).map_err(S::Error::custom)?;
+        crate::load::format::validate_node_file(self).map_err(S::Error::custom)?;
         let mut state = serializer.serialize_struct("NodeFile", 2)?;
         state.serialize_field("node_file", &self.header)?;
         state.serialize_field("node", &self.nodes)?;
@@ -303,7 +311,7 @@ impl<'de> Deserialize<'de> for NodeFile {
             header: file.header,
             nodes: file.nodes,
         };
-        crate::load::validate_node_file(&file).map_err(D::Error::custom)?;
+        crate::load::format::validate_node_file(&file).map_err(D::Error::custom)?;
         Ok(file)
     }
 }
@@ -331,7 +339,7 @@ pub struct NodeSettings {
 /// **At most one transform key per node, driven by `dimension`**: a general
 /// node carries neither `transform_3d` nor `transform_2d`; a 2D node carries
 /// only `transform_2d`; a 3D node carries only `transform_3d` (emitted even at
-/// identity). The pre-parse pass [`crate::load::detect_transform_conflicts`]
+/// identity). The pre-parse pass [`crate::load::validation::detect_transform_conflicts`]
 /// rejects files where both tables explicitly appear on the same `[[node]]`
 /// entry with [`crate::error::NodeError::ConflictingTransforms`], and the loader
 /// rejects a transform key that disagrees with the `dimension` key.
@@ -406,8 +414,6 @@ impl NodeData {
         }
     }
 }
-
-include!("file/transforms.rs");
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct DecodedComponentPayload {
@@ -547,8 +553,6 @@ pub fn set_component_field_value(
     Ok(())
 }
 
-include!("file/fields.rs");
-include!("file/metadata.rs");
 #[cfg(all(test, feature = "std"))]
 #[path = "tests/file/mod.rs"]
 mod serialized_reference_tests;

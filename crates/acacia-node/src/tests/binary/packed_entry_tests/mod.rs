@@ -1,4 +1,18 @@
-use super::*;
+use alloc::string::ToString;
+use alloc::sync::Arc;
+use alloc::vec;
+use alloc::vec::Vec;
+
+use super::entries::{Entries, EntryBuilder};
+use super::layout::{
+    BASE_NODE_RECORD_SIZE, COMPONENT_BLOB_SIZE, ENTRY_SIZE, FIELD_DIMENSION, FIELD_MASK_KNOWN, FIELD_ORDER,
+    FIELD_PARENT, FIELD_TRANSFORM, FIELD_TRANSFORM_KIND, HEADER_SIZE, VALUE_REFERENCE_BIT, node_record_stride,
+};
+use super::read::read_binary;
+use super::value_intern::{
+    VALUE_TAG_BOOLEAN, VALUE_TAG_STRING, VALUE_TAG_TABLE, ValueStringCounts, decode_packed_value, encode_packed_value,
+};
+use super::write::write_binary;
 
 fn parse_builder(builder: &EntryBuilder) -> Entries<'_> {
     let mut table = Vec::new();

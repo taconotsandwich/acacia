@@ -244,7 +244,7 @@ fn set_refreshed_assets_keeps_world_steps_for_background_import() {
 fn set_refreshed_assets_rebuilds_instances_from_reimported_fragments() {
     let project = tempfile::tempdir().unwrap();
     let fragment_path = "assets/hero.glb#node.acacia";
-    let fragment_bytes = acacia_node::binary::write_binary(&typed_node_asset_file(10.0)).unwrap();
+    let fragment_bytes = acacia_node::binary::write::write_binary(&typed_node_asset_file(10.0)).unwrap();
     let (fragment_id, _) =
         publish_node_artifact(project.path(), "assets/hero.glb", Some("node.acacia"), &fragment_bytes);
 
@@ -277,7 +277,7 @@ fn set_refreshed_assets_rebuilds_instances_from_reimported_fragments() {
     assert_eq!(gain(&state), 10.0);
     assert!(state.node_asset_sources.contains_key(fragment_path));
 
-    let updated_fragment = acacia_node::binary::write_binary(&typed_node_asset_file(20.0)).unwrap();
+    let updated_fragment = acacia_node::binary::write::write_binary(&typed_node_asset_file(20.0)).unwrap();
     assert_eq!(
         publish_node_artifact(
             project.path(),

@@ -1,3 +1,7 @@
+use alloc::string::ToString;
+
+use super::{COMPONENT_ENABLED_FIELD, COMPONENT_METADATA_TABLE};
+
 pub fn component_table_enabled(component: &acacia_binary::Table) -> bool {
     component
         .get(COMPONENT_METADATA_TABLE)
@@ -7,9 +11,7 @@ pub fn component_table_enabled(component: &acacia_binary::Table) -> bool {
         .unwrap_or(true)
 }
 
-pub fn validate_component_table_metadata(
-    component: &acacia_binary::Table,
-) -> Result<(), &'static str> {
+pub fn validate_component_table_metadata(component: &acacia_binary::Table) -> Result<(), &'static str> {
     let Some(metadata) = component.get(COMPONENT_METADATA_TABLE) else {
         return Ok(());
     };

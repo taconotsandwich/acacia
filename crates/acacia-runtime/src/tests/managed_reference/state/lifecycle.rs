@@ -39,7 +39,7 @@ fn managed_reference_lifecycle_survives_clone_reload_and_node_round_trip() {
     app.add_plugin(acacia_script_cs::ScriptingPlugin);
     app.world.insert_resource(field_map);
     let registry = acacia_node::NodeComponentRegistry::new();
-    let load = acacia_node::load::load_node_file(&mut app.world, &registry, &file)
+    let load = acacia_node::load::components::load_node_file(&mut app.world, &registry, &file)
         .expect("load managed reference lifecycle node");
     let source = load.root_entities[0];
     assert!(crate::setup_managed_play(&mut app, scripts_dir.path(), &[]).expect("initialize managed play runtime"));
@@ -126,8 +126,8 @@ fn managed_reference_lifecycle_survives_clone_reload_and_node_round_trip() {
     .expect("save live managed reference node");
     let text = acacia_node::to_toml_string(&saved).expect("serialize managed reference node text");
     let text_file = acacia_node::parse_node_file(&text).expect("parse managed reference node text");
-    let packed = acacia_node::binary::write_binary(&text_file).expect("pack managed reference node");
-    let packed_file = acacia_node::binary::read_binary(&packed).expect("read packed managed reference node");
+    let packed = acacia_node::binary::write::write_binary(&text_file).expect("pack managed reference node");
+    let packed_file = acacia_node::binary::read::read_binary(&packed).expect("read packed managed reference node");
     assert_eq!(packed_file, text_file);
     assert_eq!(packed_file.nodes[0].refs.len(), 2);
     let round_trip = acacia_node::instantiate_node_file(&mut app.world, &registry, &packed_file, None)

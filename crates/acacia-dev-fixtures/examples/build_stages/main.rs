@@ -13,7 +13,7 @@ use acacia_build::{BuildContext, BuildProfile, TargetPlatform};
 use acacia_dev_fixtures::bench_project::{
     SAMPLE_CORE_REL, copy_clean_project_tree, validate_project_layout, workspace_root,
 };
-use acacia_node::binary::write_binary;
+use acacia_node::binary::write::write_binary;
 use acacia_node::parse_node_file;
 use acacia_project::bundle_staging::{
     StagedDestinations, reserve_destination, reserve_tree, stage_native_libraries, stage_resources,

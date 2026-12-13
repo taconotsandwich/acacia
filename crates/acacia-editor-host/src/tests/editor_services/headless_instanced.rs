@@ -65,7 +65,7 @@ fn publish_model_fragment(
             node_3d(child_id, child_name, Some(0x810), None),
         ],
     };
-    let bytes = acacia_node::binary::write_binary(&fragment).unwrap();
+    let bytes = acacia_node::binary::write::write_binary(&fragment).unwrap();
     let target = ImportTarget::editor();
     let mut write = ProjectImportStore::begin_write(project_root).unwrap();
     let savepoint = write.begin_savepoint().unwrap();

@@ -25,15 +25,11 @@ fn reloaded_script_subscribes_again_from_awake() {
     app.world.insert_resource(field_map);
     app.world.insert_resource(jump_input());
     let registry = acacia_node::NodeComponentRegistry::new();
-    let load = acacia_node::load::load_node_file(
-        &mut app.world,
-        &registry,
-        &single_script_node_file(SCRIPT_NAME),
-    )
-    .expect("load input subscriber node");
+    let load =
+        acacia_node::load::components::load_node_file(&mut app.world, &registry, &single_script_node_file(SCRIPT_NAME))
+            .expect("load input subscriber node");
     let entity = load.root_entities[0];
-    assert!(crate::setup_managed_play(&mut app, scripts_dir.path(), &[])
-        .expect("initialize managed play runtime"));
+    assert!(crate::setup_managed_play(&mut app, scripts_dir.path(), &[]).expect("initialize managed play runtime"));
     assert_eq!(script_i32(&app.world, entity, &layout, "AwakeCount"), 1);
 
     tap_jump(&mut app.world);
@@ -41,9 +37,7 @@ fn reloaded_script_subscribes_again_from_awake() {
 
     let joined = {
         let input = app.world.resource_mut::<acacia_input::InputResource>();
-        input.set_provider(Box::new(
-            acacia_input::provider::MockProvider::with_keyboard_and_mouse(),
-        ));
+        input.set_provider(Box::new(acacia_input::provider::MockProvider::with_keyboard_and_mouse()));
         let user = input.add_user().unwrap();
         input.pair(user, acacia_input::DeviceId(1)).unwrap();
         user
@@ -103,8 +97,7 @@ fn jump_input() -> acacia_input::InputResource {
     ]);
     let gameplay = table([("actions", table([("Jump", jump)]))]);
     let config: acacia_input::config::InputConfig =
-        acacia_binary::from_value(table([("maps", table([("Gameplay", gameplay)]))]))
-            .expect("decode jump input asset");
+        acacia_binary::from_value(table([("maps", table([("Gameplay", gameplay)]))])).expect("decode jump input asset");
     let mut input = acacia_input::InputResource::new();
     let prepared = input
         .prepare_asset_maps("lifecycle-jump", &config)
@@ -221,8 +214,8 @@ fn scheme_changes_dispatch_next_frame_in_order_before_action_callbacks() {
     let _managed_play_guard = crate::managed_scripts::test_support::enter_managed_play_test();
     crate::retain_managed_pinvoke_exports();
     let scripts_dir = build_managed_reference_scripts();
-    let field_map = acacia_script_fields::field_map::load_named_field_map(scripts_dir.path())
-        .expect("load input fixture metadata");
+    let field_map =
+        acacia_script_fields::field_map::load_named_field_map(scripts_dir.path()).expect("load input fixture metadata");
     let layout = field_map
         .get_by_name(SCRIPT_NAME)
         .expect("scheme subscriber metadata")
@@ -235,34 +228,24 @@ fn scheme_changes_dispatch_next_frame_in_order_before_action_callbacks() {
     // Project settings declare the schemes. Each needs only the queued
     // keyboard, so a manual choice stays available and a key press selects
     // the first.
-    input.action_maps.schemes = [
-        ("keyboard_mouse", true),
-        ("gamepad", false),
-        ("touch", false),
-    ]
-    .into_iter()
-    .map(|(name, default)| acacia_input::mapping::ControlScheme {
-        name: name.to_string(),
-        requires: vec!["Keyboard".to_string()],
-        default,
-    })
-    .collect();
+    input.action_maps.schemes = [("keyboard_mouse", true), ("gamepad", false), ("touch", false)]
+        .into_iter()
+        .map(|(name, default)| acacia_input::mapping::ControlScheme {
+            name: name.to_string(),
+            requires: vec!["Keyboard".to_string()],
+            default,
+        })
+        .collect();
     let queue = acacia_input::injection::InputQueue::install(&mut input);
     app.world.insert_resource(input);
     app.add_plugin(acacia_input::InputPlugin);
     app.world.insert_resource(field_map);
     let registry = acacia_node::NodeComponentRegistry::new();
-    let load = acacia_node::load::load_node_file(
-        &mut app.world,
-        &registry,
-        &single_script_node_file(SCRIPT_NAME),
-    )
-    .expect("load scheme subscriber");
+    let load =
+        acacia_node::load::components::load_node_file(&mut app.world, &registry, &single_script_node_file(SCRIPT_NAME))
+            .expect("load scheme subscriber");
     let entity = load.root_entities[0];
-    assert!(
-        crate::setup_managed_play(&mut app, scripts_dir.path(), &[])
-            .expect("initialize managed play")
-    );
+    assert!(crate::setup_managed_play(&mut app, scripts_dir.path(), &[]).expect("initialize managed play"));
 
     app.update();
     assert_eq!(script_i32(&app.world, entity, &layout, "UpdateCount"), 1);
@@ -305,8 +288,8 @@ fn action_events_run_after_the_poll_and_before_update() {
     let _managed_play_guard = crate::managed_scripts::test_support::enter_managed_play_test();
     crate::retain_managed_pinvoke_exports();
     let scripts_dir = build_managed_reference_scripts();
-    let field_map = acacia_script_fields::field_map::load_named_field_map(scripts_dir.path())
-        .expect("load input fixture metadata");
+    let field_map =
+        acacia_script_fields::field_map::load_named_field_map(scripts_dir.path()).expect("load input fixture metadata");
     let layout = field_map
         .get_by_name(SCRIPT_NAME)
         .expect("input timing metadata")
@@ -321,17 +304,11 @@ fn action_events_run_after_the_poll_and_before_update() {
     app.add_plugin(acacia_input::InputPlugin);
     app.world.insert_resource(field_map);
     let registry = acacia_node::NodeComponentRegistry::new();
-    let load = acacia_node::load::load_node_file(
-        &mut app.world,
-        &registry,
-        &single_script_node_file(SCRIPT_NAME),
-    )
-    .expect("load input timing script");
+    let load =
+        acacia_node::load::components::load_node_file(&mut app.world, &registry, &single_script_node_file(SCRIPT_NAME))
+            .expect("load input timing script");
     let entity = load.root_entities[0];
-    assert!(
-        crate::setup_managed_play(&mut app, scripts_dir.path(), &[])
-            .expect("initialize managed play")
-    );
+    assert!(crate::setup_managed_play(&mut app, scripts_dir.path(), &[]).expect("initialize managed play"));
 
     app.update();
     assert_eq!(script_i32(&app.world, entity, &layout, "UpdateCount"), 1);
@@ -343,10 +320,7 @@ fn action_events_run_after_the_poll_and_before_update() {
     // The press polled this frame reaches the handler in the same frame,
     // after the previous frame's Update and before this frame's.
     assert_eq!(script_i32(&app.world, entity, &layout, "JumpStarts"), 1);
-    assert_eq!(
-        script_i32(&app.world, entity, &layout, "UpdatesBeforeJump"),
-        1
-    );
+    assert_eq!(script_i32(&app.world, entity, &layout, "UpdatesBeforeJump"), 1);
     assert_eq!(script_i32(&app.world, entity, &layout, "UpdateCount"), 2);
 
     assert_eq!(
@@ -368,8 +342,8 @@ fn fixed_step_runs_before_fixed_update_on_every_step() {
     let _managed_play_guard = crate::managed_scripts::test_support::enter_managed_play_test();
     crate::retain_managed_pinvoke_exports();
     let scripts_dir = build_managed_reference_scripts();
-    let field_map = acacia_script_fields::field_map::load_named_field_map(scripts_dir.path())
-        .expect("load input fixture metadata");
+    let field_map =
+        acacia_script_fields::field_map::load_named_field_map(scripts_dir.path()).expect("load input fixture metadata");
     let layout = field_map
         .get_by_name(SCRIPT_NAME)
         .expect("input fixed-step metadata")
@@ -390,17 +364,11 @@ fn fixed_step_runs_before_fixed_update_on_every_step() {
     };
     clock.install(&mut app).expect("install controlled clock");
     let registry = acacia_node::NodeComponentRegistry::new();
-    let load = acacia_node::load::load_node_file(
-        &mut app.world,
-        &registry,
-        &single_script_node_file(SCRIPT_NAME),
-    )
-    .expect("load input fixed-step script");
+    let load =
+        acacia_node::load::components::load_node_file(&mut app.world, &registry, &single_script_node_file(SCRIPT_NAME))
+            .expect("load input fixed-step script");
     let entity = load.root_entities[0];
-    assert!(
-        crate::setup_managed_play(&mut app, scripts_dir.path(), &[])
-            .expect("initialize managed play")
-    );
+    assert!(crate::setup_managed_play(&mut app, scripts_dir.path(), &[]).expect("initialize managed play"));
     let read = |app: &acacia_app::App, field: &str| script_i32(&app.world, entity, &layout, field);
 
     clock.advance(&mut app);

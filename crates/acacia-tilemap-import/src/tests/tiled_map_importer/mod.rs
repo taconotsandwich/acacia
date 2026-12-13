@@ -22,5 +22,5 @@ mod validation;
 
 fn read_packed_node(path: &std::path::Path) -> NodeFile {
     let bytes = fs::read(path).expect("read packed Node output");
-    acacia_node::binary::read_binary(&bytes).expect("decode packed Node output")
+    acacia_node::binary::read::read_binary(&bytes).expect("decode packed Node output")
 }

@@ -153,8 +153,8 @@ fn tiled_map_round_trips_through_acacia_node_loader() {
     // Decode the exact packed representation consumed by NodeAssetLoader, then
     // run the strict typed-dimension validation used by instance expansion.
     let node_bytes = fs::read(node_path).expect("read packed Node file");
-    let node_file: NodeFile = acacia_node::binary::read_binary(&node_bytes).expect("decode packed NodeFile");
-    let dimensions = acacia_node::load::resolve_typed_node_dimensions(&node_file)
+    let node_file: NodeFile = acacia_node::binary::read::read_binary(&node_bytes).expect("decode packed NodeFile");
+    let dimensions = acacia_node::load::validation::resolve_typed_node_dimensions(&node_file)
         .expect("emitted node file passes strict dimension validation");
     assert!(
         node_file

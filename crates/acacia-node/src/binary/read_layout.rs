@@ -1,4 +1,15 @@
-fn read_binary_header(data: &[u8]) -> Result<BinaryHeader, ReadFault<'_>> {
+use alloc::vec::Vec;
+
+use uuid::Uuid;
+
+use super::layout::{
+    ABSENT_ENTRY, BinaryComponentBlob, BinaryHeader, BinaryNodeRecord, COMPONENT_BLOB_SIZE, FIELD_DIMENSION,
+    FIELD_INSTANCE, FIELD_MASK_KNOWN, FIELD_ORDER, FIELD_OVERRIDES, FIELD_PARENT, FIELD_REFS, FIELD_SCRIPTS,
+    FIELD_TRANSFORM, FIELD_TRANSFORM_KIND, HEADER_SIZE, NO_PARENT, RecordLayout, node_record_stride,
+};
+use super::read_fault::ReadFault;
+
+pub(super) fn read_binary_header(data: &[u8]) -> Result<BinaryHeader, ReadFault<'_>> {
     if data.len() < HEADER_SIZE {
         return Err(ReadFault::Static("file too small for header"));
     }
@@ -20,16 +31,15 @@ fn read_binary_header(data: &[u8]) -> Result<BinaryHeader, ReadFault<'_>> {
 
 /// Resolve the record stride and the file-wide field defaults. Done once, so
 /// no node record re-derives its own width.
-fn read_record_layout<'a>(header: &BinaryHeader) -> Result<RecordLayout, ReadFault<'a>> {
+pub(super) fn read_record_layout<'a>(header: &BinaryHeader) -> Result<RecordLayout, ReadFault<'a>> {
     let mask = header.field_mask;
     if mask & !FIELD_MASK_KNOWN != 0 {
         return Err(ReadFault::UnknownFieldMaskBits { mask });
     }
-    let default_transform_kind = u8::try_from(header.default_transform_kind).map_err(|_| {
-        ReadFault::DefaultTransformKindOutOfRange {
+    let default_transform_kind =
+        u8::try_from(header.default_transform_kind).map_err(|_| ReadFault::DefaultTransformKindOutOfRange {
             kind: header.default_transform_kind,
-        }
-    })?;
+        })?;
 
     Ok(RecordLayout {
         mask,
@@ -42,7 +52,7 @@ fn read_record_layout<'a>(header: &BinaryHeader) -> Result<RecordLayout, ReadFau
 /// Read one record. Fields appear in a fixed order, so walking the present ones
 /// in that order lands on each of them without consulting an offset table; the
 /// terminating `finish` proves the record consumed its whole stride.
-fn read_node_record<'a>(
+pub(super) fn read_node_record<'a>(
     data: &'a [u8],
     offset: usize,
     layout: RecordLayout,
@@ -122,7 +132,7 @@ fn read_node_record<'a>(
 /// Resolve a parent slot to the parent's UUID. Records are fixed-stride, so the
 /// parent's UUID is read straight out of the node table without materializing
 /// an index.
-fn read_parent_uuid<'a>(
+pub(super) fn read_parent_uuid<'a>(
     data: &'a [u8],
     node_table_offset: usize,
     node_count: usize,
@@ -143,23 +153,19 @@ fn read_parent_uuid<'a>(
     let offset = index
         .checked_mul(layout.stride)
         .and_then(|record| node_table_offset.checked_add(record))
-        .ok_or(ReadFault::EndOverflow {
-            label: "parent record",
-        })?;
+        .ok_or(ReadFault::EndOverflow { label: "parent record" })?;
     let bytes = offset
         .checked_add(16)
         .and_then(|end| data.get(offset..end))
         .ok_or(ReadFault::NodeRecordExceedsTable { offset })?;
-    let uuid: [u8; 16] = bytes
-        .try_into()
-        .map_err(|_| ReadFault::ExpectedBytes {
-            expected: 16,
-            label: "parent UUID",
-        })?;
+    let uuid: [u8; 16] = bytes.try_into().map_err(|_| ReadFault::ExpectedBytes {
+        expected: 16,
+        label: "parent UUID",
+    })?;
     Ok(Some(Uuid::from_bytes(uuid)))
 }
 
-fn read_component_blobs(
+pub(super) fn read_component_blobs(
     data: &[u8],
     offset: usize,
     count: usize,
@@ -172,10 +178,7 @@ fn read_component_blobs(
         .ok_or(ReadFault::Static("component table end overflows"))?;
     let bytes = data
         .get(offset..end)
-        .ok_or(ReadFault::ComponentTableExceedsData {
-            end,
-            len: data.len(),
-        })?;
+        .ok_or(ReadFault::ComponentTableExceedsData { end, len: data.len() })?;
     let mut cursor = LayoutCursor::new(bytes, offset);
     let mut blobs = Vec::with_capacity(count);
     for _ in 0..count {
@@ -203,10 +206,7 @@ impl<'a> LayoutCursor<'a> {
         }
     }
 
-    fn read_array<const N: usize>(
-        &mut self,
-        label: &'static str,
-    ) -> Result<[u8; N], ReadFault<'a>> {
+    fn read_array<const N: usize>(&mut self, label: &'static str) -> Result<[u8; N], ReadFault<'a>> {
         self.read_bytes(N, label)?
             .try_into()
             .map_err(|_| ReadFault::ExpectedBytes { expected: N, label })
@@ -224,11 +224,7 @@ impl<'a> LayoutCursor<'a> {
         Ok(i32::from_le_bytes(self.read_array(label)?))
     }
 
-    fn read_bytes(
-        &mut self,
-        len: usize,
-        label: &'static str,
-    ) -> Result<&'a [u8], ReadFault<'a>> {
+    fn read_bytes(&mut self, len: usize, label: &'static str) -> Result<&'a [u8], ReadFault<'a>> {
         let absolute = self
             .base_offset
             .checked_add(self.position)
@@ -240,10 +236,7 @@ impl<'a> LayoutCursor<'a> {
         let bytes = self
             .bytes
             .get(self.position..end)
-            .ok_or(ReadFault::TruncatedLabel {
-                at: absolute,
-                label,
-            })?;
+            .ok_or(ReadFault::TruncatedLabel { at: absolute, label })?;
         self.position = end;
         Ok(bytes)
     }

@@ -1,6 +1,11 @@
-use alloc::format;
-use alloc::string::{String, ToString};
-use alloc::vec::Vec;
+mod common;
+pub mod components;
+pub mod format;
+pub mod instantiate;
+mod node_name;
+pub mod remap;
+mod tree;
+pub mod validation;
 
 pub use crate::file::NODE_FILE_FORMAT;
 
@@ -23,15 +28,6 @@ pub enum NodeRootPlacement {
     #[cfg(feature = "dimension-3d")]
     D3(LocalTransform3D),
 }
-
-include!("load/format.rs");
-include!("load/validation.rs");
-include!("load/node_name.rs");
-include!("load/components.rs");
-include!("load/common.rs");
-include!("load/tree.rs");
-include!("load/instantiate.rs");
-include!("load/remap.rs");
 
 #[cfg(all(test, feature = "std"))]
 #[path = "tests/load/mod.rs"]

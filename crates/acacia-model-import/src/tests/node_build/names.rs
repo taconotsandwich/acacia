@@ -47,7 +47,7 @@ fn imported_names_load_with_stable_ids_and_unambiguous_siblings() {
     };
     let bytes = emit();
     assert_eq!(bytes, emit(), "reimport preserves the generated document");
-    let file = acacia_node::binary::read_binary(&bytes).expect("decode emitted nodes");
+    let file = acacia_node::binary::read::read_binary(&bytes).expect("decode emitted nodes");
     assert_eq!(&*file.nodes[0].name, "hero_rig");
     assert_eq!(&*file.nodes[1].name, "2_mixamorig_Hips");
     assert_eq!(&*file.nodes[2].name, "mixamorig_Hips");

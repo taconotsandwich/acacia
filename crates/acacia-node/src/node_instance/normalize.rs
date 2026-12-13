@@ -54,11 +54,11 @@ pub(super) use acacia_script_fields::field_map::{FieldMapResource, canonicalize_
 
 pub(super) use crate::error::NodeError;
 #[cfg(feature = "dimension-2d")]
-pub(super) use crate::file::TransformData2D;
+pub(super) use crate::file::transforms::TransformData2D;
 #[cfg(feature = "dimension-3d")]
-pub(super) use crate::file::TransformData3D;
+pub(super) use crate::file::transforms::TransformData3D;
 pub(super) use crate::file::{NodeData, NodeFile};
-pub(super) use crate::load::{resolve_added_node_dimension, topological_sort};
+pub(super) use crate::load::{remap::topological_sort, validation::resolve_added_node_dimension};
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 pub(super) use crate::plugin::NodeDimension;
 
@@ -429,7 +429,7 @@ impl NodeInstanceResolver for ProjectNodeInstanceResolver {
 
         let path = self.source_path(source_path)?;
         let content = std::fs::read_to_string(&path).map_err(NodeError::Io)?;
-        let node_file = crate::load::parse_node_file(&content)?;
+        let node_file = crate::load::format::parse_node_file(&content)?;
         self.cache.insert(source_path.to_string(), node_file.clone());
         Ok(node_file)
     }

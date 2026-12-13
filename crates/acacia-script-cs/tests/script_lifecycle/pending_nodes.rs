@@ -47,26 +47,18 @@ fn reparent_under_a_pending_parent_keeping_world_pose_throws_before_queueing() {
         };
 
         let (status, root) = reparent_in_callback(world, keeps_world, KEEP_WORLD_POSE);
-        assert_eq!(
-            status, 1,
-            "keeping the world pose under a pending parent must throw"
-        );
+        assert_eq!(status, 1, "keeping the world pose under a pending parent must throw");
         assert!(
             acacia_node::is_node_entity(world, root),
             "the spawn in the same callback must still materialize"
         );
         assert!(
-            world
-                .get_component::<acacia_ecs::Parent>(keeps_world)
-                .is_none(),
+            world.get_component::<acacia_ecs::Parent>(keeps_world).is_none(),
             "the throwing reparent must not have been queued"
         );
 
         let (status, root) = reparent_in_callback(world, keeps_local, KEEP_LOCAL_POSE);
-        assert_eq!(
-            status, 0,
-            "keeping the local pose under a pending parent must succeed"
-        );
+        assert_eq!(status, 0, "keeping the local pose under a pending parent must succeed");
         assert!(acacia_node::is_node_entity(world, root));
         assert_eq!(
             world
@@ -122,10 +114,7 @@ fn clone_under_a_pending_parent_with_a_pose_throws_without_leaving_a_clone() {
                 spawned,
             )
         });
-        assert_eq!(
-            status, 1,
-            "cloning at a pose under a pending parent must throw"
-        );
+        assert_eq!(status, 1, "cloning at a pose under a pending parent must throw");
         assert!(
             acacia_node::is_node_entity(world, root),
             "the spawn in the same callback must still materialize"
@@ -168,10 +157,9 @@ fn with_pending_spawn_fixture(body: impl FnOnce(&mut World, &PendingSpawnFixture
     // SAFETY: `CreateSerializedNodeSpawner` is an `[UnmanagedCallersOnly]`
     // method with exactly this signature, takes only plain values, and the
     // shared runtime stays loaded.
-    let create: extern "C" fn() -> u64 = unsafe {
-        runtime.get_function_pointer(&assembly_dll, helper_type, "CreateSerializedNodeSpawner")
-    }
-    .expect("CreateSerializedNodeSpawner must be resolvable");
+    let create: extern "C" fn() -> u64 =
+        unsafe { runtime.get_function_pointer(&assembly_dll, helper_type, "CreateSerializedNodeSpawner") }
+            .expect("CreateSerializedNodeSpawner must be resolvable");
 
     let asset_id = acacia_core::AssetId::new();
     let toml = format!(
@@ -197,16 +185,13 @@ scale = [1.0, 1.0, 1.0]
     let mut world = World::new();
     insert_dispatcher(&mut world, proxy_dispatcher(runtime, &assembly_dll));
     world.insert_resource(ScriptTypeMap::new());
-    world.insert_resource(FieldMapResource::from_entries(woven_field_map_entries(
-        &assembly_dll,
-    )));
+    world.insert_resource(FieldMapResource::from_entries(woven_field_map_entries(&assembly_dll)));
     // Installs the dimension guard too, so the edge checks do not depend on
     // which test ran first.
     acacia_node::ensure_node_runtime(&mut world);
 
-    let node_file = acacia_node::parse_node_file(&toml)
-        .expect("authored node fixture must satisfy the source schema");
-    let packed = acacia_node::binary::write_binary(&node_file)
+    let node_file = acacia_node::parse_node_file(&toml).expect("authored node fixture must satisfy the source schema");
+    let packed = acacia_node::binary::write::write_binary(&node_file)
         .expect("authored node fixture must bake into the runtime format");
     let mut server = AssetServer::new();
     server.register_loader(acacia_node::NodeAssetLoader);
@@ -264,10 +249,7 @@ scale = [1.0, 1.0, 1.0]
 /// Runs `call` as one committed script callback, then the flush, and returns
 /// its status and the root it spawned. The overlay scope brackets the callback
 /// like the managed batch loop does, so no parent overlay outlives it.
-fn spawn_in_committed_callback(
-    world: &mut World,
-    call: impl FnOnce(&mut u64) -> i32,
-) -> (i32, acacia_core::Entity) {
+fn spawn_in_committed_callback(world: &mut World, call: impl FnOnce(&mut u64) -> i32) -> (i32, acacia_core::Entity) {
     use acacia_script_cs::ffi::world_ptr::cross_world;
     use acacia_script_cs::types::FfiEntity;
     use acacia_scripting_core::script_commands::{

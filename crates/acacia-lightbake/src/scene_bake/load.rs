@@ -183,12 +183,11 @@ impl NodeInstanceResolver for ProjectResolver {
         }
         let file = match self.source.resolve(path).map_err(NodeError::Io)? {
             ResolvedNodeInstanceSource::AuthoredToml(source) => acacia_node::parse_node_file(&source)?,
-            ResolvedNodeInstanceSource::ImportedPacked(bytes) => {
-                acacia_node::binary::read_binary(&bytes).inspect_err(|error| {
+            ResolvedNodeInstanceSource::ImportedPacked(bytes) => acacia_node::binary::read::read_binary(&bytes)
+                .inspect_err(|error| {
                     let message = format!("node instance load failed: {error}");
                     self.undecodable = self.source.failed_load(path, message);
-                })?
-            }
+                })?,
         };
         self.cache.insert(path.to_string(), file.clone());
         Ok(file)

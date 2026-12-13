@@ -27,7 +27,7 @@ pub fn prepare(destination: &Path) -> Result<(), String> {
     let world = session.to_node_file().map_err(|error| error.to_string())?;
     std::fs::write(
         destination.join("world.acacianode"),
-        acacia_node::binary::write_binary(&world).map_err(|error| error.to_string())?,
+        acacia_node::binary::write::write_binary(&world).map_err(|error| error.to_string())?,
     )
     .map_err(|error| error.to_string())?;
     std::fs::write(
@@ -172,7 +172,7 @@ fn fixture_session() -> EditorSession {
             &std::fs::read(directory.join("manifest.json")).expect("read the prepared fixture component manifest"),
         )
         .expect("decode the prepared fixture component manifest");
-        let world = acacia_node::binary::read_binary(
+        let world = acacia_node::binary::read::read_binary(
             &std::fs::read(directory.join("world.acacianode")).expect("read the prepared fixture world"),
         )
         .expect("decode the prepared fixture world");

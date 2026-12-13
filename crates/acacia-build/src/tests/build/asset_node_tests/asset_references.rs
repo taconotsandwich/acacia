@@ -11,22 +11,24 @@ const DANGLING_ID: &str = "deadbeef-0000-4000-8000-000000000000";
 /// register through it validate during packing.
 #[cfg(feature = "acacia-tilemap")]
 fn image_importer_catalog() -> acacia_asset::ImporterCatalog {
-    acacia_asset::ImporterCatalog::new(vec![acacia_asset::ImporterCatalogEntry::new(
-        acacia_asset::ImporterDeclaration::new(
-            acacia_asset::ImporterMetadata::new(
-                "image",
-                "test-binding",
-                "acacia-import-image",
-                ["png"],
-                acacia_asset::ImportStage::Aggregate,
-            ),
-            acacia_asset::ImporterSettingsSchema::empty(),
+    acacia_asset::ImporterCatalog::new(vec![
+        acacia_asset::ImporterCatalogEntry::new(
+            acacia_asset::ImporterDeclaration::new(
+                acacia_asset::ImporterMetadata::new(
+                    "image",
+                    "test-binding",
+                    "acacia-import-image",
+                    ["png"],
+                    acacia_asset::ImportStage::Aggregate,
+                ),
+                acacia_asset::ImporterSettingsSchema::empty(),
+            )
+            .unwrap(),
+            acacia_asset::ImporterImplementation::BuiltIn,
+            "0.1.0",
         )
         .unwrap(),
-        acacia_asset::ImporterImplementation::BuiltIn,
-        "0.1.0",
-    )
-    .unwrap()])
+    ])
     .unwrap()
 }
 
@@ -35,10 +37,7 @@ fn image_importer_catalog() -> acacia_asset::ImporterCatalog {
 /// the root is minted v4 at random, the subasset v5 over the root plus the
 /// fragment, so a check that resolves only one of the two would show up here.
 #[cfg(feature = "acacia-tilemap")]
-fn asset_reference_project(
-    project_dir: &Path,
-    catalog: &acacia_asset::ImporterCatalog,
-) -> (AssetId, AssetId) {
+fn asset_reference_project(project_dir: &Path, catalog: &acacia_asset::ImporterCatalog) -> (AssetId, AssetId) {
     std::fs::create_dir_all(project_dir.join("assets/worlds")).unwrap();
     std::fs::write(
         project_dir.join("acacia.toml"),
@@ -64,8 +63,8 @@ enabled = ["acacia-rendering2d", "acacia-tilemap"]
 }
 
 fn registry_with_disabled_image_binding() -> acacia_asset::AssetRegistry {
-    acacia_asset::AssetRegistry::from_toml(
-        &format!(r#"schema = {FIXTURE_REGISTRY_SCHEMA}
+    acacia_asset::AssetRegistry::from_toml(&format!(
+        r#"schema = {FIXTURE_REGISTRY_SCHEMA}
 
 [[assets]]
 id = "11111111-2222-4333-8444-555555555555"
@@ -77,8 +76,8 @@ type_name = "acacia.image.texture"
 importer_id = "image"
 
 [assets.importer.settings]
-"#),
-    )
+"#
+    ))
     .unwrap()
 }
 
@@ -114,8 +113,7 @@ enabled = []
     .unwrap();
     let registry = registry_with_disabled_image_binding();
     let catalog = acacia_asset::ImporterCatalog::empty();
-    let no_std_ctx =
-        BuildContext::new(&no_std_project, BuildProfile::Dev, TargetPlatform::Bare).unwrap();
+    let no_std_ctx = BuildContext::new(&no_std_project, BuildProfile::Dev, TargetPlatform::Bare).unwrap();
     let std_ctx = BuildContext::new(&std_project, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
 
     assert_eq!(
@@ -198,10 +196,7 @@ Projection = "Orthogonal"
         )),
         "reports every unresolved field, not only the first: {message}"
     );
-    assert!(
-        message.contains("main.acacia"),
-        "names the world file: {message}"
-    );
+    assert!(message.contains("main.acacia"), "names the world file: {message}");
     assert!(
         !message.contains(&subasset_id.to_string()),
         "does not report the resolvable sibling field: {message}"
@@ -295,7 +290,7 @@ FlipX = true
     assets::step_pack_nodes_with_catalog(&ctx, &catalog).unwrap();
 
     let packed = std::fs::read(ctx.build_dir.join("data/worlds/main.bin")).unwrap();
-    let node_file = acacia_node::binary::read_binary(&packed).unwrap();
+    let node_file = acacia_node::binary::read::read_binary(&packed).unwrap();
     let shipped: Vec<String> = node_file
         .nodes
         .iter()

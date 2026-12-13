@@ -44,7 +44,7 @@ fn tmx_object_layer_emits_collider_nodes() {
         .find(|o| o.type_name == "acacia.node.nodeasset")
         .unwrap();
     let node_file = read_packed_node(Path::new(&node_output.output_path));
-    acacia_node::load::resolve_typed_node_dimensions(&node_file)
+    acacia_node::load::validation::resolve_typed_node_dimensions(&node_file)
         .expect("emitted node file passes strict v1 dimension validation");
 
     // 1 root + 1 tile layer + 3 object nodes = 5
@@ -169,7 +169,7 @@ fn ellipse_with_subpixel_rounding_still_becomes_circle() {
         .find(|o| o.type_name == "acacia.node.nodeasset")
         .unwrap();
     let node_file = read_packed_node(Path::new(&node_output.output_path));
-    acacia_node::load::resolve_typed_node_dimensions(&node_file)
+    acacia_node::load::validation::resolve_typed_node_dimensions(&node_file)
         .expect("emitted node file passes strict v1 dimension validation");
 
     let coin_node = node_file
@@ -259,7 +259,7 @@ fn polyline_object_becomes_an_edge_polyline_collider() {
         .find(|o| o.type_name == "acacia.node.nodeasset")
         .unwrap();
     let node_file = read_packed_node(Path::new(&node_output.output_path));
-    acacia_node::load::resolve_typed_node_dimensions(&node_file)
+    acacia_node::load::validation::resolve_typed_node_dimensions(&node_file)
         .expect("emitted node file passes strict v1 dimension validation");
 
     let ridge_node = node_file

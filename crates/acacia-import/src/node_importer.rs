@@ -51,7 +51,7 @@ impl Importer for NodeImporter {
         let source_text = fs::read_to_string(source)?;
         let node = acacia_node::parse_node_file(&source_text)
             .map_err(|error| AssetRegistryError::Import(format!("failed to parse '{}': {error}", ctx.source_path())))?;
-        let bytes = acacia_node::binary::write_binary(&node)
+        let bytes = acacia_node::binary::write::write_binary(&node)
             .map_err(|error| AssetRegistryError::Import(format!("failed to pack '{}': {error}", ctx.source_path())))?;
         fs::write(&output_path, &bytes)?;
 

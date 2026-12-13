@@ -101,7 +101,7 @@ pub(super) fn collect_script_tables(
             let enabled = pending_enabled
                 && value
                     .as_table()
-                    .map(crate::file::component_table_enabled)
+                    .map(crate::file::metadata::component_table_enabled)
                     .unwrap_or(true);
             let entry = field_map
                 .as_ref()

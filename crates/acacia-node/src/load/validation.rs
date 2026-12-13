@@ -1,33 +1,25 @@
-use acacia_core::__private::collections::{HashMap, HashSet};
-#[cfg(any(feature = "authoring", all(test, feature = "std")))]
-use std::fs;
-#[cfg(any(feature = "authoring", all(test, feature = "std")))]
-use std::path::Path;
+use alloc::format;
+use alloc::string::{String, ToString};
+use alloc::vec::Vec;
 
-#[cfg(any(feature = "authoring", all(test, feature = "std")))]
-use acacia_api_desc::DescriptorKey;
+use acacia_core::__private::collections::{HashMap, HashSet};
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::World;
-use acacia_ecs::tags::Name;
-#[cfg(all(test, feature = "std", feature = "dimension-3d"))]
-use glam::{Quat, Vec3};
-use uuid::Uuid;
-
-#[cfg(feature = "scripting")]
-use acacia_script_fields::PendingScriptFields;
 #[cfg(feature = "managed-scripting")]
 use acacia_script_fields::ScriptReferenceTable;
+use uuid::Uuid;
 
 use crate::error::NodeError;
-#[cfg(all(test, feature = "std", feature = "dimension-3d"))]
-use crate::file::TransformData3D;
-use crate::file::validate_component_table_metadata;
-use crate::file::{DecodedComponentPayload, NodeData, NodeFile, decode_component_fields, try_decode_component_payload};
-#[cfg(feature = "scripting")]
-use crate::file::{component_fields_without_metadata, component_table_enabled};
-use crate::instance::{NodeInstance, NodeInstanceSource};
+use crate::file::metadata::validate_component_table_metadata;
+use crate::file::{NodeData, NodeFile};
 use crate::plugin::NodeDimension;
-use crate::registry::{NodeComponentDescriptor, NodeComponentRegistry};
+#[cfg(feature = "managed-scripting")]
+use crate::registry::NodeComponentRegistry;
+
+use super::NodeRootPlacement;
+#[cfg(any(feature = "authoring", all(test, feature = "std")))]
+use super::format::parse_node_file;
+use super::format::require_node_format;
 
 /// Extract the node UUID from a TOML string without fully parsing or loading it.
 #[cfg(any(feature = "authoring", all(test, feature = "std")))]
@@ -65,7 +57,7 @@ pub struct NodeInstantiationOptions<'a> {
     pub targets: Option<&'a HashMap<Uuid, Entity>>,
 }
 
-fn validate_instantiation_targets(
+pub(super) fn validate_instantiation_targets(
     world: &World,
     nodes: &[NodeData],
     targets: &HashMap<Uuid, Entity>,
@@ -84,7 +76,7 @@ fn validate_instantiation_targets(
     Ok(())
 }
 
-fn spawned_entity(uuid_to_entity: &HashMap<Uuid, Entity>, node_id: Uuid) -> Result<Entity, NodeError> {
+pub(super) fn spawned_entity(uuid_to_entity: &HashMap<Uuid, Entity>, node_id: Uuid) -> Result<Entity, NodeError> {
     uuid_to_entity
         .get(&node_id)
         .copied()
@@ -94,7 +86,7 @@ fn spawned_entity(uuid_to_entity: &HashMap<Uuid, Entity>, node_id: Uuid) -> Resu
         })
 }
 
-fn despawn_entities(world: &mut World, entities: &[Entity]) {
+pub(super) fn despawn_entities(world: &mut World, entities: &[Entity]) {
     for &entity in entities.iter().rev() {
         world.despawn(entity);
     }
@@ -119,7 +111,7 @@ pub fn materialize_node_reference_table(
 }
 
 #[cfg(feature = "managed-scripting")]
-fn prepare_reference_tables(
+pub(super) fn prepare_reference_tables(
     world: &World,
     registry: &NodeComponentRegistry,
     nodes: &mut [NodeData],
@@ -156,7 +148,7 @@ fn prepare_reference_tables(
 }
 
 #[cfg(not(feature = "managed-scripting"))]
-fn reject_reference_tables_without_scripting(nodes: &[NodeData]) -> Result<(), NodeError> {
+pub(super) fn reject_reference_tables_without_scripting(nodes: &[NodeData]) -> Result<(), NodeError> {
     if let Some(node) = nodes.iter().find(|node| !node.refs.is_empty()) {
         return Err(NodeError::ReferenceTable {
             node: node.id,
@@ -167,7 +159,7 @@ fn reject_reference_tables_without_scripting(nodes: &[NodeData]) -> Result<(), N
 }
 
 #[cfg(feature = "managed-scripting")]
-fn attach_reference_tables(
+pub(super) fn attach_reference_tables(
     world: &mut World,
     nodes: &[&NodeData],
     uuid_to_entity: &HashMap<Uuid, Entity>,
@@ -191,7 +183,7 @@ fn attach_reference_tables(
     Ok(())
 }
 
-fn validate_sorted_node_count(sorted_count: usize, source_count: usize) -> Result<(), NodeError> {
+pub(super) fn validate_sorted_node_count(sorted_count: usize, source_count: usize) -> Result<(), NodeError> {
     if sorted_count == source_count {
         Ok(())
     } else {
@@ -201,7 +193,7 @@ fn validate_sorted_node_count(sorted_count: usize, source_count: usize) -> Resul
     }
 }
 
-fn validate_unique_node_ids(nodes: &[NodeData]) -> Result<(), NodeError> {
+pub(super) fn validate_unique_node_ids(nodes: &[NodeData]) -> Result<(), NodeError> {
     let mut seen_uuids: HashSet<Uuid> = HashSet::new();
     for node in nodes {
         if !seen_uuids.insert(node.id) {
@@ -212,7 +204,7 @@ fn validate_unique_node_ids(nodes: &[NodeData]) -> Result<(), NodeError> {
     Ok(())
 }
 
-fn validate_parent_refs(nodes: &[NodeData]) -> Result<(), NodeError> {
+pub(super) fn validate_parent_refs(nodes: &[NodeData]) -> Result<(), NodeError> {
     let node_ids: HashSet<Uuid> = nodes.iter().map(|node| node.id).collect();
     for node in nodes {
         if let Some(parent_uuid) = node.parent
@@ -225,7 +217,7 @@ fn validate_parent_refs(nodes: &[NodeData]) -> Result<(), NodeError> {
     Ok(())
 }
 
-fn validate_script_tables(nodes: &[NodeData]) -> Result<(), NodeError> {
+pub(super) fn validate_script_tables(nodes: &[NodeData]) -> Result<(), NodeError> {
     for node in nodes {
         for (script, value) in &node.scripts {
             let Some(table) = value.as_table() else {
@@ -268,7 +260,7 @@ fn reject_unclaimed_script_fields(_node: Uuid, _script: &str) -> Result<(), Node
 /// left to the runtime's unrouted-script diagnostic. Without the reference
 /// registry in the world there is no oracle to check against.
 #[cfg(feature = "scripting")]
-fn missing_managed_script_warnings(world: &World, nodes: &[NodeData]) -> Vec<String> {
+pub(super) fn missing_managed_script_warnings(world: &World, nodes: &[NodeData]) -> Vec<String> {
     let Some(references) = world.get_resource::<acacia_script_fields::ScriptReferenceFieldRegistry>() else {
         return Vec::new();
     };
@@ -293,7 +285,7 @@ fn missing_managed_script_warnings(world: &World, nodes: &[NodeData]) -> Vec<Str
 /// [`NodeError::ConflictingTransforms`]). Runs before the typed parse so the
 /// conflict-detection logic doesn't depend on serde resolution.
 #[cfg(any(feature = "authoring", all(test, feature = "std")))]
-fn detect_transform_conflicts(toml_str: &str) -> Result<(), NodeError> {
+pub(super) fn detect_transform_conflicts(toml_str: &str) -> Result<(), NodeError> {
     let raw: acacia_binary::Value = toml::from_str(toml_str)?;
     let Some(nodes_value) = raw.get("node") else {
         return Ok(());
@@ -324,7 +316,7 @@ fn detect_transform_conflicts(toml_str: &str) -> Result<(), NodeError> {
 /// the explicit-presence signal, which only the raw text carries. Mirrors the
 /// approach of [`detect_transform_conflicts`].
 #[cfg(any(feature = "authoring", all(test, feature = "std")))]
-fn explicit_transform_3d_ids(toml_str: &str) -> HashSet<Uuid> {
+pub(super) fn explicit_transform_3d_ids(toml_str: &str) -> HashSet<Uuid> {
     let mut ids = HashSet::new();
     let Ok(raw) = toml::from_str::<acacia_binary::Value>(toml_str) else {
         return ids;
@@ -361,7 +353,7 @@ fn explicit_transform_3d_ids(toml_str: &str) -> HashSet<Uuid> {
 /// text is available; empty otherwise). Runs before anything is spawned; the
 /// existing both-transforms conflict is detected earlier by
 /// [`detect_transform_conflicts`].
-fn resolve_node_dimensions(
+pub(super) fn resolve_node_dimensions(
     node_file: &NodeFile,
     explicit_3d: &HashSet<Uuid>,
 ) -> Result<HashMap<Uuid, NodeDimension>, NodeError> {
@@ -398,7 +390,7 @@ pub fn resolve_typed_node_dimensions(node_file: &NodeFile) -> Result<HashMap<Uui
 
 /// Resolve the single reusable-asset root dimension without spawning entities.
 ///
-/// This mirrors the validation that [`instantiate_node_file`] applies before it
+/// This mirrors the validation that [`super::instantiate::instantiate_node_file`] applies before it
 /// returns a root entity, so callers can reject dimension-specific root
 /// placement before mutating the world.
 pub fn node_file_root_dimension(node_file: &NodeFile) -> Result<NodeDimension, NodeError> {
@@ -502,7 +494,10 @@ fn resolve_dimension(node: &NodeData, has_explicit_3d: bool) -> Result<NodeDimen
 ///
 /// All checks are direct parent/child edges; no ancestor walks. Runs after
 /// `validate_parent_refs`, so every parent UUID resolves in `dims`.
-fn validate_dimensional_hierarchy(nodes: &[NodeData], dims: &HashMap<Uuid, NodeDimension>) -> Result<(), NodeError> {
+pub(super) fn validate_dimensional_hierarchy(
+    nodes: &[NodeData],
+    dims: &HashMap<Uuid, NodeDimension>,
+) -> Result<(), NodeError> {
     for node in nodes {
         let Some(parent_uuid) = node.parent else {
             continue;

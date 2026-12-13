@@ -27,12 +27,12 @@ pub(super) use crate::error::NodeError;
 #[cfg(feature = "managed-scripting")]
 pub(super) use crate::file::COMPONENT_METADATA_TABLE;
 #[cfg(feature = "dimension-2d")]
-pub(super) use crate::file::TransformData2D;
+pub(super) use crate::file::transforms::TransformData2D;
 #[cfg(feature = "dimension-3d")]
-pub(super) use crate::file::TransformData3D;
+pub(super) use crate::file::transforms::TransformData3D;
 pub(super) use crate::file::{
     NodeData, NodeFile, NodeHeader, NodeSettings, SerializedReferenceTable, component_storage_key,
-    encode_component_payload, set_component_table_enabled,
+    encode_component_payload, metadata::set_component_table_enabled,
 };
 pub(super) use crate::instance::NodeInstance;
 pub(super) use crate::plugin::{NodeDimension, node_dimension};

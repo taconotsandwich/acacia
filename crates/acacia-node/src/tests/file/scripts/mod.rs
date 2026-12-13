@@ -1,12 +1,13 @@
-use super::*;
+use alloc::string::ToString;
+
+use crate::file::COMPONENT_METADATA_TABLE;
+
+use super::{component_table_enabled, set_component_table_enabled, validate_component_table_metadata};
 
 #[test]
 fn enabled_setter_replaces_malformed_reserved_metadata() {
     let mut script = acacia_binary::Table::new();
-    script.insert(
-        COMPONENT_METADATA_TABLE.to_string(),
-        acacia_binary::Value::Integer(7),
-    );
+    script.insert(COMPONENT_METADATA_TABLE.to_string(), acacia_binary::Value::Integer(7));
 
     set_component_table_enabled(&mut script, false);
 
@@ -17,10 +18,7 @@ fn enabled_setter_replaces_malformed_reserved_metadata() {
 #[test]
 fn enabling_removes_malformed_reserved_metadata_without_panicking() {
     let mut script = acacia_binary::Table::new();
-    script.insert(
-        COMPONENT_METADATA_TABLE.to_string(),
-        acacia_binary::Value::Integer(7),
-    );
+    script.insert(COMPONENT_METADATA_TABLE.to_string(), acacia_binary::Value::Integer(7));
 
     set_component_table_enabled(&mut script, true);
 

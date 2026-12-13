@@ -1,3 +1,33 @@
+use alloc::string::{String, ToString};
+use alloc::vec::Vec;
+
+use acacia_core::__private::collections::{HashMap, HashSet};
+use acacia_core::Entity;
+use acacia_ecs::World;
+use uuid::Uuid;
+
+use crate::error::NodeError;
+use crate::file::NodeFile;
+use crate::instance::NodeInstanceSource;
+use crate::registry::NodeComponentRegistry;
+
+use super::NodeRootPlacement;
+use super::common::{
+    PreparedNodeFile, attach_sorted_script_fields, deserialize_sorted_node_components, finalize_loaded_node_tree,
+    populate_sorted_node_hierarchy, prepare_and_validate_node_file,
+};
+#[cfg(any(feature = "authoring", all(test, feature = "std")))]
+use super::format::parse_node_file;
+use super::remap::topological_sort;
+#[cfg(any(feature = "authoring", all(test, feature = "std")))]
+use super::validation::explicit_transform_3d_ids;
+#[cfg(feature = "scripting")]
+use super::validation::missing_managed_script_warnings;
+use super::validation::{
+    NodeInstantiationOptions, NodeInstantiationResult, NodeLoadResult, despawn_entities, spawned_entity,
+    validate_instantiation_targets, validate_sorted_node_count,
+};
+
 /// Instantiate a reusable node asset from a TOML string into a World.
 ///
 /// Unlike `load_node`, each entity receives a fresh UUID (via `assign_id`)

@@ -216,7 +216,11 @@ fn publish_imported_node_subasset(project: &Path, model_path: &str, source: &Nod
     let staged_primary = savepoint.output_dir().join(format!("{source_id}.bin"));
     std::fs::write(&staged_primary, b"model payload").unwrap();
     let staged_subasset = savepoint.output_dir().join(format!("{subasset_id}.bin"));
-    std::fs::write(&staged_subasset, acacia_node::binary::write_binary(source).unwrap()).unwrap();
+    std::fs::write(
+        &staged_subasset,
+        acacia_node::binary::write::write_binary(source).unwrap(),
+    )
+    .unwrap();
     let prepared = savepoint.prepare(&[staged_primary, staged_subasset]).unwrap();
     let (primary_object_sha256, subasset_object_sha256) = {
         let mut outputs = prepared.outputs();

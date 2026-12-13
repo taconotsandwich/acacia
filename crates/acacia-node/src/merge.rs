@@ -3,7 +3,7 @@ use alloc::collections::{BTreeMap, BTreeSet};
 use uuid::Uuid;
 
 use crate::file::NodeFile;
-use crate::load::parse_node_file;
+use crate::load::format::parse_node_file;
 
 /// Result of a three-way merge.
 #[derive(Debug, Clone, PartialEq)]

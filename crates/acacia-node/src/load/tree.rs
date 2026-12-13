@@ -1,4 +1,26 @@
-fn load_parsed(
+use alloc::string::{String, ToString};
+use alloc::vec::Vec;
+
+use acacia_core::__private::collections::{HashMap, HashSet};
+use acacia_core::Entity;
+use acacia_ecs::World;
+use uuid::Uuid;
+
+use crate::error::NodeError;
+use crate::file::NodeFile;
+use crate::instance::{NodeInstance, NodeInstanceSource};
+use crate::registry::NodeComponentRegistry;
+
+use super::common::{
+    PreparedNodeFile, attach_sorted_script_fields, deserialize_sorted_node_components, finalize_loaded_node_tree,
+    populate_sorted_node_hierarchy, prepare_and_validate_node_file,
+};
+use super::remap::topological_sort;
+#[cfg(feature = "scripting")]
+use super::validation::missing_managed_script_warnings;
+use super::validation::{NodeLoadResult, despawn_entities, spawned_entity, validate_sorted_node_count};
+
+pub(super) fn load_parsed(
     world: &mut World,
     registry: &NodeComponentRegistry,
     node_file: NodeFile,

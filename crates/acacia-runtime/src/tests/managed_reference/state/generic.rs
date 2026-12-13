@@ -34,9 +34,12 @@ fn managed_reference_holds_a_generic_implementation_closed_from_the_field_type()
     app.add_plugin(acacia_script_cs::ScriptingPlugin);
     app.world.insert_resource(field_map);
     let registry = acacia_node::NodeComponentRegistry::new();
-    let load =
-        acacia_node::load::load_node_file(&mut app.world, &registry, &script_node_file(SCRIPT, "GenericReference"))
-            .expect("load generic reference node");
+    let load = acacia_node::load::components::load_node_file(
+        &mut app.world,
+        &registry,
+        &script_node_file(SCRIPT, "GenericReference"),
+    )
+    .expect("load generic reference node");
     let source = load.root_entities[0];
     assert!(crate::setup_managed_play(&mut app, scripts_dir.path(), &[]).expect("initialize managed play runtime"));
     let state = |world: &acacia_ecs::World, entity| {
@@ -66,8 +69,8 @@ fn managed_reference_holds_a_generic_implementation_closed_from_the_field_type()
         i32_at(entry.fixed(), field_offset(&burn_layout, "Stacks")),
         STORED_STACKS
     );
-    let packed = acacia_node::binary::write_binary(&saved).expect("pack generic reference node");
-    let packed = acacia_node::binary::read_binary(&packed).expect("read packed node");
+    let packed = acacia_node::binary::write::write_binary(&saved).expect("pack generic reference node");
+    let packed = acacia_node::binary::read::read_binary(&packed).expect("read packed node");
 
     let round_trip = acacia_node::instantiate_node_file(&mut app.world, &registry, &packed, None)
         .expect("instantiate saved generic reference node");

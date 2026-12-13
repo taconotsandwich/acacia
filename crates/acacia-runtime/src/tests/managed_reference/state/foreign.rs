@@ -234,7 +234,7 @@ impl ForeignPlay {
             "script_active_transitions",
         );
         let registry = acacia_node::NodeComponentRegistry::new();
-        let load = acacia_node::load::load_node_file(&mut app.world, &registry, &foreign_node_file())
+        let load = acacia_node::load::components::load_node_file(&mut app.world, &registry, &foreign_node_file())
             .expect("load foreign reference node");
         let source = load.root_entities[0];
         assert!(crate::setup_managed_play(&mut app, scripts_dir.path(), &[]).expect("initialize managed play runtime"));
@@ -320,8 +320,8 @@ impl ForeignPlay {
         .expect("save live foreign reference node");
         let text = acacia_node::to_toml_string(&saved).expect("serialize foreign reference node text");
         let text_file = acacia_node::parse_node_file(&text).expect("parse foreign reference node text");
-        let packed = acacia_node::binary::write_binary(&text_file).expect("pack foreign reference node");
-        let packed_file = acacia_node::binary::read_binary(&packed).expect("read packed foreign reference node");
+        let packed = acacia_node::binary::write::write_binary(&text_file).expect("pack foreign reference node");
+        let packed_file = acacia_node::binary::read::read_binary(&packed).expect("read packed foreign reference node");
         assert_eq!(packed_file, text_file);
         packed_file
     }

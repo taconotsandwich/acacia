@@ -185,11 +185,11 @@ fn disabled_component_round_trips_through_binary_nodes() {
     assert!(!crate::component_table_enabled(
         saved.nodes[0].components[&key].as_table().unwrap()
     ));
-    let bytes = crate::binary::write_binary(&saved).unwrap();
-    let parsed = crate::binary::read_binary(&bytes).unwrap();
+    let bytes = crate::binary::write::write_binary(&saved).unwrap();
+    let parsed = crate::binary::read::read_binary(&bytes).unwrap();
     let mut loaded = setup_world();
     loaded.register_component::<acacia_ecs::GlobalTransform3D>("GlobalTransform3D");
-    crate::load::load_node_file(&mut loaded, &registry, &parsed).unwrap();
+    crate::load::components::load_node_file(&mut loaded, &registry, &parsed).unwrap();
     let restored = loaded.lookup_by_id(id).unwrap();
     assert!(!loaded.is_component_enabled::<Speed>(restored));
     assert_eq!(loaded.get_component::<Speed>(restored).unwrap().value, 7.0);
@@ -233,14 +233,14 @@ fn inactive_nodes_preserve_transforms_through_text_and_binary() {
         let saved = save_node(&world, &registry, Uuid::new_v4(), "Inactive node", &[entity]).unwrap();
         let text = toml::to_string(&saved).unwrap();
         let text_file = crate::parse_node_file(&text).unwrap();
-        let bytes = crate::binary::write_binary(&text_file).unwrap();
-        let parsed = crate::binary::read_binary(&bytes).unwrap();
+        let bytes = crate::binary::write::write_binary(&text_file).unwrap();
+        let parsed = crate::binary::read::read_binary(&bytes).unwrap();
         let mut loaded = setup_world();
         loaded.register_component::<acacia_ecs::Disabled>("Disabled");
         loaded.register_component::<LocalTransform2D>("LocalTransform2D");
         loaded.register_component::<acacia_ecs::GlobalTransform2D>("GlobalTransform2D");
         loaded.register_component::<acacia_ecs::GlobalTransform3D>("GlobalTransform3D");
-        crate::load::load_node_file(&mut loaded, &registry, &parsed).unwrap();
+        crate::load::components::load_node_file(&mut loaded, &registry, &parsed).unwrap();
         let restored = loaded.lookup_by_id(id).unwrap();
         match dimension {
             NodeDimension::D2 => {
@@ -336,7 +336,8 @@ fn engine_transforms_and_disabled_marker_round_trip_through_save_and_load() {
         let text = toml::to_string(&saved).unwrap();
         let mut loaded = World::new();
         crate::plugin::ensure_node_runtime(&mut loaded);
-        crate::load::load_node_file(&mut loaded, &registry, &crate::parse_node_file(&text).unwrap()).unwrap();
+        crate::load::components::load_node_file(&mut loaded, &registry, &crate::parse_node_file(&text).unwrap())
+            .unwrap();
         let restored = loaded.lookup_by_id(id).unwrap();
         assert!(loaded.get_component::<acacia_ecs::Disabled>(restored).is_some());
         let resaved = save_node(&loaded, &registry, file_id, "Round trip", &[restored]).unwrap();

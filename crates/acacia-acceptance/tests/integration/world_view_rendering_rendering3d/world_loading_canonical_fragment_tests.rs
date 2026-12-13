@@ -70,7 +70,7 @@ fn canonical_fragment_instance_hydrates_every_member_mesh_and_material() {
     // importer action would.
     let source_asset_id = AssetId::new();
     let fragment_asset_id = AssetId::subasset(source_asset_id, "node.acacia");
-    let fragment_bytes = acacia_node::binary::write_binary(&canonical_crate_fragment(
+    let fragment_bytes = acacia_node::binary::write::write_binary(&canonical_crate_fragment(
         crate_mesh_id,
         crate_material_id,
         knob_mesh_id,

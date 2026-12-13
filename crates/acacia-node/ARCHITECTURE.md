@@ -30,11 +30,11 @@ Package: `acacia-core`. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `file` | `NodeFile`, `NodeData`, transform data, reference tables, `stable_node_uuid` and `stable_component_payload` |
-| `binary` | Packed format; `src/binary/layout.rs`, `src/binary/read.rs`, `src/binary/write.rs`, entries, value interning, references (`node-references`), scripts |
+| `file` | `NodeFile`, `NodeData`, `transforms`, `metadata`, `fields`, reference tables, `stable_node_uuid` and `stable_component_payload` |
+| `binary` | Packed format; `read`, `write` (`authoring`), `layout`, `read_layout`, `read_fault`, `entries`, `value_intern`, `references` (`node-references`), `scripts` |
 | `node_component` | `NodeComponent`, `DescriptorField`, `DescriptorFieldGroup`, the derive's registration glue |
 | `registry` | `NodeComponentDescriptor`, `NodeComponentRegistry`, `add_default_component` |
-| `load` | Format checks, validation, names, component decoding, tree load, instancing, reference remapping |
+| `load` | `format`, `validation`, `node_name`, `components`, `common`, `tree`, `instantiate`, `remap`, `transforms` |
 | `node_instance` | Instance expansion, override merging, script layer normalization |
 | `plugin` | `NodePlugin`; runtime markers and dimensions, lifecycle, world I/O, readiness, preparation, tags, console |
 | `operation` | `NodeLoadOperation`, `NodeLoadOpState` |
