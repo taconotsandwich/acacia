@@ -4,9 +4,9 @@ use acacia_graph::{
     NodeId, PortId, descriptor,
 };
 use acacia_graph_view::{GraphViewNodeId, decode_graph_view_asset};
-use acacia_shader::{SHADER_GRAPH_DOMAIN_VERSION, ShaderGraphDescriptorKeys as Keys, shader_graph_domain};
+use acacia_shader::{SHADER_GRAPH_DOMAIN_VERSION, Shader, ShaderGraphDescriptorKeys as Keys, shader_graph_domain};
 
-use crate::import_support as support;
+use crate::support;
 
 fn shader_graph_source() -> GraphSourceDocument {
     let reference = |key: &str| descriptor(key).expect("static shader descriptor is valid");
@@ -92,25 +92,22 @@ fn project_service_compiles_graph_source_into_runtime_shader() {
     let node_ids = source.graph().nodes.iter().map(|node| node.id).collect::<Vec<_>>();
     std::fs::write(&source_path, source.source_bytes()).unwrap();
 
-    let service = support::import_service(
-        project.path(),
-        acacia_asset::ImportTarget::default(),
-        &["acacia-graph", "acacia-rendering"],
-    );
+    let target = acacia_asset::ImportTarget::default();
+    let service = support::import_service(project.path(), target.clone(), &["acacia-graph", "acacia-rendering"]);
     let asset_id = service.import_file(&source_path).expect("Graph imports").asset_id;
     let transaction = service.begin().expect("inspect graph import");
     let entry = transaction.registry().lookup(asset_id).expect("registry entry");
-    let wgsl = std::fs::read_to_string(
+    let compiled_bytes = std::fs::read(
         transaction
             .output_path(asset_id)
             .expect("resolve runtime artifact path")
             .expect("recorded runtime artifact path"),
     )
     .expect("runtime artifact");
+    let shader = Shader::decode(&compiled_bytes).expect("decode Stage 2 compiled Shader");
+    assert_eq!(shader.key().shader, format!("project://{asset_id}"));
 
     assert_eq!(entry.type_name(), "acacia.shader.shader");
-    assert!(wgsl.contains("fn fs_main"));
-    assert!(!wgsl.contains("type = \"Graph\""));
 
     let view_entry = transaction
         .registry()
@@ -137,6 +134,16 @@ fn project_service_compiles_graph_source_into_runtime_shader() {
             .windows(b"type = \"Graph\"".len())
             .any(|window| window == b"type = \"Graph\"")
     );
+    drop(transaction);
+
+    let store = acacia_asset::ProjectImportStore::open(project.path()).expect("open import store");
+    let raw_wgsl = store
+        .read_raw_output(&target, asset_id)
+        .expect("read raw Stage 1 WGSL output")
+        .expect("recorded raw Stage 1 WGSL output");
+    let wgsl = String::from_utf8(raw_wgsl).expect("raw Stage 1 WGSL is UTF-8");
+    assert!(wgsl.contains("fn fs_main"));
+    assert!(!wgsl.contains("type = \"Graph\""));
 }
 
 #[test]

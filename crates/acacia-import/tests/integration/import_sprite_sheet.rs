@@ -27,7 +27,7 @@ fn write_solid_png(path: &Path, width: u32, height: u32, color: [u8; 4]) {
 }
 
 fn import_service(asset_dir: &Path, packages: &[&str]) -> ProjectImportService {
-    crate::import_support::import_service(
+    crate::support::import_service(
         asset_dir.parent().expect("asset directory has project root"),
         ImportTarget::default(),
         packages,

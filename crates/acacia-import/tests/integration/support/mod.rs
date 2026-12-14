@@ -3,10 +3,18 @@
 use std::path::{Path, PathBuf};
 
 use acacia_asset::ImportTarget;
-use acacia_import::{HostPluginRole, ProjectImportService, WorkerPoolConfig, start_project_import_service_fixture};
+use acacia_import::{
+    HostPluginRole, ImporterRegistry, ProjectImportService, WorkerPoolConfig, start_importer_registry_fixture,
+    start_project_import_service_fixture,
+};
 use acacia_import_protocol::WorkerInitialization;
 
 const TEST_ENGINE_IDENTITY: &str = "acacia-test-engine";
+
+pub(crate) fn fixture_importer_registry(target: ImportTarget, engine_packages: &[&str]) -> ImporterRegistry {
+    start_importer_registry_fixture(&fixture_worker_path(), &initialization(target, engine_packages))
+        .expect("start fixture importer registry")
+}
 
 pub(crate) fn import_service(
     project_root: &Path,
@@ -22,17 +30,24 @@ pub(crate) fn import_service_with_config(
     engine_packages: &[&str],
     config: WorkerPoolConfig,
 ) -> ProjectImportService {
-    let executable = fixture_worker_path();
+    start_project_import_service_fixture(
+        project_root,
+        &fixture_worker_path(),
+        &initialization(target, engine_packages),
+        config,
+    )
+    .expect("start fixture project import service")
+}
+
+fn initialization(target: ImportTarget, engine_packages: &[&str]) -> WorkerInitialization {
     let engine_packages = std::iter::once("acacia-core")
         .chain(engine_packages.iter().copied())
         .map(str::to_string)
         .collect::<std::collections::BTreeSet<_>>()
         .into_iter()
         .collect();
-    let initialization = WorkerInitialization::new(TEST_ENGINE_IDENTITY, target, engine_packages, Vec::new())
-        .expect("valid fixture worker initialization");
-    start_project_import_service_fixture(project_root, &executable, &initialization, config)
-        .expect("start fixture project import service")
+    WorkerInitialization::new(TEST_ENGINE_IDENTITY, target, engine_packages, Vec::new())
+        .expect("valid fixture worker initialization")
 }
 
 /// The `acacia-import-worker` Cargo built for this test target.

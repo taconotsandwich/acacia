@@ -81,7 +81,7 @@ fn write_heightmap(path: &Path, resolution: u32) {
 }
 
 fn terrain_service(project_root: &Path) -> ProjectImportService {
-    crate::import_support::import_service(
+    crate::support::import_service(
         project_root,
         ImportTarget::default(),
         &["acacia-rendering", "acacia-terrain3d"],

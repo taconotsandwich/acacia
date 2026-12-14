@@ -23,7 +23,7 @@ fn an_image_imported_by_the_previous_image_algorithm_reimports() {
     fs::write(&source, png).expect("write icon");
     let target = ImportTarget::default();
 
-    let service = crate::import_support::import_service(project.path(), target.clone(), &["acacia-rendering"]);
+    let service = crate::support::import_service(project.path(), target.clone(), &["acacia-rendering"]);
     let id = service.import_file(&source).expect("import icon").asset_id;
     let transaction = service.begin().expect("inspect current import");
     let source_key = AssetKey::project("assets/icon.png").unwrap();
@@ -55,7 +55,7 @@ fn an_image_imported_by_the_previous_image_algorithm_reimports() {
     write.commit().expect("save the previous record");
     drop(service);
 
-    let reloaded = crate::import_support::import_service(project.path(), target, &["acacia-rendering"]);
+    let reloaded = crate::support::import_service(project.path(), target, &["acacia-rendering"]);
     assert_eq!(
         reloaded.stale_assets().expect("evaluate the previous record"),
         vec![id],

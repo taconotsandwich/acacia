@@ -76,6 +76,20 @@ shader-compiler = [
     "dep:acacia-shader",
     "dep:acacia-shader-aot",
 ]
+# Dev-only integration test features adding runtime/authoring inspection crates
+# used by cross-package worker integration tests.
+test-animation3d = ["acacia-animation3d", "dep:acacia-animation3d"]
+test-graph = [
+    "acacia-graph",
+    "acacia-rendering",
+    "shader-compiler",
+    "dep:acacia-graph",
+    "dep:acacia-graph-view",
+    "dep:acacia-shader",
+    "acacia-shader/graph-authoring",
+]
+test-terrain3d = ["acacia-terrain3d", "dep:acacia-terrain"]
+test-ui = ["acacia-ui", "dep:acacia-ui-core"]
 acacia-core = []
 acacia-input = ["acacia-core"]
 acacia-animation3d = [
@@ -206,7 +220,10 @@ acacia-dylib = { path = "../acacia-dylib", default-features = false, features = 
 acacia-engine-packages = { path = "../acacia-engine-packages", optional = true }
 acacia-app = { path = "../acacia-app" }
 acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
+acacia-animation3d = { path = "../acacia-animation3d", default-features = false, features = ["runtime"], optional = true }
+acacia-graph = { path = "../acacia-graph", optional = true }
 acacia-graph-import = { path = "../acacia-graph-import", optional = true }
+acacia-graph-view = { path = "../acacia-graph-view", optional = true }
 acacia-rendering-import = { path = "../acacia-rendering-import", optional = true }
 acacia-animation3d-import = { path = "../acacia-animation3d-import", optional = true }
 acacia-audio-import = { path = "../acacia-audio-import", optional = true }
@@ -231,6 +248,8 @@ acacia-project = { path = "../acacia-project" }
 acacia-rendering-shader-aot = { path = "../acacia-rendering-shader-aot", optional = true }
 acacia-shader = { path = "../acacia-shader", optional = true }
 acacia-shader-aot = { path = "../acacia-shader-aot", optional = true }
+acacia-terrain = { path = "../acacia-terrain", default-features = false, features = ["terrain3d"], optional = true }
+acacia-ui-core = { path = "../acacia-ui-core", optional = true }
 acacia-animation2d-import = { path = "../acacia-animation2d-import", optional = true }
 acacia-rendering2d-import = { path = "../acacia-rendering2d-import", optional = true }
 acacia-tilemap-import = { path = "../acacia-tilemap-import", optional = true }

@@ -15,7 +15,7 @@ use acacia_core::AssetId;
 use acacia_import::ImportOptions;
 use acacia_import::ProjectImportService;
 
-use crate::import_support as support;
+use crate::support;
 
 fn make_temp_project(label: &str) -> PathBuf {
     let project_root = std::env::temp_dir().join(format!("acacia-model-dirty-{label}-{}", AssetId::new()));

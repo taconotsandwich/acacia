@@ -46,8 +46,7 @@ fn encoded<T: Serialize>(type_name: &'static str, payload: &T) -> Vec<u8> {
 #[test]
 fn saved_scene_lighting_outputs_enter_the_runtime_catalog_through_the_worker() {
     let project = tempfile::tempdir().unwrap();
-    let service =
-        crate::import_support::import_service(project.path(), ImportTarget::default(), &["acacia-rendering3d"]);
+    let service = crate::support::import_service(project.path(), ImportTarget::default(), &["acacia-rendering3d"]);
     let scene = Path::new("assets/room.acacia");
     let cube = ReflectionProbePayload {
         face_size: 1,

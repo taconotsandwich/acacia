@@ -91,7 +91,7 @@ path = "ui/buttons/*.png"
     )
     .expect("descriptor");
 
-    let service = crate::import_support::import_service(
+    let service = crate::support::import_service(
         &project_root,
         ImportTarget::default(),
         &["acacia-rendering", "acacia-rendering2d", "acacia-animation2d"],
@@ -116,7 +116,7 @@ fn no_op_reimport_is_silent_when_nothing_changed() {
     write_solid_png(&source, 4, 4, [255, 255, 255, 255]);
     let registry = image_registry(ImportTarget::default());
     let settings = sprite_settings(&registry, "single", |_| {});
-    let service = crate::import_support::import_service(
+    let service = crate::support::import_service(
         &project_root,
         ImportTarget::default(),
         &["acacia-rendering", "acacia-rendering2d", "acacia-animation2d"],
@@ -152,7 +152,7 @@ fn editing_registry_settings_triggers_reimport() {
             Value::Array(vec![Value::Integer(2), Value::Integer(2)]),
         );
     });
-    let service = crate::import_support::import_service(
+    let service = crate::support::import_service(
         &project_root,
         ImportTarget::default(),
         &["acacia-rendering", "acacia-rendering2d", "acacia-animation2d"],
@@ -189,7 +189,7 @@ fn editing_registry_settings_triggers_reimport() {
 
 #[test]
 fn registry_routes_acaciadata_to_typed_data_importer() {
-    let registry = crate::import_support::fixture_importer_registry(ImportTarget::default(), &[]);
+    let registry = crate::support::fixture_importer_registry(ImportTarget::default(), &[]);
     let importer = registry
         .catalog()
         .entry_for_source(Path::new("walk.acaciadata"))
@@ -199,7 +199,7 @@ fn registry_routes_acaciadata_to_typed_data_importer() {
 
 #[test]
 fn registry_routes_spriteatlas_to_atlas_importer() {
-    let registry = crate::import_support::fixture_importer_registry(
+    let registry = crate::support::fixture_importer_registry(
         ImportTarget::default(),
         &["acacia-rendering2d"],
     );
@@ -222,7 +222,7 @@ fn import_pipeline_from_registry_runs_full_set() {
         .expect("asset directory has project root")
         .to_path_buf();
     write_solid_png(&asset_dir.join("plain.png"), 4, 4, [255, 0, 0, 255]);
-    let service = crate::import_support::import_service(
+    let service = crate::support::import_service(
         &project_root,
         ImportTarget::default(),
         &["acacia-rendering"],

@@ -50,7 +50,7 @@ fn blocked_stages(cancel: bool) {
     .unwrap();
     let registry = Arc::new(
         start_importer_registry_fixture_with_config(
-            &crate::import_support::fixture_worker_path(),
+            &crate::support::fixture_worker_path(),
             &initialization,
             pool_config(1, Duration::from_secs(10), Duration::from_secs(30)),
         )

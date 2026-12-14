@@ -10,10 +10,14 @@ audio = ["dep:acacia-audio-source-graph"]
 behavior = ["dep:acacia-behavior"]
 import-worker-fixtures = []
 rendering = ["dep:acacia-shader"]
+# Dev-only integration test feature: adds runtime audio loader crates to verify baked SourceGraphDefinition assets.
+test-audio = ["audio", "dep:acacia-audio", "dep:acacia-audio-device"]
 
 [dependencies]
 acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
 acacia-animation3d = { path = "../acacia-animation3d", default-features = false, features = ["authoring", "graph-authoring"], optional = true }
+acacia-audio = { path = "../acacia-audio", optional = true }
+acacia-audio-device = { path = "../acacia-audio-device", optional = true }
 acacia-audio-source-graph = { path = "../acacia-audio-source-graph", features = ["graph-authoring"], optional = true }
 acacia-behavior = { path = "../acacia-behavior", features = ["graph-authoring"], optional = true }
 acacia-core = { path = "../acacia-core" }
@@ -27,6 +31,7 @@ uuid.workspace = true
 [dev-dependencies]
 acacia-graph-view = { path = "../acacia-graph-view" }
 acacia-import-test-support = { path = "../acacia-import-test-support" }
+acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
 tempfile.workspace = true
 
 [lints]
