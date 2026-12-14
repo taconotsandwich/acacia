@@ -240,7 +240,7 @@ fn a_terrain_draws_into_the_g_buffer_the_same_under_4x_multisampling() {
         return;
     };
     let want = [Pixel::Reddish, Pixel::Bluish, Pixel::ToneMappedWhite];
-    check_same_under_4x(&gpu, &glowing_blue(), &[], TERRAIN, want);
+    check_same_under_4x(&gpu, &glowing_blue(), None, &[], TERRAIN, want);
 }
 
 /// A flat PBR floor, its top where the [`TERRAIN`] lies, in the grey,

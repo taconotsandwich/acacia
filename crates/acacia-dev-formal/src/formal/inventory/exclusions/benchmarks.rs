@@ -362,6 +362,16 @@ pub(super) const BENCHMARK_EXCLUSIONS: &[ExclusionRow] = &[
         rationale: "acacia-project example `play_image_reuse` is excluded from libtest correctness evidence because the benchmark registry owns its Play image build and reuse timing measurements; Cargo test does not execute this example main and its measurement output has no qualifying libtest identity ledger.",
     },
     ExclusionRow {
+        package: "acacia-render-integration",
+        target: "render_pass_costs",
+        target_kind: "bench",
+        target_class: "benchmark",
+        rationale: concat!(
+            "acacia-render-integration benchmark `render_pass_costs` is excluded from correctness ",
+            "evidence because it measures performance without a qualifying correctness oracle.",
+        ),
+    },
+    ExclusionRow {
         package: "acacia-render2d",
         target: "sprite_prep",
         target_kind: "bench",

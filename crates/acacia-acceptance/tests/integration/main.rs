@@ -10,36 +10,13 @@ use acacia_rendering3d_editor as _;
 // Each module builds only with the features it needs, so a step that turns on
 // a module's packages alone compiles no other package.
 
-// The render compositions span render packages no single crate's package
-// reaches.
-#[cfg(feature = "acacia-rendering")]
-#[path = "../../../acacia-shader-test-support/src/fixtures/capture_outputs.rs"]
-mod capture_outputs;
-#[cfg(feature = "acacia-rendering3d")]
-#[path = "../../../acacia-shader-test-support/src/fixtures/lighting.rs"]
-mod lighting;
+// The shader corpus spans every rendering package's shaders.
 #[cfg(feature = "acacia-rendering")]
 mod package_shaders;
 #[cfg(feature = "acacia-rendering")]
 mod shader_library;
-#[cfg(any(feature = "acacia-rendering3d", feature = "acacia-tilemap"))]
-mod shader_scenes;
 #[cfg(feature = "acacia-rendering")]
 mod shader_selection;
-#[cfg(feature = "acacia-rendering3d")]
-#[path = "../../../acacia-shader-test-support/src/fixtures/uniform_sky.rs"]
-mod uniform_sky;
-
-#[cfg(all(
-    feature = "acacia-rendering2d",
-    feature = "acacia-rendering3d",
-    feature = "acacia-ui"
-))]
-mod authored_merge;
-#[cfg(all(feature = "acacia-rendering2d", feature = "acacia-post"))]
-mod post_2d_chain;
-#[cfg(all(feature = "acacia-rendering3d", feature = "acacia-ui"))]
-mod post_3d_chain;
 
 // The scripting FFI readback contracts span the required scripting core and
 // the rendering package FFI.
@@ -52,10 +29,6 @@ mod scripting_ffi_readback;
     feature = "acacia-rendering3d"
 ))]
 mod tween_camera_targets;
-
-// Each module below spans two packages.
-#[cfg(all(feature = "acacia-particles2d", feature = "acacia-particles3d"))]
-mod particle_dimensions;
 
 #[cfg(all(unix, feature = "project-tests"))]
 mod runtime_editor_capture;

@@ -30,13 +30,13 @@ pub(super) fn default_pre_exposure() -> f32 {
 fn check_same_as_deferred(gpu: &GpuDevice, forward: &PbrMaterial) {
     // The box alone, without the sprite behind it.
     let disabled = ["acacia::world_sprites"];
-    let deferred = world_space_pixels(gpu, 1, &glowing_blue(), &disabled, NO_EXTRA);
+    let deferred = world_space_pixels(gpu, 1, &glowing_blue(), None, &disabled, NO_EXTRA);
     let want = [Pixel::Reddish, Pixel::Bluish, Pixel::Reddish];
     assert!(
         want.iter().zip(deferred).all(|(want, got)| want.matches(got)),
         "got {deferred:?} deferred, want {want:?}"
     );
-    assert_eq!(world_space_pixels(gpu, 1, forward, &disabled, NO_EXTRA), deferred);
+    assert_eq!(world_space_pixels(gpu, 1, forward, None, &disabled, NO_EXTRA), deferred);
 }
 
 #[test]
@@ -80,11 +80,11 @@ fn emissive_luminance_is_exposed_by_the_camera() {
         emissive_strength: 1.0,
         ..glowing_blue()
     };
-    let [_, dim, _] = world_space_pixels(&gpu, 1, &one_nit, &disabled, NO_EXTRA);
+    let [_, dim, _] = world_space_pixels(&gpu, 1, &one_nit, None, &disabled, NO_EXTRA);
     assert!(
         dim[..3].iter().all(|&channel| channel <= 8),
         "got {dim:?}, want one nit dark under the default exposure"
     );
-    let [_, lit, _] = world_space_pixels(&gpu, 1, &glowing_blue(), &disabled, NO_EXTRA);
+    let [_, lit, _] = world_space_pixels(&gpu, 1, &glowing_blue(), None, &disabled, NO_EXTRA);
     assert!(Pixel::Bluish.matches(lit), "got {lit:?}, want bluish");
 }

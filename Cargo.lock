@@ -4583,6 +4583,64 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-render-integration"
+version = "0.1.0"
+dependencies = [
+ "acacia-animation3d",
+ "acacia-app",
+ "acacia-benchmark-support",
+ "acacia-binary",
+ "acacia-cloth",
+ "acacia-core",
+ "acacia-ecs",
+ "acacia-environment",
+ "acacia-gizmos",
+ "acacia-gpu",
+ "acacia-gpu-test-support",
+ "acacia-image",
+ "acacia-light2d",
+ "acacia-light3d",
+ "acacia-line",
+ "acacia-loader",
+ "acacia-material",
+ "acacia-mesh",
+ "acacia-particles2d",
+ "acacia-particles3d",
+ "acacia-post",
+ "acacia-render",
+ "acacia-render2d",
+ "acacia-render3d",
+ "acacia-rendering-shader-aot",
+ "acacia-rendering3d-shader-aot",
+ "acacia-rhi",
+ "acacia-rhi-wgpu",
+ "acacia-shader",
+ "acacia-shader-aot",
+ "acacia-shader-groups",
+ "acacia-shader-test-support",
+ "acacia-terrain",
+ "acacia-tilemap",
+ "acacia-ui",
+ "acacia-ui-compiler",
+ "acacia-ui-core",
+ "acacia-ui-mount",
+ "acacia-ui-paint",
+ "acacia-ui-text",
+ "acacia-vfx",
+ "acacia-window",
+ "acacia-zone",
+ "bytemuck",
+ "criterion",
+ "glam 0.34.2",
+ "half",
+ "pollster 1.0.1",
+ "serde",
+ "serde_json",
+ "toml",
+ "wgpu",
+]
+
+[[package]]
 name = "acacia-render2d"
 version = "0.1.0"
 dependencies = [

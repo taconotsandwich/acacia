@@ -27,8 +27,8 @@ Package: none. Zone: dev.
 
 Test-side files: `tests/acceptance.rs` with `tests/acceptance/` and
 `tests/steps/` (the runner and step definitions), `tests/features/`,
-`tests/fixtures/`, `tests/integration/`, `tests/tween_camera_allocations.rs`
-and `benches/`.
+`tests/fixtures/`, `tests/integration/` and
+`tests/tween_camera_allocations.rs`.
 
 ## Key types
 
@@ -92,7 +92,6 @@ and `benches/`.
   it, with authoring builds of the packages it serializes.
 - `default`: `harness`, `facade` and the engine package features, whose
   entries `just packages sync --write` generates.
-- `gpu-timings`: the `render_pass_costs` benchmark.
 - `world-view-tests` and its per-package variants, `project-tests` and
   `package-parity`: gate integration modules that drive a live editor host,
   package editors or projects.
@@ -107,10 +106,6 @@ and `benches/`.
 - No verifier step builds or runs the crate or
   `acacia-acceptance-native-script-probe`: both are in acacia-dev-catalog's
   `EXCLUDED_PACKAGES` until the suite's redesign is decided.
-- `just bench` builds the `render_pass_costs` benchmark that
-  `benchmarks.toml` names. The explicit `render_pass_costs` target path
-  lets dependency scanning see the scene helpers, including the
-  `acacia-cloth` deformation fixture.
 
 ## Entry points
 

@@ -249,6 +249,7 @@ fn portable_subsurface_physical_diffusion_preserves_edges_and_radius() {
     render3d::sky::subsurface_physical::qualify(&gpu);
 }
 
+#[cfg(feature = "acacia-tilemap")]
 #[test]
 fn subsurface_finite_field_preserves_energy_and_profile() {
     let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
@@ -257,6 +258,7 @@ fn subsurface_finite_field_preserves_energy_and_profile() {
     render3d::sky::subsurface_physical::quality::qualify(&gpu);
 }
 
+#[cfg(feature = "acacia-tilemap")]
 #[test]
 fn portable_subsurface_finite_field_preserves_energy_and_profile() {
     let Some(gpu) = acacia_shader_test_support::portable_gpu() else {
@@ -265,6 +267,7 @@ fn portable_subsurface_finite_field_preserves_energy_and_profile() {
     render3d::sky::subsurface_physical::quality::qualify(&gpu);
 }
 
+#[cfg(feature = "acacia-tilemap")]
 #[test]
 fn subsurface_gradients_preserve_masks_and_iris() {
     let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
@@ -273,6 +276,7 @@ fn subsurface_gradients_preserve_masks_and_iris() {
     render3d::sky::subsurface_physical::matrix::gradients(&gpu);
 }
 
+#[cfg(feature = "acacia-tilemap")]
 #[test]
 fn portable_subsurface_gradients_preserve_masks_and_iris() {
     let Some(gpu) = acacia_shader_test_support::portable_gpu() else {
@@ -281,6 +285,7 @@ fn portable_subsurface_gradients_preserve_masks_and_iris() {
     render3d::sky::subsurface_physical::matrix::gradients(&gpu);
 }
 
+#[cfg(feature = "acacia-tilemap")]
 #[test]
 fn subsurface_outputs_preserve_viewports_and_dont_clear() {
     let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
@@ -289,6 +294,7 @@ fn subsurface_outputs_preserve_viewports_and_dont_clear() {
     render3d::sky::subsurface_physical::matrix::outputs(&gpu);
 }
 
+#[cfg(feature = "acacia-tilemap")]
 #[test]
 fn portable_subsurface_outputs_preserve_viewports_and_dont_clear() {
     let Some(gpu) = acacia_shader_test_support::portable_gpu() else {
@@ -297,6 +303,7 @@ fn portable_subsurface_outputs_preserve_viewports_and_dont_clear() {
     render3d::sky::subsurface_physical::matrix::outputs(&gpu);
 }
 
+#[cfg(feature = "acacia-tilemap")]
 #[test]
 fn subsurface_captures_preserve_raw_diffusion_and_history() {
     let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
@@ -305,6 +312,7 @@ fn subsurface_captures_preserve_raw_diffusion_and_history() {
     render3d::sky::subsurface_physical::matrix::captures(&gpu);
 }
 
+#[cfg(feature = "acacia-tilemap")]
 #[test]
 fn portable_subsurface_captures_preserve_raw_diffusion_and_history() {
     let Some(gpu) = acacia_shader_test_support::portable_gpu() else {

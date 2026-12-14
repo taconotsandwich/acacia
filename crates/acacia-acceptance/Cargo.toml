@@ -33,12 +33,6 @@ path = "tests/integration/main.rs"
 name = "tween_camera_allocations"
 required-features = ["acacia-tweening", "acacia-rendering2d", "acacia-rendering3d"]
 
-[[bench]]
-name = "render_pass_costs"
-path = "benches/render_pass_costs.rs"
-harness = false
-required-features = ["gpu-timings", "acacia-rendering2d", "acacia-rendering3d", "acacia-particles3d", "acacia-tilemap"]
-
 [features]
 gpu-timings = ["acacia-rendering", "acacia-render/profiler-gpu"]
 acacia-navigation = [

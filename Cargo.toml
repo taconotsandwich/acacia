@@ -304,6 +304,7 @@ members = [
     "crates/acacia-script-rs-derive",
     "crates/acacia-physics-integration",
     "crates/acacia-world-view-integration",
+    "crates/acacia-render-integration",
     "crates/acacia-acceptance",
     "crates/acacia-acceptance/test-support/native-script-probe",
 ]
