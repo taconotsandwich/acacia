@@ -21,6 +21,9 @@ pub const ROWS_WITHOUT_TESTS: &[&str] = &[
     // Named GPU steps own every current test of the viewport target, so the
     // row skips them all. It still runs a test that no step owns.
     "breadth.acacia-editor-app.viewport",
+    // Ownership and explicit breadth rows run the integration test target,
+    // leaving only the empty crate root library target.
+    "breadth.acacia-editor-integration",
     // The package only embeds editor assets and defines no tests.
     "breadth.acacia-package-editor-fixture",
     // These package editors only register a World View stage that adds
