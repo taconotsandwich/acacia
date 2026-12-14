@@ -20,7 +20,7 @@ fn authored_activity_and_layers_control_rendered_geometry() {
     let _serial = one_render_at_a_time();
     let output = tempfile::tempdir().expect("render output directory");
     let project = scratch_project(RENDER_3D);
-    let mut baseline: NodeFile = toml::from_str(CUBE_SCENE).expect("cube fixture");
+    let mut baseline: NodeFile = toml::from_str(&cube_scene()).expect("cube fixture");
     let mut parent = baseline.nodes[0].clone();
     parent.id = "00000000-0000-0000-0000-0000000000d3".parse().expect("parent id");
     parent.name = "BoxParent".into();
