@@ -1,0 +1,83 @@
+[package]
+name = "acacia-physics-integration"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lib]
+doctest = false
+
+[[test]]
+name = "integration"
+path = "tests/integration/main.rs"
+
+[features]
+default = []
+acacia-animation3d = [
+    "dep:acacia-animation3d",
+    "acacia-animation3d/runtime",
+]
+acacia-navigation2d = [
+    "dep:acacia-navigation",
+    "dep:acacia-navigation2d",
+    "acacia-tilemap?/navigation-2d",
+]
+acacia-navigation3d = [
+    "dep:acacia-navigation",
+    "dep:acacia-navigation3d",
+]
+acacia-physics2d = [
+    "dep:acacia-physics2d",
+    "dep:acacia-physics2d-rapier",
+    "acacia-navigation2d?/physics-2d",
+    "acacia-terrain?/physics-2d",
+    "acacia-tilemap?/physics-2d",
+]
+acacia-physics3d = [
+    "dep:acacia-physics3d",
+    "dep:acacia-physics3d-rapier",
+    "acacia-animation3d?/physics",
+    "acacia-tilemap?/physics-3d",
+    "acacia-water?/physics-3d",
+]
+acacia-terrain2d = [
+    "dep:acacia-terrain",
+    "acacia-terrain/terrain2d",
+]
+acacia-tilemap = [
+    "dep:acacia-render2d",
+    "dep:acacia-tilemap",
+    "acacia-tilemap/tilemap2d",
+]
+acacia-tilemap3d = [
+    "dep:acacia-tilemap",
+    "acacia-tilemap/tilemap3d",
+]
+acacia-water = [
+    "dep:acacia-water",
+    "acacia-water/runtime",
+]
+
+[dependencies]
+acacia-app = { path = "../acacia-app" }
+acacia-core = { path = "../acacia-core" }
+acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std"] }
+acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
+acacia-node = { path = "../acacia-node", default-features = false, features = ["std"] }
+glam.workspace = true
+
+acacia-animation3d = { path = "../acacia-animation3d", default-features = false, optional = true }
+acacia-navigation = { path = "../acacia-navigation", optional = true }
+acacia-navigation2d = { path = "../acacia-navigation2d", optional = true }
+acacia-navigation3d = { path = "../acacia-navigation3d", optional = true }
+acacia-physics2d = { path = "../acacia-physics2d", optional = true }
+acacia-physics2d-rapier = { path = "../acacia-physics2d-rapier", optional = true }
+acacia-physics3d = { path = "../acacia-physics3d", optional = true }
+acacia-physics3d-rapier = { path = "../acacia-physics3d-rapier", optional = true }
+acacia-render2d = { path = "../acacia-render2d", default-features = false, features = ["asset-data"], optional = true }
+acacia-terrain = { path = "../acacia-terrain", default-features = false, optional = true }
+acacia-tilemap = { path = "../acacia-tilemap", default-features = false, optional = true }
+acacia-water = { path = "../acacia-water", optional = true }
+
+[lints]
+workspace = true

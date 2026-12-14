@@ -4092,6 +4092,30 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-physics-integration"
+version = "0.1.0"
+dependencies = [
+ "acacia-animation3d",
+ "acacia-app",
+ "acacia-core",
+ "acacia-ecs",
+ "acacia-loader",
+ "acacia-navigation",
+ "acacia-navigation2d",
+ "acacia-navigation3d",
+ "acacia-node",
+ "acacia-physics2d",
+ "acacia-physics2d-rapier",
+ "acacia-physics3d",
+ "acacia-physics3d-rapier",
+ "acacia-render2d",
+ "acacia-terrain",
+ "acacia-tilemap",
+ "acacia-water",
+ "glam 0.34.2",
+]
+
+[[package]]
 name = "acacia-physics-rapier"
 version = "0.1.0"
 dependencies = [
