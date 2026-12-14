@@ -115,3 +115,13 @@ fn a_collapsed_tilted_end_has_no_moves_to_blend() {
         "CSS steps to a matrix that crushes depth rather than blending"
     );
 }
+
+#[test]
+fn near_half_turn_around_tilted_y_dominant_axis_interpolates_through_halfway_turn() {
+    let axis = [1.0, 2.0, 0.0];
+    assert_near(
+        between(Transform::IDENTITY, Transform::rotation_3d(axis, 3.0), 0.5),
+        Transform::rotation_3d(axis, 1.5),
+        "half way to a 3-radian turn around a y-dominant tilted axis",
+    );
+}

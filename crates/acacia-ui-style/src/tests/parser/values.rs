@@ -741,3 +741,50 @@ fn parses_color_mix_spaces_and_hue_interpolation() {
         );
     }
 }
+
+#[test]
+fn color_mix_with_zero_interpolated_alpha_avoids_nan() {
+    let CssProperty::Color(mixed) = inline_longhand(
+        "color",
+        "color-mix(in srgb, rgb(255 0 0 / 0), rgb(0 0 255 / 0))",
+    ) else {
+        panic!("expected Color from color-mix");
+    };
+    assert!((mixed.r - 0.5).abs() < 1e-5, "r = {}", mixed.r);
+    assert!(mixed.g.abs() < 1e-5, "g = {}", mixed.g);
+    assert!((mixed.b - 0.5).abs() < 1e-5, "b = {}", mixed.b);
+    assert!(mixed.a.abs() < 1e-5, "a = {}", mixed.a);
+}
+
+#[test]
+fn color_mix_in_hwb_interpolates_hue_whiteness_and_blackness() {
+    let close = |c: Color, expected: [f32; 4]| {
+        (c.r - expected[0]).abs() < 0.02
+            && (c.g - expected[1]).abs() < 0.02
+            && (c.b - expected[2]).abs() < 0.02
+            && (c.a - expected[3]).abs() < 0.02
+    };
+    for (css, expected) in [
+        (
+            "color-mix(in hwb, hwb(120deg 20% 20%), hwb(240deg 20% 20%))",
+            [0.2, 0.8, 0.8, 1.0],
+        ),
+        ("color-mix(in hwb, red, white)", [1.0, 0.5, 0.5, 1.0]),
+    ] {
+        match inline_longhand("color", css) {
+            CssProperty::Color(c) => assert!(close(c, expected), "`{css}` -> {c:?}"),
+            other => panic!("expected Color from `{css}`, got {other:?}"),
+        }
+    }
+}
+
+#[test]
+fn oklab_near_srgb_gamut_clips_within_jnd() {
+    let CssProperty::Color(c) = inline_longhand("color", "oklab(0.9 -0.14 -0.06)") else {
+        panic!("expected Color from oklab");
+    };
+    assert!((c.r - 0.054_347_9).abs() < 1e-5, "r = {}", c.r);
+    assert!((c.g - 0.983_288_7).abs() < 1e-5, "g = {}", c.g);
+    assert!((c.b - 1.0).abs() < 1e-5, "b = {}", c.b);
+    assert!((c.a - 1.0).abs() < 1e-5, "a = {}", c.a);
+}

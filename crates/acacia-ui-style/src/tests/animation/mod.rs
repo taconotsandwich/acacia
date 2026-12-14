@@ -586,3 +586,40 @@ fn filters_shadows_positions_and_clip_path_interpolate() {
         }
     );
 }
+
+#[test]
+fn clip_path_polygon_interpolates_matching_points() {
+    let mut style = ComputedStyle::default();
+    let poly_a = ClipPath::Polygon {
+        rule: acacia_ui_api::UiFillRule::EvenOdd,
+        points: vec![
+            [LengthPercentage::Px(0.0), LengthPercentage::Px(0.0)],
+            [LengthPercentage::Percent(100.0), LengthPercentage::Px(0.0)],
+            [LengthPercentage::Percent(50.0), LengthPercentage::Percent(100.0)],
+        ],
+    }
+    .to_animatable()
+    .unwrap();
+    let poly_b = ClipPath::Polygon {
+        rule: acacia_ui_api::UiFillRule::EvenOdd,
+        points: vec![
+            [LengthPercentage::Px(20.0), LengthPercentage::Px(40.0)],
+            [LengthPercentage::Percent(60.0), LengthPercentage::Px(20.0)],
+            [LengthPercentage::Percent(10.0), LengthPercentage::Percent(40.0)],
+        ],
+    }
+    .to_animatable()
+    .unwrap();
+    sample(&mut style, &segment("clip-path", poly_a, poly_b), 0.5);
+    assert_eq!(
+        style.clip_path,
+        ClipPath::Polygon {
+            rule: acacia_ui_api::UiFillRule::EvenOdd,
+            points: vec![
+                [LengthPercentage::Px(10.0), LengthPercentage::Px(20.0)],
+                [LengthPercentage::Percent(80.0), LengthPercentage::Px(10.0)],
+                [LengthPercentage::Percent(30.0), LengthPercentage::Percent(70.0)],
+            ],
+        }
+    );
+}
