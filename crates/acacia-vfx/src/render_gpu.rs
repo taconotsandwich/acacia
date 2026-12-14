@@ -44,7 +44,7 @@ use self::compute::prepare_gpu_particles_system;
 
 pub(super) mod collision;
 pub(super) mod compute;
-mod encode;
+pub(super) mod encode;
 pub(super) mod inspect;
 pub(super) mod output_sort;
 mod pipelines;

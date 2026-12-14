@@ -34,7 +34,7 @@ use super::view::resolve_effect_texture;
 /// rebuild's bind-group layout and sampler.
 #[derive(Debug, Default)]
 pub struct VfxParticleTextures {
-    entries: HashMap<AssetId, GpuTextureId>,
+    pub(super) entries: HashMap<AssetId, GpuTextureId>,
 }
 
 impl Resource for VfxParticleTextures {}

@@ -4,7 +4,7 @@ use std::sync::Arc;
 use acacia_app::App;
 use acacia_core::{AssetId, AssetRef, Entity};
 use acacia_ecs::world::World;
-use acacia_gpu::GpuError;
+use acacia_gpu::{GpuError, GpuTextureId};
 use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::target_settings::RenderTargetSettings;
 use acacia_shader::ShaderError;
@@ -29,7 +29,9 @@ use super::targets::{
     VFX_COLOR_TARGET, VFX_DEPTH_TARGET, VFX_HDR_COLOR_TARGET, VfxBillboardTarget, VfxDrawUniform, VfxViewUniform,
     billboard_color_format,
 };
-use super::textures::{VfxParticleTextures, collect_authored_texture_ids, prepare_vfx_particle_textures_system};
+use super::textures::{
+    VfxParticleTextures, collect_authored_texture_ids, prepare_vfx_particle_textures_system, unreferenced_textures,
+};
 use super::view::{VfxViewBuffer, effect_texture, resolve_effect_texture, target_formats};
 mod registry;
 use crate::test_support::components::TestCpuSystem;
@@ -472,4 +474,16 @@ fn pipeline_batch_and_not_ready_distinguish_pending_from_fatal_errors() {
         fatal_then_pending.finish(),
         Err(ShaderError::PackageNotFound { .. })
     ));
+}
+
+#[test]
+fn unreferenced_textures_returns_only_stale_entries() {
+    let keep = AssetId::new();
+    let stale = AssetId::new();
+    let tex = GpuTextureId::from_parts(1, 1).unwrap();
+    let mut cache = VfxParticleTextures::new();
+    cache.entries.insert(keep, tex);
+    cache.entries.insert(stale, tex);
+
+    assert_eq!(unreferenced_textures(&cache, &[keep]), vec![stale]);
 }

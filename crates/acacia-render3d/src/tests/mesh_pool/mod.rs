@@ -111,3 +111,26 @@ fn mesh_pool_rejects_missing_handles_without_gpu() {
     pool.evict_stale(&buffers);
     assert_eq!(pool.vertex_entry_count(), 0);
 }
+
+#[test]
+fn ensure_vertices_accepts_copy_src_and_rejects_missing_copy_src() {
+    use acacia_rhi::BufferDescriptor;
+
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
+    let mut buffers = BufferStore::new();
+    let stride = acacia_mesh::SURFACE_VERTEX_STRIDE;
+    let src_valid = buffers.create(
+        &gpu,
+        &BufferDescriptor::labeled("valid_vb", stride, BufferUsages::VERTEX | BufferUsages::COPY_SRC),
+    );
+    let src_no_copy = buffers.create(
+        &gpu,
+        &BufferDescriptor::labeled("no_copy_vb", stride, BufferUsages::VERTEX),
+    );
+
+    let mut pool = MeshPool::new();
+    assert_eq!(pool.ensure_vertices(src_valid, 1, &buffers), Some(0));
+    assert_eq!(pool.ensure_vertices(src_no_copy, 1, &buffers), None);
+}

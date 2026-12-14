@@ -96,11 +96,18 @@ acacia-process-supervisor	crates/acacia-process-supervisor/src/lib.rs:401:41: re
 acacia-process-supervisor	crates/acacia-process-supervisor/src/line_channel.rs:346:49: replace < with == in LineChannel::cleanup	production	Distinguishing the cleanup wait requires containment to remain populated after termination and reap, then empty within an uninjectable deadline.
 acacia-render	crates/acacia-render/src/config/merge.rs:185:34: replace + with * in canonical_replacement_index_in_context	equivalent	canonical_insert_index_in_context skips unranked ids, so starting the slice on the unranked boundary shifts the inner index by one and the sum is the same
 acacia-render	crates/acacia-render/src/depth_resolve/packed.rs:125:9: replace PackedResolveGpu::record -> Result<(), GpuError> with Ok(())	device	records GPU commands
+acacia-render2d	crates/acacia-render2d/src/gpu_cull.rs:555:84: replace * with + in SpriteGpuCuller::ensure_buffers	device	sizes the GPU culler buffers; reached only with a GpuDevice
+acacia-render2d	crates/acacia-render2d/src/gpu_cull.rs:644:44: replace % with + in SpriteGpuCuller::ensure_params_bg0	device	builds the GPU culler parameter bind group; reached only with a GpuDevice
+acacia-render2d	crates/acacia-render2d/src/gpu_table/sync.rs:177:40: replace += with -= in SpriteGpuTable::upload	device	writes the sprite table GPU buffers; reached only with a GpuDevice
 acacia-render2d	crates/acacia-render2d/src/render_feature/motion.rs:172:5: replace draw -> Result<(), ShaderError> with Ok(())	device	records into a live RenderPass; render2d tests build no GPU device
+acacia-render2d	crates/acacia-render2d/src/render_feature/sprite_batch.rs:236:21: replace < with > in submit_table_fallback	device	runs only inside a GPU render pass with SpriteRenderResources
 acacia-render2d	crates/acacia-render2d/src/render_resources.rs:194:13: delete field mipmap_filter from struct acacia_rhi::SamplerDescriptor expression in SpriteRenderResources::build_inner	equivalent	SamplerDescriptor::default() also sets mipmap_filter Nearest
+acacia-render2d	crates/acacia-render2d/src/render_resources.rs:350:9: replace SpriteRenderResources::matches -> bool with false	device	SpriteRenderResources is built only from a GpuDevice
 acacia-render2d	crates/acacia-render2d/src/render_resources/pipelines.rs:319:9: replace SpritePipelines::sprite_bindless -> Option<&acacia_gpu::api::RenderPipeline> with None	device	SpritePipelines holds pipelines only a GPU device builds
 acacia-render3d	crates/acacia-render3d/src/indirect.rs:119:9: replace <impl IndirectDispatcher for RenderPassDispatcher<'_, '_>>::draw_indexed_indirect with ()	device	records a GPU draw
+acacia-render3d	crates/acacia-render3d/src/skinned_mesh/feature.rs:49:9: replace <impl RenderFeature for SkinnedMeshDeformFeature>::build with ()	device	needs SkinnedMeshDeformerGpu, built from the baked deform shaders on a GpuDevice
 acacia-render3d	crates/acacia-render3d/src/skinned_mesh/gpu.rs:467:9: replace SkinnedMeshGpuStore::get_current -> Option<GpuBufferId> with None	device	GPU skinning buffers
+acacia-render3d	crates/acacia-render3d/src/skinned_mesh/static_morph.rs:356:5: replace build_static_entry -> Option<StaticMorphEntry> with None	device	takes a GpuDevice and the deformer pipelines built from baked shaders
 acacia-rendering-ffi	crates/acacia-rendering-ffi/src/texture/graphics.rs:240:23: replace | with ^ in f32_to_f16_le_bytes	equivalent	the left operand holds bits 15 and 14-10, the right only bit 9: disjoint bits
 acacia-rhi-ash	crates/acacia-rhi-ash/src/vulkan/adapter.rs:239:9: replace | with ^ in project_adapter_info	equivalent	GraphicsFeatures flags are disjoint bits, so | and ^ build the same mask
 acacia-rhi-ash	crates/acacia-rhi-ash/src/vulkan/barriers/mapping.rs:149:64: replace | with ^ in texture_mapping	equivalent	vk::AccessFlags flags are disjoint bits, so | and ^ build the same mask
@@ -178,6 +185,7 @@ acacia-vfx	crates/acacia-vfx/src/render_gpu/resize.rs:116:85: replace - with / i
 acacia-vfx	crates/acacia-vfx/src/render_gpu/schedule.rs:186:5: replace prepare_slot -> Result<Option<SlotScript>, GpuError> with Ok(None)	device	takes &GpuDevice and &mut GpuParticleState
 acacia-vfx	crates/acacia-vfx/src/render_gpu/schedule.rs:270:8: delete ! in prepare_slot	device	takes &GpuDevice and &mut GpuParticleState
 acacia-vfx	crates/acacia-vfx/src/render_gpu/slot.rs:420:9: replace PoolSlot::ensure_bind_groups -> Result<(), GpuError> with Ok(())	device	takes &GpuDevice and builds GPU bind groups on PoolSlot
+acacia-vfx	crates/acacia-vfx/src/render_gpu/slot.rs:423:13: delete field luts from struct BindKey expression in PoolSlot::ensure_bind_groups	device	inside PoolSlot::ensure_bind_groups, which only a GpuDevice reaches, like its listed device entries
 acacia-vfx	crates/acacia-vfx/src/render_gpu/slot.rs:437:77: replace == with != in PoolSlot::ensure_bind_groups	device	takes &GpuDevice and builds GPU bind groups on PoolSlot
 acacia-vfx	crates/acacia-vfx/src/render_gpu/slot.rs:66:9: replace UniformRing::push -> u32 with 0	device	UniformRing wraps a GPU FrameUpload buffer built only by UniformRing::new(&GpuDevice)
 acacia-vfx	crates/acacia-vfx/src/render_gpu/slot.rs:66:9: replace UniformRing::push -> u32 with 1	device	UniformRing wraps a GPU FrameUpload buffer built only by UniformRing::new(&GpuDevice)

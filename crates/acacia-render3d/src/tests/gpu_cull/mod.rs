@@ -483,3 +483,67 @@ fn multi_batch_reset_args_clears_counts_and_gates_first_instance() {
     let flat = multi_batch_reset_args(&template, 3, 64, false);
     assert_eq!(flat.iter().map(|a| a.first_instance).collect::<Vec<_>>(), [0, 0, 0]);
 }
+
+#[test]
+fn gpu_cull_indirect_args_buffer_has_indirect_and_storage_usages() {
+    use std::sync::{Arc, Mutex};
+
+    use acacia_gpu::{BindGroupStore, BufferPool, BufferStore, PipelineCache, SamplerCache, TexturePool, TextureStore};
+    use acacia_rhi::BufferUsages;
+
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
+    let world = acacia_ecs::World::new();
+    let mut graph = RenderGraph::new(64, 64);
+    default_feature().build(&mut graph, &world);
+
+    let observed_usage = Arc::new(Mutex::new(None));
+    let observed_usage_pass = Arc::clone(&observed_usage);
+    graph.add_compute_pass("inspect_indirect_args", |b| {
+        let indirect_id = b.read_buffer("indirect_args");
+        b.keep();
+        b.set_compute_execute(move |_ctx, res| {
+            let handle = res
+                .allocations
+                .buffer_handle(indirect_id)
+                .expect("indirect_args allocated");
+            let buf = res.buffers.get(handle).expect("indirect_args buffer in store");
+            *observed_usage_pass.lock().unwrap() = Some(buf.usage());
+        });
+    });
+    graph.add_pass("present", |b| {
+        b.write_color("out", acacia_rhi::TextureFormat::Rgba8Unorm);
+    });
+    graph.set_output("out");
+
+    let mut texture_pool = TexturePool::new();
+    let mut buffer_pool = BufferPool::new();
+    let mut textures = TextureStore::new();
+    let mut buffers = BufferStore::new();
+    let pipelines = PipelineCache::new();
+    let bind_groups = BindGroupStore::new();
+    let samplers = SamplerCache::new();
+
+    graph
+        .execute(
+            &gpu,
+            &mut texture_pool,
+            &mut buffer_pool,
+            &mut textures,
+            &mut buffers,
+            &pipelines,
+            &bind_groups,
+            &samplers,
+        )
+        .unwrap();
+
+    let usage = observed_usage
+        .lock()
+        .unwrap()
+        .expect("inspect_indirect_args pass executed");
+    assert!(
+        usage
+            .contains(BufferUsages::INDIRECT | BufferUsages::STORAGE | BufferUsages::COPY_SRC | BufferUsages::COPY_DST)
+    );
+}

@@ -338,3 +338,34 @@ fn features_support_indirect_first_instance_checks_feature_flag() {
         GraphicsFeatures::MULTI_DRAW_INDIRECT
     ));
 }
+
+#[test]
+fn set_config_resets_only_when_config_changes() {
+    let mut buf = IndirectDrawBuffer::new();
+    buf.push_batch(
+        IndirectDrawBatch {
+            args_index: 0,
+            pipeline_key: 1,
+            mesh_id: 2,
+        },
+        DrawIndexedIndirectArgs {
+            index_count: 6,
+            instance_count: 1,
+            first_index: 0,
+            base_vertex: 0,
+            first_instance: 0,
+        },
+    );
+    assert_eq!(buf.batch_count(), 1);
+
+    buf.set_config(IndirectDrawConfig::default());
+    assert_eq!(buf.batch_count(), 1);
+
+    let next = IndirectDrawConfig {
+        max_draws: 16,
+        compact_draws: true,
+    };
+    buf.set_config(next);
+    assert_eq!(buf.batch_count(), 0);
+    assert_eq!(buf.config(), next);
+}

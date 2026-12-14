@@ -324,3 +324,40 @@ fn a_frame_that_moves_no_distance_keeps_the_distance_carry() {
     step_env(&mut emitter, &effect, 0.1, at(Vec3::new(1.0, 0.0, 0.0), 5.0));
     assert_eq!(emitter.particle_count(), 1);
 }
+
+#[test]
+fn partial_start_delay_consumes_entire_step_without_emitting() {
+    let mut effect = rate_effect(10.0, 1.0);
+    effect.lifecycle.start_delay = ParticleValue::Constant(1.0);
+    let mut emitter = emitter();
+
+    step(&mut emitter, &effect, 0.2);
+
+    assert_eq!(emitter.particle_count(), 0);
+}
+
+#[test]
+fn burst_seed_mixes_cycle_and_fire_index_above_16_bits() {
+    let mut advance = rate_effect(0.0, 1.0);
+    advance.lifecycle.duration = Some(0.5);
+    advance.lifecycle.looping = true;
+
+    let mut with_burst = advance.clone();
+    with_burst.lifecycle.max_particles = 2_000;
+    with_burst.emission.bursts = vec![Burst {
+        time: 0.0,
+        count: ParticleValue::range(10.0, 1000.0),
+        cycles: 65_537,
+        interval: 0.25 / 65_536.0,
+        probability: 1.0,
+    }];
+
+    let mut emitter = emitter();
+    emitter.seed = 42;
+
+    step(&mut emitter, &advance, 0.5);
+    step(&mut emitter, &advance, 0.25);
+    step(&mut emitter, &with_burst, 0.1);
+
+    assert_eq!(emitter.particle_count(), 471);
+}
