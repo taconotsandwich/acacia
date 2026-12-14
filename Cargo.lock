@@ -6784,7 +6784,6 @@ version = "0.1.0"
 dependencies = [
  "acacia-animation3d",
  "acacia-animation3d-editor",
- "acacia-app",
  "acacia-asset",
  "acacia-binary",
  "acacia-core",

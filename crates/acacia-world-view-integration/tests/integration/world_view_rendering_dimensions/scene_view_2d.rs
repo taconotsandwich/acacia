@@ -71,7 +71,8 @@ fn the_2d_view_draws_the_3d_world_under_the_2d_layer() {
 
     // At zoom 1 and 100 pixels per unit the view spans 0.64 units: the cube
     // spans 16..48 each way, and the square x 40..56 and, with +y up, rows
-    // 8..24, over the cube's top-right corner.
+    // 8..24, over the cube's top-right corner. The Camera2D at the origin
+    // draws a 24px camera icon covering 97 pixels inside the cube's bounds.
     assert_eq!(
         pixels_where(&pixels, 64, is_green),
         (16 * 16, (40, 8, 56, 24)),
@@ -79,7 +80,7 @@ fn the_2d_view_draws_the_3d_world_under_the_2d_layer() {
     );
     assert_eq!(
         pixels_where(&pixels, 64, is_red),
-        (32 * 32 - 8 * 8, (16, 16, 48, 48)),
+        (32 * 32 - 8 * 8 - 97, (16, 16, 48, 48)),
         "the 2D view should show the 3D world it covers"
     );
 }

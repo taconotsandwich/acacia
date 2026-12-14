@@ -65,12 +65,6 @@ acacia-navigation = [
     "acacia-editor-shaders?/acacia-navigation",
 ]
 world-view-tests = ["acacia-rendering-editor/test-control", "acacia-rendering-editor/rendering3d-test-support", "dep:acacia-rendering3d-editor", "acacia-rendering3d-editor/world-view", "acacia-editor-shaders/acacia-rendering3d", "dep:acacia-editor", "dep:acacia-gizmos", "dep:acacia-window", "dep:acacia-editor-host", "acacia-editor-host/test-support", "acacia-rendering-editor?/test-support", "acacia-rendering-editor?/ui-test-support", "dep:acacia-editor-test-support", "dep:image", "dep:acacia-gpu-test-support", "acacia-tweening-editor?/host"]
-world-view-rendering2d-tests = ["world-view-tests", "acacia-rendering-editor/rendering2d-test-support", "acacia-rendering2d-editor/world-view", "acacia-editor-test-support/rendering2d-fixtures"]
-world-view-tilemap-tests = ["world-view-rendering2d-tests", "acacia-rendering-editor/tilemap-test-support", "acacia-editor-test-support/tilemap-fixtures", "acacia-tilemap2d-editor/world-view"]
-world-view-tilemap3d-tests = ["world-view-tests", "acacia-rendering-editor/tilemap3d-test-support", "acacia-tilemap-editor/world-view"]
-world-view-terrain2d-tests = ["world-view-rendering2d-tests", "acacia-rendering-editor/terrain2d-test-support", "acacia-terrain-editor/world-view"]
-world-view-navigation3d-tests = ["world-view-tests", "acacia-rendering-editor/navigation3d-test-support", "acacia-navigation-core-editor/world-view", "acacia-navigation3d-editor/world-view"]
-world-view-animation3d-tests = ["world-view-tests", "acacia-rendering-editor/animation3d-test-support", "acacia-animation3d-editor/rendering3d"]
 world-view-environment3d-tests = ["world-view-tests", "acacia-rendering-editor/environment3d-test-support"]
 world-view-post-tests = ["world-view-tests", "acacia-rendering-editor/post-test-support"]
 project-tests = ["package-parity", "acacia-editor-runtime?/editor-project-tests", "acacia-rendering3d-editor?/project-tests", "dep:acacia-test"]
