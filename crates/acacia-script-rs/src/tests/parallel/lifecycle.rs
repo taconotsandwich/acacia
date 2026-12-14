@@ -291,3 +291,37 @@ fn a_declared_scripts_own_toggle_fires_on_disable_at_the_flush_barrier() {
     );
     assert_eq!(state.updates, 2);
 }
+
+#[derive(Default, Clone)]
+struct DeclFocusLostOnly {
+    lost: u32,
+}
+
+impl crate::callbacks::OnApplicationFocusLost for DeclFocusLostOnly {
+    fn on_application_focus_lost(&mut self, _cx: &mut ScriptCtx) {
+        self.lost += 1;
+    }
+}
+
+#[test]
+fn focus_lost_only_declared_script_installs_an_update_node_and_receives_signal() {
+    let records = [record_decl!(DeclFocusLostOnly, "pt::DeclFocusLostOnly", RP, E, E, E)];
+    let (registry, mut world) = setup(&records);
+    let cid = cid_of(&registry, "pt::DeclFocusLostOnly");
+
+    let e = spawn_scripted(&mut world, "pt::DeclFocusLostOnly");
+    attach_all(&mut world, &registry, 1);
+
+    let mut schedule = Schedule::new();
+    assert_eq!(install_declared_script_nodes(&mut schedule, &registry), 1);
+    schedule.run_once(&mut world);
+
+    let report = crate::application::run_native_application_signal(
+        &mut world,
+        &registry,
+        crate::mask::Callback::OnApplicationFocusLost,
+    );
+    assert_eq!(report.invoked, 1);
+    // SAFETY: `cid` is DeclFocusLostOnly's column and `e` carries it.
+    assert_eq!({ script::<DeclFocusLostOnly>(&world, e, cid) }.lost, 1);
+}
