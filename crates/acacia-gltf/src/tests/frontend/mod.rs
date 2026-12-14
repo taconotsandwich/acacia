@@ -906,3 +906,4 @@ fn material_uv_set_diagnostic_fires_only_for_nonzero_uv_sets() {
 }
 
 include!("animation.rs");
+mod helpers;

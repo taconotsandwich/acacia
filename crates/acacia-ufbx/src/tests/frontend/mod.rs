@@ -5,7 +5,7 @@ use acacia_asset::{
     ImporterImplementation, hash_bytes,
 };
 use acacia_core::{FilterMode, TextureWrapMode};
-use acacia_model_import::{CameraProjection, ModelImportSettings, NodeAttachment};
+use acacia_model_import::{CameraProjection, ModelImportSettings, ModelLight, NodeAttachment};
 use glam::Vec3;
 use ufbx::WrapMode;
 
@@ -111,6 +111,14 @@ fn ufbx_wrap_modes_map_to_model_sampler_with_linear_filtering() {
 #[test]
 fn orthographic_camera_uses_ufbx_projection_plane_size() {
     let (aspect, orthographic_size) = resolve_camera_frame(CameraProjection::Orthographic, 16.0 / 9.0, 12.0, 8.0, 20.0);
+
+    assert_eq!(aspect, 1.5);
+    assert_eq!(orthographic_size, 8.0);
+}
+
+#[test]
+fn orthographic_camera_falls_back_when_width_is_nonpositive() {
+    let (aspect, orthographic_size) = resolve_camera_frame(CameraProjection::Orthographic, 16.0 / 9.0, 0.0, 8.0, 12.0);
 
     assert_eq!(aspect, 1.5);
     assert_eq!(orthographic_size, 8.0);
@@ -619,4 +627,196 @@ fn a_skinned_mesh_node_transform_stays_out_of_the_rest_palette() {
             );
         }
     }
+}
+
+#[test]
+fn point_light_scales_intensity_and_zero_near_plane_camera_falls_back_to_default() {
+    let source = r#"; FBX 7.4.0 project file
+FBXHeaderExtension:  {
+	FBXHeaderVersion: 1003
+	FBXVersion: 7400
+}
+GlobalSettings:  {
+	Version: 1000
+	Properties70:  {
+		P: "UpAxis", "int", "Integer", "",1
+		P: "UpAxisSign", "int", "Integer", "",1
+		P: "FrontAxis", "int", "Integer", "",2
+		P: "FrontAxisSign", "int", "Integer", "",1
+		P: "CoordAxis", "int", "Integer", "",0
+		P: "CoordAxisSign", "int", "Integer", "",1
+		P: "UnitScaleFactor", "double", "Number", "",1
+	}
+}
+Objects:  {
+	Model: 300, "Model::PointLamp", "Light" {
+		Version: 232
+	}
+	NodeAttribute: 500, "NodeAttribute::PointLamp", "Light" {
+		TypeFlags: "Light"
+		Properties70:  {
+			P: "LightType", "enum", "", "",0
+			P: "Intensity", "Number", "", "A",250
+			P: "Color", "Color", "", "A",1,0.5,0.25
+		}
+	}
+	Model: 301, "Model::ZeroNearCam", "Camera" {
+		Version: 232
+	}
+	NodeAttribute: 501, "NodeAttribute::ZeroNearCam", "Camera" {
+		TypeFlags: "Camera"
+		Properties70:  {
+			P: "CameraProjectionType", "enum", "", "",0
+			P: "NearPlane", "double", "Number", "",0
+			P: "FarPlane", "double", "Number", "",500
+		}
+	}
+}
+Connections:  {
+	C: "OO",500,300
+	C: "OO",300,0
+	C: "OO",501,301
+	C: "OO",301,0
+}
+"#;
+
+    let doc = build_fbx_document(
+        source.as_bytes(),
+        "light-and-camera.fbx",
+        ModelImportSettings::default(),
+        &ExternalTextures::new(),
+    )
+    .unwrap();
+
+    let light_node = doc
+        .nodes
+        .iter()
+        .find(|node| node.name == "PointLamp")
+        .expect("PointLamp node");
+    match &light_node.attachment {
+        NodeAttachment::Light(ModelLight::Point {
+            color,
+            intensity,
+            range,
+        }) => {
+            assert_eq!(*color, [1.0, 0.5, 0.25]);
+            assert_eq!(*intensity, 2000.0);
+            assert_eq!(*range, 20.0);
+        }
+        other => panic!("expected point light attachment, got {other:?}"),
+    }
+
+    let cam_node = doc
+        .nodes
+        .iter()
+        .find(|node| node.name == "ZeroNearCam")
+        .expect("ZeroNearCam node");
+    match &cam_node.attachment {
+        NodeAttachment::Camera(cam) => {
+            assert_eq!(cam.projection, CameraProjection::Perspective);
+            assert_eq!(cam.near, 0.1);
+            assert_eq!(cam.far, 500.0);
+        }
+        other => panic!("expected camera attachment, got {other:?}"),
+    }
+}
+
+#[test]
+fn multi_material_mesh_splits_faces_by_material_slot() {
+    let source = r#"; FBX 7.4.0 project file
+FBXHeaderExtension:  {
+	FBXHeaderVersion: 1003
+	FBXVersion: 7400
+}
+GlobalSettings:  {
+	Version: 1000
+	Properties70:  {
+		P: "UpAxis", "int", "Integer", "",1
+		P: "UpAxisSign", "int", "Integer", "",1
+		P: "FrontAxis", "int", "Integer", "",2
+		P: "FrontAxisSign", "int", "Integer", "",1
+		P: "CoordAxis", "int", "Integer", "",0
+		P: "CoordAxisSign", "int", "Integer", "",1
+		P: "UnitScaleFactor", "double", "Number", "",1
+	}
+}
+Objects:  {
+	Geometry: 100, "Geometry::Split", "Mesh" {
+		Vertices: *12 {
+			a: 0,0,0, 1,0,0, 0,1,0, 1,1,0
+		}
+		PolygonVertexIndex: *6 {
+			a: 0,1,-3, 1,3,-3
+		}
+		LayerElementMaterial: 0 {
+			Version: 101
+			Name: ""
+			MappingInformationType: "ByPolygon"
+			ReferenceInformationType: "IndexToDirect"
+			Materials: *2 {
+				a: 0,1
+			}
+		}
+		Layer: 0 {
+			Version: 100
+			LayerElement:  {
+				Type: "LayerElementMaterial"
+				TypedIndex: 0
+			}
+		}
+	}
+	Model: 300, "Model::SplitMesh", "Mesh" {
+		Version: 232
+	}
+	Material: 400, "Material::MatA", "" {
+		Version: 102
+		ShadingModel: "phong"
+	}
+	Material: 401, "Material::MatB", "" {
+		Version: 102
+		ShadingModel: "phong"
+	}
+}
+Connections:  {
+	C: "OO",100,300
+	C: "OO",400,300
+	C: "OO",401,300
+	C: "OO",300,0
+}
+"#;
+
+    let doc = build_fbx_document(
+        source.as_bytes(),
+        "multi-material.fbx",
+        ModelImportSettings::default(),
+        &ExternalTextures::new(),
+    )
+    .unwrap();
+
+    assert_eq!(doc.meshes.len(), 2);
+    assert_eq!(doc.meshes[0].material_slot, Some(0));
+    assert_eq!(doc.meshes[0].indices.len(), 3);
+    assert_eq!(doc.meshes[1].material_slot, Some(1));
+    assert_eq!(doc.meshes[1].indices.len(), 3);
+
+    let parent = doc
+        .nodes
+        .iter()
+        .position(|n| n.name == "SplitMesh")
+        .expect("parent node");
+    assert!(matches!(doc.nodes[parent].attachment, NodeAttachment::None));
+    let child0 = doc
+        .nodes
+        .iter()
+        .find(|n| n.name == "SplitMesh Material 0")
+        .expect("SplitMesh Material 0");
+    let child1 = doc
+        .nodes
+        .iter()
+        .find(|n| n.name == "SplitMesh Material 1")
+        .expect("SplitMesh Material 1");
+    assert_eq!(child0.parent, Some(parent));
+    assert!(matches!(child0.attachment, NodeAttachment::Mesh { mesh: 0 }));
+    assert_eq!(child1.parent, Some(parent));
+    assert!(matches!(child1.attachment, NodeAttachment::Mesh { mesh: 1 }));
 }

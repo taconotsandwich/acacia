@@ -132,3 +132,7 @@ fn external_texture_reference(texture: &ufbx::Texture, canonicalize_reference: b
         raw.to_owned()
     }
 }
+
+#[cfg(test)]
+#[path = "tests/external/mod.rs"]
+mod tests;

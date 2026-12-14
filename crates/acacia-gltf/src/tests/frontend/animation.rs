@@ -297,3 +297,160 @@ fn cubic_spline_morph_weights_match_gltf_hermite_formula() {
         vec![0.50, 1.50, 2.25, 3.00]
     );
 }
+
+fn assert_vec3_close(actual: glam::Vec3, expected: [f32; 3], label: &str) {
+    let got = actual.to_array();
+    for (idx, (a, e)) in got.iter().zip(expected.iter()).enumerate() {
+        assert!(
+            (a - e).abs() < 1e-5,
+            "{label} component {idx}: expected {expected:?}, got {got:?}"
+        );
+    }
+}
+
+#[test]
+fn linear_and_step_vec3_channels_preserve_native_keys() {
+    let mut bin = Vec::new();
+    push_f32s(&mut bin, &[0.0, 1.0]);
+    let trans_a_off = bin.len();
+    push_f32s(&mut bin, &[1.0, 2.0, 3.0, 4.0, 5.0, 6.0]);
+    let scale_a_off = bin.len();
+    push_f32s(&mut bin, &[1.0, 1.5, 2.0, 2.0, 3.0, 4.0]);
+    let trans_b_off = bin.len();
+    push_f32s(&mut bin, &[-1.0, 0.5, 2.5, 3.5, -2.0, 1.0]);
+
+    let json = format!(
+        r#"{{
+            "asset": {{"version": "2.0"}},
+            "scene": 0,
+            "scenes": [{{"nodes": [0, 1]}}],
+            "nodes": [{{"name": "LinearMover"}}, {{"name": "StepMover"}}],
+            "animations": [{{
+                "samplers": [
+                    {{"input": 0, "output": 1, "interpolation": "LINEAR"}},
+                    {{"input": 0, "output": 2, "interpolation": "LINEAR"}},
+                    {{"input": 0, "output": 3, "interpolation": "STEP"}}
+                ],
+                "channels": [
+                    {{"sampler": 0, "target": {{"node": 0, "path": "translation"}}}},
+                    {{"sampler": 1, "target": {{"node": 0, "path": "scale"}}}},
+                    {{"sampler": 2, "target": {{"node": 1, "path": "translation"}}}}
+                ]
+            }}],
+            "accessors": [
+                {{"bufferView": 0, "componentType": 5126, "type": "SCALAR", "count": 2, "min": [0.0], "max": [1.0]}},
+                {{"bufferView": 1, "componentType": 5126, "type": "VEC3", "count": 2}},
+                {{"bufferView": 2, "componentType": 5126, "type": "VEC3", "count": 2}},
+                {{"bufferView": 3, "componentType": 5126, "type": "VEC3", "count": 2}}
+            ],
+            "bufferViews": [
+                {{"buffer": 0, "byteOffset": 0, "byteLength": 8}},
+                {{"buffer": 0, "byteOffset": {trans_a_off}, "byteLength": 24}},
+                {{"buffer": 0, "byteOffset": {scale_a_off}, "byteLength": 24}},
+                {{"buffer": 0, "byteOffset": {trans_b_off}, "byteLength": 24}}
+            ],
+            "buffers": [{{"byteLength": {}}}]
+        }}"#,
+        bin.len()
+    );
+    let (doc, buffers) = glb_document(&json, &bin);
+    let model = build_document(&doc, &buffers, &[], &resolved(ModelImportSettings::default())).unwrap();
+
+    let tracks = &model.animations[0].bone_tracks;
+    assert_eq!(tracks.len(), 2);
+
+    let linear = &tracks[0];
+    assert_eq!(linear.interpolation, CurveInterpolation::Linear);
+    assert_eq!(linear.translations.len(), 2);
+    assert_eq!(linear.translations[0].time, 0.0);
+    assert_eq!(linear.translations[0].value.to_array(), [1.0, 2.0, 3.0]);
+    assert_eq!(linear.translations[1].time, 1.0);
+    assert_eq!(linear.translations[1].value.to_array(), [4.0, 5.0, 6.0]);
+    assert_eq!(linear.scales.len(), 2);
+    assert_eq!(linear.scales[0].time, 0.0);
+    assert_eq!(linear.scales[0].value.to_array(), [1.0, 1.5, 2.0]);
+    assert_eq!(linear.scales[1].time, 1.0);
+    assert_eq!(linear.scales[1].value.to_array(), [2.0, 3.0, 4.0]);
+
+    let step = &tracks[1];
+    assert_eq!(step.interpolation, CurveInterpolation::Step);
+    assert_eq!(step.translations.len(), 2);
+    assert_eq!(step.translations[0].time, 0.0);
+    assert_eq!(step.translations[0].value.to_array(), [-1.0, 0.5, 2.5]);
+    assert_eq!(step.translations[1].time, 1.0);
+    assert_eq!(step.translations[1].value.to_array(), [3.5, -2.0, 1.0]);
+}
+
+#[test]
+fn cubic_spline_translation_matches_gltf_hermite_formula() {
+    let times = [0.0f32, 2.0, 4.0];
+    let values: [[f32; 3]; 9] = [
+        // k = 0: in, value, out
+        [0.2, -0.4, 0.6],
+        [1.0, 2.0, -1.0],
+        [0.5, -1.0, 1.5],
+        // k = 1: in, value, out
+        [-0.5, 0.25, -0.75],
+        [3.0, -2.0, 4.0],
+        [1.0, 0.5, -0.5],
+        // k = 2: in, value, out
+        [0.0, 0.5, -1.0],
+        [-1.0, 1.0, 2.0],
+        [0.0, 0.0, 0.0],
+    ];
+    let mut bin = Vec::new();
+    push_f32s(&mut bin, &times);
+    let values_off = bin.len();
+    for v in &values {
+        push_f32s(&mut bin, v);
+    }
+    let values_bytes = values.len() * 12;
+    let json = format!(
+        r#"{{
+            "asset": {{"version": "2.0"}},
+            "scene": 0,
+            "scenes": [{{"nodes": [0]}}],
+            "nodes": [{{"name": "Bone"}}],
+            "animations": [{{
+                "samplers": [{{"input": 0, "output": 1, "interpolation": "CUBICSPLINE"}}],
+                "channels": [{{"sampler": 0, "target": {{"node": 0, "path": "translation"}}}}]
+            }}],
+            "accessors": [
+                {{"bufferView": 0, "componentType": 5126, "type": "SCALAR", "count": 3, "min": [0.0], "max": [4.0]}},
+                {{"bufferView": 1, "componentType": 5126, "type": "VEC3", "count": 9}}
+            ],
+            "bufferViews": [
+                {{"buffer": 0, "byteOffset": 0, "byteLength": 12}},
+                {{"buffer": 0, "byteOffset": {values_off}, "byteLength": {values_bytes}}}
+            ],
+            "buffers": [{{"byteLength": {}}}]
+        }}"#,
+        bin.len()
+    );
+    let (doc, buffers) = glb_document(&json, &bin);
+
+    let settings = ModelImportSettings {
+        animation_sample_rate: 4.0,
+        cubic_spline: CubicSplineMode::Resample,
+        ..Default::default()
+    };
+    let model = build_document(&doc, &buffers, &[], &resolved(settings)).unwrap();
+
+    let track = &model.animations[0].bone_tracks[0];
+    assert_eq!(track.interpolation, CurveInterpolation::Linear);
+    assert_eq!(track.translations.len(), 17);
+
+    assert_eq!(track.translations[0].time, 0.0);
+    assert_vec3_close(track.translations[0].value, [1.0, 2.0, -1.0], "t=0.0");
+
+    // s = 0.25 on [0.0, 2.0] (dt = 2.0): h00 = 27/32, h10*dt = 9/32, h01 = 5/32, h11*dt = -3/32.
+    assert_eq!(track.translations[2].time, 0.5);
+    assert_vec3_close(track.translations[2].value, [1.5, 1.070_312_5, 0.273_437_5], "t=0.5");
+
+    // s = 0.25 on [2.0, 4.0] (dt = 2.0): pins segment 1 and cubic_out_vec3(values, 1).
+    assert_eq!(track.translations[10].time, 2.5);
+    assert_vec3_close(track.translations[10].value, [2.656_25, -1.437_5, 3.640_625], "t=2.5");
+
+    assert_eq!(track.translations[16].time, 4.0);
+    assert_vec3_close(track.translations[16].value, [-1.0, 1.0, 2.0], "t=4.0");
+}
