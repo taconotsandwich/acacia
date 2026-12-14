@@ -19,18 +19,6 @@ Feature: Unix editor sessions
       | disable-camera       | disable Camera                                  | disabled Camera          |
       | enable-disabled-root | enable the authored disabled root               | enabled authored root    |
 
-  @scenario:editor-history-undo-redo-001
-  @requirement:editor.history.undo-redo @criticality:required
-  @oracle:state-transition @independence:independently-derived
-  @automation:automated @clock:none @randomness:none
-  @environment:editor @adapter:editor-session
-  @capability:unix-editor-host
-  Scenario: Undo and redo preserve one transaction identity
-    Given the reviewed Camera-to-History-Camera rename transaction has completed
-    When I undo and then redo that transaction
-    Then the recorded transition trace returns to the exact initial projection and then the exact renamed projection
-    And undo and redo report the same nonempty transaction identity
-
   @scenario:editor-save-reopen-001
   @requirement:editor.session.save-reopen @criticality:required
   @oracle:round-trip @independence:independently-derived

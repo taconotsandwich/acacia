@@ -292,17 +292,6 @@ pub(super) fn enabled_projection() -> SessionProjection {
     expected
 }
 
-pub(super) fn undone_rename_projection() -> SessionProjection {
-    let mut expected = initial_projection();
-    expected.history = HistoryProjection {
-        can_undo: false,
-        can_redo: true,
-        undo_label: String::new(),
-        redo_label: "Rename node Camera".to_owned(),
-    };
-    expected
-}
-
 pub(super) fn reopened_saved_projection() -> SessionProjection {
     let mut expected = initial_projection();
     expected.model.nodes[2].name = "Main Camera".to_owned();

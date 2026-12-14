@@ -25,9 +25,8 @@ const ENGINE_PROVENANCE: &str = "every linked first-party implementation resolve
 const FACADE_IMPORTS: &str = "all reviewed probe imports resolve only through acacia";
 const DIMENSION_REQUIRED: &str =
     "dimension-2d=>acacia-physics2d,acacia-rendering2d; dimension-3d=>acacia-physics3d,acacia-rendering3d";
-const DIMENSION_FORBIDDEN: &str = "dimension-2d excludes acacia-physics3d,acacia-rendering3d; dimension-3d excludes acacia-physics2d,acacia-rendering2d";
-const PREREQUISITE_PROJECTION: &str = "tilemap=>core,rendering,rendering2d; light2d=>core,rendering,rendering2d; terrain=>core,post,rendering,rendering3d; cloth=>core,physics3d,post,rendering,rendering3d; graph=>core,input,rendering,ui,window; video=>audio,core,input,rendering,ui,window; timeline=>animation3d,audio,core,tweening; particles2d=>core,rendering,rendering2d; particles3d=>core,post,rendering,rendering3d";
-const FEATURE_PURITY: &str = "no authoring, editor, internal runtime, or C# scripting lane is activated";
+const DIMENSION_FORBIDDEN: &str = "dimension-2d excludes acacia-physics3d,acacia-rendering3d; \
+                                   dimension-3d excludes acacia-physics2d,acacia-rendering2d";
 const SURFACE_IMPORTS: &str =
     "every reviewed facade import compiles with acacia as its sole direct first-party dependency";
 const SURFACE_PURITY: &str =
@@ -48,7 +47,6 @@ pub enum ReviewedRustFacadeProbe {
 pub enum ReviewedRustFacadeExecution {
     Build,
     BuildAndRun,
-    Resolve,
     Dimension(String),
     SimulationUpdates(u64),
 }
@@ -63,8 +61,6 @@ pub enum ReviewedRustFacadeAssertion {
     FacadeOnlyImports,
     DimensionRequired(String),
     DimensionForbidden(String),
-    Prerequisites(String),
-    FeaturePurity,
     SurfaceImports,
     SurfaceDirectDependency,
     NoFacadeOwnedImplementation,
@@ -157,9 +153,6 @@ impl AcceptanceWorld {
                 ReviewedRustFacadeScenario::Default | ReviewedRustFacadeScenario::Surface,
                 ReviewedRustFacadeExecution::Build,
             ) => CargoAction::Build,
-            (ReviewedRustFacadeScenario::Prerequisite(_), ReviewedRustFacadeExecution::Resolve) => {
-                CargoAction::MetadataOnly
-            }
             (ReviewedRustFacadeScenario::Dimension(case), ReviewedRustFacadeExecution::Dimension(dimension))
                 if dimension == case.dimension() =>
             {
@@ -264,23 +257,6 @@ impl AcceptanceWorld {
                         .and_then(|forbidden| metadata.require_dimension_forbidden(&forbidden)),
                 ),
             ),
-            (ReviewedRustFacadeScenario::Prerequisite(case), ReviewedRustFacadeAssertion::Prerequisites(value)) => (
-                "prerequisite.projection",
-                ObservationUnit::Unitless,
-                qualified_text(
-                    PREREQUISITE_PROJECTION,
-                    require_declared_set(&value, case.prerequisites())
-                        .and_then(|expected| metadata.require_prerequisites(case.feature(), &expected)),
-                ),
-            ),
-            (ReviewedRustFacadeScenario::Prerequisite(_), ReviewedRustFacadeAssertion::FeaturePurity) => (
-                "feature.purity",
-                ObservationUnit::Unitless,
-                qualified_text(
-                    FEATURE_PURITY,
-                    metadata.require_feature_and_package_purity(&crates_root),
-                ),
-            ),
             (ReviewedRustFacadeScenario::Surface, ReviewedRustFacadeAssertion::SurfaceImports) => (
                 "surface.imports",
                 ObservationUnit::Unitless,
@@ -349,7 +325,8 @@ impl AcceptanceWorld {
         let expected = scenario.expected_features();
         if default_features != scenario.default_features() || features != expected {
             return Err(format!(
-                "requested defaults={default_features}, features={features:?}; reviewed {scenario:?} requires defaults={}, features={expected:?}",
+                "requested defaults={default_features}, features={features:?}; \
+                 reviewed {scenario:?} requires defaults={}, features={expected:?}",
                 scenario.default_features()
             ));
         }

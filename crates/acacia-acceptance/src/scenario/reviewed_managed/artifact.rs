@@ -14,6 +14,7 @@ pub(in crate::scenario) enum ManagedWorkerCase {
 }
 
 impl ManagedWorkerCase {
+    #[cfg(test)]
     pub(in crate::scenario) const fn helper_name(self) -> &'static str {
         match self {
             Self::AbiReadiness => "scenario::tests::managed_runtime::abi::managed_abi_readiness_worker",
@@ -22,6 +23,7 @@ impl ManagedWorkerCase {
         }
     }
 
+    #[cfg(test)]
     pub(in crate::scenario) const fn as_str(self) -> &'static str {
         match self {
             Self::AbiReadiness => "abi-readiness",
@@ -39,6 +41,7 @@ pub(in crate::scenario) enum ManagedClockArtifact {
 }
 
 impl ManagedClockArtifact {
+    #[cfg(test)]
     pub(in crate::scenario) const fn reviewed_for(case: ManagedWorkerCase) -> Self {
         match case {
             ManagedWorkerCase::AbiReadiness | ManagedWorkerCase::FieldBoundary => Self::None,
@@ -48,6 +51,7 @@ impl ManagedClockArtifact {
         }
     }
 
+    #[cfg(test)]
     pub(in crate::scenario) fn environment_value(self) -> String {
         match self {
             Self::None => "none".to_owned(),
@@ -252,17 +256,5 @@ impl ManagedWorkerArtifact {
             return Err("managed worker reported an unexpected random seed".to_owned());
         }
         Ok(())
-    }
-}
-
-impl ManagedTeardownArtifact {
-    pub(in crate::scenario) fn clean(&self) -> bool {
-        !self.managed_play_loaded
-            && !self.script_dispatch_ready
-            && !self.data_dispatch_present
-            && !self.play_dispatch_present
-            && self.managed_store_entries == 0
-            && !self.script_registration_staged
-            && !self.lifecycle_registration_staged
     }
 }

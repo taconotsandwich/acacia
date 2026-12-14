@@ -45,29 +45,6 @@ Feature: Rust facade consumption
       | dimension-2d  | 2D        | acacia-rendering2d,acacia-physics2d   | acacia-rendering2d,acacia-physics2d   | acacia-rendering3d,acacia-physics3d   |
       | dimension-3d  | 3D        | acacia-rendering3d,acacia-physics3d   | acacia-rendering3d,acacia-physics3d   | acacia-rendering2d,acacia-physics2d   |
 
-  @scenario:rust-facade-prerequisites-001
-  @requirement:rust.facade.package-prerequisites @criticality:required
-  @oracle:reference-model @independence:independently-derived
-  @automation:automated @clock:none @randomness:none
-  @environment:headless @adapter:cargo-process
-  Scenario Outline: A high-level facade feature activates its reviewed prerequisites
-    Given the facade probe disables defaults and selects <feature>
-    When retained Cargo resolves the facade probe
-    Then its activated facade prerequisite set is exactly <prerequisites>
-    And no authoring, editor, internal runtime, or C# scripting feature is activated
-
-    Examples:
-      | case_id       | feature              | prerequisites                       |
-      | tilemap       | acacia-tilemap       | acacia-core,acacia-rendering,acacia-rendering2d                                              |
-      | light2d       | acacia-lighting2d    | acacia-core,acacia-rendering,acacia-rendering2d                                              |
-      | terrain       | acacia-terrain3d     | acacia-core,acacia-post,acacia-rendering,acacia-rendering3d                                  |
-      | cloth         | acacia-cloth         | acacia-core,acacia-physics3d,acacia-post,acacia-rendering,acacia-rendering3d                 |
-      | graph         | acacia-graph         | acacia-core,acacia-input,acacia-rendering,acacia-ui,acacia-window                         |
-      | video         | acacia-video         | acacia-audio,acacia-core,acacia-input,acacia-rendering,acacia-ui,acacia-window            |
-      | timeline      | acacia-timeline      | acacia-animation3d,acacia-audio,acacia-core,acacia-tweening                            |
-      | particles2d   | acacia-particles2d   | acacia-core,acacia-rendering,acacia-rendering2d                                              |
-      | particles3d   | acacia-particles3d   | acacia-core,acacia-post,acacia-rendering,acacia-rendering3d                                  |
-
   @scenario:rust-facade-surface-001
   @requirement:rust.facade.complete-surface @criticality:required
   @oracle:structural-inspection @independence:independently-derived

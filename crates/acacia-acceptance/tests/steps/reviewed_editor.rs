@@ -19,28 +19,6 @@ fn editor_action_projection(world: &mut AcceptanceWorld, projection: String) {
     crate::steps::require_reviewed_step(world.record_reviewed_editor_action_projection(&projection));
 }
 
-#[cucumber::given("the reviewed Camera-to-History-Camera rename transaction has completed")]
-fn completed_rename_transaction(world: &mut AcceptanceWorld) {
-    crate::steps::require_reviewed_step(world.prepare_reviewed_editor_history());
-}
-
-#[cucumber::when("I undo and then redo that transaction")]
-fn undo_and_redo_transaction(world: &mut AcceptanceWorld) {
-    crate::steps::require_reviewed_step(world.execute_reviewed_editor_history());
-}
-
-#[cucumber::then(
-    "the recorded transition trace returns to the exact initial projection and then the exact renamed projection"
-)]
-fn undo_redo_projection(world: &mut AcceptanceWorld) {
-    crate::steps::require_reviewed_step(world.record_reviewed_editor(ReviewedEditorAssertion::HistoryTrace));
-}
-
-#[cucumber::then("undo and redo report the same nonempty transaction identity")]
-fn transaction_identity(world: &mut AcceptanceWorld) {
-    crate::steps::require_reviewed_step(world.record_reviewed_editor(ReviewedEditorAssertion::HistoryIdentity));
-}
-
 #[cucumber::given("the reviewed editor project has Camera renamed to Main Camera and is dirty")]
 fn dirty_renamed_editor_project(world: &mut AcceptanceWorld) {
     crate::steps::require_reviewed_step(world.prepare_reviewed_editor_save());

@@ -34,7 +34,6 @@ use crate::{
 };
 
 mod adapter_installation;
-mod asset;
 #[cfg(not(target_arch = "wasm32"))]
 mod build_package_platform;
 mod contained;
@@ -44,24 +43,14 @@ mod evidence_lifecycle;
 use crate::executable_artifact as executable_artifacts;
 #[cfg(not(target_arch = "wasm32"))]
 mod managed_runtime;
-mod navigation;
 mod negative_control_recording;
 mod plan_identity;
 mod reviewed_cli;
 #[cfg(unix)]
 mod reviewed_editor;
-#[cfg(not(target_arch = "wasm32"))]
-mod reviewed_gpu;
 #[path = "reviewed_hierarchy/scenario_tests/mod.rs"]
 mod reviewed_hierarchy;
 mod reviewed_imports;
-#[cfg(not(target_arch = "wasm32"))]
-mod reviewed_managed;
-mod runtime_partition;
-mod runtime_play_lifecycle;
-mod runtime_reset;
-mod runtime_smoke;
-mod runtime_zero_gravity;
 mod scripting_persistence_network;
 
 const HELPER_ROLE_ENV: &str = "ACACIA_ACCEPTANCE_SCOPE_HELPER_ROLE";

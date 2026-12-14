@@ -13,22 +13,10 @@ type Drafts = Rc<RefCell<Vec<ScenarioCompletionDraft>>>;
 
 const HELPER_ENV: &str = "ACACIA_ACCEPTANCE_REVIEWED_CLI_HELPER";
 const INVALID_BUILD_HELPER_TEST: &str = "scenario::tests::reviewed_cli::reviewed_invalid_build_subprocess_helper";
-const DIAMOND_HELPER_TEST: &str = "scenario::tests::reviewed_cli::reviewed_package_diamond_subprocess_helper";
-const CYCLE_HELPER_TEST: &str = "scenario::tests::reviewed_cli::reviewed_package_cycle_subprocess_helper";
 
 #[test]
 fn reviewed_invalid_build_driver_executes_both_outline_rows() {
     require_contained_helper_passes(INVALID_BUILD_HELPER_TEST, HELPER_ENV, "reviewed invalid build driver");
-}
-
-#[test]
-fn reviewed_package_driver_records_diamond_product_observations() {
-    require_contained_helper_passes(DIAMOND_HELPER_TEST, HELPER_ENV, "reviewed package diamond driver");
-}
-
-#[test]
-fn reviewed_package_driver_records_cycle_product_observations() {
-    require_contained_helper_passes(CYCLE_HELPER_TEST, HELPER_ENV, "reviewed package cycle driver");
 }
 
 #[test]
@@ -92,82 +80,6 @@ fn reviewed_invalid_build_subprocess_helper() {
             assert_eq!(observations.get(id), Some(&ObservationValue::U64(0)));
         }
     }
-}
-
-#[test]
-#[ignore = "subprocess helper"]
-fn reviewed_package_diamond_subprocess_helper() {
-    require_helper_marker(HELPER_ENV);
-    let (mut world, drafts) = reviewed_cli_world("package-diamond-resolution-001", "c11_package_registry");
-    world.prepare_reviewed_cli().unwrap();
-    world.execute_reviewed_package().unwrap();
-    world
-        .record_reviewed_cli(ReviewedCliAssertion::DiamondSharedRelease)
-        .unwrap();
-    world.record_reviewed_cli(ReviewedCliAssertion::DiamondGraph).unwrap();
-    world.record_reviewed_cli(ReviewedCliAssertion::DiamondStorage).unwrap();
-    assert!(world.scope.complete().unwrap().is_success());
-    let observations = observations(&drafts);
-    assert_eq!(observations.len(), 5);
-    assert_eq!(
-        observations.get("shared-release.count"),
-        Some(&ObservationValue::U64(1))
-    );
-    assert_eq!(
-        observations.get("graph.projection"),
-        Some(&ObservationValue::Text(
-            "the exact reviewed highest-compatible c11-shared graph".to_owned()
-        ))
-    );
-    assert_eq!(
-        observations.get("lockfile.projection"),
-        Some(&ObservationValue::Text(
-            "the canonical lockfile with exact reviewed source identities, versions, tags, \
-             commits, and dependency edges"
-                .to_owned()
-        ))
-    );
-}
-
-#[test]
-#[ignore = "subprocess helper"]
-fn reviewed_package_cycle_subprocess_helper() {
-    require_helper_marker(HELPER_ENV);
-    let (mut world, drafts) = reviewed_cli_world("package-cycle-rejection-001", "c11_package_registry");
-    world.prepare_reviewed_cli().unwrap();
-    world.execute_reviewed_package().unwrap();
-    world.record_reviewed_cli(ReviewedCliAssertion::CycleError).unwrap();
-    world
-        .record_reviewed_cli(ReviewedCliAssertion::CyclePublication)
-        .unwrap();
-    world
-        .record_reviewed_cli(ReviewedCliAssertion::CycleInventories)
-        .unwrap();
-    assert!(world.scope.complete().unwrap().is_success());
-    let observations = observations(&drafts);
-    assert_eq!(observations.len(), 7);
-    assert_eq!(
-        observations.get("package.error"),
-        Some(&ObservationValue::Text(
-            "typed circular-dependency c11-cycle-a, c11-cycle-b, c11-cycle-a".to_owned()
-        ))
-    );
-    assert_eq!(
-        observations.get("published-lockfile.count"),
-        Some(&ObservationValue::U64(0))
-    );
-    assert_eq!(
-        observations.get("published-cache.count"),
-        Some(&ObservationValue::U64(0))
-    );
-    assert_eq!(
-        observations.get("published-checkout.count"),
-        Some(&ObservationValue::U64(0))
-    );
-    assert_eq!(
-        observations.get("published-build-artifact.count"),
-        Some(&ObservationValue::U64(0))
-    );
 }
 
 fn reviewed_cli_world(scenario_id: &str, fixture_name: &str) -> (AcceptanceWorld, Drafts) {

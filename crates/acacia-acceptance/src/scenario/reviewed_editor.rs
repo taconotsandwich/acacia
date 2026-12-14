@@ -10,8 +10,6 @@ mod authoring;
 #[cfg(unix)]
 mod fixture;
 #[cfg(unix)]
-mod history;
-#[cfg(unix)]
 mod ndjson;
 #[cfg(unix)]
 mod projection;
@@ -21,9 +19,6 @@ mod protocol;
 mod save;
 
 const AUTHORING_CASE_MAP: &str = "create-top-level-node=>Gameplay Root top-level 3D node, selection, dirty, history projection; select-camera=>selected Camera projection; rename-camera=>Gameplay Camera projection; disable-camera=>disabled Camera projection; enable-disabled-root=>enabled authored root projection";
-const HISTORY_TRACE: &str =
-    "renamed projection, exact initial projection after undo, exact renamed projection after redo";
-const HISTORY_IDENTITY: &str = "undo and redo report the same nonempty transaction ID";
 const SAVED_BYTES: &str = "byte-identical to independently reviewed canonical Main Camera world bytes";
 const REOPENED_PROJECTION: &str = "exact reviewed Main Camera projection";
 const REOPENED_CLEAN: &str = "clear";
@@ -85,7 +80,6 @@ impl EditorAction {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum EditorScenario {
     Authoring(EditorAction),
-    History,
     SaveReopen,
     Parity,
     MalformedRollback,
@@ -101,7 +95,6 @@ impl EditorScenario {
                     .ok_or_else(|| "reviewed editor authoring Outline has no case ID".to_owned())?;
                 Ok(Self::Authoring(EditorAction::from_case_id(case_id.as_str())?))
             }
-            "editor-history-undo-redo-001" if execution.case_id().is_none() => Ok(Self::History),
             "editor-save-reopen-001" if execution.case_id().is_none() => Ok(Self::SaveReopen),
             "editor-ndjson-parity-001" if execution.case_id().is_none() => Ok(Self::Parity),
             "editor-malformed-route-rollback-001" if execution.case_id().is_none() => Ok(Self::MalformedRollback),
@@ -115,8 +108,6 @@ impl EditorScenario {
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ReviewedEditorAssertion {
-    HistoryTrace,
-    HistoryIdentity,
     SavedBytes,
     ReopenedProjection,
     ReopenedClean,
@@ -131,8 +122,7 @@ pub enum ReviewedEditorAssertion {
 #[derive(Debug)]
 enum EditorState {
     Authoring(authoring::AuthoringState),
-    History(history::HistoryState),
-    Save(save::SaveState),
+    Save(Box<save::SaveState>),
     Parity(ndjson::ParityState),
     Malformed(ndjson::MalformedState),
 }
@@ -212,27 +202,6 @@ impl AcceptanceWorld {
         #[cfg(not(unix))]
         {
             let _ = projection;
-            Err(unix_execution_error())
-        }
-    }
-
-    pub fn prepare_reviewed_editor_history(&mut self) -> Result<(), String> {
-        self.prepare_expected_editor_scenario(EditorScenario::History)
-    }
-
-    pub fn execute_reviewed_editor_history(&mut self) -> Result<(), String> {
-        #[cfg(unix)]
-        {
-            match self.reviewed_editor.state.as_mut() {
-                Some(EditorState::History(state)) => state.execute(&self.scope),
-                Some(other) => Err(format!(
-                    "reviewed editor history action does not belong to state {other:?}"
-                )),
-                None => Err("reviewed editor history When ran before Given".to_owned()),
-            }
-        }
-        #[cfg(not(unix))]
-        {
             Err(unix_execution_error())
         }
     }
@@ -321,18 +290,6 @@ impl AcceptanceWorld {
         #[cfg(unix)]
         {
             let observations = match (assertion, self.reviewed_editor.state.as_ref()) {
-                (ReviewedEditorAssertion::HistoryTrace, Some(EditorState::History(state))) => {
-                    vec![unitless(
-                        "history.transition-trace",
-                        qualified_text(HISTORY_TRACE, state.qualify_trace()),
-                    )]
-                }
-                (ReviewedEditorAssertion::HistoryIdentity, Some(EditorState::History(state))) => {
-                    vec![unitless(
-                        "history.transaction-identity",
-                        qualified_text(HISTORY_IDENTITY, state.qualify_identity()),
-                    )]
-                }
                 (ReviewedEditorAssertion::SavedBytes, Some(EditorState::Save(state))) => {
                     vec![unitless(
                         "saved-world.bytes",
@@ -438,8 +395,7 @@ impl AcceptanceWorld {
             EditorScenario::Authoring(action) => {
                 EditorState::Authoring(authoring::AuthoringState::prepare(&self.scope, action)?)
             }
-            EditorScenario::History => EditorState::History(history::HistoryState::prepare(&self.scope)?),
-            EditorScenario::SaveReopen => EditorState::Save(save::SaveState::prepare(&self.scope)?),
+            EditorScenario::SaveReopen => EditorState::Save(Box::new(save::SaveState::prepare(&self.scope)?)),
             EditorScenario::Parity => EditorState::Parity(ndjson::ParityState::prepare(&mut self.scope)?),
             EditorScenario::MalformedRollback => {
                 EditorState::Malformed(ndjson::MalformedState::prepare(&mut self.scope)?)

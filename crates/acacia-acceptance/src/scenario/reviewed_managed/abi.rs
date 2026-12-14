@@ -1,5 +1,4 @@
 use super::artifact::{ManagedProducerFileArtifact, ManagedWorkerArtifact, ManagedWorkerResult};
-use crate::{ObservationUnit, ObservationValue};
 
 /// The fixture engine assembly advertises the managed ABI and editor capability.
 const REVIEWED_MANAGED_ABI: i32 =
@@ -82,68 +81,4 @@ pub(in crate::scenario) fn qualify_managed_abi(observation: &ManagedAbiObservati
         return Err(ManagedAbiViolation::WrongAssemblyProvenance);
     }
     Ok(())
-}
-
-pub(in crate::scenario) fn reviewed_control_baseline(
-    artifact: &ManagedWorkerArtifact,
-) -> Result<ManagedAbiObservation, ManagedAbiViolation> {
-    let mut baseline = observe_managed_abi(artifact)?;
-    baseline.abi_version = REVIEWED_MANAGED_ABI;
-    baseline.managed_play_loaded = true;
-    baseline.script_dispatch_ready = true;
-    baseline.data_dispatch_ready = true;
-    baseline.play_dispatch_ready = true;
-    baseline.resolved_engine_assembly = baseline.expected_engine_assembly.clone();
-    Ok(baseline)
-}
-
-pub(in crate::scenario) fn observations(
-    observation: &ManagedAbiObservation,
-) -> Vec<(&'static str, ObservationUnit, ObservationValue)> {
-    vec![
-        (
-            "handshake.abi-marker",
-            ObservationUnit::Unitless,
-            if observation.abi_version >= 0 {
-                ObservationValue::U64(observation.abi_version as u64)
-            } else {
-                ObservationValue::I64(i64::from(observation.abi_version))
-            },
-        ),
-        (
-            "session.readiness",
-            ObservationUnit::Unitless,
-            ObservationValue::Text(readiness_text(observation)),
-        ),
-        (
-            "assembly.provenance",
-            ObservationUnit::Unitless,
-            ObservationValue::Text(provenance_text(observation)),
-        ),
-    ]
-}
-
-fn readiness_text(observation: &ManagedAbiObservation) -> String {
-    format!(
-        "managed-play-loaded={}; script-dispatch-ready={}; data-dispatch-ready={}; \
-         play-dispatch-ready={}",
-        observation.managed_play_loaded,
-        observation.script_dispatch_ready,
-        observation.data_dispatch_ready,
-        observation.play_dispatch_ready
-    )
-}
-
-fn provenance_text(observation: &ManagedAbiObservation) -> String {
-    if observation.expected_engine_assembly.role == ENGINE_ASSEMBLY_ROLE
-        && observation.expected_engine_assembly.path == ENGINE_ASSEMBLY_PATH
-        && observation.resolved_engine_assembly == observation.expected_engine_assembly
-    {
-        return "role=engine-assembly; resolved path, byte length, and digest equal the pre-setup producer artifact"
-            .to_owned();
-    }
-    format!(
-        "expected={:?}; resolved={:?}",
-        observation.expected_engine_assembly, observation.resolved_engine_assembly
-    )
 }

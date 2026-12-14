@@ -9,8 +9,6 @@ use crate::scenario::{
 #[derive(Debug)]
 pub(super) enum ManagedSdkExecution {
     PackagePin { scaffold: CliOutput },
-    Provision { first: CliOutput, second: CliOutput },
-    Rejection { build: CliOutput },
     RustInert { scaffold: CliOutput, build: CliOutput },
 }
 
@@ -24,7 +22,6 @@ pub(super) fn scaffold_csharp_package(
         .ok_or_else(|| format!("managed SDK package {} has no parent", package.display()))?;
     std::fs::create_dir_all(parent).map_err(|error| format!("create managed SDK package parent: {error}"))?;
     let mut command = scope.cli_process()?.command()?;
-    fixture.configure_command(&mut command, false)?;
     command.arg("pkg").arg("new").arg(&package);
     let output = run_cli(
         scope,
@@ -36,51 +33,6 @@ pub(super) fn scaffold_csharp_package(
     Ok(ManagedSdkExecution::PackagePin { scaffold: output })
 }
 
-pub(super) fn provision_first(
-    scope: &mut ScenarioScope,
-    fixture: &ManagedSdkFixture,
-    poison_path: bool,
-) -> Result<CliOutput, String> {
-    managed_build(
-        scope,
-        fixture,
-        &fixture.managed_project(),
-        poison_path,
-        "managed-sdk-first-build",
-    )
-}
-
-pub(super) fn provision_second(
-    scope: &mut ScenarioScope,
-    fixture: &ManagedSdkFixture,
-    poison_path: bool,
-    first: CliOutput,
-) -> Result<ManagedSdkExecution, String> {
-    let second = managed_build(
-        scope,
-        fixture,
-        &fixture.managed_project(),
-        poison_path,
-        "managed-sdk-second-build",
-    )?;
-    Ok(ManagedSdkExecution::Provision { first, second })
-}
-
-pub(super) fn reject(
-    scope: &mut ScenarioScope,
-    fixture: &ManagedSdkFixture,
-    poison_path: bool,
-) -> Result<ManagedSdkExecution, String> {
-    let build = managed_build(
-        scope,
-        fixture,
-        &fixture.managed_project(),
-        poison_path,
-        "managed-sdk-rejection-build",
-    )?;
-    Ok(ManagedSdkExecution::Rejection { build })
-}
-
 pub(super) fn rust_inert(
     scope: &mut ScenarioScope,
     fixture: &ManagedSdkFixture,
@@ -88,7 +40,7 @@ pub(super) fn rust_inert(
     let scaffold = scaffold_rust_project(scope, fixture)?;
     require_success("Rust-only scaffold", &scaffold)?;
     make_rust_project_asset_free(&fixture.rust_project())?;
-    let build = managed_build(scope, fixture, &fixture.rust_project(), false, "managed-sdk-rust-build")?;
+    let build = managed_build(scope, &fixture.rust_project(), "managed-sdk-rust-build")?;
     let sdk_requests = fixture.request_count()?;
     if sdk_requests != 0 {
         return Err(format!(
@@ -114,7 +66,6 @@ fn scaffold_rust_project(scope: &mut ScenarioScope, fixture: &ManagedSdkFixture)
         .ok_or_else(|| format!("managed SDK project {} has no parent", project.display()))?;
     std::fs::create_dir_all(parent).map_err(|error| format!("create managed SDK project parent: {error}"))?;
     let mut command = scope.cli_process()?.command()?;
-    fixture.configure_command(&mut command, false)?;
     command
         .arg("new")
         .arg(&project)
@@ -143,15 +94,8 @@ fn make_rust_project_asset_free(project: &Path) -> Result<(), String> {
     std::fs::write(&manifest_path, text).map_err(|error| format!("write {}: {error}", manifest_path.display()))
 }
 
-fn managed_build(
-    scope: &mut ScenarioScope,
-    fixture: &ManagedSdkFixture,
-    project: &Path,
-    poison_path: bool,
-    process_name: &str,
-) -> Result<CliOutput, String> {
+fn managed_build(scope: &mut ScenarioScope, project: &Path, process_name: &str) -> Result<CliOutput, String> {
     let mut command = scope.cli_process()?.command()?;
-    fixture.configure_command(&mut command, poison_path)?;
     command
         .arg("build")
         .arg("--project")

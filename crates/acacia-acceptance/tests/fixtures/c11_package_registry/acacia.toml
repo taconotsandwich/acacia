@@ -1,9 +1,0 @@
-[project]
-name = "c11-package-registry-probe"
-version = "0.1.0"
-
-[engine]
-version = "0.1.0"
-
-[engine.packages]
-enabled = []
