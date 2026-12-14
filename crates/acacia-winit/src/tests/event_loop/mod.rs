@@ -412,6 +412,14 @@ fn touch_phase_codes_match_input_plugin_decoding() {
 }
 
 #[test]
+fn touch_kind_terminal_marks_ended_and_canceled_only() {
+    assert!(!TouchKind::Began.is_terminal());
+    assert!(!TouchKind::Moved.is_terminal());
+    assert!(TouchKind::Ended.is_terminal());
+    assert!(TouchKind::Canceled.is_terminal());
+}
+
+#[test]
 fn began_reports_position_pressure_and_phase() {
     let events = collect_touch_control_events(0, TouchKind::Began, [12.0, 34.0], Some(0.5));
     assert_eq!(
