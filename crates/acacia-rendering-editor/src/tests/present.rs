@@ -66,6 +66,66 @@ fn gpu_slots_import_rejects_mismatched_shared_memory_count() {
     );
 }
 
+#[test]
+fn open_reuses_frame_target_when_ring_size_matches_and_recreates_on_resize() {
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
+    let temp = tempfile::tempdir().unwrap();
+    let same_path = temp.path().join("same.ring");
+    let resized_path = temp.path().join("resized.ring");
+    let same_descriptor = acacia_editor_play::FrameDescriptor::new(1, 16, 16).unwrap();
+    let resized_descriptor = acacia_editor_play::FrameDescriptor::new(1, 32, 32).unwrap();
+    let ring = FrameRing::create(&same_path, same_descriptor, FrameStorage::Memory).unwrap();
+    let _resized_ring = FrameRing::create(&resized_path, resized_descriptor, FrameStorage::Memory).unwrap();
+
+    let mut world = World::new();
+    let mut textures = TextureStore::default();
+    let initial = FrameTargetDescriptor::game_view(16, 16)
+        .with_debug_readback()
+        .create(&gpu, &mut textures);
+    let initial_texture = initial.texture;
+    world.insert_resource(gpu);
+    world.insert_resource(textures);
+    world.insert_resource(initial);
+    world.insert_resource(Presenter {
+        ring: Arc::new(ring),
+        slots: None,
+        drawn: true,
+    });
+
+    assert!(
+        open(
+            &mut world,
+            &PresentTarget {
+                ring_path: same_path,
+                descriptor: same_descriptor,
+                scale: 1.0,
+            },
+            &mut None,
+        )
+        .unwrap()
+    );
+    assert_eq!(world.resource::<FrameTarget>().texture, initial_texture);
+    assert!(world.resource::<Presenter>().drawn);
+
+    assert!(
+        open(
+            &mut world,
+            &PresentTarget {
+                ring_path: resized_path,
+                descriptor: resized_descriptor,
+                scale: 1.0,
+            },
+            &mut None,
+        )
+        .unwrap()
+    );
+    let target = world.resource::<FrameTarget>();
+    assert_eq!((target.width, target.height), (32, 32));
+    assert!(!world.resource::<Presenter>().drawn);
+}
+
 #[cfg(all(feature = "rendering3d-test-support", feature = "import-worker-fixtures"))]
 mod authored_material_gpu_tests {
     use std::path::Path;

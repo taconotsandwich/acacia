@@ -55,3 +55,10 @@ fn sync_display_resources_and_resize_track_unchanged_and_height_only_changes() {
     renderer.resize(96, 96);
     assert_eq!(renderer.view_size(), [96, 96]);
 }
+
+#[test]
+fn sync_display_resources_marks_newly_created_window_state_resized() {
+    let mut world = acacia_ecs::World::new();
+    crate::viewport::display::sync_display_resources(&mut world, 64, 48, 1.0);
+    assert!(world.resource::<acacia_window::WindowState>().resized);
+}

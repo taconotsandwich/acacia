@@ -172,3 +172,28 @@ fn screen_disc_and_extension_gizmo_points_paint_all_quadrants_and_rows() {
         }
     }
 }
+
+#[test]
+fn wire_box_overlay_paints_red_wireframe_pixels() {
+    use super::super::drawing::OverlayMarks;
+    use acacia_editor_protocol::viewport::ToolShape;
+
+    let mut renderer = ViewportRenderer::new_without_gpu(64, 64);
+    install_test_view_3d(&mut renderer, None, 0);
+    renderer.set_tool_shapes(vec![ToolShape::WireBox {
+        center: [0.0, 0.0, 0.0],
+        rotation: None,
+        size: [1.0, 1.0, 1.0],
+        color: [1.0, 0.0, 0.0, 1.0],
+        overlay: true,
+    }]);
+    let mut marks = OverlayMarks::new(64, 64);
+    renderer.draw_tool_shapes(&mut marks);
+    assert!(!marks.is_empty());
+    let mut pixels = vec![0_u8; 64 * 64 * 4];
+    marks.paint(&mut pixels, None);
+    assert!(
+        pixels.as_chunks::<4>().0.contains(&[255, 0, 0, 255]),
+        "expected red wireframe overlay pixels"
+    );
+}

@@ -112,6 +112,10 @@ fn framing_picking_drop_and_screen_projection_cover_bounds_and_misses() {
     let projected = renderer.screen_point([0.0, 0.0, 0.0]).unwrap();
     assert_ne!(projected, [1, 0]);
     assert!((projected[0] - 32).abs() <= 2 && (projected[1] - 32).abs() <= 2);
+    assert_eq!(
+        <ViewportRenderer as WorldView>::screen_point(&renderer, [0.0, 0.0, 0.0]),
+        Some(projected)
+    );
 
     let drop_pos = renderer.drop_position_at(32.0, 32.0);
     assert!(drop_pos[1].abs() < 1e-4, "{drop_pos:?}");
@@ -161,4 +165,12 @@ fn framing_picking_drop_and_screen_projection_cover_bounds_and_misses() {
     renderer.entity_to_node.insert(back, "back-mesh".into());
     renderer.extensions.push(Box::new(SpriteVsMeshPick { front, back }));
     assert_eq!(renderer.pick_node_at(32.0, 32.0).as_deref(), Some("front-sprite"));
+    assert_eq!(
+        renderer.pick_sprite_on_plane(Vec3::ZERO, Vec3::NEG_Z),
+        Some((0.0, front))
+    );
+    assert_eq!(
+        renderer.pick_sprite_on_plane(Vec3::new(0.0, 0.0, -1.0), Vec3::NEG_Z),
+        None
+    );
 }
