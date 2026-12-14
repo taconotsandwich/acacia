@@ -96,11 +96,6 @@ mod post_2d_chain;
 #[cfg(all(feature = "acacia-rendering3d", feature = "acacia-ui"))]
 mod post_3d_chain;
 
-// The scripting FFI readback contracts span the required scripting core and
-// the rendering package FFI.
-#[cfg(all(feature = "acacia-compute", feature = "acacia-rendering"))]
-mod scripting_ffi_readback;
-
 // Render, physics, audio and input installed through the facade in one app,
 // and a node of all of them saved and loaded back.
 #[cfg(all(

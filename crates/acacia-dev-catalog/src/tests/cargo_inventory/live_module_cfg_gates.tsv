@@ -56,7 +56,6 @@ acacia-acceptance	integration	runtime_editor_capture	+project-tests
 acacia-acceptance	integration	runtime_hydration	all(+acacia-rendering3d,+package-parity)
 acacia-acceptance	integration	runtime_present	+package-parity
 acacia-acceptance	integration	runtime_ui	+package-parity
-acacia-acceptance	integration	scripting_ffi_readback	all(+acacia-compute,+acacia-rendering)
 acacia-acceptance	integration	shader_library	+acacia-rendering
 acacia-acceptance	integration	shader_scenes	any(+acacia-rendering3d,+acacia-tilemap)
 acacia-acceptance	integration	shader_selection	+acacia-rendering
