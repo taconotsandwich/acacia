@@ -325,6 +325,12 @@ fast-runtime-plugin-embedded-host:
 fast-editor-runtime-plugin-embedded-host:
     cargo check -p acacia-editor-runtime --features acacia-runtime/native-plugin-embedded --locked
 
+# Acacia facade crate isolation, surface, and dual-dimension physics tests
+[private, group("fast")]
+[metadata("id=fast.rust-facade", "timeout=1800", "host=dev-only-host", "kind=libtest", "packages=every")]
+fast-rust-facade:
+    cargo test --no-fail-fast --locked -p acacia --no-default-features --test integration -- rust_facade:: --ignored --nocapture
+
 # editor application library tests
 [private, group("fast")]
 [metadata("id=fast.editor-app-tests", "timeout=1800", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]

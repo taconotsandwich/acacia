@@ -103,9 +103,13 @@ Package: none. Zone: runtime.
   `physics_2d_3d_parallel` runs both physics plugins in one `App`;
   `audio_geometry` and `audio_surfaces` need audio and both physics
   packages; `tween_targets` holds
-  `subsystem_packages_expose_their_tween_targets`.
+  `subsystem_packages_expose_their_tween_targets`; `rust_facade` (ignored,
+  driving `tests/fixtures/rust_facade`) builds and runs isolated standalone
+  crates against `acacia` to verify core/default/dimension/surface closures
+  and dual-dimension physics isolation.
 - Steps: `breadth.acacia` runs with `acacia-audio`, `acacia-physics2d`,
-  `acacia-physics3d` and `acacia-tweening`;
+  `acacia-physics3d` and `acacia-tweening`; `fast.rust-facade` runs
+  `rust_facade::` with `--no-default-features` and `--ignored`;
   `isolation.engine-no-std-aarch64-check` checks it with
   `--no-default-features` for `aarch64-unknown-none`.
 

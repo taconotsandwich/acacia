@@ -11,3 +11,5 @@ mod audio_surfaces;
 
 #[cfg(feature = "acacia-tweening")]
 mod tween_targets;
+
+mod rust_facade;

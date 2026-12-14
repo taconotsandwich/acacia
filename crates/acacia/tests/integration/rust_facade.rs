@@ -1,0 +1,108 @@
+use std::collections::BTreeSet;
+
+mod fixture;
+mod metadata;
+
+use fixture::{
+    CargoAction, assert_imports_only_acacia, crates_root, declared_facade_features, execute_probe,
+    facade_owned_declaration_count,
+};
+use metadata::{DualDimensionOutput, REVIEWED_FACADE_FEATURES};
+
+const CORE_SENTINEL: &str = "acacia-rust-facade-core-ok";
+
+#[test]
+#[ignore = "compiles a standalone core-only facade probe crate offline; run by fast.rust-facade"]
+fn core_only_rust_crate_uses_acacia_through_one_dependency() {
+    let execution = execute_probe(false, &[], "core.rs", CargoAction::Run);
+    let crates = crates_root();
+    assert_eq!(
+        execution.stdout,
+        format!("{CORE_SENTINEL}\n").as_bytes(),
+        "unexpected core probe stdout: {:?}",
+        String::from_utf8_lossy(&execution.stdout)
+    );
+    execution.metadata.assert_only_direct_first_party_dependency(&crates);
+    execution.metadata.assert_core_purity(&crates);
+}
+
+#[test]
+#[ignore = "compiles a standalone default-features facade probe crate offline; run by fast.rust-facade"]
+fn default_facade_exposes_windowed_3d_lane() {
+    let execution = execute_probe(true, &[], "default.rs", CargoAction::Build);
+    execution.metadata.assert_default_projection();
+    execution
+        .metadata
+        .assert_repository_first_party_provenance(&crates_root());
+}
+
+#[test]
+#[ignore = "compiles an isolated 2D facade probe crate offline; run by fast.rust-facade"]
+fn dimension_2d_facade_selection_stays_isolated() {
+    let execution = execute_probe(
+        false,
+        &["acacia-rendering2d", "acacia-physics2d"],
+        "dimension_2d.rs",
+        CargoAction::Build,
+    );
+    assert_imports_only_acacia(&execution.source);
+    execution.metadata.assert_dimension_closure(
+        &["acacia-rendering2d", "acacia-physics2d"],
+        &["acacia-rendering3d", "acacia-physics3d"],
+    );
+}
+
+#[test]
+#[ignore = "compiles an isolated 3D facade probe crate offline; run by fast.rust-facade"]
+fn dimension_3d_facade_selection_stays_isolated() {
+    let execution = execute_probe(
+        false,
+        &["acacia-rendering3d", "acacia-physics3d"],
+        "dimension_3d.rs",
+        CargoAction::Build,
+    );
+    assert_imports_only_acacia(&execution.source);
+    execution.metadata.assert_dimension_closure(
+        &["acacia-rendering3d", "acacia-physics3d"],
+        &["acacia-rendering2d", "acacia-physics2d"],
+    );
+}
+
+#[test]
+#[ignore = "compiles the full facade surface probe crate offline; run by fast.rust-facade"]
+fn every_facade_module_exposes_an_existing_engine_api() {
+    let declared = declared_facade_features();
+    let reviewed: BTreeSet<String> = REVIEWED_FACADE_FEATURES
+        .iter()
+        .map(|feature| (*feature).to_owned())
+        .collect();
+    assert_eq!(
+        declared, reviewed,
+        "declared facade acacia-* features diverged from reviewed set"
+    );
+
+    let execution = execute_probe(false, REVIEWED_FACADE_FEATURES, "surface.rs", CargoAction::Build);
+    let crates = crates_root();
+    assert_imports_only_acacia(&execution.source);
+    execution.metadata.assert_reviewed_surface_features();
+    execution.metadata.assert_only_direct_first_party_dependency(&crates);
+    assert_eq!(
+        facade_owned_declaration_count(),
+        0,
+        "facade src/lib.rs must contain no implementation declarations"
+    );
+    execution.metadata.assert_feature_and_package_purity(&crates);
+}
+
+#[test]
+#[ignore = "runs a standalone dual-dimension facade physics probe offline; run by fast.rust-facade"]
+fn one_facade_only_application_runs_2d_and_3d_physics_independently() {
+    let execution = execute_probe(
+        false,
+        &["acacia-physics2d", "acacia-physics3d"],
+        "dual_dimension.rs",
+        CargoAction::Run,
+    );
+    let output = DualDimensionOutput::parse(&execution.stdout);
+    output.assert_isolated_equal_fall();
+}
