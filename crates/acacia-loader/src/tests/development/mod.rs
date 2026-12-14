@@ -42,6 +42,22 @@ fn development_catalog_group_descriptor() {
 }
 
 #[test]
+fn development_catalog_all_entries_returns_registered_entries() {
+    let mut catalog = DevelopmentCatalog::new();
+    assert!(catalog.all_entries().is_empty());
+
+    let first = AssetId::new();
+    let second = AssetId::new();
+    catalog.register(first, "acacia.mesh.mesh", "first.bin", None);
+    catalog.register(second, "acacia.image.texture", "second.bin", Some("textures/a.png"));
+
+    let entries = catalog.all_entries();
+    assert_eq!(entries.len(), 2);
+    assert_eq!(entries[0].asset_id, first);
+    assert_eq!(entries[1].asset_id, second);
+}
+
+#[test]
 fn development_provider_reads_cache_file() {
     let cache_dir = std::env::temp_dir().join(format!("acacia-development-test-{}", std::process::id()));
     std::fs::create_dir_all(&cache_dir).unwrap();

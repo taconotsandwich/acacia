@@ -218,6 +218,42 @@ fn connecting_frame_demand_reports_already_queued_work() {
 }
 
 #[test]
+fn connecting_frame_demand_reports_already_pending_loads() {
+    let server = AssetServer::new();
+    let parent_id = AssetId::new();
+    let parent_handle = Handle::<TextAsset>::new(parent_id);
+    server.pending_tx.send(super::PendingLoad {
+        parent_id,
+        parent_handle: crate::UntypedHandle::from_typed(&parent_handle),
+        decoded_data: Box::new(TextAsset {
+            content: "parent".into(),
+        }),
+        resident_footprint: crate::ResidentFootprint::Unknown,
+        dep_ids: vec![AssetId::new()],
+        asset_type_id: AssetTypeId::of::<TextAsset>(),
+        completion: super::PendingCompletion::Load,
+    });
+    assert_eq!(server.event_rx.len(), 0);
+    assert_eq!(server.pending_rx.len(), 1);
+
+    let demand = acacia_app::FrameDemand::new(
+        acacia_app::FrameUpdateMode::OnDemand,
+        acacia_app::FrameRenderMode::OnDemand,
+    );
+    let _ = demand.take_work();
+
+    server.connect_frame_demand(demand.clone());
+
+    assert_eq!(
+        demand.take_work(),
+        acacia_app::FrameWork {
+            update: true,
+            render: true,
+        }
+    );
+}
+
+#[test]
 #[cfg(feature = "hot-reload")]
 fn hot_reload_queue_requests_frame_and_drains() {
     let server = AssetServer::new();
