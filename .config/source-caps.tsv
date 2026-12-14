@@ -75,7 +75,6 @@ crates/acacia-acceptance/tests/integration/shader_scenes/render3d_bindings/rende
 crates/acacia-acceptance/tests/integration/shader_scenes/render3d_bindings/render3d/sky/subsurface_physical/transmission/horizon.rs	-	2
 crates/acacia-acceptance/tests/integration/shader_scenes/render3d_bindings/render3d/sky/subsurface_resolve.rs	-	1
 crates/acacia-acceptance/tests/integration/shader_scenes/render3d_bindings/render3d/sky/transmittance.rs	-	1
-crates/acacia-acceptance/tests/integration/tilemap_palette.rs	-	1
 crates/acacia-acceptance/tests/integration/world_view_rendering3d_animation3d/world_loading_canonical_fragment_tests_animation.rs	-	2
 crates/acacia-acceptance/tests/integration/world_view_rendering_rendering3d/asset_hydration.rs	-	1
 crates/acacia-acceptance/tests/integration/world_view_rendering_rendering3d/authored_renderer.rs	-	1
@@ -447,6 +446,7 @@ crates/acacia-editor-integration/tests/integration/inspection/animation_sessions
 crates/acacia-editor-integration/tests/integration/render_frame/game_view_camera_effects.rs	-	1
 crates/acacia-editor-integration/tests/integration/render_frame/scene_readiness.rs	-	1
 crates/acacia-editor-integration/tests/integration/runtime_capture.rs	-	1
+crates/acacia-editor-integration/tests/integration/tilemap_palette.rs	-	1
 crates/acacia-editor-integration/tests/integration/ui_ux_snapshots/ui_structure.rs	-	1
 crates/acacia-editor-mcp/src/server.rs	-	1
 crates/acacia-editor-mcp/tests/integration/http_access.rs	-	1

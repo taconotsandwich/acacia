@@ -48,6 +48,29 @@ import-worker-fixtures = [
     "dep:acacia-gpu-test-support",
     "dep:image",
 ]
+editor-shell = [
+    "import-worker-fixtures",
+    "dep:acacia-console",
+    "dep:acacia-editor-app",
+    "dep:acacia-editor-rs",
+    "dep:acacia-editor-ui",
+    "dep:acacia-ui-api",
+    "acacia-ui/test-support",
+    "acacia-graph-editor?/shell",
+    "acacia-animation3d-editor?/shell",
+    "acacia-animation3d-editor?/world-view",
+    "acacia-rendering-editor?/host",
+    "acacia-rendering-editor?/test-control",
+    "acacia-rendering-editor?/test-support",
+    "acacia-rendering2d-editor?/world-view",
+    "acacia-rendering3d-editor?/world-view",
+    "acacia-terrain-editor?/plugin",
+    "acacia-terrain-editor?/host",
+    "acacia-terrain-editor?/world-view",
+    "acacia-tilemap-editor?/plugin",
+    "acacia-tilemap-editor?/host",
+    "acacia-tilemap-editor?/world-view",
+]
 
 acacia-core = [
     "acacia-runtime/acacia-core",
@@ -170,6 +193,7 @@ acacia-rendering3d = [
     "acacia-tween?/camera-3d",
     "dep:acacia-light3d",
     "dep:acacia-rendering3d-editor",
+    "acacia-animation3d-editor?/rendering3d",
 ]
 acacia-import-gltf = [
     "acacia-rendering3d",
@@ -190,6 +214,8 @@ acacia-terrain2d = [
     "acacia-runtime/acacia-terrain2d",
     "acacia-editor-manifest?/editor-package-acacia-terrain2d",
     "acacia-editor-shaders?/acacia-terrain2d",
+    "dep:acacia-terrain",
+    "acacia-terrain/terrain2d",
     "dep:acacia-terrain-editor",
     "acacia-terrain-editor/routes",
 ]
@@ -215,8 +241,11 @@ acacia-ui = [
     "acacia-editor-shaders?/acacia-ui",
     "dep:acacia-ui-mount",
     "dep:acacia-ui",
+    "acacia-ui/test-support",
+    "dep:acacia-ui-api",
     "dep:acacia-ui-compiler",
     "dep:acacia-ui-core",
+    "dep:acacia-ui-script",
     "dep:acacia-ui-editor",
     "acacia-ui-editor/host",
     "acacia-ui-editor/world-view",
@@ -295,6 +324,7 @@ acacia-animation3d = [
     "acacia-editor-shaders?/acacia-animation3d",
     "dep:acacia-animation3d",
     "acacia-animation3d/runtime",
+    "dep:acacia-curve",
     "dep:acacia-animation3d-editor",
     "acacia-animation3d-editor/routes",
     "acacia-graph-editor?/animation3d",
@@ -444,6 +474,8 @@ acacia-animation2d = { path = "../acacia-animation2d", default-features = false,
 acacia-animation3d = { path = "../acacia-animation3d", default-features = false, optional = true }
 acacia-audio = { path = "../acacia-audio", optional = true }
 acacia-behavior = { path = "../acacia-behavior", features = ["inspection"], optional = true }
+acacia-console = { path = "../acacia-console", optional = true }
+acacia-curve = { path = "../acacia-curve", default-features = false, optional = true }
 acacia-editor-play = { path = "../acacia-editor-play", optional = true }
 acacia-editor-runtime = { path = "../acacia-editor-runtime", default-features = false, features = ["native-play"], optional = true }
 acacia-editor-shaders = { path = "../acacia-editor-shaders", default-features = false, optional = true }
@@ -466,12 +498,15 @@ acacia-render2d = { path = "../acacia-render2d", default-features = false, optio
 acacia-render3d = { path = "../acacia-render3d", features = ["shader-authoring"], optional = true }
 acacia-rhi = { path = "../acacia-rhi", optional = true }
 acacia-storage = { path = "../acacia-storage", optional = true }
+acacia-terrain = { path = "../acacia-terrain", default-features = false, optional = true }
 acacia-test = { path = "../acacia-test", features = ["native"], optional = true }
 acacia-tween = { path = "../acacia-tween", default-features = false, optional = true }
 acacia-ui = { path = "../acacia-ui", default-features = false, optional = true }
+acacia-ui-api = { path = "../acacia-ui-api", optional = true }
 acacia-ui-compiler = { path = "../acacia-ui-compiler", features = ["authoring"], optional = true }
 acacia-ui-core = { path = "../acacia-ui-core", default-features = false, features = ["authoring"], optional = true }
 acacia-ui-mount = { path = "../acacia-ui-mount", optional = true }
+acacia-ui-script = { path = "../acacia-ui-script", optional = true }
 acacia-window = { path = "../acacia-window", default-features = false, optional = true }
 
 [target.'cfg(unix)'.dependencies]
@@ -480,8 +515,11 @@ acacia-animation3d-editor = { path = "../acacia-animation3d-editor", optional = 
 acacia-audio-session-editor = { path = "../acacia-audio-session-editor", default-features = false, optional = true }
 acacia-behavior-editor = { path = "../acacia-behavior-editor", optional = true }
 acacia-editor = { path = "../acacia-editor", default-features = false, features = ["import-worker-fixtures"], optional = true }
+acacia-editor-app = { path = "../acacia-editor-app", default-features = false, features = ["editor-package-acacia-editor"], optional = true }
 acacia-editor-host = { path = "../acacia-editor-host", optional = true }
 acacia-editor-manifest = { path = "../acacia-editor-manifest", default-features = false, optional = true }
+acacia-editor-rs = { path = "../acacia-editor-rs", default-features = false, features = ["host"], optional = true }
+acacia-editor-ui = { path = "../acacia-editor-app/assets/scripts/rust", default-features = false, optional = true }
 acacia-environment3d-editor = { path = "../acacia-environment3d-editor", optional = true }
 acacia-graph-editor = { path = "../acacia-graph-editor", optional = true }
 acacia-input-editor = { path = "../acacia-input-editor", optional = true }

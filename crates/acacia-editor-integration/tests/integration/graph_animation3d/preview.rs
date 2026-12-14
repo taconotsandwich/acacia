@@ -168,6 +168,11 @@ fn a_playback_channel_plays_its_states_from_the_preview_panel() {
     let (near, far) = import_two_clip_rig(&temp, &thread);
     let near_node = clip_node(&thread, near, 0.0);
     let far_node = clip_node(&thread, far, 200.0);
+    // Keep row controls above the minimap overlay in the bottom-right corner.
+    thread
+        .handle()
+        .with_session(|session| session.graphs_mut().set_graph_viewport([-200.0, -260.0], 1.0))
+        .unwrap();
     let channel = created(&mut app, &thread, Keys::NODE_PLAYBACK_CHANNEL);
     let list = property_key(channel.id, Keys::PROPERTY_STATES);
     for _ in 0..2 {
@@ -187,7 +192,7 @@ fn a_playback_channel_plays_its_states_from_the_preview_panel() {
             let view = session.graphs().graph_snapshot().unwrap().view;
             session
                 .graphs_mut()
-                .set_graph_viewport([view.pan[0], view.pan[1] - 300.0], view.zoom)
+                .set_graph_viewport([view.pan[0], -500.0], view.zoom)
         })
         .unwrap();
     run_until_idle(&mut app);

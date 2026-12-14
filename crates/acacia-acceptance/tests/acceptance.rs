@@ -50,8 +50,6 @@ impl parser::Parser<Vec<Feature>> for SnapshotParser {
 
 fn main() {
     editor_registry::install(|_registry| {
-        #[cfg(feature = "shell-overlays")]
-        acacia_editor_app::register(_registry);
         #[cfg(all(unix, feature = "world-view-tests", not(feature = "acacia-rendering3d")))]
         acacia_rendering3d_editor::register(_registry);
     });

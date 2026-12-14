@@ -464,7 +464,9 @@ _lint-editor *args:
         --features acacia-editor/import-worker-fixtures \
         --features acacia-editor-integration/package-parity \
         --features acacia-editor-integration/project-tests \
+        --features acacia-editor-integration/inspection-test-support \
         --features acacia-editor-integration/import-worker-fixtures \
+        --features acacia-editor-integration/editor-shell \
         --features acacia-editor-integration/acacia-animation2d \
         --features acacia-editor-integration/acacia-animation3d \
         --features acacia-editor-integration/acacia-audio \
@@ -479,7 +481,10 @@ _lint-editor *args:
         --features acacia-editor-integration/acacia-rendering \
         --features acacia-editor-integration/acacia-rendering2d \
         --features acacia-editor-integration/acacia-rendering3d \
+        --features acacia-editor-integration/acacia-terrain2d \
         --features acacia-editor-integration/acacia-tilemap \
+        --features acacia-editor-integration/acacia-tilemap3d \
+        --features acacia-editor-integration/acacia-timeline \
         --features acacia-editor-integration/acacia-tweening \
         --features acacia-editor-integration/acacia-ui \
         --features acacia-editor-integration/acacia-water \

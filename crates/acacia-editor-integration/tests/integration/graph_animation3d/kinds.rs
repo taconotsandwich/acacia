@@ -151,6 +151,12 @@ fn an_element_field_edits_inside_its_list() {
 #[test]
 fn every_kind_shows_its_declared_fields_and_wires_into_the_output() {
     let (_temp, mut app, thread, entity, _source) = fixture();
+    // Pan above the minimap overlay in the bottom-right corner of the graph canvas.
+    thread
+        .handle()
+        .with_session(|session| session.graphs_mut().set_graph_viewport([-200.0, -230.0], 1.0))
+        .unwrap();
+    run_until_idle(&mut app);
     let schema = AnimationGraphSchema::new().schema();
     let port_of = |node: &GraphNode, key: &str| -> PortId {
         node.ports
