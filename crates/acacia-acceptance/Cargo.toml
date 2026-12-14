@@ -23,12 +23,6 @@ harness = false
 test = false
 required-features = ["harness"]
 
-# The tests spanning packages no single crate's package reaches, each module
-# gated on the features it needs.
-[[test]]
-name = "integration"
-path = "tests/integration/main.rs"
-
 [features]
 gpu-timings = ["acacia-rendering", "acacia-render/profiler-gpu"]
 acacia-navigation = [
@@ -39,11 +33,6 @@ acacia-navigation = [
     "acacia?/acacia-navigation",
     "acacia-editor-shaders?/acacia-navigation",
 ]
-world-view-tests = ["acacia-rendering-editor/test-control", "acacia-rendering-editor/rendering3d-test-support", "dep:acacia-rendering3d-editor", "acacia-rendering3d-editor/world-view", "acacia-editor-shaders/acacia-rendering3d", "dep:acacia-editor", "dep:acacia-gizmos", "dep:acacia-window", "dep:acacia-editor-host", "acacia-editor-host/test-support", "acacia-rendering-editor?/test-support", "acacia-rendering-editor?/ui-test-support", "dep:acacia-editor-test-support", "dep:image", "dep:acacia-gpu-test-support", "acacia-tweening-editor?/host"]
-world-view-environment3d-tests = ["world-view-tests", "acacia-rendering-editor/environment3d-test-support"]
-world-view-post-tests = ["world-view-tests", "acacia-rendering-editor/post-test-support"]
-project-tests = ["package-parity", "acacia-editor-runtime?/editor-project-tests", "acacia-rendering3d-editor?/project-tests", "dep:acacia-test"]
-package-parity = [ "acacia-editor", "acacia-audio", "acacia-rendering", "dep:acacia-editor-host", "acacia-editor-runtime?/test-support", "acacia-rendering-editor?/test-support", "dep:acacia-editor-manifest", "dep:acacia-gpu-test-support", "dep:image"]
 # The tests that drive the editor and its package editors through a live
 # editor host, whose project loads import with the fixture worker, the host's
 # route schema snapshot, and the play sessions the tests read back.
@@ -668,12 +657,10 @@ acacia-http-server = [
 acacia-environment = { path = "../acacia-environment", default-features = false, features = ["runtime"], optional = true }
 acacia-environment3d-editor = { path = "../acacia-environment3d-editor", optional = true }
 acacia-gizmos = { path = "../acacia-gizmos", optional = true }
-acacia-editor-test-support = { path = "../acacia-editor-test-support", features = ["world-view", "import-fixtures", "ui-fixtures"], optional = true }
 acacia-light2d = { path = "../acacia-light2d", optional = true }
 acacia-light3d = { path = "../acacia-light3d", optional = true }
 acacia-editor-shaders = { path = "../acacia-editor-shaders", default-features = false, optional = true }
 acacia-video = { path = "../acacia-video", default-features = false, features = ["ui", "audio"], optional = true }
-acacia-test = { path = "../acacia-test", features = ["native"], optional = true }
 acacia-rendering-editor = { path = "../acacia-rendering-editor", optional = true }
 acacia-rendering3d-editor = { path = "../acacia-rendering3d-editor", optional = true }
 acacia-rendering2d-editor = { path = "../acacia-rendering2d-editor", optional = true }

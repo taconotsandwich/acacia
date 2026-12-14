@@ -45,10 +45,7 @@ impl parser::Parser<Vec<Feature>> for SnapshotParser {
 }
 
 fn main() {
-    editor_registry::install(|_registry| {
-        #[cfg(all(unix, feature = "world-view-tests", not(feature = "acacia-rendering3d")))]
-        acacia_rendering3d_editor::register(_registry);
-    });
+    editor_registry::install(|_registry| {});
     if !rejection_controls::is_rejection_child() {
         rejection_controls::run().unwrap_or_else(|error| {
             eprintln!("acceptance rejection controls failed: {error}");

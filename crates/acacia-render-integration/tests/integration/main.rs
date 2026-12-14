@@ -7,8 +7,14 @@ mod capture_outputs;
 #[cfg(feature = "acacia-rendering3d")]
 #[path = "../../../acacia-shader-test-support/src/fixtures/lighting.rs"]
 mod lighting;
+#[cfg(feature = "acacia-rendering")]
+mod package_shaders;
+#[cfg(feature = "acacia-rendering")]
+mod shader_library;
 #[cfg(any(feature = "acacia-rendering3d", feature = "acacia-tilemap"))]
 mod shader_scenes;
+#[cfg(feature = "acacia-rendering")]
+mod shader_selection;
 #[cfg(feature = "acacia-rendering3d")]
 #[path = "../../../acacia-shader-test-support/src/fixtures/uniform_sky.rs"]
 mod uniform_sky;

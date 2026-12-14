@@ -61,6 +61,7 @@ acacia-rendering = [
     "dep:acacia-shader-groups",
     "dep:acacia-shader-test-support",
     "dep:acacia-vfx",
+    "dep:acacia-vfx-shader-aot",
     "acacia-render/authoring",
     "acacia-render/immediate",
     "acacia-render/shader-authoring",
@@ -72,6 +73,7 @@ acacia-window = [
 acacia-post = [
     "acacia-rendering",
     "dep:acacia-post",
+    "dep:acacia-post-shader-aot",
     "acacia-post/shader-authoring",
 ]
 acacia-ui = [
@@ -82,6 +84,7 @@ acacia-ui = [
     "dep:acacia-ui-mount",
     "dep:acacia-ui-paint",
     "dep:acacia-ui-text",
+    "dep:acacia-ui-shader-aot",
     "acacia-render2d?/ui-integration",
     "acacia-ui/authoring",
     "acacia-ui-paint/shader-authoring",
@@ -91,6 +94,7 @@ acacia-rendering2d = [
     "acacia-rendering",
     "dimension-2d",
     "dep:acacia-render2d",
+    "dep:acacia-rendering2d-shader-aot",
     "acacia-render2d/render",
     "acacia-render2d/authoring",
     "acacia-render2d/shader-authoring",
@@ -113,6 +117,7 @@ acacia-rendering3d = [
 acacia-lighting2d = [
     "acacia-rendering2d",
     "dep:acacia-light2d",
+    "dep:acacia-lighting2d-shader-aot",
     "acacia-render2d/lighting-2d",
     "acacia-light2d/authoring",
     "acacia-light2d/shader-authoring",
@@ -120,14 +125,20 @@ acacia-lighting2d = [
 acacia-tilemap = [
     "acacia-rendering2d",
     "dep:acacia-tilemap",
+    "dep:acacia-tilemap-shader-aot",
     "acacia-tilemap/render",
     "acacia-tilemap/tilemap2d",
     "acacia-tilemap/authoring",
     "acacia-tilemap/shader-authoring",
 ]
+acacia-terrain2d = [
+    "acacia-rendering2d",
+    "dep:acacia-terrain2d-shader-aot",
+]
 acacia-terrain3d = [
     "acacia-rendering3d",
     "dep:acacia-terrain",
+    "dep:acacia-terrain3d-shader-aot",
     "acacia-terrain/terrain3d",
     "acacia-terrain/render-3d",
     "acacia-terrain/shader-authoring",
@@ -135,6 +146,7 @@ acacia-terrain3d = [
 acacia-environment3d = [
     "acacia-rendering3d",
     "dep:acacia-environment",
+    "dep:acacia-environment3d-shader-aot",
     "acacia-environment/runtime-render",
     "acacia-environment/shader-authoring",
 ]
@@ -155,6 +167,10 @@ acacia-cloth = [
     "dep:acacia-cloth",
     "acacia-cloth/runtime-render",
 ]
+acacia-water = [
+    "acacia-rendering3d",
+    "dep:acacia-water-shader-aot",
+]
 
 [dependencies]
 acacia-app = { path = "../acacia-app" }
@@ -167,10 +183,12 @@ acacia-zone = { path = "../acacia-zone" }
 acacia-animation3d = { path = "../acacia-animation3d", default-features = false, optional = true }
 acacia-cloth = { path = "../acacia-cloth", default-features = false, optional = true }
 acacia-environment = { path = "../acacia-environment", optional = true }
+acacia-environment3d-shader-aot = { path = "../acacia-environment3d-shader-aot", optional = true }
 acacia-gizmos = { path = "../acacia-gizmos", optional = true }
 acacia-gpu = { path = "../acacia-gpu", default-features = false, optional = true }
 acacia-gpu-test-support = { path = "../acacia-gpu-test-support", optional = true }
 acacia-light2d = { path = "../acacia-light2d", optional = true }
+acacia-lighting2d-shader-aot = { path = "../acacia-lighting2d-shader-aot", optional = true }
 acacia-light3d = { path = "../acacia-light3d", features = ["shader-authoring"], optional = true }
 acacia-line = { path = "../acacia-line", features = ["shader-authoring"], optional = true }
 acacia-material = { path = "../acacia-material", features = ["shader-authoring"], optional = true }
@@ -178,10 +196,12 @@ acacia-mesh = { path = "../acacia-mesh", optional = true }
 acacia-particles2d = { path = "../acacia-particles2d", optional = true }
 acacia-particles3d = { path = "../acacia-particles3d", optional = true }
 acacia-post = { path = "../acacia-post", optional = true }
+acacia-post-shader-aot = { path = "../acacia-post-shader-aot", optional = true }
 acacia-render = { path = "../acacia-render", optional = true }
 acacia-render2d = { path = "../acacia-render2d", default-features = false, optional = true }
 acacia-render3d = { path = "../acacia-render3d", optional = true }
 acacia-rendering-shader-aot = { path = "../acacia-rendering-shader-aot", optional = true }
+acacia-rendering2d-shader-aot = { path = "../acacia-rendering2d-shader-aot", optional = true }
 acacia-rendering3d-shader-aot = { path = "../acacia-rendering3d-shader-aot", optional = true }
 acacia-rhi = { path = "../acacia-rhi", optional = true }
 acacia-rhi-wgpu = { path = "../acacia-rhi-wgpu", optional = true }
@@ -190,14 +210,20 @@ acacia-shader-aot = { path = "../acacia-shader-aot", default-features = false, o
 acacia-shader-groups = { path = "../acacia-shader-groups", optional = true }
 acacia-shader-test-support = { path = "../acacia-shader-test-support", optional = true }
 acacia-terrain = { path = "../acacia-terrain", optional = true }
+acacia-terrain2d-shader-aot = { path = "../acacia-terrain2d-shader-aot", optional = true }
+acacia-terrain3d-shader-aot = { path = "../acacia-terrain3d-shader-aot", optional = true }
 acacia-tilemap = { path = "../acacia-tilemap", default-features = false, optional = true }
+acacia-tilemap-shader-aot = { path = "../acacia-tilemap-shader-aot", optional = true }
 acacia-ui = { path = "../acacia-ui", default-features = false, optional = true }
 acacia-ui-compiler = { path = "../acacia-ui-compiler", features = ["authoring"], optional = true }
 acacia-ui-core = { path = "../acacia-ui-core", default-features = false, features = ["authoring"], optional = true }
 acacia-ui-mount = { path = "../acacia-ui-mount", optional = true }
 acacia-ui-paint = { path = "../acacia-ui-paint", optional = true }
+acacia-ui-shader-aot = { path = "../acacia-ui-shader-aot", optional = true }
 acacia-ui-text = { path = "../acacia-ui-text", optional = true }
 acacia-vfx = { path = "../acacia-vfx", default-features = false, features = ["shader-authoring"], optional = true }
+acacia-vfx-shader-aot = { path = "../acacia-vfx-shader-aot", optional = true }
+acacia-water-shader-aot = { path = "../acacia-water-shader-aot", optional = true }
 acacia-window = { path = "../acacia-window", default-features = false, optional = true }
 bytemuck.workspace = true
 glam.workspace = true

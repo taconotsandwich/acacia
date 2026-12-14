@@ -37,7 +37,7 @@ Package: none. Zone: tooling.
 | `compiled` | `emit_compiled_packages` for build scripts and `first_uncompiled_package` for hosts that refuse a package they lack |
 | `profiles`, `editor_build_plan`, `manifest` | Editor build profiles and `*` expansion; `resolve_editor_build_plan`; `EditorPackageBuildManifest` (`editor-package-build.json`) |
 | `managed`, `managed_sources` | C# defines per package and the editor engine assembly sniff; `ManagedSourceCatalog` and the generated props; `src/managed_sources/props_check.rs` |
-| `editor_crate_links`, `package_ffi_links` | Generated `package_editors.rs` modules (including `LinkedPackageEditor` entries for `EditorApp`), acceptance link tables, and `crates/acacia-script-cs/src/package_ffi.rs` |
+| `editor_crate_links`, `package_ffi_links` | Generated `package_editors.rs` modules (including `LinkedPackageEditor` entries for `EditorApp`), acceptance link tables, `acacia-render-integration`'s `package_shaders.rs`, and `crates/acacia-script-cs/src/package_ffi.rs` |
 | `platform` | `PLATFORM_BUILD_TARGETS` and `host_platform_package_id` |
 | `cargo_workspace` | `CargoWorkspace`: the workspace manifest model, resolving features the way Cargo does without running it |
 | `feature_sync` | `ENGINE_PACKAGE_FEATURE_CONTEXTS`, the sync and contract reports; `src/feature_sync/contracts/` holds each contract |

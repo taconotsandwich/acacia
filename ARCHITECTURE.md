@@ -94,7 +94,7 @@ generates what they say about packages from the two catalogs:
 | Package feature sections | `acacia-runtime`, `acacia-import`, `acacia-script-cs`, `acacia-editor-manifest`, `acacia-editor-cli`, `acacia-play-child`, `acacia-import-cli`, `acacia-build`, `acacia-run`, `acacia-test-runner`, `acacia-cli`, `acacia-editor-shaders`, `acacia-editor-app`, `acacia`, `acacia-acceptance` |
 | Registration of each package's editor crates | `src/package_editors.rs` in `acacia-editor-app`, `acacia-editor-cli` and `acacia-play-child` |
 | Registration of each package's `-ffi` crate | `crates/acacia-script-cs/src/package_ffi.rs` |
-| Linked packages and their shaders for acceptance | `crates/acacia-acceptance/src/linked_packages.rs`, `crates/acacia-acceptance/tests/integration/package_shaders.rs` |
+| Linked packages and their shaders | `crates/acacia-acceptance/src/linked_packages.rs`, `crates/acacia-render-integration/tests/integration/package_shaders.rs` |
 | The C# sources of each package | `dotnet/Acacia/{Engine,Editor}/Acacia.{Engine,Editor}.PackageSources.props`, and a `.PackageSources.props` beside each C# test project |
 
 The editor engine profiles (`core`, `editor-core`, `2d`, `3d`, `headless`,
