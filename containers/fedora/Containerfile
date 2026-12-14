@@ -47,7 +47,8 @@
 # anything is installed. Each stage copies only the file of pins it reads, so
 # a pin change leaves every other stage cached. packages.list is packages.txt
 # without its comments and blank lines, so a comment edit leaves the package
-# layer cached. image.env records every version for /etc/acacia-image.env.
+# layer cached, with the Mesa, LLVM, QEMU and Valgrind packages named at their
+# pinned versions. image.env records every version for /etc/acacia-image.env.
 FROM docker.io/library/fedora:45 AS pins
 RUN if [ "$(uname -m)" != x86_64 ]; then echo "this image is x86_64 only, not $(uname -m)" >&2; exit 1; fi
 COPY .config/dev-tools.toml .config/nextest.toml containers/fedora/packages.txt \
@@ -142,6 +143,13 @@ RUN set -euo pipefail \
     && rust="$(value channel rust-toolchain.toml)" \
     && if [ -z "$rust" ]; then echo "no channel in rust-toolchain.toml" >&2; exit 1; fi \
     && for env in jdk android gradle browser dotnet prebuilt crates miri llvmpipe qemu valgrind rustup; do . "./$env.env"; done \
+    && sed -i -E \
+        -e "s/^(mesa-.*)/\1-$llvmpipe_mesa/" \
+        -e "s/^(qemu-.*)/\1-$qemu/" \
+        -e "s/^(valgrind.*)/\1-$valgrind/" \
+        packages.list \
+    && printf '%s\n' "mesa-dri-drivers-$llvmpipe_mesa" "mesa-libgbm-$llvmpipe_mesa" "llvm-libs-$llvmpipe_llvm" \
+        >>packages.list \
     && gradle="${gradle_url##*/gradle-}" \
     && gradle="${gradle%-*}" \
     && printf '%s\n' \
@@ -477,23 +485,23 @@ ENV LANG=en_US.UTF-8 \
 # manifest alone reports VK_ERROR_INCOMPATIBLE_DRIVER ten times in one run of a
 # single crate's tests. Drop the manifests the loader can never use.
 #
-# The layer also copies the llvmpipe, QEMU and Valgrind pins, which nothing
-# in it reads: a Mesa, LLVM, QEMU or Valgrind pin change installs the packages
-# again. dnf --refresh brings the versions the image smoke test checks for,
-# where a cached layer would keep the ones it installed before.
+# packages.list names the Mesa, LLVM, QEMU and Valgrind packages at their
+# pinned versions, so a pin change installs them again. Fedora's mirrors keep
+# only a package's release and its newest update, so the layer first installs
+# fedora-repos-archive, whose update archive keeps every update: a pinned
+# version still installs once a newer one ships. dnf --refresh brings the
+# current versions of the packages nothing pins.
 COPY --from=pins /pins/packages.list /tmp/acacia/packages.list
-COPY --from=pins /pins/llvmpipe.env /tmp/acacia/llvmpipe.env
-COPY --from=pins /pins/qemu.env /tmp/acacia/qemu.env
-COPY --from=pins /pins/valgrind.env /tmp/acacia/valgrind.env
 RUN --mount=type=cache,id=acacia-dnf,target=/var/cache/libdnf5,sharing=locked \
     set -euo pipefail \
+    && dnf -y install --refresh --setopt=keepcache=True --setopt=install_weak_deps=False fedora-repos-archive \
     && dnf -y install --refresh --setopt=keepcache=True --setopt=install_weak_deps=False \
         $(cat /tmp/acacia/packages.list) \
         procps-ng findutils which ca-certificates tar gzip zstd curl jq \
         libicu krb5-libs glibc-langpack-en nodejs \
         at-spi2-atk at-spi2-core atk cairo cups-libs expat libdrm libXcomposite \
-        libXdamage libXext libXfixes mesa-libgbm nspr nss pango \
-        kwin-wayland mesa-dri-drivers pipewire wireplumber xorg-x11-server-Xwayland \
+        libXdamage libXext libXfixes nspr nss pango \
+        kwin-wayland pipewire wireplumber xorg-x11-server-Xwayland \
     && setcap -r "$(command -v kwin_wayland)" \
     && for icd in asahi broadcom freedreno panfrost powervr_mesa; do \
            rm -f "/usr/share/vulkan/icd.d/${icd}_icd."*.json; \

@@ -5,8 +5,9 @@
 # images or `just vendor tools` download for the tool it names, on the platform
 # named in the upstream archive; the `libclang` keys pin the LLVM release
 # whose libclang bindgen loads. The `llvmpipe-` keys pin Mesa and LLVM, and
-# `qemu` and `valgrind` pin QEMU and Valgrind; the Fedora image's smoke test
-# checks those package versions, and `just vendor tools` builds the same QEMU
+# `qemu` and `valgrind` pin QEMU and Valgrind; the Fedora image installs those
+# package versions, from Fedora's update archive once newer ones ship, and its
+# smoke test checks them. `just vendor tools` builds the same QEMU
 # from its source archive. The `ninja-` keys pin the program that build runs,
 # `dtc` pins the device tree compiler source QEMU's build takes as its libfdt
 # (the revision `subprojects/dtc.wrap` names), and `wheel` pins the Python
