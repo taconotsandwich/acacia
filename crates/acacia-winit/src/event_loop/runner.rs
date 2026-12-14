@@ -19,6 +19,7 @@ fn finish_event_loop_run(
 #[cfg(not(target_arch = "wasm32"))]
 pub fn run(app: App) -> Result<(), WinitError> {
     let mut app = AppOwner::new(app);
+    #[cfg(not(target_os = "ios"))]
     if requested_exit_code(&app).is_some() {
         return finish_event_loop_run(&mut app, Ok(()));
     }
