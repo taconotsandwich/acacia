@@ -465,3 +465,57 @@ fn actual_physics_ffi_types_use_managed_names_and_aligned_entity_fields() {
         Some("!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN2D")
     );
 }
+
+#[test]
+fn tilemap3d_managed_component_is_package_guarded() {
+    let model = ApiModel::load_str(
+        r#"
+            [[managed_components]]
+            id = 82
+            name = "Tilemap3D"
+            enableable = true
+            csharp_type = "global::Acacia.Engine.Tilemap3D.Tilemap3D"
+            csharp_bases = ["Component"]
+        "#,
+    )
+    .unwrap();
+
+    let files = emit_csharp_managed_component_kinds(&model);
+    let (_, content) = &files[0];
+
+    assert!(
+        content.contains(concat!(
+            "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP3D\n",
+            "        RegisterNativeKind<global::Acacia.Engine.Tilemap3D.Tilemap3D>(ManagedComponentKind.Tilemap3D);\n",
+            "#endif",
+        )),
+        "{content}"
+    );
+}
+
+#[test]
+fn collection_ffi_types_are_package_guarded() {
+    let model = ApiModel::load_workspace(&crate::api_sources::workspace_root()).unwrap();
+    let files = emit_csharp_ffi_types(&model);
+    let (_, content) = &files[0];
+
+    for declaration in [
+        "internal struct FfiAabb3D",
+        "internal struct FfiSpatialHandle",
+        "internal struct FfiBvhHandle",
+        "internal struct FfiNearestResult",
+        "internal struct FfiRayHit",
+    ] {
+        assert!(
+            content.contains(&format!(
+                concat!(
+                    "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COLLECTIONS\n",
+                    "[StructLayout(LayoutKind.Sequential)]\n",
+                    "{declaration}",
+                ),
+                declaration = declaration
+            )),
+            "missing collections package guard for {declaration}"
+        );
+    }
+}

@@ -402,3 +402,51 @@ assert(outbound.join(",") === "9,2,6,5,3", `outbound bytes ${outbound}`);
         ));
         assert!(!content.contains("fixedBytes: 16"));
     }
+
+    #[test]
+    fn bridge_passes_enums_as_scalars_and_multi_field_structs_by_value_pointer() {
+        let model = ApiModel::load_str(
+            r#"
+            [[types]]
+            name = "f32"
+            kind = "primitive"
+
+            [[types]]
+            name = "Mode"
+            kind = "enum"
+            repr = "u8"
+            variants = ["Fast", "Exact"]
+
+            [[types]]
+            name = "Pair"
+            kind = "struct"
+            fields = [
+                { name = "x", type = "f32" },
+                { name = "y", type = "f32" },
+            ]
+
+            [[functions]]
+            name = "acacia_apply_pair"
+            returns = "void"
+            params = [
+                { name = "mode", type = "Mode" },
+                { name = "pair", type = "Pair" },
+            ]
+        "#,
+        )
+        .unwrap();
+
+        let c = emit_web_bridge_c(&model);
+        assert!(
+            c.contains(
+                "EM_JS(void, __acacia_web_acacia_apply_pair, (acacia_mode_t mode, const acacia_pair_t* pair)"
+            ),
+            "{c}"
+        );
+        assert!(c.contains("__acacia_web_acacia_apply_pair(mode, &pair);"), "{c}");
+
+        let js = emit_web_bridge_js(&model);
+        let spec = js_function_spec(&js, "acacia_apply_pair");
+        assert!(spec.contains("{ kind: \"scalar\", type: \"i32\" },"), "{spec}");
+        assert!(spec.contains("{ kind: \"valuePtr\", size: 8, align: 4 },"), "{spec}");
+    }
