@@ -34,8 +34,7 @@ Package: none. Zone: dev.
 
 Test-side files: `tests/acceptance.rs` with `tests/acceptance/` and
 `tests/steps/` (the runner and step definitions), `tests/features/`,
-`tests/fixtures/`, `tests/integration/`, `tests/tween_camera_allocations.rs`
-and `benches/`.
+`tests/fixtures/`, `tests/integration/` and `benches/`.
 
 ## Key types
 

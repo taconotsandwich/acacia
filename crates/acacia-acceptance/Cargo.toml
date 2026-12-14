@@ -34,10 +34,6 @@ required-features = ["harness"]
 name = "integration"
 path = "tests/integration/main.rs"
 
-[[test]]
-name = "tween_camera_allocations"
-required-features = ["acacia-tweening", "acacia-rendering2d", "acacia-rendering3d"]
-
 [[bench]]
 name = "render_pass_costs"
 path = "benches/render_pass_costs.rs"

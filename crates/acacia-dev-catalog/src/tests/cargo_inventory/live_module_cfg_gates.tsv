@@ -71,7 +71,6 @@ acacia-acceptance	integration	tilemap_palette	+shell-overlays
 acacia-acceptance	integration	tilemap_physics2d	all(+acacia-physics2d,+acacia-tilemap)
 acacia-acceptance	integration	timeline_animation3d	all(+acacia-animation3d,+acacia-timeline,+import-worker-fixtures)
 acacia-acceptance	integration	timeline_rendering	all(+acacia-editor,+acacia-rendering,+acacia-timeline)
-acacia-acceptance	integration	tween_camera_targets	all(+acacia-rendering2d,+acacia-rendering3d,+acacia-tweening)
 acacia-acceptance	integration	ui_ux_snapshots	all(+acacia-rendering3d,+acacia-ui,+import-worker-fixtures)
 acacia-acceptance	integration	ui_video_source	all(+acacia-ui,+acacia-video)
 acacia-acceptance	integration	uniform_sky	+acacia-rendering3d
@@ -201,6 +200,7 @@ acacia-tilemap	integration	shader_parse	+shader-authoring
 acacia-tilemap	integration	tilemap3d	all(+authoring,+tilemap3d)
 acacia-tween	integration	audio_targets	+audio
 acacia-tween	integration	boundary_equivalence	+dimension-3d
+acacia-tween	integration	camera_targets	all(+camera-2d,+camera-3d)
 acacia-tween	integration	capacity_lifecycle	+dimension-3d
 acacia-tween	integration	channels	+dimension-3d
 acacia-tween	integration	direct_starts	+dimension-3d

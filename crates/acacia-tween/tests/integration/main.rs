@@ -21,6 +21,9 @@ mod awaiting;
 #[cfg(feature = "dimension-3d")]
 mod boundary_equivalence;
 
+#[cfg(all(feature = "camera-2d", feature = "camera-3d"))]
+mod camera_targets;
+
 mod capacity;
 
 #[cfg(feature = "dimension-3d")]

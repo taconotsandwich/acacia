@@ -19,7 +19,6 @@ fn live_source_cfg_inventory_pins_feature_and_platform_projection() {
         projected,
         [
             "acacia-acceptance:acacia_acceptance:+harness",
-            "acacia-acceptance:tween_camera_allocations:all(+acacia-rendering2d,+acacia-rendering3d,+acacia-tweening)",
             "acacia-audio:asio_driver:+asio",
             "acacia-audio:asio_runtime:+asio",
             "acacia-audio:jack_driver:+jack",
@@ -40,6 +39,7 @@ fn live_source_cfg_inventory_pins_feature_and_platform_projection() {
             "acacia-script-cs:dotnet_hosting:+dotnet",
             "acacia-script-cs:script_lifecycle:+dotnet",
             "acacia-tween:admission_storage:+dimension-3d",
+            "acacia-tween:camera_allocations:all(+camera-2d,+camera-3d)",
             "acacia-tween:hierarchy_reprovisioning:+dimension-3d",
             "acacia-tween:material_targets:+material",
             "acacia-tween:performance:+dimension-3d",

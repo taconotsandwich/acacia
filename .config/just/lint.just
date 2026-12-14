@@ -363,6 +363,8 @@ _lint-runtime *args:
         --features acacia-tilemap/shader-authoring \
         --features acacia-tilemap/tilemap3d \
         --features acacia-tilemap-shader-aot/acacia-tilemap3d \
+        --features acacia-tween/camera-2d \
+        --features acacia-tween/camera-3d \
         --features acacia-tween/dimension-3d \
         --features acacia-tween-ffi/dimension-3d \
         --features acacia-tween/profiler \

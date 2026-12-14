@@ -123,13 +123,6 @@ mod core_vertical;
 ))]
 mod managed_play;
 
-#[cfg(all(
-    feature = "acacia-tweening",
-    feature = "acacia-rendering2d",
-    feature = "acacia-rendering3d"
-))]
-mod tween_camera_targets;
-
 // Each module below spans two packages.
 #[cfg(all(feature = "acacia-rendering2d", feature = "acacia-rendering3d"))]
 #[cfg(feature = "world-view-rendering2d-tests")]
