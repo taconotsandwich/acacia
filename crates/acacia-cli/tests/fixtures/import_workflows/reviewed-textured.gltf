@@ -1,0 +1,108 @@
+{
+  "asset": {
+    "version": "2.0",
+    "generator": "acacia-c9-hand-authored"
+  },
+  "scene": 0,
+  "scenes": [
+    {
+      "name": "ReviewedScene",
+      "nodes": [0]
+    }
+  ],
+  "nodes": [
+    {
+      "name": "ReviewedRoot",
+      "children": [1]
+    },
+    {
+      "name": "ReviewedTriangle",
+      "mesh": 0
+    }
+  ],
+  "meshes": [
+    {
+      "name": "ReviewedMesh",
+      "primitives": [
+        {
+          "attributes": {
+            "POSITION": 1,
+            "TEXCOORD_0": 2
+          },
+          "indices": 0,
+          "material": 0
+        }
+      ]
+    }
+  ],
+  "materials": [
+    {
+      "name": "ReviewedMaterial",
+      "pbrMetallicRoughness": {
+        "baseColorFactor": [0.25, 0.5, 0.75, 1.0],
+        "baseColorTexture": {
+          "index": 0
+        },
+        "metallicFactor": 0.125,
+        "roughnessFactor": 0.625
+      }
+    }
+  ],
+  "textures": [
+    {
+      "name": "ReviewedTexture",
+      "source": 0
+    }
+  ],
+  "images": [
+    {
+      "name": "ReviewedImage",
+      "uri": "textures/reviewed-red.png"
+    }
+  ],
+  "accessors": [
+    {
+      "bufferView": 0,
+      "componentType": 5123,
+      "type": "SCALAR",
+      "count": 3
+    },
+    {
+      "bufferView": 1,
+      "componentType": 5126,
+      "type": "VEC3",
+      "count": 3,
+      "min": [0.0, 0.0, 0.0],
+      "max": [1.0, 1.0, 0.0]
+    },
+    {
+      "bufferView": 2,
+      "componentType": 5126,
+      "type": "VEC2",
+      "count": 3
+    }
+  ],
+  "bufferViews": [
+    {
+      "buffer": 0,
+      "byteOffset": 0,
+      "byteLength": 6
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 8,
+      "byteLength": 36
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 44,
+      "byteLength": 24
+    }
+  ],
+  "buffers": [
+    {
+      "uri": "reviewed-geometry.bin",
+      "byteLength": 68
+    }
+  ]
+}

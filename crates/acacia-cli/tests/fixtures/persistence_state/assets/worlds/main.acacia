@@ -1,0 +1,11 @@
+[node_file]
+id = "55c92b9f-7bb1-4dd6-8908-8f642c2a7011"
+name = "main"
+format_version = 0
+
+[[node]]
+id = "5b9f756a-92a1-421c-a2ce-d9df0215d722"
+name = "Root"
+dimension = "general"
+
+[node.scripts."persistence_game::SaveProbe"]

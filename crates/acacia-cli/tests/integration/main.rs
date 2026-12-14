@@ -2,17 +2,23 @@
 
 #[cfg(feature = "build")]
 mod android_export;
+#[allow(dead_code)]
+mod cli_support;
 mod command_output;
 #[cfg(all(unix, feature = "editor"))]
 mod editor_sessions;
 #[allow(dead_code)]
 mod export_support;
+#[cfg(all(feature = "import", feature = "acacia-import-gltf"))]
+mod import_workflows;
 #[cfg(feature = "build")]
 mod ios_export;
 #[cfg(all(target_os = "linux", feature = "build", feature = "acacia-rendering"))]
 mod linux_export;
 mod net_impairment_readiness;
 mod network_manifest;
+#[cfg(all(feature = "build", feature = "acacia-persistence", feature = "scripting-rs"))]
+mod persistence;
 mod pkg_install;
 #[cfg(all(unix, feature = "test", feature = "scripting-rs"))]
 mod project_test_process;

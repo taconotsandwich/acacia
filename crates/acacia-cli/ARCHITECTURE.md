@@ -119,7 +119,10 @@ Package: none. Zone: tooling.
   `acacia-rendering3d`, it checks that probe data is written beside a scene.
 - `tests/integration/` is one binary: `command_output` runs the built
   binary (help, version, check, doctor, trace, watch), `editor_sessions`
-  (`editor`, Unix), `project_test_process` (`test` and `scripting-rs`, Unix),
+  (`editor`, Unix), `import_workflows` (`import` and `acacia-import-gltf`,
+  ignored), `persistence` (`build`, `acacia-persistence` and `scripting-rs`,
+  ignored, driving a server from `tests/fixtures/persistence_state`) via
+  `cli_support`, `project_test_process` (`test` and `scripting-rs`, Unix),
   `android_export` (`build`, ignored), `ios_export` (`build`, ignored),
   `linux_export` (Linux, `build` and `acacia-rendering`, ignored) and
   `web_export` (`build`, ignored) via `export_support`, `network_manifest`,
@@ -131,12 +134,13 @@ Package: none. Zone: tooling.
   `examples/network_workloads.rs` drives the network benchmark.
 - Steps: `breadth.acacia-cli`, `breadth.acacia-cli.editor-sessions`,
   `fast.cli-command-output`, `fast.cli-bake-lighting`,
+  `fast.cli-import-workflows`, `fast.cli-persistence`,
   `fast.test-framework-cli`, `fast.test-framework-cli-process`,
   `release.cli-minimal-build`, `release.cli-default-build`,
   `release.cli-full-build`, `dogfood.backend-conformance`,
   `android.cli-export`, `android.cli-export-device`, `ios.cli-export`,
-  `linux.cli-export`, `web.cli-export`,
-  `formal.reachability.benchmark-workloads`,
+  `linux.cli-export`, `web.cli-export`, `fast.cli-import-workflows`,
+  `fast.cli-persistence`, `formal.reachability.benchmark-workloads`,
   `net.server-base-images`, `net.image-publish`, `net.server-images`,
   `net.kubernetes`, `net.impairment`, `acceptance.fixture-acacia-cli`.
 

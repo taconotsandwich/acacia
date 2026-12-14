@@ -7,6 +7,8 @@ use std::{
     time::{Duration, Instant},
 };
 
+use super::cli_support::stage_cli_import_worker;
+
 /// How long the CLI may take to reach the compiler; its work before the
 /// compiler stretches on a loaded host.
 const COMPILER_ENTRY: Duration = Duration::from_secs(20);
