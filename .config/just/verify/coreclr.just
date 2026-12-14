@@ -99,14 +99,16 @@ coreclr-editor-behavior-authored: coreclr-engine-build
 [private, group("coreclr")]
 [metadata("id=coreclr.editor-managed-play-input", "timeout=600", "host=dev-only-host", "resource=dotnet-output", "kind=libtest", "needs=dotnet", "packages=every")]
 [env("ACACIA_VERIFY_STRICT_CORECLR", "1")]
-coreclr-editor-managed-play-input: coreclr-engine-build
+[metadata("fixtures=import-worker")]
+coreclr-editor-managed-play-input: coreclr-engine-build import-fixture-worker
     cargo test -p acacia-editor-integration --features acacia-editor,acacia-input,acacia-rendering3d,acacia-window --test integration managed_play::input_injection::injected_keys_reach_a_script_via_the_keyboard_api --locked -- --ignored --exact
 
 # In-process CoreCLR Play window, input, and asset server API probes
 [private, group("coreclr")]
 [metadata("id=coreclr.editor-managed-play-runtime-api", "timeout=600", "host=dev-only-host", "resource=dotnet-output", "kind=libtest", "needs=dotnet", "packages=every")]
 [env("ACACIA_VERIFY_STRICT_CORECLR", "1")]
-coreclr-editor-managed-play-runtime-api: coreclr-engine-build
+[metadata("fixtures=import-worker")]
+coreclr-editor-managed-play-runtime-api: coreclr-engine-build import-fixture-worker
     cargo test -p acacia-editor-integration --features acacia-editor,acacia-input,acacia-rendering3d,acacia-window --test integration managed_play::runtime_api_probe::runtime_window_input_and_asset_server_apis --locked -- --ignored --exact
 
 # Terrain 2D point overlay and shape tool managed extension tests
