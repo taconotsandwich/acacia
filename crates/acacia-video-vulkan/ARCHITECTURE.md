@@ -120,7 +120,7 @@ Package: `acacia-video`. Zone: runtime.
 
 - `src/tests/` mirrors the modules. `av1` parses the contract clips and
   `hardware_decode_256.webm` from `crates/acacia-video/src/decode/fixtures/`;
-  `probe`, `session` and `src/tests/session/limits/` need no device.
+  `decoder`, `probe`, `session` and `src/tests/session/limits/` need no device.
 - `backend` and `conformance` share one native-Vulkan `GpuDevice`
   (`gpu_or_skip`), skipped without one unless `ACACIA_REQUIRE_GPU=1`.
   `src/tests/backend/device.rs` reads the device's support apart from the

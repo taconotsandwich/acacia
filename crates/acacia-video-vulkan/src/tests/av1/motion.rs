@@ -2,10 +2,10 @@ use std::sync::Arc;
 
 use acacia_video::{Demuxer, MemorySource};
 
-use super::{parse_points, parse_updated_film_grain};
-use crate::av1::BitReader;
+use super::{GlobalMotion, parse_global_motion, parse_points, parse_updated_film_grain};
 use crate::av1::obu::codec_configuration;
 use crate::av1::sequence::{SequenceHeader, parse_sequence_header};
+use crate::av1::{BitReader, FrameType};
 
 const MP4: &[u8] = include_bytes!("../../../../acacia-video/src/decode/fixtures/contracts/tiny_av1_aac.mp4");
 
@@ -81,4 +81,61 @@ fn parse_points_accepts_strictly_increasing_and_rejects_equal() {
 
     let bytes_bad = [20, 50, 20, 60];
     assert!(parse_points(&mut BitReader::new(&bytes_bad), 2, &mut values, &mut scaling, "point").is_err());
+}
+
+#[test]
+fn global_motion_uses_identity_matrix_and_shifts_primary_reference() {
+    let mut primary = GlobalMotion::default();
+    assert_eq!(primary.params[0], [0, 0, 1 << 16, 0, 0, 1 << 16]);
+
+    primary.params[1][0] = 1 << 13;
+    let mut bits_spec = vec![
+        (1, 1), // ref 1: is_global = 1
+        (0, 1), // is_rot_zoom = 0
+        (1, 1), // is_translation = 1
+        (0, 1), // gm_params[0] subexp first marker = 0
+        (0, 3), // gm_params[0] subexp delta = 0 (preserves reference 1 << 13)
+        (0, 1), // gm_params[1] subexp first marker = 0
+        (0, 3), // gm_params[1] subexp delta = 0
+    ];
+    for _ in 2..8 {
+        bits_spec.push((0, 1)); // is_global = 0
+    }
+    let bytes = pack_bits(&bits_spec);
+    let motion = parse_global_motion(&mut BitReader::new(&bytes), FrameType::Inter, true, Some(&primary))
+        .expect("translation global motion parses");
+    assert_eq!(motion.motion_type[1], 1);
+    assert_eq!(motion.params[1][0], 1 << 13);
+}
+
+#[test]
+fn parse_updated_film_grain_reads_twelve_luma_coeffs_for_lag_two() {
+    let seq = fixture_sequence();
+    let mut items = vec![
+        (1, 4),   // num_y_points = 1
+        (16, 8),  // point_y_value[0]
+        (128, 8), // point_y_scaling[0]
+        (0, 1),   // chroma_scaling_from_luma
+        (0, 4),   // num_cb_points
+        (0, 4),   // num_cr_points
+        (0, 2),   // grain_scaling_minus_8
+        (2, 2),   // ar_coeff_lag = 2 => 2 * 2 * (2 + 1) = 12 luma coeffs
+    ];
+    for coeff in 1..=12 {
+        items.push((coeff, 8));
+    }
+    items.extend([
+        (1, 2), // ar_coeff_shift_minus_6
+        (2, 2), // grain_scale_shift
+        (1, 1), // overlap_flag
+        (1, 1), // clip_to_restricted_range
+    ]);
+    let bytes = pack_bits(&items);
+    let grain = parse_updated_film_grain(&mut BitReader::new(&bytes), &seq, 7).expect("film grain with lag=2 parses");
+    assert_eq!(
+        &grain.ar_coeffs_y_plus_128[..12],
+        &[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+    );
+    assert_eq!(grain.ar_coeff_shift_minus_6, 1);
+    assert_eq!(grain.grain_scale_shift, 2);
 }
