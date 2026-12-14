@@ -113,7 +113,7 @@ gpu-integration-package-parity:
 [env("ACACIA_PROJECT_FRAMES_CLI", justfile_directory() / "target/acacia-dev/acceptance-cli/debug/acacia")]
 [metadata("fixtures=import-worker,play-child")]
 gpu-integration-project-frames: gpu-acacia-cli-fixture import-fixture-worker editor-play-child-fixture
-    cargo test --locked -p acacia-editor-integration --features package-parity --test integration -- project_frames::
+    cargo test --locked -p acacia-editor-integration --all-features --test integration -- project_frames::
 
 # Offscreen Game View, camera effects, sky, water, readiness, and parity frames
 [private, group("gpu")]
