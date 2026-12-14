@@ -450,9 +450,6 @@ impl AcaciaApp {
         {
             windows.insert(WindowState::from_descriptor_for(id, descriptor));
         }
-        if id == PRIMARY_WINDOW_ID && self.app.world.get_resource::<WindowState>().is_none() {
-            self.app.world.insert_resource(WindowState::from_descriptor(descriptor));
-        }
         sync_application_focus(&mut self.app.world);
     }
 }
