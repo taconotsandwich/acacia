@@ -121,6 +121,7 @@ Package: none. Zone: tooling.
 - `tests/integration/` is one binary: `command_output` runs the built
   binary (help, version, check, doctor, trace, watch), `editor_sessions`
   (`editor`, Unix), `project_test_process` (`test` and `scripting-rs`, Unix),
+  `android_export` (`build`, ignored), `ios_export` (`build`, ignored),
   `linux_export` (Linux, `build` and `acacia-rendering`, ignored) and
   `web_export` (`build`, ignored) via `export_support`, `network_manifest`,
   `net_impairment_readiness`, and `server_images`.
@@ -132,8 +133,10 @@ Package: none. Zone: tooling.
   `fast.cli-command-output`, `fast.cli-bake-lighting`,
   `fast.test-framework-cli`, `fast.test-framework-cli-process`,
   `release.cli-minimal-build`, `release.cli-default-build`,
-  `release.cli-full-build`, `dogfood.backend-conformance`, `linux.cli-export`,
-  `web.cli-export`, `formal.reachability.benchmark-workloads`,
+  `release.cli-full-build`, `dogfood.backend-conformance`,
+  `android.cli-export`, `android.cli-export-device`, `ios.cli-export`,
+  `linux.cli-export`, `web.cli-export`,
+  `formal.reachability.benchmark-workloads`,
   `net.server-base-images`, `net.image-publish`, `net.server-images`,
   `net.kubernetes`, `net.impairment`, `acceptance.fixture-acacia-cli`.
 

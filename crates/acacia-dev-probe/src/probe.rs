@@ -18,6 +18,7 @@ mod audio;
 
 const GPU_ADAPTER_ENV: &str = "ACACIA_GPU_TEST_ADAPTER";
 const REQUIRE_AV1_DECODE_ENV: &str = "ACACIA_REQUIRE_AV1_DECODE";
+const ANDROID_DEVICE_ID_ENV: &str = "ACACIA_ACCEPTANCE_ANDROID_DEVICE_ID";
 const IOS_DEVICE_ID_ENV: &str = "ACACIA_ACCEPTANCE_IOS_DEVICE_ID";
 const WINDOWS_DEVICE_ID_ENV: &str = "ACACIA_ACCEPTANCE_WINDOWS_DEVICE_ID";
 const QEMU: Tool = Tool {
@@ -87,6 +88,7 @@ impl ProbePreflight for ProbeKind {
             Self::AudioOutputDevice => classify_audio_output_device(audio::probe()),
             Self::LinuxNetworkIsolation => classify_network_isolation(cached_network_isolation_probe()),
             Self::PackedPlayerHost => packed_player_host_preflight(),
+            Self::AndroidDevice => preflight_target_device(TargetDevice::Android, &mut std::env::var_os),
             Self::IosDevice => preflight_target_device(TargetDevice::Ios, &mut std::env::var_os),
             Self::WindowsDevice => preflight_target_device(TargetDevice::Windows, &mut std::env::var_os),
             Self::LinuxKdeGui => ui_session_preflight(linux_kde_session_unavailable()),
@@ -152,6 +154,7 @@ fn ui_session_preflight(unavailable: Option<String>) -> CapabilityPreflight {
 
 #[derive(Clone, Copy, Debug)]
 enum TargetDevice {
+    Android,
     Ios,
     Windows,
 }
@@ -161,6 +164,10 @@ fn preflight_target_device(
     environment: &mut impl FnMut(&'static str) -> Option<OsString>,
 ) -> CapabilityPreflight {
     let (variable, setup) = match device {
+        TargetDevice::Android => (
+            ANDROID_DEVICE_ID_ENV,
+            "; start an Android emulator or connect a device and export its serial",
+        ),
         TargetDevice::Ios => (IOS_DEVICE_ID_ENV, "; boot an iOS simulator and export its UDID"),
         TargetDevice::Windows => (WINDOWS_DEVICE_ID_ENV, ""),
     };

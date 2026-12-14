@@ -6,7 +6,7 @@ fn args(values: &[&str]) -> Vec<String> {
 
 fn usage() -> String {
     "usage: acacia-dev-probe <gpu-adapter|gpu-bindless-textures|vulkan-av1-decoder|apple-hardware-av1-decoder|\
-     audio-output-device|linux-network-isolation|packed-player-host|ios-device|windows-device|\
+     audio-output-device|linux-network-isolation|packed-player-host|android-device|ios-device|windows-device|\
      linux-kde-gui|macos-gui|chrome-for-testing|qemu|oci-engine|kind|kubectl>"
         .to_owned()
 }
@@ -68,6 +68,7 @@ fn wrong_usage_exits_two_with_the_usage_line_and_probes_nothing() {
 #[test]
 fn device_kinds_read_only_their_target_variable() {
     for (target, variable) in [
+        (TargetDevice::Android, ANDROID_DEVICE_ID_ENV),
         (TargetDevice::Ios, IOS_DEVICE_ID_ENV),
         (TargetDevice::Windows, WINDOWS_DEVICE_ID_ENV),
     ] {
@@ -445,6 +446,11 @@ fn apple_hardware_av1_decoder_capability_is_unavailable_without_decoder_or_apple
 #[test]
 fn unset_target_device_is_unavailable_with_one_fixed_hint_per_target() {
     for (target, expected) in [
+        (
+            TargetDevice::Android,
+            "required target-device capability is unavailable: ACACIA_ACCEPTANCE_ANDROID_DEVICE_ID \
+             is not set; start an Android emulator or connect a device and export its serial",
+        ),
         (
             TargetDevice::Ios,
             "required target-device capability is unavailable: ACACIA_ACCEPTANCE_IOS_DEVICE_ID \

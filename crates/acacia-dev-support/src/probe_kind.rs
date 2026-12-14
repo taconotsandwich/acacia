@@ -7,6 +7,7 @@ pub enum ProbeKind {
     AudioOutputDevice,
     LinuxNetworkIsolation,
     PackedPlayerHost,
+    AndroidDevice,
     IosDevice,
     WindowsDevice,
     LinuxKdeGui,
@@ -19,7 +20,7 @@ pub enum ProbeKind {
 }
 
 impl ProbeKind {
-    pub const ALL: [Self; 16] = [
+    pub const ALL: [Self; 17] = [
         Self::GpuAdapter,
         Self::GpuBindlessTextures,
         Self::VulkanAv1Decoder,
@@ -27,6 +28,7 @@ impl ProbeKind {
         Self::AudioOutputDevice,
         Self::LinuxNetworkIsolation,
         Self::PackedPlayerHost,
+        Self::AndroidDevice,
         Self::IosDevice,
         Self::WindowsDevice,
         Self::LinuxKdeGui,
@@ -47,6 +49,7 @@ impl ProbeKind {
             Self::AudioOutputDevice => "audio-output-device",
             Self::LinuxNetworkIsolation => "linux-network-isolation",
             Self::PackedPlayerHost => "packed-player-host",
+            Self::AndroidDevice => "android-device",
             Self::IosDevice => "ios-device",
             Self::WindowsDevice => "windows-device",
             Self::LinuxKdeGui => "linux-kde-gui",
