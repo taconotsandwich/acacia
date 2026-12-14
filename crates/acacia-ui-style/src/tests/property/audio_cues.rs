@@ -220,3 +220,17 @@ fn parse_css_supports_urls_assets_none_and_optional_volume() {
         )
     );
 }
+
+#[test]
+fn effective_cue_ignores_negative_or_non_finite_inherited_volume() {
+    let mut cues = AudioCues::default();
+    cues.set_slot(AudioCueSlot::Click, AudioCue::url("click.wav").with_volume(0.6));
+
+    cues.volume = -0.5;
+    let (_, negative_vol) = cues.effective_cue(UiEventId::Click, UiEventPhase::End).unwrap();
+    assert!((negative_vol - 0.6).abs() < 1e-6, "negative volume: {negative_vol}");
+
+    cues.volume = f32::INFINITY;
+    let (_, infinite_vol) = cues.effective_cue(UiEventId::Click, UiEventPhase::End).unwrap();
+    assert!((infinite_vol - 0.6).abs() < 1e-6, "infinite volume: {infinite_vol}");
+}

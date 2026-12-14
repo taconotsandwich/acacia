@@ -145,6 +145,7 @@ acacia-ui-paint	crates/acacia-ui-paint/src/feature/world.rs:140:39: replace && w
 acacia-ui-paint	crates/acacia-ui-paint/src/gpu_buffers/frame.rs:148:16: delete ! in UiFrameBuffers::idle	device	needs a GPU device
 acacia-ui-paint	crates/acacia-ui-paint/src/gpu_buffers/path.rs:44:51: replace || with && in UiPathGpuBuffer::upload	device	needs a GPU device
 acacia-ui-paint	crates/acacia-ui-paint/src/material/gpu.rs:572:41: replace == with != in UiMaterialGpuState::resolve_textures	device	needs a GPU device
+acacia-ui-style	crates/acacia-ui-style/src/parser/color.rs:662:29: replace < with <= in hsl_to_rgb	equivalent	only h == 60 takes the other branch, where x equals c exactly, so both return (c, c, 0)
 acacia-ui-text	crates/acacia-ui-text/src/line_break.rs:124:19: replace > with >= in allow_cluster_breaks	equivalent	no output can differ
 acacia-vfx	crates/acacia-vfx/src/render/draw_ring.rs:54:9: replace DrawUniformRing::write -> Result<(), GpuError> with Ok(())	device	DrawUniformRing::new and write take &GpuDevice and &BindGroupLayout
 acacia-vfx	crates/acacia-vfx/src/render/feature.rs:251:5: replace prepare_vfx_output with ()	device	private fn registered only in RenderOutputPreparers; drive_render_pipeline returns early without a GpuDevice

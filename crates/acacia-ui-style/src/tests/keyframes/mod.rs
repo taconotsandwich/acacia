@@ -462,3 +462,29 @@ fn discrete_longhands_compile_flip_at_fifty_percent_and_preserve_underlying_ends
     }
     assert_eq!(at_half.border_style.top, crate::property::BorderStyle::Dashed);
 }
+
+#[test]
+fn discrete_grid_line_keyframes_round_trip_signed_line_numbers() {
+    let base = ComputedStyle {
+        grid_row_placement: crate::property::GridPlacementSpec {
+            start: crate::property::GridEdge::Line(-2),
+            end: crate::property::GridEdge::Auto,
+        },
+        ..ComputedStyle::default()
+    };
+    let timeline = compiled(
+        "@keyframes grid_line { from { grid-row-start: -2; } to { grid-row-start: 3; } }",
+        &base,
+    );
+    assert_eq!(moved(&timeline), ["grid-row-start"]);
+
+    let sample_at = |t: f32| {
+        let mut s = base.clone();
+        for (seg, elapsed) in timeline.segments_at(t) {
+            sample(&mut s, &seg, elapsed);
+        }
+        s.grid_row_placement.start
+    };
+    assert_eq!(sample_at(0.49), crate::property::GridEdge::Line(-2));
+    assert_eq!(sample_at(0.50), crate::property::GridEdge::Line(3));
+}
