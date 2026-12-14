@@ -177,6 +177,7 @@ pub(crate) const GPU_PROBE_TEST_SOURCE_INVENTORY: &[&str] = &[
     "crates/acacia-rendering-editor/src/tests/presented_game_view/shared_frames.rs",
     "crates/acacia-rendering-editor/src/tests/render_tick_gpu.rs",
     "crates/acacia-rendering-editor/src/tests/viewport/capture/convergence.rs",
+    "crates/acacia-cli/tests/integration/linux_editor_hierarchy.rs",
 ];
 
 // Each GPU source and the required steps that run it: one step for a test
@@ -441,4 +442,5 @@ pub(crate) const GPU_SOURCE_BINDINGS: &[(&str, &[&str])] = &[
         "crates/acacia-rendering-editor/src/tests/viewport/capture/convergence.rs",
         &["gpu.project-tests-viewport-capture"],
     ),
+    ("crates/acacia-cli/tests/integration/linux_editor_hierarchy.rs", &["linux.editor-hierarchy"]),
 ];

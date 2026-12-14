@@ -106,6 +106,7 @@ acacia-audio-session-editor	integration	tween_preview	+tweening
 acacia-bindgen	integration	cli	+ui
 acacia-boot	integration	host_callbacks	+bare
 acacia-cli	integration	editor_sessions	+editor
+acacia-cli	integration	linux_editor_hierarchy	all(+acacia-ui,+build,+editor,+scripting-rs)
 acacia-cli	integration	project_test_process	all(+scripting-rs,+test)
 acacia-dylib	integration	native_importer_provenance	+native-importer
 acacia-ecs	integration	transform_2d	+dimension-2d
