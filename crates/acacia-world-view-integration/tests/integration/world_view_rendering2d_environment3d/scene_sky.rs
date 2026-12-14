@@ -4,8 +4,23 @@ use acacia_render3d::ExposureSettings;
 use acacia_render3d::Skybox;
 use acacia_rendering_editor::viewport::ViewportRenderer;
 use acacia_rendering_editor::viewport::test_support::scene_sky::face;
-use acacia_rendering_editor::viewport::test_support::scene_sky::green_pixels;
 use acacia_rendering_editor::viewport::test_support::scene_sky::render_settled;
+
+const SKY_FACE: [u8; 4] = [0, 255, 0, 255];
+const SKY_CHANNEL_TOLERANCE: u8 = 48;
+
+fn sky_pixels(frame: &[u8]) -> usize {
+    frame
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .filter(|[red, green, blue, _]| {
+            red.abs_diff(SKY_FACE[0]) <= SKY_CHANNEL_TOLERANCE
+                && green.abs_diff(SKY_FACE[1]) <= SKY_CHANNEL_TOLERANCE
+                && blue.abs_diff(SKY_FACE[2]) <= SKY_CHANNEL_TOLERANCE
+        })
+        .count()
+}
 
 #[test]
 fn the_scene_view_draws_the_scenes_cubemap_sky() {
@@ -15,9 +30,9 @@ fn the_scene_view_draws_the_scenes_cubemap_sky() {
     };
     let mut r = ViewportRenderer::new_with_gpu(64, 64, gpu);
     let without_sky = render_settled(&mut r);
-    assert_eq!(green_pixels(&without_sky), 0, "the editor clear is not green");
+    assert_eq!(sky_pixels(&without_sky), 0, "the editor clear is not sky-colored");
 
-    let green = face(&r, [0, 255, 0, 255]);
+    let green = face(&r, SKY_FACE);
     // A texel of one leaves the default exposure at one.
     let exposure = ExposureSettings::default();
     let sky = SkyCubemap {
@@ -49,12 +64,12 @@ fn the_scene_view_draws_the_scenes_cubemap_sky() {
     let with_sky = render_settled(&mut r);
     let pixels = with_sky.len() / 4;
     assert!(
-        green_pixels(&with_sky) > pixels / 2,
-        "the sky fills the frame behind the grid: {} of {pixels} pixels are green",
-        green_pixels(&with_sky)
+        sky_pixels(&with_sky) > pixels / 2,
+        "the sky fills the frame behind the grid: {} of {pixels} pixels match sky",
+        sky_pixels(&with_sky)
     );
 
     r.set_view_mode(ViewportViewMode::D2);
     let flat = render_settled(&mut r);
-    assert_eq!(green_pixels(&flat), 0, "the 2D view keeps the editor clear");
+    assert_eq!(sky_pixels(&flat), 0, "the 2D view keeps the editor clear");
 }
