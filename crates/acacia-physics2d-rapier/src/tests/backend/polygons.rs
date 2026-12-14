@@ -148,3 +148,30 @@ fn off_origin_crossing_polygon_is_skipped() {
         "self-intersecting off-origin outline should be skipped"
     );
 }
+
+#[test]
+fn convex_polygons_with_collinear_edge_vertex_keep_a_single_shape_in_both_windings() {
+    let ccw = vec![
+        Vec2::new(-1.0, -1.0),
+        Vec2::new(0.0, -1.0),
+        Vec2::new(1.0, -1.0),
+        Vec2::new(1.0, 1.0),
+        Vec2::new(-1.0, 1.0),
+    ];
+    let cw: Vec<Vec2> = ccw.iter().rev().copied().collect();
+    for vertices in [ccw, cw] {
+        let mut backend = RapierBackend2D::new();
+        let entity = Entity::new(4, 1);
+        backend.sync_entity(
+            entity,
+            &Rigidbody2D::default(),
+            Vec2::ZERO,
+            0.0,
+            Some(&Collider2D::polygon(vertices)),
+            None,
+        );
+        assert!(backend.has_collider(entity));
+        let collider = backend.get_collider(entity).expect("collider present");
+        assert!(collider.shape().as_convex_polygon().is_some());
+    }
+}
