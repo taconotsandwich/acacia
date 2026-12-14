@@ -132,11 +132,11 @@ Package: `acacia-editor`. Zone: tooling.
 
 ## Testing
 
-- `src/tests/`: session thread, route-table snapshots, control, builds,
-  declaration reload, managed editor (fixtures use `acacia-paths` script
-  metadata paths), render ticks, capture, import watcher, play gates,
-  presentation, profiler metrics, world views, gizmos, light handle,
-  viewport overlays, settings pages and Rust extension windows.
+- `src/tests/`: session thread, route snapshots, control, builds,
+  declaration reload, managed editor (`acacia-paths`), render ticks,
+  capture, import watcher, play gates, presentation, profiler metrics,
+  world views, gizmos, light handle, overlays, settings, Rust extensions.
+- `tests/integration/editor_ui_play_imports.rs`: UI reload into Play.
 - Steps: `breadth.acacia-editor-host`, `fast.editor-host-tests`,
   `editor.declaration-reload`, `isolation.editor-host-cli-lint`,
   `isolation.editor-host-ui-lint`, `formal.reachability.benchmark-workloads`.

@@ -254,17 +254,6 @@ mod editor_section_enable;
 #[cfg(all(feature = "acacia-editor", feature = "acacia-tweening"))]
 mod editor_tweening;
 
-// A file written while Play runs reaches the game through a live editor host:
-// the game's canvas shows the UI package's document, which the World View
-// tests' UI fixtures read back.
-#[cfg(all(
-    unix,
-    feature = "import-worker-fixtures",
-    feature = "world-view-tests",
-    feature = "acacia-ui"
-))]
-mod editor_ui_play_imports;
-
 // The editor's UX contract snapshots and its workflows open projects from the
 // default 3D template, whose camera and light come from the 3D rendering
 // package.

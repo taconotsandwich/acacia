@@ -14,7 +14,6 @@ acacia-acceptance	integration	editor_physics3d	all(+acacia-editor,+acacia-physic
 acacia-acceptance	integration	editor_rendering_dimensions	all(+acacia-editor,+acacia-rendering2d,+acacia-rendering3d)
 acacia-acceptance	integration	editor_section_enable	all(+acacia-editor,any(+acacia-audio,+acacia-physics2d,+acacia-rendering2d))
 acacia-acceptance	integration	editor_tweening	all(+acacia-editor,+acacia-tweening)
-acacia-acceptance	integration	editor_ui_play_imports	all(+acacia-ui,+import-worker-fixtures,+world-view-tests)
 acacia-acceptance	integration	editor_ux_snapshots	all(+acacia-rendering3d,+import-worker-fixtures)
 acacia-acceptance	integration	editor_workflows	all(+acacia-rendering3d,+import-worker-fixtures)
 acacia-acceptance	integration	feature_contract	+harness
@@ -105,6 +104,7 @@ acacia-dylib	integration	native_importer_provenance	+native-importer
 acacia-ecs	integration	transform_2d	+dimension-2d
 acacia-editor	integration	authored_renderer	+import-worker-fixtures
 acacia-editor	integration	control_parity	+import-worker-fixtures
+acacia-editor-host	integration	editor_ui_play_imports	all(+import-worker-fixtures,+test-support)
 acacia-fbx	integration	mesh_feature	+mesh
 acacia-fbx	integration	no_mesh_feature	-mesh
 acacia-graph-editor	integration	host	+host
