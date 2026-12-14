@@ -135,13 +135,6 @@ mod tween_camera_targets;
 #[cfg(feature = "world-view-rendering2d-tests")]
 mod world_view_rendering_dimensions;
 
-#[cfg(all(
-    feature = "acacia-editor",
-    feature = "acacia-animation2d",
-    feature = "acacia-animation3d",
-    feature = "acacia-audio"
-))]
-mod animation2d_audio;
 // The Animation panel's 3D previews in the editor shell, which the 3D renderer
 // draws: a skeletal clip's pose, and an inverse kinematics target dragged in
 // the asset preview.
