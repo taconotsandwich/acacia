@@ -99,19 +99,18 @@ fn build_cull_params_sets_viewport_and_cull_bounds_by_view_kind() {
     assert_eq!(world_params.use_first_instance, 0);
 }
 
-#[test]
-fn cull_and_sort_table_records_filters_sorts_and_matches_batches() {
-    use crate::gpu_table::{GpuSpriteRecord, SORT_MODE_ISO, SORT_MODE_YSORT, encode_sort_meta};
-    use crate::instance::pack_flags_atlas;
-
-    let make_record = |entity_index: u32,
-                       entity_gen: u32,
-                       x: f32,
-                       y: f32,
-                       sort_meta: u32,
-                       atlas: u32,
-                       normal: u32,
-                       layer_mask: u32| GpuSpriteRecord {
+#[allow(clippy::too_many_arguments)]
+fn make_test_sprite_record(
+    entity_index: u32,
+    entity_gen: u32,
+    x: f32,
+    y: f32,
+    sort_meta: u32,
+    atlas: u32,
+    normal: u32,
+    layer_mask: u32,
+) -> crate::gpu_table::GpuSpriteRecord {
+    crate::gpu_table::GpuSpriteRecord {
         r0: [10.0, 0.0, x],
         r1: [0.0, 10.0, y],
         prev_r0: [10.0, 0.0, x - 1.0],
@@ -126,13 +125,20 @@ fn cull_and_sort_table_records_filters_sorts_and_matches_batches() {
         prev_pivot_packed: 0x8000_8000,
         color_packed: 0xFFFF_FFFF,
         fill_packed: 0x0000_FFFF,
-        flags_atlas: pack_flags_atlas(false, false, atlas),
+        flags_atlas: crate::instance::pack_flags_atlas(false, false, atlas),
         sort_meta,
         layer_mask,
         normal_index: normal,
         entity_index,
         entity_gen,
-    };
+    }
+}
+
+#[test]
+fn cull_and_sort_table_records_filters_sorts_and_matches_batches() {
+    use crate::gpu_table::{SORT_MODE_ISO, SORT_MODE_YSORT, encode_sort_meta};
+
+    let make_record = make_test_sprite_record;
 
     let records = vec![
         // Culled by layer mask.
@@ -240,4 +246,86 @@ fn cull_and_sort_table_records_filters_sorts_and_matches_batches() {
     assert!(fallback_entry_matches_batch(&sorted[1], 1, 2, false));
     assert!(!fallback_entry_matches_batch(&sorted[1], 1, 2, true));
     assert!(fallback_entry_matches_batch(&sorted[1], 1, 3, true));
+}
+
+#[test]
+fn render2d_target_format_distinguishes_graph_output_ldr_and_hdr() {
+    use acacia_gpu::GpuTextureId;
+    use acacia_render::{FRAME_TARGET_GRAPH_OUTPUT, FrameTarget, FrameTargetKind, RenderTargetSettings};
+    use acacia_rhi::TextureFormat;
+
+    let mut world = World::new();
+    world.insert_resource(FrameTarget::imported(
+        FrameTargetKind::Swapchain,
+        GpuTextureId::PLACEHOLDER,
+        64,
+        64,
+        TextureFormat::Bgra8UnormSrgb,
+    ));
+    let graph = RenderGraph::new(64, 64);
+    let settings = RenderTargetSettings {
+        hdr_format: TextureFormat::Rgba16Float,
+        ldr_format: TextureFormat::Rgba8Unorm,
+        ..Default::default()
+    };
+
+    assert_eq!(
+        render2d_target_format(&world, &graph, &settings, FRAME_TARGET_GRAPH_OUTPUT),
+        TextureFormat::Bgra8UnormSrgb
+    );
+    assert_eq!(
+        render2d_target_format(&world, &graph, &settings, "ldr"),
+        TextureFormat::Rgba8Unorm
+    );
+    assert_eq!(
+        render2d_target_format(&world, &graph, &settings, "hdr"),
+        TextureFormat::Rgba16Float
+    );
+}
+
+#[test]
+fn non_world3d_sprites_ignore_existing_depth_resource() {
+    use acacia_rhi::TextureFormat;
+
+    let world = World::new();
+    let mut graph = RenderGraph::new(64, 64);
+    graph.add_pass("opaque", |builder| {
+        builder.write_color("hdr", TextureFormat::Rgba16Float);
+        builder.write_depth("depth", TextureFormat::Depth32Float);
+    });
+
+    SpritesFeature::with_target("hdr").build(&mut graph, &world);
+
+    let reads_depth = acacia_render::debug::to_dot(&graph).contains("[label=\"depth\"]");
+    assert!(!reads_depth);
+}
+
+#[test]
+fn cull_and_sort_table_records_iso_projects_y_by_axis() {
+    use crate::gpu_table::{SORT_MODE_ISO, encode_sort_meta};
+
+    let meta = encode_sort_meta(0, 0, false, SORT_MODE_ISO, false, true, true);
+    let records = vec![
+        make_test_sprite_record(1, 0, 0.0, 2.0, meta, 0, 0, 0b01),
+        make_test_sprite_record(2, 0, 2.0, 0.0, meta, 0, 0, 0b01),
+    ];
+    let params = SpriteCullParams {
+        viewport_min_x: -50.0,
+        viewport_min_y: -50.0,
+        viewport_max_x: 50.0,
+        viewport_max_y: 50.0,
+        iso_axis_x: 1.0,
+        iso_axis_y: 2.0,
+        cull_bounds: 1,
+        culling_mask: 0b01,
+        sprite_count: records.len() as u32,
+        sort_capacity: 64,
+        slice_count: 1,
+        use_first_instance: 1,
+    };
+
+    let sorted = cull_and_sort_table_records(&records, &params);
+    assert_eq!(sorted.len(), 2);
+    assert_eq!(sorted[0].entity_tie, (0, 1));
+    assert_eq!(sorted[1].entity_tie, (0, 2));
 }

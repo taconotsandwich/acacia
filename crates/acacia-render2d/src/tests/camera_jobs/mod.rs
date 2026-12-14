@@ -381,3 +381,73 @@ fn camera2d_viewports_are_available_without_ui_images() {
     );
     assert!(acacia_render::is_camera_target(&app.world, camera));
 }
+
+#[test]
+fn prepare_render2d_output_adds_live_sprites_to_frame_total() {
+    use acacia_core::Aabb2D;
+    use acacia_ecs::RenderLayers;
+    use acacia_loader::Handle;
+
+    use crate::atlas_index::{SpriteAtlasIndex, SpriteNormalIndex};
+    use crate::parallax::ParallaxOffset;
+    use crate::renderer::SpriteRenderer;
+    use crate::sort::{IsometricSort, YSort};
+    use crate::sprite_asset::{Sprite, SpriteAlphaEncoding, TextureAtlas};
+
+    let mut world = world();
+    world.register_component::<SpriteRenderer>("SpriteRenderer");
+    world.register_component::<ParallaxOffset>("ParallaxOffset");
+    world.register_component::<RenderLayers>("RenderLayers");
+    world.register_component::<YSort>("YSort");
+    world.register_component::<IsometricSort>("IsometricSort");
+
+    let cam = spawn_camera(&mut world, Camera2D::default(), Vec2::ZERO);
+    let job = camera2d_job(&world, cam).expect("camera2d job");
+
+    let atlas_handle = Handle::new(AssetId::new());
+    atlas_handle.set_loading();
+    atlas_handle.set_loaded(TextureAtlas {
+        width: 32,
+        height: 32,
+        alpha_mode: SpriteAlphaEncoding::Premultiplied,
+        ..Default::default()
+    });
+    let sprite_handle = Handle::new(AssetId::new());
+    sprite_handle.set_loading();
+    sprite_handle.set_loaded(Sprite::from_atlas(
+        atlas_handle,
+        Aabb2D::new(Vec2::ZERO, Vec2::splat(16.0)),
+        Vec2::splat(0.5),
+        1.0,
+    ));
+    for _ in 0..2 {
+        let e = world.spawn();
+        world.add_component(e, SpriteRenderer::new(sprite_handle.clone()));
+        world.add_component(e, GlobalTransform2D::default());
+    }
+
+    let mut table = SpriteGpuTable::new();
+    let mut atlases = SpriteAtlasIndex::new();
+    let mut normals = SpriteNormalIndex::new();
+    table.sync_cpu(&mut world, &mut atlases, &mut normals, true);
+    assert_eq!(table.live_count_for_mask(u32::MAX), 2);
+
+    world.insert_resource(CurrentRenderCamera {
+        entity: Some(cam),
+        is_main: true,
+        target_texture: None,
+        kind: Some(CameraSourceKind::Camera2D),
+        culling_mask: u32::MAX,
+    });
+    world.insert_resource(PreparedRender2DView(Some(Render2DView::Camera2D(job))));
+    world.insert_resource(table);
+    world.insert_resource(SpritePreparedFrame {
+        sprites: Vec::new(),
+        atlases: Vec::new(),
+        frame_sprites: 3,
+    });
+
+    prepare_render2d_output(&mut world);
+
+    assert_eq!(world.get_resource::<SpritePreparedFrame>().unwrap().frame_sprites, 5);
+}

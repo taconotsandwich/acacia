@@ -308,3 +308,52 @@ fn sync_cpu_refreshes_effective_sprite_and_placeholder_atlas() {
     assert_eq!(unpack_atlas_index(table.records()[0].flags_atlas), 1);
     assert_eq!((table.records()[0].sort_meta >> ALPHA_STRAIGHT_BIT) & 1, 0);
 }
+
+#[test]
+fn pack_u8x4_packs_bytes_little_endian() {
+    assert_eq!(pack_u8x4([0x12, 0x34, 0x56, 0x78]), 0x7856_3412);
+    assert_eq!(pack_u8x4([0xFF, 0x00, 0x80, 0x01]), 0x0180_00FF);
+}
+
+#[test]
+fn normal_bindings_generation_change_marks_normal_mapped_slot_dirty() {
+    use crate::frame_prep::SpriteNormalMapBindings;
+
+    let mut world = base_world();
+    let atlas = loaded(
+        AssetId::new(),
+        TextureAtlas {
+            gpu_texture: Some(GpuTextureId::from_parts(5, 1).unwrap()),
+            width: 64,
+            height: 64,
+            alpha_mode: SpriteAlphaEncoding::Premultiplied,
+            ..Default::default()
+        },
+    );
+    let mut inner = Sprite::from_atlas(atlas, Aabb2D::new(Vec2::ZERO, Vec2::splat(32.0)), Vec2::splat(0.5), 1.0);
+    // AssetId::NIL zeros uuid bits and index=1 sits in bit 33, isolating the generation XOR from bitwise-AND loss.
+    inner.normal_map = Some(Handle::new(AssetId::NIL));
+    let sprite = loaded(AssetId::new(), inner);
+
+    let entity = world.spawn();
+    world.add_component(entity, SpriteRenderer::new(sprite));
+    world.add_component(entity, GlobalTransform2D::default());
+
+    let mut bindings = SpriteNormalMapBindings::new();
+    bindings.insert(AssetId::NIL, GpuTextureId::from_parts(1, 1).unwrap());
+    world.insert_resource(bindings);
+
+    let mut table = SpriteGpuTable::new();
+    let mut atlases = SpriteAtlasIndex::new();
+    let mut normals = SpriteNormalIndex::new();
+    table.sync_cpu(&mut world, &mut atlases, &mut normals, true);
+    assert_eq!(table.dirty_slot_count(), 1);
+
+    table.clear_dirty_slots();
+    world
+        .get_resource_mut::<SpriteNormalMapBindings>()
+        .unwrap()
+        .insert(AssetId::NIL, GpuTextureId::from_parts(1, 2).unwrap());
+    table.sync_cpu(&mut world, &mut atlases, &mut normals, true);
+    assert_eq!(table.dirty_slot_count(), 1);
+}
