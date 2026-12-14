@@ -55,6 +55,23 @@ fn create_and_get_color() {
 }
 
 #[test]
+fn create_stylized_sets_base_color() {
+    crate::register();
+    let mut world = setup_world();
+    enter_world(&mut world, |_| {
+        let uuid = uuid::Uuid::new_v4();
+        let lo = uuid.as_u128() as u64;
+        let hi = (uuid.as_u128() >> 64) as u64;
+
+        let status = acacia_material_create_stylized(lo, hi, 0.2, 0.4, 0.6, 0.8);
+        assert_eq!(status, StatusCode::Ok);
+
+        assert_eq!(color(lo, hi), [0.2, 0.4, 0.6, 0.8]);
+    })
+    .expect("no world is bound");
+}
+
+#[test]
 fn set_color() {
     crate::register();
     let mut world = setup_world();

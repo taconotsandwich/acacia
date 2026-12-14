@@ -159,3 +159,15 @@ fn overlay_decal_record_get_round_trips() {
     end_script_overlay();
     assert!(overlay_get_decal(entity).is_none());
 }
+
+#[test]
+fn overlay_mesh_filter_record_get_round_trips() {
+    let entity = Entity::new(45, 1);
+    let mesh = [9; 16];
+    begin_script_overlay();
+    assert!(overlay_get_mesh_filter(entity).is_none());
+    overlay_record_mesh_filter(entity, mesh);
+    assert_eq!(overlay_get_mesh_filter(entity), Some(mesh));
+    end_script_overlay();
+    assert!(overlay_get_mesh_filter(entity).is_none());
+}

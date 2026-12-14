@@ -359,6 +359,23 @@
     }
 
     #[test]
+    fn orthographic_camera_round_trips_orthographic_size() {
+        crate::register();
+        let mut world = setup_world();
+        enter_world(&mut world, |_| {
+            let entity = acacia_entity_create();
+            let mut ffi = ortho_camera(1);
+            ffi.aspect = 2.0;
+            ffi.orthographic_size = 4.0;
+            assert_eq!(acacia_camera3d_set(entity, Some(&ffi)), StatusCode::Ok);
+            let back = get_cam(entity);
+            assert!((back.orthographic_size - 4.0).abs() < 1e-6);
+            assert!((back.aspect - 2.0).abs() < 1e-6);
+        })
+        .expect("no world is bound");
+    }
+
+    #[test]
     fn screen_point_to_ray_rejects_degenerate_far_w() {
         let mut world = posed_camera_world();
         enter_world(&mut world, |scope| {
