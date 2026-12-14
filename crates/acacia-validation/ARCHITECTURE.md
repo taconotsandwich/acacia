@@ -10,9 +10,8 @@ Package: none. Zone: tooling.
 
 - Owns the catalog types and their validation, the canonical encoding
   and digest a catalog is bound by, evidence bundles and their merge,
-  per-requirement assessment, the completeness ratchet, domain shards,
-  the projection of a catalog onto verifier steps, and the
-  target-runtime request and result files.
+  per-requirement assessment, the completeness ratchet, domain shards and
+  the projection of a catalog onto verifier steps.
 - Pure data and rules: reads no workspace, runs no verifier step and
   spawns no process. `acacia-dev-formal` builds catalogs and inventories
   from the repository; this crate judges them.
@@ -29,7 +28,6 @@ Package: none. Zone: tooling.
 | `assessment` | `ValidationCatalog::assess`, `CatalogAssessment`, `RequirementAssessment` |
 | `completeness` | `CompletenessInventory`, `CompletenessRatchet::diagnose` (`src/completeness/diagnose.rs`), `CompletenessReport` and its findings |
 | `projection` | `CatalogProjection::build`: binds evidence definitions to verifier steps and actions, with `ProjectionCacheRecord`s |
-| `target_runtime` | The target-device request and result protocol (`TargetRuntimeRequest`, `TargetRuntimeResult`, limits, probe ids) |
 | `src/bin/` | The `validation` CLI: `check-structure`, `run`, `merge` |
 
 ## Key types
@@ -60,10 +58,9 @@ is a pass or a report-only run, 1 a failed gate, 2 an input error.
 
 ## Invariants and decisions
 
-1. Catalogs, requirements and target-runtime files are strict: unknown
-   JSON fields are errors, and target-runtime requests and results both
-   check `PROTOCOL_VERSION`. A catalog parses only from its canonical
-   encoding, so its SHA-256 digest is the identity evidence binds to.
+1. Catalogs and requirements are strict: unknown JSON fields are
+   errors. A catalog parses only from its canonical encoding, so its
+   SHA-256 digest is the identity evidence binds to.
 2. Evidence for another catalog digest is refused, not judged.
 3. A requirement passes only on digest-validated evidence for every
    required evidence and environment boundary, through its declared
@@ -79,9 +76,8 @@ is a pass or a report-only run, 1 a failed gate, 2 an input error.
 ## Dependencies
 
 - `serde`, `serde_json`, `sha2`, `clap`; no workspace crates.
-- Dependents: `acacia-dev-formal`, `acacia-acceptance`,
-  `acacia-test-runner` (contract coverage), `acacia-target-device-runner`
-  and `acacia-dev-fixtures` (target-runtime protocol).
+- Dependents: `acacia-dev-formal`, `acacia-acceptance` and
+  `acacia-test-runner` (contract coverage).
 
 ## Testing
 

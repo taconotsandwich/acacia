@@ -16,7 +16,6 @@ mod model;
 mod mutation;
 mod projection;
 mod provenance;
-pub mod target_runtime;
 
 pub use assessment::{AssessmentError, CatalogAssessment, RequirementAssessment};
 pub use catalog::{CatalogIssue, CatalogValidationError, ValidationCatalog};
