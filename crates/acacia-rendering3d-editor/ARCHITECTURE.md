@@ -132,16 +132,15 @@ Package: `acacia-rendering3d`. Zone: tooling.
 
 ## Testing
 
-- `src/tests/`: placeholder geometry, primitive mesh creation, thumbnail
-  framing, model mesh reading, transform composition, picking, the
-  ground grid's colors and fade, light shapes, handles and icon entries,
-  and the bake workflow on a real worker (progress, cancellation, a
-  changed saved world, a failed publication, profile defaults).
-- `tests/integration/` (`runtime`): camera status and, with `tweening`,
-  tween preview.
-- Steps: `breadth.acacia-rendering3d-editor` (with `runtime`,
-  `world-view` and `tweening`, on the import-worker fixture),
-  `formal.reachability.benchmark-workloads`.
+- `src/tests/`: geometry, primitive meshes, thumbnail framing, model meshes,
+  transforms, picking, ground grid, lights, and worker bakes.
+- `tests/integration/` (`runtime`): camera status, `tween_preview`
+  (`tweening`), `world_view_rendering_*` (`world-view`),
+  `world_view_tweening_rendering3d`, and `runtime_editor_capture`
+  (`project-tests`).
+- Steps: `breadth.acacia-rendering3d-editor` (`.doc`, `.integration`),
+  `gpu.host-model-thumbnails`, `gpu.rendering3d-viewport` (`import-worker`),
+  `gpu.project-tests-editor-capture`, `formal.reachability.benchmark-workloads`.
 
 ## Entry points
 

@@ -1,16 +1,21 @@
 //! The device, the pipeline, and the one call that renders a frame and reads
 //! it back. Everything here is the apparatus rather than a claim.
 
+use std::sync::{Arc, OnceLock};
+
+use acacia_core::ShaderBackend;
 use acacia_gpu::api::{CommandEncoderDescriptor, RenderPassColorAttachment, RenderPassDescriptor};
 use acacia_gpu::test_helpers::{
     GpuFacts, GpuProbeDisposition, GpuProbeFailure, REQUIRE_GPU_ENV, classify_probe, gpu_requirement,
 };
 use acacia_gpu::{GpuDevice, read_texture_rgba8};
 use acacia_rhi::{
-    AttachmentOps, Color, Extent3d, LoadOp, StoreOp, TextureDescriptor, TextureDimension, TextureFormat, TextureUsages,
-    TextureViewDescriptor,
+    AttachmentOps, BackendId, Color, Extent3d, LoadOp, StoreOp, TextureDescriptor, TextureDimension, TextureFormat,
+    TextureUsages, TextureViewDescriptor,
 };
 use acacia_shader::ShaderLibrary;
+use acacia_shader_aot::build_shader_library;
+use acacia_shader_groups::ShaderRegistry;
 use acacia_ui_api::UiImageSampler;
 use acacia_ui_paint::{
     UiDynamicFrame, UiDynamicFramePayload, UiDynamicFrameSink, UiDynamicImageSources, UiDynamicPlanarFrame,
@@ -21,7 +26,29 @@ use acacia_video::{FramePayload, VideoFrame, Yuv420Planes};
 
 /// One ordinary 64x64 canonical-profile clip, decoded through the same registry
 /// playback uses.
-pub(crate) const FIXTURE: &[u8] = include_bytes!("../../../../acacia-video/src/decode/fixtures/stereo_audio.webm");
+pub(crate) const FIXTURE: &[u8] = include_bytes!("../../../src/decode/fixtures/stereo_audio.webm");
+
+/// Compiles the production UI and render shader groups once per backend so
+/// presentation tests run against the same shaders the player bakes.
+pub(crate) fn ui_shader_library(gpu: &GpuDevice) -> Arc<ShaderLibrary> {
+    static WGPU: OnceLock<Arc<ShaderLibrary>> = OnceLock::new();
+    static METAL: OnceLock<Arc<ShaderLibrary>> = OnceLock::new();
+    static VULKAN: OnceLock<Arc<ShaderLibrary>> = OnceLock::new();
+    let (cache, backend) = match gpu.backend().id {
+        BackendId::WGPU => (&WGPU, ShaderBackend::Wgpu),
+        BackendId::METAL => (&METAL, ShaderBackend::Metal),
+        BackendId::VULKAN => (&VULKAN, ShaderBackend::Ash),
+        backend => panic!("unsupported video presentation backend: {backend:?}"),
+    };
+    Arc::clone(cache.get_or_init(|| {
+        let mut registry = ShaderRegistry::default();
+        registry
+            .registries
+            .push(("acacia-render", acacia_render::shader_registry::SHARED_VARIANT_SETS));
+        acacia_ui_shader_aot::register(&mut registry);
+        Arc::new(build_shader_library(&registry.registries, &[backend]).expect("compile production UI shader packages"))
+    }))
+}
 
 fn surface() -> UiDynamicSourceId {
     UiDynamicSourceId::new(

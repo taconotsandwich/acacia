@@ -4,7 +4,6 @@ use acacia_editor::viewport::ViewportSurfaceKind;
 use acacia_render::RenderPipeline;
 use acacia_rendering_editor::viewport::ViewportRenderer;
 
-#[cfg(feature = "acacia-environment3d")]
 #[test]
 fn moving_cloud_capture_finishes_history_while_interactive_animation_stays_live() {
     crate::initialize_editor_registry();

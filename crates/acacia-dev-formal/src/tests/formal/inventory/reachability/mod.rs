@@ -244,6 +244,7 @@ fn live_source_feature_configurations_are_distinct_and_canonical() {
             "acacia-script-cs:integration-test:test:dotnet_hosting:source=+dotnet",
             "acacia-script-cs:integration-test:test:script_lifecycle:source=+dotnet",
             "acacia-tween:integration-test:test:admission_storage:source=+dimension-3d",
+            "acacia-tween:integration-test:test:camera_allocations:source=all(+camera-2d,+camera-3d)",
             "acacia-tween:integration-test:test:hierarchy_reprovisioning:source=+dimension-3d",
             "acacia-tween:integration-test:test:material_targets:source=+material",
             "acacia-tween:integration-test:test:performance:source=+dimension-3d",

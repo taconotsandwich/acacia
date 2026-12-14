@@ -5,9 +5,7 @@ use acacia_editor_test_support::projects::write_render_project;
 use acacia_rendering_editor::viewport::ViewportRenderer;
 use std::path::Path;
 
-#[cfg(feature = "acacia-rendering3d")]
 const FORWARD: i64 = 0;
-#[cfg(feature = "acacia-rendering3d")]
 const DEFERRED: i64 = 2;
 
 fn open_render_project_into(
@@ -32,7 +30,6 @@ fn open_render_project_into(
 /// Author a Camera3D renderer on the rendering path `path` whose features
 /// are a colour grading at `post_exposure` stops and a tonemap, and select
 /// it as the project's default Camera3D renderer.
-#[cfg(feature = "acacia-rendering3d")]
 fn write_graded_renderer(root: &Path, path: i64, post_exposure: f32) {
     const RENDERER: &str = "6c0f4f0e-5d0a-4a43-9a51-2b1f3c7d8e01";
     const TONEMAP: &str = "8e2d6a3b-1c4f-4b7e-a0d9-5f6e7a8b9c02";
@@ -87,7 +84,6 @@ fn write_graded_renderer(root: &Path, path: i64, post_exposure: f32) {
 }
 
 /// Whether the pipeline `renderer` draws with has the feature `id` on.
-#[cfg(feature = "acacia-rendering3d")]
 fn feature_on(renderer: &dyn WorldView, id: &str) -> bool {
     renderer
         .world()
@@ -103,7 +99,6 @@ fn feature_on(renderer: &dyn WorldView, id: &str) -> bool {
 /// path the renderer names, deferred or forward, and draw a frame with it,
 /// and a renderer that grades the image three stops brighter brightens the
 /// scene view on either path.
-#[cfg(feature = "acacia-rendering3d")]
 #[test]
 fn the_scene_view_draws_with_the_authored_renderer() {
     crate::initialize_editor_registry();
@@ -180,7 +175,6 @@ fn the_scene_view_draws_with_the_authored_renderer() {
     }
 }
 
-#[cfg(feature = "acacia-rendering3d")]
 #[test]
 fn four_renderer_startup_reaches_first_frame() {
     crate::initialize_editor_registry();

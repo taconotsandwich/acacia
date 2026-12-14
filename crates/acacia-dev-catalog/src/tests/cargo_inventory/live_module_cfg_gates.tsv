@@ -3,17 +3,8 @@ acacia	integration	audio_surfaces	all(+acacia-audio,+acacia-physics2d,+acacia-ph
 acacia	integration	physics_2d_3d_parallel	all(+acacia-physics2d,+acacia-physics3d)
 acacia	integration	tween_targets	+acacia-tweening
 acacia-acceptance	integration	package_shaders	+acacia-rendering
-acacia-acceptance	integration	runtime_editor_capture	+project-tests
-acacia-acceptance	integration	runtime_present	+package-parity
-acacia-acceptance	integration	scripting_ffi_readback	all(+acacia-compute,+acacia-rendering)
 acacia-acceptance	integration	shader_library	+acacia-rendering
 acacia-acceptance	integration	shader_selection	+acacia-rendering
-acacia-acceptance	integration	tween_camera_targets	all(+acacia-rendering2d,+acacia-rendering3d,+acacia-tweening)
-acacia-acceptance	integration	video_presentation	all(+acacia-editor,+acacia-video)
-acacia-acceptance	integration	world_view_rendering_environment3d	all(+acacia-environment3d,+acacia-rendering,+world-view-environment3d-tests)
-acacia-acceptance	integration	world_view_rendering_post	all(+acacia-post,+acacia-rendering,+world-view-post-tests)
-acacia-acceptance	integration	world_view_rendering_rendering3d	all(+acacia-rendering,+acacia-rendering3d,+world-view-tests)
-acacia-acceptance	integration	world_view_tweening_rendering3d	all(+acacia-rendering3d,+acacia-tweening,+world-view-tests)
 acacia-animation3d-editor	integration	host	all(+graph,+host)
 acacia-animation3d-editor	integration	shell	all(+animation2d,+shell)
 acacia-animation3d-editor	integration	world_view	+world-view
@@ -138,7 +129,11 @@ acacia-render2d	integration	light2d_mrt	+lighting-2d
 acacia-render2d	integration	pipeline_registration	+render
 acacia-render2d	integration	shader_parse	+shader-authoring
 acacia-render3d	integration	shader_registry	+shader-authoring
+acacia-rendering3d-editor	integration	runtime_editor_capture	+project-tests
 acacia-rendering3d-editor	integration	tween_preview	+tweening
+acacia-rendering3d-editor	integration	world_view_rendering_post	+world-view
+acacia-rendering3d-editor	integration	world_view_rendering_rendering3d	+world-view
+acacia-rendering3d-editor	integration	world_view_tweening_rendering3d	all(+tweening,+world-view)
 acacia-rendering3d-shader-aot	integration	cloth_output	+acacia-cloth
 acacia-rendering3d-shader-aot	integration	deform_harness	any(+acacia-animation3d,+acacia-cloth)
 acacia-rendering3d-shader-aot	integration	mesh_deform	+acacia-animation3d
@@ -180,6 +175,7 @@ acacia-tilemap	integration	shader_parse	+shader-authoring
 acacia-tilemap	integration	tilemap3d	all(+authoring,+tilemap3d)
 acacia-tween	integration	audio_targets	+audio
 acacia-tween	integration	boundary_equivalence	+dimension-3d
+acacia-tween	integration	camera_targets	all(+camera-2d,+camera-3d)
 acacia-tween	integration	capacity_lifecycle	+dimension-3d
 acacia-tween	integration	channels	+dimension-3d
 acacia-tween	integration	direct_starts	+dimension-3d
@@ -215,6 +211,7 @@ acacia-vfx-shader-aot	integration	vfx_parity_shared	any(+acacia-particles2d,+aca
 acacia-vfx-shader-aot	integration	vfx_particles	+acacia-particles3d
 acacia-vfx-shader-aot	integration	vfx_particles_2d	+acacia-particles2d
 acacia-video	integration	ui_video_source	+ui
+acacia-video	integration	video_presentation	+ui
 acacia-world-view-integration	integration	world_view_rendering2d_environment3d	all(+acacia-environment3d,+acacia-rendering2d)
 acacia-world-view-integration	integration	world_view_rendering2d_post	all(+acacia-post,+acacia-rendering2d)
 acacia-world-view-integration	integration	world_view_rendering2d_ui	all(+acacia-rendering2d,+acacia-ui)

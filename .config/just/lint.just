@@ -385,10 +385,13 @@ _lint-runtime *args:
         --features acacia-tilemap/shader-authoring \
         --features acacia-tilemap/tilemap3d \
         --features acacia-tilemap-shader-aot/acacia-tilemap3d \
+        --features acacia-tween/camera-2d \
+        --features acacia-tween/camera-3d \
         --features acacia-tween/dimension-3d \
         --features acacia-tween-ffi/dimension-3d \
         --features acacia-tween/profiler \
         --features acacia-ui-paint/shader-authoring \
+        --features acacia-video/ui \
         --features acacia-video-fixtures/generator \
         --features acacia-vfx-shader-aot/acacia-particles2d \
         --features acacia-vfx-shader-aot/acacia-particles3d \
@@ -467,8 +470,10 @@ _lint-editor *args:
         --features acacia-behavior-editor/runtime \
         --features acacia-persistence-editor/runtime \
         --features acacia-rendering2d-editor/runtime \
+        --features acacia-rendering3d-editor/project-tests \
         --features acacia-rendering3d-editor/runtime \
         --features acacia-rendering3d-editor/tweening \
+        --features acacia-rendering3d-editor/world-view \
         --features acacia-rendering-editor/runtime \
         --features acacia-graph-editor/host \
         --features acacia-graph-editor/shell \

@@ -491,13 +491,6 @@ impl RenderFeature for SelectionOutlineFeature {
         };
         let rect = graph.native_output_rect();
         let style = outline.style;
-        let uniform = OutlineUniform {
-            active: style.active,
-            selected: style.selected,
-            hovered: style.hovered,
-            params: [style.hidden_opacity, style.selection_width, style.hover_width, 0.0],
-            rect: [rect.0 as f32, rect.1 as f32, rect.2 as f32, rect.3 as f32],
-        };
 
         graph.add_pass("selection_outline_mask", |builder| {
             builder.write_color_with_clear(SELECTION_OUTLINE_MASK, MASK_FORMAT, Color::TRANSPARENT);
@@ -532,12 +525,33 @@ impl RenderFeature for SelectionOutlineFeature {
                 let Some(format) = texture_format(resources, target_id) else {
                     return;
                 };
+                let uniform = outline_uniform(style, rect, format);
                 let pass = context.pass();
                 pass.set_viewport(rect.0 as f32, rect.1 as f32, rect.2 as f32, rect.3 as f32, 0.0, 1.0);
                 pass.set_scissor_rect(rect.0, rect.1, rect.2, rect.3);
                 gpu_outline.draw_outline(pass, resources.gpu, format, &uniform, mask);
             });
         });
+    }
+}
+
+fn outline_color(srgb: [f32; 4], target_format: TextureFormat) -> [f32; 4] {
+    if target_format.is_srgb() {
+        acacia_core::Color::new(srgb[0], srgb[1], srgb[2], srgb[3])
+            .to_linear()
+            .to_array()
+    } else {
+        srgb
+    }
+}
+
+fn outline_uniform(style: OutlineStyle, rect: (u32, u32, u32, u32), target_format: TextureFormat) -> OutlineUniform {
+    OutlineUniform {
+        active: outline_color(style.active, target_format),
+        selected: outline_color(style.selected, target_format),
+        hovered: outline_color(style.hovered, target_format),
+        params: [style.hidden_opacity, style.selection_width, style.hover_width, 0.0],
+        rect: [rect.0 as f32, rect.1 as f32, rect.2 as f32, rect.3 as f32],
     }
 }
 

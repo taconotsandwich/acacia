@@ -29,10 +29,6 @@ required-features = ["harness"]
 name = "integration"
 path = "tests/integration/main.rs"
 
-[[test]]
-name = "tween_camera_allocations"
-required-features = ["acacia-tweening", "acacia-rendering2d", "acacia-rendering3d"]
-
 [features]
 gpu-timings = ["acacia-rendering", "acacia-render/profiler-gpu"]
 acacia-navigation = [

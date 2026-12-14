@@ -126,17 +126,16 @@ Package: `acacia-tweening`. Zone: runtime.
 
 - `src/tests/` holds unit tests for the arena, placements, handles,
   outputs, runtime internals and the binding decoder.
-- `tests/integration/` is the one shared integration binary (snapshots in
-  `tests/integration/snapshots`, property tests with `proptest`). Each
-  other file in `tests/` is its own binary: all but `ui_image_targets`
-  install a counting global allocator, and `ui_image_targets` holds the
-  CSS image-position transition checks the `tween.native-ui` step runs by
-  name; `acacia-dev-catalog` lists them. `benches/` holds the criterion
-  benches `runtime_costs` and `admission_costs`.
+- `tests/integration/` is the one shared integration binary (snapshots,
+  `proptest`, audio and `camera_targets`). Each other file in `tests/` is
+  its own binary: all but `ui_image_targets` install a counting global
+  allocator (`camera_allocations` covers `camera-2d` and `camera-3d`),
+  and `ui_image_targets` holds the CSS image-position checks `tween.native-ui`
+  runs by name. `benches/` holds `runtime_costs` and `admission_costs`.
 - Steps: `breadth.acacia-tween`, `breadth.acacia-tween.dimension-3d`,
   `breadth.acacia-tween.profiler`, `tween.native`, `tween.native-material`,
   `tween.native-material-color` (by exact name), `tween.native-ui`,
-  `tween.allocations-audio`, `tween.managed` (C# tests),
+  `tween.allocations-audio`, `tween.camera`, `tween.managed` (C# tests),
   `formal.reachability.benchmark-workloads`.
 
 ## Entry points

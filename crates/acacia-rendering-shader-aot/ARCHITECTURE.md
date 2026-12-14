@@ -112,8 +112,9 @@ Package: `acacia-rendering`. Zone: tooling.
   end-to-end compilation, disk-cache hits, `#import` invalidation, backend
   subsets, corruption recovery, failure isolation, strict aggregation,
   compute gating and Metal on macOS.
-- `tests/integration/` runs render graphs on a GPU: `frame_passes`,
-  `kept_passes`, `graph_volumes`, `msaa_depth`.
+- `tests/integration/` runs render graphs on a GPU: `frame_passes`
+  (`filters`, `keyed_sort`, `selection_outline`), `kept_passes`,
+  `graph_volumes`, `msaa_depth`.
 - Steps: `breadth.acacia-rendering-shader-aot`, `gpu.frame-passes`,
   `gpu.kept-passes`, `gpu.graph-volumes`, `gpu.msaa-depth`.
 

@@ -105,3 +105,33 @@ fn nothing_to_outline_adds_no_pass() {
     let compiled = graph.compile().expect("the graph should compile");
     assert_eq!(compiled_pass_names(&graph, &compiled), vec!["scene", "composite"]);
 }
+
+#[test]
+fn outline_uniform_decodes_srgb_style_colors_only_for_srgb_targets() {
+    let style = OutlineStyle {
+        active: [110.0 / 255.0, 148.0 / 255.0, 204.0 / 255.0, 1.0],
+        selected: [110.0 / 255.0, 148.0 / 255.0, 204.0 / 255.0, 0.6],
+        hovered: [168.0 / 255.0, 165.0 / 255.0, 178.0 / 255.0, 0.6],
+        hidden_opacity: 0.35,
+        selection_width: 2.0,
+        hover_width: 1.0,
+    };
+    let rect = (0, 0, 64, 64);
+
+    let srgb_target = outline_uniform(style, rect, TextureFormat::Rgba8UnormSrgb);
+    for (actual, srgb) in [
+        (srgb_target.active, style.active),
+        (srgb_target.selected, style.selected),
+        (srgb_target.hovered, style.hovered),
+    ] {
+        let expected = acacia_core::Color::new(srgb[0], srgb[1], srgb[2], srgb[3])
+            .to_linear()
+            .to_array();
+        assert_eq!(actual, expected);
+    }
+
+    let linear_target = outline_uniform(style, rect, TextureFormat::Rgba8Unorm);
+    assert_eq!(linear_target.active, style.active);
+    assert_eq!(linear_target.selected, style.selected);
+    assert_eq!(linear_target.hovered, style.hovered);
+}

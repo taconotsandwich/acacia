@@ -80,8 +80,10 @@ Package: `acacia-rendering`. Zone: runtime.
   captures, zones, the snapshot, pipeline building and features,
   `RemovedGpuResources`, particle system helpers, loaded-asset queries,
   and that `Texture` and `Shader` requests resolve to their declared ids.
-- Steps: `breadth.acacia-rendering-ffi`; `fast.bindgen-consistency`
-  checks the generated bindings.
+- `tests/integration/readback.rs`: GPU screen capture readback and image
+  texture upload/oversize rejection through the FFI surface.
+- Steps: `breadth.acacia-rendering-ffi`, `gpu.rendering-ffi-readback`;
+  `fast.bindgen-consistency` checks the generated bindings.
 
 ## Entry points
 

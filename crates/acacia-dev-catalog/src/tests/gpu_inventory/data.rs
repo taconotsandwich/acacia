@@ -211,6 +211,7 @@ pub(crate) const GPU_PROBE_TEST_SOURCE_INVENTORY: &[&str] = &[
     "crates/acacia-rendering-shader-aot/tests/integration/frame_passes.rs",
     "crates/acacia-rendering-shader-aot/tests/integration/frame_passes/filters.rs",
     "crates/acacia-rendering-shader-aot/tests/integration/frame_passes/keyed_sort.rs",
+    "crates/acacia-rendering-shader-aot/tests/integration/frame_passes/selection_outline.rs",
     "crates/acacia-ui-shader-aot/tests/integration/ui_pixels.rs",
     "crates/acacia-ui-shader-aot/tests/integration/ui_pixels/atlas_growth.rs",
     "crates/acacia-ui-shader-aot/tests/integration/ui_pixels/backdrop.rs",
@@ -276,6 +277,27 @@ pub(crate) const GPU_PROBE_TEST_SOURCE_INVENTORY: &[&str] = &[
     "crates/acacia-world-view-integration/tests/integration/world_view_rendering_tilemap3d/tilemap3d.rs",
     "crates/acacia-world-view-integration/tests/integration/world_view_rendering_ui/import_catalog.rs",
     "crates/acacia-world-view-integration/tests/integration/world_view_tilemap_rendering3d/capture.rs",
+    "crates/acacia-compute-ffi/tests/integration/readback.rs",
+    "crates/acacia-environment3d-editor/tests/integration/capture_convergence.rs",
+    "crates/acacia-rendering-editor/tests/integration/runtime_present.rs",
+    "crates/acacia-rendering-ffi/tests/integration/readback.rs",
+    "crates/acacia-rendering3d-editor/tests/integration/world_view_rendering_post/capture_convergence.rs",
+    "crates/acacia-rendering3d-editor/tests/integration/world_view_rendering_post/coordinator.rs",
+    "crates/acacia-rendering3d-editor/tests/integration/world_view_rendering_rendering3d/agentic_offscreen.rs",
+    "crates/acacia-rendering3d-editor/tests/integration/world_view_rendering_rendering3d/capture.rs",
+    "crates/acacia-rendering3d-editor/tests/integration/world_view_rendering_rendering3d/model_thumbnails.rs",
+    "crates/acacia-rendering3d-editor/tests/integration/world_view_rendering_rendering3d/preview_markers.rs",
+    "crates/acacia-rendering3d-editor/tests/integration/world_view_rendering_rendering3d/readback_presentation.rs",
+    "crates/acacia-rendering3d-editor/tests/integration/world_view_rendering_rendering3d/render_tick_gpu.rs",
+    "crates/acacia-rendering3d-editor/tests/integration/world_view_rendering_rendering3d/selection_outline.rs",
+    "crates/acacia-rendering3d-editor/tests/integration/world_view_rendering_rendering3d/startup.rs",
+    "crates/acacia-rendering3d-editor/tests/integration/world_view_rendering_rendering3d/texture_presentation.rs",
+    "crates/acacia-rendering3d-editor/tests/integration/world_view_rendering_rendering3d/tool_drawing.rs",
+    concat!(
+        "crates/acacia-rendering3d-editor/tests/integration/world_view_rendering_rendering3d/",
+        "world_loading_canonical_fragment_tests.rs",
+    ),
+    "crates/acacia-rendering3d-editor/tests/integration/world_view_tweening_rendering3d.rs",
 ];
 
 // Each GPU source and the required steps that run it: one step for a test
@@ -295,6 +317,7 @@ pub(crate) const GPU_SOURCE_BINDINGS: &[(&str, &[&str])] = &[
     ("crates/acacia-rendering-shader-aot/tests/integration/frame_passes.rs", &["gpu.frame-passes"]),
     ("crates/acacia-rendering-shader-aot/tests/integration/frame_passes/filters.rs", &["gpu.frame-passes"]),
     ("crates/acacia-rendering-shader-aot/tests/integration/frame_passes/keyed_sort.rs", &["gpu.frame-passes"]),
+    ("crates/acacia-rendering-shader-aot/tests/integration/frame_passes/selection_outline.rs", &["gpu.frame-passes"]),
     ("crates/acacia-rendering3d-shader-aot/tests/integration/temporal_views.rs", &["gpu.temporal-views"]),
     ("crates/acacia-rendering3d-shader-aot/tests/integration/temporal_views/cut.rs", &["gpu.temporal-views"]),
     ("crates/acacia-rendering3d-shader-aot/tests/integration/auto_exposure.rs", &["gpu.auto-exposure"]),
@@ -863,5 +886,80 @@ pub(crate) const GPU_SOURCE_BINDINGS: &[(&str, &[&str])] = &[
     (
         "crates/acacia-world-view-integration/tests/integration/world_view_tilemap_rendering3d/capture.rs",
         &["gpu.world-view"],
+    ),
+    (
+        "crates/acacia-compute-ffi/tests/integration/readback.rs",
+        &["gpu.compute-ffi-readback"],
+    ),
+    (
+        "crates/acacia-environment3d-editor/tests/integration/capture_convergence.rs",
+        &["gpu.environment3d-viewport"],
+    ),
+    (
+        "crates/acacia-rendering-editor/tests/integration/runtime_present.rs",
+        &["gpu.runtime-present"],
+    ),
+    (
+        "crates/acacia-rendering-ffi/tests/integration/readback.rs",
+        &["gpu.rendering-ffi-readback"],
+    ),
+    (
+        "crates/acacia-rendering3d-editor/tests/integration/world_view_rendering_post/capture_convergence.rs",
+        &["gpu.rendering3d-viewport"],
+    ),
+    (
+        "crates/acacia-rendering3d-editor/tests/integration/world_view_rendering_post/coordinator.rs",
+        &["gpu.rendering3d-viewport"],
+    ),
+    (
+        "crates/acacia-rendering3d-editor/tests/integration/world_view_rendering_rendering3d/agentic_offscreen.rs",
+        &["gpu.rendering3d-viewport"],
+    ),
+    (
+        "crates/acacia-rendering3d-editor/tests/integration/world_view_rendering_rendering3d/capture.rs",
+        &["gpu.rendering3d-viewport"],
+    ),
+    (
+        "crates/acacia-rendering3d-editor/tests/integration/world_view_rendering_rendering3d/model_thumbnails.rs",
+        &["gpu.host-model-thumbnails"],
+    ),
+    (
+        "crates/acacia-rendering3d-editor/tests/integration/world_view_rendering_rendering3d/preview_markers.rs",
+        &["gpu.rendering3d-viewport"],
+    ),
+    (
+        "crates/acacia-rendering3d-editor/tests/integration/world_view_rendering_rendering3d/readback_presentation.rs",
+        &["gpu.rendering3d-viewport"],
+    ),
+    (
+        "crates/acacia-rendering3d-editor/tests/integration/world_view_rendering_rendering3d/render_tick_gpu.rs",
+        &["gpu.rendering3d-viewport"],
+    ),
+    (
+        "crates/acacia-rendering3d-editor/tests/integration/world_view_rendering_rendering3d/selection_outline.rs",
+        &["gpu.rendering3d-viewport"],
+    ),
+    (
+        "crates/acacia-rendering3d-editor/tests/integration/world_view_rendering_rendering3d/startup.rs",
+        &["gpu.rendering3d-viewport"],
+    ),
+    (
+        "crates/acacia-rendering3d-editor/tests/integration/world_view_rendering_rendering3d/texture_presentation.rs",
+        &["gpu.rendering3d-viewport"],
+    ),
+    (
+        "crates/acacia-rendering3d-editor/tests/integration/world_view_rendering_rendering3d/tool_drawing.rs",
+        &["gpu.rendering3d-viewport"],
+    ),
+    (
+        concat!(
+            "crates/acacia-rendering3d-editor/tests/integration/world_view_rendering_rendering3d/",
+            "world_loading_canonical_fragment_tests.rs",
+        ),
+        &["gpu.rendering3d-viewport"],
+    ),
+    (
+        "crates/acacia-rendering3d-editor/tests/integration/world_view_tweening_rendering3d.rs",
+        &["gpu.rendering3d-viewport"],
     ),
 ];

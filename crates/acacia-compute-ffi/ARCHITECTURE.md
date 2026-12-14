@@ -48,9 +48,10 @@ Package: `acacia-compute`. Zone: runtime.
 
 - `src/tests/compute/mod.rs`: argument errors, non-finite parameters,
   truncating reads, readback without GPU resources.
-- `gpu.scripting-ffi-readback` round trips an unaligned buffer through
-  readback in `acacia-acceptance`.
-- Steps: `breadth.acacia-compute-ffi`, `fast.bindgen-consistency`.
+- `tests/integration/readback.rs`: round trips an unaligned buffer through
+  GPU readback.
+- Steps: `breadth.acacia-compute-ffi`, `gpu.compute-ffi-readback`,
+  `fast.bindgen-consistency`.
 
 ## Entry points
 

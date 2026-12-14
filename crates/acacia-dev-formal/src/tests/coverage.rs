@@ -137,6 +137,7 @@ fn tween_actions_bind_every_live_tween_test_step() {
         ActionDisposition::Covered,
         &[
             "formal.tween.allocations-audio",
+            "formal.tween.camera",
             "formal.tween.native",
             "formal.tween.native-audio",
             "formal.tween.native-material",
@@ -148,7 +149,11 @@ fn tween_actions_bind_every_live_tween_test_step() {
         "tween",
         "keep prepared playback allocation free",
         ActionDisposition::Covered,
-        &["formal.tween.allocations", "formal.tween.allocations-audio"],
+        &[
+            "formal.tween.allocations",
+            "formal.tween.allocations-audio",
+            "formal.tween.camera",
+        ],
     );
     assert_binding(
         "tween",

@@ -31,6 +31,7 @@ use acacia_shader_aot::build_shader_library;
 
 mod filters;
 mod keyed_sort;
+mod selection_outline;
 
 use acacia_shader_test_support::shader_backend;
 

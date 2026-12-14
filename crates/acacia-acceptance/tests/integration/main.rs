@@ -18,53 +18,6 @@ mod shader_library;
 #[cfg(feature = "acacia-rendering")]
 mod shader_selection;
 
-// The scripting FFI readback contracts span the required scripting core and
-// the rendering package FFI.
-#[cfg(all(feature = "acacia-compute", feature = "acacia-rendering"))]
-mod scripting_ffi_readback;
-
-#[cfg(all(
-    feature = "acacia-tweening",
-    feature = "acacia-rendering2d",
-    feature = "acacia-rendering3d"
-))]
-mod tween_camera_targets;
-
-#[cfg(all(unix, feature = "project-tests"))]
-mod runtime_editor_capture;
-#[cfg(all(unix, feature = "package-parity"))]
-mod runtime_present;
-#[cfg(all(unix, feature = "acacia-editor", feature = "acacia-video"))]
-mod video_presentation;
-
-#[cfg(all(
-    feature = "world-view-tests",
-    feature = "acacia-rendering",
-    feature = "acacia-rendering3d"
-))]
-mod world_view_rendering_rendering3d;
-
-#[cfg(all(
-    feature = "world-view-environment3d-tests",
-    feature = "acacia-rendering",
-    feature = "acacia-environment3d"
-))]
-mod world_view_rendering_environment3d;
-
-#[cfg(all(
-    feature = "world-view-post-tests",
-    feature = "acacia-rendering",
-    feature = "acacia-post"
-))]
-mod world_view_rendering_post;
-
-#[cfg(all(
-    feature = "world-view-tests",
-    feature = "acacia-tweening",
-    feature = "acacia-rendering3d"
-))]
-mod world_view_tweening_rendering3d;
-
 #[path = "../../../acacia-editor-test-support/tests/support/editor_registry.rs"]
 mod editor_registry;
 

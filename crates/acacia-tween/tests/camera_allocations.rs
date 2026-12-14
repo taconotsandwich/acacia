@@ -1,8 +1,4 @@
-#![cfg(all(
-    feature = "acacia-tweening",
-    feature = "acacia-rendering2d",
-    feature = "acacia-rendering3d"
-))]
+#![cfg(all(feature = "camera-2d", feature = "camera-3d"))]
 
 use acacia_benchmark_support::{ThreadCountingAllocator, allocations_during};
 use acacia_ecs::world::World;

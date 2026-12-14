@@ -23,9 +23,6 @@ crates/acacia-acceptance/src/tests/scenario/build_package_platform/web_asset_man
 crates/acacia-acceptance/src/tests/scenario/build_package_platform/web_expected.rs	-	3
 crates/acacia-acceptance/src/tests/scenario/reviewed_rust_facade/fixture/mod.rs	-	1
 crates/acacia-acceptance/src/tests/scenario/reviewed_rust_facade/model/mod.rs	-	2
-crates/acacia-acceptance/tests/integration/world_view_rendering_rendering3d/asset_hydration.rs	-	1
-crates/acacia-acceptance/tests/integration/world_view_rendering_rendering3d/authored_renderer.rs	-	1
-crates/acacia-acceptance/tests/integration/world_view_rendering_rendering3d/startup.rs	-	2
 crates/acacia-acceptance/tests/steps/reviewed_platform_build.rs	-	1
 crates/acacia-acceptance/tests/steps/reviewed_rust_facade.rs	-	1
 crates/acacia-acl/src/tests/mod.rs	-	1
@@ -612,6 +609,9 @@ crates/acacia-rendering-editor/src/tests/game_view_child.rs	-	1
 crates/acacia-rendering-ffi/src/render_pipeline/builder.rs	-	1
 crates/acacia-rendering-ffi/src/tests/catalog.rs	-	1
 crates/acacia-rendering3d-editor/src/lighting.rs	-	1
+crates/acacia-rendering3d-editor/tests/integration/world_view_rendering_rendering3d/asset_hydration.rs	-	1
+crates/acacia-rendering3d-editor/tests/integration/world_view_rendering_rendering3d/authored_renderer.rs	-	1
+crates/acacia-rendering3d-editor/tests/integration/world_view_rendering_rendering3d/startup.rs	-	2
 crates/acacia-rendering3d-ffi/src/tests/catalog.rs	-	2
 crates/acacia-rendering3d-ffi/src/tests/render_pipeline/configuration.rs	-	1
 crates/acacia-rendering3d-shader-aot/src/subsurface.rs	-	2

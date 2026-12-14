@@ -67,6 +67,7 @@ symphonia = { workspace = true, features = ["mkv", "isomp4"] }
 
 [dev-dependencies]
 acacia-audio-mixer = { path = "../acacia-audio-mixer", features = ["test-support"] }
+acacia-gpu = { path = "../acacia-gpu", features = ["editor-backend"] }
 acacia-project = { path = "../acacia-project" }
 acacia-benchmark-support = { path = "../acacia-benchmark-support" }
 # WindowId for the UI canvas builder (build_canvas_state_from_doc) in tests.
@@ -80,8 +81,16 @@ acacia-ui-text = { path = "../acacia-ui-text" }
 acacia-audio = { path = "../acacia-audio", features = ["test-support"] }
 acacia-loader = { path = "../acacia-loader", features = ["authoring"] }
 acacia-ui-editor = { path = "../acacia-ui-editor", default-features = false }
+acacia-render = { path = "../acacia-render", features = ["shader-authoring"] }
+acacia-rhi = { path = "../acacia-rhi" }
+acacia-shader = { path = "../acacia-shader" }
+acacia-shader-aot = { path = "../acacia-shader-aot" }
+acacia-shader-groups = { path = "../acacia-shader-groups" }
+acacia-ui-shader-aot = { path = "../acacia-ui-shader-aot" }
 crossbeam-channel.workspace = true
 dunce = "=1.0.5"
+image.workspace = true
+pollster.workspace = true
 tempfile.workspace = true
 
 [target.'cfg(any(target_arch = "x86", target_arch = "x86_64"))'.dependencies]

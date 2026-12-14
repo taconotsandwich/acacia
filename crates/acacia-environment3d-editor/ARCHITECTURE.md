@@ -46,11 +46,11 @@ Package: `acacia-environment3d`. Zone: tooling.
 - `src/tests/world_view.rs`: with the 3D renderer's editor registered,
   the World View app hydrates `Atmosphere`, `VolumetricFog`, `SkyCubemap`
   and `VolumetricClouds`.
+- `tests/integration/capture_convergence.rs`: moving volumetric cloud
+  capture convergence in the World View.
 - `acacia-acceptance` links the crate in
-  `world_view_rendering_environment3d` and
-  `world_view_rendering2d_environment3d` (`world-view-environment3d-tests`),
-  run by `gpu.host-viewport-model`.
-- Steps: `breadth.acacia-environment3d-editor`.
+  `world_view_rendering2d_environment3d` (`world-view-environment3d-tests`).
+- Steps: `breadth.acacia-environment3d-editor`, `gpu.environment3d-viewport`.
 
 ## Entry points
 
