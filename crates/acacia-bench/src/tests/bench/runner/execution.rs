@@ -473,5 +473,41 @@ fn changing_case_between_repeats_with_same_metric_fails_the_run() {
     );
 }
 
+#[test]
+fn pre_measurement_environment_difference_skips_reference_and_disqualifies_single_target() {
+    let (root, mut target) = setup();
+    target
+        .tools
+        .insert("python3".into(), vec!["-c".into(), "print(1)".into()]);
+    let storage_directory = tempfile::tempdir().unwrap();
+    let home = crate::test_support::namespace(storage_directory.path());
+    let mut selection = BenchmarkSelection {
+        targets: vec![target],
+        ..Default::default()
+    };
+    let mut options = BenchOptions::parse("run", vec!["external-set".into(), "--repeat=1".into()]).unwrap();
+    assert!(!run_at(root.path(), &selection, &options, &home).unwrap());
+    let run: Run = storage::read(&home.join("runs/external-set.json")).unwrap();
+    storage::compare_run(
+        &home,
+        "external-set",
+        &run.artifact.provenance,
+        "reviewed",
+        Some("Pin tool fingerprint"),
+        storage::ComparisonGate::All,
+    )
+    .unwrap();
+
+    selection.targets[0]
+        .tools
+        .insert("python3".into(), vec!["-c".into(), "print(2)".into()]);
+    options.baseline = Some("reviewed".into());
+    assert!(run_at(root.path(), &selection, &options, &home).unwrap());
+    let paired: Run = storage::read(&home.join("runs/external-set.json")).unwrap();
+    assert!(paired.reference.unwrap().is_empty());
+    let reason = paired.samples[0].inconclusive.as_deref().unwrap();
+    assert!(reason.contains("tool.external.python3"), "{reason}");
+}
+
 #[path = "policy.rs"]
 mod policy;

@@ -87,6 +87,16 @@ fn resetting_or_inconsistent_accounting_never_qualifies() {
 }
 
 #[test]
+fn own_cgroup_cpu_above_allocated_window_budget_is_inconsistent() {
+    let (before, after) = window(1_000, 10_000_000);
+    assert!(
+        assess(&before, &after, budget(), false)
+            .unwrap_err()
+            .contains("inconsistent")
+    );
+}
+
+#[test]
 fn finite_cpu_quota_and_effective_count_both_bound_worker_usage() {
     assert_eq!(quota("800000 100000", 64).unwrap().0, 8.0);
     assert_eq!(quota("800000 100000", 2).unwrap().0, 2.0);

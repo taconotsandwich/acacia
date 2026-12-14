@@ -570,3 +570,7 @@ impl BenchmarkRegistry {
         Ok(())
     }
 }
+
+#[cfg(test)]
+#[path = "tests/registry/mod.rs"]
+mod tests;
