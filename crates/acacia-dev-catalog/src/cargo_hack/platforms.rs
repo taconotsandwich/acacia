@@ -136,6 +136,7 @@ pub(crate) fn supports_windows(package: &str) -> Result<bool, String> {
         | "acacia-water-shader-aot"
         | "acacia-wgsl-minify"
         | "acacia-window-editor"
+        | "acacia-world-view-integration"
         | "acacia-xatlas"
         | "acacia-zone-editor" => Ok(false),
         "acacia"

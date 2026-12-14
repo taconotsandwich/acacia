@@ -66,6 +66,7 @@ explicit	breadth.acacia-terrain.shader	acacia-terrain.shader breadth tests	acaci
 explicit	breadth.acacia-terrain.source	acacia-terrain.source breadth tests	acacia-terrain	test|-p|acacia-terrain|--no-default-features|--features|source|--test|integration|--|directory_loader::	test:integration	600	none	none
 explicit	breadth.acacia-tween.dimension-3d	acacia-tween dimension-3d breadth tests	acacia-tween	test|-p|acacia-tween|--no-default-features|--features|dimension-3d|--test|integration|--|property_tests::|snapshot_tests::|system_tests::	test:integration	600	none	none
 explicit	breadth.acacia-tween.profiler	acacia-tween.profiler breadth tests	acacia-tween	test|-p|acacia-tween|--no-default-features|--features|dimension-3d,profiler|--test|integration|--|profiler_tests::	test:integration	600	none	none
+explicit	breadth.acacia-world-view-integration	World View integration breadth tests	acacia-world-view-integration	test|-p|acacia-world-view-integration|--all-features	lib,test:integration	1200	none	none
 default	-	-	acacia-tween-ffi	test|-p|acacia-tween-ffi|--features|dimension-3d	-	600	none	none
 variant	breadth.acacia-boot.bare	-	acacia-boot	test|-p|acacia-boot|--features|bare	-	600	none	none
 variant	breadth.acacia-boot.desktop	-	acacia-boot	test|-p|acacia-boot|--features|desktop	-	600	none	none

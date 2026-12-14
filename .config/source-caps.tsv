@@ -57,7 +57,6 @@ crates/acacia-acceptance/tests/integration/shader_scenes/render3d_bindings/rende
 crates/acacia-acceptance/tests/integration/shader_scenes/render3d_bindings/render3d/sky/transmittance.rs	-	1
 crates/acacia-acceptance/tests/integration/tilemap_palette.rs	-	1
 crates/acacia-acceptance/tests/integration/ui_ux_snapshots/ui_structure.rs	-	1
-crates/acacia-acceptance/tests/integration/world_view_rendering3d_animation3d/world_loading_canonical_fragment_tests_animation.rs	-	2
 crates/acacia-acceptance/tests/integration/world_view_rendering_rendering3d/asset_hydration.rs	-	1
 crates/acacia-acceptance/tests/integration/world_view_rendering_rendering3d/authored_renderer.rs	-	1
 crates/acacia-acceptance/tests/integration/world_view_rendering_rendering3d/startup.rs	-	2
@@ -875,6 +874,7 @@ crates/acacia-video/src/workloads/combined.rs	-	2
 crates/acacia-video/src/workloads/resources.rs	-	5
 crates/acacia-water/src/tests/gpu_cascades.rs	-	1
 crates/acacia-winit/src/event_loop/web.rs	-	1
+crates/acacia-world-view-integration/tests/integration/world_view_rendering3d_animation3d/world_loading_canonical_fragment_tests_animation.rs	-	2
 crates/acacia-xatlas/build.rs	-	1
 dotnet/Acacia/Editor/Agentic/AgenticInvocations.cs	-	3
 dotnet/Acacia/Editor/Agentic/AgenticJsonResolver.cs	-	10

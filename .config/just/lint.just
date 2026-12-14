@@ -435,6 +435,7 @@ _lint-editor *args:
         -p acacia-tweening-editor \
         -p acacia-video-editor \
         -p acacia-window-editor \
+        -p acacia-world-view-integration \
         -p acacia-zone-editor \
         -p acacia-environment3d-editor \
         --all-targets --locked \
@@ -472,6 +473,17 @@ _lint-editor *args:
         --features acacia-editor-app/editor-package-acacia-ui \
         --features acacia-editor/import-worker-fixtures \
         --features acacia-play-child/play-backend \
+        --features acacia-world-view-integration/acacia-rendering \
+        --features acacia-world-view-integration/acacia-rendering2d \
+        --features acacia-world-view-integration/acacia-rendering3d \
+        --features acacia-world-view-integration/acacia-post \
+        --features acacia-world-view-integration/acacia-environment3d \
+        --features acacia-world-view-integration/acacia-ui \
+        --features acacia-world-view-integration/acacia-animation3d \
+        --features acacia-world-view-integration/acacia-navigation3d \
+        --features acacia-world-view-integration/acacia-terrain2d \
+        --features acacia-world-view-integration/acacia-tilemap \
+        --features acacia-world-view-integration/acacia-tilemap3d \
         -- -D warnings
 
 [private]
