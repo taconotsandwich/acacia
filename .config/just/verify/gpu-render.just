@@ -214,3 +214,12 @@ gpu-render-frame-outcomes:
 [env("LP_NUM_THREADS", "0")]
 gpu-motion-blur:
     cargo test -p acacia-rendering3d-shader-aot --no-default-features --test integration --locked -- motion_blur::
+
+# Cross-package particle dimensions and shader scene GPU integration tests
+[private, group("gpu")]
+[metadata("id=gpu.render-integration", "timeout=1800", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest", "packages=every")]
+[env("ACACIA_REQUIRE_GPU", "1")]
+[env("ACACIA_GPU_TEST_ADAPTER", "any")]
+[env("LP_NUM_THREADS", "0")]
+gpu-render-integration:
+    cargo test -p acacia-render-integration --all-features --test integration --locked --no-fail-fast -- --test-threads=1 particle_dimensions:: shader_scenes::

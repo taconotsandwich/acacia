@@ -55,15 +55,23 @@ and shader scene integration suites outside `acacia-acceptance`.
   unconditional dependencies.
 - All engine-package domain crates are optional dependencies gated behind
   package-named features matching `packages.toml`.
-
 - `[dev-dependencies]` supplies `acacia-benchmark-support` and `criterion` for
   `benches/render_pass_costs.rs`.
 
 ## Testing
 
-- Runs per feature combination via
+- `breadth.acacia-render-integration` (`crates/acacia-dev-catalog/src/rows/breadth/policy.tsv`)
+  runs the CPU tests across `lib` (zero-test entry in `without_tests.rs`) and
+  `tests/integration/main.rs` (`--all-features`), skipping the GPU-probing test
+  entries owned by `gpu.render-integration`.
+- `gpu.render-integration` (`.config/just/verify/gpu-render.just`,
+  `host=dev-only-host`, `probe=gpu-adapter-any`, `resource=gpu`, `packages=every`)
+  runs `particle_dimensions::` and `shader_scenes::` with `--test-threads=1`.
+- `formal.reachability.benchmark-workloads` (`.config/just/verify/formal.just`)
+  type-checks `benches/render_pass_costs.rs` under `--all-features`.
+- Individual feature slices run via
   `cargo test --locked -p acacia-render-integration --test integration --features ...`
-  and compiles cleanly under `--all-features`.
+  and compile cleanly under `--all-features`.
 
 ## Entry points
 

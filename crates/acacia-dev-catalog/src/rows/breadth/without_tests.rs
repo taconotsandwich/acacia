@@ -27,6 +27,9 @@ pub const ROWS_WITHOUT_TESTS: &[&str] = &[
     // their package's plugin, and define no tests.
     "breadth.acacia-navigation2d-editor",
     "breadth.acacia-physics2d-editor",
+    // Ownership splits integration tests into their own child step, leaving
+    // only the empty crate root library target.
+    "breadth.acacia-render-integration",
 ];
 
 /// Refuse a listed row that no breadth row is, and a package's own row once
