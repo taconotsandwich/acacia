@@ -151,3 +151,65 @@ fn terminate_child_stops_spawned_process_and_empties_containment() {
     assert!(child.try_wait().expect("poll terminated child").is_some());
     assert!(containment.is_empty().expect("check containment after termination"));
 }
+
+#[test]
+fn unacknowledged_shutdown_terminates_immediately_without_waiting_for_deadline() {
+    let (mut child, containment) =
+        ProcessContainment::spawn(Command::new("sh").args(["-c", "sleep 30"]).stdin(Stdio::piped())).unwrap();
+    let stdin = child.stdin.take().unwrap();
+    let process = Arc::new(Mutex::new(ProcessState {
+        child,
+        containment,
+        termination_requested: false,
+        termination_error: None,
+    }));
+    let reaper = start_reaper(Arc::clone(&process)).unwrap();
+    let (commands_tx, commands_rx) = mpsc::channel::<DriverCommand>();
+    let driver = std::thread::spawn(move || {
+        if let Ok(DriverCommand::Shutdown { reply }) = commands_rx.recv() {
+            drop(reply);
+        }
+    });
+    let retirement = ProcessRetirement::new(|| {});
+    let worker = WorkerProcess {
+        control: ImportPreparationControl::default(),
+        process: Arc::clone(&process),
+        stdin: Arc::new(Mutex::new(stdin)),
+        commands: Some(commands_tx),
+        driver: Some(driver),
+        reaper: Some(reaper),
+        retirement: Some(retirement.clone()),
+        cleanup_handed_off: false,
+    };
+
+    let deadline = Instant::now() + Duration::from_secs(2);
+    worker.shutdown_until(deadline);
+    assert!(
+        Instant::now() < deadline,
+        "unacknowledged shutdown must terminate immediately instead of waiting for the deadline"
+    );
+    retirement.wait_until(Instant::now() + CLEANUP_TIMEOUT).unwrap();
+}
+
+#[test]
+fn reap_shared_process_until_waits_for_live_descendant_after_root_exit() {
+    let (mut child, containment) = ProcessContainment::spawn(
+        Command::new("sh")
+            .args(["-c", "sleep 30 >/dev/null 2>&1 &"])
+            .stdout(Stdio::piped()),
+    )
+    .unwrap();
+    let mut stdout = child.stdout.take().unwrap();
+    let fixture = Fixture(Arc::new(Mutex::new(ProcessState {
+        child,
+        containment,
+        termination_requested: false,
+        termination_error: None,
+    })));
+    std::io::Read::read_to_end(&mut stdout, &mut Vec::new()).unwrap();
+
+    let error = reap_shared_process_until(&fixture.0, Instant::now() + Duration::from_millis(200))
+        .expect_err("reap_shared_process_until must fail while a descendant survives root exit");
+    assert!(error.contains("survived the cleanup deadline"), "{error}");
+    assert!(!fixture.0.lock().unwrap().containment.is_empty().unwrap());
+}

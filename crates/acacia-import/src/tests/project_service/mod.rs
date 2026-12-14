@@ -136,6 +136,62 @@ importer_id = "image"
 }
 
 #[test]
+fn validate_registry_enforces_service_validation_mode() {
+    let project = tempfile::tempdir().expect("project tempdir");
+    let project_root = project.path().canonicalize().expect("canonical project root");
+    let registry = AssetRegistry::from_toml(&format!(
+        r#"schema = {FIXTURE_REGISTRY_SCHEMA}
+
+[[assets]]
+id = "11111111-2222-4333-8444-555555555555"
+path = "assets/hero.png"
+key = "project://assets/hero.png"
+type_name = "acacia.image.texture"
+
+[assets.importer]
+importer_id = "image"
+
+[assets.importer.settings]
+"#
+    ))
+    .expect("parse disabled importer registry");
+
+    let target = ImportTarget::default();
+    let initialization = WorkerInitialization::new(
+        "acacia-test-engine",
+        target,
+        vec!["acacia-core".to_string()],
+        Vec::new(),
+    )
+    .expect("fixture initialization");
+
+    let strict = ProjectImportService::fixture(
+        &project_root,
+        &fixture_worker_path(),
+        &initialization,
+        WorkerPoolConfig::default(),
+    )
+    .expect("start strict import service");
+    let strict_error = strict
+        .validate_registry(&registry)
+        .expect_err("strict validate_registry must reject an unbound importer");
+    assert_eq!(strict_error.kind(), ImportFailureKind::StoreRejected);
+    drop(strict);
+
+    let tolerant = ProjectImportService::fixture_with_registry_validation_mode(
+        &project_root,
+        &fixture_worker_path(),
+        &initialization,
+        WorkerPoolConfig::default(),
+        RegistryValidationMode::TolerateUnbound,
+    )
+    .expect("start tolerant import service");
+    tolerant
+        .validate_registry(&registry)
+        .expect("tolerant validate_registry must allow a disabled-package importer");
+}
+
+#[test]
 fn failed_catalog_reload_blocks_execution_until_explicit_recovery() {
     let project = tempfile::tempdir().expect("project tempdir");
     let project_root = project.path().canonicalize().expect("canonical project root");

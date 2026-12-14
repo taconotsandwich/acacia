@@ -159,3 +159,7 @@ pub(crate) enum ImportBatchRun {
     Completed(Vec<ImportOutcome>),
     Cancelled,
 }
+
+#[cfg(test)]
+#[path = "../tests/pipeline/progress.rs"]
+mod tests;

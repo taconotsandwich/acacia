@@ -526,3 +526,37 @@ fn stage2_non_macos_macos_target_allows_include_only_and_rejects_runnable() {
     assert!(error.contains("Metal"), "{error}");
     assert!(error.contains("xcrun"), "{error}");
 }
+
+#[test]
+fn collect_project_material_inputs_decodes_exact_raw_sha256_bytes() {
+    let project = MaterialProjectFixture::new();
+    let target = editor_target();
+    let service = project.open_service(&target);
+    service.import_all().expect("import project materials");
+
+    let store = ProjectImportStore::open(&project.root).expect("open store");
+    let collected = collect_project_material_inputs(&store, &target, &[ShaderBackend::Ash, ShaderBackend::Wgpu], false)
+        .expect("collect project material inputs");
+
+    assert!(!collected.shaders.is_empty());
+    for shader in &collected.shaders {
+        assert_eq!(
+            acacia_asset::Sha256Digest::from_bytes(shader.source_sha256),
+            acacia_asset::hash_bytes(shader.source.as_bytes()),
+            "decoded source_sha256 bytes must match raw SHA-256 of {}",
+            shader.virtual_path
+        );
+    }
+    for material in collected
+        .material_shaders
+        .iter()
+        .chain(collected.material_instances.iter())
+    {
+        assert_eq!(
+            acacia_asset::Sha256Digest::from_bytes(material.raw_sha256),
+            acacia_asset::hash_bytes(&material.raw_bytes),
+            "decoded raw_sha256 bytes must match raw SHA-256 of {}",
+            material.virtual_path
+        );
+    }
+}
