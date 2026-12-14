@@ -75,7 +75,12 @@ acacia-shader-aot	crates/acacia-shader-aot/src/emit/backends.rs:231:13: replace 
 acacia-terrain	crates/acacia-terrain/src/gpu_storage.rs:321:53: replace * with / in TerrainGpuStorage::rebuild_slot_map	device	the size goes only to gpu.create_buffer
 acacia-terrain	crates/acacia-terrain/src/layer_upload.rs:241:41: replace * with + in apply_plan	device	bytes_per_row goes only to gpu.write_texture
 acacia-terrain	crates/acacia-terrain/src/render/features.rs:158:14: replace == with != in draw_terrain_shadow_view	device	guards the viewport and draws of a live render pass
+acacia-terrain	crates/acacia-terrain/src/upload.rs:305:5: replace upload_tile_heightmap_mip -> Result<(), UploadError> with Ok(())	device	takes &GpuDevice and &TerrainGpuTextures, which only a GpuDevice allocates; terrain tests build none
 acacia-terrain	crates/acacia-terrain/src/upload.rs:407:47: replace * with + in upload_tile_heightmap_rect	device	bytes_per_row goes only to gpu.write_texture
+acacia-terrain	crates/acacia-terrain/src/upload/textures.rs:19:5: replace upload_tile_normal_map -> Result<(), UploadError> with Ok(())	device	takes &GpuDevice and &TerrainGpuTextures, which only a GpuDevice allocates; terrain tests build none
+acacia-terrain	crates/acacia-terrain/src/upload/textures.rs:46:37: replace * with + in upload_tile_normal_map	device	bytes_per_row goes only to gpu.write_texture
+acacia-terrain	crates/acacia-terrain/src/upload/textures.rs:46:37: replace * with / in upload_tile_normal_map	device	bytes_per_row goes only to gpu.write_texture
+acacia-terrain	crates/acacia-terrain/src/upload_system.rs:149:5: replace schedule_upload with ()	device	returns early at !storage.is_allocated(); allocating storage needs TerrainGpuTextures from a GpuDevice
 acacia-ui-api	crates/acacia-ui-api/src/abi.rs:202:26: replace > with >= in abi_max	equivalent	equal values give the same max
 acacia-ui-compiler	crates/acacia-ui-compiler/src/source/sink.rs:284:16: replace > with >= in close_ranges	equivalent	no output can differ
 acacia-ui-draw	crates/acacia-ui-draw/src/geometry.rs:324:38: replace * with / in shadow_extras_for_replay	production	reachable only through the cb_width == 0 fallback, a known bug (geometry.rs:615-619)
