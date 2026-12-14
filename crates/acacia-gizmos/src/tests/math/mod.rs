@@ -331,3 +331,36 @@ fn rotate_gizmo_hit_test_uses_offset_ring_endpoints_for_nonzero_entity_pos() {
         GizmoAxis::X
     );
 }
+
+#[test]
+fn rotate_gizmo_hit_test_hits_midpoint_between_ring_samples() {
+    let entity_position = Vec3::ZERO;
+    let camera_position = [0.0, 0.0, 10.0];
+    let camera_target = [0.0, 0.0, 0.0];
+    let fov_y = 0.3_f64;
+    let size = 1200_u32;
+    let eye = Vec3::new(0.0, 0.0, 10.0);
+    let view = look_at_mat4(eye, Vec3::ZERO, Vec3::Y);
+    let proj = perspective(fov_y as f32, 1.0, 0.1, 1000.0);
+    let vp = proj * view;
+
+    let scale = gizmo_screen_scale(entity_position, eye);
+    let angle = 2.0 * std::f32::consts::PI * 24.5 / 48.0;
+    let ring_point = Vec3::new(angle.cos(), angle.sin(), 0.0) * scale;
+    let click = world_to_screen(ring_point, &vp, size, size).expect("ring midpoint is visible");
+
+    assert_eq!(
+        gizmo_hit_test(
+            entity_position,
+            camera_position,
+            camera_target,
+            fov_y,
+            click.0,
+            click.1,
+            size,
+            size,
+            GizmoTool::Rotate,
+        ),
+        GizmoAxis::Z
+    );
+}
