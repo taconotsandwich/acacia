@@ -198,3 +198,28 @@ fn empty_project_can_create_its_missing_asset_root() {
     assert!(fixture.service.import_all().unwrap().is_empty());
     assert!(fixture.project_root.join("assets").is_dir());
 }
+
+#[test]
+fn full_import_preserves_non_assets_project_registry_entries() {
+    let fixture = ActivationFixture::new();
+    let mut seed = ProjectImportStore::begin_write(&fixture.project_root).unwrap();
+    *seed.registry_mut() = AssetRegistry::from_toml(&format!(
+        r#"schema = {FIXTURE_REGISTRY_SCHEMA}
+
+[[assets]]
+id = "22222222-3333-4444-8555-666666666666"
+path = "generated/config.bin"
+key = "project://generated/config.bin"
+type_name = "ConfigAsset"
+"#
+    ))
+    .unwrap();
+    seed.commit().unwrap();
+
+    fixture.service.import_all().unwrap();
+    let after = ProjectImportStore::open(&fixture.project_root).unwrap();
+    assert!(
+        after.registry().lookup_by_path("generated/config.bin").is_some(),
+        "non-assets project entry must not be pruned as a deleted asset source"
+    );
+}

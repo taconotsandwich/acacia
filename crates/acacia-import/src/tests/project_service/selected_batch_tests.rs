@@ -655,3 +655,26 @@ fn selected_dependency_on_claimed_importer_source_publishes_through_owner() {
     assert!(manifest.get(&shared_key).is_none());
     assert!(manifest.output(outcome.asset_id).is_some());
 }
+
+#[test]
+fn selected_batch_classifies_missing_selected_source_as_source_not_found() {
+    let project = tempfile::tempdir().expect("project tempdir");
+    let project_root = project.path().canonicalize().expect("canonical project");
+    let asset_dir = project_root.join("assets");
+    std::fs::create_dir(&asset_dir).expect("create assets");
+    let missing = asset_dir.join("missing.txt");
+
+    let service = fixture_service_with_packages(&project_root, [], WorkerPoolConfig::default());
+    let cancellation = ImportBatchCancellation::new();
+    let error = service
+        .import_files_with_progress(
+            std::slice::from_ref(&missing),
+            ImportOptions::default(),
+            &cancellation,
+            |_| {},
+        )
+        .expect_err("missing selected file must fail preparation");
+
+    assert_eq!(error.phase(), ImportFailurePhase::Preparation);
+    assert_eq!(error.kind(), ImportFailureKind::SourceNotFound);
+}

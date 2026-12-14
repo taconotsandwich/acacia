@@ -133,8 +133,8 @@ savepoint, folds changes into `ImportOutcome`s and emits root
 
 ## Testing
 
-- `src/tests/` covers planning, claims, batch graphs, scheduling, cache and
-  retry, state, Stage 2 shader/material compilation, worker lifecycle, catalog
+- `src/tests/` covers planning, claims, batch graphs, progress, scheduling,
+  cache and retry, state, Stage 2 shader/material compilation, worker lifecycle, catalog
   scoping, service, failed loads, built-in importers, watcher, rename detection.
 - `tests/integration/` exercises `acacia-import-worker` end-to-end across
   worker contracts, package importers (`import_*`) and `tests/fixtures/import_model_parity/`.

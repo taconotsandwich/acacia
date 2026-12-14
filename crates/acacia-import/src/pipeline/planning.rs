@@ -553,3 +553,7 @@ fn project_source_key(reference: &str) -> Option<AssetKey> {
         .then(|| AssetKey::project(key.path_without_scheme()).ok())
         .flatten()
 }
+
+#[cfg(all(test, feature = "import-worker-fixtures"))]
+#[path = "../tests/pipeline/planning/mod.rs"]
+mod tests;

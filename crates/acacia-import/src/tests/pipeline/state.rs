@@ -416,3 +416,43 @@ importer_id = "copy"
     };
     assert_eq!(importer_id.as_deref(), Some("copy"));
 }
+
+#[test]
+fn stale_assets_reports_non_not_found_metadata_io_error() {
+    let asset_dir = make_temp_dir();
+    let project_root = asset_dir.parent().unwrap().to_path_buf();
+    fs::write(asset_dir.join("blocker"), b"not a directory").expect("write blocking file");
+
+    let mut pipeline = pipeline_with_importer(&asset_dir, &project_root, CopyImporter::default());
+    let id = AssetId::new();
+    pipeline.registry = acacia_asset::AssetRegistry::from_toml(&format!(
+        r#"
+schema = {FIXTURE_REGISTRY_SCHEMA}
+
+[[assets]]
+id = "{id}"
+path = "assets/blocker/item.txt"
+key = "project://assets/blocker/item.txt"
+type_name = "acacia.core.text"
+labels = []
+
+[assets.importer]
+importer_id = "copy"
+
+[assets.importer.settings]
+"#
+    ))
+    .expect("registry with copy binding");
+
+    let failure = pipeline
+        .stale_assets()
+        .expect_err("non-directory parent metadata error must not be treated as NotFound");
+    assert_eq!(
+        failure.phase(),
+        acacia_import_protocol::ImportFailurePhase::Preparation
+    );
+    assert_eq!(
+        failure.kind(),
+        acacia_import_protocol::ImportFailureKind::Io
+    );
+}
