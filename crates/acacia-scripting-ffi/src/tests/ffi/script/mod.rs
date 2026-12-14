@@ -11,6 +11,7 @@ mod lifecycle_fields;
 mod lifecycle_validation;
 mod lookup;
 mod metadata;
+mod overlay;
 mod pending_fields;
 mod quarantine;
 mod reentrant_attach;
