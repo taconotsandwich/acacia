@@ -112,3 +112,18 @@ fn style_declarations_name_their_urls_and_material() {
     heard.sort();
     assert_eq!(references(&app, &markup), heard);
 }
+
+#[test]
+fn stylesheet_font_face_without_base_path_still_collects_nonempty_src() {
+    let app = ui_app();
+    let sheet_id = AssetId::new();
+    let _sheet = app
+        .world
+        .resource::<AssetServer>()
+        .load_from_bytes::<acacia_ui_core::CascadingStyleSheets>(
+            sheet_id,
+            br#"@font-face { font-family: "Test"; src: url("fonts/test.ttf"); }"#,
+        );
+    let refs = collect(&app.world, &empty_scene(), &NodeComponentRegistry::new(), &[sheet_id]);
+    assert_eq!(refs, vec!["fonts/test.ttf".to_string()]);
+}
