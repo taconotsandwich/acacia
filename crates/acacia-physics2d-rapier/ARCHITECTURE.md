@@ -74,7 +74,7 @@ Package: `acacia-physics2d`. Zone: runtime.
 ## Testing
 
 - `src/tests/backend/` drives the backend directly (classification,
-  polygons); `src/tests/plugin/` and `src/tests/system_tests/` run full
+  core, polygons); `src/tests/plugin/` and `src/tests/system_tests/` run full
   apps (dynamics, events, layers, queries, writeback, joints, characters,
   static colliders, inspection capture).
 - `tests/integration/physics2d_phase_gate.rs` is the phase-gate suite;

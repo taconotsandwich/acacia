@@ -13,4 +13,5 @@ use super::*;
 include!("tests.rs");
 
 mod classification;
+mod core;
 mod polygons;

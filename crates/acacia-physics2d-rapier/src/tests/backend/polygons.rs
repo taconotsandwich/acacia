@@ -56,3 +56,95 @@ fn invalid_polygon_outlines_are_skipped() {
         );
     }
 }
+
+#[test]
+fn triangle_polygon_collider_is_built_in_both_windings() {
+    let ccw = vec![Vec2::ZERO, Vec2::new(2.0, 0.0), Vec2::new(0.0, 2.0)];
+    let cw: Vec<Vec2> = ccw.iter().rev().copied().collect();
+    for vertices in [ccw, cw] {
+        let mut backend = RapierBackend2D::new();
+        let entity = Entity::new(1, 1);
+        backend.sync_entity(
+            entity,
+            &Rigidbody2D::default(),
+            Vec2::ZERO,
+            0.0,
+            Some(&Collider2D::polygon(vertices)),
+            None,
+        );
+        backend.step(1.0 / 60.0, Vec2::ZERO);
+        assert!(backend.has_collider(entity));
+        assert!(
+            backend
+                .point_inside(Vec2::new(0.5, 0.5), PhysicsQuery2D::default())
+                .iter()
+                .any(|hit| hit.entity == entity)
+        );
+        assert!(
+            backend
+                .point_inside(Vec2::new(2.0, 2.0), PhysicsQuery2D::default())
+                .is_empty()
+        );
+    }
+}
+
+#[test]
+fn concave_dart_polygon_keeps_notch_empty() {
+    let ccw = vec![
+        Vec2::new(2.0, 2.0),
+        Vec2::ZERO,
+        Vec2::new(2.0, -2.0),
+        Vec2::new(1.0, 0.0),
+    ];
+    let cw: Vec<Vec2> = ccw.iter().rev().copied().collect();
+    for vertices in [ccw, cw] {
+        let mut backend = RapierBackend2D::new();
+        let entity = Entity::new(2, 1);
+        backend.sync_entity(
+            entity,
+            &Rigidbody2D::default(),
+            Vec2::ZERO,
+            0.0,
+            Some(&Collider2D::polygon(vertices)),
+            None,
+        );
+        backend.step(1.0 / 60.0, Vec2::ZERO);
+        assert!(backend.has_collider(entity));
+        assert!(
+            backend
+                .point_inside(Vec2::new(1.0, 0.5), PhysicsQuery2D::default())
+                .iter()
+                .any(|hit| hit.entity == entity)
+        );
+        assert!(
+            backend
+                .point_inside(Vec2::new(1.5, 0.0), PhysicsQuery2D::default())
+                .is_empty(),
+            "concave notch should stay outside the decomposed collider"
+        );
+    }
+}
+
+#[test]
+fn off_origin_crossing_polygon_is_skipped() {
+    let bowtie = vec![
+        Vec2::new(1.0, -10.0),
+        Vec2::new(4.0, -10.0),
+        Vec2::new(2.0, -11.0),
+        Vec2::new(2.0, -9.0),
+    ];
+    let mut backend = RapierBackend2D::new();
+    let entity = Entity::new(3, 1);
+    backend.sync_entity(
+        entity,
+        &Rigidbody2D::default(),
+        Vec2::ZERO,
+        0.0,
+        Some(&Collider2D::polygon(bowtie)),
+        None,
+    );
+    assert!(
+        !backend.has_collider(entity),
+        "self-intersecting off-origin outline should be skipped"
+    );
+}
