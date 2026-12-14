@@ -101,6 +101,7 @@ None.
 - One integration test target, `tests/integration/main.rs`, hosting
   thirteen feature-gated World View suites across CPU and GPU tests,
   with library doctests disabled (`doctest = false`).
+- Steps: `breadth.acacia-world-view-integration` and `gpu.world-view`.
 
 ## Entry points
 

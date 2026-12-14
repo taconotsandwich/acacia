@@ -177,6 +177,20 @@ pub(crate) const GPU_PROBE_TEST_SOURCE_INVENTORY: &[&str] = &[
     "crates/acacia-rendering-editor/src/tests/presented_game_view/shared_frames.rs",
     "crates/acacia-rendering-editor/src/tests/render_tick_gpu.rs",
     "crates/acacia-rendering-editor/src/tests/viewport/capture/convergence.rs",
+    "crates/acacia-world-view-integration/tests/integration/world_view_rendering2d_environment3d/scene_sky.rs",
+    "crates/acacia-world-view-integration/tests/integration/world_view_rendering2d_ui/import_catalog.rs",
+    "crates/acacia-world-view-integration/tests/integration/world_view_rendering_dimensions/capture.rs",
+    "crates/acacia-world-view-integration/tests/integration/world_view_rendering_dimensions/scene_view_2d.rs",
+    concat!(
+        "crates/acacia-world-view-integration/tests/integration/",
+        "world_view_rendering_navigation3d/navigation_overlay_tests.rs",
+    ),
+    "crates/acacia-world-view-integration/tests/integration/world_view_rendering_rendering2d/capture.rs",
+    "crates/acacia-world-view-integration/tests/integration/world_view_rendering_rendering2d/first_frame.rs",
+    "crates/acacia-world-view-integration/tests/integration/world_view_rendering_terrain2d/terrain2d.rs",
+    "crates/acacia-world-view-integration/tests/integration/world_view_rendering_tilemap3d/tilemap3d.rs",
+    "crates/acacia-world-view-integration/tests/integration/world_view_rendering_ui/import_catalog.rs",
+    "crates/acacia-world-view-integration/tests/integration/world_view_tilemap_rendering3d/capture.rs",
 ];
 
 // Each GPU source and the required steps that run it: one step for a test
@@ -440,5 +454,52 @@ pub(crate) const GPU_SOURCE_BINDINGS: &[(&str, &[&str])] = &[
     (
         "crates/acacia-rendering-editor/src/tests/viewport/capture/convergence.rs",
         &["gpu.project-tests-viewport-capture"],
+    ),
+    (
+        "crates/acacia-world-view-integration/tests/integration/world_view_rendering2d_environment3d/scene_sky.rs",
+        &["gpu.world-view"],
+    ),
+    (
+        "crates/acacia-world-view-integration/tests/integration/world_view_rendering2d_ui/import_catalog.rs",
+        &["gpu.world-view"],
+    ),
+    (
+        "crates/acacia-world-view-integration/tests/integration/world_view_rendering_dimensions/capture.rs",
+        &["gpu.world-view"],
+    ),
+    (
+        "crates/acacia-world-view-integration/tests/integration/world_view_rendering_dimensions/scene_view_2d.rs",
+        &["gpu.world-view"],
+    ),
+    (
+        concat!(
+            "crates/acacia-world-view-integration/tests/integration/",
+            "world_view_rendering_navigation3d/navigation_overlay_tests.rs",
+        ),
+        &["gpu.world-view"],
+    ),
+    (
+        "crates/acacia-world-view-integration/tests/integration/world_view_rendering_rendering2d/capture.rs",
+        &["gpu.world-view"],
+    ),
+    (
+        "crates/acacia-world-view-integration/tests/integration/world_view_rendering_rendering2d/first_frame.rs",
+        &["gpu.world-view"],
+    ),
+    (
+        "crates/acacia-world-view-integration/tests/integration/world_view_rendering_terrain2d/terrain2d.rs",
+        &["gpu.world-view"],
+    ),
+    (
+        "crates/acacia-world-view-integration/tests/integration/world_view_rendering_tilemap3d/tilemap3d.rs",
+        &["gpu.world-view"],
+    ),
+    (
+        "crates/acacia-world-view-integration/tests/integration/world_view_rendering_ui/import_catalog.rs",
+        &["gpu.world-view"],
+    ),
+    (
+        "crates/acacia-world-view-integration/tests/integration/world_view_tilemap_rendering3d/capture.rs",
+        &["gpu.world-view"],
     ),
 ];
