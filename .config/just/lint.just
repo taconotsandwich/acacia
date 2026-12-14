@@ -425,6 +425,7 @@ _lint-editor *args:
         -p acacia-tweening-editor \
         -p acacia-video-editor \
         -p acacia-window-editor \
+        -p acacia-world-view-integration \
         -p acacia-zone-editor \
         -p acacia-environment3d-editor \
         --all-targets --locked \

@@ -1,0 +1,182 @@
+[package]
+name = "acacia-world-view-integration"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+# `acacia-rendering` enables baked World View shaders for `acacia-rendering-editor`;
+# no test module names `acacia_editor_shaders` directly.
+[package.metadata.cargo-machete]
+ignored = ["acacia-editor-shaders"]
+
+[lib]
+doctest = false
+
+[[test]]
+name = "integration"
+path = "tests/integration/main.rs"
+
+[features]
+default = []
+acacia-rendering = [
+    "dep:acacia-editor",
+    "dep:acacia-editor-host",
+    "acacia-editor-host/test-support",
+    "dep:acacia-editor-shaders",
+    "acacia-editor-shaders/acacia-rendering",
+    "acacia-editor-shaders/acacia-rendering3d",
+    "dep:acacia-editor-test-support",
+    "dep:acacia-gizmos",
+    "dep:acacia-render",
+    "dep:acacia-rendering-editor",
+    "acacia-rendering-editor/test-control",
+    "acacia-rendering-editor/test-support",
+    "acacia-rendering-editor/rendering3d-test-support",
+    "acacia-rendering-editor/ui-test-support",
+    "dep:acacia-rendering3d-editor",
+    "acacia-rendering3d-editor/world-view",
+    "dep:acacia-window",
+]
+acacia-rendering2d = [
+    "acacia-rendering",
+    "dep:acacia-render2d",
+    "acacia-render2d/render",
+    "dep:acacia-rendering2d-editor",
+    "acacia-rendering2d-editor/world-view",
+    "acacia-rendering-editor/rendering2d-test-support",
+    "acacia-editor-test-support/rendering2d-fixtures",
+    "acacia-editor-shaders/acacia-rendering2d",
+    "acacia-ui-editor?/rendering2d",
+]
+acacia-post = [
+    "acacia-rendering",
+    "acacia-editor-shaders/acacia-post",
+    "acacia-rendering-editor/post-test-support",
+]
+acacia-rendering3d = [
+    "acacia-rendering",
+    "acacia-post",
+    "dep:acacia-mesh",
+    "dep:acacia-render3d",
+    "acacia-editor-shaders/acacia-rendering3d",
+    "acacia-rendering3d-editor/world-view",
+    "acacia-rendering-editor/rendering3d-test-support",
+]
+acacia-environment3d = [
+    "acacia-rendering3d",
+    "dep:acacia-environment",
+    "dep:acacia-environment3d-editor",
+    "acacia-editor-shaders/acacia-environment3d",
+    "acacia-rendering-editor/environment3d-test-support",
+]
+acacia-ui = [
+    "dep:acacia-ui-core",
+    "dep:acacia-ui-editor",
+    "acacia-ui-editor/host",
+    "acacia-ui-editor/world-view",
+    "dep:acacia-ui-mount",
+    "dep:acacia-ui-paint",
+    "dep:acacia-window",
+    "acacia-editor-shaders?/acacia-ui",
+    "acacia-editor-test-support?/ui-fixtures",
+    "acacia-rendering-editor?/ui-test-support",
+]
+acacia-animation3d = [
+    "dep:acacia-animation3d",
+    "acacia-animation3d/runtime",
+    "dep:acacia-animation3d-editor",
+    "acacia-animation3d-editor/routes",
+    "acacia-animation3d-editor/rendering3d",
+    "acacia-editor-shaders?/acacia-animation3d",
+    "acacia-rendering-editor?/animation3d-test-support",
+]
+acacia-navigation3d = [
+    "dep:acacia-navigation",
+    "dep:acacia-navigation-core-editor",
+    "acacia-navigation-core-editor/routes",
+    "acacia-navigation-core-editor/world-view",
+    "dep:acacia-navigation3d",
+    "dep:acacia-navigation3d-editor",
+    "acacia-navigation3d-editor/world-view",
+    "acacia-editor-shaders?/acacia-navigation3d",
+    "acacia-rendering-editor?/navigation3d-test-support",
+]
+acacia-terrain2d = [
+    "acacia-rendering2d",
+    "dep:acacia-terrain",
+    "acacia-terrain/terrain2d",
+    "dep:acacia-terrain-editor",
+    "acacia-terrain-editor/routes",
+    "acacia-terrain-editor/world-view",
+    "acacia-editor-shaders/acacia-terrain2d",
+    "acacia-rendering-editor/terrain2d-test-support",
+]
+acacia-tilemap = [
+    "acacia-rendering2d",
+    "dep:acacia-tilemap",
+    "acacia-tilemap/render",
+    "dep:acacia-tilemap2d-editor",
+    "acacia-tilemap2d-editor/world-view",
+    "acacia-editor-shaders/acacia-tilemap",
+    "acacia-editor-test-support/tilemap-fixtures",
+    "acacia-rendering-editor/tilemap-test-support",
+]
+acacia-tilemap3d = [
+    "acacia-rendering3d",
+    "dep:acacia-tilemap",
+    "acacia-tilemap/tilemap3d",
+    "dep:acacia-tilemap-editor",
+    "acacia-tilemap-editor/routes",
+    "acacia-tilemap-editor/world-view",
+    "acacia-editor-shaders/acacia-tilemap3d",
+    "acacia-rendering-editor/tilemap3d-test-support",
+]
+
+[dependencies]
+acacia-app = { path = "../acacia-app", default-features = false, features = ["std"] }
+acacia-asset = { path = "../acacia-asset", default-features = false, features = ["std", "authoring"] }
+acacia-binary = { path = "../acacia-binary" }
+acacia-core = { path = "../acacia-core" }
+acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std"] }
+acacia-editor-protocol = { path = "../acacia-editor-protocol" }
+acacia-image = { path = "../acacia-image", default-features = false }
+acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std", "authoring"] }
+acacia-node = { path = "../acacia-node", default-features = false, features = ["std"] }
+glam.workspace = true
+tempfile.workspace = true
+toml.workspace = true
+uuid.workspace = true
+
+acacia-animation3d = { path = "../acacia-animation3d", default-features = false, optional = true }
+acacia-animation3d-editor = { path = "../acacia-animation3d-editor", optional = true }
+acacia-editor = { path = "../acacia-editor", default-features = false, optional = true }
+acacia-editor-host = { path = "../acacia-editor-host", optional = true }
+acacia-editor-shaders = { path = "../acacia-editor-shaders", default-features = false, optional = true }
+acacia-editor-test-support = { path = "../acacia-editor-test-support", features = ["world-view", "import-fixtures", "ui-fixtures"], optional = true }
+acacia-environment = { path = "../acacia-environment", default-features = false, features = ["runtime"], optional = true }
+acacia-environment3d-editor = { path = "../acacia-environment3d-editor", optional = true }
+acacia-gizmos = { path = "../acacia-gizmos", optional = true }
+acacia-mesh = { path = "../acacia-mesh", optional = true }
+acacia-navigation = { path = "../acacia-navigation", optional = true }
+acacia-navigation-core-editor = { path = "../acacia-navigation-core-editor", optional = true }
+acacia-navigation3d = { path = "../acacia-navigation3d", optional = true }
+acacia-navigation3d-editor = { path = "../acacia-navigation3d-editor", optional = true }
+acacia-render = { path = "../acacia-render", optional = true }
+acacia-render2d = { path = "../acacia-render2d", default-features = false, optional = true }
+acacia-render3d = { path = "../acacia-render3d", features = ["shader-authoring"], optional = true }
+acacia-rendering-editor = { path = "../acacia-rendering-editor", optional = true }
+acacia-rendering2d-editor = { path = "../acacia-rendering2d-editor", optional = true }
+acacia-rendering3d-editor = { path = "../acacia-rendering3d-editor", optional = true }
+acacia-terrain = { path = "../acacia-terrain", default-features = false, optional = true }
+acacia-terrain-editor = { path = "../acacia-terrain-editor", default-features = false, optional = true }
+acacia-tilemap = { path = "../acacia-tilemap", default-features = false, optional = true }
+acacia-tilemap-editor = { path = "../acacia-tilemap-editor", default-features = false, optional = true }
+acacia-tilemap2d-editor = { path = "../acacia-tilemap2d-editor", optional = true }
+acacia-ui-core = { path = "../acacia-ui-core", default-features = false, features = ["authoring"], optional = true }
+acacia-ui-editor = { path = "../acacia-ui-editor", optional = true }
+acacia-ui-mount = { path = "../acacia-ui-mount", optional = true }
+acacia-ui-paint = { path = "../acacia-ui-paint", optional = true }
+acacia-window = { path = "../acacia-window", default-features = false, optional = true }
+
+[lints]
+workspace = true
