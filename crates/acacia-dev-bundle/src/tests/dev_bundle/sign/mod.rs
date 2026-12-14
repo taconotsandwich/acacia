@@ -82,6 +82,23 @@ fn zero_or_multiple_detected_identities_resolve_to_none() {
     assert_eq!(resolve_signing_identity(None, &two), None);
 }
 
+#[test]
+fn only_an_unpicked_choice_among_several_identities_warns() {
+    let one = vec!["B5A10BD3093B1807B8D8713C8BD8B1C37CBDD5DE".to_string()];
+    let two = vec![one[0].clone(), "1111111111111111111111111111111111111111".to_string()];
+    assert_eq!(
+        ambiguous_identity_warning(None, &two).as_deref(),
+        Some("dev signing: 2 codesigning identities found; set ACACIA_DEV_SIGN_IDENTITY to pick one (skipping)")
+    );
+    assert_eq!(ambiguous_identity_warning(None, &[]), None);
+    assert_eq!(ambiguous_identity_warning(None, &one), None);
+    assert_eq!(ambiguous_identity_warning(Some("-"), &two), None);
+    assert_eq!(
+        ambiguous_identity_warning(Some("Apple Development: Acacia"), &two),
+        None
+    );
+}
+
 fn tool_plan(app: &Path, native: &[PathBuf]) -> Vec<(PathBuf, String)> {
     let helper = app.join("Contents/Library/Helpers/Acacia Editor.app");
     let mut plan: Vec<(PathBuf, String)> = native
