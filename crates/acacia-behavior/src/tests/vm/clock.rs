@@ -249,3 +249,13 @@ fn a_stopped_execution_is_not_a_refused_tick() {
     assert_eq!(driver.vm.begin_step(Frame, 1, 0.25), Err(VmError::NotActive));
     assert_eq!(driver.vm.rejected_ticks(), 0);
 }
+
+#[test]
+fn accumulated_step_delta_overflowing_to_infinity_returns_invalid_delta_time() {
+    let mut driver = clocked(delayed_graph(), Frame, 2, 0, PausePolicy::Freeze);
+    assert_eq!(
+        driver.vm.begin_step(Frame, 1, f32::MAX),
+        Ok(crate::VmYield::Complete(crate::LayerStatus::Running))
+    );
+    assert_eq!(driver.vm.begin_step(Frame, 2, f32::MAX), Err(VmError::InvalidDeltaTime));
+}

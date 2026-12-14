@@ -157,6 +157,45 @@ fn a_task_type_has_one_ordinal_per_distinct_configuration() {
 }
 
 #[test]
+fn fsm_transition_rejects_on_status_mixed_with_condition_or_guard_alone() {
+    let mixed_transition = |condition: Option<&str>, guard: Option<&str>| {
+        let mut bytes = header(None, "Root", 1);
+        write_string(&mut bytes, "Root");
+        bytes.push(0);
+        write_optional_string(&mut bytes, Some("A"));
+        write_u32(&mut bytes, 2);
+        for name in ["A", "B"] {
+            write_string(&mut bytes, name);
+            write_string_list(&mut bytes, &[]);
+            write_string_list(&mut bytes, &[]);
+            write_string_list(&mut bytes, &[]);
+            write_optional_string(&mut bytes, None);
+            write_optional_status(&mut bytes, None);
+        }
+        write_u32(&mut bytes, 1);
+        write_string(&mut bytes, "A");
+        write_string(&mut bytes, "B");
+        write_i32(&mut bytes, 0);
+        write_f32(&mut bytes, 0.0);
+        write_optional_string(&mut bytes, condition);
+        write_optional_string(&mut bytes, guard);
+        write_optional_status(&mut bytes, Some(LayerStatus::Success));
+        bytes
+    };
+
+    for bytes in [
+        mixed_transition(Some("Ready"), None),
+        mixed_transition(None, Some("Allowed")),
+    ] {
+        let error = BehaviorGraph::from_runtime_bytes(&bytes).expect_err("mixed transition must fail");
+        assert!(
+            matches!(&error, GraphError::InvalidDescriptor(message) if message.contains("mixes body-status")),
+            "{error}"
+        );
+    }
+}
+
+#[test]
 fn only_task_nodes_can_carry_configuration() {
     let mut bytes = header(None, "Tree", 1);
     write_bt_region(&mut bytes, "Tree", |bytes| {
