@@ -264,3 +264,19 @@ fn offscreen_player_holds_the_cursor_the_input_api_asks_for() {
     assert!(!cursor.dirty, "a request is taken once");
     assert_eq!(cursor.lock_mode, acacia_core::CursorLockMode::Locked);
 }
+
+#[test]
+fn offscreen_player_disables_custom_cursor_images() {
+    let app = offscreen_player();
+    let expected = acacia_window::PointerCapabilities {
+        custom_images: false,
+        ..acacia_winit::pointer_capabilities()
+    };
+    let capabilities = *app.world.resource::<acacia_window::PointerCapabilities>();
+    assert_eq!(capabilities, expected);
+    assert!(
+        capabilities
+            .action(acacia_window::PointerOperation::CustomImage { reset: false })
+            .is_err()
+    );
+}

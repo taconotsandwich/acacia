@@ -34,21 +34,24 @@ impl Plugin for OffscreenScreenPlugin {
         report(&mut app.world, self.0, true, false);
         app.add_exclusive_system(acacia_ecs::Phase::EarlyUpdate, begin_screen_frame);
         #[cfg(feature = "internal-window")]
-        {
-            // The host shows the game in a window of its own platform, so the
-            // game may ask the pointer for what that platform's windows do --
-            // except a picture: the host hears of the pointer only by shape
-            // name, so it could never draw one, and a game gets its fallback.
-            if app.world.get_resource::<acacia_window::PointerCapabilities>().is_none() {
-                app.add_resource(acacia_window::PointerCapabilities {
-                    custom_images: false,
-                    ..acacia_winit::pointer_capabilities()
-                });
-            }
-            app.add_resource(IgnoredWindowCommands::default());
-            app.schedule.add_frame_end_system(take_window_commands);
-        }
+        add_window_support(app);
     }
+}
+
+#[cfg(feature = "internal-window")]
+fn add_window_support(app: &mut App) {
+    // The host shows the game in a window of its own platform, so the
+    // game may ask the pointer for what that platform's windows do --
+    // except a picture: the host hears of the pointer only by shape
+    // name, so it could never draw one, and a game gets its fallback.
+    if app.world.get_resource::<acacia_window::PointerCapabilities>().is_none() {
+        app.add_resource(acacia_window::PointerCapabilities {
+            custom_images: false,
+            ..acacia_winit::pointer_capabilities()
+        });
+    }
+    app.add_resource(IgnoredWindowCommands::default());
+    app.schedule.add_frame_end_system(take_window_commands);
 }
 
 /// Report the screen the host now presents on, before the frame that should
