@@ -61,3 +61,16 @@ fn video_decode_support_is_what_the_backend_reports() {
         );
     }
 }
+
+#[test]
+fn limits_returns_the_adapters_reported_limits() {
+    let limits = GraphicsLimits {
+        max_texture_dimension_2d: 16_384,
+        min_uniform_buffer_offset_alignment: 64,
+        max_buffer_size: 1024 << 20,
+        max_multiview_view_count: 6,
+        ..GraphicsLimits::default()
+    };
+    let fixture = Fixture::with_limits(limits.clone());
+    assert_eq!(fixture.gpu.limits(), &limits);
+}

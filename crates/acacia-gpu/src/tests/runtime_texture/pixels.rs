@@ -110,3 +110,30 @@ fn half_float_subnormals_read_back_as_their_exact_value() {
         Some([2.0f32.powi(-24), 2.0f32.powi(-15), 0.0, 1.0])
     );
 }
+
+#[test]
+fn from_u8_maps_each_runtime_texture_format_code() {
+    let expected = [
+        (0, Some(RuntimeTextureFormat::RGBA8)),
+        (1, Some(RuntimeTextureFormat::RGB8)),
+        (2, Some(RuntimeTextureFormat::RG8)),
+        (3, Some(RuntimeTextureFormat::R8)),
+        (4, Some(RuntimeTextureFormat::RGBA16F)),
+        (5, Some(RuntimeTextureFormat::RG16F)),
+        (6, Some(RuntimeTextureFormat::R32F)),
+        (7, Some(RuntimeTextureFormat::RGBA8Srgb)),
+        (8, None),
+        (255, None),
+    ];
+    for (code, format) in expected {
+        assert_eq!(RuntimeTextureFormat::from_u8(code), format, "code {code}");
+    }
+}
+
+#[test]
+fn rg8_write_pixel_rounds_each_channel_to_nearest_byte() {
+    let mut reg = Tex2DRegistry::new();
+    let h = reg.create(1, 1, RuntimeTextureFormat::RG8).unwrap();
+    assert!(reg.set_pixel(h, 0, 0, 0.5, 0.5, 0.0, 0.0));
+    assert_eq!(reg.get_pixels(h).unwrap(), &[128, 128]);
+}

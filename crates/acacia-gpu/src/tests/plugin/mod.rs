@@ -162,3 +162,22 @@ fn plugin_build_panics_when_gpu_requirements_cannot_be_met() {
     assert!(app.world.get_resource::<GpuDevice>().is_none());
     assert!(app.world.get_resource::<BufferStore>().is_none());
 }
+
+#[test]
+fn required_gpu_probe_returns_a_device_with_evidence() {
+    use crate::test_helpers::{GpuProbeEvidence, GpuRequirement, gpu_probe_evidence, gpu_requirement};
+    match (gpu_requirement(), try_init_gpu(), gpu_probe_evidence()) {
+        (GpuRequirement::Required, gpu, evidence) => {
+            let gpu = gpu.expect("ACACIA_REQUIRE_GPU=1 requires try_init_gpu to return a device");
+            assert!(matches!(evidence, Some(GpuProbeEvidence::Available(_))));
+            assert!(!gpu.adapter_info().name.is_empty());
+        }
+        (GpuRequirement::Optional, Some(gpu), evidence) => {
+            assert!(matches!(evidence, Some(GpuProbeEvidence::Available(_))));
+            assert!(!gpu.adapter_info().name.is_empty());
+        }
+        (GpuRequirement::Optional, None, evidence) => {
+            assert!(matches!(evidence, Some(GpuProbeEvidence::Unavailable(_))));
+        }
+    }
+}
