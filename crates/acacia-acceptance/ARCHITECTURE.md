@@ -127,8 +127,9 @@ and `benches/`.
 - `src/tests/`: bounded reads and wasm, the catalog and partition checks,
   contract, evidence, executable artifacts, feature identity, fixtures,
   qualification, scenario and summary.
-- `tests/integration/`: `feature_contract` and the cross-package modules.
-  Behavior editor fixtures use the schema declared by `acacia-behavior`.
+- `tests/integration/`: `feature_contract` and cross-package modules not owned by
+  dedicated area integration crates. Shared editor registry setup lives in
+  `acacia-editor-test-support` (`tests/support/editor_registry.rs`).
 - No verifier step builds or runs the crate or
   `acacia-acceptance-native-script-probe`: both are in acacia-dev-catalog's
   `EXCLUDED_PACKAGES` until the suite's redesign is decided.

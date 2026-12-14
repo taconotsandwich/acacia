@@ -462,6 +462,28 @@ _lint-editor *args:
         --features acacia-editor-app/editor-package-acacia-rendering3d \
         --features acacia-editor-app/editor-package-acacia-ui \
         --features acacia-editor/import-worker-fixtures \
+        --features acacia-editor-integration/package-parity \
+        --features acacia-editor-integration/project-tests \
+        --features acacia-editor-integration/import-worker-fixtures \
+        --features acacia-editor-integration/acacia-animation2d \
+        --features acacia-editor-integration/acacia-animation3d \
+        --features acacia-editor-integration/acacia-audio \
+        --features acacia-editor-integration/acacia-behavior \
+        --features acacia-editor-integration/acacia-editor \
+        --features acacia-editor-integration/acacia-environment3d \
+        --features acacia-editor-integration/acacia-graph \
+        --features acacia-editor-integration/acacia-input \
+        --features acacia-editor-integration/acacia-persistence \
+        --features acacia-editor-integration/acacia-physics2d \
+        --features acacia-editor-integration/acacia-physics3d \
+        --features acacia-editor-integration/acacia-rendering \
+        --features acacia-editor-integration/acacia-rendering2d \
+        --features acacia-editor-integration/acacia-rendering3d \
+        --features acacia-editor-integration/acacia-tilemap \
+        --features acacia-editor-integration/acacia-tweening \
+        --features acacia-editor-integration/acacia-ui \
+        --features acacia-editor-integration/acacia-water \
+        --features acacia-editor-integration/acacia-window \
         --features acacia-play-child/play-backend \
         -- -D warnings
 

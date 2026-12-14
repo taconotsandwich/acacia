@@ -29,6 +29,10 @@ Package: none. Zone: tooling.
 | `ui_fixtures` | UI canvases, `drive_preview_ui_systems`, preview hit-test helpers |
 | `rendering2d_fixtures` | Loaded and unloaded sprite, atlas and tileset handles built without an importer |
 
+Test-side support: `tests/support/editor_registry.rs` registers enabled
+package editors into `EditorRegistry` for consumers that include it via
+`#[path]` (`acacia-acceptance` and `acacia-editor-integration`).
+
 ## Key types
 
 - `WorldAuthoringDriver`: the operations a surface must provide; its
@@ -51,7 +55,8 @@ Package: none. Zone: tooling.
   `acacia-ui-mount`, `acacia-ui-compiler`.
 - Dependents: `acacia-editor`, `acacia-editor-host`, `acacia-editor-app`,
   `acacia-editor-mcp`, `acacia-rendering-editor`, `acacia-ui-editor`,
-  `acacia-lighting2d-editor` and `acacia-acceptance`; `acacia-editor`'s `control_parity` test runs the
+  `acacia-lighting2d-editor`, `acacia-editor-integration` and
+  `acacia-acceptance`; `acacia-editor`'s `control_parity` test runs the
   scenario directly and over NDJSON.
 
 ## Features

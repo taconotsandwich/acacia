@@ -142,7 +142,7 @@ fn runtime_window_input_and_asset_server_apis() {
         include_str!("fixtures/RuntimeApiProbe.cs"),
     )
     .unwrap();
-    std::fs::write(project.join("assets/worlds/main.acacia"), &scene()).unwrap();
+    std::fs::write(project.join("assets/worlds/main.acacia"), scene()).unwrap();
 
     let host = EditorHost::new();
     let mut session = EditorSession::new();

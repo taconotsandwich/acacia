@@ -6,7 +6,7 @@
 //! not-`Send` world never crosses a thread boundary and no async runtime is
 //! required.
 
-#[path = "support/editor_registry.rs"]
+#[path = "../../acacia-editor-test-support/tests/support/editor_registry.rs"]
 mod editor_registry;
 #[path = "acceptance/rejection_controls.rs"]
 mod rejection_controls;
@@ -49,7 +49,12 @@ impl parser::Parser<Vec<Feature>> for SnapshotParser {
 }
 
 fn main() {
-    editor_registry::install();
+    editor_registry::install(|_registry| {
+        #[cfg(feature = "shell-overlays")]
+        acacia_editor_app::register(_registry);
+        #[cfg(all(unix, feature = "world-view-tests", not(feature = "acacia-rendering3d")))]
+        acacia_rendering3d_editor::register(_registry);
+    });
     if !rejection_controls::is_rejection_child() {
         rejection_controls::run().unwrap_or_else(|error| {
             eprintln!("acceptance rejection controls failed: {error}");

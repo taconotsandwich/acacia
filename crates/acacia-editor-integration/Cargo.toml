@@ -143,8 +143,6 @@ acacia-tilemap = [
     "acacia-runtime/acacia-tilemap",
     "acacia-editor-manifest?/editor-package-acacia-tilemap",
     "acacia-editor-shaders?/acacia-tilemap",
-    "dep:acacia-tilemap",
-    "acacia-tilemap/render",
     "dep:acacia-tilemap2d-editor",
 ]
 acacia-lighting2d = [
@@ -262,8 +260,6 @@ acacia-physics2d = [
     "acacia-editor-manifest?/editor-package-acacia-physics2d",
     "acacia-editor-shaders?/acacia-physics2d",
     "dep:acacia-physics2d-rapier",
-    "acacia-tilemap?/physics-2d",
-    "acacia-navigation2d?/physics-2d",
 ]
 acacia-physics3d = [
     "acacia-core",
@@ -274,8 +270,6 @@ acacia-physics3d = [
     "dep:acacia-physics3d",
     "dep:acacia-physics3d-rapier",
     "acacia-animation3d?/physics",
-    "acacia-tilemap?/physics-3d",
-    "acacia-water?/physics-3d",
 ]
 acacia-cloth = [
     "acacia-rendering3d",
@@ -338,20 +332,15 @@ acacia-navigation2d = [
     "acacia-runtime/acacia-navigation2d",
     "acacia-editor-manifest?/editor-package-acacia-navigation2d",
     "acacia-editor-shaders?/acacia-navigation2d",
-    "dep:acacia-navigation",
-    "dep:acacia-navigation2d",
     "dep:acacia-navigation-core-editor",
     "acacia-navigation-core-editor/routes",
     "dep:acacia-navigation2d-editor",
-    "acacia-tilemap?/navigation-2d",
 ]
 acacia-navigation3d = [
     "acacia-navigation",
     "acacia-runtime/acacia-navigation3d",
     "acacia-editor-manifest?/editor-package-acacia-navigation3d",
     "acacia-editor-shaders?/acacia-navigation3d",
-    "dep:acacia-navigation",
-    "dep:acacia-navigation3d",
     "dep:acacia-navigation-core-editor",
     "acacia-navigation-core-editor/routes",
     "dep:acacia-navigation3d-editor",
@@ -402,7 +391,6 @@ acacia-water = [
     "acacia-runtime/acacia-water",
     "acacia-editor-manifest?/editor-package-acacia-water",
     "acacia-editor-shaders?/acacia-water",
-    "dep:acacia-water",
 ]
 acacia-platform-build = ["acacia-core"]
 acacia-platform-macos = ["acacia-platform-build"]
@@ -465,9 +453,6 @@ acacia-input = { path = "../acacia-input", default-features = false, features = 
 acacia-light3d = { path = "../acacia-light3d", optional = true }
 acacia-material = { path = "../acacia-material", optional = true }
 acacia-mesh = { path = "../acacia-mesh", optional = true }
-acacia-navigation = { path = "../acacia-navigation", optional = true }
-acacia-navigation2d = { path = "../acacia-navigation2d", optional = true }
-acacia-navigation3d = { path = "../acacia-navigation3d", optional = true }
 acacia-net = { path = "../acacia-net", default-features = false, features = ["replication"], optional = true }
 acacia-physics-core = { path = "../acacia-physics-core", optional = true }
 acacia-physics2d-rapier = { path = "../acacia-physics2d-rapier", optional = true }
@@ -479,13 +464,11 @@ acacia-render3d = { path = "../acacia-render3d", features = ["shader-authoring"]
 acacia-rhi = { path = "../acacia-rhi", optional = true }
 acacia-storage = { path = "../acacia-storage", optional = true }
 acacia-test = { path = "../acacia-test", features = ["native"], optional = true }
-acacia-tilemap = { path = "../acacia-tilemap", default-features = false, optional = true }
 acacia-tween = { path = "../acacia-tween", default-features = false, optional = true }
 acacia-ui = { path = "../acacia-ui", default-features = false, optional = true }
 acacia-ui-compiler = { path = "../acacia-ui-compiler", features = ["authoring"], optional = true }
 acacia-ui-core = { path = "../acacia-ui-core", default-features = false, features = ["authoring"], optional = true }
 acacia-ui-mount = { path = "../acacia-ui-mount", optional = true }
-acacia-water = { path = "../acacia-water", optional = true }
 acacia-window = { path = "../acacia-window", default-features = false, optional = true }
 
 [target.'cfg(unix)'.dependencies]
@@ -523,8 +506,11 @@ acacia-api-manifest = { path = "../acacia-api-manifest" }
 acacia-engine-identity = { path = "../acacia-engine-identity" }
 acacia-engine-packages = { path = "../acacia-engine-packages" }
 acacia-project = { path = "../acacia-project" }
+acacia-scripting-build = { path = "../acacia-scripting-build" }
 acacia-value = { path = "../acacia-value" }
+base64.workspace = true
 insta.workspace = true
+pollster.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 tempfile.workspace = true

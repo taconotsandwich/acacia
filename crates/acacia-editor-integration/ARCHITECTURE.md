@@ -16,7 +16,25 @@ Package: none. Zone: dev.
 |---|---|
 | `src/lib.rs` | Empty library target keeping Cargo library checks active |
 | `build.rs` | Exports `acacia_*` symbols on Linux for CoreCLR P/Invoke tests |
-| `tests/integration/main.rs` | Integration harness gating each suite by package features |
+| `tests/integration/main.rs` | Integration harness gating each suite and sharing `editor_registry` |
+| `tests/integration/audio_play` | Audio in Play alongside input and Game View rendering |
+| `tests/integration/behavior_authored.rs` | Authored C# behavior scripts and CoreCLR host fixtures |
+| `tests/integration/editor_physics3d` | Live 3D physics authoring, clock stepping, and enter hooks |
+| `tests/integration/editor_rendering_dimensions` | 2D/3D camera asset fields, rows, renderers, and live targets |
+| `tests/integration/editor_section_enable.rs` | Authoring component section enable/disable round-trips |
+| `tests/integration/editor_tweening.rs` | Tween runtime setup in Play |
+| `tests/integration/editor_ux_snapshots` | Editor host UX contract `insta` snapshots and `.snap` fixtures |
+| `tests/integration/editor_workflows` | Editor host asset, script, job, and instance workflows |
+| `tests/integration/inspection` | Runtime and IPC inspection sessions (behavior, UI, animation) |
+| `tests/integration/managed_play` | In-process CoreCLR 3D Play input and runtime API probes |
+| `tests/integration/package_parity.rs` | Player-vs-Play package and dimension descriptor parity |
+| `tests/integration/project_frames` | Player-vs-Play frame capture parity |
+| `tests/integration/render_frame` | Game View, camera effects, sky, water, readiness, and parity frames |
+| `tests/integration/rendered_geometry` | Offscreen geometry frames, activity layers, and FBX imports |
+| `tests/integration/runtime_capture.rs` | Offscreen capture with `acacia-test` and Rust scripting |
+| `tests/integration/runtime_configuration.rs` | Package feature configuration parity in runtime and Play |
+| `tests/integration/runtime_hydration.rs` | Scene lighting and camera hydration parity on startup |
+| `tests/integration/ui_ux_snapshots` | UI document route, structure, and style UX `insta` snapshots |
 
 ## Key types
 
@@ -32,6 +50,9 @@ None.
    optional dev-dependencies.
 3. On Linux, `build.rs` exports `acacia_*` dynamic symbols from test
    executables for in-process CoreCLR hosts.
+4. Editor registry setup reuses `acacia-editor-test-support` via `#[path]`
+   instead of duplicating registrations or introducing cyclic editor
+   dependencies.
 
 ## Dependencies
 
@@ -44,8 +65,9 @@ None.
 - Optional domain, editor, and test-support crates enabled by feature.
 - Test-only dev-dependencies: `acacia-api-desc`, `acacia-api-manifest`,
   `acacia-engine-identity`, `acacia-engine-packages`, `acacia-project`,
-  `acacia-value`, `insta`, `serde`, `serde_json`, `tempfile`, `toml`,
-  `toml_edit`, `uuid`, `xxhash-rust`.
+  `acacia-scripting-build`, `acacia-value`, `base64`, `insta`, `pollster`,
+  `serde`, `serde_json`, `tempfile`, `toml`, `toml_edit`, `uuid`,
+  `xxhash-rust`.
 - No dependents.
 
 ## Features
@@ -59,7 +81,8 @@ None.
 
 ## Testing
 
-- One integration test target, `tests/integration/main.rs`.
+- One integration test target, `tests/integration/main.rs`, hosting
+  eighteen feature-gated suites.
 - `src/lib.rs` sets `doctest = false`.
 
 ## Entry points

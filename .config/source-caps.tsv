@@ -46,14 +46,8 @@ crates/acacia-acceptance/src/tests/scenario/reviewed_cli/support/package_oracle/
 crates/acacia-acceptance/src/tests/scenario/reviewed_editor.rs	-	1
 crates/acacia-acceptance/src/tests/scenario/reviewed_rust_facade/fixture/mod.rs	-	1
 crates/acacia-acceptance/src/tests/scenario/reviewed_rust_facade/model/mod.rs	-	2
-crates/acacia-acceptance/tests/integration/editor_rendering_dimensions/camera_renderers.rs	-	1
-crates/acacia-acceptance/tests/integration/editor_workflows.rs	-	1
 crates/acacia-acceptance/tests/integration/feature_contract/schema_lock.rs	-	57
 crates/acacia-acceptance/tests/integration/import_ui_documents.rs	-	1
-crates/acacia-acceptance/tests/integration/inspection/animation_sessions/fixture.rs	-	2
-crates/acacia-acceptance/tests/integration/render_frame/game_view_camera_effects.rs	-	1
-crates/acacia-acceptance/tests/integration/render_frame/scene_readiness.rs	-	1
-crates/acacia-acceptance/tests/integration/runtime_capture.rs	-	1
 crates/acacia-acceptance/tests/integration/runtime_ui.rs	-	1
 crates/acacia-acceptance/tests/integration/shader_scenes/mixed_camera_jobs/depth_precision.rs	-	1
 crates/acacia-acceptance/tests/integration/shader_scenes/mixed_camera_jobs/lighting.rs	-	1
@@ -82,7 +76,6 @@ crates/acacia-acceptance/tests/integration/shader_scenes/render3d_bindings/rende
 crates/acacia-acceptance/tests/integration/shader_scenes/render3d_bindings/render3d/sky/subsurface_resolve.rs	-	1
 crates/acacia-acceptance/tests/integration/shader_scenes/render3d_bindings/render3d/sky/transmittance.rs	-	1
 crates/acacia-acceptance/tests/integration/tilemap_palette.rs	-	1
-crates/acacia-acceptance/tests/integration/ui_ux_snapshots/ui_structure.rs	-	1
 crates/acacia-acceptance/tests/integration/world_view_rendering3d_animation3d/world_loading_canonical_fragment_tests_animation.rs	-	2
 crates/acacia-acceptance/tests/integration/world_view_rendering_rendering3d/asset_hydration.rs	-	1
 crates/acacia-acceptance/tests/integration/world_view_rendering_rendering3d/authored_renderer.rs	-	1
@@ -448,6 +441,13 @@ crates/acacia-editor-host/src/tests/startup.rs	-	2
 crates/acacia-editor-host/src/tests/viewport_input/tool_fixture.cs	-	1
 crates/acacia-editor-host/src/tests/viewport_world/canonicalize/mod.rs	-	1
 crates/acacia-editor-host/src/viewport_input/interaction.rs	-	1
+crates/acacia-editor-integration/tests/integration/editor_rendering_dimensions/camera_renderers.rs	-	1
+crates/acacia-editor-integration/tests/integration/editor_workflows.rs	-	1
+crates/acacia-editor-integration/tests/integration/inspection/animation_sessions/fixture.rs	-	2
+crates/acacia-editor-integration/tests/integration/render_frame/game_view_camera_effects.rs	-	1
+crates/acacia-editor-integration/tests/integration/render_frame/scene_readiness.rs	-	1
+crates/acacia-editor-integration/tests/integration/runtime_capture.rs	-	1
+crates/acacia-editor-integration/tests/integration/ui_ux_snapshots/ui_structure.rs	-	1
 crates/acacia-editor-mcp/src/server.rs	-	1
 crates/acacia-editor-mcp/tests/integration/http_access.rs	-	1
 crates/acacia-editor-mcp/tests/integration/main.rs	-	2

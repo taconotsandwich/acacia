@@ -160,7 +160,7 @@ fn injected_keys_reach_a_script_via_the_keyboard_api() {
         include_str!("fixtures/InputProbe.cs"),
     )
     .unwrap();
-    std::fs::write(project.join("assets/worlds/main.acacia"), &scene()).unwrap();
+    std::fs::write(project.join("assets/worlds/main.acacia"), scene()).unwrap();
 
     let host = EditorHost::new();
     let mut session = EditorSession::new();
