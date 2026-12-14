@@ -317,6 +317,16 @@ pub(super) const BENCHMARK_EXCLUSIONS: &[ExclusionRow] = &[
         rationale: "acacia-net benchmark `replication_sparse` is excluded from correctness evidence because it measures performance without a qualifying correctness oracle.",
     },
     ExclusionRow {
+        package: "acacia-particles3d",
+        target: "particle_draw_prep",
+        target_kind: "bench",
+        target_class: "benchmark",
+        rationale: concat!(
+            "acacia-particles3d benchmark `particle_draw_prep` is excluded from ",
+            "correctness evidence because it measures performance without a qualifying correctness oracle.",
+        ),
+    },
+    ExclusionRow {
         package: "acacia-physics3d-rapier",
         target: "tier_stress",
         target_kind: "example",
@@ -350,6 +360,16 @@ pub(super) const BENCHMARK_EXCLUSIONS: &[ExclusionRow] = &[
         target_kind: "example",
         target_class: "example",
         rationale: "acacia-project example `play_image_reuse` is excluded from libtest correctness evidence because the benchmark registry owns its Play image build and reuse timing measurements; Cargo test does not execute this example main and its measurement output has no qualifying libtest identity ledger.",
+    },
+    ExclusionRow {
+        package: "acacia-render2d",
+        target: "sprite_prep",
+        target_kind: "bench",
+        target_class: "benchmark",
+        rationale: concat!(
+            "acacia-render2d benchmark `sprite_prep` is excluded from correctness ",
+            "evidence because it measures performance without a qualifying correctness oracle.",
+        ),
     },
     ExclusionRow {
         package: "acacia-render3d",
