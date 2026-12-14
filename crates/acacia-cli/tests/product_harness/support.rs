@@ -2,7 +2,92 @@ use std::{
     fs,
     net::{TcpListener, UdpSocket},
     path::{Path, PathBuf},
+    sync::atomic::{AtomicUsize, Ordering},
+    thread,
+    time::{Duration, Instant},
 };
+
+pub(super) struct CargoLockSnapshot {
+    path: PathBuf,
+    bytes: Vec<u8>,
+}
+
+impl CargoLockSnapshot {
+    pub(super) fn capture(workspace: &Path) -> Self {
+        let path = workspace.join("Cargo.lock");
+        let bytes = fs::read(&path).unwrap_or_else(|error| panic!("read {}: {error}", path.display()));
+        Self { path, bytes }
+    }
+
+    pub(super) fn assert_unchanged(&self) {
+        let current = fs::read(&self.path).unwrap_or_else(|error| panic!("read {}: {error}", self.path.display()));
+        assert_eq!(current, self.bytes, "test modified {}", self.path.display());
+    }
+}
+
+#[allow(dead_code, reason = "only some targets poll generic deadline conditions")]
+pub(super) fn wait_until(timeout: Duration, interval: Duration, mut ready: impl FnMut() -> bool) {
+    let deadline = Instant::now() + timeout;
+    loop {
+        if ready() {
+            return;
+        }
+        assert!(
+            Instant::now() < deadline,
+            "timed out after {timeout:?} waiting for condition"
+        );
+        thread::sleep(interval);
+    }
+}
+
+#[allow(dead_code, reason = "only build and editor tests resolve import workers")]
+pub(super) fn resolve_import_worker(cli_executable: &Path) -> PathBuf {
+    for var in ["ACACIA_IMPORT_FIXTURE_WORKER_PATH", "ACACIA_IMPORT_WORKER_PATH"] {
+        if let Some(path) = std::env::var_os(var)
+            && !path.is_empty()
+        {
+            return PathBuf::from(path);
+        }
+    }
+    let sibling = cli_executable.with_file_name(format!("acacia-import-worker{}", std::env::consts::EXE_SUFFIX));
+    assert!(
+        sibling.is_file(),
+        "missing import worker binary (set ACACIA_IMPORT_FIXTURE_WORKER_PATH or stage {})",
+        sibling.display()
+    );
+    sibling
+}
+
+#[allow(dead_code, reason = "only build and editor tests stage import workers beside CLI")]
+pub(super) fn stage_import_worker_beside(cli_executable: &Path) -> PathBuf {
+    let source = resolve_import_worker(cli_executable);
+    stage_import_worker_into(&source, cli_executable.parent().expect("executable has parent"))
+}
+
+#[allow(dead_code, reason = "only editor bundle tests stage import workers into custom dirs")]
+pub(super) fn stage_import_worker_into(source: &Path, destination_dir: &Path) -> PathBuf {
+    let destination = destination_dir.join(format!("acacia-import-worker{}", std::env::consts::EXE_SUFFIX));
+    if destination.exists()
+        && let (Ok(source_canonical), Ok(destination_canonical)) =
+            (fs::canonicalize(source), fs::canonicalize(&destination))
+        && source_canonical == destination_canonical
+    {
+        return destination;
+    }
+    fs::create_dir_all(destination_dir).unwrap_or_else(|error| panic!("create {}: {error}", destination_dir.display()));
+    static NONCE: AtomicUsize = AtomicUsize::new(0);
+    let nonce = NONCE.fetch_add(1, Ordering::Relaxed);
+    let staging = destination_dir.join(format!(".acacia-import-worker-{}-{nonce}.tmp", std::process::id()));
+    if let Err(error) = fs::copy(source, &staging) {
+        let _ = fs::remove_file(&staging);
+        panic!("stage import worker {}: {error}", source.display());
+    }
+    if let Err(error) = fs::rename(&staging, &destination) {
+        let _ = fs::remove_file(&staging);
+        panic!("stage import worker {}: {error}", source.display());
+    }
+    destination
+}
 
 #[derive(Clone, Copy, Debug)]
 pub(super) enum Transport {

@@ -18,9 +18,8 @@ mod scenario;
 #[path = "product_harness/support.rs"]
 mod support;
 
-use build::CargoLockSnapshot;
 use scenario::run_transport_scenario;
-use support::{Transport, workspace_root};
+use support::{CargoLockSnapshot, Transport, workspace_root};
 
 #[test]
 #[ignore = "builds and launches real Linux client and dedicated-server products"]

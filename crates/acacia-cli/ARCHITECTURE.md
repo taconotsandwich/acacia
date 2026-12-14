@@ -120,25 +120,33 @@ Package: none. Zone: tooling.
   `acacia-rendering3d`, it checks that probe data is written beside a scene.
 - `tests/integration/` is one binary: `command_output` runs the built
   binary (help, version, check, doctor, trace, watch), `editor_sessions`
-  (`editor`, Unix) and `project_test_process` (`test` and `scripting-rs`,
-  Unix), `network_manifest`,
-  `net_impairment_readiness`, and the ignored `server_images` builds.
+  (`editor`, Unix; including `editor_sessions/reviewed.rs` over
+  `tests/fixtures/editor_authoring`) and `project_test_process` (`test`
+  and `scripting-rs`, Unix), `linux_editor_hierarchy` (`linux-x86_64`,
+  `build`, `editor`, `acacia-ui`, `scripting-rs`, ignored; builds and
+  drives the windowed `acacia-editor-app` hierarchy panel under virtual
+  KWin Wayland with EIS pointer input over `tests/fixtures/c9_hierarchy_ui`),
+  `network_manifest`, `net_impairment_readiness`, and the ignored
+  `server_images` builds.
 - `tests/backend_conformance.rs` and `tests/net_impairment.rs` (Linux
   x86_64, `acacia-rendering`, ignored) build and launch client and
   dedicated-server products from `tests/fixtures/backend-conformance`
-  through `tests/product_harness/` with local MSBuild props to include
-  staged C# sources. It compares receipt formats and dependency slices.
-  `client_ready` gates connects on ready markers.
-  `examples/network_workloads.rs` drives the registered network benchmark.
+  through `tests/product_harness/` (`display.rs` also hosts private D-Bus,
+  KWin Scripting, and EIS pointer helpers for `linux_editor_hierarchy`) with
+  local MSBuild props to include staged C# sources. It compares receipt
+  formats and dependency slices. `client_ready` gates connects on ready
+  markers. `examples/network_workloads.rs` drives the registered network
+  benchmark.
 - Steps: `breadth.acacia-cli`, `breadth.acacia-cli.editor-sessions`,
-  `fast.cli-command-output`, `fast.cli-bake-lighting`,
-  `fast.test-framework-cli`, `fast.test-framework-cli-process`,
-  `release.cli-minimal-build`, `release.cli-default-build`,
-  `release.cli-full-build`, `dogfood.backend-conformance`,
-  `formal.reachability.benchmark-workloads`, and by exact test name
-  `net.server-base-images`, `net.image-publish`, `net.server-images`,
-  `net.kubernetes`, `net.impairment`. `acceptance.fixture-acacia-cli`
-  builds the binary the acceptance scenarios drive.
+  `linux.editor-hierarchy`, `fast.cli-command-output`,
+  `fast.cli-bake-lighting`, `fast.test-framework-cli`,
+  `fast.test-framework-cli-process`, `release.cli-minimal-build`,
+  `release.cli-default-build`, `release.cli-full-build`,
+  `dogfood.backend-conformance`, `formal.reachability.benchmark-workloads`,
+  and by exact test name `net.server-base-images`, `net.image-publish`,
+  `net.server-images`, `net.kubernetes`, `net.impairment`.
+  `acceptance.fixture-acacia-cli` builds the binary the acceptance scenarios
+  drive.
 
 ## Entry points
 

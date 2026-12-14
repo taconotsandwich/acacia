@@ -10,8 +10,8 @@ use sha2::{Digest, Sha256};
 
 #[cfg(feature = "acacia-rendering")]
 use super::{
-    build::{CargoLockSnapshot, assert_dependency_slices, build_cli, build_product},
-    support::{copy_dir_recursive, fixture_root},
+    build::{assert_dependency_slices, build_cli, build_product},
+    support::{CargoLockSnapshot, copy_dir_recursive, fixture_root},
 };
 
 pub(super) struct PreparedProducts {

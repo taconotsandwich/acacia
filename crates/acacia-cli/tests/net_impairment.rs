@@ -36,10 +36,9 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use build::CargoLockSnapshot;
 use process::ProcessGuard;
 use scenario::ProfileMeasurement;
-use support::{Transport, free_service_ports, workspace_root};
+use support::{CargoLockSnapshot, Transport, free_service_ports, workspace_root};
 
 const CHILD_SENTINEL_ENV: &str = "ACACIA_NET_IMPAIRMENT_CHILD";
 const CHILD_PROFILE_ENV: &str = "ACACIA_NET_IMPAIRMENT_PROFILE";

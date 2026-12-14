@@ -4,30 +4,10 @@ use std::{
     process::Command,
 };
 
+use super::support::CargoLockSnapshot;
+
 const RUNTIME_BUILD_RECEIPT: &str = "runtime-build.toml";
 const CLI_TARGET_DIR: &str = "target/acacia-dev/backend-conformance-cli";
-
-pub(super) struct CargoLockSnapshot {
-    path: PathBuf,
-    bytes: Vec<u8>,
-}
-
-impl CargoLockSnapshot {
-    pub(super) fn capture(workspace: &Path) -> Self {
-        let path = workspace.join("Cargo.lock");
-        let bytes = fs::read(&path).unwrap_or_else(|error| panic!("read {}: {error}", path.display()));
-        Self { path, bytes }
-    }
-
-    pub(super) fn assert_unchanged(&self) {
-        let current = fs::read(&self.path).unwrap_or_else(|error| panic!("read {}: {error}", self.path.display()));
-        assert!(
-            current == self.bytes,
-            "backend conformance changed {}",
-            self.path.display()
-        );
-    }
-}
 
 #[derive(Debug)]
 struct RuntimeBuildInput {
