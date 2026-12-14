@@ -1,11 +1,8 @@
 use super::*;
 use crate::{NodeData, NodeHeader, NodeSettings};
 
-#[test]
-fn filters_only_explicit_component_identities() {
-    let mut policy = NodeLoadPolicy::default();
-    policy.ignore_component_identity("Presentation");
-    let mut node_file = NodeFile {
+fn sample_node_file() -> NodeFile {
+    NodeFile {
         header: NodeHeader {
             id: acacia_core::__private::fresh_uuid(),
             name: "policy".to_string(),
@@ -40,9 +37,34 @@ fn filters_only_explicit_component_identities() {
             instance: None,
             overrides: None,
         }],
-    };
+    }
+}
+
+#[test]
+fn filters_only_explicit_component_identities() {
+    let mut policy = NodeLoadPolicy::default();
+    policy.ignore_component_identity("Presentation");
+    let mut node_file = sample_node_file();
 
     assert_eq!(policy.filter_node_file(&mut node_file), ["Presentation"]);
     assert!(!node_file.nodes[0].components.contains_key("Presentation"));
     assert!(node_file.nodes[0].components.contains_key("Simulation"));
+}
+
+#[test]
+fn apply_node_load_policy_filters_only_when_resource_is_present() {
+    let mut world = World::new();
+    let mut without_policy = sample_node_file();
+    assert!(apply_node_load_policy(&world, &mut without_policy).is_empty());
+    assert!(without_policy.nodes[0].components.contains_key("Presentation"));
+
+    let mut policy = NodeLoadPolicy::default();
+    policy.ignore_component_identity("Presentation");
+    world.insert_resource(policy);
+
+    let mut with_policy = sample_node_file();
+    let ignored = apply_node_load_policy(&world, &mut with_policy);
+    assert_eq!(ignored, ["Presentation"]);
+    assert!(!with_policy.nodes[0].components.contains_key("Presentation"));
+    assert!(with_policy.nodes[0].components.contains_key("Simulation"));
 }

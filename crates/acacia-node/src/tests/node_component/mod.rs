@@ -4,7 +4,9 @@ use acacia_api_desc as desc;
 use acacia_core::{AssetId, ComponentTypeId};
 use acacia_ecs::World;
 
-use super::equivalence::{assert_registrations_equivalent, descriptor_id_report, descriptor_report, value_report};
+use super::equivalence::{
+    assert_registrations_equivalent, descriptor_id_report, descriptor_report, registration_report, value_report,
+};
 use super::{DescriptorField, NodeComponent};
 use crate::error::NodeError;
 use crate::registry::{NodeComponentDescriptor, NodeComponentRegistry};
@@ -417,4 +419,29 @@ fn vec2_array_fields_map_to_vec2_and_accept_numeric_pairs() {
         .is_err()
     );
     assert!(<[f32; 2]>::decode_field("UICanvas", "ReferenceResolution", &acacia_binary::Value::Float(1.0)).is_err());
+}
+
+#[test]
+fn registration_report_includes_default_and_absent_sections() {
+    let clip = AssetId::new();
+    let (world, entity) = world_with_sample(clip);
+    let derived = DerivedProbe::node_component_registration();
+    let full = registration_report(&derived, &world, entity);
+    let default_body = value_report(&DerivedProbe::default_component_value())
+        .lines()
+        .map(|line| format!("  {line}\n"))
+        .collect::<String>();
+    let default_section = format!("default\n{default_body}encoded\n");
+    assert!(
+        full.contains(&default_section),
+        "expected default section:\n{default_section}\nin report:\n{full}"
+    );
+
+    let mut without_default = derived;
+    without_default.default_fn = None;
+    let absent_report = registration_report(&without_default, &world, entity);
+    assert!(
+        absent_report.contains("default\n  absent\nencoded\n"),
+        "expected absent default section in report:\n{absent_report}"
+    );
 }

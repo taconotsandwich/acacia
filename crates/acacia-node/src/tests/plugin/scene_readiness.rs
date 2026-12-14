@@ -82,6 +82,13 @@ impl FetchGate {
         *self.released.lock().unwrap() = true;
         self.changed.notify_all();
     }
+
+    fn wait_started(&self) {
+        let mut released = self.released.lock().unwrap();
+        while !self.started.load(Ordering::SeqCst) {
+            released = self.changed.wait(released).unwrap();
+        }
+    }
 }
 
 struct ReleaseFetch(Arc<FetchGate>);
@@ -93,8 +100,7 @@ impl Drop for ReleaseFetch {
 
 struct SceneProvider {
     data: MemoryProvider,
-    child: AssetId,
-    gate: Option<Arc<FetchGate>>,
+    gates: Vec<(AssetId, Arc<FetchGate>)>,
 }
 
 impl AssetProvider for SceneProvider {
@@ -103,11 +109,10 @@ impl AssetProvider for SceneProvider {
     }
 
     fn fetch(&self, group: &GroupDescriptor, entry: &CatalogEntry) -> Result<Vec<u8>, acacia_loader::AssetError> {
-        if entry.asset_id == self.child
-            && let Some(gate) = &self.gate
-        {
-            gate.started.store(true, Ordering::SeqCst);
+        if let Some((_, gate)) = self.gates.iter().find(|(id, _)| *id == entry.asset_id) {
             let mut released = gate.released.lock().unwrap();
+            gate.started.store(true, Ordering::SeqCst);
+            gate.changed.notify_all();
             while !*released {
                 released = gate.changed.wait(released).unwrap();
             }
@@ -117,6 +122,20 @@ impl AssetProvider for SceneProvider {
 }
 
 fn app_with_gate(root: AssetId, child: AssetId, failed: bool, gate: Option<Arc<FetchGate>>) -> App {
+    let root_bytes = if failed {
+        b"missing".to_vec()
+    } else {
+        format!("depends:{child}").into_bytes()
+    };
+    app_with_entries(&[
+        (root, "root", root_bytes, None),
+        (child, "child", b"leaf".to_vec(), gate),
+    ])
+}
+
+type SceneEntrySpec<'a> = (AssetId, &'a str, Vec<u8>, Option<Arc<FetchGate>>);
+
+fn app_with_entries(entries_spec: &[SceneEntrySpec<'_>]) -> App {
     let mut app = App::new();
     app.add_plugin(NodePlugin);
     app.add_plugin(AssetLoaderPlugin);
@@ -148,17 +167,20 @@ fn app_with_gate(root: AssetId, child: AssetId, failed: bool, gate: Option<Arc<F
             Vec::new(),
         ),
     );
-    let entries = [(root, "root"), (child, "child")].map(|(asset_id, name)| CatalogEntry {
-        asset_id,
-        type_name: SceneData::TYPE_NAME.into(),
-        content_group: acacia_loader::GroupId(0),
-        offset: 0,
-        compressed_size: 0,
-        uncompressed_size: 0,
-        dependencies: Vec::new(),
-        keys: vec![format!("project://assets/{name}.scene-data")],
-        labels: Vec::new(),
-    });
+    let entries: Vec<CatalogEntry> = entries_spec
+        .iter()
+        .map(|(asset_id, name, _, _)| CatalogEntry {
+            asset_id: *asset_id,
+            type_name: SceneData::TYPE_NAME.into(),
+            content_group: acacia_loader::GroupId(0),
+            offset: 0,
+            compressed_size: 0,
+            uncompressed_size: 0,
+            dependencies: Vec::new(),
+            keys: vec![format!("project://assets/{name}.scene-data")],
+            labels: Vec::new(),
+        })
+        .collect();
     let groups = [GroupDescriptor {
         id: acacia_loader::GroupId(0),
         file: "scene-data".into(),
@@ -167,43 +189,36 @@ fn app_with_gate(root: AssetId, child: AssetId, failed: bool, gate: Option<Arc<F
     }];
     let catalog = BinaryCatalog::from_bytes(&BinaryCatalog::encode(&entries, &groups).unwrap()).unwrap();
     let mut provider = MemoryProvider::new();
-    provider.insert(
-        root,
-        if failed {
-            b"missing".to_vec()
-        } else {
-            format!("depends:{child}").into_bytes()
-        },
-    );
-    provider.insert(child, b"leaf".to_vec());
+    let mut gates = Vec::new();
+    for (asset_id, _, bytes, gate) in entries_spec {
+        provider.insert(*asset_id, bytes.clone());
+        if let Some(gate) = gate {
+            gates.push((*asset_id, gate.clone()));
+        }
+    }
     let server = app.world.resource_mut::<AssetServer>();
     server.register_loader(SceneDataLoader);
     server.add_catalog(catalog);
-    server.add_provider(SceneProvider {
-        data: provider,
-        child,
-        gate,
-    });
+    server.add_provider(SceneProvider { data: provider, gates });
     app
 }
 
 fn scene(app: &App, asset: AssetId) -> NodeFile {
-    let source = format!(
-        r#"
-[node_file]
-id = "{}"
-name = "Ready scene"
-format_version = {NODE_FORMAT}
-[[node]]
-id = "{}"
-name = "Reference"
-dimension = "general"
-[node.components.Reference]
-Asset = "{asset}"
-"#,
-        uuid::Uuid::new_v4(),
+    scene_for_assets(app, &[asset])
+}
+
+fn scene_for_assets(app: &App, assets: &[AssetId]) -> NodeFile {
+    let mut source = format!(
+        "[node_file]\nid = \"{}\"\nname = \"Ready scene\"\nformat_version = {NODE_FORMAT}\n",
         uuid::Uuid::new_v4()
     );
+    for (index, asset) in assets.iter().enumerate() {
+        source.push_str(&format!(
+            "[[node]]\nid = \"{}\"\nname = \"Reference{index}\"\ndimension = \"general\"\n\
+             [node.components.Reference]\nAsset = \"{asset}\"\n",
+            uuid::Uuid::new_v4()
+        ));
+    }
     let file = crate::parse_node_file(&source).unwrap();
     let (file, issues) = canonicalize_node_components(&file, &app.world.resource::<NodeComponentRegistry>());
     assert!(issues.is_empty(), "{issues:?}");
