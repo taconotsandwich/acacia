@@ -576,3 +576,17 @@ fn lod_select_uses_geometric_thresholds_past_the_mesh_lod_table() {
     // ~117 px: below the geometric second boundary.
     assert_eq!(select_unit_mesh_lod(&thresholds, 3, 16.0), (2, 0.0));
 }
+
+#[test]
+fn lod_select_computes_distance_relative_to_offset_camera() {
+    let mut world = make_lod_world();
+    insert_frame_target(&mut world, 1920, 1080);
+    let cam = spawn_test_camera(&mut world);
+    world.get_component_mut::<GlobalTransform3D>(cam).unwrap().position = glam::Vec3::new(0.0, 0.0, 10.0);
+
+    let mesh = make_unit_mesh_handle_with_thresholds(&[]);
+    let entity = spawn_visible_lod_entity(&mut world, glam::Vec3::new(0.0, 0.0, 14.0), mesh, 3);
+    run_lod_select(&mut world);
+
+    assert_eq!(world.get_component::<LodIndex>(entity).expect("LodIndex is written").0, 0);
+}

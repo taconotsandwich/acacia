@@ -724,3 +724,29 @@ fn sync_populates_bounding_spheres_for_meshes_skins_and_billboards() {
     let bb_rec = t.record(t.slot_of(billboard).unwrap());
     assert!((bb_rec.bounds_radius - 1.0).abs() < 1e-5);
 }
+
+#[test]
+fn initialize_gpu_rebinds_changed_layout_and_propagates_errors() {
+    use acacia_gpu::{BindGroupStore, BufferStore, GpuBindGroupLayoutId};
+
+    use super::create_instance_table_layout;
+
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
+    let mut buffers = BufferStore::new();
+    let mut bind_groups = BindGroupStore::new();
+    let layout_a = create_instance_table_layout(&gpu, &mut bind_groups);
+    let layout_b = create_instance_table_layout(&gpu, &mut bind_groups);
+
+    let mut table = InstanceTable::new();
+    table
+        .initialize_gpu(&gpu, &mut buffers, &mut bind_groups, layout_a)
+        .unwrap();
+    table
+        .initialize_gpu(&gpu, &mut buffers, &mut bind_groups, layout_b)
+        .unwrap();
+
+    let err = table.initialize_gpu(&gpu, &mut buffers, &mut bind_groups, GpuBindGroupLayoutId::PLACEHOLDER);
+    assert!(err.is_err());
+}
