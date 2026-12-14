@@ -94,6 +94,10 @@ Package: none. Zone: runtime.
   of `acacia-app`, `acacia-ecs`, and `acacia-render` and `acacia-tween`
   when present.
   `profiler-tracy` and `profiler-tracy-gpu` add the Tracy backends.
+- `authoring`: test-only tooling feature turning on `std` and forwarding
+  `authoring` to `acacia-node` and optional `acacia-audio`,
+  `acacia-physics3d` and `acacia-render3d` so integration tests round-trip
+  authored nodes; never selected by game features (`edge-feature-purity`).
 
 ## Testing
 
@@ -103,7 +107,8 @@ Package: none. Zone: runtime.
   `physics_2d_3d_parallel` runs both physics plugins in one `App`;
   `audio_geometry` and `audio_surfaces` need audio and both physics
   packages; `tween_targets` holds
-  `subsystem_packages_expose_their_tween_targets`.
+  `subsystem_packages_expose_their_tween_targets`; `core_vertical`
+  exercises rendering, 3D physics, audio, input and node round-trips.
 - Steps: `breadth.acacia` runs with `acacia-audio`, `acacia-physics2d`,
   `acacia-physics3d` and `acacia-tweening`;
   `isolation.engine-no-std-aarch64-check` checks it with

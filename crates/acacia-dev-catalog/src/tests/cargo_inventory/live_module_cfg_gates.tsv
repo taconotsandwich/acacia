@@ -1,5 +1,6 @@
 acacia	integration	audio_geometry	all(+acacia-audio,+acacia-physics2d,+acacia-physics3d)
 acacia	integration	audio_surfaces	all(+acacia-audio,+acacia-physics2d,+acacia-physics3d)
+acacia	integration	core_vertical	all(+acacia-audio,+acacia-input,+acacia-physics3d,+acacia-rendering3d,+authoring)
 acacia	integration	physics_2d_3d_parallel	all(+acacia-physics2d,+acacia-physics3d)
 acacia	integration	tween_targets	+acacia-tweening
 acacia-acceptance	integration	animation2d_audio	all(+acacia-animation2d,+acacia-animation3d,+acacia-audio,+acacia-editor)
@@ -7,7 +8,6 @@ acacia-acceptance	integration	animation3d_rendering3d	all(+acacia-rendering3d,+s
 acacia-acceptance	integration	animation_physics3d	all(+acacia-animation3d,+acacia-physics3d)
 acacia-acceptance	integration	authored_merge	all(+acacia-rendering2d,+acacia-rendering3d,+acacia-ui)
 acacia-acceptance	integration	capture_outputs	+acacia-rendering
-acacia-acceptance	integration	core_vertical	all(+acacia-audio,+acacia-input,+acacia-physics3d,+acacia-rendering3d,+facade)
 acacia-acceptance	integration	editor_driver	any(+shell-overlays,+shell-panels)
 acacia-acceptance	integration	editor_ui_play_imports	all(+acacia-ui,+import-worker-fixtures,+world-view-tests)
 acacia-acceptance	integration	feature_contract	+harness

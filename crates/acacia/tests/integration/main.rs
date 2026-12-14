@@ -11,3 +11,12 @@ mod audio_surfaces;
 
 #[cfg(feature = "acacia-tweening")]
 mod tween_targets;
+
+#[cfg(all(
+    feature = "authoring",
+    feature = "acacia-audio",
+    feature = "acacia-input",
+    feature = "acacia-physics3d",
+    feature = "acacia-rendering3d"
+))]
+mod core_vertical;

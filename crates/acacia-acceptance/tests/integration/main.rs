@@ -84,17 +84,6 @@ mod post_3d_chain;
 #[cfg(all(feature = "acacia-compute", feature = "acacia-rendering"))]
 mod scripting_ffi_readback;
 
-// Render, physics, audio and input installed through the facade in one app,
-// and a node of all of them saved and loaded back.
-#[cfg(all(
-    feature = "facade",
-    feature = "acacia-audio",
-    feature = "acacia-input",
-    feature = "acacia-physics3d",
-    feature = "acacia-rendering3d"
-))]
-mod core_vertical;
-
 #[cfg(all(
     feature = "acacia-tweening",
     feature = "acacia-rendering2d",
