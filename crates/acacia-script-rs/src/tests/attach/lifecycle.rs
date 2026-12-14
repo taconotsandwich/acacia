@@ -391,6 +391,31 @@ fn no_pending_column_yields_empty_report() {
     assert!(report.is_empty(), "no pending column -> nothing to do");
 }
 
+#[test]
+fn native_attach_report_is_empty_only_when_no_scripts_attached_and_no_failures_occurred() {
+    let empty_records = [record!(Bare, "test_game::Bare")];
+    let mut empty_registry = registry_of(&empty_records);
+    let (mut empty_world, _) = world_for(&mut empty_registry, true);
+    let empty = attach_pending_native_scripts(&mut empty_world, &empty_registry);
+    assert_eq!((empty.attached, empty.failed()), (0, 0));
+    assert!(empty.is_empty());
+
+    let entity = empty_world.spawn();
+    stage(&mut empty_world, entity, &[("test_game::Bare", b"", true)]);
+    let attached_only = attach_pending_native_scripts(&mut empty_world, &empty_registry);
+    assert_eq!((attached_only.attached, attached_only.failed()), (1, 0));
+    assert!(!attached_only.is_empty());
+
+    let fail_records = [record!(Orphan, "test_game::Orphan")];
+    let mut fail_registry = registry_of(&fail_records);
+    let (mut fail_world, _) = world_for(&mut fail_registry, false);
+    let failed_entity = fail_world.spawn();
+    stage(&mut fail_world, failed_entity, &[("test_game::Orphan", b"", true)]);
+    let failed_only = attach_pending_native_scripts(&mut fail_world, &fail_registry);
+    assert_eq!((failed_only.attached, failed_only.failed()), (0, 1));
+    assert!(!failed_only.is_empty());
+}
+
 // ---- Fixture 9: an Awake that disables its own instance --------------------
 
 static RECLUSE_LOG: Mutex<Vec<char>> = Mutex::new(Vec::new());

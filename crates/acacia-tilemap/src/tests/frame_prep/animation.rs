@@ -64,3 +64,68 @@ fn apply_swaps_uv_and_geom_tables_when_animation_advances() {
     assert_eq!(collected.upload_keys.tile_uvs.animation_step, 1);
     assert_eq!(collected.upload_keys.tile_geom.animation_step, 1);
 }
+
+#[test]
+fn apply_rebuilds_cached_tables_when_animation_step_advances_again() {
+    let mut tile0 = TileDef::from_rect(Aabb2D::new(Vec2::ZERO, Vec2::splat(16.0)));
+    tile0.animation = vec![
+        TileAnimationFrame {
+            tile_id: 0,
+            duration_secs: 0.25,
+        },
+        TileAnimationFrame {
+            tile_id: 1,
+            duration_secs: 0.25,
+        },
+    ];
+    let tile1 = TileDef::from_rect(Aabb2D::new(Vec2::new(16.0, 0.0), Vec2::new(32.0, 16.0)));
+    let tileset = Tileset {
+        atlas: Handle::<TextureAtlas>::new(AssetId::new()),
+        tile_size: UVec2::splat(16),
+        tiles: vec![tile0, tile1],
+    };
+    let atlas = TextureAtlas {
+        width: 32,
+        height: 16,
+        ..Default::default()
+    };
+    let tilemap = Tilemap2D::with_tiles(
+        Handle::new(AssetId::new()),
+        Handle::new(AssetId::new()),
+        RectInt::new(IVec2::ZERO, IVec2::ONE),
+        0,
+        0,
+        vec![TileCell::new(0)],
+    )
+    .unwrap();
+    let base = prepare_tilemap(
+        acacia_core::Entity::new(1, 0),
+        &tilemap,
+        &tileset,
+        &atlas,
+        0,
+        Vec2::ZERO,
+        16.0,
+        Aabb2D::new(Vec2::splat(-16.0), Vec2::splat(32.0)),
+    )
+    .unwrap();
+
+    let tile_0_uv = base.tile_uvs[0];
+    let tile_1_uv = base.tile_uvs[1];
+    assert_ne!(tile_0_uv, tile_1_uv);
+
+    let mut animations = TileAnimations::default();
+    let mut step1 = base.clone();
+    animations.apply(&tileset, 0.25, &mut step1);
+    assert_eq!(step1.tile_uvs[0], tile_1_uv);
+    assert_eq!(step1.upload_keys.tile_uvs.animation_step, 1);
+
+    let mut step2 = base.clone();
+    animations.apply(&tileset, 0.50, &mut step2);
+    assert_eq!(step2.upload_keys.tile_uvs.animation_step, 2);
+    assert_eq!(step2.tile_uvs[0], tile_0_uv);
+
+    let mut cached = base;
+    animations.apply(&tileset, 0.50, &mut cached);
+    assert!(std::sync::Arc::ptr_eq(&step2.tile_uvs, &cached.tile_uvs));
+}

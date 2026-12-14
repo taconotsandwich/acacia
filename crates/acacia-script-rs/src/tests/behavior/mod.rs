@@ -28,6 +28,7 @@ enum Mode {
     Duplicate,
     Branch,
     Parallel(Arc<concurrency::Probe>),
+    Trace(Arc<std::sync::Mutex<Vec<&'static str>>>, &'static str),
 }
 #[derive(Clone, Default)]
 struct State {
@@ -131,6 +132,10 @@ impl State {
             Mode::Parallel(probe) => {
                 probe.run(cx);
                 self.value += 1;
+                BehaviorStep::Complete
+            }
+            Mode::Trace(log, label) => {
+                log.lock().unwrap().push(label);
                 BehaviorStep::Complete
             }
         }
@@ -395,4 +400,18 @@ fn structural_continuations_wait_for_committed_effects() {
     let handle = f.start(0, Mode::Destroy(owner));
     f.tick(1, BehaviorPhase::Update);
     assert_eq!(handle.status(), BehaviorStatus::Cancelled);
+}
+
+#[test]
+fn exclusive_behaviors_prepare_in_script_execution_order() {
+    let mut f = Fixture::new(false, false);
+    let log = Arc::new(std::sync::Mutex::new(Vec::new()));
+    let right = f.start(1, Mode::Trace(log.clone(), "right"));
+    let left = f.start(0, Mode::Trace(log.clone(), "left"));
+    let report = f.tick(0, BehaviorPhase::Update);
+    assert!(report.failures.is_empty());
+    assert_eq!(report.completed, 2);
+    assert_eq!(left.status(), BehaviorStatus::Completed);
+    assert_eq!(right.status(), BehaviorStatus::Completed);
+    assert_eq!(*log.lock().unwrap(), vec!["left", "right"]);
 }

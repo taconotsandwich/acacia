@@ -46,6 +46,25 @@ fn upload_buffer_reuses_capacity_and_skips_unchanged_payloads() {
 }
 
 #[test]
+fn upload_buffer_reuses_exact_capacity_without_reallocating() {
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
+    let usage = acacia_rhi::BufferUsages::STORAGE | acacia_rhi::BufferUsages::COPY_DST;
+    let mut buffer = GpuUploadBuffer::new(usage);
+
+    buffer.write(&gpu, "tilemap-test", &[1; 16], true).unwrap();
+    assert_eq!(buffer.capacity, 64);
+    assert_eq!(buffer.buffer_revision, 1);
+    assert_eq!(buffer.write_revision, 1);
+
+    buffer.write(&gpu, "tilemap-test", &[2; 64], true).unwrap();
+    assert_eq!(buffer.capacity, 64);
+    assert_eq!(buffer.buffer_revision, 1);
+    assert_eq!(buffer.write_revision, 2);
+}
+
+#[test]
 fn shared_view_layout_clone_preserves_pipeline_identity() {
     let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
         return;

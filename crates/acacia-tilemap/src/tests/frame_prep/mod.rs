@@ -468,3 +468,22 @@ fn tilemap_visible_range_with_overhang_expands_max_bound_by_overhang() {
     assert_eq!(range.min_y, 0);
     assert_eq!(range.max_y, 1);
 }
+
+#[test]
+fn tile_without_horizontal_overhang_culls_nearby_offscreen_viewport() {
+    use crate::tileset::TileDef;
+
+    let tileset = Tileset {
+        atlas: Handle::<TextureAtlas>::new(AssetId::new()),
+        tile_size: UVec2::new(16, 16),
+        tiles: vec![TileDef::from_rect(Aabb2D::new(Vec2::ZERO, Vec2::splat(16.0)))],
+    };
+    let tilemap = make_tilemap(UVec2::new(1, 1), vec![cell(0)], 0, 0);
+    let atlas = make_atlas(256, 256);
+    let viewport = Aabb2D::new(Vec2::new(1.25, 0.0), Vec2::new(2.25, 1.0));
+    let result = prepare_tilemap(entity(), &tilemap, &tileset, &atlas, 0, Vec2::ZERO, 16.0, viewport);
+    assert!(
+        result.is_none(),
+        "cell-sized tile must cull a viewport beyond its right edge"
+    );
+}

@@ -31,6 +31,27 @@ fn zero_tile_size_returns_empty_range() {
 }
 
 #[test]
+fn single_degenerate_axis_returns_empty_range() {
+    let viewport = Aabb2D::new(Vec2::splat(-100.0), Vec2::splat(100.0));
+    assert_eq!(
+        visible_tile_range(Vec2::ZERO, Vec2::splat(1.0), UVec2::new(4, 0), viewport),
+        TileRange::EMPTY
+    );
+    assert_eq!(
+        visible_tile_range(Vec2::ZERO, Vec2::splat(1.0), UVec2::new(0, 4), viewport),
+        TileRange::EMPTY
+    );
+    assert_eq!(
+        visible_tile_range(Vec2::ZERO, Vec2::new(0.0, 1.0), UVec2::new(4, 4), viewport),
+        TileRange::EMPTY
+    );
+    assert_eq!(
+        visible_tile_range(Vec2::ZERO, Vec2::new(1.0, 0.0), UVec2::new(4, 4), viewport),
+        TileRange::EMPTY
+    );
+}
+
+#[test]
 fn viewport_covers_entire_grid_yields_full_range() {
     let range = visible_tile_range(
         Vec2::ZERO,

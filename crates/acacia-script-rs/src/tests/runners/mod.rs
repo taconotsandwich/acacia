@@ -510,6 +510,94 @@ fn a_panicking_script_is_caught_and_does_not_poison_the_pass() {
     assert!(world.is_alive(bad), "the panicking entity is untouched, not despawned");
 }
 
+#[cfg(feature = "std")]
+#[derive(Default, Clone)]
+struct StartPanicker {
+    updates: u32,
+}
+#[cfg(feature = "std")]
+nofields!(StartPanicker);
+#[cfg(feature = "std")]
+impl Start for StartPanicker {
+    fn start(&mut self, _cx: &mut ScriptCtx) {
+        panic!("boom from a script Start");
+    }
+}
+#[cfg(feature = "std")]
+impl Update for StartPanicker {
+    fn update(&mut self, _cx: &mut ScriptCtx) {
+        self.updates += 1;
+    }
+}
+
+#[cfg(feature = "std")]
+#[test]
+fn a_panicking_start_is_caught_counted_and_marked_started() {
+    let records = [
+        record!(StartPanicker, "test_game::StartPanicker"),
+        record!(Mover, "test_game::Mover"),
+    ];
+    let mut registry = registry_of(&records);
+    let mut world = world_with_columns(&mut registry);
+    let panicker_cid = cid_of(&registry, "test_game::StartPanicker");
+    let mover_cid = cid_of(&registry, "test_game::Mover");
+
+    let bad = world.spawn();
+    stage(&mut world, bad, &[("test_game::StartPanicker", b"", true)]);
+    let good = world.spawn();
+    stage(&mut world, good, &[("test_game::Mover", b"", true)]);
+    assert_eq!(attach_pending_native_scripts(&mut world, &registry).attached, 2);
+
+    let r1 = run_native_update(&mut world, &registry);
+    assert_eq!(r1.panicked, 1, "the Start panic was caught and counted");
+    assert_eq!(r1.started, 1, "the healthy script still started");
+    assert_eq!(r1.invoked, 2, "Update still ran on both scripts");
+    assert!(is_started(&world, &registry, "test_game::StartPanicker", bad));
+
+    let r2 = run_native_update(&mut world, &registry);
+    assert_eq!((r2.started, r2.panicked, r2.invoked), (0, 0, 2));
+    // SAFETY: both entities carry their registered script columns.
+    assert_eq!({ script::<StartPanicker>(&world, bad, panicker_cid) }.updates, 2);
+    assert_eq!({ script::<Mover>(&world, good, mover_cid) }.starts, 1);
+}
+
+#[derive(Default, Clone)]
+struct FocusLostOnly {
+    lost: u32,
+}
+nofields!(FocusLostOnly);
+
+impl crate::callbacks::OnApplicationFocusLost for FocusLostOnly {
+    fn on_application_focus_lost(&mut self, _cx: &mut ScriptCtx) {
+        self.lost += 1;
+    }
+}
+
+#[test]
+fn focus_lost_only_exclusive_script_enters_update_pass_and_marks_started() {
+    let records = [record!(FocusLostOnly, "test_game::FocusLostOnly")];
+    let mut registry = registry_of(&records);
+    let mut world = world_with_columns(&mut registry);
+    let cid = cid_of(&registry, "test_game::FocusLostOnly");
+
+    let entity = world.spawn();
+    stage(&mut world, entity, &[("test_game::FocusLostOnly", b"", true)]);
+    assert_eq!(attach_pending_native_scripts(&mut world, &registry).attached, 1);
+
+    let upd = run_native_update(&mut world, &registry);
+    assert_eq!(upd.columns_scanned, 1);
+    assert!(is_started(&world, &registry, "test_game::FocusLostOnly", entity));
+
+    let sig = crate::application::run_native_application_signal(
+        &mut world,
+        &registry,
+        crate::mask::Callback::OnApplicationFocusLost,
+    );
+    assert_eq!(sig.invoked, 1);
+    // SAFETY: `cid` is FocusLostOnly's column and `entity` carries it.
+    assert_eq!({ script::<FocusLostOnly>(&world, entity, cid) }.lost, 1);
+}
+
 // The enabled-flag suite, split out for file size only: it shares this file's
 // fixtures and helpers, so it is included rather than made a submodule.
 include!("lifecycle.rs");

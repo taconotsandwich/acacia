@@ -76,3 +76,36 @@ fn despawning_an_owner_cancels_a_task_already_taken_for_execution() {
     assert_eq!(handle.status(), BehaviorStatus::Cancelled);
     drop(tasks);
 }
+
+#[test]
+fn exclusive_self_disabling_behavior_pauses_and_reports_paused_count() {
+    let mut f = Fixture::new(false, false);
+    let handle = f.start(0, Mode::Disable);
+    let paused = f.tick(0, BehaviorPhase::Update);
+    assert_eq!(paused.paused, 1);
+    assert_eq!(handle.status(), BehaviorStatus::Running);
+    assert_eq!(f.state(0).value, 0);
+    f.world.set_instance_enabled_by_id(f.entities[0], f.columns[0], 0, true);
+    let resumed = f.tick(1, BehaviorPhase::Update);
+    assert_eq!(resumed.completed, 1);
+    assert_eq!(handle.status(), BehaviorStatus::Completed);
+    assert_eq!(f.state(0).value, 1);
+}
+
+#[test]
+fn behaviors_len_tracks_pending_tasks_until_taken_or_cleared() {
+    let mut f = Fixture::new(true, false);
+    assert_eq!(f.world.get_component::<Behaviors>(f.entities[0]).unwrap().len(), 0);
+    let handle = f.start(0, Mode::Timer(100.0));
+    let behaviors = f.world.get_component::<Behaviors>(f.entities[0]).unwrap();
+    assert_eq!(behaviors.len(), 1);
+    assert!(!behaviors.is_empty());
+    drop(behaviors);
+    f.tick(0, BehaviorPhase::Update);
+    let behaviors = f.world.get_component::<Behaviors>(f.entities[0]).unwrap();
+    assert_eq!(behaviors.len(), 1);
+    drop(behaviors);
+    handle.cancel();
+    f.tick(1, BehaviorPhase::Update);
+    assert_eq!(f.world.get_component::<Behaviors>(f.entities[0]).unwrap().len(), 0);
+}
