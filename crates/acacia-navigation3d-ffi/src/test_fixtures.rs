@@ -39,7 +39,10 @@ pub extern "C" fn acacia_tiled_nav_bake_test_grid_tile(x: i32, z: i32, out_len: 
 }
 
 fn bake_test_grid_tile(x: i32, z: i32) -> (*mut u8, u32) {
-    use acacia_navigation3d::tiled::{NavMeshTile, TileCoord, write_tile};
+    use acacia_navigation3d::tiled::{
+        TileCoord,
+        format::{NavMeshTile, write_tile},
+    };
 
     if x < 0 || z < 0 || x as usize >= TEST_GRID_TILE_SPAN || z as usize >= TEST_GRID_TILE_SPAN {
         set_last_error("test grid tile coord out of range");

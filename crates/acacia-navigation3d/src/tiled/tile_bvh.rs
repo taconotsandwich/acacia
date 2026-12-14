@@ -113,16 +113,8 @@ fn build_tile_recursive(prims: &mut [TilePrim], nodes: &mut Vec<TileBvhNode>) {
     let axis = if extents.x >= extents.z { 0 } else { 2 };
 
     prims.sort_by(|a, b| {
-        let av = if axis == 0 {
-            a.centroid.x
-        } else {
-            a.centroid.z
-        };
-        let bv = if axis == 0 {
-            b.centroid.x
-        } else {
-            b.centroid.z
-        };
+        let av = if axis == 0 { a.centroid.x } else { a.centroid.z };
+        let bv = if axis == 0 { b.centroid.x } else { b.centroid.z };
         av.partial_cmp(&bv).unwrap_or(std::cmp::Ordering::Equal)
     });
 

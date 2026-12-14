@@ -6,7 +6,8 @@ use crate::navmesh::{NavMesh3D, NavMeshPolygon3D};
 use crate::off_mesh_link::OffMeshLink;
 use crate::pathfind::astar::polygon_centroid;
 
-use super::{NavMeshTile, TileCoord, TilePortal};
+use super::TileCoord;
+use super::format::{NavMeshTile, TilePortal};
 
 // =========================================================================
 // from_navmesh splitter + portal extraction

@@ -14,7 +14,10 @@ use acacia_navigation3d::obstacle::ObstacleShape3D;
 use acacia_navigation3d::off_mesh_link::OffMeshLink;
 use acacia_navigation3d::query::NavMeshQuery3D;
 use acacia_navigation3d::tiled::{
-    NavMeshTile, PORTAL_EDGE_EPS, TileCoord, TiledNavMesh, TiledNavMeshQuery, read_tile, write_tile,
+    TileCoord,
+    format::{NavMeshTile, PORTAL_EDGE_EPS, read_tile, write_tile},
+    mesh::TiledNavMesh,
+    query::TiledNavMeshQuery,
 };
 use glam::{Quat, Vec3};
 

@@ -11,7 +11,7 @@ use acacia_navigation3d::bake::{BakeObstacle, BakeSurface, NavMeshBakeSettings3D
 use acacia_navigation3d::navmesh::{NavMesh3D, NavMeshPolygon3D};
 use acacia_navigation3d::obstacle::{ObstacleShape3D, ObstacleVolume};
 use acacia_navigation3d::query::NavMeshQuery3D;
-use acacia_navigation3d::tiled::{NavMeshTile, TileCoord, TiledNavMesh, TiledNavMeshQuery};
+use acacia_navigation3d::tiled::{TileCoord, format::NavMeshTile, mesh::TiledNavMesh, query::TiledNavMeshQuery};
 use acacia_navigation3d::{NavBvh, NavMeshBuilder3D, NavigationWorld3D};
 use criterion::{BatchSize, Criterion, criterion_main};
 use glam::{Quat, Vec2, Vec3};

@@ -1,3 +1,20 @@
+use std::collections::BTreeMap;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex, RwLock};
+use std::time::Instant;
+
+use glam::Vec3;
+use hashbrown::{HashMap, HashSet};
+use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
+
+use crate::tiled_streaming::{
+    StreamingTickResult, TileRetryPolicy, TileSource, TileSourceError, TileStreamingPolicy, sphere_overlaps_tile_xz,
+};
+
+use super::TileCoord;
+use super::format::{NavMeshTile, TileDeserializeError, read_tile};
+use super::tile_bvh::TileBvh;
+
 /// A collection of [`NavMeshTile`] entries addressed by [`TileCoord`], plus a
 /// global tile-level BVH for AABB-to-tile lookup.
 ///
@@ -39,11 +56,11 @@ pub struct TiledNavMesh {
 /// the global tile BVH so mutations through `&TiledNavMesh` can take a write
 /// lock while concurrent queries take a read lock.
 #[derive(Debug, Default)]
-struct TiledNavMeshInner {
-    tiles: BTreeMap<TileCoord, Arc<NavMeshTile>>,
+pub(super) struct TiledNavMeshInner {
+    pub(super) tiles: BTreeMap<TileCoord, Arc<NavMeshTile>>,
     /// Global tile BVH. Built over the loaded tiles' world AABBs. The leaf
     /// payload is the tile coord encoded as the index in `tile_index_order`.
-    tile_bvh: TileBvh,
+    pub(super) tile_bvh: TileBvh,
 }
 
 type TileLoadResult = Result<Vec<u8>, TileSourceError>;
@@ -445,9 +462,7 @@ impl TiledNavMesh {
                 };
                 candidates.sort_by_key(|(_, t)| *t);
                 let mut current_count = loaded.len();
-                if current_count > policy.max_loaded_tiles
-                    && in_range.len() > policy.max_loaded_tiles
-                {
+                if in_range.len() > policy.max_loaded_tiles {
                     tracing::warn!(
                         in_range = in_range.len(),
                         budget = policy.max_loaded_tiles,
@@ -561,7 +576,7 @@ impl TiledNavMesh {
     /// lock once for the whole batch -- callers should prefer this over
     /// repeated [`touch_streaming_lru`](Self::touch_streaming_lru) calls
     /// when bumping a corridor's worth of tiles.
-    fn touch_streaming_lru_batch<I: IntoIterator<Item = TileCoord>>(&self, coords: I) {
+    pub(super) fn touch_streaming_lru_batch<I: IntoIterator<Item = TileCoord>>(&self, coords: I) {
         let mut state = self.streaming_lock();
         for coord in coords {
             Self::bump_lru(&mut state, coord);

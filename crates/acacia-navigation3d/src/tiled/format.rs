@@ -1,28 +1,11 @@
-use std::collections::BTreeMap;
-use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, Mutex, RwLock};
-use std::time::Instant;
-
 use glam::Vec3;
-use hashbrown::{HashMap, HashSet};
 use serde::{Deserialize, Serialize};
-use tokio::sync::mpsc::{unbounded_channel, UnboundedReceiver, UnboundedSender};
 
-use acacia_navigation::area::MAX_AREAS;
-use crate::NavPath3D;
-use crate::navmesh::{NavMesh3D, NavMeshPolygon3D};
-use crate::pathfind::astar::polygon_centroid;
-use crate::serialize::{read_navmesh, write_navmesh, NavMeshDeserializeError, MAGIC};
-use crate::tiled_streaming::{
-    sphere_overlaps_tile_xz, StreamingTickResult, TileRetryPolicy, TileSource, TileSourceError,
-    TileStreamingPolicy,
-};
+use crate::navmesh::NavMesh3D;
+use crate::serialize::{MAGIC, NavMeshDeserializeError, read_navmesh, write_navmesh};
 
-mod partition;
-mod tile_bvh;
-
-use partition::partition_navmesh_into_tile;
-use tile_bvh::TileBvh;
+use super::TileCoord;
+use super::partition::partition_navmesh_into_tile;
 
 /// Tolerance used when matching portal edges across tile boundaries. Picked
 /// to absorb f32 quantization in the per-tile rebake (which clamps polygon
@@ -150,7 +133,7 @@ impl NavMeshTile {
 ///   mesh_bytes         [u8; mesh_bytes_len]  (ANAV blob)
 /// ```
 const TILE_MAGIC: [u8; 4] = *b"ATIL";
-const TILED_NAVIGATION_VERSION: u32 = 0;
+pub(super) const TILED_NAVIGATION_VERSION: u32 = 0;
 
 /// Serialize a tile to its envelope bytes.
 pub fn write_tile(tile: &NavMeshTile) -> Vec<u8> {
@@ -239,18 +222,13 @@ pub fn read_tile(bytes: &[u8]) -> Result<NavMeshTile, TileDeserializeError> {
     // Ensure the embedded blob actually carries the standard ANAV magic so we
     // produce a coherent error on truncation/corruption.
     if mesh_slice.len() < 4 || mesh_slice[..4] != MAGIC {
-        return Err(TileDeserializeError::Mesh(
-            NavMeshDeserializeError::BadMagic,
-        ));
+        return Err(TileDeserializeError::Mesh(NavMeshDeserializeError::BadMagic));
     }
     let mesh = read_navmesh(mesh_slice)?;
     cursor.finish()?;
     Ok(NavMeshTile {
         mesh,
-        coord: TileCoord {
-            x: coord_x,
-            z: coord_z,
-        },
+        coord: TileCoord { x: coord_x, z: coord_z },
         tile_aabb: (tile_min, tile_max),
         portals,
     })

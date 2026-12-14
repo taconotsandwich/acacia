@@ -43,12 +43,6 @@ acacia-light3d	crates/acacia-light3d/src/lighting_lookup/ltc/block_1.rs	generate
 acacia-light3d	crates/acacia-light3d/src/lighting_lookup/ltc/block_2.rs	generated
 acacia-light3d	crates/acacia-light3d/src/lighting_lookup/ltc/block_3.rs	generated
 acacia-material	bindings/output/pbr_parameters.rs	generated
-acacia-navigation3d	crates/acacia-navigation3d/src/tiled/format.rs	included
-acacia-navigation3d	crates/acacia-navigation3d/src/tiled/mesh.rs	included
-acacia-navigation3d	crates/acacia-navigation3d/src/tiled/partition.rs	included
-acacia-navigation3d	crates/acacia-navigation3d/src/tiled/path.rs	included
-acacia-navigation3d	crates/acacia-navigation3d/src/tiled/query.rs	included
-acacia-navigation3d	crates/acacia-navigation3d/src/tiled/tile_bvh.rs	included
 acacia-node	crates/acacia-node/src/binary/entries.rs	included
 acacia-node	crates/acacia-node/src/binary/layout.rs	included
 acacia-node	crates/acacia-node/src/binary/read.rs	included
