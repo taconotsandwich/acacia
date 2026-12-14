@@ -52,7 +52,7 @@ fn initialize_editor_registry() {
         acacia_navigation_core_editor::register(_registry);
         #[cfg(feature = "acacia-rendering2d")]
         acacia_rendering2d_editor::register(_registry);
-        #[cfg(any(feature = "acacia-rendering3d", feature = "acacia-rendering"))]
+        #[cfg(feature = "acacia-rendering3d")]
         acacia_rendering3d_editor::register(_registry);
         #[cfg(feature = "acacia-rendering")]
         acacia_rendering_editor::register(_registry);

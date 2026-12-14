@@ -85,7 +85,7 @@ acacia-editor-test-support = { path = "../acacia-editor-test-support", features 
 acacia-api-desc = { path = "../acacia-api-desc", optional = true }
 acacia-ui-mount = { path = "../acacia-ui-mount", optional = true }
 acacia-ui-paint = { path = "../acacia-ui-paint", optional = true }
-acacia-tilemap = { path = "../acacia-tilemap", optional = true }
+acacia-tilemap = { path = "../acacia-tilemap", default-features = false, optional = true }
 acacia-terrain = { path = "../acacia-terrain", default-features = false, optional = true }
 acacia-navigation3d = { path = "../acacia-navigation3d", features = ["authoring"], optional = true }
 acacia-animation3d = { path = "../acacia-animation3d", features = ["runtime-render"], optional = true }

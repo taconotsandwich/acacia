@@ -70,14 +70,14 @@ None.
 - `acacia-rendering`: enables the base World View viewport host and
   rendering editor crates (`acacia-editor`, `acacia-editor-host`,
   `acacia-editor-shaders`, `acacia-editor-test-support`, `acacia-gizmos`,
-  `acacia-render`, `acacia-rendering-editor`,
-  `acacia-rendering3d-editor`, `acacia-window`).
+  `acacia-render`, `acacia-rendering-editor`, `acacia-window`).
 - `acacia-rendering2d`: implies `acacia-rendering` and enables 2D
   rendering, `acacia-rendering2d-editor`, and 2D fixtures.
 - `acacia-post`: implies `acacia-rendering` and enables World View
   post-processing shaders and test support.
 - `acacia-rendering3d`: implies `acacia-rendering` and `acacia-post` and
-  enables 3D rendering crates (`acacia-mesh`, `acacia-render3d`).
+  enables 3D rendering crates (`acacia-mesh`, `acacia-render3d`) and
+  `acacia-rendering3d-editor`.
 - `acacia-environment3d`: implies `acacia-rendering3d` and enables
   `acacia-environment` and `acacia-environment3d-editor`.
 - `acacia-ui`: enables `acacia-ui-core`, `acacia-ui-editor`,
@@ -101,7 +101,13 @@ None.
 - One integration test target, `tests/integration/main.rs`, hosting
   thirteen feature-gated World View suites across CPU and GPU tests,
   with library doctests disabled (`doctest = false`).
-- Steps: `breadth.acacia-world-view-integration` and `gpu.world-view`.
+- Steps: `breadth.acacia-world-view-integration`,
+  `gpu.world-view-rendering-ui`, `gpu.world-view-rendering2d`,
+  `gpu.world-view-rendering2d-ui`, `gpu.world-view-rendering2d-post`,
+  `gpu.world-view-rendering2d-environment3d`,
+  `gpu.world-view-rendering-dimensions`, `gpu.world-view-rendering-terrain2d`,
+  `gpu.world-view-rendering-navigation3d`, `gpu.world-view-rendering-tilemap3d`,
+  `gpu.world-view-tilemap-rendering3d`.
 
 ## Entry points
 

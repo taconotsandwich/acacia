@@ -159,7 +159,7 @@ fast-cli-import-workflows: import-fixture-worker
 
 # CLI persistence save, load, corrupt and unsupported-schema rollback outside-in tests
 [private, group("fast")]
-[metadata("id=fast.cli-persistence", "timeout=1200", "host=dev-only-host", "kind=libtest", "resource=acacia-cli-bin", "packages=acacia-persistence,acacia-script-rs")]
+[metadata("id=fast.cli-persistence", "timeout=1200", "host=dev-only-host", "kind=libtest", "resource=acacia-cli-bin", "packages=acacia-persistence")]
 [metadata("fixtures=import-worker")]
 fast-cli-persistence: import-fixture-worker
     cargo test --no-fail-fast --locked -p acacia-cli --no-default-features --features build,acacia-persistence,scripting-rs --test integration -- persistence:: --ignored --nocapture

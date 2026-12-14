@@ -38,7 +38,7 @@ fn live_source_cfg_inventory_pins_feature_and_platform_projection() {
             "acacia-script-cs:dotnet_hosting:+dotnet",
             "acacia-script-cs:script_lifecycle:+dotnet",
             "acacia-tween:admission_storage:+dimension-3d",
-            "acacia-tween:camera_allocations:all(+camera-2d,+camera-3d)",
+            "acacia-tween:camera_allocations:any(+camera-2d,+camera-3d)",
             "acacia-tween:hierarchy_reprovisioning:+dimension-3d",
             "acacia-tween:material_targets:+material",
             "acacia-tween:performance:+dimension-3d",
