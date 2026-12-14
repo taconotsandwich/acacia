@@ -168,3 +168,20 @@ fn arrow_head_and_cone_base_scale_by_exact_distances() {
     let disc_center_y = cone.lines[0].from[1];
     assert!((disc_center_y - (-1.0)).abs() < 1e-4);
 }
+
+#[test]
+fn arc_points_lie_on_the_requested_radius() {
+    let arc = drawn(json!({
+        "kind": "arc",
+        "center": [0.0, 0.0, 0.0],
+        "normal": [0.0, 1.0, 0.0],
+        "fromDir": [1.0, 0.0, 0.0],
+        "radius": 2.0,
+        "angle": std::f32::consts::FRAC_PI_2,
+        "color": RED
+    }));
+    assert_eq!(arc.lines.len(), geometry::CIRCLE_SEGMENTS);
+    for point in ends(&arc) {
+        assert!((point.length() - 2.0).abs() < 1e-4, "unexpected arc radius for {point}");
+    }
+}

@@ -188,3 +188,73 @@ fn frame_selection_frames_origin_when_empty_and_reports_unframeable_general_node
     );
     render.shutdown();
 }
+
+#[test]
+fn frame_selection_uses_component_editor_frame_bounds() {
+    use acacia_core::Aabb3D;
+    use acacia_editor::session::{
+        ComponentEditorHook, ComponentEditorHooks, ComponentEditorOutcome, ComponentEditorTarget, EditorSession,
+    };
+    use acacia_editor::state::{EditorState, Node, NodeDimension, ScriptBehaviorEntry};
+    use glam::Vec3;
+    use std::rc::Rc;
+
+    use crate::render_coordinator::{RenderCoordinator, VisibleRenderers};
+    use crate::test_support::world_view::TestWorldView;
+
+    #[derive(Debug)]
+    struct BoundsHook(Aabb3D);
+
+    impl ComponentEditorHooks for BoundsHook {
+        fn run(
+            &mut self,
+            hook: ComponentEditorHook<'_>,
+            _target: &ComponentEditorTarget<'_>,
+        ) -> Result<ComponentEditorOutcome, String> {
+            let frame_bounds = matches!(hook, ComponentEditorHook::FrameBounds).then_some(self.0);
+            Ok(ComponentEditorOutcome {
+                edits: Vec::new(),
+                refusal: None,
+                frame_bounds,
+            })
+        }
+    }
+
+    crate::initialize_editor_registry();
+    let behavior = ScriptBehaviorEntry::managed("Game.Turret", "Turret", 1, 0, NodeDimension::General).unwrap();
+    let key = behavior.descriptor.key.as_str().to_string();
+    let mut state = EditorState::default();
+    state.set_script_behavior_manifest(vec![behavior], None);
+    state.set_nodes(vec![Node::new("general", "General")]);
+    state.select_node("general");
+    let mut session = EditorSession::from_state(state);
+    assert!(session.attach_script_to_node("general", "Game.Turret").is_success());
+
+    let bounds = Aabb3D::from_center_half_extents(Vec3::new(1.0, 2.0, 3.0), Vec3::new(4.0, 5.0, 6.0));
+    session.replace_component_editors([(key, false)], Some(Box::new(BoundsHook(bounds))));
+
+    let mut viewport = TestWorldView::new(64, 64);
+    viewport.frame_bounds_result = true;
+    let framed_bounds = Rc::clone(&viewport.framed_bounds);
+    let render = RenderCoordinator::new(
+        Some(VisibleRenderers {
+            viewport: Box::new(viewport),
+            asset_preview: Box::new(TestWorldView::new(1, 1)),
+            game_view: Box::new(TestWorldView::new(1, 1)),
+        }),
+        0,
+    );
+    render.set_viewport_selection(&["general".to_string()]);
+
+    frame_selection(&mut session, &render);
+
+    assert_eq!(framed_bounds.get(), Some((bounds.center(), bounds.half_extents())));
+    assert!(
+        !session
+            .snapshot()
+            .console_entries
+            .iter()
+            .any(|entry| entry.message.contains("Nothing to frame"))
+    );
+    render.shutdown();
+}
