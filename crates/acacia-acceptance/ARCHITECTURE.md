@@ -116,7 +116,7 @@ and `benches/`.
   it, with authoring builds of the packages it serializes.
 - `default`: `harness`, `facade` and the engine package features, whose
   entries `just packages sync --write` generates.
-- `gpu-timings`: the `render_pass_costs` and `particle_draw_prep` benchmarks.
+- `gpu-timings`: the `particle_draw_prep` benchmark.
 - `import-worker-fixtures`, `shell-overlays`, `shell-panels`,
   `world-view-tests` and its per-package variants, `project-tests`,
   `package-parity`, `inspection-test-support`: gate integration modules
@@ -132,10 +132,8 @@ and `benches/`.
 - No verifier step builds or runs the crate or
   `acacia-acceptance-native-script-probe`: both are in acacia-dev-catalog's
   `EXCLUDED_PACKAGES` until the suite's redesign is decided.
-- `just bench` builds the `render_pass_costs`, `particle_draw_prep` and
-  `sprite_prep` benchmarks that `benchmarks.toml` names. The explicit
-  `render_pass_costs` target path lets dependency scanning see the scene
-  helpers, including the `acacia-cloth` deformation fixture.
+- `just bench` builds the `particle_draw_prep` and `sprite_prep` benchmarks
+  that `benchmarks.toml` names.
 
 ## Entry points
 

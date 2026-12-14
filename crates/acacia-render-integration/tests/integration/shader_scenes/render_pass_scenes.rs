@@ -17,7 +17,7 @@ use acacia_render3d::MeshVertexOverrideStore;
 use acacia_tilemap::TilemapGpuPreparedFrame;
 
 mod coverage;
-#[path = "../../../../acacia-acceptance/benches/render_pass_scenes.rs"]
+#[path = "../../../benches/render_pass_scenes.rs"]
 mod scenes;
 
 use scenes::{HEIGHT, SCATTER_DISTANCE, WIDTH, frame_passes, pass_time};

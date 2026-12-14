@@ -12,6 +12,20 @@ doctest = false
 name = "integration"
 path = "tests/integration/main.rs"
 
+[[bench]]
+name = "render_pass_costs"
+path = "benches/render_pass_costs.rs"
+harness = false
+required-features = [
+    "gpu-timings",
+    "acacia-rendering2d",
+    "acacia-rendering3d",
+    "acacia-particles3d",
+    "acacia-tilemap",
+    "acacia-animation3d",
+    "acacia-cloth",
+]
+
 [features]
 default = []
 dimension-2d = [
@@ -193,6 +207,10 @@ serde.workspace = true
 serde_json.workspace = true
 toml = { workspace = true, features = ["parse", "display"] }
 wgpu = { workspace = true, features = ["dx12", "metal", "vulkan"] }
+
+[dev-dependencies]
+acacia-benchmark-support = { path = "../acacia-benchmark-support" }
+criterion.workspace = true
 
 [lints]
 workspace = true

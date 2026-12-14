@@ -74,6 +74,13 @@ fn non_scoped_and_non_default_scoped_crates_do_not_get_engine_profiles() {
     let args = cargo_feature_args(ecs, None);
     assert!(!args.no_default_features);
     assert_eq!(args.features, super::super::cargo_features(ecs));
+
+    let pass_costs = &registry.targets["render-pass-costs"];
+    assert_eq!(resolve_target(pass_costs, None).unwrap(), None);
+    assert_eq!(resolve_target(pass_costs, selected.as_ref()).unwrap(), None);
+    let pass_args = cargo_feature_args(pass_costs, None);
+    assert!(!pass_args.no_default_features);
+    assert_eq!(pass_args.features, super::super::cargo_features(pass_costs));
 }
 
 #[test]
@@ -201,11 +208,11 @@ fn selected_profile_must_cover_every_package_required_by_a_scoped_target() {
     assert!(!error.contains("acacia-core"), "{error}");
 
     let two_d = resolve_requested(&root, Some("2d")).unwrap().unwrap();
-    let pass_costs = &registry.targets["render-pass-costs"];
-    let error = resolve_target(pass_costs, Some(&two_d)).unwrap_err();
-    assert!(error.contains("render-pass-costs"), "{error}");
-    assert!(error.contains("acacia-rendering3d"), "{error}");
-    assert!(!error.contains("acacia-rendering2d"), "{error}");
+    let video = &registry.targets["video-packaged-player"];
+    let error = resolve_target(video, Some(&two_d)).unwrap_err();
+    assert!(error.contains("video-packaged-player"), "{error}");
+    assert!(error.contains("acacia-video"), "{error}");
+    assert!(!error.contains("acacia-rendering"), "{error}");
 
     let sprite = &registry.targets["render2d-sprite-prep"];
     let scoped = resolve_target(sprite, Some(&two_d)).unwrap().unwrap();

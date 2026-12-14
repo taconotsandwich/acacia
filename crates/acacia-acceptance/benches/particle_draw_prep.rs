@@ -11,6 +11,7 @@ use criterion::measurement::Measurement;
 use criterion::{Bencher, Criterion};
 
 #[allow(dead_code, reason = "the instruction counts draw only the particle scenes")]
+#[path = "../../acacia-render-integration/benches/render_pass_scenes.rs"]
 mod render_pass_scenes;
 
 use render_pass_scenes::{self as scenes, ParticleScale};

@@ -11,7 +11,7 @@ and shader scene integration suites outside `acacia-acceptance`.
   features with `default = []`.
 - Verify cross-package render pipeline authored-merge ordering, 2D/3D post
   chains, downlevel particle storage buffer limits, and multi-camera shader
-  scenes.
+  scenes, and host the combined render-pass GPU/CPU benchmark (`render_pass_costs`).
 
 ## Layout
 
@@ -28,6 +28,11 @@ and shader scene integration suites outside `acacia-acceptance`.
 - `tests/integration/shader_scenes/`: frame streaming, mixed camera jobs and
   UI interleaving, 2D camera jobs/frame, 3D sky/subsurface bindings, and
   render-pass scene validation suites.
+- `benches/render_pass_costs.rs`, `benches/render_pass_scenes.rs`, and
+  `benches/render_pass_scenes/deform.rs`: `render-pass-costs` Criterion
+  benchmark suite (`gpu-timings`, `acacia-rendering2d`, `acacia-rendering3d`,
+  `acacia-particles3d`, `acacia-tilemap`, `acacia-animation3d`, `acacia-cloth`)
+  plus shared scene harness reused by `shader_scenes::render_pass_scenes`.
 
 ## Key types
 
@@ -40,6 +45,9 @@ and shader scene integration suites outside `acacia-acceptance`.
   `uniform_sky`) remain owned by `acacia-shader-test-support` and are included
   via `#[path]` in `tests/integration/main.rs`.
 - `[lib]` sets `doctest = false` while keeping library unit tests active.
+- `tests/integration/shader_scenes/render_pass_scenes.rs` and
+  `benches/render_pass_costs.rs` share the single scene harness at
+  `benches/render_pass_scenes.rs` (including `particle_scene`).
 
 ## Dependencies
 
@@ -47,6 +55,9 @@ and shader scene integration suites outside `acacia-acceptance`.
   unconditional dependencies.
 - All engine-package domain crates are optional dependencies gated behind
   package-named features matching `packages.toml`.
+
+- `[dev-dependencies]` supplies `acacia-benchmark-support` and `criterion` for
+  `benches/render_pass_costs.rs`.
 
 ## Testing
 
@@ -57,3 +68,5 @@ and shader scene integration suites outside `acacia-acceptance`.
 ## Entry points
 
 - Integration harness: `tests/integration/main.rs`.
+- Benchmark harness: `benches/render_pass_costs.rs` (`render-pass-costs` in
+  `benchmarks.toml`).

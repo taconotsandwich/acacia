@@ -4440,6 +4440,7 @@ version = "0.1.0"
 dependencies = [
  "acacia-animation3d",
  "acacia-app",
+ "acacia-benchmark-support",
  "acacia-binary",
  "acacia-cloth",
  "acacia-core",
@@ -4481,6 +4482,7 @@ dependencies = [
  "acacia-window",
  "acacia-zone",
  "bytemuck",
+ "criterion",
  "glam 0.34.2",
  "half",
  "pollster 1.0.1",
