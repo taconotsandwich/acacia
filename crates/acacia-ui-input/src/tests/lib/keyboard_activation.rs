@@ -117,3 +117,41 @@ fn space_on_a_checkbox_clicks_it_before_it_changes() {
     let change = kinds.iter().position(|kind| kind.0 == UiEventId::Change).unwrap();
     assert!(click < change, "{kinds:?}");
 }
+
+/// Releasing an unrelated key while Space is still held must not fire the
+/// armed button activation; only Space coming back up clicks it.
+#[test]
+fn releasing_another_key_does_not_fire_an_armed_space_button() {
+    let (mut world, canvas) = navigation_world(PAGE);
+    let button = focus(&mut world, canvas, "#button");
+    hold_keys(&mut world, &["KeyA", "Space"]);
+    assert!(addressed(&world, CLICK).is_empty(), "Space down only arms the button");
+    hold_keys(&mut world, &["Space"]);
+    assert!(
+        addressed(&world, CLICK).is_empty(),
+        "releasing another key does not fire the armed Space activation"
+    );
+    hold_keys(&mut world, &[]);
+    assert_eq!(addressed(&world, CLICK), [(canvas, button)]);
+}
+
+/// An element that only carries a command activates on Enter without emitting
+/// HTML's synthetic `click`.
+#[test]
+fn command_element_activates_by_keys_without_synthetic_click() {
+    const CMD_PAGE: &str = r#"<html><head><style>
+html, body { margin: 0; width: 200px; height: 200px; }
+#cmd { width: 60px; height: 20px; }
+</style></head><body><div id="cmd" tabindex="0" command="--run">Run</div></body></html>"#;
+    let (mut world, canvas) = navigation_world(CMD_PAGE);
+    let cmd = focus(&mut world, canvas, "#cmd");
+    hold_keys(&mut world, &["Enter"]);
+    assert_eq!(
+        addressed(&world, (UiEventId::Command, UiEventPhase::End)),
+        [(canvas, cmd)]
+    );
+    assert!(
+        addressed(&world, CLICK).is_empty(),
+        "non-control command elements activate without a synthetic click"
+    );
+}

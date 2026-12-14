@@ -104,3 +104,73 @@ fn screen_stack_routes_cancel_back_navigation_blocks_underlying_canvas_and_resto
     );
     assert_eq!(world.resource::<UiScreenStack>().depth(PRIMARY_WINDOW_ID), 1);
 }
+
+#[test]
+fn escape_consumes_cancel_only_when_it_clears_a_search_field() {
+    use acacia_ui_api::input_port::{UiInputDeviceKind, UiInputKeyStep, UiInputPointerStep, UiInputWindowFrame};
+    use acacia_ui_mount::screen_flow::{UiScreenDescriptor, UiScreenStack};
+
+    let base_doc = r#"<html><head><style>
+        html, body { margin: 0; padding: 0; width: 400px; height: 300px; }
+    </style></head><body><button id="base">Base</button></body></html>"#;
+    let overlay_doc = acacia_ui_mount::test_support::document(
+        r#"<html><head><style>
+        html, body { margin: 0; padding: 0; width: 400px; height: 300px; }
+        #search { width: 200px; height: 30px; }
+    </style></head><body><input id="search" type="search" value="needle" autofocus></body></html>"#,
+    );
+
+    let (mut world, _base) = input_canvas(base_doc, 400, 300);
+    if !world.resources().contains::<UiInputPort>() {
+        world.insert_resource(UiInputPort::default());
+    }
+    let overlay = world.spawn();
+    world
+        .resource_mut::<UiDocumentStore>()
+        .insert(overlay, build_test_state(&overlay_doc, None));
+    ui_frame_context_system(&mut world);
+    ui_style_resolution_system(&mut world);
+    ui_layout_system(&mut world);
+
+    let mut desc = UiScreenDescriptor::new(overlay);
+    desc.modal = true;
+    desc.cancel_pops = true;
+    UiScreenStack::push_screen(&mut world, desc);
+
+    let search = node_index(&world, overlay, "#search");
+    assert_eq!(focused(&world, overlay), Some(search));
+
+    let send_cancel = |world: &mut World| {
+        world.resource_mut::<acacia_events::EngineEventQueue>().clear();
+        world.resource_mut::<UiInputPort>().frames = vec![UiInputWindowFrame {
+            window: PRIMARY_WINDOW_ID.0,
+            scale_factor: 1.0,
+            focus_lost: false,
+            held_modifiers: acacia_ui_api::UiActionModifiers::EMPTY,
+            start: UiInputPointerStep::new(Vec::new()),
+            pointer_steps: vec![UiInputPointerStep::new(Vec::new())],
+            key_steps: vec![UiInputKeyStep {
+                cancel: true,
+                ..Default::default()
+            }],
+            active_device_kind: UiInputDeviceKind::KeyboardMouse,
+            active_scheme: None,
+        }];
+        ui_input_system(world);
+    };
+
+    send_cancel(&mut world);
+    assert_eq!(field_text(&world, overlay, search), "");
+    assert_eq!(
+        world.resource::<UiScreenStack>().depth(PRIMARY_WINDOW_ID),
+        1,
+        "clearing a non-empty search field consumes Escape"
+    );
+
+    send_cancel(&mut world);
+    assert_eq!(
+        world.resource::<UiScreenStack>().depth(PRIMARY_WINDOW_ID),
+        0,
+        "an already empty search field lets Escape pop the screen"
+    );
+}
