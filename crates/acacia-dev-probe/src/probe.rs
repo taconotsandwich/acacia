@@ -19,7 +19,6 @@ mod audio;
 const GPU_ADAPTER_ENV: &str = "ACACIA_GPU_TEST_ADAPTER";
 const REQUIRE_AV1_DECODE_ENV: &str = "ACACIA_REQUIRE_AV1_DECODE";
 const IOS_DEVICE_ID_ENV: &str = "ACACIA_ACCEPTANCE_IOS_DEVICE_ID";
-const WINDOWS_DEVICE_ID_ENV: &str = "ACACIA_ACCEPTANCE_WINDOWS_DEVICE_ID";
 const QEMU: Tool = Tool {
     program: "qemu-system-aarch64",
     version: &["--version"],
@@ -87,8 +86,11 @@ impl ProbePreflight for ProbeKind {
             Self::AudioOutputDevice => classify_audio_output_device(audio::probe()),
             Self::LinuxNetworkIsolation => classify_network_isolation(cached_network_isolation_probe()),
             Self::PackedPlayerHost => packed_player_host_preflight(),
-            Self::IosDevice => preflight_target_device(TargetDevice::Ios, &mut std::env::var_os),
-            Self::WindowsDevice => preflight_target_device(TargetDevice::Windows, &mut std::env::var_os),
+            Self::IosDevice => preflight_target_device(
+                IOS_DEVICE_ID_ENV,
+                "; boot an iOS simulator and export its UDID",
+                &mut std::env::var_os,
+            ),
             Self::LinuxKdeGui => ui_session_preflight(linux_kde_session_unavailable()),
             Self::MacOsGui => ui_session_preflight(macos_gui_session_unavailable()),
             Self::ChromeForTesting => classify_chrome_for_testing(acacia_chrome_for_testing::chrome_for_testing()),
@@ -150,20 +152,11 @@ fn ui_session_preflight(unavailable: Option<String>) -> CapabilityPreflight {
     unavailable.map_or(CapabilityPreflight::Ready, CapabilityPreflight::Unavailable)
 }
 
-#[derive(Clone, Copy, Debug)]
-enum TargetDevice {
-    Ios,
-    Windows,
-}
-
 fn preflight_target_device(
-    device: TargetDevice,
+    variable: &'static str,
+    setup: &'static str,
     environment: &mut impl FnMut(&'static str) -> Option<OsString>,
 ) -> CapabilityPreflight {
-    let (variable, setup) = match device {
-        TargetDevice::Ios => (IOS_DEVICE_ID_ENV, "; boot an iOS simulator and export its UDID"),
-        TargetDevice::Windows => (WINDOWS_DEVICE_ID_ENV, ""),
-    };
     match environment(variable) {
         None => CapabilityPreflight::Unavailable(format!(
             "required target-device capability is unavailable: {variable} is not set{setup}"

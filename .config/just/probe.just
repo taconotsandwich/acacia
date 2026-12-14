@@ -65,11 +65,6 @@ packed-player-host:
 ios-device:
     @cargo run -p acacia-dev-probe --locked -- ios-device
 
-# Ready when ACACIA_ACCEPTANCE_WINDOWS_DEVICE_ID names a device.
-[group("capabilities")]
-windows-device:
-    @cargo run -p acacia-dev-probe --locked -- windows-device
-
 # Ready inside a KDE Plasma session on Linux.
 [group("capabilities")]
 linux-kde-gui:
