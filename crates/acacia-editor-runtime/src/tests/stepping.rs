@@ -84,3 +84,97 @@ fn setup_scripting_returns_none_without_managed_assembly() {
     let state = RuntimePlayBackend::setup_scripting(&mut app, scripts_dir.path(), &[]).unwrap();
     assert!(state.is_none());
 }
+
+#[test]
+fn reentering_after_mutated_play_discards_prior_session_state() {
+    use acacia_ecs::Phase;
+
+    fn advance_height_system(world: &mut acacia_ecs::World) {
+        let entity = world.entities().next().expect("single node entity");
+        if let Some(transform) = world.get_component_mut::<LocalTransform3D>(entity) {
+            transform.position.y -= 0.1;
+        }
+    }
+
+    let project = no_package_project();
+    let authored = node_world_at(10.0);
+    let authored_pos_bits = authored.nodes[0]
+        .transform_3d
+        .as_ref()
+        .unwrap()
+        .position
+        .map(f32::to_bits);
+
+    let mut backend = RuntimePlayBackend::new(&[]);
+    let first_entered = backend
+        .enter_with(&authored, project.path(), |app| {
+            app.add_exclusive_system(Phase::FixedUpdate, advance_height_system);
+            Ok(())
+        })
+        .unwrap();
+    assert_eq!(first_entered.frame, 0);
+
+    let stepped = backend.step(60).unwrap();
+    assert_eq!(stepped.frame, 60);
+    let prior_snapshot = backend.snapshot().unwrap();
+    let prior_pos_bits = prior_snapshot.nodes[0]
+        .transform_3d
+        .as_ref()
+        .unwrap()
+        .position
+        .map(f32::to_bits);
+    assert_ne!(
+        prior_pos_bits, authored_pos_bits,
+        "prior session must mutate position before reset is tested"
+    );
+
+    backend.exit().unwrap();
+    assert!(!backend.is_active());
+
+    let fresh_entered = backend.enter(&authored, project.path()).unwrap();
+    assert_eq!(fresh_entered.frame, 0);
+    assert!(backend.is_active());
+    let fresh_snapshot = backend.snapshot().unwrap();
+    assert_eq!(
+        fresh_snapshot, authored,
+        "fresh session snapshot must match authored state exactly"
+    );
+    let fresh_pos_bits = fresh_snapshot.nodes[0]
+        .transform_3d
+        .as_ref()
+        .unwrap()
+        .position
+        .map(f32::to_bits);
+    assert_ne!(
+        fresh_pos_bits, prior_pos_bits,
+        "prior session frame-60 transform must be absent after reset"
+    );
+    backend.exit().unwrap();
+}
+
+#[test]
+fn five_frame_session_preserves_authored_world_name_and_root_nodes() {
+    let project = no_package_project();
+    let mut world = node_world_at(0.0);
+    world.header.name = "main".to_string();
+    world.nodes[0].name = "Root".into();
+
+    let mut backend = RuntimePlayBackend::new(&[]);
+    let entered = backend.enter(&world, project.path()).unwrap();
+    assert_eq!(entered.frame, 0);
+
+    let stepped = backend.step(5).unwrap();
+    assert_eq!(stepped.frame, 5);
+    assert!(backend.is_active());
+
+    let readback = backend.snapshot().unwrap();
+    assert_eq!(readback.header.name, "main");
+    let roots: Vec<&str> = readback
+        .nodes
+        .iter()
+        .filter(|node| node.parent.is_none())
+        .map(|node| node.name.as_ref())
+        .collect();
+    assert_eq!(roots, vec!["Root"]);
+    backend.exit().unwrap();
+}
