@@ -637,7 +637,6 @@ crates/acacia-project/src/tests/toolchain.rs	-	1
 crates/acacia-project/src/toolchain.rs	-	3
 crates/acacia-render/src/tests/allocator/output_sizing.rs	-	1
 crates/acacia-render/src/tests/settings/mod.rs	-	1
-crates/acacia-render2d/src/pipeline/shader_variants.rs	-	1
 crates/acacia-rendering-editor/src/tests/game_view_child.rs	-	1
 crates/acacia-rendering-ffi/src/render_pipeline/builder.rs	-	1
 crates/acacia-rendering-ffi/src/tests/catalog.rs	-	1

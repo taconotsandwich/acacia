@@ -1,5 +1,20 @@
+use acacia_core::Aabb2D;
+use acacia_ecs::world::World;
+#[cfg(feature = "lighting-2d")]
+use acacia_gpu::GpuTextureId;
+use glam::Vec2;
+
+use crate::atlas_index::SpriteAtlasIndex;
+#[cfg(feature = "lighting-2d")]
+use crate::atlas_index::SpriteNormalIndex;
+use crate::gpu_cull::{GpuPreparedDrawBuffers, NonSpriteDraw, PreparedGpuView};
+use crate::gpu_table::{SpriteCullParams, SpriteGpuTable};
+use crate::instance::SpriteInstance;
+
+use super::quad_bounds;
+
 #[allow(clippy::too_many_arguments)]
-fn submit_gpu_sprite_slice(
+pub(super) fn submit_gpu_sprite_slice(
     world: &World,
     pass: &mut acacia_gpu::api::RenderPass<'_>,
     gpu: &acacia_gpu::GpuDevice,
@@ -170,7 +185,7 @@ pub(crate) fn fallback_entry_matches_batch(
 }
 
 #[allow(clippy::too_many_arguments)]
-fn submit_table_fallback(
+pub(super) fn submit_table_fallback(
     world: &World,
     pass: &mut acacia_gpu::api::RenderPass<'_>,
     gpu: &acacia_gpu::GpuDevice,

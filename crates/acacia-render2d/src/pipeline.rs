@@ -7,6 +7,8 @@
 //! AOT registry. Shipped runtimes resolve immutable packages from the baked
 //! [`ShaderLibrary`].
 
+pub mod shader_variants;
+
 use std::collections::BTreeSet;
 
 use acacia_core::CompareFunction;
@@ -21,15 +23,13 @@ use acacia_rhi::{
     PrimitiveTopology, SamplerBindingType, ShaderStages, StencilState, TextureFormat, TextureSampleType,
     TextureViewDimension,
 };
-#[cfg(feature = "shader-authoring")]
-use acacia_shader::ShaderVariantSet;
 use acacia_shader::{ShaderError, ShaderLibrary, VariantKey};
 use bytemuck::{Pod, Zeroable};
 
 use crate::instance;
 use crate::sprite_asset::SpriteAlphaEncoding;
 
-include!("pipeline/shader_variants.rs");
+use self::shader_variants::{SPRITE_CULL_SHADER, SPRITE_SHADER};
 
 /// One vertex of the shared unit quad. Layout matches the shader's slot-0
 /// vertex input: `@location(0) corner: vec2<f32>, @location(1) uv: vec2<f32>`.

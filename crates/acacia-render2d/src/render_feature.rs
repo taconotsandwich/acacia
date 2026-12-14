@@ -7,6 +7,13 @@
 //! on-demand CPU reader for editor stats, picking tests, and GPU readback
 //! reference comparisons.
 
+mod contributor;
+pub mod feature;
+pub(crate) mod motion;
+mod sprite_batch;
+#[cfg(feature = "lighting-2d")]
+pub(crate) mod world_lighting;
+
 use std::collections::{HashMap, HashSet};
 
 use acacia_core::{Aabb2D, AssetId, Entity};
@@ -14,35 +21,20 @@ use acacia_ecs::transform2d::GlobalTransform2D;
 use acacia_ecs::world::World;
 use acacia_ecs::{Active, RenderLayers};
 use acacia_gpu::GpuTextureId;
-use acacia_render::camera_pass_rect;
-use acacia_render::feature::{PipelineSlot, RenderFeature};
-use acacia_render::graph::RenderGraph;
 use acacia_render::sort_key::MAX_ATLAS_INDEX;
-use acacia_render::target_settings::RenderTargetSettings;
 use glam::Vec2;
 
-use crate::atlas_index::{SpriteAtlasIndex, SpriteNormalIndex};
+use crate::atlas_index::SpriteAtlasIndex;
 use crate::atlas_upload::SpriteAtlasTextures;
-use crate::camera_jobs::camera2d_clears_color;
-use crate::camera_selection::{Render2DView, active_render_camera2d, current_camera2d_job, render2d_view};
-use crate::camera2d::{PixelsPerUnit, camera2d_clear_color, camera2d_target_size, viewport_rect};
+use crate::camera_selection::{Render2DView, active_render_camera2d};
+use crate::camera2d::{PixelsPerUnit, camera2d_target_size, viewport_rect};
 use crate::effective_sprite::{resolve_effective_sprite, snapshot_into};
-use crate::gpu_cull::{
-    GpuPreparedDrawBuffers, NonSpriteDraw, NonSpriteDrawKind, PreparedGpuView, SpriteGpuCullerResource,
-    build_slice_schedule, can_use_bindless, can_use_gpu_indirect,
-};
-use crate::gpu_table::{SpriteCullParams, SpriteGpuTable};
 use crate::instance::{SpriteInstance, pack_flags_atlas, pack_region_uv, quantize_color, quantize_unorm16};
 use crate::parallax::ParallaxOffset;
-use crate::pipeline::SpriteTargetSpace;
 use crate::renderer::SpriteRenderer;
-use crate::sort::{IsometricProjection, sprite_sort_key};
+use crate::sort::sprite_sort_key;
 use crate::sprite_asset::{Sprite, TextureAtlas};
 
-mod contributor;
-pub(crate) mod motion;
-#[cfg(feature = "lighting-2d")]
-pub(crate) mod world_lighting;
 pub use contributor::{
     CollectRenderDraws2D, PrepareRenderDraws2D, RenderDraw2D, RenderDrawContributor2D, RenderDrawRegistry2D,
     RenderPassTarget2D, SubmitRenderDraw2D,
@@ -330,7 +322,6 @@ pub(crate) fn compose_affine(
 pub const SPRITE_COLOR_TARGET: &str = "sprite_color";
 pub const SPRITE_NORMAL_TARGET: &str = "sprite_normal";
 
-include!("render_feature/feature.rs");
 #[cfg(test)]
 #[path = "tests/render_feature/mod.rs"]
 mod tests;

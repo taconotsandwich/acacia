@@ -1,6 +1,12 @@
-use super::*;
-use crate::render_feature::SpritesFeature;
 use acacia_ecs::World;
+
+use crate::render_feature::feature::SpritesFeature;
+
+use super::pipelines::{
+    CachedTargetPipelines, SpritePipelineBundle, SpritePipelineVariant, build_sprite_pipeline_bundle,
+    resolve_cached_target,
+};
+use super::*;
 
 #[test]
 fn lazy_init_no_op_without_gpu() {

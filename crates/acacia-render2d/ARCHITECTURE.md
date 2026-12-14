@@ -35,10 +35,10 @@ Package: `acacia-rendering2d`. Zone: runtime.
 | `camera2d`, `camera2d_serde`, `camera_selection`, `camera_viewports` | `Camera2D`, screen and world conversions, `ExclusiveCamera2D`, `Render2DView` |
 | `renderer`, `sprite_renderer_serde`, `sort`, `sort_serde`, `parallax`, `visibility` | `SpriteRenderer`, sort markers and `sprite_sort_key`, parallax, `VisibilityBitset2D` |
 | `effective_sprite` | `EffectiveSpriteRegistry`, the sprite override hook |
-| `render_feature` | `collect_sprites` (on-demand CPU inspection), `SpritesFeature`, `RenderDrawRegistry2D`, world-sprite motion and lighting |
-| `gpu_table`, `gpu_cull` | Persistent `SpriteGpuTable` (`GpuSpriteRecord`), incremental ECS sync, `SpriteGpuCuller`, indirect slice schedule and bindless draw buffers |
+| `render_feature` | `collect_sprites` (on-demand CPU inspection); `feature` (`SpritesFeature`), `sprite_batch` (indirect slice and fallback submission), `contributor` (`RenderDrawRegistry2D`), `motion` and `world_lighting` |
+| `gpu_table`, `gpu_cull` | Persistent `SpriteGpuTable` (`GpuSpriteRecord`) with incremental ECS sync in `gpu_table::sync`; `SpriteGpuCuller`, indirect slice schedule and bindless draw buffers |
 | `frame_prep`, `atlas_index`, `atlas_upload`, `instance`, `view_uniform` | `SpritePreparedFrame`, `SpriteInstanceBuffer`, UUID-ordered `SpriteAtlasIndex`, `SpriteNormalIndex`, atlas textures, `SpriteInstance`, `SpriteViewBuffer` |
-| `pipeline`, `render_resources` | Sprite shaders and pipelines (`src/shaders/`), `SpriteRenderResources` |
+| `pipeline`, `render_resources` | Sprite shaders and pipelines (`src/shaders/`), AOT variant sets in `pipeline::shader_variants`; `SpriteRenderResources` with bundle caching in `render_resources::pipelines` |
 | `camera_jobs` | `render2d_pipeline_system`, Camera2D jobs and output preparation |
 | `plugin`, `render_plugin` | `SpritePlugin`; `RenderPlugin2D`, `SpriteRenderPrepPlugin`, `InterleavedCamera2DPlugin` |
 | `light2d_viewport`, `ui_integration` | `LightViewport2D` updates (`lighting-2d`); sprites as UI images (`ui-integration`) |

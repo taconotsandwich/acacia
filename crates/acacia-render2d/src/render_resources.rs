@@ -6,33 +6,30 @@
 //! (e.g. headless tests that don't init the GPU) it's a silent no-op, so
 //! `RenderPlugin2D` is safe to bundle into every render2d build.
 
+pub(crate) mod pipelines;
+
 use std::collections::HashMap;
-use std::sync::Arc;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
 use acacia_app::App;
 use acacia_ecs::Resource;
 use acacia_gpu::{GpuDevice, GpuError, GpuTextureId, TextureStore};
 use acacia_render::target_settings::RenderTargetSettings;
-use acacia_render::{FRAME_TARGET_GRAPH_OUTPUT, FrameTarget};
-use acacia_render::{PipelineSlot, RenderPipeline};
+use acacia_render::{FRAME_TARGET_GRAPH_OUTPUT, FrameTarget, PipelineSlot, RenderPipeline};
 use acacia_rhi::{GraphicsFeatures, TextureDescriptor, TextureDimension};
 use acacia_shader::{ShaderError, ShaderLibrary, ShaderVariantCache};
 use bytemuck::cast_slice;
 
 use crate::gpu_cull::{SpriteCullPipelines, bindless_capacities};
 use crate::pipeline::{
-    SpritePipelineDescriptor, SpriteTargetSpace, UNIT_QUAD_INDICES, UNIT_QUAD_VERTICES, atlas_bind_group_layout,
-    bindless_atlas_bind_group_layout, compile_sprite_bindless_shader, compile_sprite_shader,
-    create_sprite_fill_pipeline, create_sprite_pipeline, view_bind_group_layout,
+    SpriteTargetSpace, UNIT_QUAD_INDICES, UNIT_QUAD_VERTICES, atlas_bind_group_layout,
+    bindless_atlas_bind_group_layout, view_bind_group_layout,
 };
 #[cfg(feature = "lighting-2d")]
-use crate::pipeline::{
-    bindless_normal_bind_group_layout, compile_sprite_lit_bindless_shader, compile_sprite_lit_shader,
-    normal_bind_group_layout,
-};
+use crate::pipeline::{bindless_normal_bind_group_layout, normal_bind_group_layout};
 use crate::render_feature::SPRITE_COLOR_TARGET;
-use crate::sprite_asset::SpriteAlphaEncoding;
+
+use self::pipelines::{CachedTargetPipelines, is_pipeline_not_ready, resolve_cached_target};
 
 /// A colour format, the depth format, if any, the sample count and the light
 /// of the target sprites are drawn into.
@@ -72,8 +69,6 @@ struct SpritePipelineLayouts<'a> {
     #[cfg(feature = "lighting-2d")]
     lighting: &'a acacia_gpu::api::BindGroupLayout,
 }
-
-include!("render_resources/pipelines.rs");
 
 /// GPU resources shared across all sprite draws this frame. Cached once at
 /// startup (or first frame the GPU is available); reused every frame.

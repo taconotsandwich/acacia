@@ -5,28 +5,24 @@
 //! unchanged sprites performs zero ECS entity walks and zero GPU uploads;
 //! moving a subset of sprites updates and uploads only the affected slots.
 
+mod sync;
+
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex};
 
 use acacia_core::{AssetId, ComponentTypeId, Entity, Resource};
+use acacia_ecs::ChangeReader;
 use acacia_ecs::transform2d::GlobalTransform2D;
-use acacia_ecs::world::{ComponentHook, World};
-use acacia_ecs::{Active, Added, ChangeReader, Changed, Deactivated, IncludeInactive, RenderLayers};
-use acacia_gpu::{GpuDevice, GpuDeviceId, GpuError, GpuTextureId};
-use acacia_loader::{AssetServer, Handle};
-use acacia_rhi::{BufferDescriptor, BufferUsages};
-use bytemuck::{Pod, Zeroable, cast_slice};
+use acacia_gpu::GpuDeviceId;
+use bytemuck::{Pod, Zeroable};
 use glam::Vec2;
 
-use crate::atlas_index::{SpriteAtlasIndex, SpriteNormalIndex};
-use crate::atlas_upload::SpriteAtlasTextures;
-use crate::effective_sprite::{EffectiveSpriteContributor, resolve_effective_sprite, snapshot_into};
-use crate::frame_prep::{PreparedAtlas, SpriteNormalMapBindings};
+use crate::atlas_index::SpriteAtlasIndex;
+use crate::effective_sprite::EffectiveSpriteContributor;
+use crate::frame_prep::PreparedAtlas;
 use crate::instance::{pack_flags_atlas, pack_region_uv, quantize_color, quantize_unorm16};
-use crate::parallax::ParallaxOffset;
 use crate::render_feature::{compose_affine, effective_pivot, sprite_size_world};
 use crate::renderer::SpriteRenderer;
-use crate::sort::{IsometricSort, YSort};
 use crate::sprite_asset::{Sprite, SpriteAlphaEncoding, TextureAtlas};
 
 pub(crate) const SORT_MODE_NONE: u32 = 0;
@@ -474,8 +470,6 @@ impl SpriteGpuTable {
         self.dirty_slots.clear();
     }
 }
-
-include!("gpu_table/sync.rs");
 
 #[cfg(test)]
 #[path = "tests/gpu_table/mod.rs"]

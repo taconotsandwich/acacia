@@ -271,7 +271,10 @@ fn vfx_view_presents_rendered_2d_particles_from_camera_render_texture() {
     };
     let format = TextureFormat::Rgba8UnormSrgb;
     let registries = [
-        ("acacia-render2d", acacia_render2d::pipeline::RENDER2D_SHADER_VARIANTS),
+        (
+            "acacia-render2d",
+            acacia_render2d::pipeline::shader_variants::RENDER2D_SHADER_VARIANTS,
+        ),
         ("acacia-vfx", acacia_vfx::unstable::SHADER_VARIANT_SETS),
         (
             "acacia-render",
