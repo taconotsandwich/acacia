@@ -362,3 +362,21 @@ fn rectangle_samples_both_positive_and_negative_coordinates() {
     }
     assert!(neg_x && neg_y, "neg_x={neg_x} neg_y={neg_y}");
 }
+
+#[test]
+fn cone_arc_limits_spawn_directions_to_its_sector() {
+    let cone = with_options(
+        EmitterShapeDesc::Cone {
+            angle: 0.3,
+            radius: 1.0,
+        },
+        &ShapeOptions {
+            arc: FRAC_PI_2,
+            ..Default::default()
+        },
+    );
+    for random in draws(500) {
+        let (_, direction) = cone.sample_3d(random, None);
+        assert!(direction.x >= -1e-5 && direction.z >= -1e-5, "{direction}");
+    }
+}

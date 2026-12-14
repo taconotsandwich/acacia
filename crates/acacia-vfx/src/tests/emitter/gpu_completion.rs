@@ -84,3 +84,23 @@ fn seeking_the_parent_does_not_expire_its_paused_children() {
     assert_eq!(emitter.state(), EmitterState::Finishing);
     assert_eq!(emitter.core().gpu.child_admissions.count(), 1);
 }
+
+#[test]
+fn spawn_frame_does_not_accrue_post_spawn_idle() {
+    let effect = burst_once(5, 0.45);
+    let mut emitter = gpu_emitter();
+    let plan = gpu_plan(&mut emitter, &effect, 0.1, true, None);
+    submit(&mut emitter, plan);
+    assert_eq!(emitter.core().gpu.idle, 0.0);
+}
+
+#[test]
+fn emit_with_color_sets_spawn_color_flag_on_gpu_record() {
+    let color = Vec4::new(0.2, 0.4, 0.6, 0.8);
+    let mut emitter = gpu_emitter();
+    emitter.emit_with(1, GpuEmitParams::new().with_color(color));
+    let plan = gpu_plan(&mut emitter, &burst_once(0, 0.5), 0.1, true, None);
+
+    assert_ne!(plan.records[0].head[2] & crate::gpu::program::SPAWN_HAS_COLOR, 0);
+    assert_eq!(plan.records[0].color, color.to_array());
+}

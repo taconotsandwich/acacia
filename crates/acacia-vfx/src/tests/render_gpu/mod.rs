@@ -461,3 +461,186 @@ fn compiled_sheet_grid_reads_first_sheet_and_clamps_dimensions() {
     };
     assert_eq!(compiled_sheet_grid(&compiled(&clamped)), Some((1, 4)));
 }
+
+#[test]
+fn dispatch_executes_compute_pipeline_with_dynamic_offset() {
+    use std::collections::BTreeSet;
+
+    use acacia_gpu::api::{
+        BindGroupDescriptor, BindGroupEntry, BindingResource, BufferBinding, BufferInitDescriptor,
+        CommandEncoderDescriptor, ComputePassDescriptor, ComputePipelineDescriptor, PipelineCompilationOptions,
+        PipelineLayoutDescriptor, ShaderModuleDescriptor,
+    };
+    use acacia_rhi::{
+        BackendId, BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BufferBindingType, BufferUsages,
+        ShaderStages,
+    };
+    use acacia_shader::VariantKey;
+    use bytemuck::Zeroable;
+
+    use crate::gpu::GpuStep;
+    use crate::render::draw_ring::draw_slot_stride;
+
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
+    let backend = match gpu.backend().id {
+        id if id == BackendId::METAL => acacia_core::ShaderBackend::Metal,
+        id if id == BackendId::WGPU => acacia_core::ShaderBackend::Wgpu,
+        _ => acacia_core::ShaderBackend::Ash,
+    };
+    let shaders = acacia_shader_aot::build_shader_library(
+        &[("acacia-vfx", crate::shader_registry::SHADER_VARIANT_SETS)],
+        &[backend],
+    )
+    .expect("vfx shaders bake");
+
+    let step_size = std::mem::size_of::<GpuStep>() as u64;
+    let entry = |binding, ty| BindGroupLayoutEntry {
+        binding,
+        visibility: ShaderStages::COMPUTE,
+        ty,
+        count: None,
+    };
+    let storage = BindingType::Buffer {
+        ty: BufferBindingType::Storage { read_only: false },
+        has_dynamic_offset: false,
+        min_binding_size: None,
+    };
+    let bgl = gpu
+        .create_bind_group_layout(
+            &BindGroupLayoutDescriptor::new(vec![
+                entry(
+                    0,
+                    BindingType::Buffer {
+                        ty: BufferBindingType::Uniform,
+                        has_dynamic_offset: true,
+                        min_binding_size: Some(step_size),
+                    },
+                ),
+                entry(1, storage),
+                entry(2, storage),
+                entry(3, storage),
+                entry(4, storage),
+            ])
+            .with_label("test_compact_bgl"),
+        )
+        .unwrap();
+    let pipeline_layout = gpu
+        .create_pipeline_layout(&PipelineLayoutDescriptor {
+            label: Some("test_compact_pl"),
+            bind_group_layouts: &[Some(&bgl)],
+            immediate_size: 0,
+        })
+        .unwrap();
+    let package = shaders
+        .package(&VariantKey::new("vfx_particle_compact", BTreeSet::new()))
+        .unwrap();
+    let module = gpu
+        .create_shader_module(&ShaderModuleDescriptor {
+            label: Some("test_compact_mod"),
+            package,
+        })
+        .unwrap();
+    let pipeline = gpu
+        .create_compute_pipeline(&ComputePipelineDescriptor {
+            label: Some("test_compact_reset"),
+            layout: Some(&pipeline_layout),
+            module: &module,
+            entry_point: Some("cs_reset"),
+            compilation_options: PipelineCompilationOptions::default(),
+            cache: None,
+        })
+        .unwrap();
+
+    let stride = draw_slot_stride(256, gpu.min_uniform_buffer_offset_alignment()) as usize;
+    let mut step_bytes = vec![0u8; stride * 2];
+    let step_data = GpuStep {
+        misc: [0, 0, 0, 6],
+        ..GpuStep::zeroed()
+    };
+    step_bytes[stride..stride + step_size as usize].copy_from_slice(bytemuck::bytes_of(&step_data));
+
+    let step_buf = gpu
+        .create_buffer_init(&BufferInitDescriptor {
+            label: Some("step"),
+            contents: &step_bytes,
+            usage: BufferUsages::UNIFORM,
+        })
+        .unwrap();
+    let particles_buf = gpu
+        .create_buffer_init(&BufferInitDescriptor {
+            label: Some("particles"),
+            contents: &[0u8; 96],
+            usage: BufferUsages::STORAGE,
+        })
+        .unwrap();
+    let alive_buf = gpu
+        .create_buffer_init(&BufferInitDescriptor {
+            label: Some("alive"),
+            contents: &[0u8; 16],
+            usage: BufferUsages::STORAGE,
+        })
+        .unwrap();
+    let dead_buf = gpu
+        .create_buffer_init(&BufferInitDescriptor {
+            label: Some("dead"),
+            contents: bytemuck::cast_slice(&[99u32, 0]),
+            usage: BufferUsages::STORAGE | BufferUsages::COPY_SRC,
+        })
+        .unwrap();
+    let indirect_buf = gpu
+        .create_buffer_init(&BufferInitDescriptor {
+            label: Some("indirect"),
+            contents: bytemuck::cast_slice(&[1u32, 77, 2, 3, 4]),
+            usage: BufferUsages::STORAGE | BufferUsages::COPY_SRC,
+        })
+        .unwrap();
+
+    let bind_group = gpu
+        .create_bind_group(&BindGroupDescriptor {
+            label: Some("test_compact_bg"),
+            layout: &bgl,
+            entries: &[
+                BindGroupEntry {
+                    binding: 0,
+                    resource: BindingResource::Buffer(BufferBinding {
+                        buffer: &step_buf,
+                        offset: 0,
+                        size: Some(step_size),
+                    }),
+                },
+                BindGroupEntry {
+                    binding: 1,
+                    resource: particles_buf.as_entire_binding(),
+                },
+                BindGroupEntry {
+                    binding: 2,
+                    resource: alive_buf.as_entire_binding(),
+                },
+                BindGroupEntry {
+                    binding: 3,
+                    resource: dead_buf.as_entire_binding(),
+                },
+                BindGroupEntry {
+                    binding: 4,
+                    resource: indirect_buf.as_entire_binding(),
+                },
+            ],
+        })
+        .unwrap();
+
+    let mut encoder = gpu.create_command_encoder(&CommandEncoderDescriptor {
+        label: Some("test_dispatch"),
+    });
+    {
+        let mut pass = encoder.begin_compute_pass(&ComputePassDescriptor::default());
+        super::encode::dispatch(&mut pass, &pipeline, &bind_group, stride as u32, 1);
+    }
+    gpu.submit(encoder.finish()).unwrap();
+
+    let indirect_bytes = pollster::block_on(gpu.read_buffer(&indirect_buf, 0..20, None)).unwrap();
+    let dead_bytes = pollster::block_on(gpu.read_buffer(&dead_buf, 0..8, None)).unwrap();
+    assert_eq!(bytemuck::cast_slice::<u8, u32>(&indirect_bytes), &[6, 0, 0, 0, 0]);
+    assert_eq!(bytemuck::cast_slice::<u8, u32>(&dead_bytes), &[0, 0]);
+}

@@ -125,7 +125,8 @@ Package: `acacia-rendering`. Zone: runtime.
   components with `define_particle_system!`; `src/tests/authored_ledger`
   requires one consumer claim per authored field. The sub-emitter chain
   tests read warnings through a global `tracing` subscriber installed
-  once. Only the `gpu::buffers` tests need a device.
+  once. Only the `gpu::buffers` and `render_gpu` dispatch tests need a
+  device.
 - `tests/integration/`: `api_surface` pins signatures at compile time;
   `api_snapshot` is an `insta` snapshot of the root exports of
   `acacia_vfx`, `acacia_particles3d` and `acacia_particles2d`, parsed

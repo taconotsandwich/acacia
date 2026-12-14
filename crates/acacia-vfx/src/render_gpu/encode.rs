@@ -203,7 +203,7 @@ pub(super) fn bind_slots(
     Ok(())
 }
 
-fn dispatch(
+pub(super) fn dispatch(
     pass: &mut acacia_gpu::api::ComputePass<'_>,
     pipeline: &acacia_gpu::api::ComputePipeline,
     group: &acacia_gpu::api::BindGroup,
