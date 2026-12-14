@@ -32,6 +32,7 @@ pub struct Graph {
     view: GraphView,
     error: String,
     bounds: [f32; 4],
+    minimap_size: [f32; 2],
     input: input::Input,
     editing: editing::Editing,
     sliders: sliders::Sliders,
@@ -105,6 +106,15 @@ impl Graph {
             .unwrap_or_default();
         let changed = self.bounds != bounds;
         self.bounds = bounds;
+        if let Some(rect) = elements
+            .get("graph-minimap")
+            .and_then(|element| snapshot.element(element))
+            .filter(|element| element.visible.get())
+            .and_then(|element| element.rect.get())
+            .filter(|rect| rect.width.get() > 0.0 && rect.height.get() > 0.0)
+        {
+            self.minimap_size = [rect.width.get(), rect.height.get()];
+        }
         if bounds[2] <= 0.0 || bounds[3] <= 0.0 {
             self.edit_target = None;
         }

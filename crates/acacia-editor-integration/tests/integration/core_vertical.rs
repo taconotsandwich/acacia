@@ -1,20 +1,21 @@
-use acacia::app::{App, MinimalPlugins, Time};
-use acacia::audio::{AudioListener3D, AudioPlugin, AudioSource3D, AudioSourceSettings, AudioState};
-use acacia::core::AssetId;
-use acacia::ecs::{GlobalTransform3D, LocalTransform3D};
-use acacia::input::{InputPlugin, InputResource};
-use acacia::lighting3d::DirectionalLight3D;
-use acacia::loader::{AssetLoaderPlugin, AssetServer, Handle};
-use acacia::material::{DrawLists, LitPlugin, PbrPlugin, UnlitPlugin};
-use acacia::mathematics::Uuid;
-use acacia::mesh::Mesh;
-use acacia::node::{NodeComponentRegistry, NodeDimension, NodePlugin, create_node, is_node_entity};
-use acacia::physics3d::{Collider3D, ColliderProps3D, PhysicsPlugin3D, PhysicsWorld3D, Rigidbody3D};
-use acacia::rendering::{RenderGraph, RenderPipeline};
-use acacia::rendering3d::{Camera3D, MaterialId, MeshFilter3D, MeshRenderer3D, RenderPlugin3D};
-// Authoring-only round-trip helpers: the facade surface has no `authoring`
-// feature, so the save/load symbols come from the dev-dep built with it.
-use acacia_node::{load_node_into_world, save_world_node, to_toml_string};
+use acacia_app::{App, MinimalPlugins, Time};
+use acacia_audio::{AudioListener3D, AudioPlugin, AudioSource3D, AudioSourceSettings, AudioState};
+use acacia_core::{AssetId, Entity};
+use acacia_ecs::{GlobalTransform3D, LocalTransform3D};
+use acacia_input::{InputPlugin, InputResource};
+use acacia_light3d::DirectionalLight3D;
+use acacia_loader::{AssetLoaderPlugin, AssetServer, Handle};
+use acacia_material::{DrawLists, LitPlugin, PbrPlugin, UnlitPlugin};
+use acacia_mesh::Mesh;
+use acacia_node::{
+    NodeComponentRegistry, NodeDimension, NodePlugin, create_node, is_node_entity, load_node_into_world,
+    save_world_node, to_toml_string,
+};
+use acacia_physics3d::{Collider3D, ColliderProps3D, PhysicsWorld3D, Rigidbody3D};
+use acacia_physics3d_rapier::PhysicsPlugin3D;
+use acacia_render::{RenderGraph, RenderPipeline};
+use acacia_render3d::{Camera3D, MaterialId, MeshFilter3D, MeshRenderer3D, RenderPlugin3D};
+use uuid::Uuid;
 
 fn install_core_plugins(app: &mut App) {
     app.add_plugins(MinimalPlugins);
@@ -29,7 +30,7 @@ fn install_core_plugins(app: &mut App) {
     app.add_plugin(AudioPlugin::without_output());
 }
 
-fn spawn_vertical_entity(app: &mut App, mesh_id: AssetId, material_id: AssetId) -> acacia::core::Entity {
+fn spawn_vertical_entity(app: &mut App, mesh_id: AssetId, material_id: AssetId) -> Entity {
     let entity = create_node(&mut app.world, NodeDimension::D3);
     app.world.assign_id(entity);
     app.world.add_component(
@@ -67,7 +68,7 @@ fn spawn_vertical_entity(app: &mut App, mesh_id: AssetId, material_id: AssetId) 
     entity
 }
 
-fn spawn_camera(app: &mut App) -> acacia::core::Entity {
+fn spawn_camera(app: &mut App) -> Entity {
     let camera = create_node(&mut app.world, NodeDimension::D3);
     app.world.assign_id(camera);
     app.world.add_component(camera, Camera3D::default());

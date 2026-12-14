@@ -4,48 +4,11 @@ use acacia_rendering_editor as _;
 use acacia_rendering2d_editor as _;
 // The 3D renderer's editor registers the 3D view of the World View and the
 // renderer every World View frame draws with.
-#[cfg(any(
-    feature = "world-view-tests",
-    feature = "shell-overlays",
-    all(feature = "shell-panels", feature = "acacia-rendering3d")
-))]
+#[cfg(feature = "world-view-tests")]
 use acacia_rendering3d_editor as _;
 
 // Each module builds only with the features it needs, so a step that turns on
 // a module's packages alone compiles no other package.
-
-// The inspection providers the package editors link; acceptance depends on
-// the package editors on unix only.
-#[cfg(all(unix, feature = "acacia-editor"))]
-mod inspection;
-
-// Play against a packaged player, across every package this build links.
-#[cfg(all(unix, feature = "package-parity"))]
-mod package_parity;
-
-// The runtime's offscreen frames of the geometry the 3D package's editor
-// hydrates or stands in for.
-#[cfg(all(unix, feature = "package-parity", feature = "acacia-rendering3d"))]
-mod rendered_geometry;
-
-#[cfg(all(unix, feature = "package-parity", feature = "acacia-rendering3d"))]
-mod runtime_hydration;
-
-// The package editors driven through a live editor host, with the import
-// worker fixture its project loads use.
-#[cfg(all(unix, feature = "acacia-graph", feature = "import-worker-fixtures"))]
-mod package_windows;
-
-// The generated glTF rig the animation inspector and the timeline previews
-// import.
-#[cfg(all(
-    unix,
-    feature = "acacia-animation3d",
-    feature = "import-worker-fixtures",
-    any(feature = "acacia-graph", feature = "acacia-timeline")
-))]
-#[path = "../../../acacia-animation3d-editor/src/tests/project/retarget/transaction/fixture.rs"]
-mod rig;
 
 // The render compositions span render packages no single crate's package
 // reaches.
@@ -83,28 +46,6 @@ mod post_3d_chain;
 #[cfg(all(feature = "acacia-compute", feature = "acacia-rendering"))]
 mod scripting_ffi_readback;
 
-// Render, physics, audio and input installed through the facade in one app,
-// and a node of all of them saved and loaded back.
-#[cfg(all(
-    feature = "facade",
-    feature = "acacia-audio",
-    feature = "acacia-input",
-    feature = "acacia-physics3d",
-    feature = "acacia-rendering3d"
-))]
-mod core_vertical;
-
-// C# scripts in an in-process Play session of a 3D project, reading the
-// input the editor sends through the input and window package editors.
-#[cfg(all(
-    unix,
-    feature = "acacia-editor",
-    feature = "acacia-input",
-    feature = "acacia-rendering3d",
-    feature = "acacia-window"
-))]
-mod managed_play;
-
 #[cfg(all(
     feature = "acacia-tweening",
     feature = "acacia-rendering2d",
@@ -113,115 +54,15 @@ mod managed_play;
 mod tween_camera_targets;
 
 // Each module below spans two packages.
-// The Animation panel's 3D previews in the editor shell, which the 3D renderer
-// draws: a skeletal clip's pose, and an inverse kinematics target dragged in
-// the asset preview.
-#[cfg(all(unix, feature = "shell-panels", feature = "acacia-rendering3d"))]
-mod animation3d_rendering3d;
-// Audio in Play beside input, and beside the Game View it presents into. The
-// audio editor is a dependency on unix only.
-#[cfg(all(
-    unix,
-    feature = "acacia-editor",
-    feature = "acacia-audio",
-    any(feature = "acacia-input", feature = "acacia-rendering")
-))]
-mod audio_play;
-// The Graph panel authoring 3D animation graphs in the editor shell, through a
-// live editor host, with the Animation panel that previews them.
-#[cfg(all(unix, feature = "shell-panels"))]
-mod graph_animation3d;
-// The package editors' overlays in the editor shell, through a live editor host
-// and the managed editor, and the editor driver the shell's own tests use. The
-// overlay tests share it, and with it their turn at the one managed editor
-// session; the package panels' tests use it too. The shell and the package
-// editors are dependencies on unix only.
-#[cfg(all(unix, any(feature = "shell-overlays", feature = "shell-panels")))]
-#[allow(dead_code)]
-#[path = "../../../acacia-editor-app/src/tests/editor_driver.rs"]
-mod editor_driver;
-// The shell's frontend, which presents the overlays' managed UI.
-#[cfg(all(unix, feature = "shell-overlays"))]
-extern crate acacia_editor_app;
-// The shell's inspector over the packages' components, which the frontend
-// presents too: the component picker's list, long with them, and the 2D
-// renderer's fieldless Y Sort.
-#[cfg(all(unix, feature = "shell-overlays", feature = "acacia-rendering2d"))]
-mod shell_inspector;
-#[cfg(all(unix, feature = "shell-overlays"))]
-mod terrain_point_overlay;
-#[cfg(all(unix, feature = "shell-overlays"))]
-mod terrain_shape_tool;
-#[cfg(all(unix, feature = "shell-overlays"))]
-mod tilemap_palette;
-// The timeline editor beside 3D clips and montages, and beside materials.
-#[cfg(all(
-    unix,
-    feature = "acacia-timeline",
-    feature = "acacia-animation3d",
-    feature = "import-worker-fixtures"
-))]
-mod timeline_animation3d;
-
-#[cfg(all(feature = "acacia-editor", feature = "acacia-physics3d"))]
-mod editor_physics3d;
-
-#[cfg(all(
-    feature = "acacia-editor",
-    feature = "acacia-rendering2d",
-    feature = "acacia-rendering3d"
-))]
-mod editor_rendering_dimensions;
-
-#[cfg(all(
-    feature = "acacia-editor",
-    any(
-        feature = "acacia-rendering2d",
-        feature = "acacia-physics2d",
-        feature = "acacia-audio"
-    )
-))]
-mod editor_section_enable;
-
-#[cfg(all(feature = "acacia-editor", feature = "acacia-tweening"))]
-mod editor_tweening;
-
-// The editor's UX contract snapshots and its workflows open projects from the
-// default 3D template, whose camera and light come from the 3D rendering
-// package.
-#[cfg(all(feature = "import-worker-fixtures", feature = "acacia-rendering3d"))]
-mod editor_ux_snapshots;
-
-#[cfg(all(feature = "import-worker-fixtures", feature = "acacia-rendering3d"))]
-mod editor_workflows;
-
 #[cfg(all(feature = "acacia-particles2d", feature = "acacia-particles3d"))]
 mod particle_dimensions;
 
-#[cfg(all(unix, feature = "acacia-behavior", feature = "acacia-graph"))]
-pub mod behavior_authored;
-
-#[cfg(all(unix, feature = "package-parity"))]
-mod project_frames;
-#[cfg(all(unix, feature = "package-parity"))]
-mod render_frame;
-#[cfg(all(unix, feature = "project-tests"))]
-mod runtime_capture;
-#[cfg(all(unix, feature = "package-parity"))]
-mod runtime_configuration;
 #[cfg(all(unix, feature = "project-tests"))]
 mod runtime_editor_capture;
 #[cfg(all(unix, feature = "package-parity"))]
 mod runtime_present;
 #[cfg(all(unix, feature = "acacia-editor", feature = "acacia-video"))]
 mod video_presentation;
-
-#[cfg(all(
-    feature = "import-worker-fixtures",
-    feature = "acacia-ui",
-    feature = "acacia-rendering3d"
-))]
-mod ui_ux_snapshots;
 
 #[cfg(all(
     feature = "world-view-tests",
@@ -251,9 +92,12 @@ mod world_view_rendering_post;
 ))]
 mod world_view_tweening_rendering3d;
 
-#[path = "../support/editor_registry.rs"]
+#[path = "../../../acacia-editor-test-support/tests/support/editor_registry.rs"]
 mod editor_registry;
 
 fn initialize_editor_registry() {
-    editor_registry::install();
+    editor_registry::install(|_registry| {
+        #[cfg(all(unix, feature = "world-view-tests", not(feature = "acacia-rendering3d")))]
+        acacia_rendering3d_editor::register(_registry);
+    });
 }

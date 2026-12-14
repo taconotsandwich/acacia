@@ -93,17 +93,17 @@ and `benches/`.
 - `default`: `harness`, `facade` and the engine package features, whose
   entries `just packages sync --write` generates.
 - `gpu-timings`: the `render_pass_costs` benchmark.
-- `import-worker-fixtures`, `shell-overlays`, `shell-panels`,
-  `world-view-tests` and its per-package variants, `project-tests`,
-  `package-parity`, `inspection-test-support`: gate integration modules
-  that drive a live editor host, package editors or projects.
+- `world-view-tests` and its per-package variants, `project-tests` and
+  `package-parity`: gate integration modules that drive a live editor host,
+  package editors or projects.
 
 ## Testing
 
 - `src/tests/`: bounded reads and wasm, host probes, executable artifacts,
   fixtures, and scenario adapters, oracles, and drivers.
-- `tests/integration/`: cross-package integration modules.
-  Behavior editor fixtures use the schema declared by `acacia-behavior`.
+- `tests/integration/`: cross-package modules no area integration crate
+  owns. The shared editor registry setup lives in `acacia-editor-test-support`
+  (`tests/support/editor_registry.rs`).
 - No verifier step builds or runs the crate or
   `acacia-acceptance-native-script-probe`: both are in acacia-dev-catalog's
   `EXCLUDED_PACKAGES` until the suite's redesign is decided.

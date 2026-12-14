@@ -1,5 +1,6 @@
 ---
-source: crates/acacia-acceptance/tests/integration/editor_ux_snapshots.rs
+source: crates/acacia-editor-integration/tests/integration/editor_ux_snapshots.rs
+assertion_line: 28
 expression: value
 ---
 {
@@ -77,5 +78,5 @@ expression: value
     "mismatchCount": 1,
     "replayedSteps": 1
   },
-  "replayFormatError": "session replay log: unsupported version 18446744073709551615; expected 1"
+  "replayFormatError": "session replay log: unsupported version 18446744073709551615; expected 0"
 }

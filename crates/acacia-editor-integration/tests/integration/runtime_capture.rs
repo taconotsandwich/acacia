@@ -55,6 +55,7 @@ fn capture_running_world() {
         format!("[engine.packages]\nenabled = [\"acacia-rendering3d\", \"acacia-script-rs\"]\n[graphics]\nsoftware_adapter = \"{authored_policy}\"\n"),
     )
     .unwrap();
+    acacia_editor_runtime::test_support::publish_empty_editor_imports(project.path());
     let mut app = acacia_app::App::new();
     app.add_plugin(acacia_node::NodePlugin);
     app.add_plugin(acacia_render3d::RenderPlugin3D);

@@ -1,5 +1,6 @@
 ---
-source: crates/acacia-acceptance/tests/integration/editor_ux_snapshots.rs
+source: crates/acacia-editor-integration/tests/integration/editor_ux_snapshots.rs
+assertion_line: 28
 expression: value
 ---
 {

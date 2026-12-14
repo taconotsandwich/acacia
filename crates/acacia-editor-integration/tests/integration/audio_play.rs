@@ -51,6 +51,7 @@ fn write_manifest(project: &Path, packages: &[&str], extra: &str) {
         format!("[engine.packages]\nenabled = [{packages}]\n{extra}"),
     )
     .unwrap();
+    acacia_editor_runtime::test_support::publish_empty_editor_imports(project);
 }
 
 fn enter(backend: &mut RuntimePlayBackend, project: &Path) -> Result<(), PlayError> {

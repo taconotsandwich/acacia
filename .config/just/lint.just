@@ -405,6 +405,7 @@ _lint-editor *args:
         -p acacia-editor-cli \
         -p acacia-editor-client \
         -p acacia-editor-host \
+        -p acacia-editor-integration \
         -p acacia-editor-mcp \
         -p acacia-editor-runtime \
         -p acacia-editor-shaders \
@@ -472,6 +473,33 @@ _lint-editor *args:
         --features acacia-editor-app/editor-package-acacia-rendering3d \
         --features acacia-editor-app/editor-package-acacia-ui \
         --features acacia-editor/import-worker-fixtures \
+        --features acacia-editor-integration/package-parity \
+        --features acacia-editor-integration/project-tests \
+        --features acacia-editor-integration/inspection-test-support \
+        --features acacia-editor-integration/import-worker-fixtures \
+        --features acacia-editor-integration/editor-shell \
+        --features acacia-editor-integration/acacia-animation2d \
+        --features acacia-editor-integration/acacia-animation3d \
+        --features acacia-editor-integration/acacia-audio \
+        --features acacia-editor-integration/acacia-behavior \
+        --features acacia-editor-integration/acacia-editor \
+        --features acacia-editor-integration/acacia-environment3d \
+        --features acacia-editor-integration/acacia-graph \
+        --features acacia-editor-integration/acacia-input \
+        --features acacia-editor-integration/acacia-persistence \
+        --features acacia-editor-integration/acacia-physics2d \
+        --features acacia-editor-integration/acacia-physics3d \
+        --features acacia-editor-integration/acacia-rendering \
+        --features acacia-editor-integration/acacia-rendering2d \
+        --features acacia-editor-integration/acacia-rendering3d \
+        --features acacia-editor-integration/acacia-terrain2d \
+        --features acacia-editor-integration/acacia-tilemap \
+        --features acacia-editor-integration/acacia-tilemap3d \
+        --features acacia-editor-integration/acacia-timeline \
+        --features acacia-editor-integration/acacia-tweening \
+        --features acacia-editor-integration/acacia-ui \
+        --features acacia-editor-integration/acacia-water \
+        --features acacia-editor-integration/acacia-window \
         --features acacia-play-child/play-backend \
         --features acacia-world-view-integration/acacia-rendering \
         --features acacia-world-view-integration/acacia-rendering2d \

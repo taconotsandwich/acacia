@@ -482,3 +482,50 @@ fn graph_point_plane_scales_vertical_point_position_by_plane_height() {
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }
+
+#[test]
+fn graph_minimap_avoids_default_column_nodes_and_fits_its_own_box() {
+    let (_temp, mut app, thread, entity, _source) = project_fixture();
+    assert!(
+        thread
+            .handle()
+            .command(|session| session.graphs_mut().move_graph_node(SOURCE, 0.0, 150.0).0)
+            .unwrap()
+            .is_success()
+    );
+    run_until_idle(&mut app);
+    let element_id = |name: &str| {
+        let store = app.world.resource::<UiDocumentStore>();
+        store.get(entity).unwrap().element_handle(name).unwrap()
+    };
+    let minimap = rect(&app, entity, element_id("graph-minimap"));
+    assert_eq!([minimap[2], minimap[3]], [96.0, 64.0], "{minimap:?}");
+    let node = rect(
+        &app,
+        entity,
+        item(&app, entity, "graph-items", &format!("node:{SOURCE}"), "graph-node"),
+    );
+    let separated_horizontally = node[0] + node[2] <= minimap[0] || minimap[0] + minimap[2] <= node[0];
+    let separated_vertically = node[1] + node[3] <= minimap[1] || minimap[1] + minimap[3] <= node[1];
+    assert!(
+        separated_horizontally || separated_vertically,
+        "minimap {minimap:?} overlaps default-column node {node:?}"
+    );
+    let viewport = rect(&app, entity, element_id("graph-minimap-viewport"));
+    let blip = rect(
+        &app,
+        entity,
+        item(&app, entity, "graph-minimap-nodes", SOURCE, "graph-minimap-node"),
+    );
+    for inner in [viewport, blip] {
+        assert!(
+            inner[0] >= minimap[0]
+                && inner[1] >= minimap[1]
+                && inner[0] + inner[2] <= minimap[0] + minimap[2]
+                && inner[1] + inner[3] <= minimap[1] + minimap[3],
+            "{inner:?} escapes minimap {minimap:?}"
+        );
+    }
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}

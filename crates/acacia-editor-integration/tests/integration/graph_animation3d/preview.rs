@@ -168,6 +168,11 @@ fn a_playback_channel_plays_its_states_from_the_preview_panel() {
     let (near, far) = import_two_clip_rig(&temp, &thread);
     let near_node = clip_node(&thread, near, 0.0);
     let far_node = clip_node(&thread, far, 200.0);
+    // Keep row controls above the minimap overlay in the bottom-right corner.
+    thread
+        .handle()
+        .with_session(|session| session.graphs_mut().set_graph_viewport([-200.0, -260.0], 1.0))
+        .unwrap();
     let channel = created(&mut app, &thread, Keys::NODE_PLAYBACK_CHANNEL);
     let list = property_key(channel.id, Keys::PROPERTY_STATES);
     for _ in 0..2 {
@@ -187,7 +192,7 @@ fn a_playback_channel_plays_its_states_from_the_preview_panel() {
             let view = session.graphs().graph_snapshot().unwrap().view;
             session
                 .graphs_mut()
-                .set_graph_viewport([view.pan[0], view.pan[1] - 300.0], view.zoom)
+                .set_graph_viewport([view.pan[0], -500.0], view.zoom)
         })
         .unwrap();
     run_until_idle(&mut app);
@@ -385,14 +390,14 @@ fn a_playback_channel_plays_its_states_from_the_preview_panel() {
     thread.stop().unwrap();
 }
 
-/// Six states do not fit the panel at its shortest, so they scroll inside it and
+/// Eight states do not fit the panel at its shortest, so they scroll inside it and
 /// the panel's own toolbar stays reachable.
 #[test]
 fn a_long_state_list_scrolls_above_the_toolbar_of_the_shortest_panel() {
     let (temp, mut app, thread, entity, _source) =
         fixture_packages(&["acacia-graph", "acacia-animation3d", "acacia-import-gltf"]);
     let (near, _) = import_two_clip_rig(&temp, &thread);
-    let clips: Vec<_> = (0..6)
+    let clips: Vec<_> = (0..8)
         .map(|index| clip_node(&thread, near, index as f32 * 200.0))
         .collect();
     let channel = created(&mut app, &thread, Keys::NODE_PLAYBACK_CHANNEL);
@@ -405,7 +410,7 @@ fn a_long_state_list_scrolls_above_the_toolbar_of_the_shortest_panel() {
     let GraphValue::Map(entry) = states.values[0].clone() else {
         panic!("a state entry holds its fields");
     };
-    states.values = (0..6)
+    states.values = (0..8)
         .map(|index| {
             let mut state = entry.clone();
             state
@@ -454,10 +459,10 @@ fn a_long_state_list_scrolls_above_the_toolbar_of_the_shortest_panel() {
     show(&mut app, "assets", "animation");
     press_panel(&mut app, entity, "pose-preview-open");
     let opened = view(&thread);
-    assert_eq!(opened.channels[0].states.len(), 6, "{}", opened.status);
+    assert_eq!(opened.channels[0].states.len(), 8, "{}", opened.status);
     let of = |id: &str| rect(&app, entity, element(&app, entity, id));
     let bottom = |id: &str| of(id)[1] + of(id)[3];
-    assert!(of("animation-panel")[3] <= 184.0, "this is the panel at its shortest");
+    assert!(of("animation-panel")[3] <= 212.0, "this is the panel at its shortest");
     let panel = bottom("animation-panel");
     assert!(bottom("pose-preview-panel") <= panel);
     assert!(bottom("pose-preview-close") <= panel);

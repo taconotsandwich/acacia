@@ -403,8 +403,13 @@ impl Graph {
             width: self.bounds[2] / zoom,
             height: self.bounds[3] / zoom,
         };
+        let minimap_size = if self.minimap_size[0] > 0.0 && self.minimap_size[1] > 0.0 {
+            self.minimap_size
+        } else {
+            [96.0, 64.0]
+        };
         // Blips sit inside the frame's 1 px border.
-        let mut transform = geometry::minimap_fit(minimap_fit_region(panel.content, viewport), [160.0, 108.0]);
+        let mut transform = geometry::minimap_fit(minimap_fit_region(panel.content, viewport), minimap_size);
         transform.offset = transform.offset.map(|offset| offset - 1.0);
         let minimap_nodes = projection
             .nodes

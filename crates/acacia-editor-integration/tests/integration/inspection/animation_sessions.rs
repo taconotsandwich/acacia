@@ -287,7 +287,8 @@ fn a_session_with_nothing_animating_answers_with_no_rows() {
     let mut backend = RuntimePlayBackend::new(&[])
         .with_inspection_provider(acacia_animation3d::inspection::AnimatorInspectionProvider)
         .with_inspection_provider(acacia_animation2d::inspection::SpriteInspectionProvider);
-    backend.enter(&minimal_world(), Path::new(".")).unwrap();
+    let project = acacia_editor_runtime::test_support::TestProjectDir::new();
+    backend.enter(&minimal_world(), project.path()).unwrap();
     let session = backend.inspection_session().unwrap();
     backend.step(2).unwrap();
 

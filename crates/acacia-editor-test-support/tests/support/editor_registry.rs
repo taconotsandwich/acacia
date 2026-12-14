@@ -1,7 +1,6 @@
-pub(crate) fn install() {
+pub(crate) fn install(extra: impl FnOnce(&mut acacia_editor_protocol::EditorRegistry)) {
     acacia_editor_protocol::ensure_editor_registry_with(|_registry| {
-        #[cfg(feature = "shell-overlays")]
-        acacia_editor_app::register(_registry);
+        extra(_registry);
         #[cfg(all(unix, feature = "acacia-animation2d"))]
         acacia_animation2d_editor::register(_registry);
         #[cfg(all(unix, feature = "acacia-animation3d"))]
@@ -24,7 +23,7 @@ pub(crate) fn install() {
         acacia_navigation_core_editor::register(_registry);
         #[cfg(all(unix, feature = "acacia-rendering2d"))]
         acacia_rendering2d_editor::register(_registry);
-        #[cfg(all(unix, any(feature = "acacia-rendering3d", feature = "world-view-tests")))]
+        #[cfg(all(unix, feature = "acacia-rendering3d"))]
         acacia_rendering3d_editor::register(_registry);
         #[cfg(all(unix, feature = "acacia-rendering"))]
         acacia_rendering_editor::register(_registry);
