@@ -210,17 +210,27 @@ gpu-host-model-thumbnails:
 
 # rendering3d World View GPU contracts
 [private, group("gpu"), group("gpu-shell")]
-[metadata("id=gpu.rendering3d-viewport", "timeout=1200", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest", "packages=acacia-post,acacia-tweening")]
+[metadata("id=gpu.rendering3d-viewport", "timeout=1200", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest", "packages=acacia-post")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
 [metadata("fixtures=import-worker")]
 gpu-rendering3d-viewport: import-fixture-worker
-    cargo test -p acacia-rendering3d-editor --features runtime,world-view,tweening --test integration --locked -- world_view_ --skip world_view_rendering_rendering3d::model_thumbnails::
+    cargo test -p acacia-rendering3d-editor --features runtime,world-view --test integration --locked -- world_view_rendering_post:: world_view_rendering_rendering3d:: --skip world_view_rendering_rendering3d::model_thumbnails::
+
+# rendering3d tweening World View preview GPU contracts
+[private, group("gpu"), group("gpu-shell")]
+[metadata("id=gpu.rendering3d-viewport-tweening", "timeout=1200", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest", "packages=acacia-tweening")]
+[env("ACACIA_REQUIRE_GPU", "1")]
+[env("ACACIA_GPU_TEST_ADAPTER", "any")]
+[env("LP_NUM_THREADS", "0")]
+[metadata("fixtures=import-worker")]
+gpu-rendering3d-viewport-tweening: import-fixture-worker
+    cargo test -p acacia-rendering3d-editor --features runtime,world-view,tweening --test integration --locked -- world_view_tweening_rendering3d::
 
 # project test authoring mutation, undo, and scoped viewport capture
 [private, group("test-framework"), group("gpu")]
-[metadata("id=gpu.project-tests-editor-capture", "timeout=1800", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest", "packages=acacia-script-rs")]
+[metadata("id=gpu.project-tests-editor-capture", "timeout=1800", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]

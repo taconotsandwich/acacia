@@ -24,17 +24,12 @@ acacia-rendering = [
     "acacia-editor-host/test-support",
     "dep:acacia-editor-shaders",
     "acacia-editor-shaders/acacia-rendering",
-    "acacia-editor-shaders/acacia-rendering3d",
     "dep:acacia-editor-test-support",
     "dep:acacia-gizmos",
     "dep:acacia-render",
     "dep:acacia-rendering-editor",
     "acacia-rendering-editor/test-control",
     "acacia-rendering-editor/test-support",
-    "acacia-rendering-editor/rendering3d-test-support",
-    "acacia-rendering-editor/ui-test-support",
-    "dep:acacia-rendering3d-editor",
-    "acacia-rendering3d-editor/world-view",
     "dep:acacia-window",
 ]
 acacia-rendering2d = [
@@ -125,7 +120,7 @@ acacia-tilemap = [
 acacia-tilemap3d = [
     "acacia-rendering3d",
     "dep:acacia-tilemap",
-    "acacia-tilemap/tilemap3d",
+    "acacia-tilemap?/tilemap3d",
     "dep:acacia-tilemap-editor",
     "acacia-tilemap-editor/routes",
     "acacia-tilemap-editor/world-view",
@@ -152,7 +147,7 @@ acacia-animation3d-editor = { path = "../acacia-animation3d-editor", optional = 
 acacia-editor = { path = "../acacia-editor", default-features = false, optional = true }
 acacia-editor-host = { path = "../acacia-editor-host", optional = true }
 acacia-editor-shaders = { path = "../acacia-editor-shaders", default-features = false, optional = true }
-acacia-editor-test-support = { path = "../acacia-editor-test-support", features = ["world-view", "import-fixtures", "ui-fixtures"], optional = true }
+acacia-editor-test-support = { path = "../acacia-editor-test-support", features = ["world-view", "import-fixtures"], optional = true }
 acacia-environment = { path = "../acacia-environment", default-features = false, features = ["runtime"], optional = true }
 acacia-environment3d-editor = { path = "../acacia-environment3d-editor", optional = true }
 acacia-gizmos = { path = "../acacia-gizmos", optional = true }

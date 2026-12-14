@@ -135,8 +135,8 @@ Package: `acacia-tweening`. Zone: runtime.
 - Steps: `breadth.acacia-tween`, `breadth.acacia-tween.dimension-3d`,
   `breadth.acacia-tween.profiler`, `tween.native`, `tween.native-material`,
   `tween.native-material-color` (by exact name), `tween.native-ui`,
-  `tween.allocations-audio`, `tween.camera`, `tween.managed` (C# tests),
-  `formal.reachability.benchmark-workloads`.
+  `tween.allocations-audio`, `tween.camera-2d`, `tween.camera-3d`,
+  `tween.managed` (C# tests), `formal.reachability.benchmark-workloads`.
 
 ## Entry points
 

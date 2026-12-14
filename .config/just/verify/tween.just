@@ -40,11 +40,17 @@ tween-allocations:
 tween-allocations-audio:
     env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-tween --no-default-features --features audio,script-bridge --test allocations --test integration --no-fail-fast -- audio
 
-# Camera adapter target sampling, completion, and allocation contracts.
+# 2D camera adapter target sampling, completion, and allocation contracts.
 [private, group("tween"), group("general")]
-[metadata("id=tween.camera", "timeout=1200", "host=per-host", "kind=libtest", "packages=acacia-rendering2d,acacia-rendering3d")]
-tween-camera:
-    env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-tween --no-default-features --features camera-2d,camera-3d --test integration --test camera_allocations --no-fail-fast -- camera_targets:: camera_adapter_sampling_and_completion_allocate_nothing
+[metadata("id=tween.camera-2d", "timeout=1200", "host=per-host", "kind=libtest", "packages=acacia-rendering2d")]
+tween-camera-2d:
+    env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-tween --no-default-features --features camera-2d --test integration --test camera_allocations --no-fail-fast -- camera_targets:: camera2d_adapter_sampling_and_completion_allocate_nothing
+
+# 3D camera adapter target sampling, completion, and allocation contracts.
+[private, group("tween"), group("general")]
+[metadata("id=tween.camera-3d", "timeout=1200", "host=per-host", "kind=libtest", "packages=acacia-rendering3d")]
+tween-camera-3d:
+    env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-tween --no-default-features --features camera-3d --test integration --test camera_allocations --no-fail-fast -- camera_targets:: camera3d_adapter_sampling_and_completion_allocate_nothing
 
 # Native libraries with the tween adapters, which tween.managed requires.
 [private, group("tween"), group("general")]

@@ -844,50 +844,50 @@ pub(crate) const GPU_SOURCE_BINDINGS: &[(&str, &[&str])] = &[
     ),
     (
         "crates/acacia-world-view-integration/tests/integration/world_view_rendering2d_environment3d/scene_sky.rs",
-        &["gpu.world-view"],
+        &["gpu.world-view-rendering2d-environment3d"],
     ),
     (
         "crates/acacia-world-view-integration/tests/integration/world_view_rendering2d_ui/import_catalog.rs",
-        &["gpu.world-view"],
+        &["gpu.world-view-rendering2d-ui"],
     ),
     (
         "crates/acacia-world-view-integration/tests/integration/world_view_rendering_dimensions/capture.rs",
-        &["gpu.world-view"],
+        &["gpu.world-view-rendering-dimensions"],
     ),
     (
         "crates/acacia-world-view-integration/tests/integration/world_view_rendering_dimensions/scene_view_2d.rs",
-        &["gpu.world-view"],
+        &["gpu.world-view-rendering-dimensions"],
     ),
     (
         concat!(
             "crates/acacia-world-view-integration/tests/integration/",
             "world_view_rendering_navigation3d/navigation_overlay_tests.rs",
         ),
-        &["gpu.world-view"],
+        &["gpu.world-view-rendering-navigation3d"],
     ),
     (
         "crates/acacia-world-view-integration/tests/integration/world_view_rendering_rendering2d/capture.rs",
-        &["gpu.world-view"],
+        &["gpu.world-view-rendering2d"],
     ),
     (
         "crates/acacia-world-view-integration/tests/integration/world_view_rendering_rendering2d/first_frame.rs",
-        &["gpu.world-view"],
+        &["gpu.world-view-rendering2d"],
     ),
     (
         "crates/acacia-world-view-integration/tests/integration/world_view_rendering_terrain2d/terrain2d.rs",
-        &["gpu.world-view"],
+        &["gpu.world-view-rendering-terrain2d"],
     ),
     (
         "crates/acacia-world-view-integration/tests/integration/world_view_rendering_tilemap3d/tilemap3d.rs",
-        &["gpu.world-view"],
+        &["gpu.world-view-rendering-tilemap3d"],
     ),
     (
         "crates/acacia-world-view-integration/tests/integration/world_view_rendering_ui/import_catalog.rs",
-        &["gpu.world-view"],
+        &["gpu.world-view-rendering-ui"],
     ),
     (
         "crates/acacia-world-view-integration/tests/integration/world_view_tilemap_rendering3d/capture.rs",
-        &["gpu.world-view"],
+        &["gpu.world-view-tilemap-rendering3d"],
     ),
     (
         "crates/acacia-compute-ffi/tests/integration/readback.rs",
@@ -962,7 +962,7 @@ pub(crate) const GPU_SOURCE_BINDINGS: &[(&str, &[&str])] = &[
     ),
     (
         "crates/acacia-rendering3d-editor/tests/integration/world_view_tweening_rendering3d.rs",
-        &["gpu.rendering3d-viewport"],
+        &["gpu.rendering3d-viewport-tweening"],
     ),
     ("crates/acacia-cli/tests/integration/linux_export.rs", &["linux.cli-export"]),
     ("crates/acacia-cli/tests/integration/linux_editor_hierarchy.rs", &["linux.editor-hierarchy"]),
