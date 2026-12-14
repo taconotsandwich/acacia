@@ -131,3 +131,57 @@ fn drift_monitor_raises_latency_floor_to_cover_output_block_across_sample_rates(
         drift.target_frames
     );
 }
+
+#[test]
+fn tracking_a_new_session_prunes_dropped_sessions() {
+    let mut input = AudioInput::new();
+    let (_first_writer, first) = attach(&mut input);
+    assert_eq!(input.sessions.len(), 1);
+    drop(first);
+
+    let (_second_writer, second) = attach(&mut input);
+    assert_eq!(input.sessions.len(), 1);
+    assert_eq!(input.sessions[0].0, second.id());
+}
+
+#[test]
+fn converter_pops_exact_consumed_timestamp_block_before_next_block() {
+    let clock = clock(48_000);
+    let (mut writer, reader) = ring(32, 1, &clock);
+    let mut session = AudioInputSession::with_capture(reader, format(48_000, 1, 48_000, 2)).unwrap();
+
+    writer.write(&[0.25, 0.5, 0.75, -0.25]);
+    clock.advance(1000);
+    writer.write(&[0.125, -0.125, 0.375, -0.375]);
+
+    let mut out = [0.0; 8];
+    let first = session.read(&mut out).unwrap();
+    assert_eq!(first.frames, 4);
+    assert_eq!(first.dsp_sample, 0);
+
+    let second = session.read(&mut out).unwrap();
+    assert_eq!(second.frames, 4);
+    assert_eq!(second.dsp_sample, 1000);
+}
+
+#[test]
+fn synthetic_microphone_loss_closes_session_and_notifies_input_watch() {
+    let mut input = AudioInput::new();
+    let microphone = crate::input::testing::SyntheticMicrophone::new(acacia_audio_core::AudioInputPermission::Granted);
+    input.attach_microphone(microphone.clone());
+    let session = input
+        .open(
+            &AudioInputOptions::default(),
+            &AudioClock(clock(48_000)),
+            &acacia_audio_core::AudioMemory::default(),
+        )
+        .unwrap();
+    let id = session.id();
+    microphone.lose("unplugged");
+
+    let mut lost = Vec::new();
+    assert_eq!(input.watch(|session_id| lost.push(session_id)), None);
+    assert_eq!(lost, vec![id]);
+    assert!(!session.is_capturing());
+    assert_eq!(session.error().as_deref(), Some("unplugged"));
+}
