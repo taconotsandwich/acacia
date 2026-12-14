@@ -44,12 +44,6 @@ path = "benches/render_pass_costs.rs"
 harness = false
 required-features = ["gpu-timings", "acacia-rendering2d", "acacia-rendering3d", "acacia-particles3d", "acacia-tilemap"]
 
-[[bench]]
-name = "particle_draw_prep"
-harness = false
-required-features = ["gpu-timings", "acacia-rendering2d", "acacia-rendering3d", "acacia-particles3d", "acacia-tilemap"]
-
-
 [features]
 gpu-timings = ["acacia-rendering", "acacia-render/profiler-gpu"]
 acacia-navigation = [

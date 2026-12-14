@@ -31,11 +31,28 @@ glam = { workspace = true }
 serde = { workspace = true }
 
 [dev-dependencies]
+acacia-benchmark-support = { path = "../acacia-benchmark-support" }
 acacia-binary = { path = "../acacia-binary" }
-toml = { workspace = true, features = ["parse", "display"] }
-acacia-node = { path = "../acacia-node", features = ["authoring"] }
+acacia-gpu = { path = "../acacia-gpu" }
+acacia-light3d = { path = "../acacia-light3d", features = ["shader-authoring"] }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std", "authoring"] }
+acacia-material = { path = "../acacia-material", features = ["shader-authoring"] }
+acacia-node = { path = "../acacia-node", features = ["authoring"] }
+acacia-post = { path = "../acacia-post", features = ["post3d", "shader-authoring"] }
+acacia-render = { path = "../acacia-render", features = ["shader-authoring"] }
+acacia-render3d = { path = "../acacia-render3d", features = ["shader-authoring"] }
+acacia-rhi = { path = "../acacia-rhi" }
+acacia-shader = { path = "../acacia-shader" }
+acacia-shader-aot = { path = "../acacia-shader-aot" }
+acacia-shader-groups = { path = "../acacia-shader-groups" }
+acacia-vfx = { path = "../acacia-vfx", default-features = false, features = ["shader-authoring"] }
+criterion.workspace = true
+toml = { workspace = true, features = ["parse", "display"] }
 uuid = { workspace = true }
+
+[[bench]]
+name = "particle_draw_prep"
+harness = false
 
 [lints]
 workspace = true

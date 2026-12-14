@@ -55,7 +55,7 @@ fn non_scoped_and_non_default_scoped_crates_do_not_get_engine_profiles() {
     let registry = BenchmarkRegistry::load(&root).unwrap();
     let ecs = &registry.targets["ecs-core"];
     let selected = resolve_requested(&root, Some("core")).unwrap();
-    for id in ["ecs-core", "render2d-sprite-prep"] {
+    for id in ["ecs-core", "render2d-sprite-prep", "particle-draw-prep"] {
         let target = &registry.targets[id];
         assert_eq!(resolve_target(target, None).unwrap(), None, "{id}");
         assert_eq!(resolve_target(target, selected.as_ref()).unwrap(), None, "{id}");
