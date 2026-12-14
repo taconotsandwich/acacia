@@ -17,6 +17,12 @@ pub struct EditorRegistry {
     entries: std::collections::HashMap<std::any::TypeId, Box<dyn std::any::Any + Send + Sync>>,
 }
 
+/// A package editor crate compiled into this process.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct LinkedPackageEditor {
+    pub plugin: &'static str,
+}
+
 impl EditorRegistry {
     pub fn add<T: Send + Sync + 'static>(&mut self, entry: T) {
         self.entries

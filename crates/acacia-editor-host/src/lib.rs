@@ -76,5 +76,6 @@ fn initialize_editor_registry() {
         thumbnails::tests::register(registry);
         render_coordinator::timeline::tests::register(registry);
         test_support::world_view::register(registry);
+        editor_services::rust_extensions::linked_tests::register(registry);
     });
 }

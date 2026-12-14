@@ -198,9 +198,16 @@ fn editor_crates_link_into_the_editor_app_under_their_plugin_names() {
     );
     let links = crate::editor_crate_links::editor_crate_links_for(&[spec], crate::CargoFeatureContext::EditorApp);
     assert!(
-        links.ends_with(
-            "    #[cfg(feature = \"editor-package-acacia-probe\")]\n    acacia_probe_editor::register(_registry);\n}\n"
-        ),
+        links.ends_with(concat!(
+            "    #[cfg(feature = \"editor-package-acacia-probe\")]\n",
+            "    {\n",
+            "        acacia_probe_editor::register(_registry);\n",
+            "        _registry.add(acacia_editor_protocol::LinkedPackageEditor {\n",
+            "            plugin: \"acacia_probe_editor\",\n",
+            "        });\n",
+            "    }\n",
+            "}\n",
+        )),
         "{links}"
     );
     assert_eq!(crate::editor_plugin_name("acacia-probe-editor"), "acacia_probe_editor");
@@ -238,12 +245,29 @@ fn an_editor_crate_shared_by_two_packages_links_once_under_either_feature() {
     let links =
         crate::editor_crate_links::editor_crate_links_for(&[first, second], crate::CargoFeatureContext::EditorApp);
     assert!(
-        links.ends_with(
-            "    #[cfg(any(\n        feature = \"editor-package-acacia-probe-navigation2d\",\n        feature = \"editor-package-acacia-probe-navigation3d\"\n    ))]\n    acacia_probe_core_editor::register(_registry);\n}\n"
-        ),
+        links.ends_with(concat!(
+            "    #[cfg(any(\n",
+            "        feature = \"editor-package-acacia-probe-navigation2d\",\n",
+            "        feature = \"editor-package-acacia-probe-navigation3d\"\n",
+            "    ))]\n",
+            "    {\n",
+            "        acacia_probe_core_editor::register(_registry);\n",
+            "        _registry.add(acacia_editor_protocol::LinkedPackageEditor {\n",
+            "            plugin: \"acacia_probe_core_editor\",\n",
+            "        });\n",
+            "    }\n",
+            "}\n",
+        )),
         "{links}"
     );
     assert_eq!(links.matches("::register(_registry);").count(), 1, "{links}");
+    assert_eq!(
+        links
+            .matches("_registry.add(acacia_editor_protocol::LinkedPackageEditor {")
+            .count(),
+        1,
+        "{links}"
+    );
 }
 
 #[test]
@@ -252,7 +276,7 @@ fn the_generated_editor_crate_links_stay_in_the_order_rustfmt_keeps() {
     let crates: Vec<_> = links
         .lines()
         .filter_map(|line| {
-            line.strip_prefix("    ")
+            line.strip_prefix("        ")
                 .and_then(|line| line.strip_suffix("::register(_registry);"))
         })
         .collect();
@@ -260,6 +284,40 @@ fn the_generated_editor_crate_links_stay_in_the_order_rustfmt_keeps() {
     sorted.sort_unstable();
     assert!(!crates.is_empty());
     assert_eq!(crates, sorted);
+}
+
+#[test]
+fn editor_app_links_register_every_catalog_editor_crate_once_under_its_plugin_name() {
+    let expected = crate::editor_plugins_for_packages(catalog().iter().map(|spec| spec.id));
+    assert!(!expected.is_empty());
+
+    let links = crate::editor_crate_links::editor_crate_links_source(crate::CargoFeatureContext::EditorApp);
+    let mut register_calls = Vec::new();
+    let mut linked_entries = Vec::new();
+    for line in links.lines() {
+        if let Some(plugin) = line
+            .strip_prefix("        ")
+            .and_then(|line| line.strip_suffix("::register(_registry);"))
+        {
+            register_calls.push(plugin.to_owned());
+        }
+        if let Some(plugin) = line
+            .strip_prefix("            plugin: \"")
+            .and_then(|line| line.strip_suffix("\","))
+        {
+            linked_entries.push(plugin.to_owned());
+        }
+    }
+
+    let expected_vec: Vec<String> = expected.iter().cloned().collect();
+    assert_eq!(register_calls, expected_vec);
+    assert_eq!(linked_entries, expected_vec);
+    assert_eq!(
+        links
+            .matches("_registry.add(acacia_editor_protocol::LinkedPackageEditor {")
+            .count(),
+        expected.len()
+    );
 }
 
 #[test]
@@ -423,7 +481,15 @@ fn required_package_editor_crates_need_no_package_feature_and_link_with_editor_c
     for (context, expected_cfg) in [
         (
             crate::CargoFeatureContext::EditorApp,
-            "#[cfg(feature = \"editor-package-acacia-editor\")]\n    acacia_probe_editor::register(_registry);",
+            concat!(
+                "#[cfg(feature = \"editor-package-acacia-editor\")]\n",
+                "    {\n",
+                "        acacia_probe_editor::register(_registry);\n",
+                "        _registry.add(acacia_editor_protocol::LinkedPackageEditor {\n",
+                "            plugin: \"acacia_probe_editor\",\n",
+                "        });\n",
+                "    }",
+            ),
         ),
         (
             crate::CargoFeatureContext::EditorCli,
