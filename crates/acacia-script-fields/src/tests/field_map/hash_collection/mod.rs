@@ -170,6 +170,14 @@ fn malformed_and_null_payloads_are_distinct() {
         Err(HashCollectionError::MalformedPayload)
     );
     assert_eq!(
+        build_hash_collection_index(&i32::MIN.to_le_bytes(), spec),
+        Err(HashCollectionError::MalformedPayload)
+    );
+    assert_eq!(
+        build_hash_collection_index(&[0xff, 0xff, 0xff, 0xff, 0], spec),
+        Err(HashCollectionError::MalformedPayload)
+    );
+    assert_eq!(
         build_hash_collection_index(&[0, 0, 0, 0, 9], spec),
         Err(HashCollectionError::MalformedPayload)
     );
