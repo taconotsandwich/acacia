@@ -42,7 +42,6 @@ pub const ROW_BIN_LANES: &[(&str, &str)] = &[
     ("breadth.acacia-cli.editor-sessions", "acacia-play-child-bin"),
     ("breadth.acacia-import", "acacia-cli-bin"),
     ("breadth.acacia-import", "acacia-import-worker-bin"),
-    ("breadth.acacia-target-device-runner", "acacia-cli-bin"),
 ];
 
 /// One generated verifier step, which `acacia-dev-catalog` prints as the line
