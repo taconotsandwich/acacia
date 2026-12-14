@@ -9,8 +9,8 @@ Package: none. Zone: dev.
 - Owns `tests/features`, scenario tags/steps, isolated fixtures, host
   capability probes, and scenario adapters/drivers.
 - Runs `ExecutionTarget` scenarios selected by environment variables through
-  adapters (runtime, CLI, cargo, editor, GPU, loopback, .NET), oracles,
-  and direct assertion drivers.
+  adapters (runtime, CLI, cargo, GPU, loopback, .NET), oracles, and direct
+  assertion drivers.
 - Hosts cross-package integration tests and render-pass GPU benchmarks.
 
 ## Layout

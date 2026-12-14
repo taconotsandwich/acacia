@@ -1,10 +1,6 @@
 mod asset_server;
 mod cargo_process;
 mod cli_process;
-#[cfg(unix)]
-mod editor_ndjson_process;
-#[cfg(unix)]
-mod editor_session;
 mod environment;
 mod gpu_readback;
 mod input_frame;
@@ -28,10 +24,6 @@ pub use asset_server::AssetServerAdapter;
 pub(in crate::scenario) use cargo_process::CargoProcessAction;
 pub use cargo_process::CargoProcessAdapter;
 pub use cli_process::CliProcessAdapter;
-#[cfg(unix)]
-pub use editor_ndjson_process::EditorNdjsonProcessAdapter;
-#[cfg(unix)]
-pub use editor_session::EditorSessionAdapter;
 pub(in crate::scenario) use environment::{prepare_command_environment, set_controlled_command_path};
 pub use gpu_readback::GpuReadbackAdapter;
 pub use input_frame::InputFrameAdapter;

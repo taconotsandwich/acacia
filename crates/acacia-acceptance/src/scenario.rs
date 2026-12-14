@@ -7,7 +7,6 @@ mod plan;
 mod process_observation;
 mod processes;
 mod reviewed_cli;
-mod reviewed_editor;
 mod reviewed_gpu;
 mod reviewed_managed;
 mod reviewed_managed_sdk;
@@ -34,8 +33,6 @@ pub use adapters::{
     RuntimePlayAdapter, ScenarioAdapterResources, SemanticUiAdapter,
 };
 pub(in crate::scenario) use adapters::{CargoProcessAction, prepare_command_environment, set_controlled_command_path};
-#[cfg(unix)]
-pub use adapters::{EditorNdjsonProcessAdapter, EditorSessionAdapter};
 pub use oracles::{
     AppliedComponentRemovalProjection, AppliedReplicationEntryProjection, AppliedReplicationMessageProjection,
     ExpectedOnePumpReplication, MalformedPacketCounterObservation, NetworkHealthProjection, NetworkOracleError,
@@ -51,8 +48,6 @@ pub(in crate::scenario) use process_observation::read_bounded_regular_file;
 pub use processes::{ScenarioProcessId, ScenarioProcessRegistry};
 pub use reviewed_cli::ReviewedCliAssertion;
 pub(crate) use reviewed_cli::ReviewedCliDriver;
-pub use reviewed_editor::ReviewedEditorAssertion;
-pub(crate) use reviewed_editor::ReviewedEditorDriver;
 pub use reviewed_managed_sdk::ReviewedManagedSdkAssertion;
 pub(crate) use reviewed_managed_sdk::ReviewedManagedSdkDriver;
 pub use reviewed_native_scripts::ReviewedNativeScriptAssertion;
@@ -147,24 +142,6 @@ impl ScenarioScope {
         }
         if self.plan().metadata().adapters.contains(&ScenarioAdapter::CliProcess) {
             self.install_cli_process()?;
-        }
-        #[cfg(unix)]
-        if self
-            .plan()
-            .metadata()
-            .adapters
-            .contains(&ScenarioAdapter::EditorSession)
-        {
-            self.install_editor_session()?;
-        }
-        #[cfg(unix)]
-        if self
-            .plan()
-            .metadata()
-            .adapters
-            .contains(&ScenarioAdapter::EditorNdjsonProcess)
-        {
-            self.install_editor_ndjson_process()?;
         }
         if self.plan().metadata().adapters.contains(&ScenarioAdapter::GpuReadback) {
             self.install_gpu_readback()?;

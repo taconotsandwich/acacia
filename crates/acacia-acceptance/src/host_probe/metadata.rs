@@ -314,21 +314,10 @@ fn required_adapter_capabilities(adapters: &BTreeSet<ScenarioAdapter>) -> BTreeS
     if adapters.iter().any(|adapter| {
         matches!(
             adapter,
-            ScenarioAdapter::EditorNdjsonProcess
-                | ScenarioAdapter::ManagedCoreclr
-                | ScenarioAdapter::ManagedNativeaot
-                | ScenarioAdapter::GpuReadback
+            ScenarioAdapter::ManagedCoreclr | ScenarioAdapter::ManagedNativeaot | ScenarioAdapter::GpuReadback
         )
     }) {
         required.insert(ScenarioCapability::CompleteDescendantContainment);
-    }
-    if adapters.iter().any(|adapter| {
-        matches!(
-            adapter,
-            ScenarioAdapter::EditorSession | ScenarioAdapter::EditorNdjsonProcess
-        )
-    }) {
-        required.insert(ScenarioCapability::UnixEditorHost);
     }
     if adapters.contains(&ScenarioAdapter::ManagedCoreclr) {
         required.extend([ScenarioCapability::NativeFfi, ScenarioCapability::Dotnet]);

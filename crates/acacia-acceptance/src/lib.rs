@@ -56,18 +56,16 @@ pub use scenario::{
     LoopbackAdapter, LoopbackCloseStep, LoopbackReplicationSession, LoopbackSetupTransition,
     MalformedPacketCounterObservation, ManagedCoreclrAdapter, NavigationQueryAdapter, NetworkHealthProjection,
     NetworkOracleError, NetworkStateProjection, OnePumpReplicationObservation, QuadrantReadbackObservation,
-    ResizeReadbackObservation, ReviewedCliAssertion, ReviewedEditorAssertion, ReviewedManagedSdkAssertion,
-    ReviewedNativeScriptAssertion, ReviewedNostdAssertion, ReviewedRustFacadeAssertion, ReviewedRustFacadeExecution,
-    ReviewedRustFacadeProbe, Rgba8ReadbackProjection, RuntimeNode3dProjection, RuntimeNodeFileProjection,
-    RuntimePlayAdapter, RuntimeRootNodeProjection, RuntimeTransform3dProjection, RuntimeWorldRootsProjection,
-    ScenarioAdapterResources, ScenarioPlan, ScenarioProcessId, ScenarioProcessRegistry, ScenarioScope,
-    ScenarioTeardownFailure, ScenarioTeardownObservation, ScenarioTeardownPhase, ScenarioTeardownPhaseReport,
-    ScenarioTeardownReport, SemanticUiAdapter, project_complete_node_file, project_named_3d_node, project_world_roots,
+    ResizeReadbackObservation, ReviewedCliAssertion, ReviewedManagedSdkAssertion, ReviewedNativeScriptAssertion,
+    ReviewedNostdAssertion, ReviewedRustFacadeAssertion, ReviewedRustFacadeExecution, ReviewedRustFacadeProbe,
+    Rgba8ReadbackProjection, RuntimeNode3dProjection, RuntimeNodeFileProjection, RuntimePlayAdapter,
+    RuntimeRootNodeProjection, RuntimeTransform3dProjection, RuntimeWorldRootsProjection, ScenarioAdapterResources,
+    ScenarioPlan, ScenarioProcessId, ScenarioProcessRegistry, ScenarioScope, ScenarioTeardownFailure,
+    ScenarioTeardownObservation, ScenarioTeardownPhase, ScenarioTeardownPhaseReport, ScenarioTeardownReport,
+    SemanticUiAdapter, project_complete_node_file, project_named_3d_node, project_world_roots,
     qualify_malformed_packet_counter_atomicity, qualify_one_pump_replication, qualify_quadrant_readback,
     qualify_resize_readback,
 };
-#[cfg(unix)]
-pub use scenario::{EditorNdjsonProcessAdapter, EditorSessionAdapter};
 
 /// State threaded through the steps of one scenario.
 ///
@@ -86,7 +84,6 @@ pub struct AcceptanceWorld {
     pub snapshot: Option<NodeFile>,
     pub frame: u64,
     reviewed_cli: scenario::ReviewedCliDriver,
-    reviewed_editor: scenario::ReviewedEditorDriver,
     reviewed_managed_sdk: scenario::ReviewedManagedSdkDriver,
     reviewed_native_scripts: scenario::ReviewedNativeScriptDriver,
     reviewed_nostd: scenario::ReviewedNostdDriver,
@@ -102,7 +99,6 @@ impl Default for AcceptanceWorld {
             snapshot: Default::default(),
             frame: Default::default(),
             reviewed_cli: Default::default(),
-            reviewed_editor: Default::default(),
             reviewed_managed_sdk: Default::default(),
             reviewed_native_scripts: Default::default(),
             reviewed_nostd: Default::default(),

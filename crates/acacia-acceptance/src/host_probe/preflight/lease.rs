@@ -429,6 +429,7 @@ impl CapabilityProbeLease {
         Ok(Rc::clone(marker))
     }
 
+    #[cfg(test)]
     pub(crate) fn unix_editor_host(&self) -> Result<(String, String), String> {
         self.validate_access(ScenarioCapability::UnixEditorHost)?;
         let CapabilityLeaseOwner::UnixEditorHost(owner) = &self.owner else {

@@ -8,8 +8,6 @@ use super::adapters::{
     InstalledAdapterRegistry, LoopbackAdapter, ManagedCoreclrAdapter, NavigationQueryAdapter, RuntimePlayAdapter,
     SemanticUiAdapter,
 };
-#[cfg(unix)]
-use super::adapters::{EditorNdjsonProcessAdapter, EditorSessionAdapter};
 use super::native_worker_fixture::NativeWorkerFixture;
 use super::plan::ScenarioPlan;
 use super::processes::ScenarioProcessRegistry;
@@ -219,10 +217,6 @@ pub struct ScenarioScope {
     pub(super) asset_server: Option<AssetServerAdapter>,
     pub(super) cargo_process: Option<CargoProcessAdapter>,
     pub(super) cli_process: Option<CliProcessAdapter>,
-    #[cfg(unix)]
-    pub(super) editor_ndjson_process: Option<EditorNdjsonProcessAdapter>,
-    #[cfg(unix)]
-    pub(super) editor_session: Option<EditorSessionAdapter>,
     pub(super) gpu_readback: Option<GpuReadbackAdapter>,
     pub(super) input_frame: Option<InputFrameAdapter>,
     pub(super) loopback: Option<LoopbackAdapter>,
