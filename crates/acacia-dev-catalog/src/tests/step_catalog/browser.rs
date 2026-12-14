@@ -11,6 +11,7 @@ const BROWSER_TEST_MODULES: &[&str] = &[
     "audio_web_input::",
     "managed_web_project::",
     "server_images::server_images",
+    "web_export::",
 ];
 
 fn drives_the_browser(step: &CatalogStep, module: &str) -> bool {
@@ -74,14 +75,23 @@ fn a_browser_step_without_the_probe_is_named() {
         &["cargo", "test", "server_images::server_images"],
     );
     server.probes = vec!["oci-engine".to_owned(), "chrome-for-testing".to_owned()];
+    let mut web_export = catalog_step("web.cli-export", Some("libtest"), &["cargo", "test", "web_export::"]);
+    web_export.probes = vec!["chrome-for-testing".to_owned(), "gpu-adapter-any".to_owned()];
     let plain = catalog_step("fast.rustfmt", None, &["cargo", "fmt", "--check"]);
 
     assert_eq!(
-        unprobed(&[audio.clone(), input.clone(), managed, server.clone(), plain.clone()]),
+        unprobed(&[
+            audio.clone(),
+            input.clone(),
+            managed,
+            server.clone(),
+            web_export.clone(),
+            plain.clone()
+        ]),
         ["web.project-tests-managed"]
     );
     assert_eq!(
-        unprobed(&[audio, input, server, plain]),
+        unprobed(&[audio, input, server, web_export, plain]),
         ["no step runs managed_web_project::"]
     );
 }

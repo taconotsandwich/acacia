@@ -49,3 +49,13 @@ web-audio-output-state: web-fixture-wasm-bindgen
 [metadata("fixtures=wasm-bindgen")]
 web-audio-input-state: web-fixture-wasm-bindgen
     cargo test --locked -p acacia-audio --features dimension-2d,dimension-3d --test integration audio_web_input:: -- --ignored --nocapture
+
+# Export a Web game through the shipped CLI, validate its bundle contracts, and render a frame in Chrome.
+[private, group("gpu")]
+[metadata("id=web.cli-export", "timeout=1800", "host=web", "probe=chrome-for-testing,gpu-adapter-any", "resource=gpu,acacia-cli-bin", "kind=libtest", "needs=chrome-for-testing", "packages=acacia-rendering2d,acacia-window")]
+[env("ACACIA_REQUIRE_GPU", "1")]
+[env("ACACIA_GPU_TEST_ADAPTER", "any")]
+[env("LP_NUM_THREADS", "0")]
+[metadata("fixtures=import-worker,wasm-bindgen")]
+web-cli-export: import-fixture-worker web-fixture-wasm-bindgen
+    cargo test --no-fail-fast --locked -p acacia-cli --no-default-features --features build,acacia-rendering2d,acacia-window --test integration -- web_export:: --ignored --nocapture
