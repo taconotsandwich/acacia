@@ -458,3 +458,86 @@ fn an_awake_that_disables_itself_suppresses_the_attach_on_enable() {
         "no unpaired OnDisable is owed at teardown"
     );
 }
+
+static RETRY_LOG: Mutex<Vec<&'static str>> = Mutex::new(Vec::new());
+
+#[derive(Default, Clone)]
+struct RetryProbe {
+    updates: u32,
+}
+
+impl DeserializeFields for RetryProbe {
+    fn acacia_deserialize_fields(&mut self, _fields: &AuthoredScriptFields) -> Result<(), AuthoredFieldError> {
+        Ok(())
+    }
+}
+
+impl Awake for RetryProbe {
+    fn awake(&mut self, _cx: &mut ScriptCtx) {
+        RETRY_LOG.lock().unwrap().push("Awake");
+    }
+}
+
+impl OnEnable for RetryProbe {
+    fn on_enable(&mut self, _cx: &mut ScriptCtx) {
+        RETRY_LOG.lock().unwrap().push("OnEnable");
+    }
+}
+
+impl crate::callbacks::Start for RetryProbe {
+    fn start(&mut self, _cx: &mut ScriptCtx) {
+        RETRY_LOG.lock().unwrap().push("Start");
+    }
+}
+
+impl Update for RetryProbe {
+    fn update(&mut self, _cx: &mut ScriptCtx) {
+        self.updates += 1;
+        RETRY_LOG.lock().unwrap().push("Update");
+    }
+}
+
+#[test]
+fn missing_column_retries_and_runs_lifecycle_once_registered() {
+    RETRY_LOG.lock().unwrap().clear();
+
+    let records = [record!(RetryProbe, "test_game::RetryProbe")];
+    let mut registry = registry_of(&records);
+    let (mut world, pending_id) = world_for(&mut registry, false);
+    world.insert_resource(acacia_script_time::time::TimeResource::default());
+
+    let entity = world.spawn();
+    stage(&mut world, entity, &[("test_game::RetryProbe", b"", true)]);
+
+    // Frame 1: column missing -> failure recorded, name preserved for retry, 0 updates.
+    let frame1 = attach_pending_native_scripts(&mut world, &registry);
+    assert_eq!(frame1.attached, 0);
+    assert_eq!(frame1.failed(), 1);
+    assert_eq!(frame1.failures[0].entity, entity);
+    assert_eq!(frame1.failures[0].script, "test_game::RetryProbe");
+    assert_eq!(frame1.failures[0].error, NativeAttachError::ColumnNotRegistered);
+    assert_eq!(
+        pending_names(&world, entity, pending_id),
+        vec!["test_game::RetryProbe".to_string()]
+    );
+    let stage1 = crate::runners::run_native_update(&mut world, &registry);
+    assert_eq!(stage1.invoked, 0);
+    assert!(RETRY_LOG.lock().unwrap().is_empty());
+
+    // Frame 2: register column -> retry attaches, consumes pending fields, runs Start + Update once.
+    register_script_components(&mut world, &mut registry).expect("register script column");
+    let frame2 = attach_pending_native_scripts(&mut world, &registry);
+    assert_eq!(frame2.attached, 1);
+    assert!(frame2.failures.is_empty());
+    assert!(pending_names(&world, entity, pending_id).is_empty());
+
+    let stage2 = crate::runners::run_native_update(&mut world, &registry);
+    assert_eq!(stage2.invoked, 1);
+    let cid = registry
+        .get(ScriptTypeId::from_name("test_game::RetryProbe"))
+        .unwrap()
+        .component_type_id()
+        .unwrap();
+    assert_eq!(script::<RetryProbe>(&world, entity, cid).updates, 1);
+    assert_eq!(*RETRY_LOG.lock().unwrap(), vec!["Awake", "OnEnable", "Start", "Update"]);
+}
