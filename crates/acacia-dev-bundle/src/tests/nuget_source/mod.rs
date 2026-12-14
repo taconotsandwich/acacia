@@ -168,3 +168,16 @@ fn dotnet_nuget_lists_registered_source_from_isolated_configfile() {
     assert!(stdout.contains("Acacia [Enabled]"), "{stdout}");
     assert!(stdout.contains(&source.display().to_string()), "{stdout}");
 }
+
+#[test]
+fn expand_to_whole_line_preserves_trailing_text_without_newline() {
+    let text = "  <add key=\"Acacia\" value=\"/sdk\" />x";
+    let start = text.find('<').unwrap();
+    let end = text.find('x').unwrap();
+    assert_eq!(expand_to_whole_line(text, start, end), (start, end));
+
+    let whole = "  <add key=\"Acacia\" value=\"/sdk\" />\r\n";
+    let whole_start = whole.find('<').unwrap();
+    let whole_end = whole.find('\r').unwrap();
+    assert_eq!(expand_to_whole_line(whole, whole_start, whole_end), (0, whole.len()));
+}

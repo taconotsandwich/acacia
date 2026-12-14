@@ -405,3 +405,20 @@ fn package_macos_app_rejects_missing_app_or_host_tools() {
     let result = package_macos_app(temp.path(), &temp.path().join("missing.app"), &options);
     assert!(result.is_err());
 }
+
+#[test]
+fn notarize_skips_without_profile_and_fails_with_unconfigured_profile() {
+    let temp = tempfile::tempdir().unwrap();
+    let dmg = temp.path().join("missing.dmg");
+    let skipped = MacosPackageOptions {
+        signing_identity: "-",
+        notarize_profile: None,
+    };
+    notarize(temp.path(), &skipped, &dmg).unwrap();
+
+    let requested = MacosPackageOptions {
+        signing_identity: "Developer ID Application: Acacia",
+        notarize_profile: Some("acacia-missing-notarize-profile"),
+    };
+    assert!(notarize(temp.path(), &requested, &dmg).is_err());
+}
