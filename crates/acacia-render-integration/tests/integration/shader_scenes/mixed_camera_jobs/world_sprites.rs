@@ -73,7 +73,7 @@ fn a_3d_renderer_that_turns_world_sprites_off_draws_no_world_sprites() {
             [Pixel::Reddish, Pixel::Bluish, Pixel::Reddish],
         ),
     ] {
-        let got = world_space_pixels(&gpu, 1, &unlit_blue(), &[], extra);
+        let got = world_space_pixels(&gpu, 1, &unlit_blue(), None, &[], extra);
         assert!(
             want.iter().zip(got).all(|(want, got)| want.matches(got)),
             "{case}: got {got:?}, want {want:?}"

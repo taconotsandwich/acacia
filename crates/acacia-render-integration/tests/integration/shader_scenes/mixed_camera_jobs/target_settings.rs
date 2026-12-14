@@ -12,7 +12,7 @@ use acacia_material::{CameraUniformBuffer, Material, SkyboxPipelineRes};
 use acacia_mesh::primitives::cube_mesh;
 use acacia_render::material::{MaterialInstance, MaterialInstanceDescriptor, MaterialShader, MaterialShaderDescriptor};
 use acacia_render::{
-    CameraClearMode, RenderPipeline, RenderPipelineSettings, RenderTargetConfig, RenderTargetSettings,
+    CameraClearMode, RenderPipeline, RenderPipelineSettings, RenderTargetConfig, RenderTargetSettings, RenderingPath,
 };
 use acacia_render3d::skybox::Skybox;
 use acacia_render3d::{Camera3D, MaterialId, MeshFilter3D, MeshRenderer3D};
@@ -25,9 +25,6 @@ use super::{
     Extra, NO_EXTRA, Pixel, fill_green, glowing_blue, loaded, pixel, render, shader_backend, unlit_blue,
     world_space_app, world_space_pixels,
 };
-
-/// The features an unshadowed forward path draws without.
-const FORWARD: [&str; 3] = ["acacia::gbuffer", "acacia::deferred_lighting", "acacia::shadow_csm"];
 
 /// A red sky in place of the Camera3D's red clear, which a skybox clears
 /// black, so the sky shows only where the skybox pass draws.
@@ -51,13 +48,12 @@ const PROJECT_MATERIAL_BOX: Extra = Extra {
 fn pixels_after_switching_to_4x<M: Material + Clone>(
     gpu: &GpuDevice,
     box_material: &M,
-    disabled: &[&str],
+    path: Option<RenderingPath>,
     extra: Extra,
 ) -> [[u8; 4]; 3] {
     let (mut app, target, _, _) = world_space_app(gpu, 1, box_material.clone(), extra);
-    let pipeline = app.world.resource_mut::<RenderPipeline>();
-    for &id in disabled {
-        pipeline.set_feature_enabled(id, false);
+    if let Some(path) = path {
+        app.world.resource_mut::<RenderPipeline>().shape_for(Some(path));
     }
     render(&mut app, &target, gpu);
     let settings = RenderPipelineSettings {
@@ -75,21 +71,21 @@ fn pixels_after_switching_to_4x<M: Material + Clone>(
 }
 
 /// Check that the [`world_space_pixels`] with the box drawn in
-/// `box_material`, the features `disabled` turned off and what `extra` adds
+/// `box_material`, the pipeline shaped for `path` and what `extra` adds
 /// are the same after switching to 4x as at 1x, where they are `want`.
 fn check_same_after_switching_to_4x<M: Material + Clone>(
     gpu: &GpuDevice,
     box_material: &M,
-    disabled: &[&str],
+    path: Option<RenderingPath>,
     extra: Extra,
     want: [Pixel; 3],
 ) {
-    let single = world_space_pixels(gpu, 1, box_material, disabled, extra);
+    let single = world_space_pixels(gpu, 1, box_material, path, &[], extra);
     assert!(
         want.iter().zip(single).all(|(want, got)| want.matches(got)),
         "got {single:?} at 1x, want {want:?}"
     );
-    assert_eq!(pixels_after_switching_to_4x(gpu, box_material, disabled, extra), single);
+    assert_eq!(pixels_after_switching_to_4x(gpu, box_material, path, extra), single);
 }
 
 #[test]
@@ -99,7 +95,7 @@ fn a_forward_camera3d_renders_the_same_after_switching_to_4x_multisampling() {
     };
     // The forward path, as in the test drawing it at 4x from the start.
     let want = [Pixel::Reddish, Pixel::Bluish, Pixel::ToneMappedWhite];
-    check_same_after_switching_to_4x(&gpu, &unlit_blue(), &FORWARD, NO_EXTRA, want);
+    check_same_after_switching_to_4x(&gpu, &unlit_blue(), Some(RenderingPath::Forward), NO_EXTRA, want);
 }
 
 #[test]
@@ -108,7 +104,7 @@ fn a_deferred_camera3d_renders_the_same_after_switching_to_4x_multisampling() {
         return;
     };
     let want = [Pixel::Reddish, Pixel::Bluish, Pixel::ToneMappedWhite];
-    check_same_after_switching_to_4x(&gpu, &glowing_blue(), &[], NO_EXTRA, want);
+    check_same_after_switching_to_4x(&gpu, &glowing_blue(), None, NO_EXTRA, want);
 }
 
 #[test]
@@ -117,7 +113,7 @@ fn a_forward_camera3d_draws_its_skybox_the_same_after_switching_to_4x_multisampl
         return;
     };
     let want = [Pixel::Reddish, Pixel::Bluish, Pixel::ToneMappedWhite];
-    check_same_after_switching_to_4x(&gpu, &unlit_blue(), &FORWARD, RED_SKY, want);
+    check_same_after_switching_to_4x(&gpu, &unlit_blue(), Some(RenderingPath::Forward), RED_SKY, want);
 }
 
 #[test]
@@ -126,7 +122,7 @@ fn a_deferred_camera3d_draws_its_skybox_the_same_after_switching_to_4x_multisamp
         return;
     };
     let want = [Pixel::Reddish, Pixel::Bluish, Pixel::ToneMappedWhite];
-    check_same_after_switching_to_4x(&gpu, &glowing_blue(), &[], RED_SKY, want);
+    check_same_after_switching_to_4x(&gpu, &glowing_blue(), None, RED_SKY, want);
 }
 
 #[test]
@@ -135,7 +131,13 @@ fn a_forward_camera3d_draws_a_project_material_the_same_after_switching_to_4x_mu
         return;
     };
     let want = [Pixel::Reddish, Pixel::Bluish, Pixel::Bluish];
-    check_same_after_switching_to_4x(&gpu, &unlit_blue(), &FORWARD, PROJECT_MATERIAL_BOX, want);
+    check_same_after_switching_to_4x(
+        &gpu,
+        &unlit_blue(),
+        Some(RenderingPath::Forward),
+        PROJECT_MATERIAL_BOX,
+        want,
+    );
 }
 
 #[test]
@@ -144,7 +146,7 @@ fn a_deferred_camera3d_draws_a_project_material_the_same_after_switching_to_4x_m
         return;
     };
     let want = [Pixel::Reddish, Pixel::Bluish, Pixel::Bluish];
-    check_same_after_switching_to_4x(&gpu, &glowing_blue(), &[], PROJECT_MATERIAL_BOX, want);
+    check_same_after_switching_to_4x(&gpu, &glowing_blue(), None, PROJECT_MATERIAL_BOX, want);
 }
 
 /// Give the app a skybox of a red cubemap, built for the app's targets the

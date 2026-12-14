@@ -3,17 +3,15 @@ use super::*;
 use acacia_render::{CameraViewport, EnvironmentEffects};
 
 fn camera_effects_stay_in_their_own_jobs(gpu: &GpuDevice) {
-    for disabled in [&[][..], &FORWARD[..]] {
-        check_camera_effects(gpu, disabled);
+    for path in [None, Some(RenderingPath::Forward)] {
+        check_camera_effects(gpu, path);
     }
 }
 
-fn check_camera_effects(gpu: &GpuDevice, disabled: &[&str]) {
+fn check_camera_effects(gpu: &GpuDevice, path: Option<RenderingPath>) {
     let (mut app, target, left, _) = world_space_app(gpu, 1, unlit_blue(), RED_SKY);
-    for &id in disabled {
-        app.world
-            .resource_mut::<RenderPipeline>()
-            .set_feature_enabled(id, false);
+    if let Some(path) = path {
+        app.world.resource_mut::<RenderPipeline>().shape_for(Some(path));
     }
     let mut right_camera = {
         let camera = app.world.get_component_mut::<Camera3D>(left).unwrap();
@@ -74,7 +72,7 @@ fn check_camera_effects(gpu: &GpuDevice, disabled: &[&str]) {
                     };
                     assert!(
                         want.matches(got),
-                        "disabled={disabled:?}, samples={samples}, scale={scale}, frame={frame}, viewport={viewport}, \
+                        "path={path:?}, samples={samples}, scale={scale}, frame={frame}, viewport={viewport}, \
                          masks={masks:?}: got {got:?}, want {want:?}",
                     );
                 }

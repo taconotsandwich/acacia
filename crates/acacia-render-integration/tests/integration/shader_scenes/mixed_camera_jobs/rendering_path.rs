@@ -166,13 +166,13 @@ fn enabled_ids(gpu: &GpuDevice, extra: Extra) -> Vec<&'static str> {
 /// what `extra` adds are the ones drawn with what `unauthored` adds, the
 /// plugins' deferred pipeline.
 fn check_same_as(gpu: &GpuDevice, extra: Extra, unauthored: Extra) {
-    let want = world_space_pixels(gpu, 1, &glowing_blue(), &[], unauthored);
+    let want = world_space_pixels(gpu, 1, &glowing_blue(), None, &[], unauthored);
     let looks = [Pixel::Reddish, Pixel::Bluish, Pixel::ToneMappedWhite];
     assert!(
         looks.iter().zip(want).all(|(looks, got)| looks.matches(got)),
         "got {want:?} unauthored, want {looks:?}"
     );
-    assert_eq!(world_space_pixels(gpu, 1, &glowing_blue(), &[], extra), want);
+    assert_eq!(world_space_pixels(gpu, 1, &glowing_blue(), None, &[], extra), want);
 }
 
 #[test]

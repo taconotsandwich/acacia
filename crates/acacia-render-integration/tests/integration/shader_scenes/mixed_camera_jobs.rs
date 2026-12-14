@@ -9,7 +9,8 @@ use acacia_gpu::{GpuDevice, TextureStore};
 use acacia_material::{Material, MaterialStore, UnlitMaterial};
 use acacia_mesh::primitives::cube_mesh;
 use acacia_render::{
-    CameraClearMode, FrameTarget, FrameTargetDescriptor, RenderPipeline, RenderTargetSettings, ScreenSize,
+    CameraClearMode, FrameTarget, FrameTargetDescriptor, RenderPipeline, RenderTargetSettings, RenderingPath,
+    ScreenSize,
 };
 use acacia_render2d::{
     Camera2D, InterleavedCamera2DPlugin, PixelsPerUnit, RenderPlugin2D, Sprite, SpritePlugin, SpriteRenderer,
@@ -484,16 +485,21 @@ fn a_camera3d_tone_maps_its_sprites_as_it_tone_maps_meshes_of_their_colour() {
 
 /// The pixels left of the box, on it and on the sprite that the Camera3D of
 /// [`world_space_app`] renders at `samples` per pixel, with the box drawn in
-/// `box_material`, the features `disabled` turned off and what `extra` adds.
+/// `box_material`, the pipeline shaped for `path`, the features `disabled`
+/// turned off and what `extra` adds.
 fn world_space_pixels<M: Material + Clone>(
     gpu: &GpuDevice,
     samples: u32,
     box_material: &M,
+    path: Option<RenderingPath>,
     disabled: &[&str],
     extra: Extra,
 ) -> [[u8; 4]; 3] {
     let (mut app, target, _, _) = world_space_app(gpu, samples, box_material.clone(), extra);
     let pipeline = app.world.resource_mut::<RenderPipeline>();
+    if let Some(path) = path {
+        pipeline.shape_for(Some(path));
+    }
     for &id in disabled {
         pipeline.set_feature_enabled(id, false);
     }
@@ -534,11 +540,9 @@ fn a_forward_camera3d_renders_the_same_under_4x_multisampling() {
     let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
         return;
     };
-    // The forward path, unshadowed: no deferred features, nor the shadow
-    // atlas. The box hides the sprite's left half in every sample.
-    let disabled = ["acacia::gbuffer", "acacia::deferred_lighting", "acacia::shadow_csm"];
+    // The forward path: the box hides the sprite's left half in every sample.
     let want = [Pixel::Reddish, Pixel::Bluish, Pixel::ToneMappedWhite];
-    check_same_under_4x(&gpu, &unlit_blue(), &disabled, NO_EXTRA, want);
+    check_same_under_4x(&gpu, &unlit_blue(), Some(RenderingPath::Forward), &[], NO_EXTRA, want);
 }
 
 #[test]
@@ -549,5 +553,5 @@ fn a_deferred_camera3d_renders_the_same_under_4x_multisampling() {
     // A box the gbuffer pass draws and the deferred lighting pass shades, in
     // front of the sprite.
     let want = [Pixel::Reddish, Pixel::Bluish, Pixel::ToneMappedWhite];
-    check_same_under_4x(&gpu, &glowing_blue(), &[], NO_EXTRA, want);
+    check_same_under_4x(&gpu, &glowing_blue(), None, &[], NO_EXTRA, want);
 }
