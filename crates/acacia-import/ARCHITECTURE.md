@@ -139,8 +139,8 @@ savepoint, folds changes into `ImportOutcome`s and emits root
 - `tests/integration/` exercises `acacia-import-worker` end-to-end across
   worker contracts, package importers (`import_*`) and `tests/fixtures/import_model_parity/`.
 - Steps: `breadth.acacia-import` (`import-worker-fixtures`),
-  `breadth.acacia-import.shader-compiler`, `isolation.import-default-check`,
-  `isolation.editor-only-lint`.
+  `breadth.acacia-import.shader-compiler`, `import.graph-pipeline`, `import.model-parity`,
+  `import.sprite`, `import.terrain`, `import.ui-documents`, `isolation.import-default-check`, `isolation.editor-only-lint`.
 
 ## Entry points
 
