@@ -35,3 +35,32 @@ fn project_settings_categories_expose_provider_defaults_for_unset_keys() {
     );
     assert_eq!(session.project_setting("editor/auto_refresh").as_deref(), Some("true"));
 }
+
+#[test]
+fn report_native_script_refresh_logs_not_built_and_refresh_errors() {
+    crate::initialize_editor_registry();
+    let (_, mut session) = empty_editor().unwrap();
+    let baseline = session.snapshot().console_entries.len();
+
+    report_native_script_refresh(
+        &mut session,
+        Ok(NativeScriptManifestRefresh::NotBuilt {
+            plugin: "demo".to_string(),
+        }),
+    );
+    report_native_script_refresh(&mut session, Err("manifest unreadable".to_string()));
+
+    let added = &session.snapshot().console_entries[baseline..];
+    assert_eq!(added.len(), 2, "{added:?}");
+    assert!(
+        added[0]
+            .message
+            .contains("Rust plugin 'demo' has published no script manifest")
+    );
+    assert_eq!(added[0].source, "scripting");
+    assert_eq!(
+        added[1].message,
+        "Rust script manifest refresh failed: manifest unreadable"
+    );
+    assert_eq!(added[1].source, "scripting");
+}

@@ -16,6 +16,8 @@ mod gizmos;
 mod inspectors;
 #[path = "rust_extensions/processors.rs"]
 mod processors;
+#[path = "rust_extensions/settings_pages.rs"]
+mod settings_pages;
 #[path = "rust_extensions/tools.rs"]
 mod tools;
 #[path = "rust_extensions/window_restart.rs"]

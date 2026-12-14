@@ -368,5 +368,23 @@ fn headless_services_capture_tracing_warnings_for_console_queries() {
     });
 }
 
+#[test]
+fn read_play_input_registers_pumps_forwarded_to_the_session() {
+    struct CountingPump(std::rc::Rc<std::cell::Cell<usize>>);
+    impl crate::play_input::PlayInputPump for CountingPump {
+        fn forward(&mut self, _session: &mut EditorSession) {
+            self.0.set(self.0.get() + 1);
+        }
+    }
+
+    crate::initialize_editor_registry();
+    let services = crate::editor_services::fixture::services_for_session(EditorSession::new());
+    let calls = std::rc::Rc::new(std::cell::Cell::new(0));
+    services.read_play_input(Box::new(CountingPump(std::rc::Rc::clone(&calls))));
+    services.forward_play_input();
+    assert_eq!(calls.get(), 1);
+    services.shutdown();
+}
+
 #[path = "editor_services/headless_instanced.rs"]
 mod headless_instanced;

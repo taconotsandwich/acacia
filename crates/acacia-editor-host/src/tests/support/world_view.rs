@@ -108,6 +108,12 @@ pub struct TestWorldView {
     pub(crate) fail_import_store_mount: bool,
     /// How many times `reload_world` or `reload_runtime_world` ran on this view.
     pub(crate) reload_count: Rc<Cell<usize>>,
+    /// When set, `pipelines_need_frame` reports pending render work.
+    pub(crate) pipelines_need_frame: Rc<Cell<bool>>,
+    /// Return value for `frame_node_bounds`.
+    pub(crate) frame_bounds_result: bool,
+    /// Last `(center, extents)` passed to `frame_node_bounds`.
+    pub(crate) framed_bounds: Rc<Cell<Option<(Vec3, Vec3)>>>,
 }
 
 impl TestWorldView {
@@ -142,6 +148,9 @@ impl TestWorldView {
             project_root: None,
             fail_import_store_mount: false,
             reload_count: Rc::default(),
+            pipelines_need_frame: Rc::default(),
+            frame_bounds_result: false,
+            framed_bounds: Rc::default(),
         }
     }
 
@@ -276,8 +285,9 @@ impl WorldView for TestWorldView {
         false
     }
 
-    fn frame_node_bounds(&mut self, _node_id: &str, _center: Vec3, _extents: Vec3) -> bool {
-        false
+    fn frame_node_bounds(&mut self, _node_id: &str, center: Vec3, extents: Vec3) -> bool {
+        self.framed_bounds.set(Some((center, extents)));
+        self.frame_bounds_result
     }
 
     fn frame_origin(&mut self) {
@@ -331,7 +341,7 @@ impl WorldView for TestWorldView {
     }
 
     fn pipelines_need_frame(&self) -> bool {
-        false
+        self.pipelines_need_frame.get()
     }
 
     fn poll_pending_frame(&mut self) -> Option<Vec<u8>> {

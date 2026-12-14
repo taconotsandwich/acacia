@@ -25,7 +25,9 @@ acacia-audio-spatial	crates/acacia-audio-spatial/src/reverb_snapshot.rs:226:5: r
 acacia-audio-spatial	crates/acacia-audio-spatial/src/spatial/listeners.rs:68:13: replace || with && in AudioListener::validate	equivalent	non-finite axis normalizes to zero, the cross term rejects
 acacia-audio-voice	crates/acacia-audio-voice/src/stream/restart.rs:160:31: replace - with + in decode_prefix	production	dead guard: every in-tree decoder caps its count at max_frames; no decoder can be injected
 acacia-benchmark-support	crates/acacia-benchmark-support/src/instructions.rs:26:9: replace <impl Measurement for Instructions>::zero -> Duration with Default::default()	equivalent	Duration::default() is Duration::ZERO
+acacia-editor-host	crates/acacia-editor-host/src/world_view/light_handles.rs:104:15: replace < with <= in nearest_along	equivalent	near the epsilon, 1 - cosine^2 is a multiple of 2^-24 and never equals the f32 1e-6
 acacia-editor-play	crates/acacia-editor-play/src/backend.rs:66:9: replace PlayModeBackend::cursor -> PlayCursor with Default::default()	equivalent	the default body is PlayCursor::default()
+acacia-editor-play	crates/acacia-editor-play/src/backend.rs:71:9: replace PlayModeBackend::text_input -> PlayTextInput with Default::default()	equivalent	the default body is PlayTextInput::default()
 acacia-editor-protocol	crates/acacia-editor-protocol/src/viewport.rs:85:29: replace | with ^ in ToolModifiers::bits	equivalent	disjoint bits
 acacia-editor-rs	crates/acacia-editor-rs/src/session.rs:171:13: delete match arm "graphValidate" in EditorPluginSession::call	equivalent	inside a #[cfg(feature = "graph")] arm the gate's build drops; the per-function probe cannot see a statement-level cfg
 acacia-environment	crates/acacia-environment/src/atmosphere_luts/gpu.rs:243:31: replace | with ^ in uniform_buffer	equivalent	BufferUsages flags are disjoint bits, so | and ^ build the same mask

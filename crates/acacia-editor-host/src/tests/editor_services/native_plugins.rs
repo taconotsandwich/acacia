@@ -514,3 +514,14 @@ fn a_built_library_runs_in_the_editor_until_it_is_replaced() {
     assert_eq!(fixture.events(), ["unload"]);
     fixture.reports();
 }
+
+#[test]
+fn extension_events_stay_disconnected_when_no_plugin_has_subscriptions() {
+    let fixture = Fixture::new();
+    let (_project, services) = fixture.project();
+    services
+        .install_extensions(crate::managed_editor::LoadedEditorDeclarations::default())
+        .expect("install empty declarations");
+    assert!(!services.editor_events.deliver(services.session()));
+    services.shutdown_extensions();
+}

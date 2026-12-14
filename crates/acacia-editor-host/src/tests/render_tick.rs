@@ -557,3 +557,100 @@ fn set_viewport_gizmo_pivot_forwards_pivot_mode_to_the_viewport() {
     assert_eq!(gizmo_pivot.get(), Some(GizmoPivotMode::Pivot));
     render.shutdown();
 }
+
+#[test]
+fn export_trace_range_returns_snapshot_empty_inverted_or_ranged_chrome_trace() {
+    use crate::world_view::WorldView;
+
+    let mut viewport = TestWorldView::new(1, 1);
+    let world_file = acacia_node::NodeFile {
+        header: acacia_node::NodeHeader {
+            id: uuid::Uuid::new_v4(),
+            name: "World".to_string(),
+            format_version: acacia_node::NODE_FILE_FORMAT,
+            settings: acacia_node::NodeSettings::default(),
+        },
+        nodes: vec![acacia_node::NodeData {
+            id: uuid::Uuid::new_v4(),
+            name: "World".into(),
+            order: 0,
+            parent: None,
+            dimension: Some("3d".into()),
+            transform_3d: Some(acacia_node::TransformData3D::default()),
+            transform_2d: None,
+            components: acacia_binary::Table::new(),
+            scripts: acacia_binary::Table::new(),
+            refs: Default::default(),
+            instance: None,
+            overrides: None,
+        }],
+    };
+    viewport.reload_world(&world_file).unwrap();
+    let mut app = acacia_app::App::new();
+    app.add_plugin(acacia_app::ProfilerPlugin);
+    app.world
+        .resource_mut::<acacia_app::ProfilerStateRes>()
+        .0
+        .push(acacia_profiler::ProfilerFrame {
+            frame_number: 1,
+            total_us: 1_250.0,
+            dropped_spans: 0,
+            phases: acacia_profiler::PhaseTimings::default(),
+            systems: vec![],
+            spans: vec![],
+            counters: vec![],
+            gauges: vec![],
+            gpu_passes: vec![],
+        });
+    if let Some(world) = viewport.world_mut() {
+        let config = app.world.remove_resource::<acacia_app::ProfilerConfigRes>().unwrap();
+        let state = app.world.remove_resource::<acacia_app::ProfilerStateRes>().unwrap();
+        world.insert_resource(config);
+        world.insert_resource(state);
+    }
+
+    let render = RenderCoordinator::new(
+        Some(VisibleRenderers {
+            viewport: Box::new(viewport),
+            asset_preview: Box::new(TestWorldView::new(1, 1)),
+            game_view: Box::new(TestWorldView::new(1, 1)),
+        }),
+        0,
+    );
+    assert_eq!(render.export_trace_range(0, u64::MAX), "[]");
+    assert_eq!(render.export_trace_range(5, 1), "[]");
+    let ranged = render.export_trace_range(1, 1);
+    let parsed: serde_json::Value = serde_json::from_str(&ranged).expect("ranged chrome trace must be valid json");
+    assert!(parsed.get("traceEvents").is_some() || parsed.is_array(), "{ranged}");
+    render.shutdown();
+}
+
+#[test]
+fn game_view_pipelines_needing_a_frame_drive_continuous_rendering_when_idle() {
+    let game_view = TestWorldView::new(1, 1);
+    let pipelines_need_frame = std::rc::Rc::clone(&game_view.pipelines_need_frame);
+    let render = RenderCoordinator::new(
+        Some(VisibleRenderers {
+            viewport: Box::new(TestWorldView::new(1, 1)),
+            asset_preview: Box::new(TestWorldView::new(1, 1)),
+            game_view: Box::new(game_view),
+        }),
+        0,
+    );
+    let mut session = free_size_session(Backend::default());
+    let mut dock = DockState::new();
+    dock.select_panel(GAME_VIEW);
+    let size = Some(RenderBufferMetrics::new(320, 180, 1.0));
+
+    let measured = tick_game_view(&render, &mut session, &dock, size);
+    assert_eq!(game_view_frame_size(&measured), Some((320, 180)));
+
+    let idle = tick_game_view(&render, &mut session, &dock, size);
+    assert_eq!(game_view_frame_size(&idle), None);
+
+    pipelines_need_frame.set(true);
+    let driven = tick_game_view(&render, &mut session, &dock, size);
+    assert_eq!(game_view_frame_size(&driven), Some((320, 180)));
+    assert!(driven.surfaces.renderer_advanced);
+    render.shutdown();
+}

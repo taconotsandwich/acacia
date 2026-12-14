@@ -270,3 +270,42 @@ fn host_success_values_keep_the_canonical_launcher_shapes() {
         Some(EditorHostValue::List(projects)) if projects.len() == 1
     ));
 }
+
+#[test]
+fn open_recent_handles_missing_and_valid_projects_according_to_directory_status() {
+    let temp = tempfile::tempdir().expect("tempdir");
+    let coordinator = ProjectWindowCoordinator::new(temp.path().join("missing-editor"));
+    let mut session = isolated_session(&temp);
+
+    let missing = temp.path().join("missing-project");
+    let missing_update = coordinator.open_recent(&mut session, &missing, None);
+    let missing_notice = missing_update
+        .notice
+        .expect("missing recent project must show a notice");
+    assert_eq!(missing_notice.title, "Open Recent Project");
+    assert!(missing_notice.message.contains("no longer available"));
+    assert!(missing_update.refresh_recents);
+
+    let valid = temp.path().join("valid-project");
+    acacia_project::scaffold::create_project(&valid, "valid", acacia_project::scaffold::ScaffoldOptions::default())
+        .expect("scaffold recent project");
+    let valid = valid.canonicalize().expect("canonical recent project path");
+    let already_open = coordinator.open_recent(&mut session, &valid, Some(&valid));
+    assert!(
+        already_open.notice.is_none(),
+        "{}",
+        already_open
+            .notice
+            .as_ref()
+            .map(|notice| notice.message.as_str())
+            .unwrap_or("")
+    );
+    assert!(!already_open.refresh_recents);
+    assert!(
+        session
+            .snapshot()
+            .console_entries
+            .iter()
+            .any(|entry| entry.message.contains("Project is already open."))
+    );
+}

@@ -44,3 +44,10 @@ fn every_game_view_preset_resolves_against_landscape_portrait_and_small_panels()
         assert!(game_view_render_metrics(None, size, 1.0).is_none());
     }
 }
+
+#[test]
+fn viewport_surface_metrics_rejects_sub_unit_logical_dimensions() {
+    assert_eq!(ViewportSurfaceMetrics::from_logical(0.5, 64.0, 1.0), None);
+    assert_eq!(ViewportSurfaceMetrics::from_logical(64.0, 0.5, 1.0), None);
+    assert!(ViewportSurfaceMetrics::from_logical(1.0, 1.0, 1.0).is_some());
+}

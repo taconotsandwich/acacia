@@ -50,3 +50,30 @@ fn asset_preview_target_asset_ignores_non_node_selection_even_if_node_exists() {
     };
     assert!(asset_preview_target_asset(&selection, &snapshot).is_none());
 }
+
+#[test]
+fn asset_preview_target_asset_returns_matching_structure_or_selected_node_asset() {
+    crate::initialize_editor_registry();
+    let mut snapshot = EditorSession::new().snapshot();
+    snapshot.assets = vec![
+        acacia_editor::state::AssetEntry::new("node-id", "node", "acacia.node.nodeasset", "assets/scene.acacia"),
+        acacia_editor::state::AssetEntry::new("tex-id", "tex", "acacia.image.texture", "assets/albedo.png"),
+    ];
+
+    snapshot.selected_asset_id.clear();
+    let selection = AssetPreviewSelection {
+        asset_id: "node-id".to_string(),
+        ..Default::default()
+    };
+    assert_eq!(
+        asset_preview_target_asset(&selection, &snapshot).map(|asset| asset.id.as_str()),
+        Some("node-id")
+    );
+
+    snapshot.selected_asset_id = "node-id".to_string();
+    let empty_selection = AssetPreviewSelection::default();
+    assert_eq!(
+        asset_preview_target_asset(&empty_selection, &snapshot).map(|asset| asset.id.as_str()),
+        Some("node-id")
+    );
+}

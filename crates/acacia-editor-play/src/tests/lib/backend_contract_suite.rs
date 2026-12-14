@@ -5,8 +5,8 @@ use acacia_node::NodeFile;
 
 use crate::backend_contract::{self, Recording, Steps};
 use crate::{
-    FrameDescriptor, PlayError, PlayLog, PlayModeBackend, PlayStepResult, PlayUiCanvasSnapshot, PlayViewport,
-    PlayWorldDiff, PlayWorldQuery, PlayWorldTracker, PresentTarget,
+    FrameDescriptor, PlayError, PlayLog, PlayModeBackend, PlayRunMode, PlayStepResult, PlayUiCanvasSnapshot,
+    PlayViewport, PlayWorldDiff, PlayWorldQuery, PlayWorldTracker, PresentTarget,
 };
 
 /// A backend that implements only the required trait methods and leaves every
@@ -300,4 +300,85 @@ fn recording_forwards_ui_snapshots_deletes_and_loaded_scripts() {
     assert!(recorded[4].outcome.starts_with("world "));
     assert_eq!(recorded[5].call, "scripts_loaded()");
     assert_eq!(recorded[5].outcome, "true");
+}
+
+#[test]
+fn recording_forwards_set_run_mode_and_records_payload_outcomes() {
+    #[derive(Debug)]
+    struct ModeAndPayloadBackend {
+        snapshot: PlayUiCanvasSnapshot,
+    }
+
+    impl PlayModeBackend for ModeAndPayloadBackend {
+        fn set_viewport(&mut self, _viewport: PlayViewport) -> Result<(), PlayError> {
+            Ok(())
+        }
+
+        fn enter(&mut self, _world: &NodeFile, _project_root: &Path) -> Result<PlayStepResult, PlayError> {
+            Err(PlayError::NotActive)
+        }
+
+        fn step(&mut self, _frames: u32) -> Result<PlayStepResult, PlayError> {
+            Err(PlayError::NotActive)
+        }
+
+        fn exit(&mut self) -> Result<(), PlayError> {
+            Ok(())
+        }
+
+        fn snapshot(&self) -> Result<NodeFile, PlayError> {
+            Err(PlayError::NotActive)
+        }
+
+        fn ui_canvas_snapshots(&self) -> Result<Vec<PlayUiCanvasSnapshot>, PlayError> {
+            Ok(vec![self.snapshot.clone()])
+        }
+
+        fn duplicate_nodes(&mut self, _ids: &[uuid::Uuid]) -> Result<Vec<uuid::Uuid>, PlayError> {
+            Err(PlayError::NotActive)
+        }
+
+        fn set_run_mode(&mut self, _mode: PlayRunMode) -> Result<(), PlayError> {
+            Err(PlayError::NotActive)
+        }
+
+        fn is_active(&self) -> bool {
+            false
+        }
+
+        fn scripts_loaded(&self) -> bool {
+            false
+        }
+    }
+
+    let expected = PlayUiCanvasSnapshot {
+        node_id: uuid::Uuid::from_u128(0xdef),
+        presentation: vec![7, 8, 9],
+    };
+    let steps: Steps = Rc::default();
+    let mut recording = Recording::new(
+        ModeAndPayloadBackend {
+            snapshot: expected.clone(),
+        },
+        Rc::clone(&steps),
+    );
+
+    assert_eq!(recording.ui_canvas_snapshots().unwrap(), vec![expected.clone()]);
+    assert!(matches!(
+        recording.duplicate_nodes(&[uuid::Uuid::from_u128(5)]),
+        Err(PlayError::NotActive)
+    ));
+    assert!(matches!(
+        recording.set_run_mode(PlayRunMode::Running),
+        Err(PlayError::NotActive)
+    ));
+
+    let recorded = steps.borrow();
+    assert_eq!(recorded.len(), 4);
+    assert_eq!(recorded[1].call, "ui_canvas_snapshots()");
+    assert_eq!(recorded[1].outcome, format!("{:?}", vec![expected]));
+    assert!(recorded[2].call.starts_with("duplicate_nodes("));
+    assert_eq!(recorded[2].outcome, "error not-active: no play session is active");
+    assert_eq!(recorded[3].call, "set_run_mode(Running)");
+    assert_eq!(recorded[3].outcome, "error not-active: no play session is active");
 }
