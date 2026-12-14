@@ -75,7 +75,8 @@ None.
   feature-gated suites: `animation_physics3d`, `navigation2d_physics2d`,
   `navigation_dimensions`, `terrain2d_physics2d`, `tilemap3d_physics3d`,
   `tilemap_physics2d`, and `water_physics3d`.
-- `src/lib.rs` sets `test = false` and `doctest = false`.
+- `src/lib.rs` sets `doctest = false`.
+- Step: `breadth.acacia-physics-integration`.
 
 ## Entry points
 
