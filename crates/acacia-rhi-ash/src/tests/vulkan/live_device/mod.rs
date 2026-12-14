@@ -18,11 +18,15 @@ pub(super) struct LiveAdapter {
     physical_device: vk::PhysicalDevice,
 }
 
+pub(super) fn live_instance() -> Option<VulkanInstance> {
+    match VulkanInstance::new() {
+        Ok(instance) => Some(instance),
+        Err(error) => skip_or_fail(&error.to_rhi_error().to_string()),
+    }
+}
+
 pub(super) fn live_adapter() -> Option<LiveAdapter> {
-    let instance = match VulkanInstance::new() {
-        Ok(instance) => Arc::new(instance),
-        Err(error) => return skip_or_fail(&error.to_rhi_error().to_string()),
-    };
+    let instance = Arc::new(live_instance()?);
     match instance.advertised_adapter(0) {
         Ok(Some((physical_device, adapter))) => Some(LiveAdapter {
             adapter,

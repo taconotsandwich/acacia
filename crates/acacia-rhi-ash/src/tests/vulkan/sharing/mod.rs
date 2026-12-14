@@ -1,5 +1,10 @@
-use acacia_rhi::{Extent3d, MemoryIntent, RhiError, TextureDescriptor, TextureDimension, TextureFormat, TextureUsages};
+use acacia_rhi::{
+    Extent3d, GraphicsFeatures, MemoryIntent, ObjectHandle, RhiDevice, RhiError, TextureDescriptor, TextureDimension,
+    TextureFormat, TextureUsages,
+};
 use ash::vk;
+
+use crate::vulkan::live_device::live_adapter;
 
 use super::{
     opaque_fd::{DeviceIdentity, ExportedLayout, LAYOUT_TAG},
@@ -127,4 +132,58 @@ fn a_sampled_shared_image_rests_ready_to_sample() {
         resting_layout(TextureUsages::RENDER_ATTACHMENT | TextureUsages::COPY_SRC),
         vk::ImageLayout::GENERAL
     );
+}
+
+#[test]
+fn live_import_shared_texture_rejects_undersized_and_disallowed_memory_layouts() {
+    let Some(device) = live_adapter().and_then(|live| live.open(GraphicsFeatures::empty())) else {
+        return;
+    };
+    let descriptor = frame();
+    let (exported, memory) = device
+        .create_shared_texture(&descriptor)
+        .expect("live Vulkan device creates shared texture");
+    let exported_layout = ExportedLayout::decode(&memory.layout).expect("exported layout decodes");
+
+    let mut undersized = memory
+        .try_clone()
+        .expect("clone shared memory for undersized layout test");
+    let mut small_layout = exported_layout.clone();
+    small_layout.allocation_size = 1;
+    undersized.layout = small_layout.encode();
+    let error = device
+        .import_shared_texture(&descriptor, undersized)
+        .expect_err("undersized shared texture allocation fails import");
+    assert!(
+        matches!(
+            error,
+            RhiError::InvalidDescriptor {
+                object: "shared texture",
+                ..
+            }
+        ),
+        "expected InvalidDescriptor for undersized layout, got {error:?}",
+    );
+
+    let mut bad_type = memory;
+    let mut disallowed_layout = exported_layout;
+    disallowed_layout.memory_type_index = 32;
+    bad_type.layout = disallowed_layout.encode();
+    let error = device
+        .import_shared_texture(&descriptor, bad_type)
+        .expect_err("disallowed shared texture memory type index fails import");
+    assert!(
+        matches!(
+            error,
+            RhiError::InvalidDescriptor {
+                object: "shared texture",
+                ..
+            }
+        ),
+        "expected InvalidDescriptor for disallowed memory type, got {error:?}",
+    );
+
+    device
+        .destroy(ObjectHandle::Texture(exported))
+        .expect("destroy exported shared texture");
 }
