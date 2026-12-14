@@ -104,6 +104,7 @@ acacia-ui-core = { path = "../acacia-ui-core", features = ["authoring"] }
 acacia-editor-host = { path = "../acacia-editor-host", default-features = false, features = ["test-support"] }
 acacia-editor-play = { path = "../acacia-editor-play" }
 acacia-editor-runtime = { path = "../acacia-editor-runtime", default-features = false, features = ["test-support"] }
+acacia-rendering-editor = { path = "../acacia-rendering-editor", default-features = false, features = ["runtime"] }
 acacia-editor-test-support = { path = "../acacia-editor-test-support", features = ["ui-fixtures"] }
 acacia-api-manifest = { path = "../acacia-api-manifest" }
 acacia-editor = { path = "../acacia-editor", default-features = false, features = ["test-support", "import-worker-fixtures"] }

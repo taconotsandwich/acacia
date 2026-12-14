@@ -29,7 +29,6 @@ crates/acacia-acceptance/tests/integration/inspection/animation_sessions/fixture
 crates/acacia-acceptance/tests/integration/render_frame/game_view_camera_effects.rs	-	1
 crates/acacia-acceptance/tests/integration/render_frame/scene_readiness.rs	-	1
 crates/acacia-acceptance/tests/integration/runtime_capture.rs	-	1
-crates/acacia-acceptance/tests/integration/runtime_ui.rs	-	1
 crates/acacia-acceptance/tests/integration/shader_scenes/mixed_camera_jobs/depth_precision.rs	-	1
 crates/acacia-acceptance/tests/integration/shader_scenes/mixed_camera_jobs/lighting.rs	-	1
 crates/acacia-acceptance/tests/integration/shader_scenes/mixed_camera_jobs/rendering_path/area_shadows.rs	-	1
@@ -779,6 +778,7 @@ crates/acacia-ui-editor/src/tests/ui_document/html_spans/movement_duplication.rs
 crates/acacia-ui-editor/src/tests/ui_document/mod.rs	-	1
 crates/acacia-ui-editor/src/ui_document/templates.rs	-	7
 crates/acacia-ui-editor/tests/integration/hud_corpus_round_trip.rs	-	1
+crates/acacia-ui-editor/tests/integration/runtime_ui.rs	-	1
 crates/acacia-ui-input/src/tests/lib/cursor.rs	-	1
 crates/acacia-ui-input/src/tests/lib/drag.rs	-	2
 crates/acacia-ui-input/src/tests/lib/focus_navigation.rs	-	2

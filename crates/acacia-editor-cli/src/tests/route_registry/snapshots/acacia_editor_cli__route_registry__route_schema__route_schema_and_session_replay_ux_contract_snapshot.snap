@@ -1,5 +1,6 @@
 ---
-source: crates/acacia-acceptance/tests/integration/route_registry/route_schema.rs
+source: crates/acacia-editor-cli/src/tests/route_registry/route_schema.rs
+assertion_line: 101
 expression: value
 ---
 {
@@ -3422,8 +3423,13 @@ expression: value
       "arguments": [
         {
           "name": "node",
-          "required": true,
+          "required": false,
           "type": "string NodeId"
+        },
+        {
+          "name": "nodes",
+          "required": false,
+          "type": "list<string NodeId>"
         },
         {
           "name": "componentType",

@@ -97,7 +97,8 @@ Package: `acacia-timeline`. Zone: tooling.
   type that the managed tests load.
 - `tests/integration/main.rs` (needs `shell`): the mounted panel with
   toolbar and clip gestures on source history, drags across focus and
-  reload, keys and markers, a registered track type, and the tween view.
+  reload, keys and markers, a registered track type, non-timeline asset
+  rejection (`timeline_rendering`), and the tween view.
   `build.rs` exports the `acacia_*` symbols of Linux test binaries for
   the managed editor windows.
 - Steps: `breadth.acacia-timeline-editor` (feature `shell`);

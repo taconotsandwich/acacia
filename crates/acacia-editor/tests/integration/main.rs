@@ -1,6 +1,8 @@
 //! The crate's one integration test binary.
 
 #[cfg(feature = "import-worker-fixtures")]
+mod authored_renderer;
+#[cfg(feature = "import-worker-fixtures")]
 mod control_parity;
 mod game_view_custom;
 mod game_view_persistence;

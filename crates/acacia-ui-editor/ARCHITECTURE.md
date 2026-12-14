@@ -130,8 +130,9 @@ Package: `acacia-ui`. Zone: tooling.
   designer, presentation panels and viewport, shell panel and designer,
   play document hydration, session history, host routes, Live Debugger
   model and window, and World View.
-- `tests/integration/hud_corpus_round_trip.rs`: a seeded splice round
-  trip over a corpus named by `ACACIA_UI_CORPUS`.
+- `tests/integration/`: `hud_corpus_round_trip.rs` (seeded splice round
+  trip over `ACACIA_UI_CORPUS`) and `runtime_ui.rs` (`runtime`, live Play
+  UI document hydration and refresh).
 - Step: `breadth.acacia-ui-editor`, with all five features, the
   `import-worker-managed-editor` fixture and the `dotnet-toolchain`
   capability.

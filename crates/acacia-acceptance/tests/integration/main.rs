@@ -47,17 +47,6 @@ mod package_windows;
 #[path = "../../../acacia-animation3d-editor/src/tests/project/retarget/transaction/fixture.rs"]
 mod rig;
 
-// The route registry with the package routes the editor app links.
-#[cfg(all(
-    unix,
-    feature = "acacia-graph",
-    feature = "acacia-animation3d",
-    feature = "acacia-terrain2d",
-    feature = "acacia-tilemap3d",
-    any(feature = "acacia-navigation2d", feature = "acacia-navigation3d")
-))]
-mod route_registry;
-
 // The render compositions span render packages no single crate's package
 // reaches.
 #[cfg(feature = "acacia-rendering")]
@@ -128,13 +117,6 @@ mod tween_camera_targets;
 #[cfg(feature = "world-view-rendering2d-tests")]
 mod world_view_rendering_dimensions;
 
-#[cfg(all(
-    feature = "acacia-editor",
-    feature = "acacia-animation2d",
-    feature = "acacia-animation3d",
-    feature = "acacia-audio"
-))]
-mod animation2d_audio;
 // The Animation panel's 3D previews in the editor shell, which the 3D renderer
 // draws: a skeletal clip's pose, and an inverse kinematics target dragged in
 // the asset preview.
@@ -188,8 +170,6 @@ mod terrain_point_overlay;
 mod terrain_shape_tool;
 #[cfg(all(feature = "acacia-tilemap3d", feature = "acacia-physics3d"))]
 mod tilemap3d_physics3d;
-#[cfg(all(feature = "acacia-tilemap", feature = "acacia-navigation2d"))]
-mod tilemap_navigation;
 #[cfg(all(unix, feature = "shell-overlays"))]
 mod tilemap_palette;
 #[cfg(all(feature = "acacia-tilemap", feature = "acacia-physics2d"))]
@@ -202,13 +182,6 @@ mod tilemap_physics2d;
     feature = "import-worker-fixtures"
 ))]
 mod timeline_animation3d;
-#[cfg(all(
-    unix,
-    feature = "acacia-editor",
-    feature = "acacia-timeline",
-    feature = "acacia-rendering"
-))]
-mod timeline_rendering;
 #[cfg(all(feature = "acacia-water", feature = "acacia-physics3d"))]
 mod water_physics3d;
 
@@ -234,17 +207,6 @@ mod editor_section_enable;
 
 #[cfg(all(feature = "acacia-editor", feature = "acacia-tweening"))]
 mod editor_tweening;
-
-// A file written while Play runs reaches the game through a live editor host:
-// the game's canvas shows the UI package's document, which the World View
-// tests' UI fixtures read back.
-#[cfg(all(
-    unix,
-    feature = "import-worker-fixtures",
-    feature = "world-view-tests",
-    feature = "acacia-ui"
-))]
-mod editor_ui_play_imports;
 
 // The editor's UX contract snapshots and its workflows open projects from the
 // default 3D template, whose camera and light come from the 3D rendering
@@ -273,13 +235,8 @@ mod runtime_configuration;
 mod runtime_editor_capture;
 #[cfg(all(unix, feature = "package-parity"))]
 mod runtime_present;
-#[cfg(all(unix, feature = "package-parity"))]
-mod runtime_ui;
 #[cfg(all(unix, feature = "acacia-editor", feature = "acacia-video"))]
 mod video_presentation;
-
-#[cfg(all(feature = "acacia-ui", feature = "acacia-video"))]
-mod ui_video_source;
 
 #[cfg(all(
     feature = "import-worker-fixtures",
@@ -386,13 +343,6 @@ mod world_view_rendering_tilemap3d;
     feature = "acacia-animation3d"
 ))]
 mod world_view_rendering3d_animation3d;
-
-#[cfg(all(
-    feature = "world-view-tests",
-    feature = "acacia-editor",
-    feature = "acacia-rendering3d"
-))]
-mod world_view_editor_rendering3d;
 
 #[cfg(all(
     feature = "world-view-tests",

@@ -3,6 +3,9 @@
 
 #![cfg(any(feature = "authoring", feature = "ui"))]
 
+#[cfg(feature = "ui")]
+mod ui_video_source;
+
 use acacia_ui_api::UiAuthoringEntryKind;
 use acacia_ui_authoring::{register_ui_authoring_fragment, ui_authoring_manifest};
 

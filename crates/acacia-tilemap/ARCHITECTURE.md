@@ -125,11 +125,11 @@ Package: `acacia-tilemap`, `acacia-tilemap3d`. Zone: runtime.
 
 ## Testing
 
-- `src/tests/` mirrors modules, with `proptest`;
-  `tests/integration/main.rs` gates modules by feature set.
-  `benches/collision_regeneration.rs` is `tilemap-collision` and
-  `benches/frame_prep.rs` (`render`) is `tilemap-frame-prep` in
-  `benchmarks.toml`.
+- `src/tests/` mirrors modules (`proptest`); `tests/integration/main.rs`
+  gates `collision_invalidation`, `end_to_end`, `headless_asset_server`,
+  `navigation`, `shader_parse` and `tilemap3d` by feature. Benches:
+  `collision_regeneration` (`physics-2d`, `tilemap-collision`) and
+  `frame_prep` (`render`, `tilemap-frame-prep`) in `benchmarks.toml`.
 - Steps: `breadth.acacia-tilemap` (`navigation-2d`), `tilemap.*` in
   `.config/just/verify/tilemap.just` (selects by module path and
   `isometric_cell_from_local_picks_the_containing_diamond` by full name),

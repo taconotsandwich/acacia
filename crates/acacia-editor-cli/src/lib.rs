@@ -17,3 +17,18 @@ pub use interface::{EditorAction, cmd_editor};
 fn initialize_editor_registry() {
     acacia_editor_protocol::ensure_editor_registry_with(package_editors::register);
 }
+
+#[cfg(all(
+    test,
+    unix,
+    feature = "editor-package-acacia-graph",
+    feature = "editor-package-acacia-animation3d",
+    feature = "editor-package-acacia-terrain2d",
+    feature = "editor-package-acacia-tilemap3d",
+    any(
+        feature = "editor-package-acacia-navigation2d",
+        feature = "editor-package-acacia-navigation3d"
+    )
+))]
+#[path = "tests/route_registry/mod.rs"]
+mod route_registry;
