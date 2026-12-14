@@ -116,7 +116,7 @@ pub const ACACIA_CLI: Fixture = Fixture {
         "--bin",
         "acacia",
         "--features",
-        "full,acacia-editor-cli/import-worker-fixtures,dotnet-sdk-acceptance",
+        "full,acacia-editor-cli/import-worker-fixtures",
     ],
     scope: ProfileScope::AcaciaCli,
     executable: binary("acceptance Acacia CLI", &["acacia"]),
@@ -220,7 +220,6 @@ impl Fixture {
                     push_unique(&mut features, "editor");
                     push_unique(&mut features, "acacia-editor-cli/import-worker-fixtures");
                 }
-                push_unique(&mut features, "dotnet-sdk-acceptance");
                 ("acacia-cli", "acacia", features)
             }
         };

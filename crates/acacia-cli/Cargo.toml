@@ -113,7 +113,6 @@ import = ["dep:acacia-import-cli"]
 editor = ["dep:acacia-editor-cli", "acacia-editor-cli/editor-package-acacia-editor"]
 import-worker-fixtures = ["editor", "acacia-editor-cli/import-worker-fixtures"]
 lighting = ["build", "dep:acacia-lightbake"]
-dotnet-sdk-acceptance = ["acacia-build/dotnet-sdk-acceptance"]
 acacia-core = [
     "acacia-build?/acacia-core",
     "acacia-run?/acacia-core",

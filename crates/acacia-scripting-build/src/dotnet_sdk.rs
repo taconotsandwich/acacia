@@ -222,12 +222,6 @@ pub fn pinned_global_json() -> &'static str {
 }
 
 pub fn ensure_pinned_dotnet_sdk(control: &DotnetSdkControl) -> Result<DotnetSdk, DotnetSdkError> {
-    #[cfg(feature = "dotnet-sdk-acceptance")]
-    if let Some(request) = manifest::acceptance_request()? {
-        let resolved = manifest::load_acceptance(&request.spec_path)?;
-        return install::ensure(&request.cache_root, resolved, control);
-    }
-
     let host = manifest::Host::detect()?;
     let resolved = manifest::load_embedded(host)?;
     let paths = AcaciaPaths::discover()?;
