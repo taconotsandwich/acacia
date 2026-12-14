@@ -148,3 +148,33 @@ fn the_normal_leans_away_from_the_rising_surface() {
         );
     }
 }
+
+#[test]
+fn error_bound_adds_inversion_miss_times_surface_slope() {
+    let (patch_size, u, amplitude, choppiness) = (32.0, 2, 2.4, 0.9);
+    let size = 16;
+    let mut amplitudes = vec![Complex::ZERO; size * size];
+    amplitudes[u] = Complex::new(amplitude / 2.0, 0.0);
+    let field = WaveField::from_modes(vec![CascadeModes { patch_size, amplitudes }], choppiness, size);
+    let waves = SurfaceWaves {
+        frame: field.evaluate(0.0),
+        field,
+        time: 0.0,
+        model_error: 0.0,
+        normal_step: 0.5 * patch_size / size as f32,
+    };
+
+    let position = Vec2::new(6.8, 4.0);
+    let sample = waves.sample(0.0, position);
+    assert!(sample.normal.y >= 0.5 && sample.normal.y < 0.99, "{}", sample.normal);
+    let rest = waves.rest_position(position);
+    let offset = waves.frame.displacement(rest);
+    let miss = (Vec2::new(rest.x + offset.x, rest.y + offset.z) - position).length();
+    assert!(miss > 1.0e-2, "expected a nonzero inversion miss, got {miss}");
+    let expected = miss * (1.0 - sample.normal.y.powi(2)).sqrt() / sample.normal.y;
+    assert!(
+        (sample.error_bound - expected).abs() < 1.0e-5,
+        "bound {} against expected {expected}",
+        sample.error_bound
+    );
+}
