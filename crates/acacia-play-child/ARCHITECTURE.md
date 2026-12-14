@@ -123,5 +123,4 @@ The Play input extension forwards a text-bearing key as one IPC request.
   `IpcPlayBackend`.
 - `main` in a generated project image, and `run` with a backend of the
   caller's choosing.
-- The `controlled-play-child`, `play-pacing` and `inspection_latency`
-  examples.
+- The `play-pacing` and `inspection_latency` examples.
