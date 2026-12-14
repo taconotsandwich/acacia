@@ -7,8 +7,11 @@ use std::sync::Arc;
 use acacia_core::Entity;
 use acacia_script_fields::field_map::SerializedTypeOwnerKind;
 use acacia_script_fields::reference_table::{
-    DetachedReferenceNode, GCHandle, ReferenceId, ReferenceMutationPatch, ReferenceMutationSource, ReferenceOwnerId,
-    ReferencePayload, ReferenceRoot, ReferenceSchema, ScriptReferenceTable,
+    GCHandle,
+    mutation::{DetachedReferenceNode, ReferenceMutationPatch, ReferenceMutationSource},
+    schema_types::ReferenceSchema,
+    table_types::ScriptReferenceTable,
+    types::{ReferenceId, ReferenceOwnerId, ReferencePayload, ReferenceRoot},
 };
 
 use self::digests::{digest_plan, digest_retirements, map_adoptions, map_retirements, validate_commit_handles};

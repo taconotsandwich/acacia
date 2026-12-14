@@ -1,4 +1,10 @@
-use super::*;
+use super::super::super::types::{
+    DYNAMIC_TAG_AGGREGATE, DYNAMIC_TAG_F32, DYNAMIC_TAG_F64, DYNAMIC_TAG_I32, DYNAMIC_TAG_QUATERNION,
+    DYNAMIC_TAG_VECTOR2, DYNAMIC_TAG_VECTOR3, DYNAMIC_TAG_VECTOR4,
+};
+use super::super::index::{build_hash_collection_index, validate_standalone};
+use super::super::scalars::{scalar_equal, scalar_hash};
+use super::super::{HashCollectionError, HashCollectionSpec};
 
 fn dictionary(entries: &[(&[u8], &[u8])]) -> Vec<u8> {
     let mut payload = (entries.len() as i32).to_le_bytes().to_vec();
@@ -93,10 +99,7 @@ fn managed_vector_equality_canonicalizes_each_float_component() {
         let right = encoded(&right);
 
         assert!(scalar_equal(tag, &left, &right).unwrap());
-        assert_eq!(
-            scalar_hash(tag, &left).unwrap(),
-            scalar_hash(tag, &right).unwrap()
-        );
+        assert_eq!(scalar_hash(tag, &left).unwrap(), scalar_hash(tag, &right).unwrap());
 
         let mut different = right.clone();
         different[0..4].copy_from_slice(&1.0f32.to_le_bytes());
@@ -173,5 +176,46 @@ fn malformed_and_null_payloads_are_distinct() {
     assert_eq!(
         build_hash_collection_index(&i32::MAX.to_le_bytes(), spec),
         Err(HashCollectionError::MalformedPayload)
+    );
+}
+
+#[test]
+fn hash_collection_error_display_and_f64_inequality() {
+    let one = 1.5f64.to_le_bytes();
+    let two = 2.5f64.to_le_bytes();
+    assert!(scalar_equal(DYNAMIC_TAG_F64, &one, &one).unwrap());
+    assert!(!scalar_equal(DYNAMIC_TAG_F64, &one, &two).unwrap());
+    assert_ne!(
+        scalar_hash(DYNAMIC_TAG_F64, &one).unwrap(),
+        scalar_hash(DYNAMIC_TAG_F64, &two).unwrap()
+    );
+    assert_eq!(
+        scalar_equal(DYNAMIC_TAG_F64, &[0; 4], &[0; 4]),
+        Err(HashCollectionError::MalformedPayload)
+    );
+
+    assert_eq!(
+        HashCollectionError::FieldNotFound.to_string(),
+        "dynamic collection field was not found"
+    );
+    assert_eq!(
+        HashCollectionError::WrongEncoding.to_string(),
+        "dynamic collection is not binary encoded"
+    );
+    assert_eq!(
+        HashCollectionError::NullCollection.to_string(),
+        "dynamic collection is null"
+    );
+    assert_eq!(
+        HashCollectionError::InvalidTag(99).to_string(),
+        "unsupported dynamic scalar tag 99"
+    );
+    assert_eq!(
+        HashCollectionError::InvalidElement.to_string(),
+        "invalid encoded dynamic collection element"
+    );
+    assert_eq!(
+        HashCollectionError::MalformedPayload.to_string(),
+        "malformed dynamic collection payload"
     );
 }

@@ -80,7 +80,7 @@ pub(super) fn canonical_field_map() -> FieldMapResource {
 #[cfg(feature = "managed-scripting")]
 pub(super) fn renamed_field_map(former_names: &[&str]) -> FieldMapResource {
     let mut map = FieldMapResource::from_entries(vec![
-        acacia_script_fields::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
+        acacia_script_fields::field_map::reflection::seal_script_layout_fingerprint(FieldBlobEntry {
             network_schema_id: 0,
             type_id: 1,
             layout_fingerprint: 0,

@@ -1,4 +1,18 @@
-fn scalar_range(
+use std::ops::Range;
+
+use super::super::types::{
+    DYNAMIC_TAG_AGGREGATE, DYNAMIC_TAG_BOOL, DYNAMIC_TAG_CHAR, DYNAMIC_TAG_F32, DYNAMIC_TAG_F64, DYNAMIC_TAG_I8,
+    DYNAMIC_TAG_I16, DYNAMIC_TAG_I32, DYNAMIC_TAG_I64, DYNAMIC_TAG_QUATERNION, DYNAMIC_TAG_STRING, DYNAMIC_TAG_U8,
+    DYNAMIC_TAG_U16, DYNAMIC_TAG_U32, DYNAMIC_TAG_U64, DYNAMIC_TAG_VECTOR2, DYNAMIC_TAG_VECTOR3, DYNAMIC_TAG_VECTOR4,
+    FIELD_TAG_ASSET_REF, FIELD_TAG_NODE_REF, FIELD_TAG_REFERENCE_RID, MAX_REFERENCE_RID,
+};
+use super::index::scalar_fixed_size;
+use super::vectors_and_tests::{
+    canonical_f32, canonical_f64, hash_byte, hash_bytes, hash_vector, string_payload, vector_equal,
+};
+use super::{FNV_OFFSET, HashCollectionError};
+
+pub(super) fn scalar_range(
     payload: &[u8],
     tag: u8,
     position: usize,
@@ -48,13 +62,12 @@ fn scalar_range(
         .filter(|end| *end <= payload.len())
         .ok_or(HashCollectionError::MalformedPayload)?;
     if tag == DYNAMIC_TAG_STRING {
-        std::str::from_utf8(&payload[prefix_end..end])
-            .map_err(|_| HashCollectionError::MalformedPayload)?;
+        std::str::from_utf8(&payload[prefix_end..end]).map_err(|_| HashCollectionError::MalformedPayload)?;
     }
     Ok(position..end)
 }
 
-fn scalar_equal(tag: u8, left: &[u8], right: &[u8]) -> Result<bool, HashCollectionError> {
+pub(super) fn scalar_equal(tag: u8, left: &[u8], right: &[u8]) -> Result<bool, HashCollectionError> {
     match tag {
         DYNAMIC_TAG_F32 => Ok(canonical_f32(left)? == canonical_f32(right)?),
         DYNAMIC_TAG_F64 => Ok(canonical_f64(left)? == canonical_f64(right)?),
@@ -88,7 +101,7 @@ fn scalar_equal(tag: u8, left: &[u8], right: &[u8]) -> Result<bool, HashCollecti
     }
 }
 
-fn scalar_hash(tag: u8, bytes: &[u8]) -> Result<u64, HashCollectionError> {
+pub(super) fn scalar_hash(tag: u8, bytes: &[u8]) -> Result<u64, HashCollectionError> {
     let mut hash = FNV_OFFSET;
     hash_byte(&mut hash, tag);
     match tag {
@@ -122,4 +135,3 @@ fn scalar_hash(tag: u8, bytes: &[u8]) -> Result<u64, HashCollectionError> {
     }
     Ok(hash)
 }
-

@@ -13,7 +13,7 @@ fn reference_reload_requires_the_exact_active_schema() {
         .field_blob
         .layout_fingerprint = 0;
     let changed_metadata =
-        crate::field_map::seal_field_map_metadata_layout_fingerprints(changed_metadata)
+        crate::field_map::reflection::seal_field_map_metadata_layout_fingerprints(changed_metadata)
             .expect("seal changed reference schema");
     let changed = FieldMapResource::from_metadata(changed_metadata);
     let error = active
@@ -240,7 +240,7 @@ fn field_map_rejects_unsupported_versions() {
 
 #[test]
 fn field_map_v1_rejects_rid_roles_without_a_contract() {
-    let entry = crate::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
+    let entry = crate::field_map::reflection::seal_script_layout_fingerprint(FieldBlobEntry {
         network_schema_id: 0,
         type_id: 0x20,
         layout_fingerprint: 0,
@@ -415,7 +415,7 @@ fn field_map_rejects_unsorted_and_unused_reference_contracts() {
 }
 
 fn strict_field_map_entry() -> FieldBlobEntry {
-    crate::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
+    crate::field_map::reflection::seal_script_layout_fingerprint(FieldBlobEntry {
         network_schema_id: 0,
         type_id: 10,
         layout_fingerprint: 0,
@@ -505,4 +505,87 @@ fn field_map_v1_defaults_accept_only_canonical_paths() {
         .unwrap_err()
         .to_string()
         .contains("non-canonical field"));
+}
+
+#[test]
+fn parse_validates_reference_defaults_across_multiple_scripts_and_dynamic_aggregates() {
+    let helper_script = crate::field_map::reflection::seal_script_layout_fingerprint(FieldBlobEntry {
+        network_schema_id: 0,
+        type_id: 0x52,
+        layout_fingerprint: 0,
+        blob_size: 4,
+        blob_alignment: 4,
+        fields: vec![FieldEntry {
+            former_names: Vec::new(),
+            replication: Default::default(),
+            type_tag: DYNAMIC_TAG_I32,
+            ecs_offset: 0,
+            name: "Health".into(),
+        }],
+        dynamic_fields: Vec::new(),
+        default_blob: vec![10, 0, 0, 0],
+        dynamic_defaults: Vec::new(),
+    })
+    .unwrap();
+    let template = build_reference_field_map_bin();
+    let ref_defaults_marker = br#"{"Ability":null,"Abilities":null,"Lookup":null,"Nested":null}"#;
+    let first_defaults_pos = template
+        .windows(ref_defaults_marker.len())
+        .position(|window| window == ref_defaults_marker)
+        .expect("script 0x51 defaults");
+    let after_first_script = first_defaults_pos + ref_defaults_marker.len();
+    let script_count_pos = template
+        .windows(8)
+        .position(|window| window == 0x51u64.to_le_bytes())
+        .expect("script 0x51 type id")
+        - 2;
+
+    let build_with_first_defaults = |first_defaults: &[u8]| {
+        let mut data = Vec::new();
+        data.extend_from_slice(&template[..script_count_pos]);
+        data.extend_from_slice(&2u16.to_le_bytes());
+        data.extend_from_slice(&template[script_count_pos + 2..first_defaults_pos - 4]);
+        data.extend_from_slice(&(first_defaults.len() as u32).to_le_bytes());
+        data.extend_from_slice(first_defaults);
+
+        data.extend_from_slice(&helper_script.type_id.to_le_bytes());
+        data.extend_from_slice(&helper_script.layout_fingerprint.to_le_bytes());
+        data.extend_from_slice(&helper_script.network_schema_id.to_le_bytes());
+        data.extend_from_slice(&4u32.to_le_bytes());
+        data.extend_from_slice(&4u32.to_le_bytes());
+        data.extend_from_slice(&1u16.to_le_bytes());
+        data.push(DYNAMIC_TAG_I32);
+        data.push(0);
+        data.extend_from_slice(&u16::MAX.to_le_bytes());
+        data.extend_from_slice(&0u16.to_le_bytes());
+        write_test_string(&mut data, "Health");
+        data.extend_from_slice(&0u16.to_le_bytes());
+        data.extend_from_slice(&0u16.to_le_bytes());
+        let helper_defaults = br#"{"Health":10}"#;
+        data.extend_from_slice(&(helper_defaults.len() as u32).to_le_bytes());
+        data.extend_from_slice(helper_defaults);
+
+        data.extend_from_slice(&template[after_first_script..]);
+        data
+    };
+
+    let valid = parse_field_map(&build_with_first_defaults(
+        br#"{"Ability":null,"Abilities":null,"Lookup":null,"Nested":[{"Ability":null},{"Ability":0}]}"#,
+    ))
+    .expect("two-script map with canonical aggregate reference defaults should parse");
+    assert_eq!(valid.script_types.len(), 2);
+
+    assert!(parse_field_map(&build_with_first_defaults(
+        br#"{"Ability":null,"Abilities":[1],"Lookup":null,"Nested":null}"#,
+    ))
+    .unwrap_err()
+    .to_string()
+    .contains("reference collection Abilities must be null"));
+
+    assert!(parse_field_map(&build_with_first_defaults(
+        br#"{"Ability":null,"Abilities":null,"Lookup":null,"Nested":[{"Ability":1}]}"#,
+    ))
+    .unwrap_err()
+    .to_string()
+    .contains("reference leaf Nested.Ability must be null or RID zero"));
 }

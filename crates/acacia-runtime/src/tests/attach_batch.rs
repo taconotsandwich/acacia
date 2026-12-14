@@ -183,23 +183,25 @@ unsafe extern "C" fn attach_batch_dispatch_packet(packet_ptr: *mut u8, packet_le
 }
 
 fn attach_batch_field_blob(type_id: u64) -> acacia_script_fields::field_map::FieldBlobEntry {
-    acacia_script_fields::field_map::seal_script_layout_fingerprint(acacia_script_fields::field_map::FieldBlobEntry {
-        network_schema_id: 0,
-        type_id,
-        layout_fingerprint: 0,
-        blob_size: 8,
-        blob_alignment: 8,
-        fields: vec![acacia_script_fields::field_map::FieldEntry {
-            former_names: Vec::new(),
-            replication: Default::default(),
-            type_tag: acacia_script_fields::field_map::FIELD_TAG_REFERENCE_RID,
-            ecs_offset: 0,
-            name: "Root".to_owned(),
-        }],
-        dynamic_fields: Vec::new(),
-        default_blob: vec![0; 8],
-        dynamic_defaults: Vec::new(),
-    })
+    acacia_script_fields::field_map::reflection::seal_script_layout_fingerprint(
+        acacia_script_fields::field_map::FieldBlobEntry {
+            network_schema_id: 0,
+            type_id,
+            layout_fingerprint: 0,
+            blob_size: 8,
+            blob_alignment: 8,
+            fields: vec![acacia_script_fields::field_map::FieldEntry {
+                former_names: Vec::new(),
+                replication: Default::default(),
+                type_tag: acacia_script_fields::field_map::FIELD_TAG_REFERENCE_RID,
+                ecs_offset: 0,
+                name: "Root".to_owned(),
+            }],
+            dynamic_fields: Vec::new(),
+            default_blob: vec![0; 8],
+            dynamic_defaults: Vec::new(),
+        },
+    )
     .expect("seal canonical v1 field-map fixture")
 }
 
@@ -294,7 +296,7 @@ fn setup_attach_batch_reference_world() -> (acacia_ecs::World, acacia_core::Enti
         },
     ];
     let mut field_map = acacia_script_fields::field_map::FieldMapResource::from_metadata(
-        acacia_script_fields::field_map::seal_field_map_metadata_layout_fingerprints(
+        acacia_script_fields::field_map::reflection::seal_field_map_metadata_layout_fingerprints(
             acacia_script_fields::field_map::FieldMapMetadata {
                 script_types: vec![script_a_blob, script_b_blob],
                 reference_types: vec![acacia_script_fields::field_map::ReferenceTypeEntry {

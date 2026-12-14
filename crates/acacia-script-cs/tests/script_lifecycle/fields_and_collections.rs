@@ -47,7 +47,7 @@ fn managed_awake_reads_authored_fixed_and_default_dynamic_native_fields() {
     let mut label_default = (label.len() as i32).to_le_bytes().to_vec();
     label_default.extend_from_slice(label);
     world.insert_resource(FieldMapResource::from_entries(vec![
-        acacia_script_fields::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
+        acacia_script_fields::field_map::reflection::seal_script_layout_fingerprint(FieldBlobEntry {
             network_schema_id: 0,
             type_id: type_id.0,
             layout_fingerprint: 0,
@@ -174,7 +174,7 @@ fn managed_rmw_preserves_reentrant_siblings_and_updates_array_element_once() {
     counters_default.extend_from_slice(&10i32.to_le_bytes());
     counters_default.extend_from_slice(&20i32.to_le_bytes());
     world.insert_resource(FieldMapResource::from_entries(vec![
-        acacia_script_fields::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
+        acacia_script_fields::field_map::reflection::seal_script_layout_fingerprint(FieldBlobEntry {
             network_schema_id: 0,
             type_id: type_id.0,
             layout_fingerprint: 0,
@@ -312,7 +312,7 @@ fn managed_math_collections_hydrate_and_preserve_native_value_semantics() {
         rotations_default.extend_from_slice(&component.to_le_bytes());
     }
     world.insert_resource(FieldMapResource::from_entries(vec![
-        acacia_script_fields::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
+        acacia_script_fields::field_map::reflection::seal_script_layout_fingerprint(FieldBlobEntry {
             network_schema_id: 0,
             type_id: type_id.0,
             layout_fingerprint: 0,

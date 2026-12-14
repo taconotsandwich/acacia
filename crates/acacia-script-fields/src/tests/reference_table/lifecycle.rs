@@ -549,3 +549,95 @@ fn clone_keeps_rids_and_payloads_but_clears_runtime_ownership() {
     assert_eq!(table.take_gc_handle(id).unwrap(), GCHandle(123));
     assert_eq!(table.take_gc_handle(id).unwrap(), GCHandle(0));
 }
+
+#[test]
+fn transaction_replace_dynamic_field_and_resolve_target_among_multiple_fixed_rid_fields() {
+    let mut metadata = fixture_metadata();
+    metadata.reference_types[0].field_blob.dynamic_fields.push(DynamicFieldEntry {
+        former_names: Vec::new(),
+        replication: Default::default(),
+        kind: DynamicFieldKind::List,
+        element_tag: DYNAMIC_TAG_I32,
+        key_tag: 0,
+        value_tag: 0,
+        name: "Tags".to_owned(),
+        element_layout: Vec::new(),
+        key_layout: Vec::new(),
+        value_layout: Vec::new(),
+    });
+    metadata.reference_types[0]
+        .field_blob
+        .dynamic_defaults
+        .push(DynamicFieldDefault {
+            name: "Tags".to_owned(),
+            bytes: 0i32.to_le_bytes().to_vec(),
+        });
+    metadata.script_types[0].fields.push(FieldEntry {
+        former_names: Vec::new(),
+        replication: Default::default(),
+        type_tag: FIELD_TAG_REFERENCE_RID,
+        ecs_offset: 8,
+        name: "Second".to_owned(),
+    });
+    metadata.script_types[0].blob_size = 16;
+    metadata.script_types[0].default_blob.resize(16, 0);
+    metadata.reference_bindings.push(ReferenceBinding {
+        owner_kind: SerializedTypeOwnerKind::Script,
+        owner_type_id: SCRIPT,
+        field_name: "Second".to_owned(),
+        role: ReferenceFieldRole::Fixed,
+        contract_id: ReferenceContractId(1),
+    });
+
+    let sealed = crate::field_map::reflection::seal_field_map_metadata_layout_fingerprints(metadata).unwrap();
+    let schema = FieldMapResource::from_metadata(sealed).reference_schema();
+    let mut table = ScriptReferenceTable::new(schema);
+
+    let wrong_target = table.create(TYPE_A).unwrap();
+    let right_target = table.create(TYPE_B).unwrap();
+    assert_eq!(
+        table
+            .resolve_target(
+                SerializedTypeOwnerKind::Script,
+                SCRIPT,
+                "Second",
+                ReferenceFieldRole::Fixed,
+                right_target,
+            )
+            .unwrap()
+            .unwrap()
+            .concrete_type_id(),
+        TYPE_B
+    );
+    assert!(matches!(
+        table.resolve_target(
+            SerializedTypeOwnerKind::Script,
+            SCRIPT,
+            "Second",
+            ReferenceFieldRole::Fixed,
+            wrong_target,
+        ),
+        Err(ReferenceTableError::ContractMismatch { slot, .. })
+            if *slot == ReferenceEdgeSlot::Fixed {
+                field: "Second".to_owned(),
+                offset: 8,
+            }
+    ));
+
+    let base_payload = payload_a(Targets::default());
+    let mut initial_dynamic = base_payload.dynamic().clone();
+    initial_dynamic.insert("Tags".to_owned(), 0i32.to_le_bytes().to_vec());
+    let initial_payload = ReferencePayload::new(base_payload.fixed().to_vec(), initial_dynamic);
+    let source = table.insert(TYPE_A, initial_payload).unwrap();
+    let mut updated_tags = 1i32.to_le_bytes().to_vec();
+    updated_tags.extend_from_slice(&42i32.to_le_bytes());
+
+    let mut tx = table.transaction();
+    assert!(matches!(
+        tx.replace_dynamic_field(source, "Scalar", 0u64.to_le_bytes().to_vec()),
+        Err(ReferenceTableError::ReferenceMutationRequired { ref field_name }) if field_name == "Scalar"
+    ));
+    tx.replace_dynamic_field(source, "Tags", updated_tags.clone()).unwrap();
+    tx.commit().unwrap();
+    assert_eq!(table.get(source).unwrap().dynamic().get("Tags"), Some(&updated_tags));
+}

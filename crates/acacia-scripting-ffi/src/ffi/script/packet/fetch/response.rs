@@ -3,7 +3,7 @@ use std::collections::HashSet;
 use acacia_ecs::World;
 use acacia_script_fields::ScriptReferenceTable;
 use acacia_script_fields::field_map::{DynamicFieldKind, FieldMapResource, SerializedTypeOwnerKind};
-use acacia_script_fields::reference_table::{ReferenceEdgeSlot, ReferenceEdgeStorage, ReferencePayload};
+use acacia_script_fields::reference_table::types::{ReferenceEdgeSlot, ReferenceEdgeStorage, ReferencePayload};
 use acacia_scripting_core::script_packet::wire::{
     DYNAMIC_FIELD_FLAG_CONTAINS_REFERENCES, DYNAMIC_FIELD_FLAG_IS_NULL, DynamicEncoding, DynamicFieldRecord,
     FETCH_FLAG_ALL_DYNAMIC_FIELDS, FETCH_FLAG_FIXED_BLOB, FETCH_FLAG_METADATA_ONLY, FetchQuery, OwnerKey, OwnerKind,
@@ -19,7 +19,7 @@ use super::{OwnerData, ResolvedValue};
 pub(super) fn resolve_references(
     world: &World,
     owner: OwnerKey,
-    field_ids: &acacia_script_fields::field_map::DeterministicFieldIds,
+    field_ids: &acacia_script_fields::field_map::field_ids::DeterministicFieldIds,
     payload: &ReferencePayload,
     requested_ids: &[u32],
     flags: u16,

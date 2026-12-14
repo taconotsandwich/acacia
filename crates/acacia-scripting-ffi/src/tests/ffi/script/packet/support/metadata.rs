@@ -24,7 +24,7 @@ pub(crate) fn field_map_metadata(script_types: &[u64], include_dynamic_rid_list:
                     bytes: 0i32.to_le_bytes().to_vec(),
                 });
             }
-            acacia_script_fields::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
+            acacia_script_fields::field_map::reflection::seal_script_layout_fingerprint(FieldBlobEntry {
                 network_schema_id: 0,
                 type_id: *type_id,
                 layout_fingerprint: 0,
@@ -85,7 +85,7 @@ pub(crate) fn field_map_metadata(script_types: &[u64], include_dynamic_rid_list:
             });
         }
     }
-    acacia_script_fields::field_map::seal_field_map_metadata_layout_fingerprints(FieldMapMetadata {
+    acacia_script_fields::field_map::reflection::seal_field_map_metadata_layout_fingerprints(FieldMapMetadata {
         script_types: scripts,
         reference_types: vec![ReferenceTypeEntry {
             full_name: "Packet.Reference".to_owned(),

@@ -463,7 +463,7 @@ fn remap_node_ref_fields_walks_direct_and_aggregate_shapes() {
 
     let mut world = setup_world();
     let mut reference_fields = acacia_script_fields::ScriptReferenceFieldRegistry::new();
-    acacia_script_fields::field_map::replace_script_reference_fields(
+    acacia_script_fields::field_map::reflection::replace_script_reference_fields(
         &mut reference_fields,
         None,
         &field_map,

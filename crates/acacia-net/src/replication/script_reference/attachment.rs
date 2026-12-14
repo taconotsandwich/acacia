@@ -242,11 +242,11 @@ pub(super) fn prepare_network_reference_graph(
 }
 
 fn remap_graph_payload(
-    payload: &acacia_script_fields::reference_table::ReferencePayload,
+    payload: &acacia_script_fields::reference_table::types::ReferencePayload,
     concrete_type_id: u64,
     mut remap: impl FnMut(ReferenceId) -> Result<ReferenceId, ReferenceTableError>,
     reference_schema: &ReferenceSchema,
-) -> Result<acacia_script_fields::reference_table::ReferencePayload, ReferenceTableError> {
+) -> Result<acacia_script_fields::reference_table::types::ReferencePayload, ReferenceTableError> {
     reference_schema.remap_owner_payload_references(
         SerializedTypeOwnerKind::Reference,
         concrete_type_id,

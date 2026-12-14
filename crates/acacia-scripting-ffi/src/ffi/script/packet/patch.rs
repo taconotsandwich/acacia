@@ -10,7 +10,8 @@ use acacia_scripting_core::script_packet::wire::{
 };
 use acacia_scripting_core::script_type_map::ScriptTypeMap;
 use {
-    acacia_script_fields::field_map::FieldStorage, acacia_scripting_core::script_packet::revision::ScriptStorageEpoch,
+    acacia_script_fields::field_map::field_ids::FieldStorage,
+    acacia_scripting_core::script_packet::revision::ScriptStorageEpoch,
 };
 use {
     acacia_script_fields::{DynamicFieldValue, DynamicScriptFields, ScriptReferenceTable},
@@ -370,7 +371,10 @@ fn apply_script_patch(
 fn script_metadata(
     field_map: &FieldMapResource,
     type_id: u64,
-) -> PacketResult<(&FieldBlobEntry, &acacia_script_fields::field_map::DeterministicFieldIds)> {
+) -> PacketResult<(
+    &FieldBlobEntry,
+    &acacia_script_fields::field_map::field_ids::DeterministicFieldIds,
+)> {
     let blob = field_map
         .get_by_id(type_id)
         .ok_or_else(|| PacketFailure::new(PacketStatus::NotFound, "script type is unknown"))?;
@@ -381,9 +385,9 @@ fn script_metadata(
 }
 
 fn assignment(
-    field_ids: &acacia_script_fields::field_map::DeterministicFieldIds,
+    field_ids: &acacia_script_fields::field_map::field_ids::DeterministicFieldIds,
     field_id: u32,
-) -> PacketResult<&acacia_script_fields::field_map::FieldIdAssignment> {
+) -> PacketResult<&acacia_script_fields::field_map::field_ids::FieldIdAssignment> {
     field_ids
         .assignments()
         .get(field_id.checked_sub(1).unwrap_or(u32::MAX) as usize)

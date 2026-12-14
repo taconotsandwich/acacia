@@ -1,3 +1,20 @@
+use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Arc;
+
+use acacia_core::Entity;
+
+use crate::field_map::SerializedTypeOwnerKind;
+
+use super::mutation::{
+    AdoptedReference, DetachedReferenceNode, ReferenceEntry, ReferenceMutation, ReferenceMutationPatch,
+    ReferenceMutationRollback, ReferenceMutationSource,
+};
+use super::schema_types::ReferenceSchema;
+use super::table_tail::{ReferenceTableError, remap_detached_reference_id};
+use super::table_types::ScriptReferenceTable;
+use super::types::{CollectedReference, ReferenceId, ReferenceOwnerId, ReferencePayload, mint_reference_owner_id};
+use super::utilities::{payload_fingerprint, validate_mutation_patch_order};
+
 impl ScriptReferenceTable {
     pub fn new(schema: Arc<ReferenceSchema>) -> Self {
         Self {
@@ -172,9 +189,7 @@ impl ScriptReferenceTable {
                 let expected_layout = self
                     .schema
                     .reference_layout_id(canonical_owner_type_id)
-                    .ok_or(ReferenceTableError::UnknownConcreteType(
-                        canonical_owner_type_id,
-                    ))?;
+                    .ok_or(ReferenceTableError::UnknownConcreteType(canonical_owner_type_id))?;
                 if entry.layout_id != expected_layout {
                     return Err(ReferenceTableError::MutationSourceLayoutMismatch {
                         source_id: source.source_id,
@@ -192,8 +207,7 @@ impl ScriptReferenceTable {
         let minimum_revision = self.next_revision()?;
         let mut transaction = self.transaction();
         let adopted = if nodes.is_empty() {
-            if let Some(actual) = external_owner.filter(|owner| *owner != transaction.working.owner)
-            {
+            if let Some(actual) = external_owner.filter(|owner| *owner != transaction.working.owner) {
                 return Err(ReferenceTableError::CrossOwner {
                     expected: transaction.working.owner,
                     actual,
@@ -209,8 +223,7 @@ impl ScriptReferenceTable {
         let next = schema.apply_detached_patches(source, &current, patches, |raw| {
             remap_detached_reference_id(raw, &local_ids, external_owner, owner, &preexisting)
         })?;
-        let links =
-            schema.validate_owner_payload(source.owner_kind, canonical_owner_type_id, &next)?;
+        let links = schema.validate_owner_payload(source.owner_kind, canonical_owner_type_id, &next)?;
         transaction.working.validate_links(
             (source.owner_kind == SerializedTypeOwnerKind::Reference).then_some(source.source_id),
             &links,
@@ -282,8 +295,7 @@ impl ScriptReferenceTable {
             SerializedTypeOwnerKind::Reference => {
                 if script_payload.is_some() || source.source_id.is_null() {
                     return Err(ReferenceTableError::InvalidMutationSource(
-                        "reference rollback requires a nonnull source RID and no external payload"
-                            .to_owned(),
+                        "reference rollback requires a nonnull source RID and no external payload".to_owned(),
                     ));
                 }
                 let entry = self
@@ -303,11 +315,7 @@ impl ScriptReferenceTable {
         if payload_fingerprint(&current) != rollback.post_payload_fingerprint {
             return Err(ReferenceTableError::MutationPayloadChanged);
         }
-        let adopted_ids = rollback
-            .adopted
-            .iter()
-            .map(|entry| entry.id)
-            .collect::<Vec<_>>();
+        let adopted_ids = rollback.adopted.iter().map(|entry| entry.id).collect::<Vec<_>>();
         let adopted_set = adopted_ids.iter().copied().collect::<BTreeSet<_>>();
         let preexisting = self
             .entries
@@ -323,8 +331,7 @@ impl ScriptReferenceTable {
         if payload_fingerprint(&restored) != rollback.pre_payload_fingerprint {
             return Err(ReferenceTableError::MutationRollbackPatchMismatch);
         }
-        let links =
-            schema.validate_owner_payload(source.owner_kind, canonical_owner_type_id, &restored)?;
+        let links = schema.validate_owner_payload(source.owner_kind, canonical_owner_type_id, &restored)?;
         let minimum_revision = self.next_revision()?;
         let mut transaction = self.transaction();
         transaction.working.validate_links(
@@ -339,17 +346,12 @@ impl ScriptReferenceTable {
         let mut collected = Vec::with_capacity(rollback.adopted.len());
         for adopted in &rollback.adopted {
             let entry = transaction.working.remove_staged(adopted.id)?;
-            if entry.concrete_type_id != adopted.concrete_type_id
-                || entry.layout_id != adopted.layout_id
-            {
+            if entry.concrete_type_id != adopted.concrete_type_id || entry.layout_id != adopted.layout_id {
                 return Err(ReferenceTableError::AdoptionIdentityChanged {
                     reference_id: adopted.id,
                 });
             }
-            collected.push(CollectedReference {
-                id: adopted.id,
-                entry,
-            });
+            collected.push(CollectedReference { id: adopted.id, entry });
         }
         if transaction.working.revision < minimum_revision {
             transaction.working.revision = minimum_revision;

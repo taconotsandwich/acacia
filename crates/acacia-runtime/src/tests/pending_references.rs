@@ -9,7 +9,7 @@ fn cloned_reference_table_binds_before_save_without_managed_awake() {
 
     let script_type = script_type_id_from_name(SCRIPT_NAME);
     let mut field_map = acacia_script_fields::field_map::FieldMapResource::from_metadata(
-        acacia_script_fields::field_map::seal_field_map_metadata_layout_fingerprints(
+        acacia_script_fields::field_map::reflection::seal_field_map_metadata_layout_fingerprints(
             acacia_script_fields::field_map::FieldMapMetadata {
                 script_types: vec![acacia_script_fields::field_map::FieldBlobEntry {
                     network_schema_id: 0,

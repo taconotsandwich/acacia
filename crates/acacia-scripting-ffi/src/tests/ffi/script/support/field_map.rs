@@ -161,7 +161,7 @@ pub(crate) fn field_map_layout(user_field_size: usize, requested_alignment: usiz
 
 pub(crate) fn empty_blob_field_map(blob_size: u32, blob_alignment: u32) -> FieldMapResource {
     FieldMapResource::from_entries(vec![
-        acacia_script_fields::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
+        acacia_script_fields::field_map::reflection::seal_script_layout_fingerprint(FieldBlobEntry {
             type_id: TYPE_ID.0,
             layout_fingerprint: 0,
             network_schema_id: 0,

@@ -1,12 +1,19 @@
+use std::collections::{BTreeMap, BTreeSet};
+
+use crate::field_map::SerializedTypeOwnerKind;
+
+use super::fingerprints::{push_network_bytes, push_network_len, push_network_string};
+use super::schema_graph::{push_reference_binding_key, reference_binding_sort_key, reference_contract_signature};
+use super::schema_types::{ReferenceBindingKey, ReferenceSchema};
+use super::table_tail::ReferenceTableError;
+use super::types::ReferenceSchemaDigest;
+
 impl ReferenceSchema {
     pub fn canonical_network_digest(&self) -> Result<ReferenceSchemaDigest, ReferenceTableError> {
         self.digest_network_selection(
             &self.reference_layouts.keys().copied().collect(),
             &(0..self.contracts.len()).collect(),
-            self.bindings
-                .iter()
-                .map(|(key, id)| (key.clone(), *id))
-                .collect(),
+            self.bindings.iter().map(|(key, id)| (key.clone(), *id)).collect(),
         )
     }
 
@@ -34,17 +41,16 @@ impl ReferenceSchema {
             if !contracts.insert(contract_id) {
                 continue;
             }
-            let contract = self.contracts.get(contract_id).ok_or_else(|| {
-                ReferenceTableError::InvalidSchema("missing network reference contract".into())
-            })?;
+            let contract = self
+                .contracts
+                .get(contract_id)
+                .ok_or_else(|| ReferenceTableError::InvalidSchema("missing network reference contract".into()))?;
             for &type_id in contract.implementations.keys() {
                 if !references.insert(type_id) {
                     continue;
                 }
                 for (key, &contract_id) in &self.bindings {
-                    if key.owner_kind == SerializedTypeOwnerKind::Reference
-                        && key.owner_type_id == type_id
-                    {
+                    if key.owner_kind == SerializedTypeOwnerKind::Reference && key.owner_type_id == type_id {
                         bindings.push((key.clone(), contract_id));
                         pending.push(contract_id);
                     }
@@ -64,9 +70,10 @@ impl ReferenceSchema {
         let contract_signatures = contracts
             .iter()
             .map(|&id| {
-                let contract = self.contracts.get(id).ok_or_else(|| {
-                    ReferenceTableError::InvalidSchema("missing network reference contract".into())
-                })?;
+                let contract = self
+                    .contracts
+                    .get(id)
+                    .ok_or_else(|| ReferenceTableError::InvalidSchema("missing network reference contract".into()))?;
                 Ok((id, reference_contract_signature(contract)?))
             })
             .collect::<Result<BTreeMap<_, _>, ReferenceTableError>>()?;
@@ -97,9 +104,9 @@ impl ReferenceSchema {
         push_network_len(&mut bytes, bindings.len())?;
         for (key, contract_id) in bindings {
             push_reference_binding_key(&mut bytes, &key)?;
-            let contract = contract_signatures.get(&contract_id).ok_or_else(|| {
-                ReferenceTableError::InvalidSchema("unselected network reference contract".into())
-            })?;
+            let contract = contract_signatures
+                .get(&contract_id)
+                .ok_or_else(|| ReferenceTableError::InvalidSchema("unselected network reference contract".into()))?;
             push_network_bytes(&mut bytes, contract)?;
         }
         let mut hasher = xxhash_rust::xxh3::Xxh3::new();

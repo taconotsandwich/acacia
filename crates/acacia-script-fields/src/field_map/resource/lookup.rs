@@ -1,3 +1,17 @@
+use std::sync::Arc;
+
+use crate::field_map::field_ids::DeterministicFieldIds;
+use crate::reference_table::schema_types::ReferenceSchema;
+
+use super::super::types::{
+    FieldBlobEntry, ReferenceBinding, ReferenceContract, ReferenceContractId, ReferenceTypeEntry,
+};
+
+#[cfg(test)]
+use super::super::types::{ReferenceFieldRole, SerializedTypeOwnerKind};
+
+use super::FieldMapResource;
+
 impl FieldMapResource {
     pub fn validate_reference_reload_compatibility(&self, next: &Self) -> Result<(), String> {
         if self.reference_contracts == next.reference_contracts
@@ -39,12 +53,7 @@ impl FieldMapResource {
         self.script_packet_layout_ids
             .get(&entry.type_id)
             .copied()
-            .ok_or_else(|| {
-                format!(
-                    "canonical script type {:#018x} has no packet layout",
-                    entry.type_id
-                )
-            })
+            .ok_or_else(|| format!("canonical script type {:#018x} has no packet layout", entry.type_id))
     }
 
     pub fn script_packet_field_ids(&self, type_id: u64) -> Result<&DeterministicFieldIds, String> {
@@ -56,12 +65,7 @@ impl FieldMapResource {
         }
         self.script_packet_fields
             .get(&entry.type_id)
-            .ok_or_else(|| {
-                format!(
-                    "canonical script type {:#018x} has no packet field IDs",
-                    entry.type_id
-                )
-            })
+            .ok_or_else(|| format!("canonical script type {:#018x} has no packet field IDs", entry.type_id))
     }
 
     pub fn script_network_schema_id(&self, type_id: u64) -> Result<u64, String> {
@@ -75,15 +79,14 @@ impl FieldMapResource {
     }
 
     pub fn network_schema_for_fields(&self, entry: &FieldBlobEntry) -> Result<u64, String> {
-        crate::field_map::canonical_network_schema_id_with_contracts(
-            entry, &self.reference_contracts, &self.reference_bindings,
+        crate::field_map::reflection::canonical_network_schema_id_with_contracts(
+            entry,
+            &self.reference_contracts,
+            &self.reference_bindings,
         )
     }
 
-    pub fn reference_packet_field_ids(
-        &self,
-        type_id: u64,
-    ) -> Result<&DeterministicFieldIds, String> {
+    pub fn reference_packet_field_ids(&self, type_id: u64) -> Result<&DeterministicFieldIds, String> {
         let entry = self
             .reference_type_by_id(type_id)
             .ok_or_else(|| format!("unknown reference type {type_id:#018x}"))?;
@@ -143,11 +146,9 @@ impl FieldMapResource {
     }
 
     pub fn named_script_types(&self) -> impl Iterator<Item = (&str, &FieldBlobEntry)> {
-        self.name_to_id.iter().filter_map(|(name, type_id)| {
-            self.entries
-                .get(type_id)
-                .map(|entry| (name.as_str(), entry))
-        })
+        self.name_to_id
+            .iter()
+            .filter_map(|(name, type_id)| self.entries.get(type_id).map(|entry| (name.as_str(), entry)))
     }
 
     pub(crate) fn reference_contracts(&self) -> impl ExactSizeIterator<Item = &ReferenceContract> {
@@ -170,10 +171,7 @@ impl FieldMapResource {
         Arc::clone(&self.reference_schema)
     }
 
-    pub(crate) fn reference_contract_by_id(
-        &self,
-        contract_id: ReferenceContractId,
-    ) -> Option<&ReferenceContract> {
+    pub(crate) fn reference_contract_by_id(&self, contract_id: ReferenceContractId) -> Option<&ReferenceContract> {
         self.reference_contracts.get(usize::from(contract_id.0))
     }
 
@@ -185,12 +183,7 @@ impl FieldMapResource {
         owner_type_id: u64,
         field_name: &str,
     ) -> Option<&ReferenceContract> {
-        self.reference_binding_contract(
-            owner_kind,
-            owner_type_id,
-            field_name,
-            &ReferenceFieldRole::Fixed,
-        )
+        self.reference_binding_contract(owner_kind, owner_type_id, field_name, &ReferenceFieldRole::Fixed)
     }
 
     #[cfg(test)]
@@ -207,8 +200,6 @@ impl FieldMapResource {
                 && binding.field_name == field_name
                 && &binding.role == role
         })?;
-        self.reference_contracts
-            .get(usize::from(binding.contract_id.0))
+        self.reference_contracts.get(usize::from(binding.contract_id.0))
     }
-
 }

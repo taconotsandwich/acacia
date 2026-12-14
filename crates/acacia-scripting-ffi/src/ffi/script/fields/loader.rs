@@ -1,6 +1,6 @@
 use std::collections::HashSet;
 
-use acacia_script_fields::field_map::{FieldMapResource, replace_script_reference_fields};
+use acacia_script_fields::field_map::{FieldMapResource, reflection::replace_script_reference_fields};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::script_type_map::ScriptTypeMap;

@@ -1,7 +1,14 @@
+use std::collections::{BTreeMap, HashMap};
+
+use crate::field_map::{FieldBlobEntry, ReferenceFieldRole, SerializedTypeOwnerKind};
+
+use super::types::ReferenceImplementation;
+use super::types::ReferenceLayoutId;
+
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ReferenceRoleContract {
-    declared_type: String,
-    implementations: BTreeMap<u64, ReferenceImplementation>,
+    pub(super) declared_type: String,
+    pub(super) implementations: BTreeMap<u64, ReferenceImplementation>,
 }
 
 impl ReferenceRoleContract {
@@ -19,28 +26,28 @@ impl ReferenceRoleContract {
 }
 
 #[derive(Clone, Debug, Eq, Hash, PartialEq)]
-struct ReferenceBindingKey {
-    owner_kind: SerializedTypeOwnerKind,
-    owner_type_id: u64,
-    field_name: String,
-    role: ReferenceFieldRole,
+pub(super) struct ReferenceBindingKey {
+    pub(super) owner_kind: SerializedTypeOwnerKind,
+    pub(super) owner_type_id: u64,
+    pub(super) field_name: String,
+    pub(super) role: ReferenceFieldRole,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
-struct ReferenceTypeLayout {
-    canonical_type_id: u64,
-    layout_id: ReferenceLayoutId,
-    canonical_signature: Vec<u8>,
-    full_name: String,
-    factory_eligible: bool,
-    field_blob: FieldBlobEntry,
+pub(super) struct ReferenceTypeLayout {
+    pub(super) canonical_type_id: u64,
+    pub(super) layout_id: ReferenceLayoutId,
+    pub(super) canonical_signature: Vec<u8>,
+    pub(super) full_name: String,
+    pub(super) factory_eligible: bool,
+    pub(super) field_blob: FieldBlobEntry,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ReferenceSchema {
-    owner_layouts: HashMap<(SerializedTypeOwnerKind, u64), FieldBlobEntry>,
-    reference_layouts: BTreeMap<u64, ReferenceTypeLayout>,
-    contracts: Vec<ReferenceRoleContract>,
-    bindings: HashMap<ReferenceBindingKey, usize>,
-    build_error: Option<String>,
+    pub(super) owner_layouts: HashMap<(SerializedTypeOwnerKind, u64), FieldBlobEntry>,
+    pub(super) reference_layouts: BTreeMap<u64, ReferenceTypeLayout>,
+    pub(super) contracts: Vec<ReferenceRoleContract>,
+    pub(super) bindings: HashMap<ReferenceBindingKey, usize>,
+    pub(super) build_error: Option<String>,
 }

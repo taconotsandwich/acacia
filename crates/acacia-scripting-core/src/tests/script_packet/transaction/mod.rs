@@ -260,7 +260,7 @@ fn adoption_fixture_schema() -> (Arc<ReferenceSchema>, u64, u64) {
     use acacia_script_fields::field_map::{
         DYNAMIC_TAG_I32, FIELD_TAG_REFERENCE_RID, FieldBlobEntry, FieldEntry, FieldMapMetadata, FieldMapResource,
         ReferenceBinding, ReferenceContract, ReferenceContractId, ReferenceFieldRole, ReferenceImplementer,
-        ReferenceTypeEntry, seal_field_map_metadata_layout_fingerprints,
+        ReferenceTypeEntry, reflection::seal_field_map_metadata_layout_fingerprints,
     };
 
     const SCRIPT_TYPE: u64 = 0x51;
@@ -399,7 +399,7 @@ fn prepare_new_script_table_maps_adopted_nodes_into_transaction_plan() {
 
 #[test]
 fn map_adoptions_sorts_valid_entries_and_rejects_zero_overflow_and_duplicates() {
-    use acacia_script_fields::reference_table::AdoptedReference;
+    use acacia_script_fields::reference_table::mutation::AdoptedReference;
 
     let (schema, _, node_type) = adoption_fixture_schema();
     let layout_id = schema.reference_layout_id(node_type).unwrap();

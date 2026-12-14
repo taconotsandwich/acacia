@@ -1,10 +1,17 @@
-fn read_role_slice(bytes: &[u8], tag: u8, layout: &[AggregateLeaf]) -> Option<acacia_binary::Value> {
+use std::io::Cursor;
+
+use super::super::cursor::{read_i32, write_i32};
+use super::super::types::{AggregateLeaf, DYNAMIC_TAG_AGGREGATE, DynamicFieldEntry};
+use super::scalar::{read_dynamic_scalar, write_dynamic_scalar};
+use super::validation::{cursor_at_end, validate_dynamic_role_payload};
+
+pub(super) fn read_role_slice(bytes: &[u8], tag: u8, layout: &[AggregateLeaf]) -> Option<acacia_binary::Value> {
     let mut cursor = Cursor::new(bytes);
     let value = read_dynamic_role(&mut cursor, tag, layout)?;
     cursor_at_end(&cursor).then_some(value)
 }
 
-fn write_dynamic_role(
+pub(super) fn write_dynamic_role(
     out: &mut Vec<u8>,
     tag: u8,
     layout: &[AggregateLeaf],
@@ -17,7 +24,7 @@ fn write_dynamic_role(
     write_dynamic_scalar(out, tag, value)
 }
 
-fn read_dynamic_role(
+pub(super) fn read_dynamic_role(
     cursor: &mut Cursor<&[u8]>,
     tag: u8,
     layout: &[AggregateLeaf],
@@ -29,11 +36,7 @@ fn read_dynamic_role(
     read_dynamic_scalar(cursor, tag)
 }
 
-fn write_dynamic_aggregate(
-    out: &mut Vec<u8>,
-    value: &acacia_binary::Value,
-    layout: &[AggregateLeaf],
-) -> Option<()> {
+fn write_dynamic_aggregate(out: &mut Vec<u8>, value: &acacia_binary::Value, layout: &[AggregateLeaf]) -> Option<()> {
     if layout.is_empty() {
         return None;
     }
@@ -74,10 +77,7 @@ fn flatten_aggregate_table<'a>(
             }
             continue;
         }
-        if !layout
-            .iter()
-            .any(|leaf| leaf.path.starts_with(&format!("{path}.")))
-        {
+        if !layout.iter().any(|leaf| leaf.path.starts_with(&format!("{path}."))) {
             return None;
         }
         flatten_aggregate_table(value.as_table()?, &path, layout, leaves)?;
@@ -85,10 +85,7 @@ fn flatten_aggregate_table<'a>(
     Some(())
 }
 
-fn read_dynamic_aggregate(
-    cursor: &mut Cursor<&[u8]>,
-    layout: &[AggregateLeaf],
-) -> Option<acacia_binary::Value> {
+fn read_dynamic_aggregate(cursor: &mut Cursor<&[u8]>, layout: &[AggregateLeaf]) -> Option<acacia_binary::Value> {
     if layout.is_empty() {
         return None;
     }
@@ -112,10 +109,7 @@ fn read_dynamic_aggregate(
     let mut body_cursor = Cursor::new(body);
     let mut table = acacia_binary::Table::new();
     for leaf in layout {
-        table.insert(
-            leaf.path.clone(),
-            read_dynamic_scalar(&mut body_cursor, leaf.tag)?,
-        );
+        table.insert(leaf.path.clone(), read_dynamic_scalar(&mut body_cursor, leaf.tag)?);
     }
     cursor_at_end(&body_cursor).then_some(acacia_binary::Value::Table(table))
 }
@@ -129,12 +123,8 @@ pub fn remap_dynamic_node_refs(
     field: &DynamicFieldEntry,
     mut remap: impl FnMut(&str) -> Option<String>,
 ) {
-    let Some(shape) = super::script_reference_shape_for_dynamic_field(field) else {
+    let Some(shape) = super::super::reflection::script_reference_shape_for_dynamic_field(field) else {
         return;
     };
-    crate::script_reference_fields::remap_reference_field_value(
-        value,
-        &shape,
-        &mut remap,
-    );
+    crate::script_reference_fields::remap_reference_field_value(value, &shape, &mut remap);
 }

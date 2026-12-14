@@ -9,7 +9,7 @@ use acacia_editor::{
     state::AssetLifecycleState,
 };
 use acacia_editor_protocol::{EditorHostErrorKind, EditorHostRequest, EditorHostValue};
-use acacia_script_fields::field_map::{FIELD_MAP_VERSION, FieldBlobEntry, seal_script_layout_fingerprint};
+use acacia_script_fields::field_map::{FIELD_MAP_VERSION, FieldBlobEntry, reflection::seal_script_layout_fingerprint};
 use std::collections::BTreeMap;
 
 mod assets;

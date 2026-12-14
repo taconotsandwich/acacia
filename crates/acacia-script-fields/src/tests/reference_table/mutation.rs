@@ -538,3 +538,144 @@ fn generalized_mutation_canonicalizes_set_after_local_and_external_remap() {
         local.get()
     );
 }
+
+#[test]
+fn entry_dynamic_reference_indexes_track_exact_offsets_and_zero_node_rollback_guards() {
+    use super::mutation::AdoptedReference;
+    use super::types::ReferenceOwnerId;
+
+    let mut table = new_table();
+    let target = table.create(TYPE_B).unwrap();
+    let source = table
+        .insert(
+            TYPE_A,
+            payload_a(Targets {
+                scalar: target.get(),
+                list: vec![target.get()],
+                ..Targets::default()
+            }),
+        )
+        .unwrap();
+
+    let entry = table.get(source).unwrap();
+    assert_eq!(entry.dynamic_reference_index(""), None);
+    assert_eq!(entry.dynamic_reference_index("xyzzy"), None);
+    let scalar_index = entry.dynamic_reference_index("Scalar").unwrap();
+    assert_eq!(scalar_index.len(), 1);
+    assert_eq!(scalar_index[0].byte_offset(), 0);
+    assert_eq!(scalar_index[0].target(), target);
+    assert_eq!(scalar_index[0].storage(), ReferenceEdgeStorage::Direct);
+    let list_index = entry.dynamic_reference_index("List").unwrap();
+    assert_eq!(list_index.len(), 1);
+    assert_eq!(list_index[0].byte_offset(), 4);
+    assert_eq!(list_index[0].target(), target);
+    assert_eq!(list_index[0].storage(), ReferenceEdgeStorage::List);
+
+    let owner = table.owner();
+    let initial_b = table.insert(TYPE_B, payload_b(5)).unwrap();
+    let zero_patches = vec![ReferenceMutationPatch::new(
+        "Value".to_owned(),
+        5i32.to_le_bytes().to_vec(),
+        7i32.to_le_bytes().to_vec(),
+    )];
+    let wrong_owner = ReferenceOwnerId(owner.0 + 1);
+    assert!(matches!(
+        table.apply_mutation(
+            ReferenceMutationSource::reference(TYPE_B, initial_b),
+            None,
+            &zero_patches,
+            &[],
+            Some(wrong_owner),
+        ),
+        Err(ReferenceTableError::CrossOwner { expected, actual })
+            if expected == owner && actual == wrong_owner
+    ));
+    let same_owner_mutation = table
+        .apply_mutation(
+            ReferenceMutationSource::reference(TYPE_B, initial_b),
+            None,
+            &zero_patches,
+            &[],
+            Some(owner),
+        )
+        .unwrap();
+    table
+        .rollback_mutation(
+            ReferenceMutationSource::reference(TYPE_B, initial_b),
+            None,
+            &zero_patches,
+            same_owner_mutation.rollback(),
+        )
+        .unwrap();
+
+    let node_patches = vec![ReferenceMutationPatch::new(
+        "Next".to_owned(),
+        0u64.to_le_bytes().to_vec(),
+        1u64.to_le_bytes().to_vec(),
+    )];
+    let mutation = table
+        .apply_mutation(
+            ReferenceMutationSource::reference(TYPE_A, source),
+            None,
+            &node_patches,
+            &[detached_b(13)],
+            None,
+        )
+        .unwrap();
+    let adopted = mutation.adopted()[0];
+    let rollback = mutation.rollback();
+    let wrong_layout_rollback = super::mutation::ReferenceMutationRollback::new(
+        rollback.owner(),
+        rollback.revision(),
+        rollback.source(),
+        rollback.pre_payload_fingerprint(),
+        rollback.post_payload_fingerprint(),
+        vec![AdoptedReference::new(
+            adopted.local_id(),
+            adopted.id(),
+            adopted.concrete_type_id(),
+            ReferenceLayoutId(adopted.layout_id().get() ^ 1),
+        )],
+    );
+    assert!(matches!(
+        table.rollback_mutation(
+            ReferenceMutationSource::reference(TYPE_A, source),
+            None,
+            &node_patches,
+            &wrong_layout_rollback,
+        ),
+        Err(ReferenceTableError::AdoptionIdentityChanged { reference_id })
+            if reference_id == adopted.id()
+    ));
+    let wrong_type_rollback = super::mutation::ReferenceMutationRollback::new(
+        rollback.owner(),
+        rollback.revision(),
+        rollback.source(),
+        rollback.pre_payload_fingerprint(),
+        rollback.post_payload_fingerprint(),
+        vec![AdoptedReference::new(
+            adopted.local_id(),
+            adopted.id(),
+            adopted.concrete_type_id() ^ 1,
+            adopted.layout_id(),
+        )],
+    );
+    assert!(matches!(
+        table.rollback_mutation(
+            ReferenceMutationSource::reference(TYPE_A, source),
+            None,
+            &node_patches,
+            &wrong_type_rollback,
+        ),
+        Err(ReferenceTableError::AdoptionIdentityChanged { reference_id })
+            if reference_id == adopted.id()
+    ));
+    table
+        .rollback_mutation(
+            ReferenceMutationSource::reference(TYPE_A, source),
+            None,
+            &node_patches,
+            rollback,
+        )
+        .unwrap();
+}

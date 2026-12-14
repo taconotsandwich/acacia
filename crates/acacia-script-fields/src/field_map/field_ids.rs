@@ -2,6 +2,8 @@ use std::cmp::Ordering;
 use std::collections::HashMap;
 use std::fmt;
 
+use super::types::{DynamicFieldEntry, FieldBlobEntry, FieldEntry};
+
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum FieldStorage {
     Fixed,
@@ -26,10 +28,7 @@ impl DeterministicFieldIds {
         Self::new(&entry.fields, &entry.dynamic_fields)
     }
 
-    pub fn new(
-        fixed_fields: &[FieldEntry],
-        dynamic_fields: &[DynamicFieldEntry],
-    ) -> Result<Self, FieldIdError> {
+    pub fn new(fixed_fields: &[FieldEntry], dynamic_fields: &[DynamicFieldEntry]) -> Result<Self, FieldIdError> {
         let total = fixed_fields
             .len()
             .checked_add(dynamic_fields.len())
@@ -172,3 +171,7 @@ impl fmt::Display for FieldIdError {
 }
 
 impl std::error::Error for FieldIdError {}
+
+#[cfg(test)]
+#[path = "../tests/field_map/field_ids.rs"]
+mod tests;

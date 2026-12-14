@@ -1,12 +1,22 @@
+use std::collections::BTreeMap;
+use std::sync::Arc;
+
+use acacia_core::Entity;
+
+use super::mutation::ReferenceEntry;
+use super::schema_types::ReferenceSchema;
+use super::types::ReferenceId;
+use super::types::ReferenceOwnerId;
+
 #[derive(Debug)]
 pub struct ScriptReferenceTable {
-    schema: Arc<ReferenceSchema>,
-    owner: ReferenceOwnerId,
-    entity: Option<Entity>,
-    next_id: u64,
-    revision: u64,
-    graph_revision: u64,
-    entries: BTreeMap<ReferenceId, ReferenceEntry>,
+    pub(super) schema: Arc<ReferenceSchema>,
+    pub(super) owner: ReferenceOwnerId,
+    pub(super) entity: Option<Entity>,
+    pub(super) next_id: u64,
+    pub(super) revision: u64,
+    pub(super) graph_revision: u64,
+    pub(super) entries: BTreeMap<ReferenceId, ReferenceEntry>,
 }
 
 impl acacia_ecs::Component for ScriptReferenceTable {
@@ -18,6 +28,6 @@ impl acacia_ecs::Component for ScriptReferenceTable {
 }
 
 pub struct ReferenceTableTransaction<'a> {
-    target: &'a mut ScriptReferenceTable,
-    working: ScriptReferenceTable,
+    pub(super) target: &'a mut ScriptReferenceTable,
+    pub(super) working: ScriptReferenceTable,
 }

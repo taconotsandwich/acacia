@@ -1,9 +1,7 @@
 //! Canonical dotted-path normalization for one authored script-field layer.
 
 use super::dynamic_field::{DICTIONARY_KEY_FIELD, DICTIONARY_VALUE_FIELD, is_null_value};
-use super::types::{
-    AggregateLeaf, DYNAMIC_TAG_AGGREGATE, DynamicFieldEntry, DynamicFieldKind, FieldBlobEntry,
-};
+use super::types::{AggregateLeaf, DYNAMIC_TAG_AGGREGATE, DynamicFieldEntry, DynamicFieldKind, FieldBlobEntry};
 
 /// Rewrite every recognized canonical path in one authored layer to its flat form.
 /// A field stored only under one of its former names moves to its current name;
@@ -18,16 +16,12 @@ pub fn canonicalize_authored_script_table(
     const LABEL: &str = "script field";
     let mut normalized = table.clone();
     for field in &entry.fields {
-        if let Some(value) =
-            take_logical_values(&mut normalized, &field.name, &field.former_names, LABEL)?
-        {
+        if let Some(value) = take_logical_values(&mut normalized, &field.name, &field.former_names, LABEL)? {
             normalized.insert(field.name.clone(), value);
         }
     }
     for field in &entry.dynamic_fields {
-        let Some(mut value) =
-            take_logical_values(&mut normalized, &field.name, &field.former_names, LABEL)?
-        else {
+        let Some(mut value) = take_logical_values(&mut normalized, &field.name, &field.former_names, LABEL)? else {
             continue;
         };
         normalize_dynamic_aggregates(&mut value, field)?;
@@ -83,10 +77,7 @@ enum Occurrence<'a> {
     Nested(&'a str),
 }
 
-fn nested_value<'a>(
-    table: &'a acacia_binary::Table,
-    path: &str,
-) -> Option<&'a acacia_binary::Value> {
+fn nested_value<'a>(table: &'a acacia_binary::Table, path: &str) -> Option<&'a acacia_binary::Value> {
     let mut segments = path.split('.');
     let first = segments.next()?;
     let mut value = table.get(first)?;
@@ -96,18 +87,12 @@ fn nested_value<'a>(
     Some(value)
 }
 
-fn remove_nested_value(
-    table: &mut acacia_binary::Table,
-    path: &str,
-) -> Option<acacia_binary::Value> {
+fn remove_nested_value(table: &mut acacia_binary::Table, path: &str) -> Option<acacia_binary::Value> {
     let segments = path.split('.').collect::<Vec<_>>();
     remove_nested_segments(table, &segments)
 }
 
-fn remove_nested_segments(
-    table: &mut acacia_binary::Table,
-    segments: &[&str],
-) -> Option<acacia_binary::Value> {
+fn remove_nested_segments(table: &mut acacia_binary::Table, segments: &[&str]) -> Option<acacia_binary::Value> {
     let (head, tail) = segments.split_first()?;
     if tail.is_empty() {
         return table.remove(*head);
@@ -123,14 +108,9 @@ fn remove_nested_segments(
     Some(value)
 }
 
-fn normalize_dynamic_aggregates(
-    value: &mut acacia_binary::Value,
-    field: &DynamicFieldEntry,
-) -> Result<(), String> {
+fn normalize_dynamic_aggregates(value: &mut acacia_binary::Value, field: &DynamicFieldEntry) -> Result<(), String> {
     match field.kind {
-        DynamicFieldKind::Scalar => {
-            normalize_role(value, field.value_tag, &field.value_layout, &field.name)
-        }
+        DynamicFieldKind::Scalar => normalize_role(value, field.value_tag, &field.value_layout, &field.name),
         DynamicFieldKind::Array | DynamicFieldKind::List | DynamicFieldKind::Set => {
             if is_null_value(value) {
                 return Ok(());
@@ -152,10 +132,7 @@ fn normalize_dynamic_aggregates(
     }
 }
 
-fn normalize_dictionary_aggregates(
-    value: &mut acacia_binary::Value,
-    field: &DynamicFieldEntry,
-) -> Result<(), String> {
+fn normalize_dictionary_aggregates(value: &mut acacia_binary::Value, field: &DynamicFieldEntry) -> Result<(), String> {
     if is_null_value(value) {
         return Ok(());
     }
@@ -229,9 +206,7 @@ fn normalize_role(
     let mut normalized = table.clone();
     for leaf in layout {
         let label = format!("aggregate leaf in {context}");
-        if let Some(value) =
-            take_logical_values(&mut normalized, &leaf.path, &leaf.former_names, &label)?
-        {
+        if let Some(value) = take_logical_values(&mut normalized, &leaf.path, &leaf.former_names, &label)? {
             normalized.insert(leaf.path.clone(), value);
         }
     }

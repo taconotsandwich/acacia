@@ -1,18 +1,35 @@
+use std::mem::size_of;
+
+use super::super::schema_types::ReferenceSchema;
+use super::super::table_tail::ReferenceTableError;
+use super::super::types::ReferencePayload;
+use super::errors::DetachedReferenceGraphError;
+use super::field::DETACHED_GRAPH_MAGIC;
+use super::field::DETACHED_GRAPH_MINIMUM_NODE_BYTES;
+use super::field::DETACHED_GRAPH_VERSION;
+use super::table::checked_payload_bytes;
+use super::table::discover_canonical;
+use super::table::validate_root_range;
+use super::wire::WireCursor;
+use super::wire::decode_payload;
+use super::wire::encode_payload;
+use super::wire::enforce_limit;
+use super::wire::push_bytes;
+use super::wire::push_u16;
+use super::wire::push_u32;
+use super::wire::push_u64;
+use crate::field_map::SerializedTypeOwnerKind;
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct DetachedReferenceGraphLimits {
-    max_roots: u32,
-    max_nodes: u32,
-    max_payload_bytes: usize,
-    max_wire_bytes: usize,
+    pub(super) max_roots: u32,
+    pub(super) max_nodes: u32,
+    pub(super) max_payload_bytes: usize,
+    pub(super) max_wire_bytes: usize,
 }
 
 impl DetachedReferenceGraphLimits {
-    pub const fn new(
-        max_roots: u32,
-        max_nodes: u32,
-        max_payload_bytes: usize,
-        max_wire_bytes: usize,
-    ) -> Self {
+    pub const fn new(max_roots: u32, max_nodes: u32, max_payload_bytes: usize, max_wire_bytes: usize) -> Self {
         Self {
             max_roots,
             max_nodes,
@@ -39,7 +56,7 @@ impl DetachedReferenceGraphLimits {
 }
 
 #[derive(Clone, Copy, Debug, Default, Eq, Ord, PartialEq, PartialOrd)]
-pub struct DetachedReferenceId(u32);
+pub struct DetachedReferenceId(pub(super) u32);
 
 impl DetachedReferenceId {
     pub const NULL: Self = Self(0);
@@ -52,21 +69,20 @@ impl DetachedReferenceId {
         self.0 == 0
     }
 
-    fn from_ordinal(ordinal: usize) -> Result<Self, DetachedReferenceGraphError> {
-        let value =
-            u32::try_from(ordinal).map_err(|_| DetachedReferenceGraphError::LengthOutOfRange {
-                resource: "detached reference ordinal",
-                actual: ordinal,
-            })?;
+    pub(super) fn from_ordinal(ordinal: usize) -> Result<Self, DetachedReferenceGraphError> {
+        let value = u32::try_from(ordinal).map_err(|_| DetachedReferenceGraphError::LengthOutOfRange {
+            resource: "detached reference ordinal",
+            actual: ordinal,
+        })?;
         Ok(Self(value))
     }
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct DetachedReferenceGraphNode {
-    concrete_type_id: u64,
-    layout_id: u64,
-    payload: ReferencePayload,
+    pub(super) concrete_type_id: u64,
+    pub(super) layout_id: u64,
+    pub(super) payload: ReferencePayload,
 }
 
 impl DetachedReferenceGraphNode {
@@ -85,8 +101,8 @@ impl DetachedReferenceGraphNode {
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct DetachedReferenceGraph {
-    roots: Vec<DetachedReferenceId>,
-    nodes: Vec<DetachedReferenceGraphNode>,
+    pub(super) roots: Vec<DetachedReferenceId>,
+    pub(super) nodes: Vec<DetachedReferenceGraphNode>,
 }
 
 impl DetachedReferenceGraph {
@@ -104,18 +120,16 @@ impl DetachedReferenceGraph {
         limits: DetachedReferenceGraphLimits,
     ) -> Result<Vec<u8>, DetachedReferenceGraphError> {
         self.validate(schema, limits)?;
-        let root_count = u32::try_from(self.roots.len()).map_err(|_| {
-            DetachedReferenceGraphError::LengthOutOfRange {
+        let root_count =
+            u32::try_from(self.roots.len()).map_err(|_| DetachedReferenceGraphError::LengthOutOfRange {
                 resource: "detached reference roots",
                 actual: self.roots.len(),
-            }
-        })?;
-        let node_count = u32::try_from(self.nodes.len()).map_err(|_| {
-            DetachedReferenceGraphError::LengthOutOfRange {
+            })?;
+        let node_count =
+            u32::try_from(self.nodes.len()).map_err(|_| DetachedReferenceGraphError::LengthOutOfRange {
                 resource: "detached reference nodes",
                 actual: self.nodes.len(),
-            }
-        })?;
+            })?;
         let mut encoded = Vec::new();
         push_bytes(&mut encoded, &DETACHED_GRAPH_MAGIC, limits)?;
         push_u16(&mut encoded, DETACHED_GRAPH_VERSION, limits)?;
@@ -138,11 +152,7 @@ impl DetachedReferenceGraph {
         schema: &ReferenceSchema,
         limits: DetachedReferenceGraphLimits,
     ) -> Result<Self, DetachedReferenceGraphError> {
-        enforce_limit(
-            "detached graph wire bytes",
-            limits.max_wire_bytes,
-            bytes.len(),
-        )?;
+        enforce_limit("detached graph wire bytes", limits.max_wire_bytes, bytes.len())?;
         let mut cursor = WireCursor::new(bytes);
         if cursor.read_exact(4)? != DETACHED_GRAPH_MAGIC {
             return Err(DetachedReferenceGraphError::InvalidMagic);
@@ -200,30 +210,20 @@ impl DetachedReferenceGraph {
             });
         }
         if cursor.remaining() != 0 {
-            return Err(DetachedReferenceGraphError::TrailingBytes(
-                cursor.remaining(),
-            ));
+            return Err(DetachedReferenceGraphError::TrailingBytes(cursor.remaining()));
         }
         let graph = Self { roots, nodes };
         graph.validate(schema, limits)?;
         Ok(graph)
     }
 
-    fn validate(
+    pub(super) fn validate(
         &self,
         schema: &ReferenceSchema,
         limits: DetachedReferenceGraphLimits,
     ) -> Result<(), DetachedReferenceGraphError> {
-        enforce_limit(
-            "detached reference roots",
-            limits.max_roots as usize,
-            self.roots.len(),
-        )?;
-        enforce_limit(
-            "detached reference nodes",
-            limits.max_nodes as usize,
-            self.nodes.len(),
-        )?;
+        enforce_limit("detached reference roots", limits.max_roots as usize, self.roots.len())?;
+        enforce_limit("detached reference nodes", limits.max_nodes as usize, self.nodes.len())?;
         let mut payload_bytes = 0usize;
         let mut edges = Vec::with_capacity(self.nodes.len());
         for (index, node) in self.nodes.iter().enumerate() {
@@ -235,9 +235,7 @@ impl DetachedReferenceGraph {
             )?;
             let expected_layout_id = schema
                 .reference_layout_id(node.concrete_type_id)
-                .ok_or(ReferenceTableError::UnknownConcreteType(
-                    node.concrete_type_id,
-                ))?
+                .ok_or(ReferenceTableError::UnknownConcreteType(node.concrete_type_id))?
                 .get();
             if node.layout_id != expected_layout_id {
                 return Err(DetachedReferenceGraphError::LayoutMismatch {
@@ -299,9 +297,7 @@ impl DetachedReferenceGraph {
         }
         for (index, node_edges) in edges.iter().enumerate() {
             if !discovered[index] {
-                return Err(DetachedReferenceGraphError::UnreachableNode {
-                    local_id: index + 1,
-                });
+                return Err(DetachedReferenceGraphError::UnreachableNode { local_id: index + 1 });
             }
             for target in node_edges {
                 discover_canonical(*target, &mut discovered, &mut next_expected)?;

@@ -1,3 +1,8 @@
+use crate::field_map::{HashCollectionError, HashCollectionSpec};
+
+use super::DynamicScriptFields;
+use super::encoding::encode_set_payload;
+
 impl DynamicScriptFields {
     /// Number of unique elements in a non-null hash-set field.
     pub fn hash_set_count(
@@ -40,8 +45,7 @@ impl DynamicScriptFields {
         self.ensure_collection_index(type_id, field_name, spec)?;
         let existing = {
             let payload = self.collection_bytes(type_id, field_name)?;
-            self.collection_index(type_id, field_name)?
-                .find(payload, element)?
+            self.collection_index(type_id, field_name)?.find(payload, element)?
         };
         if existing.is_some() {
             return Ok(false);
@@ -66,8 +70,7 @@ impl DynamicScriptFields {
         self.ensure_collection_index(type_id, field_name, spec)?;
         let existing = {
             let payload = self.collection_bytes(type_id, field_name)?;
-            self.collection_index(type_id, field_name)?
-                .find(payload, element)?
+            self.collection_index(type_id, field_name)?.find(payload, element)?
         };
         let Some(existing) = existing else {
             return Ok(false);
@@ -122,15 +125,10 @@ impl DynamicScriptFields {
     ) -> Result<bool, HashCollectionError> {
         let spec = HashCollectionSpec::Set { element_tag };
         self.ensure_collection_index(type_id, field_name, spec)?;
-        if self
-            .collection_index(type_id, field_name)?
-            .entries
-            .is_empty()
-        {
+        if self.collection_index(type_id, field_name)?.entries.is_empty() {
             return Ok(false);
         }
         self.replace_collection(type_id, field_name, 0i32.to_le_bytes().to_vec(), spec)?;
         Ok(true)
     }
-
 }

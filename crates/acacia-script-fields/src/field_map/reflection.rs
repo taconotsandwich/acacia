@@ -1,68 +1,13 @@
-#[path = "array_element.rs"]
-mod array_element;
-#[path = "authored_normalization.rs"]
-mod authored_normalization;
-#[path = "container.rs"]
-mod container;
-#[path = "cursor.rs"]
-mod cursor;
-#[path = "dynamic_field.rs"]
-mod dynamic_field;
-#[path = "fixed_blob.rs"]
-mod fixed_blob;
-#[path = "hash_collection.rs"]
-mod hash_collection;
-#[path = "resource.rs"]
-mod resource;
-#[path = "types.rs"]
-mod types;
-
-#[cfg(test)]
-#[path = "../tests/field_map/mod.rs"]
-mod tests;
-
-pub use types::{
-    AggregateLeaf, DYNAMIC_TAG_AGGREGATE, DYNAMIC_TAG_BOOL, DYNAMIC_TAG_CHAR, DYNAMIC_TAG_F32,
-    DYNAMIC_TAG_F64, DYNAMIC_TAG_I8, DYNAMIC_TAG_I16, DYNAMIC_TAG_I32, DYNAMIC_TAG_I64,
-    DYNAMIC_TAG_QUATERNION, DYNAMIC_TAG_STRING, DYNAMIC_TAG_U8, DYNAMIC_TAG_U16, DYNAMIC_TAG_U32,
-    DYNAMIC_TAG_U64, DYNAMIC_TAG_VECTOR2, DYNAMIC_TAG_VECTOR3, DYNAMIC_TAG_VECTOR4,
-    DynamicFieldDefault, DynamicFieldEntry, DynamicFieldKind, DynamicReferenceRole, FIELD_MAP_VERSION,
-    FIELD_TAG_ASSET_REF, FIELD_TAG_NODE_REF, FIELD_TAG_REFERENCE_RID, FieldBlobEntry, FieldEntry,
-    FieldMapMetadata, MAX_REFERENCE_RID, ReferenceBinding, ReferenceContract, ReferenceContractId,
-    ReferenceFieldRole, ReferenceImplementer, ReferenceTypeEntry, ReplicationPolicy,
-    SerializedTypeOwnerKind,
-};
-
-pub use container::{load_field_map, parse_field_map};
-
-pub use authored_normalization::canonicalize_authored_script_table;
-
-pub use fixed_blob::{
-    apply_value_table_to_blob, blob_to_value_table, try_apply_value_table_to_blob,
-    value_table_to_blob,
-};
-
-pub use dynamic_field::{
-    dynamic_binary_to_value, dynamic_value_to_binary, remap_dynamic_node_refs,
-    validate_dynamic_field_payload, validate_dynamic_role_payload,
-};
-
-pub use hash_collection::{DictionaryUpsertOutcome, HashCollectionError};
-
-pub(crate) use hash_collection::{
-    HashCollectionIndex, HashCollectionSpec, build_hash_collection_index, validate_standalone,
-};
-
-pub use array_element::{
-    array_get_element, array_get_element_slice, array_insert_element, array_len,
-    array_remove_element, array_set_element, element_fixed_size,
-};
-
-pub use resource::{FieldMapResource, load_named_field_map, parse_named_field_map};
-
 use crate::script_reference_fields::{
-    ScriptReferenceField, ScriptReferenceFieldRegistry, ScriptReferenceFieldShape,
-    ScriptReferenceValueShape,
+    ScriptReferenceField, ScriptReferenceFieldRegistry, ScriptReferenceFieldShape, ScriptReferenceValueShape,
+};
+
+use super::field_ids::{DeterministicFieldIds, FieldStorage};
+use super::resource::FieldMapResource;
+use super::types::{
+    AggregateLeaf, DYNAMIC_TAG_AGGREGATE, DynamicFieldEntry, DynamicFieldKind, DynamicReferenceRole,
+    FIELD_TAG_NODE_REF, FIELD_TAG_REFERENCE_RID, FieldBlobEntry, FieldMapMetadata, ReferenceBinding, ReferenceContract,
+    ReferenceFieldRole, ReplicationPolicy, SerializedTypeOwnerKind,
 };
 
 pub fn replace_script_reference_fields(
@@ -93,9 +38,9 @@ fn script_reference_fields(entry: &FieldBlobEntry) -> Vec<ScriptReferenceField> 
 
     fields.extend(entry.dynamic_fields.iter().filter_map(|field| {
         let shape = match field.kind {
-            DynamicFieldKind::Scalar => ScriptReferenceFieldShape::Value(
-                script_reference_value_shape(field.value_tag, &field.value_layout)?,
-            ),
+            DynamicFieldKind::Scalar => {
+                ScriptReferenceFieldShape::Value(script_reference_value_shape(field.value_tag, &field.value_layout)?)
+            }
             DynamicFieldKind::Array | DynamicFieldKind::List | DynamicFieldKind::Set => {
                 ScriptReferenceFieldShape::Sequence(script_reference_value_shape(
                     field.element_tag,
@@ -119,31 +64,27 @@ fn script_reference_fields(entry: &FieldBlobEntry) -> Vec<ScriptReferenceField> 
     fields
 }
 
-pub(super) fn script_reference_shape_for_dynamic_field(
-    field: &DynamicFieldEntry,
-) -> Option<ScriptReferenceFieldShape> {
+pub(super) fn script_reference_shape_for_dynamic_field(field: &DynamicFieldEntry) -> Option<ScriptReferenceFieldShape> {
     match field.kind {
-        DynamicFieldKind::Scalar => Some(ScriptReferenceFieldShape::Value(
-            script_reference_value_shape(field.value_tag, &field.value_layout)?,
-        )),
+        DynamicFieldKind::Scalar => Some(ScriptReferenceFieldShape::Value(script_reference_value_shape(
+            field.value_tag,
+            &field.value_layout,
+        )?)),
         DynamicFieldKind::Array | DynamicFieldKind::List | DynamicFieldKind::Set => {
-            Some(ScriptReferenceFieldShape::Sequence(
-                script_reference_value_shape(field.element_tag, &field.element_layout)?,
-            ))
+            Some(ScriptReferenceFieldShape::Sequence(script_reference_value_shape(
+                field.element_tag,
+                &field.element_layout,
+            )?))
         }
         DynamicFieldKind::Dictionary => {
             let key = script_reference_value_shape(field.key_tag, &field.key_layout);
             let value = script_reference_value_shape(field.value_tag, &field.value_layout);
-            (key.is_some() || value.is_some())
-                .then_some(ScriptReferenceFieldShape::Dictionary { key, value })
+            (key.is_some() || value.is_some()).then_some(ScriptReferenceFieldShape::Dictionary { key, value })
         }
     }
 }
 
-fn script_reference_value_shape(
-    tag: u8,
-    layout: &[AggregateLeaf],
-) -> Option<ScriptReferenceValueShape> {
+fn script_reference_value_shape(tag: u8, layout: &[AggregateLeaf]) -> Option<ScriptReferenceValueShape> {
     if tag == FIELD_TAG_NODE_REF {
         return Some(ScriptReferenceValueShape::Direct);
     }
@@ -162,8 +103,7 @@ fn script_reference_value_shape(
 /// Writers and synthetic fixtures use this to seal metadata before shipping it;
 /// runtime readers still require and validate the shipped value.
 pub fn canonical_script_layout_fingerprint(entry: &FieldBlobEntry) -> Result<u64, String> {
-    crate::reference_table::script_packet_layout_fingerprint(entry)
-        .map(|(fingerprint, _)| fingerprint)
+    crate::reference_table::fingerprints::script_packet_layout_fingerprint(entry).map(|(fingerprint, _)| fingerprint)
 }
 
 pub fn canonical_network_schema_id(entry: &FieldBlobEntry) -> Result<u64, String> {
@@ -175,8 +115,8 @@ pub(crate) fn canonical_network_schema_id_with_contracts(
     contracts: &[ReferenceContract],
     bindings: &[ReferenceBinding],
 ) -> Result<u64, String> {
-    let assignments = DeterministicFieldIds::from_blob(entry)
-        .map_err(|error| format!("invalid network field IDs: {error}"))?;
+    let assignments =
+        DeterministicFieldIds::from_blob(entry).map_err(|error| format!("invalid network field IDs: {error}"))?;
     let selected_count = assignments
         .assignments()
         .iter()
@@ -211,12 +151,7 @@ pub(crate) fn canonical_network_schema_id_with_contracts(
                     .fields
                     .iter()
                     .find(|field| field.name == assignment.canonical_name)
-                    .ok_or_else(|| {
-                        format!(
-                            "fixed network field {} is absent",
-                            assignment.canonical_name
-                        )
-                    })?;
+                    .ok_or_else(|| format!("fixed network field {} is absent", assignment.canonical_name))?;
                 validate_network_policy(&assignment.canonical_name, field.replication)?;
                 if field.replication.interpolate && !matches!(field.type_tag, 0 | 3 | 8..=11) {
                     return Err(format!(
@@ -247,12 +182,7 @@ pub(crate) fn canonical_network_schema_id_with_contracts(
                     .dynamic_fields
                     .iter()
                     .find(|field| field.name == assignment.canonical_name)
-                    .ok_or_else(|| {
-                        format!(
-                            "dynamic network field {} is absent",
-                            assignment.canonical_name
-                        )
-                    })?;
+                    .ok_or_else(|| format!("dynamic network field {} is absent", assignment.canonical_name))?;
                 validate_network_policy(&assignment.canonical_name, field.replication)?;
                 if !field.replication.replicated {
                     continue;
@@ -399,19 +329,13 @@ fn push_network_contract(
                 && binding.field_name == field_name
                 && &binding.role == role
         })
-        .ok_or_else(|| {
-            format!("network RID field {owner_type_id:#018x}.{field_name} has no reference binding")
-        })?;
+        .ok_or_else(|| format!("network RID field {owner_type_id:#018x}.{field_name} has no reference binding"))?;
     let contract = contracts
         .get(binding.contract_id.0 as usize)
         .ok_or_else(|| format!("network RID field {field_name} has an invalid contract ID"))?;
     push_network_string(output, &contract.declared_type)?;
     let mut implementers = contract.implementers.iter().collect::<Vec<_>>();
-    implementers.sort_by(|left, right| {
-        left.full_name
-            .encode_utf16()
-            .cmp(right.full_name.encode_utf16())
-    });
+    implementers.sort_by(|left, right| left.full_name.encode_utf16().cmp(right.full_name.encode_utf16()));
     output.extend_from_slice(
         &u32::try_from(implementers.len())
             .map_err(|_| "network contract implementer count exceeds u32".to_owned())?
@@ -445,13 +369,10 @@ pub fn seal_script_layout_fingerprint(mut entry: FieldBlobEntry) -> Result<Field
 /// Seal every script and reference owner in one complete metadata document.
 /// Reference fingerprints require the document's normalized contracts and
 /// bindings, so they cannot be computed from an isolated field blob.
-pub fn seal_field_map_metadata_layout_fingerprints(
-    mut metadata: FieldMapMetadata,
-) -> Result<FieldMapMetadata, String> {
+pub fn seal_field_map_metadata_layout_fingerprints(mut metadata: FieldMapMetadata) -> Result<FieldMapMetadata, String> {
     let mut signatures = std::collections::HashMap::<u64, Vec<u8>>::new();
     for entry in &mut metadata.script_types {
-        let (fingerprint, signature) =
-            crate::reference_table::script_packet_layout_fingerprint(entry)?;
+        let (fingerprint, signature) = crate::reference_table::fingerprints::script_packet_layout_fingerprint(entry)?;
         record_fixture_layout_signature(&mut signatures, fingerprint, signature)?;
         entry.layout_fingerprint = fingerprint;
     }
@@ -459,22 +380,19 @@ pub fn seal_field_map_metadata_layout_fingerprints(
     let contracts = metadata.reference_contracts.clone();
     let bindings = metadata.reference_bindings.clone();
     for entry in &mut metadata.script_types {
-        entry.network_schema_id =
-            canonical_network_schema_id_with_contracts(entry, &contracts, &bindings)?;
+        entry.network_schema_id = canonical_network_schema_id_with_contracts(entry, &contracts, &bindings)?;
     }
 
     let resource = FieldMapResource::from_metadata(metadata.clone());
     for entry in &mut metadata.reference_types {
-        let source = resource
-            .reference_type_by_id(entry.field_blob.type_id)
-            .ok_or_else(|| {
-                format!(
-                    "reference fixture type {:#018x} is absent from its metadata resource",
-                    entry.field_blob.type_id
-                )
-            })?;
+        let source = resource.reference_type_by_id(entry.field_blob.type_id).ok_or_else(|| {
+            format!(
+                "reference fixture type {:#018x} is absent from its metadata resource",
+                entry.field_blob.type_id
+            )
+        })?;
         let (layout_id, signature) =
-            crate::reference_table::reference_layout_fingerprint(&resource, source)?;
+            crate::reference_table::fingerprints::reference_layout_fingerprint(&resource, source)?;
         record_fixture_layout_signature(&mut signatures, layout_id.get(), signature)?;
         entry.field_blob.layout_fingerprint = layout_id.get();
         entry.field_blob.network_schema_id = 0;
@@ -501,9 +419,3 @@ fn record_fixture_layout_signature(
     }
     Ok(())
 }
-
-include!("field_ids.rs");
-
-#[cfg(test)]
-#[path = "../tests/field_map/field_ids.rs"]
-mod field_id_tests;

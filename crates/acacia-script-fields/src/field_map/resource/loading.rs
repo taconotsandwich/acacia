@@ -1,4 +1,11 @@
-fn invalid_registration(message: impl Into<String>) -> io::Error {
+use std::io;
+use std::path::Path;
+
+use super::super::BEHAVIOR_MANIFEST_SCHEMA;
+use super::super::container::parse_field_map;
+use super::FieldMapResource;
+
+pub(super) fn invalid_registration(message: impl Into<String>) -> io::Error {
     io::Error::new(io::ErrorKind::InvalidData, message.into())
 }
 
@@ -37,30 +44,20 @@ pub fn load_named_field_map(scripts_dir: &Path) -> io::Result<FieldMapResource> 
 /// Parse and pair one field-map binary with its behavior manifest. The two
 /// artifacts are accepted only when every canonical behavior FQN hashes to its
 /// declared ID and their canonical ID sets match exactly.
-pub fn parse_named_field_map(
-    field_map_bytes: &[u8],
-    behavior_manifest_bytes: &[u8],
-) -> io::Result<FieldMapResource> {
+pub fn parse_named_field_map(field_map_bytes: &[u8], behavior_manifest_bytes: &[u8]) -> io::Result<FieldMapResource> {
     let metadata = parse_field_map(field_map_bytes)?;
     let manifest: serde_json::Value = serde_json::from_slice(behavior_manifest_bytes)
         .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))?;
-    let root = manifest.as_object().ok_or_else(|| {
-        io::Error::new(
-            io::ErrorKind::InvalidData,
-            "behavior manifest root must be an object",
-        )
-    })?;
+    let root = manifest
+        .as_object()
+        .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "behavior manifest root must be an object"))?;
     if root.len() != 2 || !root.contains_key("schemaVersion") || !root.contains_key("behaviors") {
         return Err(io::Error::new(
             io::ErrorKind::InvalidData,
             "behavior manifest root must contain exactly schemaVersion and behaviors",
         ));
     }
-    if root
-        .get("schemaVersion")
-        .and_then(serde_json::Value::as_u64)
-        != Some(BEHAVIOR_MANIFEST_SCHEMA)
-    {
+    if root.get("schemaVersion").and_then(serde_json::Value::as_u64) != Some(BEHAVIOR_MANIFEST_SCHEMA) {
         return Err(io::Error::new(
             io::ErrorKind::InvalidData,
             format!("behavior manifest schemaVersion must be {BEHAVIOR_MANIFEST_SCHEMA}"),
@@ -86,12 +83,9 @@ pub fn parse_named_field_map(
     let mut registrations = Vec::with_capacity(behaviors.len());
     let mut former_names = Vec::new();
     for behavior in behaviors {
-        let behavior = behavior.as_object().ok_or_else(|| {
-            io::Error::new(
-                io::ErrorKind::InvalidData,
-                "behavior manifest entry must be an object",
-            )
-        })?;
+        let behavior = behavior
+            .as_object()
+            .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "behavior manifest entry must be an object"))?;
         let full_name = behavior
             .get("fullName")
             .and_then(serde_json::Value::as_str)
@@ -189,9 +183,7 @@ fn behavior_former_names(
         .ok_or_else(|| {
             io::Error::new(
                 io::ErrorKind::InvalidData,
-                format!(
-                    "behavior manifest entry {full_name:?} formerNames must be a nonempty array of nonempty names"
-                ),
+                format!("behavior manifest entry {full_name:?} formerNames must be a nonempty array of nonempty names"),
             )
         })
 }

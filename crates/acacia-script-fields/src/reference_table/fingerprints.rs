@@ -1,22 +1,32 @@
-fn push_network_len(out: &mut Vec<u8>, len: usize) -> Result<(), ReferenceTableError> {
-    let len = u32::try_from(len).map_err(|_| {
-        ReferenceTableError::InvalidSchema("reference schema exceeds u32 length".to_owned())
-    })?;
+use std::collections::HashMap;
+
+use crate::field_map::{
+    DYNAMIC_TAG_AGGREGATE, DynamicFieldEntry, DynamicFieldKind, DynamicReferenceRole, FIELD_TAG_REFERENCE_RID,
+    FieldBlobEntry, FieldMapResource, ReferenceFieldRole, SerializedTypeOwnerKind, element_fixed_size,
+};
+
+use super::table_tail::ReferenceTableError;
+use super::types::ReferenceLayoutId;
+use super::utilities::utf16_ordinal_cmp;
+
+pub(super) fn push_network_len(out: &mut Vec<u8>, len: usize) -> Result<(), ReferenceTableError> {
+    let len = u32::try_from(len)
+        .map_err(|_| ReferenceTableError::InvalidSchema("reference schema exceeds u32 length".to_owned()))?;
     out.extend_from_slice(&len.to_le_bytes());
     Ok(())
 }
 
-fn push_network_bytes(out: &mut Vec<u8>, value: &[u8]) -> Result<(), ReferenceTableError> {
+pub(super) fn push_network_bytes(out: &mut Vec<u8>, value: &[u8]) -> Result<(), ReferenceTableError> {
     push_network_len(out, value.len())?;
     out.extend_from_slice(value);
     Ok(())
 }
 
-fn push_network_string(out: &mut Vec<u8>, value: &str) -> Result<(), ReferenceTableError> {
+pub(super) fn push_network_string(out: &mut Vec<u8>, value: &str) -> Result<(), ReferenceTableError> {
     push_network_bytes(out, value.as_bytes())
 }
 
-fn record_layout_signature(
+pub(super) fn record_layout_signature(
     signatures: &mut HashMap<u64, Vec<u8>>,
     layout_id: ReferenceLayoutId,
     signature: Vec<u8>,
@@ -82,19 +92,14 @@ pub(crate) fn reference_layout_fingerprint(
         push_dynamic_layout(&mut bytes, resource, owner_type_id, field)?;
     }
 
-    Ok((
-        ReferenceLayoutId(xxhash_rust::xxh64::xxh64(&bytes, 0)),
-        bytes,
-    ))
+    Ok((ReferenceLayoutId(xxhash_rust::xxh64::xxh64(&bytes, 0)), bytes))
 }
 
-pub(crate) fn script_packet_layout_fingerprint(
-    blob: &FieldBlobEntry,
-) -> Result<(u64, Vec<u8>), String> {
+pub(crate) fn script_packet_layout_fingerprint(blob: &FieldBlobEntry) -> Result<(u64, Vec<u8>), String> {
     script_packet_layout_signature(blob)
 }
 
-fn script_packet_layout_signature(blob: &FieldBlobEntry) -> Result<(u64, Vec<u8>), String> {
+pub(super) fn script_packet_layout_signature(blob: &FieldBlobEntry) -> Result<(u64, Vec<u8>), String> {
     let mut bytes = Vec::new();
     push_string(&mut bytes, "acacia-script-packet-layout");
     bytes.push(0);
@@ -169,24 +174,19 @@ fn push_dynamic_layout(
             field.value_tag,
             &field.value_layout,
         ),
-        DynamicFieldKind::Array | DynamicFieldKind::List | DynamicFieldKind::Set => {
-            push_role_contracts(
-                out,
-                resource,
-                owner_type_id,
-                field,
-                DynamicReferenceRole::Element,
-                field.element_tag,
-                &field.element_layout,
-            )
-        }
+        DynamicFieldKind::Array | DynamicFieldKind::List | DynamicFieldKind::Set => push_role_contracts(
+            out,
+            resource,
+            owner_type_id,
+            field,
+            DynamicReferenceRole::Element,
+            field.element_tag,
+            &field.element_layout,
+        ),
         DynamicFieldKind::Dictionary => {
             if field.key_tag == FIELD_TAG_REFERENCE_RID
                 || (field.key_tag == DYNAMIC_TAG_AGGREGATE
-                    && field
-                        .key_layout
-                        .iter()
-                        .any(|leaf| leaf.tag == FIELD_TAG_REFERENCE_RID))
+                    && field.key_layout.iter().any(|leaf| leaf.tag == FIELD_TAG_REFERENCE_RID))
             {
                 return Err(format!(
                     "reference type {owner_type_id:#018x} field {:?} contains a RID dictionary key",
@@ -206,10 +206,7 @@ fn push_dynamic_layout(
     }
 }
 
-fn push_aggregate_layout(
-    out: &mut Vec<u8>,
-    layout: &[crate::field_map::AggregateLeaf],
-) -> Result<(), String> {
+fn push_aggregate_layout(out: &mut Vec<u8>, layout: &[crate::field_map::AggregateLeaf]) -> Result<(), String> {
     push_len(out, layout.len())?;
     for leaf in layout {
         push_string(out, &leaf.path);
@@ -239,10 +236,7 @@ fn push_role_contracts(
             },
         )?;
     } else if tag == DYNAMIC_TAG_AGGREGATE {
-        for leaf in layout
-            .iter()
-            .filter(|leaf| leaf.tag == FIELD_TAG_REFERENCE_RID)
-        {
+        for leaf in layout.iter().filter(|leaf| leaf.tag == FIELD_TAG_REFERENCE_RID) {
             push_contract_identity(
                 out,
                 resource,
@@ -275,18 +269,14 @@ fn push_contract_identity(
                 && binding.role == role
         })
         .ok_or_else(|| {
-            format!(
-                "reference type {owner_type_id:#018x} field {field_name:?} is missing its RID contract binding"
-            )
+            format!("reference type {owner_type_id:#018x} field {field_name:?} is missing its RID contract binding")
         })?;
-    let contract = resource
-        .reference_contract_by_id(binding.contract_id)
-        .ok_or_else(|| {
-            format!(
-                "reference type {owner_type_id:#018x} field {field_name:?} binds absent contract {}",
-                binding.contract_id.0
-            )
-        })?;
+    let contract = resource.reference_contract_by_id(binding.contract_id).ok_or_else(|| {
+        format!(
+            "reference type {owner_type_id:#018x} field {field_name:?} binds absent contract {}",
+            binding.contract_id.0
+        )
+    })?;
     push_string(out, &contract.declared_type);
     Ok(())
 }
@@ -300,19 +290,14 @@ fn push_packet_dynamic_layout(out: &mut Vec<u8>, field: &DynamicFieldEntry) -> R
     push_packet_aggregate_layout(out, &field.value_layout)?;
 
     match field.kind {
-        DynamicFieldKind::Scalar => {
-            push_packet_role_layout(out, 2, field.value_tag, &field.value_layout)
-        }
+        DynamicFieldKind::Scalar => push_packet_role_layout(out, 2, field.value_tag, &field.value_layout),
         DynamicFieldKind::Array | DynamicFieldKind::List | DynamicFieldKind::Set => {
             push_packet_role_layout(out, 1, field.element_tag, &field.element_layout)
         }
         DynamicFieldKind::Dictionary => {
             if field.key_tag == FIELD_TAG_REFERENCE_RID
                 || (field.key_tag == DYNAMIC_TAG_AGGREGATE
-                    && field
-                        .key_layout
-                        .iter()
-                        .any(|leaf| leaf.tag == FIELD_TAG_REFERENCE_RID))
+                    && field.key_layout.iter().any(|leaf| leaf.tag == FIELD_TAG_REFERENCE_RID))
             {
                 return Err(format!(
                     "script packet field {:?} contains a RID dictionary key",
@@ -324,14 +309,9 @@ fn push_packet_dynamic_layout(out: &mut Vec<u8>, field: &DynamicFieldEntry) -> R
     }
 }
 
-fn push_packet_aggregate_layout(
-    out: &mut Vec<u8>,
-    layout: &[crate::field_map::AggregateLeaf],
-) -> Result<(), String> {
+fn push_packet_aggregate_layout(out: &mut Vec<u8>, layout: &[crate::field_map::AggregateLeaf]) -> Result<(), String> {
     let mut leaves = layout.iter().collect::<Vec<_>>();
-    leaves.sort_by(|left, right| {
-        utf16_ordinal_cmp(&left.path, &right.path).then_with(|| left.tag.cmp(&right.tag))
-    });
+    leaves.sort_by(|left, right| utf16_ordinal_cmp(&left.path, &right.path).then_with(|| left.tag.cmp(&right.tag)));
     push_len(out, leaves.len())?;
     for leaf in leaves {
         push_string(out, &leaf.path);

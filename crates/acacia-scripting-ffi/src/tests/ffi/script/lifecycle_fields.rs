@@ -6,7 +6,7 @@ fn attach_preserves_disabled_pending_attachment_state() {
     enter_world(&mut world, |scope| {
         scope.with_mut(|world| {
             world.insert_resource(FieldMapResource::from_entries(vec![
-                acacia_script_fields::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
+                acacia_script_fields::field_map::reflection::seal_script_layout_fingerprint(FieldBlobEntry {
                     type_id: TYPE_ID.0,
                     layout_fingerprint: 0,
                     network_schema_id: 0,
@@ -49,7 +49,7 @@ fn attach_seeds_fixed_defaults_before_partial_authored_overlay() {
         default_blob.extend_from_slice(&42i32.to_le_bytes());
         scope.with_mut(|world| {
             world.insert_resource(FieldMapResource::from_entries(vec![
-                acacia_script_fields::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
+                acacia_script_fields::field_map::reflection::seal_script_layout_fingerprint(FieldBlobEntry {
                     type_id: TYPE_ID.0,
                     layout_fingerprint: 0,
                     network_schema_id: 0,
@@ -104,7 +104,7 @@ fn attach_decodes_authored_fields_without_treating_them_as_a_materialized_blob()
     enter_world(&mut world, |scope| {
         scope.with_mut(|world| {
             world.insert_resource(FieldMapResource::from_entries(vec![
-                acacia_script_fields::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
+                acacia_script_fields::field_map::reflection::seal_script_layout_fingerprint(FieldBlobEntry {
                     type_id: TYPE_ID.0,
                     layout_fingerprint: 0,
                     network_schema_id: 0,
@@ -150,7 +150,7 @@ fn attach_uses_explicit_materialized_blob_origin_verbatim() {
     enter_world(&mut world, |scope| {
         scope.with_mut(|world| {
             world.insert_resource(FieldMapResource::from_entries(vec![
-                acacia_script_fields::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
+                acacia_script_fields::field_map::reflection::seal_script_layout_fingerprint(FieldBlobEntry {
                     type_id: TYPE_ID.0,
                     layout_fingerprint: 0,
                     network_schema_id: 0,
@@ -195,7 +195,7 @@ fn failed_materialized_attach_is_atomic_and_retry_succeeds() {
     enter_world(&mut world, |scope| {
         scope.with_mut(|world| {
             world.insert_resource(FieldMapResource::from_entries(vec![
-                acacia_script_fields::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
+                acacia_script_fields::field_map::reflection::seal_script_layout_fingerprint(FieldBlobEntry {
                     type_id: TYPE_ID.0,
                     layout_fingerprint: 0,
                     network_schema_id: 0,
@@ -253,7 +253,7 @@ fn invalid_authored_fixed_fields_fail_atomically_and_can_be_retried() {
     enter_world(&mut world, |scope| {
         scope.with_mut(|world| {
             world.insert_resource(FieldMapResource::from_entries(vec![
-                acacia_script_fields::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
+                acacia_script_fields::field_map::reflection::seal_script_layout_fingerprint(FieldBlobEntry {
                     type_id: TYPE_ID.0,
                     layout_fingerprint: 0,
                     network_schema_id: 0,

@@ -1,13 +1,28 @@
-use std::collections::BTreeMap;
+use std::cmp::Ordering as CmpOrdering;
+use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
 
 use acacia_core::Entity;
+use acacia_ecs::world::World;
 
-use super::*;
 use crate::field_map::{
-    DYNAMIC_TAG_STRING, DynamicFieldDefault, FieldEntry, FieldMapMetadata, ReferenceBinding, ReferenceContract,
-    ReferenceContractId, ReferenceImplementer, ReferenceTypeEntry,
+    AggregateLeaf, DYNAMIC_TAG_AGGREGATE, DYNAMIC_TAG_I32, DYNAMIC_TAG_STRING, DynamicFieldDefault, DynamicFieldEntry,
+    DynamicFieldKind, DynamicReferenceRole, FIELD_TAG_REFERENCE_RID, FieldBlobEntry, FieldEntry, FieldMapMetadata,
+    FieldMapResource, ReferenceBinding, ReferenceContract, ReferenceContractId, ReferenceFieldRole,
+    ReferenceImplementer, ReferenceTypeEntry, SerializedTypeOwnerKind,
 };
+
+use super::GCHandle;
+use super::fingerprints::{record_layout_signature, script_packet_layout_signature};
+use super::mutation::{DetachedReferenceNode, ReferenceMutationPatch, ReferenceMutationSource};
+use super::schema_types::ReferenceSchema;
+use super::table_tail::ReferenceTableError;
+use super::table_types::ScriptReferenceTable;
+use super::types::{
+    DETACHED_REFERENCE_EXTERNAL_FLAG, MAX_REFERENCE_ID, ReferenceEdgeSlot, ReferenceEdgeStorage, ReferenceId,
+    ReferenceLayoutId, ReferencePayload, ReferenceRoleReplacement,
+};
+use super::utilities::{utf16_ordinal_cmp, validate_mutation_patch_order};
 
 const SCRIPT: u64 = 0x51;
 const TYPE_A: u64 = 0xa1;
@@ -232,7 +247,7 @@ fn fixture_metadata() -> FieldMapMetadata {
         },
         contract_id: ReferenceContractId(0),
     });
-    crate::field_map::seal_field_map_metadata_layout_fingerprints(FieldMapMetadata {
+    crate::field_map::reflection::seal_field_map_metadata_layout_fingerprints(FieldMapMetadata {
         script_types: vec![script],
         reference_types: vec![type_a, type_b],
         reference_contracts: contracts,

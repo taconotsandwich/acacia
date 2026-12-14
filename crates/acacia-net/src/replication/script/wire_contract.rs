@@ -1,9 +1,9 @@
 use std::collections::BTreeMap;
 use std::num::NonZeroU32;
 
-use acacia_script_fields::field_map::DeterministicFieldIds;
+use acacia_script_fields::field_map::field_ids::DeterministicFieldIds;
 use acacia_script_fields::field_map::{
-    FieldBlobEntry, FieldMapResource, canonical_script_layout_fingerprint, element_fixed_size,
+    FieldBlobEntry, FieldMapResource, element_fixed_size, reflection::canonical_script_layout_fingerprint,
 };
 
 use super::super::ecs_ir_wire::{EcsIrScriptKey, EcsIrSnapshotBatch};

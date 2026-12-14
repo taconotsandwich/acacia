@@ -1,8 +1,16 @@
-fn utf16_ordinal_cmp(left: &str, right: &str) -> CmpOrdering {
+use std::cmp::Ordering as CmpOrdering;
+
+use crate::field_map::{DynamicReferenceRole, ReferenceFieldRole};
+
+use super::mutation::{ReferenceMutationPatch, ReferencePayloadFingerprint};
+use super::table_tail::ReferenceTableError;
+use super::types::ReferencePayload;
+
+pub(super) fn utf16_ordinal_cmp(left: &str, right: &str) -> CmpOrdering {
     left.encode_utf16().cmp(right.encode_utf16())
 }
 
-fn reference_field_role_sort_key(role: &ReferenceFieldRole) -> (u8, &str) {
+pub(super) fn reference_field_role_sort_key(role: &ReferenceFieldRole) -> (u8, &str) {
     match role {
         ReferenceFieldRole::Fixed => (0, ""),
         ReferenceFieldRole::Dynamic {
@@ -16,9 +24,7 @@ fn reference_field_role_sort_key(role: &ReferenceFieldRole) -> (u8, &str) {
     }
 }
 
-fn validate_mutation_patch_order(
-    patches: &[ReferenceMutationPatch],
-) -> Result<(), ReferenceTableError> {
+pub(super) fn validate_mutation_patch_order(patches: &[ReferenceMutationPatch]) -> Result<(), ReferenceTableError> {
     if patches.is_empty() {
         return Err(ReferenceTableError::EmptyMutationPatches);
     }
@@ -26,9 +32,7 @@ fn validate_mutation_patch_order(
         match utf16_ordinal_cmp(&pair[0].field_name, &pair[1].field_name) {
             CmpOrdering::Less => {}
             CmpOrdering::Equal => {
-                return Err(ReferenceTableError::DuplicateMutationField(
-                    pair[0].field_name.clone(),
-                ));
+                return Err(ReferenceTableError::DuplicateMutationField(pair[0].field_name.clone()));
             }
             CmpOrdering::Greater => {
                 return Err(ReferenceTableError::MutationPatchesOutOfOrder {
@@ -41,7 +45,7 @@ fn validate_mutation_patch_order(
     Ok(())
 }
 
-fn payload_fingerprint(payload: &ReferencePayload) -> ReferencePayloadFingerprint {
+pub(super) fn payload_fingerprint(payload: &ReferencePayload) -> ReferencePayloadFingerprint {
     let mut bytes = Vec::new();
     bytes.extend_from_slice(b"acacia-reference-owner-payload");
     bytes.extend_from_slice(&(payload.fixed.len() as u64).to_le_bytes());
@@ -61,39 +65,39 @@ fn payload_fingerprint(payload: &ReferencePayload) -> ReferencePayloadFingerprin
     }
 }
 
-struct ReferenceByteCursor<'a> {
+pub(super) struct ReferenceByteCursor<'a> {
     bytes: &'a [u8],
     position: usize,
 }
 
 impl<'a> ReferenceByteCursor<'a> {
-    fn new(bytes: &'a [u8]) -> Self {
+    pub(super) fn new(bytes: &'a [u8]) -> Self {
         Self { bytes, position: 0 }
     }
 
-    fn position(&self) -> usize {
+    pub(super) fn position(&self) -> usize {
         self.position
     }
 
-    fn len(&self) -> usize {
+    pub(super) fn len(&self) -> usize {
         self.bytes.len()
     }
 
-    fn at_end(&self) -> bool {
+    pub(super) fn at_end(&self) -> bool {
         self.position == self.bytes.len()
     }
 
-    fn read_i32(&mut self) -> Result<i32, ReferenceTableError> {
+    pub(super) fn read_i32(&mut self) -> Result<i32, ReferenceTableError> {
         let bytes = self.take::<4>()?;
         Ok(i32::from_le_bytes(bytes))
     }
 
-    fn read_nonnegative_i32(&mut self) -> Result<usize, ReferenceTableError> {
+    pub(super) fn read_nonnegative_i32(&mut self) -> Result<usize, ReferenceTableError> {
         let value = self.read_i32()?;
         usize::try_from(value).map_err(|_| ReferenceTableError::MalformedReferencePayload)
     }
 
-    fn read_collection_count(&mut self) -> Result<Option<u32>, ReferenceTableError> {
+    pub(super) fn read_collection_count(&mut self) -> Result<Option<u32>, ReferenceTableError> {
         let count = self.read_i32()?;
         if count == -1 {
             return Ok(None);
@@ -103,12 +107,12 @@ impl<'a> ReferenceByteCursor<'a> {
             .map_err(|_| ReferenceTableError::MalformedReferencePayload)
     }
 
-    fn read_u64(&mut self) -> Result<u64, ReferenceTableError> {
+    pub(super) fn read_u64(&mut self) -> Result<u64, ReferenceTableError> {
         let bytes = self.take::<8>()?;
         Ok(u64::from_le_bytes(bytes))
     }
 
-    fn skip(&mut self, count: usize) -> Result<(), ReferenceTableError> {
+    pub(super) fn skip(&mut self, count: usize) -> Result<(), ReferenceTableError> {
         let end = self
             .position
             .checked_add(count)

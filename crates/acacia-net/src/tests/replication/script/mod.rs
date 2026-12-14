@@ -3,8 +3,8 @@ use std::num::{NonZeroU32, NonZeroU64};
 
 use acacia_script_fields::field_map::{
     DYNAMIC_TAG_I32, DYNAMIC_TAG_STRING, DYNAMIC_TAG_U32, DynamicFieldDefault, DynamicFieldEntry, DynamicFieldKind,
-    FieldBlobEntry, FieldEntry, FieldMapResource, ReplicationPolicy, canonical_network_schema_id,
-    canonical_script_layout_fingerprint,
+    FieldBlobEntry, FieldEntry, FieldMapResource, ReplicationPolicy, reflection::canonical_network_schema_id,
+    reflection::canonical_script_layout_fingerprint,
 };
 use {
     acacia_script_fields::{DynamicFieldValue, DynamicScriptFields},

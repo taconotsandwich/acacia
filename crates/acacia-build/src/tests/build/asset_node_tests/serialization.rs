@@ -406,7 +406,7 @@ dimension = "general"
     let output = ctx.build_dir.join("scripts-native");
     std::fs::create_dir_all(&output).unwrap();
     let type_id = 8616584889046387480u64;
-    let field_entry = acacia_script_fields::field_map::seal_script_layout_fingerprint(
+    let field_entry = acacia_script_fields::field_map::reflection::seal_script_layout_fingerprint(
         acacia_script_fields::field_map::FieldBlobEntry {
             network_schema_id: 0,
             type_id,

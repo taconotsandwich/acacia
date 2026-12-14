@@ -1,16 +1,27 @@
+use std::collections::BTreeMap;
+
+use crate::field_map::{
+    DynamicFieldKind, FIELD_TAG_REFERENCE_RID, FieldBlobEntry, ReferenceFieldRole, SerializedTypeOwnerKind,
+};
+
+use super::GCHandle;
+use super::mutation::{ReferenceEntry, build_dynamic_reference_indexes};
+use super::payload::{canonicalize_remapped_set, detached_dynamic_rid_offsets, remap_rid_at};
+use super::schema_types::{ReferenceBindingKey, ReferenceRoleContract, ReferenceSchema, ReferenceTypeLayout};
+use super::table_tail::ReferenceTableError;
+use super::types::{ReferenceEdgeSlot, ReferenceEdgeStorage, ReferenceId, ReferencePayload};
+
 impl ReferenceSchema {
-    fn canonical_reference_type_id(&self, type_id: u64) -> Option<u64> {
-        self.reference_layouts
-            .contains_key(&type_id)
-            .then_some(type_id)
+    pub(super) fn canonical_reference_type_id(&self, type_id: u64) -> Option<u64> {
+        self.reference_layouts.contains_key(&type_id).then_some(type_id)
     }
 
-    fn reference_layout(&self, type_id: u64) -> Option<&ReferenceTypeLayout> {
+    pub(super) fn reference_layout(&self, type_id: u64) -> Option<&ReferenceTypeLayout> {
         let canonical_type_id = self.canonical_reference_type_id(type_id)?;
         self.reference_layouts.get(&canonical_type_id)
     }
 
-    fn owner_layout(
+    pub(super) fn owner_layout(
         &self,
         owner_kind: SerializedTypeOwnerKind,
         owner_type_id: u64,
@@ -18,7 +29,7 @@ impl ReferenceSchema {
         self.owner_layouts.get(&(owner_kind, owner_type_id))
     }
 
-    fn contract_for(
+    pub(super) fn contract_for(
         &self,
         owner_kind: SerializedTypeOwnerKind,
         owner_type_id: u64,
@@ -44,27 +55,25 @@ impl ReferenceSchema {
         Ok((contract_id, contract))
     }
 
-    fn role_slot(
+    pub(super) fn role_slot(
         &self,
         owner_kind: SerializedTypeOwnerKind,
         owner_type_id: u64,
         field_name: &str,
         role: &ReferenceFieldRole,
     ) -> Result<(ReferenceEdgeSlot, ReferenceEdgeStorage), ReferenceTableError> {
-        let layout = self.owner_layout(owner_kind, owner_type_id).ok_or(
-            ReferenceTableError::UnknownSerializedType {
-                owner_kind,
-                owner_type_id,
-            },
-        )?;
+        let layout =
+            self.owner_layout(owner_kind, owner_type_id)
+                .ok_or(ReferenceTableError::UnknownSerializedType {
+                    owner_kind,
+                    owner_type_id,
+                })?;
         match role {
             ReferenceFieldRole::Fixed => {
                 let field = layout
                     .fields
                     .iter()
-                    .find(|field| {
-                        field.name == field_name && field.type_tag == FIELD_TAG_REFERENCE_RID
-                    })
+                    .find(|field| field.name == field_name && field.type_tag == FIELD_TAG_REFERENCE_RID)
                     .ok_or_else(|| {
                         ReferenceTableError::InvalidSchema(format!(
                             "{owner_kind:?} type {owner_type_id:#018x} has no fixed RID field {field_name:?}"
@@ -107,7 +116,7 @@ impl ReferenceSchema {
         }
     }
 
-    fn build_reference_entry(
+    pub(super) fn build_reference_entry(
         &self,
         concrete_type_id: u64,
         payload: ReferencePayload,
@@ -123,16 +132,9 @@ impl ReferenceSchema {
                 full_name: layout.full_name.clone(),
             });
         }
-        let links = self.validate_owner_payload(
-            SerializedTypeOwnerKind::Reference,
-            layout.canonical_type_id,
-            &payload,
-        )?;
-        let dynamic_revisions = payload
-            .dynamic
-            .keys()
-            .map(|name| (name.clone(), 1))
-            .collect();
+        let links =
+            self.validate_owner_payload(SerializedTypeOwnerKind::Reference, layout.canonical_type_id, &payload)?;
+        let dynamic_revisions = payload.dynamic.keys().map(|name| (name.clone(), 1)).collect();
         let dynamic_reference_indexes = build_dynamic_reference_indexes(&links)?;
         Ok(ReferenceEntry {
             concrete_type_id: layout.canonical_type_id,
@@ -147,7 +149,7 @@ impl ReferenceSchema {
         })
     }
 
-    fn default_reference_payload(
+    pub(super) fn default_reference_payload(
         &self,
         concrete_type_id: u64,
     ) -> Result<ReferencePayload, ReferenceTableError> {
@@ -170,13 +172,10 @@ impl ReferenceSchema {
                 })?;
             dynamic.insert(field.name.clone(), default.bytes.clone());
         }
-        Ok(ReferencePayload::new(
-            layout.field_blob.default_blob.clone(),
-            dynamic,
-        ))
+        Ok(ReferencePayload::new(layout.field_blob.default_blob.clone(), dynamic))
     }
 
-    fn remap_detached_payload(
+    pub(super) fn remap_detached_payload(
         &self,
         concrete_type_id: u64,
         payload: &ReferencePayload,
@@ -211,13 +210,15 @@ impl ReferenceSchema {
         }
 
         for field in &layout.field_blob.dynamic_fields {
-            let bytes = remapped.dynamic.get_mut(&field.name).ok_or_else(|| {
-                ReferenceTableError::MissingDynamicField {
-                    owner_kind: SerializedTypeOwnerKind::Reference,
-                    owner_type_id: layout.canonical_type_id,
-                    field_name: field.name.clone(),
-                }
-            })?;
+            let bytes =
+                remapped
+                    .dynamic
+                    .get_mut(&field.name)
+                    .ok_or_else(|| ReferenceTableError::MissingDynamicField {
+                        owner_kind: SerializedTypeOwnerKind::Reference,
+                        owner_type_id: layout.canonical_type_id,
+                        field_name: field.name.clone(),
+                    })?;
             let offsets = detached_dynamic_rid_offsets(
                 SerializedTypeOwnerKind::Reference,
                 layout.canonical_type_id,

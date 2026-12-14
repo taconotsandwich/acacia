@@ -7,9 +7,9 @@ pub(super) fn encode_fixed_defaults(
 ) -> io::Result<Vec<u8>> {
     let mut blob = vec![0u8; blob_size];
     for field in fields {
-        let value = defaults.get(&field.name).ok_or_else(|| {
-            invalid_default(field, "is missing from the declaration-default object")
-        })?;
+        let value = defaults
+            .get(&field.name)
+            .ok_or_else(|| invalid_default(field, "is missing from the declaration-default object"))?;
         let offset = field.ecs_offset as usize;
         match field.type_tag {
             0 => {
@@ -41,9 +41,7 @@ pub(super) fn encode_fixed_defaults(
                 write_fixed(&mut blob, offset, &value.to_le_bytes(), field)?;
             }
             4 => {
-                let value = value
-                    .as_i64()
-                    .ok_or_else(|| invalid_default(field, "must be an i64"))?;
+                let value = value.as_i64().ok_or_else(|| invalid_default(field, "must be an i64"))?;
                 write_fixed(&mut blob, offset, &value.to_le_bytes(), field)?;
             }
             5 => {
@@ -61,9 +59,7 @@ pub(super) fn encode_fixed_defaults(
                 write_fixed(&mut blob, offset, &value.to_le_bytes(), field)?;
             }
             7 => {
-                let value = value
-                    .as_u64()
-                    .ok_or_else(|| invalid_default(field, "must be a u64"))?;
+                let value = value.as_u64().ok_or_else(|| invalid_default(field, "must be a u64"))?;
                 write_fixed(&mut blob, offset, &value.to_le_bytes(), field)?;
             }
             8 => encode_float_vector(value, field, 2, &mut blob, offset)?,
@@ -133,12 +129,7 @@ pub(super) fn encode_float_vector(
     let values = value
         .as_array()
         .filter(|values| values.len() == component_count)
-        .ok_or_else(|| {
-            invalid_default(
-                field,
-                &format!("must be an array of exactly {component_count} numbers"),
-            )
-        })?;
+        .ok_or_else(|| invalid_default(field, &format!("must be an array of exactly {component_count} numbers")))?;
     let mut encoded = Vec::with_capacity(component_count * 4);
     for value in values {
         let value = json_f64(value, field)? as f32;
@@ -159,12 +150,7 @@ pub(super) fn json_f64(value: &JsonValue, field: &FieldEntry) -> io::Result<f64>
         .ok_or_else(|| invalid_default(field, "must be a JSON number"))
 }
 
-pub(super) fn write_fixed(
-    blob: &mut [u8],
-    offset: usize,
-    bytes: &[u8],
-    field: &FieldEntry,
-) -> io::Result<()> {
+pub(super) fn write_fixed(blob: &mut [u8], offset: usize, bytes: &[u8], field: &FieldEntry) -> io::Result<()> {
     let end = offset
         .checked_add(bytes.len())
         .filter(|end| *end <= blob.len())
@@ -176,10 +162,7 @@ pub(super) fn write_fixed(
 pub(super) fn invalid_default(field: &FieldEntry, reason: &str) -> io::Error {
     io::Error::new(
         io::ErrorKind::InvalidData,
-        format!(
-            "declaration default for fixed field {} {reason}",
-            field.name
-        ),
+        format!("declaration default for fixed field {} {reason}", field.name),
     )
 }
 
@@ -197,10 +180,7 @@ pub(super) fn dynamic_default_to_value(
             let values = value.as_array().ok_or_else(|| {
                 io::Error::new(
                     io::ErrorKind::InvalidData,
-                    format!(
-                        "declaration default for {} must be an array or null",
-                        field.name
-                    ),
+                    format!("declaration default for {} must be an array or null", field.name),
                 )
             })?;
             values
@@ -213,27 +193,18 @@ pub(super) fn dynamic_default_to_value(
             let pairs = value.as_array().ok_or_else(|| {
                 io::Error::new(
                     io::ErrorKind::InvalidData,
-                    format!(
-                        "declaration default for {} must be an array or null",
-                        field.name
-                    ),
+                    format!("declaration default for {} must be an array or null", field.name),
                 )
             })?;
             pairs
                 .iter()
                 .map(|pair| {
-                    let pair = pair
-                        .as_array()
-                        .filter(|pair| pair.len() == 2)
-                        .ok_or_else(|| {
-                            io::Error::new(
-                                io::ErrorKind::InvalidData,
-                                format!(
-                                    "declaration default for {} has an invalid pair",
-                                    field.name
-                                ),
-                            )
-                        })?;
+                    let pair = pair.as_array().filter(|pair| pair.len() == 2).ok_or_else(|| {
+                        io::Error::new(
+                            io::ErrorKind::InvalidData,
+                            format!("declaration default for {} has an invalid pair", field.name),
+                        )
+                    })?;
                     Ok(dictionary_row(
                         json_role_to_value(&pair[0], field.key_tag, &field.key_layout)?,
                         json_role_to_value(&pair[1], field.value_tag, &field.value_layout)?,
@@ -256,10 +227,7 @@ pub(super) fn json_role_to_value(
     json_aggregate_to_value(value, layout)
 }
 
-pub(super) fn json_aggregate_to_value(
-    value: &JsonValue,
-    layout: &[AggregateLeaf],
-) -> io::Result<acacia_binary::Value> {
+pub(super) fn json_aggregate_to_value(value: &JsonValue, layout: &[AggregateLeaf]) -> io::Result<acacia_binary::Value> {
     let object = value
         .as_object()
         .ok_or_else(|| invalid_dynamic_scalar(DYNAMIC_TAG_AGGREGATE, "must be an object"))?;
@@ -280,10 +248,7 @@ pub(super) fn json_aggregate_to_value(
                 &format!("is missing aggregate leaf {}", leaf.path),
             )
         })?;
-        table.insert(
-            leaf.path.clone(),
-            json_scalar_to_value(leaf_value, leaf.tag)?,
-        );
+        table.insert(leaf.path.clone(), json_scalar_to_value(leaf_value, leaf.tag)?);
     }
     Ok(acacia_binary::Value::Table(table))
 }
@@ -375,8 +340,7 @@ pub(super) fn json_scalar_to_value(value: &JsonValue, tag: u8) -> io::Result<aca
                 .as_str()
                 .ok_or_else(|| invalid_dynamic_scalar(tag, "must be null or a UUID string"))?;
             if !text.is_empty() {
-                uuid::Uuid::parse_str(text)
-                    .map_err(|_| invalid_dynamic_scalar(tag, "contains an invalid UUID"))?;
+                uuid::Uuid::parse_str(text).map_err(|_| invalid_dynamic_scalar(tag, "contains an invalid UUID"))?;
             }
             Ok(acacia_binary::Value::String(text.to_owned()))
         }
@@ -400,10 +364,7 @@ pub(super) fn json_float_vector_to_value(
         .as_array()
         .filter(|components| components.len() == component_count)
         .ok_or_else(|| {
-            invalid_dynamic_scalar(
-                tag,
-                &format!("must be an array of exactly {component_count} numbers"),
-            )
+            invalid_dynamic_scalar(tag, &format!("must be an array of exactly {component_count} numbers"))
         })?;
     let mut values = Vec::with_capacity(component_count);
     for component in components {
@@ -411,9 +372,7 @@ pub(super) fn json_float_vector_to_value(
             .as_f64()
             .map(|component| component as f32)
             .filter(|component| component.is_finite())
-            .ok_or_else(|| {
-                invalid_dynamic_scalar(tag, "contains a component outside the finite f32 range")
-            })?;
+            .ok_or_else(|| invalid_dynamic_scalar(tag, "contains a component outside the finite f32 range"))?;
         values.push(acacia_binary::Value::Float(component as f64));
     }
     Ok(acacia_binary::Value::Array(values))

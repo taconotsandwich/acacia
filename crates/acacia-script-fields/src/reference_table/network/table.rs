@@ -1,3 +1,17 @@
+use std::collections::{BTreeMap, VecDeque};
+
+use super::super::mutation::{AdoptedReference, DetachedReferenceNode};
+use super::super::table_tail::ReferenceTableError;
+use super::super::table_types::{ReferenceTableTransaction, ScriptReferenceTable};
+use super::super::types::{ReferenceId, ReferencePayload};
+use super::errors::DetachedReferenceGraphError;
+use super::graph::DetachedReferenceGraph;
+use super::graph::DetachedReferenceGraphLimits;
+use super::graph::DetachedReferenceGraphNode;
+use super::graph::DetachedReferenceId;
+use super::wire::enforce_limit;
+use crate::field_map::SerializedTypeOwnerKind;
+
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct PreparedDetachedReferenceGraph {
     roots: Vec<ReferenceId>,
@@ -29,23 +43,13 @@ impl ScriptReferenceTable {
         roots: &[ReferenceId],
         limits: DetachedReferenceGraphLimits,
     ) -> Result<(DetachedReferenceGraph, Vec<ReferenceId>), DetachedReferenceGraphError> {
-        enforce_limit(
-            "detached reference roots",
-            limits.max_roots as usize,
-            roots.len(),
-        )?;
+        enforce_limit("detached reference roots", limits.max_roots as usize, roots.len())?;
         self.validate_graph()?;
         let mut mappings = BTreeMap::<ReferenceId, DetachedReferenceId>::new();
         let mut pending = VecDeque::new();
         let mut detached_roots = Vec::with_capacity(roots.len());
         for root in roots {
-            detached_roots.push(assign_detached_id(
-                *root,
-                self,
-                &mut mappings,
-                &mut pending,
-                limits,
-            )?);
+            detached_roots.push(assign_detached_id(*root, self, &mut mappings, &mut pending, limits)?);
         }
 
         let mut nodes = Vec::new();
@@ -148,14 +152,13 @@ impl ReferenceTableTransaction<'_> {
                 if root.is_null() {
                     return Ok(ReferenceId::NULL);
                 }
-                adopted
-                    .get(root.get() as usize - 1)
-                    .map(AdoptedReference::id)
-                    .ok_or(DetachedReferenceGraphError::RootOutOfRange {
+                adopted.get(root.get() as usize - 1).map(AdoptedReference::id).ok_or(
+                    DetachedReferenceGraphError::RootOutOfRange {
                         root_index: 0,
                         local_id: root.get(),
                         node_count: adopted.len(),
-                    })
+                    },
+                )
             })
             .collect::<Result<Vec<_>, _>>()?;
         Ok(PreparedDetachedReferenceGraph { roots, adopted })
@@ -189,7 +192,7 @@ fn assign_detached_id(
     Ok(detached)
 }
 
-fn discover_canonical(
+pub(super) fn discover_canonical(
     id: DetachedReferenceId,
     discovered: &mut [bool],
     next_expected: &mut usize,
@@ -215,7 +218,7 @@ fn discover_canonical(
     Ok(())
 }
 
-fn validate_root_range(
+pub(super) fn validate_root_range(
     root: DetachedReferenceId,
     root_index: usize,
     node_count: usize,
@@ -230,7 +233,7 @@ fn validate_root_range(
     })
 }
 
-fn checked_payload_bytes(
+pub(super) fn checked_payload_bytes(
     current: usize,
     payload: &ReferencePayload,
 ) -> Result<usize, DetachedReferenceGraphError> {

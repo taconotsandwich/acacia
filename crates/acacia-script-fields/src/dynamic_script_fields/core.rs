@@ -1,3 +1,7 @@
+use std::collections::HashMap;
+
+use super::{DynamicFieldValue, DynamicScriptFields, next_dynamic_version};
+
 impl DynamicScriptFields {
     pub fn is_empty(&self) -> bool {
         self.scripts.values().all(HashMap::is_empty)
@@ -24,21 +28,17 @@ impl DynamicScriptFields {
     }
 
     pub fn set(&mut self, type_id: u64, field_name: String, mut value: DynamicFieldValue) {
-        let remove_empty_index_map =
-            if let Some(indexes) = self.collection_indexes.get_mut(&type_id) {
-                indexes.remove(field_name.as_str());
-                indexes.is_empty()
-            } else {
-                false
-            };
+        let remove_empty_index_map = if let Some(indexes) = self.collection_indexes.get_mut(&type_id) {
+            indexes.remove(field_name.as_str());
+            indexes.is_empty()
+        } else {
+            false
+        };
         if remove_empty_index_map {
             self.collection_indexes.remove(&type_id);
         }
         value.version = next_dynamic_version();
-        self.scripts
-            .entry(type_id)
-            .or_default()
-            .insert(field_name, value);
+        self.scripts.entry(type_id).or_default().insert(field_name, value);
     }
 
     pub fn set_batch(&mut self, type_id: u64, values: Vec<(String, DynamicFieldValue)>) {
@@ -47,24 +47,21 @@ impl DynamicScriptFields {
         }
         for (index, (field_name, _)) in values.iter().enumerate() {
             assert!(
-                !values[..index]
-                    .iter()
-                    .any(|(previous, _)| previous == field_name),
+                !values[..index].iter().any(|(previous, _)| previous == field_name),
                 "dynamic field batch contains a duplicate field name"
             );
         }
         if !self.scripts.contains_key(&type_id) {
             self.scripts.reserve(1);
         }
-        let remove_empty_index_map =
-            if let Some(indexes) = self.collection_indexes.get_mut(&type_id) {
-                for (field_name, _) in &values {
-                    indexes.remove(field_name.as_str());
-                }
-                indexes.is_empty()
-            } else {
-                false
-            };
+        let remove_empty_index_map = if let Some(indexes) = self.collection_indexes.get_mut(&type_id) {
+            for (field_name, _) in &values {
+                indexes.remove(field_name.as_str());
+            }
+            indexes.is_empty()
+        } else {
+            false
+        };
         if remove_empty_index_map {
             self.collection_indexes.remove(&type_id);
         }
@@ -111,5 +108,4 @@ impl DynamicScriptFields {
             }
         }
     }
-
 }

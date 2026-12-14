@@ -17,11 +17,10 @@
 use std::ops::Range;
 
 use super::types::{
-    DYNAMIC_TAG_AGGREGATE, DYNAMIC_TAG_BOOL, DYNAMIC_TAG_CHAR, DYNAMIC_TAG_F32, DYNAMIC_TAG_F64,
-    DYNAMIC_TAG_I8, DYNAMIC_TAG_I16, DYNAMIC_TAG_I32, DYNAMIC_TAG_I64, DYNAMIC_TAG_QUATERNION,
-    DYNAMIC_TAG_STRING, DYNAMIC_TAG_U8, DYNAMIC_TAG_U16, DYNAMIC_TAG_U32, DYNAMIC_TAG_U64,
-    DYNAMIC_TAG_VECTOR2, DYNAMIC_TAG_VECTOR3, DYNAMIC_TAG_VECTOR4, FIELD_TAG_ASSET_REF,
-    FIELD_TAG_NODE_REF, FIELD_TAG_REFERENCE_RID, MAX_REFERENCE_RID,
+    DYNAMIC_TAG_AGGREGATE, DYNAMIC_TAG_BOOL, DYNAMIC_TAG_CHAR, DYNAMIC_TAG_F32, DYNAMIC_TAG_F64, DYNAMIC_TAG_I8,
+    DYNAMIC_TAG_I16, DYNAMIC_TAG_I32, DYNAMIC_TAG_I64, DYNAMIC_TAG_QUATERNION, DYNAMIC_TAG_STRING, DYNAMIC_TAG_U8,
+    DYNAMIC_TAG_U16, DYNAMIC_TAG_U32, DYNAMIC_TAG_U64, DYNAMIC_TAG_VECTOR2, DYNAMIC_TAG_VECTOR3, DYNAMIC_TAG_VECTOR4,
+    FIELD_TAG_ASSET_REF, FIELD_TAG_NODE_REF, FIELD_TAG_REFERENCE_RID, MAX_REFERENCE_RID,
 };
 
 /// Fixed serialized width of one element with `tag`, or `None` when the element
@@ -158,12 +157,7 @@ pub fn array_get_element_slice(payload: &[u8], element_tag: u8, index: i32) -> O
 /// well-formed length-prefixed run, so a malformed managed encode cannot corrupt
 /// the elements that follow. `None` on a null array, out-of-range index, or an
 /// ill-formed replacement.
-pub fn array_set_element(
-    payload: &[u8],
-    element_tag: u8,
-    index: i32,
-    new_element: &[u8],
-) -> Option<Vec<u8>> {
+pub fn array_set_element(payload: &[u8], element_tag: u8, index: i32, new_element: &[u8]) -> Option<Vec<u8>> {
     let range = element_range(payload, element_tag, index)?;
 
     if !element_is_well_formed(element_tag, new_element) {
@@ -185,12 +179,7 @@ pub fn array_set_element(
 /// null collection, an out-of-range index (outside `0..=count`), or an ill-formed
 /// replacement, so a bad managed encode can never desynchronise the count from the
 /// bytes.
-pub fn array_insert_element(
-    payload: &[u8],
-    element_tag: u8,
-    index: i32,
-    new_element: &[u8],
-) -> Option<Vec<u8>> {
+pub fn array_insert_element(payload: &[u8], element_tag: u8, index: i32, new_element: &[u8]) -> Option<Vec<u8>> {
     let count = array_len(payload)?;
     if count < 0 {
         // A null collection has no positions to insert into; the caller must

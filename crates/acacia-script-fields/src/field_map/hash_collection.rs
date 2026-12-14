@@ -6,17 +6,16 @@
 //! discarded after any whole-field write without changing the serialized
 //! representation.
 
+pub(super) mod index;
+pub(super) mod scalars;
+mod vectors_and_tests;
+
 use std::collections::HashMap;
 use std::fmt;
 use std::ops::Range;
 
-use super::types::{
-    DYNAMIC_TAG_AGGREGATE, DYNAMIC_TAG_BOOL, DYNAMIC_TAG_CHAR, DYNAMIC_TAG_F32, DYNAMIC_TAG_F64,
-    DYNAMIC_TAG_I8, DYNAMIC_TAG_I16, DYNAMIC_TAG_I32, DYNAMIC_TAG_I64, DYNAMIC_TAG_QUATERNION,
-    DYNAMIC_TAG_STRING, DYNAMIC_TAG_U8, DYNAMIC_TAG_U16, DYNAMIC_TAG_U32, DYNAMIC_TAG_U64,
-    DYNAMIC_TAG_VECTOR2, DYNAMIC_TAG_VECTOR3, DYNAMIC_TAG_VECTOR4, FIELD_TAG_ASSET_REF,
-    FIELD_TAG_NODE_REF, FIELD_TAG_REFERENCE_RID, MAX_REFERENCE_RID,
-};
+use self::index::validate_standalone;
+use self::scalars::{scalar_equal, scalar_hash};
 
 const FNV_OFFSET: u64 = 0xcbf2_9ce4_8422_2325;
 const FNV_PRIME: u64 = 0x0000_0100_0000_01b3;
@@ -46,9 +45,7 @@ impl fmt::Display for HashCollectionError {
             Self::WrongEncoding => formatter.write_str("dynamic collection is not binary encoded"),
             Self::NullCollection => formatter.write_str("dynamic collection is null"),
             Self::InvalidTag(tag) => write!(formatter, "unsupported dynamic scalar tag {tag}"),
-            Self::InvalidElement => {
-                formatter.write_str("invalid encoded dynamic collection element")
-            }
+            Self::InvalidElement => formatter.write_str("invalid encoded dynamic collection element"),
             Self::MalformedPayload => formatter.write_str("malformed dynamic collection payload"),
         }
     }
@@ -91,11 +88,7 @@ pub(crate) struct HashCollectionIndex {
 }
 
 impl HashCollectionIndex {
-    pub(crate) fn find(
-        &self,
-        payload: &[u8],
-        encoded_key: &[u8],
-    ) -> Result<Option<usize>, HashCollectionError> {
+    pub(crate) fn find(&self, payload: &[u8], encoded_key: &[u8]) -> Result<Option<usize>, HashCollectionError> {
         let (tag, reject_null_string) = match self.spec {
             HashCollectionSpec::Dictionary { key_tag, .. } => (key_tag, true),
             HashCollectionSpec::Set { element_tag } => (element_tag, false),
@@ -116,7 +109,3 @@ impl HashCollectionIndex {
         Ok(None)
     }
 }
-
-include!("hash_collection/index.rs");
-include!("hash_collection/scalars.rs");
-include!("hash_collection/vectors_and_tests.rs");

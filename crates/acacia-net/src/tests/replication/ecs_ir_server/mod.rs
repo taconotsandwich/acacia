@@ -4,8 +4,8 @@ use std::num::NonZeroU64;
 use acacia_core::Entity;
 use acacia_ecs::World;
 use acacia_script_fields::field_map::{
-    DYNAMIC_TAG_I32, FieldBlobEntry, FieldEntry, FieldMapResource, ReplicationPolicy, canonical_network_schema_id,
-    canonical_script_layout_fingerprint,
+    DYNAMIC_TAG_I32, FieldBlobEntry, FieldEntry, FieldMapResource, ReplicationPolicy,
+    reflection::canonical_network_schema_id, reflection::canonical_script_layout_fingerprint,
 };
 use acacia_scripting_core::script_packet::wire::OwnerKey;
 #[cfg(feature = "interest")]

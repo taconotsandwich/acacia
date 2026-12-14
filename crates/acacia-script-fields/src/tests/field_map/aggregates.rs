@@ -362,6 +362,109 @@ fn aggregate_wire_validation_rejects_noncanonical_and_malformed_leaves() {
 }
 
 #[test]
+fn f64_vector4_and_quaternion_wire_validation_enforces_canonical_aggregates_only() {
+    let f64_list = DynamicFieldEntry {
+        former_names: Vec::new(),
+        replication: Default::default(),
+        element_layout: Vec::new(),
+        key_layout: Vec::new(),
+        value_layout: Vec::new(),
+        kind: DynamicFieldKind::List,
+        element_tag: DYNAMIC_TAG_F64,
+        key_tag: 0,
+        value_tag: 0,
+        name: "Doubles".to_owned(),
+    };
+    let non_canonical_f64_list = [
+        1i32.to_le_bytes().as_slice(),
+        &(-0.0f64).to_le_bytes(),
+    ]
+    .concat();
+    assert!(validate_dynamic_field_payload(&non_canonical_f64_list, &f64_list));
+
+    for (tag, name) in [
+        (DYNAMIC_TAG_VECTOR4, "Vec4s"),
+        (DYNAMIC_TAG_QUATERNION, "Quats"),
+    ] {
+        let field = DynamicFieldEntry {
+            former_names: Vec::new(),
+            replication: Default::default(),
+            element_layout: Vec::new(),
+            key_layout: Vec::new(),
+            value_layout: Vec::new(),
+            kind: DynamicFieldKind::List,
+            element_tag: tag,
+            key_tag: 0,
+            value_tag: 0,
+            name: name.to_owned(),
+        };
+        let mut payload = 1i32.to_le_bytes().to_vec();
+        payload.extend_from_slice(&1.0f32.to_le_bytes());
+        payload.extend_from_slice(&(-0.0f32).to_le_bytes());
+        payload.extend_from_slice(&3.0f32.to_le_bytes());
+        payload.extend_from_slice(&4.0f32.to_le_bytes());
+        assert!(validate_dynamic_field_payload(&payload, &field));
+    }
+
+    let layout = vec![
+        AggregateLeaf {
+            path: "Double".to_owned(),
+            tag: DYNAMIC_TAG_F64,
+            former_names: Vec::new(),
+        },
+        AggregateLeaf {
+            path: "Vec4".to_owned(),
+            tag: DYNAMIC_TAG_VECTOR4,
+            former_names: Vec::new(),
+        },
+        AggregateLeaf {
+            path: "Quat".to_owned(),
+            tag: DYNAMIC_TAG_QUATERNION,
+            former_names: Vec::new(),
+        },
+    ];
+    let build_aggregate = |double_bits: u64, vec4_lane: u32, quat_lane: u32| {
+        let mut body = double_bits.to_le_bytes().to_vec();
+        for bits in [1.0f32.to_bits(), vec4_lane, 3.0f32.to_bits(), 4.0f32.to_bits()] {
+            body.extend_from_slice(&bits.to_le_bytes());
+        }
+        for bits in [0u32, 0u32, quat_lane, 1.0f32.to_bits()] {
+            body.extend_from_slice(&bits.to_le_bytes());
+        }
+        let mut payload = (body.len() as i32).to_le_bytes().to_vec();
+        payload.extend_from_slice(&body);
+        payload
+    };
+
+    let canonical = build_aggregate(1.5f64.to_bits(), 2.0f32.to_bits(), 0u32);
+    assert!(validate_dynamic_role_payload(
+        &canonical,
+        DYNAMIC_TAG_AGGREGATE,
+        &layout
+    ));
+    assert!(!validate_dynamic_role_payload(
+        &build_aggregate((-0.0f64).to_bits(), 2.0f32.to_bits(), 0u32),
+        DYNAMIC_TAG_AGGREGATE,
+        &layout
+    ));
+    assert!(!validate_dynamic_role_payload(
+        &build_aggregate(0x7ff8_0000_0000_0001, 2.0f32.to_bits(), 0u32),
+        DYNAMIC_TAG_AGGREGATE,
+        &layout
+    ));
+    assert!(!validate_dynamic_role_payload(
+        &build_aggregate(1.5f64.to_bits(), (-0.0f32).to_bits(), 0u32),
+        DYNAMIC_TAG_AGGREGATE,
+        &layout
+    ));
+    assert!(!validate_dynamic_role_payload(
+        &build_aggregate(1.5f64.to_bits(), 2.0f32.to_bits(), 0x7fc0_0001),
+        DYNAMIC_TAG_AGGREGATE,
+        &layout
+    ));
+}
+
+#[test]
 fn fixed_aggregate_leaves_accept_authored_nested_tables() {
     let fields = vec![FieldEntry { former_names: Vec::new(),
         replication: Default::default(),

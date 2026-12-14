@@ -1,35 +1,36 @@
-fn encode_payload(
+use std::collections::BTreeMap;
+use std::mem::size_of;
+
+use super::super::types::ReferencePayload;
+use super::errors::DetachedReferenceGraphError;
+use super::graph::DetachedReferenceGraphLimits;
+
+pub(super) fn encode_payload(
     output: &mut Vec<u8>,
     payload: &ReferencePayload,
     limits: DetachedReferenceGraphLimits,
 ) -> Result<(), DetachedReferenceGraphError> {
-    let fixed_length = u32::try_from(payload.fixed().len()).map_err(|_| {
-        DetachedReferenceGraphError::LengthOutOfRange {
+    let fixed_length =
+        u32::try_from(payload.fixed().len()).map_err(|_| DetachedReferenceGraphError::LengthOutOfRange {
             resource: "reference fixed payload",
             actual: payload.fixed().len(),
-        }
-    })?;
-    let dynamic_count = u32::try_from(payload.dynamic().len()).map_err(|_| {
-        DetachedReferenceGraphError::LengthOutOfRange {
+        })?;
+    let dynamic_count =
+        u32::try_from(payload.dynamic().len()).map_err(|_| DetachedReferenceGraphError::LengthOutOfRange {
             resource: "reference dynamic field count",
             actual: payload.dynamic().len(),
-        }
-    })?;
+        })?;
     push_u32(output, fixed_length, limits)?;
     push_bytes(output, payload.fixed(), limits)?;
     push_u32(output, dynamic_count, limits)?;
     for (name, value) in payload.dynamic() {
-        let name_length = u32::try_from(name.len()).map_err(|_| {
-            DetachedReferenceGraphError::LengthOutOfRange {
-                resource: "reference dynamic field name",
-                actual: name.len(),
-            }
+        let name_length = u32::try_from(name.len()).map_err(|_| DetachedReferenceGraphError::LengthOutOfRange {
+            resource: "reference dynamic field name",
+            actual: name.len(),
         })?;
-        let value_length = u32::try_from(value.len()).map_err(|_| {
-            DetachedReferenceGraphError::LengthOutOfRange {
-                resource: "reference dynamic field payload",
-                actual: value.len(),
-            }
+        let value_length = u32::try_from(value.len()).map_err(|_| DetachedReferenceGraphError::LengthOutOfRange {
+            resource: "reference dynamic field payload",
+            actual: value.len(),
         })?;
         push_u32(output, name_length, limits)?;
         push_bytes(output, name.as_bytes(), limits)?;
@@ -39,7 +40,7 @@ fn encode_payload(
     Ok(())
 }
 
-fn decode_payload(
+pub(super) fn decode_payload(
     cursor: &mut WireCursor<'_>,
     payload_bytes: &mut usize,
     limits: DetachedReferenceGraphLimits,
@@ -78,10 +79,7 @@ fn decode_payload(
         let name = std::str::from_utf8(cursor.read_exact(name_length)?)
             .map_err(|_| DetachedReferenceGraphError::InvalidFieldNameUtf8)?
             .to_owned();
-        if previous_name
-            .as_ref()
-            .is_some_and(|previous| previous >= &name)
-        {
+        if previous_name.as_ref().is_some_and(|previous| previous >= &name) {
             return Err(DetachedReferenceGraphError::NonCanonicalFieldOrder {
                 previous: previous_name.unwrap_or_default(),
                 next: name,
@@ -103,7 +101,7 @@ fn decode_payload(
     Ok(ReferencePayload::new(fixed, dynamic))
 }
 
-fn push_u16(
+pub(super) fn push_u16(
     output: &mut Vec<u8>,
     value: u16,
     limits: DetachedReferenceGraphLimits,
@@ -111,7 +109,7 @@ fn push_u16(
     push_bytes(output, &value.to_le_bytes(), limits)
 }
 
-fn push_u32(
+pub(super) fn push_u32(
     output: &mut Vec<u8>,
     value: u32,
     limits: DetachedReferenceGraphLimits,
@@ -119,7 +117,7 @@ fn push_u32(
     push_bytes(output, &value.to_le_bytes(), limits)
 }
 
-fn push_u64(
+pub(super) fn push_u64(
     output: &mut Vec<u8>,
     value: u64,
     limits: DetachedReferenceGraphLimits,
@@ -127,7 +125,7 @@ fn push_u64(
     push_bytes(output, &value.to_le_bytes(), limits)
 }
 
-fn push_bytes(
+pub(super) fn push_bytes(
     output: &mut Vec<u8>,
     bytes: &[u8],
     limits: DetachedReferenceGraphLimits,
@@ -136,16 +134,12 @@ fn push_bytes(
         .len()
         .checked_add(bytes.len())
         .ok_or(DetachedReferenceGraphError::WireLengthOverflow)?;
-    enforce_limit(
-        "detached graph wire bytes",
-        limits.max_wire_bytes,
-        next_length,
-    )?;
+    enforce_limit("detached graph wire bytes", limits.max_wire_bytes, next_length)?;
     output.extend_from_slice(bytes);
     Ok(())
 }
 
-fn enforce_limit(
+pub(super) fn enforce_limit(
     resource: &'static str,
     limit: usize,
     actual: usize,
@@ -160,21 +154,21 @@ fn enforce_limit(
     })
 }
 
-struct WireCursor<'a> {
+pub(super) struct WireCursor<'a> {
     bytes: &'a [u8],
     position: usize,
 }
 
 impl<'a> WireCursor<'a> {
-    const fn new(bytes: &'a [u8]) -> Self {
+    pub(super) const fn new(bytes: &'a [u8]) -> Self {
         Self { bytes, position: 0 }
     }
 
-    fn remaining(&self) -> usize {
+    pub(super) fn remaining(&self) -> usize {
         self.bytes.len().saturating_sub(self.position)
     }
 
-    fn read_exact(&mut self, length: usize) -> Result<&'a [u8], DetachedReferenceGraphError> {
+    pub(super) fn read_exact(&mut self, length: usize) -> Result<&'a [u8], DetachedReferenceGraphError> {
         let end = self
             .position
             .checked_add(length)
@@ -187,24 +181,30 @@ impl<'a> WireCursor<'a> {
         Ok(bytes)
     }
 
-    fn read_u16(&mut self) -> Result<u16, DetachedReferenceGraphError> {
+    pub(super) fn read_u16(&mut self) -> Result<u16, DetachedReferenceGraphError> {
         let bytes = self.read_exact(size_of::<u16>())?;
-        Ok(u16::from_le_bytes(bytes.try_into().map_err(|_| {
-            DetachedReferenceGraphError::UnexpectedEndOfWire
-        })?))
+        Ok(u16::from_le_bytes(
+            bytes
+                .try_into()
+                .map_err(|_| DetachedReferenceGraphError::UnexpectedEndOfWire)?,
+        ))
     }
 
-    fn read_u32(&mut self) -> Result<u32, DetachedReferenceGraphError> {
+    pub(super) fn read_u32(&mut self) -> Result<u32, DetachedReferenceGraphError> {
         let bytes = self.read_exact(size_of::<u32>())?;
-        Ok(u32::from_le_bytes(bytes.try_into().map_err(|_| {
-            DetachedReferenceGraphError::UnexpectedEndOfWire
-        })?))
+        Ok(u32::from_le_bytes(
+            bytes
+                .try_into()
+                .map_err(|_| DetachedReferenceGraphError::UnexpectedEndOfWire)?,
+        ))
     }
 
-    fn read_u64(&mut self) -> Result<u64, DetachedReferenceGraphError> {
+    pub(super) fn read_u64(&mut self) -> Result<u64, DetachedReferenceGraphError> {
         let bytes = self.read_exact(size_of::<u64>())?;
-        Ok(u64::from_le_bytes(bytes.try_into().map_err(|_| {
-            DetachedReferenceGraphError::UnexpectedEndOfWire
-        })?))
+        Ok(u64::from_le_bytes(
+            bytes
+                .try_into()
+                .map_err(|_| DetachedReferenceGraphError::UnexpectedEndOfWire)?,
+        ))
     }
 }

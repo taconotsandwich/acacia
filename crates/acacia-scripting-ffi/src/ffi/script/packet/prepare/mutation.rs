@@ -1,12 +1,13 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use acacia_ecs::World;
-use acacia_script_fields::field_map::FieldStorage;
+use acacia_script_fields::field_map::field_ids::FieldStorage;
 use acacia_script_fields::field_map::{
     FieldBlobEntry, FieldMapResource, element_fixed_size, validate_dynamic_field_payload,
 };
 use acacia_script_fields::reference_table::{
-    DetachedReferenceNode, ReferenceMutationPatch, ReferenceOwnerId, ReferencePayload, ReferenceRoot,
+    mutation::{DetachedReferenceNode, ReferenceMutationPatch},
+    types::{ReferenceOwnerId, ReferencePayload, ReferenceRoot},
 };
 use acacia_scripting_core::script_packet::wire::{OwnerKind, PacketStatus};
 use {
@@ -22,7 +23,7 @@ use super::{DecodedNode, DecodedPatch};
 
 pub(super) fn changed_field_ids(
     patches: &[ReferenceMutationPatch],
-    field_ids: &acacia_script_fields::field_map::DeterministicFieldIds,
+    field_ids: &acacia_script_fields::field_map::field_ids::DeterministicFieldIds,
 ) -> PacketResult<Vec<u32>> {
     let mut changed = patches
         .iter()
@@ -43,7 +44,7 @@ pub(super) fn build_mutation_patches(
     world: &World,
     owner_kind: OwnerKind,
     blob: &FieldBlobEntry,
-    field_ids: &acacia_script_fields::field_map::DeterministicFieldIds,
+    field_ids: &acacia_script_fields::field_map::field_ids::DeterministicFieldIds,
     payload: &ReferencePayload,
     script_identity: ScriptOwnerIdentity,
     reference_entry: Option<&acacia_script_fields::ReferenceEntry>,
@@ -259,7 +260,7 @@ pub(super) fn script_dynamic_versions(
     world: &World,
     entity: acacia_core::Entity,
     blob: &FieldBlobEntry,
-    field_ids: &acacia_script_fields::field_map::DeterministicFieldIds,
+    field_ids: &acacia_script_fields::field_map::field_ids::DeterministicFieldIds,
 ) -> PacketResult<Vec<(u32, u64)>> {
     let dynamic = world.get_resource::<ManagedScriptStore>().and_then(|store| {
         store
@@ -290,7 +291,7 @@ pub(super) fn stage_script_dynamic(
     world: &World,
     entity: acacia_core::Entity,
     blob: &FieldBlobEntry,
-    field_ids: &acacia_script_fields::field_map::DeterministicFieldIds,
+    field_ids: &acacia_script_fields::field_map::field_ids::DeterministicFieldIds,
     previous: &ReferencePayload,
     next: &ReferencePayload,
 ) -> PacketResult<StagedScriptDynamic> {

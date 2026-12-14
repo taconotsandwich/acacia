@@ -1,7 +1,7 @@
-    use super::*;
+    use super::{DynamicFieldValue, DynamicScriptFields};
     use crate::field_map::{
-        DYNAMIC_TAG_AGGREGATE, DYNAMIC_TAG_BOOL, DYNAMIC_TAG_F32, DYNAMIC_TAG_I32,
-        DYNAMIC_TAG_QUATERNION, DYNAMIC_TAG_STRING, DYNAMIC_TAG_VECTOR2, FIELD_TAG_NODE_REF,
+        DYNAMIC_TAG_AGGREGATE, DYNAMIC_TAG_BOOL, DYNAMIC_TAG_F32, DYNAMIC_TAG_I32, DYNAMIC_TAG_QUATERNION,
+        DYNAMIC_TAG_STRING, DYNAMIC_TAG_VECTOR2, DictionaryUpsertOutcome, FIELD_TAG_NODE_REF, HashCollectionError,
     };
 
     fn dictionary_i32(entries: &[(i32, i32)]) -> Vec<u8> {

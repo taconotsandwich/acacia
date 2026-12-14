@@ -21,10 +21,7 @@ pub fn parse_field_map(data: &[u8]) -> io::Result<FieldMapMetadata> {
     let mut magic = [0u8; 4];
     cursor.read_exact(&mut magic)?;
     if &magic != MAGIC {
-        return Err(io::Error::new(
-            io::ErrorKind::InvalidData,
-            "bad field_map magic",
-        ));
+        return Err(io::Error::new(io::ErrorKind::InvalidData, "bad field_map magic"));
     }
 
     let version = read_u16_le(&mut cursor)?;
@@ -58,12 +55,11 @@ pub fn parse_field_map(data: &[u8]) -> io::Result<FieldMapMetadata> {
     for _ in 0..reference_type_count {
         let full_name = read_string(&mut cursor)?;
         validate_type_name(&full_name, "reference type fullName")?;
-        if previous_name.as_deref().is_some_and(|previous| {
-            ordinal_compare(previous, &full_name) != std::cmp::Ordering::Less
-        }) {
-            return Err(invalid_data(
-                "reference types must be in strict ordinal fullName order",
-            ));
+        if previous_name
+            .as_deref()
+            .is_some_and(|previous| ordinal_compare(previous, &full_name) != std::cmp::Ordering::Less)
+        {
+            return Err(invalid_data("reference types must be in strict ordinal fullName order"));
         }
         previous_name = Some(full_name.clone());
         let mut factory_eligible = [0u8; 1];
@@ -117,8 +113,7 @@ fn validate_layout_fingerprints(metadata: &FieldMapMetadata) -> io::Result<()> {
     let resource = super::super::resource::FieldMapResource::from_metadata(metadata.clone());
     let mut signatures = HashMap::<u64, Vec<u8>>::new();
     for entry in &metadata.script_types {
-        let (computed, signature) =
-            script_packet_layout_fingerprint(entry).map_err(invalid_data)?;
+        let (computed, signature) = script_packet_layout_fingerprint(entry).map_err(invalid_data)?;
         validate_layout_fingerprint(
             entry.type_id,
             entry.layout_fingerprint,
@@ -126,7 +121,7 @@ fn validate_layout_fingerprints(metadata: &FieldMapMetadata) -> io::Result<()> {
             signature,
             &mut signatures,
         )?;
-        let computed_network_schema_id = super::super::canonical_network_schema_id_with_contracts(
+        let computed_network_schema_id = super::super::reflection::canonical_network_schema_id_with_contracts(
             entry,
             &metadata.reference_contracts,
             &metadata.reference_bindings,
@@ -140,8 +135,7 @@ fn validate_layout_fingerprints(metadata: &FieldMapMetadata) -> io::Result<()> {
         }
     }
     for entry in &metadata.reference_types {
-        let (computed, signature) =
-            reference_layout_fingerprint(&resource, entry).map_err(invalid_data)?;
+        let (computed, signature) = reference_layout_fingerprint(&resource, entry).map_err(invalid_data)?;
         validate_layout_fingerprint(
             entry.field_blob.type_id,
             entry.field_blob.layout_fingerprint,
@@ -180,18 +174,17 @@ fn validate_layout_fingerprint(
 fn read_reference_contracts(cursor: &mut io::Cursor<&[u8]>) -> io::Result<Vec<ReferenceContract>> {
     let count = read_u16_le(cursor)?;
     if count == NO_REFERENCE_CONTRACT {
-        return Err(invalid_data(
-            "field-map reference contract count must be below 65535",
-        ));
+        return Err(invalid_data("field-map reference contract count must be below 65535"));
     }
     let mut contracts = Vec::with_capacity(usize::from(count));
     let mut previous_declared: Option<String> = None;
     for _ in 0..count {
         let declared_type = read_string(cursor)?;
         validate_type_name(&declared_type, "reference contract declaredType")?;
-        if previous_declared.as_deref().is_some_and(|previous| {
-            ordinal_compare(previous, &declared_type) != std::cmp::Ordering::Less
-        }) {
+        if previous_declared
+            .as_deref()
+            .is_some_and(|previous| ordinal_compare(previous, &declared_type) != std::cmp::Ordering::Less)
+        {
             return Err(invalid_data(
                 "reference contracts must be in strict ordinal declaredType order",
             ));
@@ -205,9 +198,10 @@ fn read_reference_contracts(cursor: &mut io::Cursor<&[u8]>) -> io::Result<Vec<Re
         for _ in 0..implementer_count {
             let full_name = read_string(cursor)?;
             validate_type_name(&full_name, "reference contract implementer fullName")?;
-            if previous_implementer.as_deref().is_some_and(|previous| {
-                ordinal_compare(previous, &full_name) != std::cmp::Ordering::Less
-            }) {
+            if previous_implementer
+                .as_deref()
+                .is_some_and(|previous| ordinal_compare(previous, &full_name) != std::cmp::Ordering::Less)
+            {
                 return Err(invalid_data(format!(
                     "reference contract {declared_type:?} implementers must be in strict ordinal fullName order"
                 )));
@@ -398,34 +392,20 @@ fn read_field_blob_entry(
         .as_object()
         .ok_or_else(|| invalid_data("field-map declaration defaults must be a JSON object"))?;
     validate_default_keys(defaults, &fields, &dynamic_fields)?;
-    validate_reference_defaults(
-        defaults,
-        &fields,
-        &dynamic_fields,
-        bindings,
-        owner_kind,
-        type_id,
-    )?;
+    validate_reference_defaults(defaults, &dynamic_fields, bindings, owner_kind, type_id)?;
 
     let default_blob = encode_fixed_defaults(defaults, &fields, blob_size as usize)?;
     let mut dynamic_defaults = Vec::with_capacity(dynamic_fields.len());
     for field in &dynamic_fields {
-        let value = defaults.get(&field.name).ok_or_else(|| {
-            invalid_data(format!(
-                "missing declaration default for dynamic field {}",
-                field.name
-            ))
-        })?;
+        let value = defaults
+            .get(&field.name)
+            .ok_or_else(|| invalid_data(format!("missing declaration default for dynamic field {}", field.name)))?;
         if !has_native_declaration_default(field) {
             continue;
         }
         let toml_value = dynamic_default_to_value(value, field)?;
-        let bytes = dynamic_value_to_binary(&toml_value, field).ok_or_else(|| {
-            invalid_data(format!(
-                "invalid declaration default for dynamic field {}",
-                field.name
-            ))
-        })?;
+        let bytes = dynamic_value_to_binary(&toml_value, field)
+            .ok_or_else(|| invalid_data(format!("invalid declaration default for dynamic field {}", field.name)))?;
         if !validate_dynamic_field_payload(&bytes, field) {
             return Err(invalid_data(format!(
                 "declaration default for dynamic field {} violates its wire layout",
@@ -471,9 +451,7 @@ fn read_replication_policy(
 fn direct_dynamic_reference_tag(kind: DynamicFieldKind, tags: [u8; 3]) -> io::Result<Option<u8>> {
     let [element_tag, key_tag, value_tag] = tags;
     if key_tag == FIELD_TAG_REFERENCE_RID {
-        return Err(invalid_data(
-            "reference RID cannot be used as a dictionary key",
-        ));
+        return Err(invalid_data("reference RID cannot be used as a dictionary key"));
     }
     let direct = match kind {
         DynamicFieldKind::Array | DynamicFieldKind::List | DynamicFieldKind::Set

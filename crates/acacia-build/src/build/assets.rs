@@ -8,7 +8,7 @@ use acacia_node::{NodeError, NodeFile, NodeInstanceResolver};
 use acacia_project::scaffold::{EntryProjectError, resolve_entry_csproj};
 use acacia_script_fields::{
     ScriptReferenceFieldRegistry,
-    field_map::{FieldMapResource, load_named_field_map, replace_script_reference_fields},
+    field_map::{FieldMapResource, load_named_field_map, reflection::replace_script_reference_fields},
 };
 
 use super::node_capabilities::PackedNodeCapabilities;

@@ -1,6 +1,9 @@
 use std::collections::BTreeSet;
 
-use acacia_script_fields::reference_table::{AdoptedReference, CollectedReference, ReferenceOwnerId, ReferencePayload};
+use acacia_script_fields::reference_table::{
+    mutation::AdoptedReference,
+    types::{CollectedReference, ReferenceOwnerId, ReferencePayload},
+};
 
 use super::error::PreparedTransactionError;
 use super::{

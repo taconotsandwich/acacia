@@ -35,7 +35,7 @@ struct GenericReferenceOwner {
 fn canonical_field_blob(
     entry: acacia_script_fields::field_map::FieldBlobEntry,
 ) -> acacia_script_fields::field_map::FieldBlobEntry {
-    acacia_script_fields::field_map::seal_script_layout_fingerprint(entry).unwrap()
+    acacia_script_fields::field_map::reflection::seal_script_layout_fingerprint(entry).unwrap()
 }
 
 fn setup_world() -> World {

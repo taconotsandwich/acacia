@@ -34,7 +34,7 @@ const SERIALIZED_REFERENCE_ROOT_SCRIPT_TYPE: u64 = 0xa102;
 
 #[cfg(feature = "managed-scripting")]
 fn serialized_reference_field_map() -> acacia_script_fields::field_map::FieldMapResource {
-    use acacia_script_fields::field_map::{seal_field_map_metadata_layout_fingerprints, FieldBlobEntry, FieldEntry, FieldMapMetadata, FieldMapResource, ReferenceBinding, ReferenceContract, ReferenceContractId, ReferenceFieldRole, ReferenceImplementer, ReferenceTypeEntry, SerializedTypeOwnerKind, FIELD_TAG_REFERENCE_RID};
+    use acacia_script_fields::field_map::{reflection::seal_field_map_metadata_layout_fingerprints, FieldBlobEntry, FieldEntry, FieldMapMetadata, FieldMapResource, ReferenceBinding, ReferenceContract, ReferenceContractId, ReferenceFieldRole, ReferenceImplementer, ReferenceTypeEntry, SerializedTypeOwnerKind, FIELD_TAG_REFERENCE_RID};
 
     const TYPE_ID: u64 = 0xa100;
     let mut field_map = FieldMapResource::from_metadata(
@@ -154,7 +154,7 @@ fn reference_holder_field_map(
     metadata: acacia_script_fields::field_map::FieldMapMetadata,
 ) -> acacia_script_fields::field_map::FieldMapResource {
     let mut field_map = acacia_script_fields::field_map::FieldMapResource::from_metadata(
-        acacia_script_fields::field_map::seal_field_map_metadata_layout_fingerprints(metadata)
+        acacia_script_fields::field_map::reflection::seal_field_map_metadata_layout_fingerprints(metadata)
             .unwrap(),
     );
     field_map.register_name(REFERENCE_SCRIPT_NAME.to_string(), REFERENCE_SCRIPT_TYPE);
@@ -410,7 +410,7 @@ fn install_script_field_map(
     field_map: acacia_script_fields::field_map::FieldMapResource,
 ) {
     let mut reference_fields = acacia_script_fields::ScriptReferenceFieldRegistry::new();
-    acacia_script_fields::field_map::replace_script_reference_fields(
+    acacia_script_fields::field_map::reflection::replace_script_reference_fields(
         &mut reference_fields,
         None,
         &field_map,

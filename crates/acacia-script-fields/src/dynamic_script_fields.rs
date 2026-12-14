@@ -1,10 +1,13 @@
+mod collection_storage;
+mod core;
+mod dictionary;
+mod encoding;
+mod hash_set;
+
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use crate::field_map::{
-    DictionaryUpsertOutcome, HashCollectionError, HashCollectionIndex, HashCollectionSpec, build_hash_collection_index,
-    validate_standalone,
-};
+use crate::field_map::HashCollectionIndex;
 
 /// Process-monotonic source of per-field change stamps. Every
 /// [`DynamicScriptFields::set`] draws the next value, so a stamp uniquely
@@ -85,12 +88,6 @@ pub struct DynamicScriptFields {
     scripts: HashMap<u64, HashMap<String, DynamicFieldValue>>,
     collection_indexes: HashMap<u64, HashMap<String, HashCollectionIndex>>,
 }
-
-include!("dynamic_script_fields/core.rs");
-include!("dynamic_script_fields/dictionary.rs");
-include!("dynamic_script_fields/hash_set.rs");
-include!("dynamic_script_fields/collection_storage.rs");
-include!("dynamic_script_fields/encoding.rs");
 
 #[cfg(test)]
 #[path = "tests/dynamic_script_fields/mod.rs"]

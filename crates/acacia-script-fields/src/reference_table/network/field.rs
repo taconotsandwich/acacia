@@ -1,6 +1,16 @@
-const DETACHED_GRAPH_MAGIC: [u8; 4] = *b"ACRG";
-const DETACHED_GRAPH_VERSION: u16 = 0;
-const DETACHED_GRAPH_MINIMUM_NODE_BYTES: usize = 24;
+use crate::field_map::{SerializedTypeOwnerKind, validate_dynamic_field_payload};
+
+use super::super::payload::{
+    canonicalize_remapped_set, detached_dynamic_rid_offsets, fixed_field_wire_size, remap_rid_at,
+};
+use super::super::schema_types::ReferenceSchema;
+use super::super::table_tail::ReferenceTableError;
+use super::super::types::ReferenceId;
+use super::errors::ReferenceFieldRemapError;
+
+pub(super) const DETACHED_GRAPH_MAGIC: [u8; 4] = *b"ACRG";
+pub(super) const DETACHED_GRAPH_VERSION: u16 = 0;
+pub(super) const DETACHED_GRAPH_MINIMUM_NODE_BYTES: usize = 24;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ReferenceFieldStorage {
@@ -19,22 +29,17 @@ impl ReferenceSchema {
         mut remap: impl FnMut(ReferenceId) -> Result<ReferenceId, ReferenceTableError>,
     ) -> Result<Vec<u8>, ReferenceFieldRemapError> {
         self.ensure_valid()?;
-        let layout = self.owner_layout(owner_kind, owner_type_id).ok_or(
-            ReferenceTableError::UnknownSerializedType {
-                owner_kind,
-                owner_type_id,
-            },
-        )?;
+        let layout =
+            self.owner_layout(owner_kind, owner_type_id)
+                .ok_or(ReferenceTableError::UnknownSerializedType {
+                    owner_kind,
+                    owner_type_id,
+                })?;
         let canonical_owner_type_id = layout.type_id;
         match storage {
             ReferenceFieldStorage::Fixed => {
-                let Some(field) = layout.fields.iter().find(|field| field.name == field_name)
-                else {
-                    if layout
-                        .dynamic_fields
-                        .iter()
-                        .any(|field| field.name == field_name)
-                    {
+                let Some(field) = layout.fields.iter().find(|field| field.name == field_name) else {
+                    if layout.dynamic_fields.iter().any(|field| field.name == field_name) {
                         return Err(ReferenceFieldRemapError::StorageMismatch {
                             owner_kind,
                             owner_type_id: canonical_owner_type_id,
@@ -77,11 +82,7 @@ impl ReferenceSchema {
                 Ok(remapped)
             }
             ReferenceFieldStorage::Dynamic => {
-                let Some(field) = layout
-                    .dynamic_fields
-                    .iter()
-                    .find(|field| field.name == field_name)
-                else {
+                let Some(field) = layout.dynamic_fields.iter().find(|field| field.name == field_name) else {
                     if layout.fields.iter().any(|field| field.name == field_name) {
                         return Err(ReferenceFieldRemapError::StorageMismatch {
                             owner_kind,
@@ -114,16 +115,9 @@ impl ReferenceSchema {
                     .into());
                 }
                 let mut remapped = bytes.to_vec();
-                let offsets = detached_dynamic_rid_offsets(
-                    owner_kind,
-                    canonical_owner_type_id,
-                    field,
-                    &remapped,
-                )?;
+                let offsets = detached_dynamic_rid_offsets(owner_kind, canonical_owner_type_id, field, &remapped)?;
                 for offset in offsets {
-                    remap_rid_at(&mut remapped, offset, &mut |raw| {
-                        remap(ReferenceId::new(raw)?)
-                    })?;
+                    remap_rid_at(&mut remapped, offset, &mut |raw| remap(ReferenceId::new(raw)?))?;
                 }
                 canonicalize_remapped_set(field, &mut remapped)?;
                 if !validate_dynamic_field_payload(&remapped, field) {

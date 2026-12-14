@@ -1,28 +1,27 @@
 use std::path::Path;
 
-use super::container::MAGIC;
 use crate::field_map::BEHAVIOR_MANIFEST_SCHEMA;
+
+use super::container::MAGIC;
 use super::dynamic_field::{dictionary_row, is_null_value, null_value};
 use super::{
-    blob_to_value_table, dynamic_binary_to_value, dynamic_value_to_binary, load_field_map,
-    load_named_field_map, parse_field_map, parse_named_field_map, remap_dynamic_node_refs,
-    try_apply_value_table_to_blob, validate_dynamic_field_payload, validate_dynamic_role_payload,
-    value_table_to_blob, AggregateLeaf, DynamicFieldDefault, DynamicFieldEntry, DynamicFieldKind,
-    DynamicReferenceRole, FieldBlobEntry, FieldEntry, FieldMapMetadata, FieldMapResource,
-    ReferenceBinding, ReferenceContract, ReferenceContractId, ReferenceFieldRole,
-    ReferenceImplementer, ReferenceTypeEntry, ReplicationPolicy, SerializedTypeOwnerKind,
-    DYNAMIC_TAG_AGGREGATE, DYNAMIC_TAG_BOOL, DYNAMIC_TAG_CHAR, DYNAMIC_TAG_F32, DYNAMIC_TAG_I16,
-    DYNAMIC_TAG_I32, DYNAMIC_TAG_I8, DYNAMIC_TAG_QUATERNION, DYNAMIC_TAG_STRING, DYNAMIC_TAG_U16,
-    DYNAMIC_TAG_U32, DYNAMIC_TAG_U64, DYNAMIC_TAG_VECTOR2, DYNAMIC_TAG_VECTOR3,
-    DYNAMIC_TAG_VECTOR4, FIELD_MAP_VERSION, FIELD_TAG_ASSET_REF, FIELD_TAG_NODE_REF,
-    FIELD_TAG_REFERENCE_RID, MAX_REFERENCE_RID,
+    AggregateLeaf, DYNAMIC_TAG_AGGREGATE, DYNAMIC_TAG_BOOL, DYNAMIC_TAG_CHAR, DYNAMIC_TAG_F32, DYNAMIC_TAG_F64,
+    DYNAMIC_TAG_I8, DYNAMIC_TAG_I16, DYNAMIC_TAG_I32, DYNAMIC_TAG_QUATERNION, DYNAMIC_TAG_STRING, DYNAMIC_TAG_U16,
+    DYNAMIC_TAG_U32, DYNAMIC_TAG_U64, DYNAMIC_TAG_VECTOR2, DYNAMIC_TAG_VECTOR3, DYNAMIC_TAG_VECTOR4,
+    DynamicFieldDefault, DynamicFieldEntry, DynamicFieldKind, DynamicReferenceRole, FIELD_MAP_VERSION,
+    FIELD_TAG_ASSET_REF, FIELD_TAG_NODE_REF, FIELD_TAG_REFERENCE_RID, FieldBlobEntry, FieldEntry, FieldMapMetadata,
+    FieldMapResource, MAX_REFERENCE_RID, ReferenceBinding, ReferenceContract, ReferenceContractId, ReferenceFieldRole,
+    ReferenceImplementer, ReferenceTypeEntry, ReplicationPolicy, SerializedTypeOwnerKind, blob_to_value_table,
+    dynamic_binary_to_value, dynamic_value_to_binary, load_field_map, load_named_field_map, parse_field_map,
+    parse_named_field_map, remap_dynamic_node_refs, try_apply_value_table_to_blob, validate_dynamic_field_payload,
+    validate_dynamic_role_payload, value_table_to_blob,
 };
 
 const MALFORMED_LAYOUT_FINGERPRINT: u64 = u64::MAX;
 
 #[test]
 fn network_schema_is_selected_shape_and_policy_only() {
-    let base = crate::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
+    let base = crate::field_map::reflection::seal_script_layout_fingerprint(FieldBlobEntry {
         network_schema_id: 0,
         type_id: 0x4e37,
         layout_fingerprint: 0,
@@ -44,18 +43,18 @@ fn network_schema_is_selected_shape_and_policy_only() {
     let mut predicted = base.clone();
     predicted.fields[0].replication = ReplicationPolicy::replicated(true, false);
     predicted.layout_fingerprint =
-        crate::field_map::canonical_script_layout_fingerprint(&predicted).unwrap();
+        crate::field_map::reflection::canonical_script_layout_fingerprint(&predicted).unwrap();
     predicted.network_schema_id =
-        crate::field_map::canonical_network_schema_id(&predicted).unwrap();
+        crate::field_map::reflection::canonical_network_schema_id(&predicted).unwrap();
     assert_eq!(predicted.layout_fingerprint, base.layout_fingerprint);
     assert_ne!(predicted.network_schema_id, base.network_schema_id);
 
     let mut changed_shape = base.clone();
     changed_shape.fields[0].type_tag = DYNAMIC_TAG_U32;
     changed_shape.layout_fingerprint =
-        crate::field_map::canonical_script_layout_fingerprint(&changed_shape).unwrap();
+        crate::field_map::reflection::canonical_script_layout_fingerprint(&changed_shape).unwrap();
     changed_shape.network_schema_id =
-        crate::field_map::canonical_network_schema_id(&changed_shape).unwrap();
+        crate::field_map::reflection::canonical_network_schema_id(&changed_shape).unwrap();
     assert_ne!(changed_shape.layout_fingerprint, base.layout_fingerprint);
     assert_ne!(changed_shape.network_schema_id, base.network_schema_id);
 
@@ -69,9 +68,9 @@ fn network_schema_is_selected_shape_and_policy_only() {
     });
     unrelated_shape.default_blob.resize(8, 0);
     unrelated_shape.layout_fingerprint =
-        crate::field_map::canonical_script_layout_fingerprint(&unrelated_shape).unwrap();
+        crate::field_map::reflection::canonical_script_layout_fingerprint(&unrelated_shape).unwrap();
     unrelated_shape.network_schema_id =
-        crate::field_map::canonical_network_schema_id(&unrelated_shape).unwrap();
+        crate::field_map::reflection::canonical_network_schema_id(&unrelated_shape).unwrap();
     assert_ne!(unrelated_shape.layout_fingerprint, base.layout_fingerprint);
     assert_eq!(unrelated_shape.network_schema_id, base.network_schema_id);
 }
@@ -130,9 +129,9 @@ fn network_schema_matches_weaver_for_dynamic_aggregate_reference_contract() {
     }];
 
     let network_schema_id =
-        super::canonical_network_schema_id_with_contracts(&entry, &contracts, &bindings).unwrap();
+        super::reflection::canonical_network_schema_id_with_contracts(&entry, &contracts, &bindings).unwrap();
     assert_eq!(network_schema_id, 0x2691_abe5_6951_89be);
-    entry.layout_fingerprint = super::canonical_script_layout_fingerprint(&entry).unwrap();
+    entry.layout_fingerprint = super::reflection::canonical_script_layout_fingerprint(&entry).unwrap();
     entry.network_schema_id = network_schema_id;
     let resource = FieldMapResource::from_metadata(FieldMapMetadata {
         script_types: vec![entry.clone()],
@@ -153,7 +152,7 @@ fn network_schema_matches_weaver_for_dynamic_aggregate_reference_contract() {
 
 #[test]
 fn script_packet_layout_and_field_metadata_are_built_once_and_reused() {
-    let entry = crate::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
+    let entry = crate::field_map::reflection::seal_script_layout_fingerprint(FieldBlobEntry {
         network_schema_id: 0,
         type_id: 0x1234,
         layout_fingerprint: 0,
@@ -289,11 +288,11 @@ fn build_single_dynamic_field_map(
         default_blob: Vec::new(),
         dynamic_defaults: Vec::new(),
     };
-    let layout_fingerprint = crate::field_map::canonical_script_layout_fingerprint(&entry)
+    let layout_fingerprint = crate::field_map::reflection::canonical_script_layout_fingerprint(&entry)
         .unwrap_or(MALFORMED_LAYOUT_FINGERPRINT);
     entry.layout_fingerprint = layout_fingerprint;
     let network_schema_id =
-        crate::field_map::canonical_network_schema_id(&entry).unwrap_or(u64::MAX - 1);
+        crate::field_map::reflection::canonical_network_schema_id(&entry).unwrap_or(u64::MAX - 1);
     let mut data = Vec::new();
     data.extend_from_slice(MAGIC);
     data.extend_from_slice(&FIELD_MAP_VERSION.to_le_bytes());
@@ -357,7 +356,7 @@ fn build_reference_field_map_bin() -> Vec<u8> {
 /// The reference fixture with its contract and its one implementer renamed.
 fn build_named_reference_field_map_bin(declared_type: &str, implementer_name: &str) -> Vec<u8> {
     let implementer_id = xxhash_rust::xxh64::xxh64(implementer_name.as_bytes(), 0);
-    let script_entry = crate::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
+    let script_entry = crate::field_map::reflection::seal_script_layout_fingerprint(FieldBlobEntry {
         network_schema_id: 0,
         type_id: 0x51,
         layout_fingerprint: 0,
@@ -486,7 +485,7 @@ fn build_named_reference_field_map_bin(declared_type: &str, implementer_name: &s
     });
     let reference_type = resource.reference_type_by_id(implementer_id).unwrap();
     let (reference_layout_id, _) =
-        crate::reference_table::reference_layout_fingerprint(&resource, reference_type)
+        crate::reference_table::fingerprints::reference_layout_fingerprint(&resource, reference_type)
             .expect("compute reference fixture layout");
     let mut data = Vec::new();
     data.extend_from_slice(MAGIC);
@@ -594,15 +593,15 @@ fn interpolation_policy_accepts_only_fixed_float_vector_and_quaternion_fields() 
     };
     for tag in 0..=20 {
         entry.fields[0].type_tag = tag;
-        let result = crate::field_map::canonical_network_schema_id(&entry);
+        let result = crate::field_map::reflection::canonical_network_schema_id(&entry);
         assert_eq!(result.is_ok(), matches!(tag, 0 | 3 | 8..=11), "tag {tag}");
     }
     entry.fields[0].type_tag = DYNAMIC_TAG_F32;
-    let interpolated = crate::field_map::canonical_network_schema_id(&entry).unwrap();
+    let interpolated = crate::field_map::reflection::canonical_network_schema_id(&entry).unwrap();
     entry.fields[0].replication.interpolate = false;
     assert_ne!(
         interpolated,
-        crate::field_map::canonical_network_schema_id(&entry).unwrap()
+        crate::field_map::reflection::canonical_network_schema_id(&entry).unwrap()
     );
     entry.fields.clear();
     entry.dynamic_fields.push(DynamicFieldEntry { former_names: Vec::new(),
@@ -616,5 +615,324 @@ fn interpolation_policy_accepts_only_fixed_float_vector_and_quaternion_fields() 
         key_layout: Vec::new(),
         value_layout: Vec::new(),
     });
-    assert!(crate::field_map::canonical_network_schema_id(&entry).is_err());
+    assert!(crate::field_map::reflection::canonical_network_schema_id(&entry).is_err());
+}
+
+#[test]
+fn replace_script_reference_fields_populates_and_replaces_registry_entries() {
+    use crate::{
+        ScriptReferenceField, ScriptReferenceFieldRegistry, ScriptReferenceFieldShape,
+        ScriptReferenceValueShape,
+    };
+
+    let old_id = xxhash_rust::xxh64::xxh64(b"Game.OldScript", 0);
+    let old_entry = crate::field_map::reflection::seal_script_layout_fingerprint(FieldBlobEntry {
+        network_schema_id: 0,
+        type_id: old_id,
+        layout_fingerprint: 0,
+        blob_size: 16,
+        blob_alignment: 1,
+        fields: vec![FieldEntry {
+            former_names: Vec::new(),
+            replication: Default::default(),
+            type_tag: FIELD_TAG_NODE_REF,
+            ecs_offset: 0,
+            name: "Legacy".to_owned(),
+        }],
+        dynamic_fields: Vec::new(),
+        default_blob: vec![0; 16],
+        dynamic_defaults: Vec::new(),
+    })
+    .unwrap();
+    let mut previous = FieldMapResource::from_entries(vec![old_entry]);
+    previous.register_name("Game.OldScript".to_owned(), old_id);
+
+    let next_id = xxhash_rust::xxh64::xxh64(b"Game.NextScript", 0);
+    let next_entry = crate::field_map::reflection::seal_script_layout_fingerprint(FieldBlobEntry {
+        network_schema_id: 0,
+        type_id: next_id,
+        layout_fingerprint: 0,
+        blob_size: 16,
+        blob_alignment: 1,
+        fields: vec![FieldEntry {
+            former_names: Vec::new(),
+            replication: Default::default(),
+            type_tag: FIELD_TAG_NODE_REF,
+            ecs_offset: 0,
+            name: "Target".to_owned(),
+        }],
+        dynamic_fields: vec![
+            DynamicFieldEntry {
+                former_names: Vec::new(),
+                replication: Default::default(),
+                kind: DynamicFieldKind::List,
+                element_tag: FIELD_TAG_NODE_REF,
+                key_tag: 0,
+                value_tag: 0,
+                name: "Targets".to_owned(),
+                element_layout: Vec::new(),
+                key_layout: Vec::new(),
+                value_layout: Vec::new(),
+            },
+            DynamicFieldEntry {
+                former_names: Vec::new(),
+                replication: Default::default(),
+                kind: DynamicFieldKind::Dictionary,
+                element_tag: 0,
+                key_tag: DYNAMIC_TAG_STRING,
+                value_tag: DYNAMIC_TAG_AGGREGATE,
+                name: "Nested".to_owned(),
+                element_layout: Vec::new(),
+                key_layout: Vec::new(),
+                value_layout: vec![AggregateLeaf {
+                    path: "Node".to_owned(),
+                    tag: FIELD_TAG_NODE_REF,
+                    former_names: Vec::new(),
+                }],
+            },
+        ],
+        default_blob: vec![0; 16],
+        dynamic_defaults: Vec::new(),
+    })
+    .unwrap();
+    let mut next = FieldMapResource::from_entries(vec![next_entry]);
+    next.register_name("Game.NextScript".to_owned(), next_id);
+
+    let mut registry = ScriptReferenceFieldRegistry::new();
+    super::reflection::replace_script_reference_fields(&mut registry, None, &previous).unwrap();
+    assert!(registry.contains_script("Game.OldScript"));
+    assert_eq!(
+        registry.fields("Game.OldScript"),
+        Some([ScriptReferenceField::direct("Legacy")].as_slice())
+    );
+
+    super::reflection::replace_script_reference_fields(&mut registry, Some(&previous), &next)
+        .unwrap();
+    assert!(!registry.contains_script("Game.OldScript"));
+    assert_eq!(
+        registry.fields("Game.NextScript"),
+        Some(
+            [
+                ScriptReferenceField::direct("Target"),
+                ScriptReferenceField {
+                    name: "Targets".to_owned(),
+                    shape: ScriptReferenceFieldShape::Sequence(ScriptReferenceValueShape::Direct),
+                },
+                ScriptReferenceField {
+                    name: "Nested".to_owned(),
+                    shape: ScriptReferenceFieldShape::Dictionary {
+                        key: None,
+                        value: Some(ScriptReferenceValueShape::Nested(vec!["Node".to_owned()])),
+                    },
+                },
+            ]
+            .as_slice()
+        )
+    );
+}
+
+#[test]
+fn dynamic_field_entry_contains_reference_rid_covers_every_kind_and_role() {
+    let make = |kind, element_tag, key_tag, value_tag, element_layout, key_layout, value_layout| {
+        DynamicFieldEntry {
+            former_names: Vec::new(),
+            replication: Default::default(),
+            kind,
+            element_tag,
+            key_tag,
+            value_tag,
+            name: "Field".to_owned(),
+            element_layout,
+            key_layout,
+            value_layout,
+        }
+    };
+    let leaf = |tag| {
+        vec![AggregateLeaf {
+            path: "Item".to_owned(),
+            tag,
+            former_names: Vec::new(),
+        }]
+    };
+
+    assert!(!make(
+        DynamicFieldKind::Scalar,
+        0,
+        0,
+        DYNAMIC_TAG_I32,
+        vec![],
+        vec![],
+        vec![]
+    )
+    .contains_reference_rid());
+    assert!(make(
+        DynamicFieldKind::Scalar,
+        0,
+        0,
+        FIELD_TAG_REFERENCE_RID,
+        vec![],
+        vec![],
+        vec![]
+    )
+    .contains_reference_rid());
+    assert!(!make(
+        DynamicFieldKind::Scalar,
+        0,
+        0,
+        DYNAMIC_TAG_AGGREGATE,
+        vec![],
+        vec![],
+        leaf(DYNAMIC_TAG_I32)
+    )
+    .contains_reference_rid());
+    assert!(make(
+        DynamicFieldKind::Scalar,
+        0,
+        0,
+        DYNAMIC_TAG_AGGREGATE,
+        vec![],
+        vec![],
+        leaf(FIELD_TAG_REFERENCE_RID)
+    )
+    .contains_reference_rid());
+
+    assert!(!make(
+        DynamicFieldKind::List,
+        DYNAMIC_TAG_I32,
+        0,
+        0,
+        vec![],
+        vec![],
+        vec![]
+    )
+    .contains_reference_rid());
+    assert!(make(
+        DynamicFieldKind::List,
+        FIELD_TAG_REFERENCE_RID,
+        0,
+        0,
+        vec![],
+        vec![],
+        vec![]
+    )
+    .contains_reference_rid());
+    assert!(!make(
+        DynamicFieldKind::Array,
+        DYNAMIC_TAG_AGGREGATE,
+        0,
+        0,
+        leaf(DYNAMIC_TAG_I32),
+        vec![],
+        vec![]
+    )
+    .contains_reference_rid());
+    assert!(make(
+        DynamicFieldKind::Set,
+        DYNAMIC_TAG_AGGREGATE,
+        0,
+        0,
+        leaf(FIELD_TAG_REFERENCE_RID),
+        vec![],
+        vec![]
+    )
+    .contains_reference_rid());
+
+    assert!(!make(
+        DynamicFieldKind::Dictionary,
+        0,
+        DYNAMIC_TAG_I32,
+        DYNAMIC_TAG_I32,
+        vec![],
+        vec![],
+        vec![]
+    )
+    .contains_reference_rid());
+    assert!(make(
+        DynamicFieldKind::Dictionary,
+        0,
+        DYNAMIC_TAG_I32,
+        FIELD_TAG_REFERENCE_RID,
+        vec![],
+        vec![],
+        vec![]
+    )
+    .contains_reference_rid());
+    assert!(!make(
+        DynamicFieldKind::Dictionary,
+        0,
+        DYNAMIC_TAG_I32,
+        DYNAMIC_TAG_AGGREGATE,
+        vec![],
+        vec![],
+        leaf(DYNAMIC_TAG_I32)
+    )
+    .contains_reference_rid());
+    assert!(make(
+        DynamicFieldKind::Dictionary,
+        0,
+        DYNAMIC_TAG_I32,
+        DYNAMIC_TAG_AGGREGATE,
+        vec![],
+        vec![],
+        leaf(FIELD_TAG_REFERENCE_RID)
+    )
+    .contains_reference_rid());
+}
+
+#[test]
+fn field_map_resource_queries_named_types_network_schema_packet_fields_and_extension() {
+    use std::collections::BTreeMap;
+
+    let metadata = parse_field_map(&build_reference_field_map_bin()).unwrap();
+    let implementer_id = xxhash_rust::xxh64::xxh64(b"Game.FireAbility", 0);
+    let mut resource = FieldMapResource::from_metadata(metadata);
+    resource.register_name("Game.AbilityUser".to_owned(), 0x51);
+
+    let named = resource
+        .named_script_types()
+        .map(|(name, entry)| (name.to_owned(), entry.type_id))
+        .collect::<BTreeMap<_, _>>();
+    assert_eq!(named, BTreeMap::from([("Game.AbilityUser".to_owned(), 0x51)]));
+
+    let script_entry = resource.get_by_id(0x51).unwrap().clone();
+    assert_eq!(
+        resource.network_schema_for_fields(&script_entry),
+        Ok(script_entry.network_schema_id)
+    );
+
+    let packet_ids = resource.reference_packet_field_ids(implementer_id).unwrap();
+    assert_eq!(packet_ids.id_for_name("Power"), Some(1));
+    assert_eq!(packet_ids.len(), 1);
+    assert!(resource.reference_packet_field_ids(0x9999).is_err());
+
+    let extra_id = xxhash_rust::xxh64::xxh64(b"Game.Extra", 0);
+    let extra_entry = crate::field_map::reflection::seal_script_layout_fingerprint(FieldBlobEntry {
+        network_schema_id: 0,
+        type_id: extra_id,
+        layout_fingerprint: 0,
+        blob_size: 4,
+        blob_alignment: 4,
+        fields: vec![FieldEntry {
+            former_names: Vec::new(),
+            replication: ReplicationPolicy::replicated(false, false),
+            type_tag: DYNAMIC_TAG_I32,
+            ecs_offset: 0,
+            name: "Charges".into(),
+        }],
+        dynamic_fields: Vec::new(),
+        default_blob: vec![0; 4],
+        dynamic_defaults: Vec::new(),
+    })
+    .unwrap();
+    let computed_schema = resource.network_schema_for_fields(&extra_entry).unwrap();
+    assert_ne!(computed_schema, 0);
+    assert_ne!(computed_schema, 1);
+    assert_eq!(computed_schema, extra_entry.network_schema_id);
+    let extended = resource.with_script_types([extra_entry]).unwrap();
+    assert_eq!(extended.script_types().count(), 2);
+    assert!(extended.get_by_id(0x51).is_some());
+    assert!(extended.get_by_id(extra_id).is_some());
+    assert!(extended.reference_type_by_id(implementer_id).is_some());
+    assert_eq!(extended.reference_contracts().len(), 1);
+    assert_eq!(extended.reference_bindings().len(), 4);
 }

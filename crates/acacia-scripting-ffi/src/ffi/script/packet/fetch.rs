@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, HashSet};
 
 use acacia_ecs::World;
 use acacia_script_fields::field_map::{DynamicFieldEntry, FieldBlobEntry, FieldMapResource};
-use acacia_script_fields::reference_table::{ReferenceId, ReferencePayload};
+use acacia_script_fields::reference_table::types::{ReferenceId, ReferencePayload};
 use acacia_scripting_core::script_host::ScriptTypeId;
 use acacia_scripting_core::script_packet::wire::{
     FETCH_FLAG_ALL_DYNAMIC_FIELDS, FETCH_FLAG_FIXED_BLOB, FETCH_FLAG_RESOLVE_REFERENCES, FetchQuery, OwnerKey,
@@ -14,7 +14,8 @@ use acacia_scripting_core::script_packet::wire::{
 use acacia_scripting_core::script_type_map::ScriptTypeMap;
 use {acacia_script_fields::ScriptReferenceTable, acacia_scripting_core::ManagedScriptStore};
 use {
-    acacia_script_fields::field_map::FieldStorage, acacia_scripting_core::script_packet::revision::ScriptStorageEpoch,
+    acacia_script_fields::field_map::field_ids::FieldStorage,
+    acacia_scripting_core::script_packet::revision::ScriptStorageEpoch,
 };
 
 use super::decode::{PacketFailure, PacketResult, ResponseEncoder, validate_top_level};
@@ -361,7 +362,7 @@ fn collect_reference(world: &mut World, query: FetchQuery, requested_ids: &[u32]
 
 fn selected_dynamic_fields<'a>(
     blob: &'a FieldBlobEntry,
-    field_ids: &acacia_script_fields::field_map::DeterministicFieldIds,
+    field_ids: &acacia_script_fields::field_map::field_ids::DeterministicFieldIds,
     requested_ids: &[u32],
     flags: u16,
 ) -> PacketResult<Vec<(u32, &'a DynamicFieldEntry)>> {

@@ -1,4 +1,19 @@
-fn remap_detached_reference_id(
+use std::collections::BTreeSet;
+
+use acacia_core::Entity;
+use thiserror::Error;
+
+use crate::field_map::SerializedTypeOwnerKind;
+
+use super::GCHandle;
+use super::mutation::{AdoptedReference, DetachedReferenceNode, ReferenceEntry};
+use super::table_types::{ReferenceTableTransaction, ScriptReferenceTable};
+use super::types::{
+    DETACHED_REFERENCE_EXTERNAL_FLAG, ReferenceEdgeSlot, ReferenceId, ReferenceLayoutId, ReferenceOwnerId,
+    ReferencePayload,
+};
+
+pub(super) fn remap_detached_reference_id(
     raw: u64,
     local_ids: &[ReferenceId],
     external_owner: Option<ReferenceOwnerId>,
@@ -42,10 +57,7 @@ impl Clone for ScriptReferenceTable {
     }
 }
 
-fn tables_equal_ignoring_handles(
-    left: &ScriptReferenceTable,
-    right: &ScriptReferenceTable,
-) -> bool {
+fn tables_equal_ignoring_handles(left: &ScriptReferenceTable, right: &ScriptReferenceTable) -> bool {
     left.owner == right.owner
         && left.entity == right.entity
         && left.next_id == right.next_id
@@ -95,27 +107,15 @@ impl ReferenceTableTransaction<'_> {
         concrete_type_id: u64,
         payload: ReferencePayload,
     ) -> Result<(), ReferenceTableError> {
-        self.working
-            .insert_loaded_staged(id, concrete_type_id, payload)
+        self.working.insert_loaded_staged(id, concrete_type_id, payload)
     }
 
-    pub fn replace_payload(
-        &mut self,
-        id: ReferenceId,
-        payload: ReferencePayload,
-    ) -> Result<(), ReferenceTableError> {
+    pub fn replace_payload(&mut self, id: ReferenceId, payload: ReferencePayload) -> Result<(), ReferenceTableError> {
         self.working.replace_payload_staged(id, payload)
     }
 
-    pub fn replace_fixed(
-        &mut self,
-        id: ReferenceId,
-        fixed: Vec<u8>,
-    ) -> Result<(), ReferenceTableError> {
-        let current = self
-            .working
-            .get(id)
-            .ok_or(ReferenceTableError::MissingReference(id))?;
+    pub fn replace_fixed(&mut self, id: ReferenceId, fixed: Vec<u8>) -> Result<(), ReferenceTableError> {
+        let current = self.working.get(id).ok_or(ReferenceTableError::MissingReference(id))?;
         let payload = ReferencePayload::new(fixed, current.payload.dynamic.clone());
         self.working.replace_payload_staged(id, payload)
     }
@@ -126,10 +126,7 @@ impl ReferenceTableTransaction<'_> {
         field_name: &str,
         bytes: Vec<u8>,
     ) -> Result<(), ReferenceTableError> {
-        let current = self
-            .working
-            .get(id)
-            .ok_or(ReferenceTableError::MissingReference(id))?;
+        let current = self.working.get(id).ok_or(ReferenceTableError::MissingReference(id))?;
         if self.working.schema.dynamic_field_contains_reference(
             SerializedTypeOwnerKind::Reference,
             current.concrete_type_id,
@@ -200,9 +197,7 @@ impl ReferenceTableTransaction<'_> {
 
     pub fn commit(mut self) -> Result<(), ReferenceTableError> {
         self.working.validate_graph()?;
-        if self.target.next_id == self.working.next_id
-            && self.target.entries == self.working.entries
-        {
+        if self.target.next_id == self.working.next_id && self.target.entries == self.working.entries {
             return Ok(());
         }
         if tables_equal_ignoring_handles(self.target, &self.working) {
@@ -256,16 +251,12 @@ pub enum ReferenceTableError {
         expected: ReferenceOwnerId,
         actual: ReferenceOwnerId,
     },
-    #[error(
-        "reference mark revision {actual_revision} is stale; table revision is {expected_revision}"
-    )]
+    #[error("reference mark revision {actual_revision} is stale; table revision is {expected_revision}")]
     StaleMark {
         expected_revision: u64,
         actual_revision: u64,
     },
-    #[error(
-        "staged reference commit expected revision {expected_revision}, but live table is {actual_revision}"
-    )]
+    #[error("staged reference commit expected revision {expected_revision}, but live table is {actual_revision}")]
     StaleStagedCommit {
         expected_revision: u64,
         actual_revision: u64,
@@ -281,43 +272,32 @@ pub enum ReferenceTableError {
     #[error("unknown concrete type ID {0:#018x}")]
     UnknownConcreteType(u64),
     #[error("reference type {full_name:?} ({concrete_type_id:#018x}) is not factory eligible")]
-    ReferenceTypeNotFactoryEligible {
-        concrete_type_id: u64,
-        full_name: String,
-    },
+    ReferenceTypeNotFactoryEligible { concrete_type_id: u64, full_name: String },
     #[error("unknown {owner_kind:?} serialized type {owner_type_id:#018x}")]
     UnknownSerializedType {
         owner_kind: SerializedTypeOwnerKind,
         owner_type_id: u64,
     },
-    #[error(
-        "{owner_kind:?} type {owner_type_id:#018x} fixed payload has {actual} bytes; expected {expected}"
-    )]
+    #[error("{owner_kind:?} type {owner_type_id:#018x} fixed payload has {actual} bytes; expected {expected}")]
     FixedPayloadSize {
         owner_kind: SerializedTypeOwnerKind,
         owner_type_id: u64,
         expected: usize,
         actual: usize,
     },
-    #[error(
-        "{owner_kind:?} type {owner_type_id:#018x} payload contains unexpected dynamic field {field_name:?}"
-    )]
+    #[error("{owner_kind:?} type {owner_type_id:#018x} payload contains unexpected dynamic field {field_name:?}")]
     UnexpectedDynamicField {
         owner_kind: SerializedTypeOwnerKind,
         owner_type_id: u64,
         field_name: String,
     },
-    #[error(
-        "{owner_kind:?} type {owner_type_id:#018x} payload is missing dynamic field {field_name:?}"
-    )]
+    #[error("{owner_kind:?} type {owner_type_id:#018x} payload is missing dynamic field {field_name:?}")]
     MissingDynamicField {
         owner_kind: SerializedTypeOwnerKind,
         owner_type_id: u64,
         field_name: String,
     },
-    #[error(
-        "{owner_kind:?} type {owner_type_id:#018x} dynamic field {field_name:?} has invalid bytes"
-    )]
+    #[error("{owner_kind:?} type {owner_type_id:#018x} dynamic field {field_name:?} has invalid bytes")]
     InvalidDynamicPayload {
         owner_kind: SerializedTypeOwnerKind,
         owner_type_id: u64,
@@ -343,9 +323,7 @@ pub enum ReferenceTableError {
     EmptyMutationPatches,
     #[error("owner-payload mutation repeats field {0:?}")]
     DuplicateMutationField(String),
-    #[error(
-        "owner-payload mutation patches are not in .NET ordinal order: {previous:?} precedes {next:?}"
-    )]
+    #[error("owner-payload mutation patches are not in .NET ordinal order: {previous:?} precedes {next:?}")]
     MutationPatchesOutOfOrder { previous: String, next: String },
     #[error("unknown mutation field {field_name:?} on {owner_kind:?} type {owner_type_id:#018x}")]
     UnknownMutationField {
@@ -376,9 +354,7 @@ pub enum ReferenceTableError {
         expected_type_id: u64,
         actual_type_id: u64,
     },
-    #[error(
-        "reference mutation source {source_id:?} has layout {actual_layout:?}, expected {expected_layout:?}"
-    )]
+    #[error("reference mutation source {source_id:?} has layout {actual_layout:?}, expected {expected_layout:?}")]
     MutationSourceLayoutMismatch {
         source_id: ReferenceId,
         expected_layout: ReferenceLayoutId,
@@ -386,9 +362,7 @@ pub enum ReferenceTableError {
     },
     #[error("mutation rollback source identity does not match its token")]
     MutationRollbackSourceMismatch,
-    #[error(
-        "mutation rollback revision {actual_revision} is stale; table revision is {expected_revision}"
-    )]
+    #[error("mutation rollback revision {actual_revision} is stale; table revision is {expected_revision}")]
     StaleMutationRollback {
         expected_revision: u64,
         actual_revision: u64,
@@ -397,8 +371,6 @@ pub enum ReferenceTableError {
     MutationPayloadChanged,
     #[error("mutation rollback patches do not restore the exact prior owner payload")]
     MutationRollbackPatchMismatch,
-    #[error(
-        "serialized-reference field {field_name:?} must be written through atomic reference mutation"
-    )]
+    #[error("serialized-reference field {field_name:?} must be written through atomic reference mutation")]
     ReferenceMutationRequired { field_name: String },
 }

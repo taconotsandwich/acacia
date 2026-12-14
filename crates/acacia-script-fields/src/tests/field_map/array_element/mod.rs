@@ -61,10 +61,7 @@ fn get_reads_fixed_width_elements() {
     // Out of range and a null array both refuse to hand back an element.
     assert_eq!(array_get_element(&payload, DYNAMIC_TAG_I32, 3), None);
     assert_eq!(array_get_element(&payload, DYNAMIC_TAG_I32, -1), None);
-    assert_eq!(
-        array_get_element(&(-1i32).to_le_bytes(), DYNAMIC_TAG_I32, 0),
-        None
-    );
+    assert_eq!(array_get_element(&(-1i32).to_le_bytes(), DYNAMIC_TAG_I32, 0), None);
 }
 
 #[test]
@@ -104,14 +101,8 @@ fn vector3_elements_use_twelve_contiguous_bytes() {
         .flat_map(f32::to_le_bytes)
         .collect::<Vec<_>>();
     let updated = array_set_element(&payload, DYNAMIC_TAG_VECTOR3, 0, &replacement).unwrap();
-    assert_eq!(
-        array_get_element(&updated, DYNAMIC_TAG_VECTOR3, 0),
-        Some(replacement)
-    );
-    assert_eq!(
-        array_get_element(&updated, DYNAMIC_TAG_VECTOR3, 1),
-        Some(second)
-    );
+    assert_eq!(array_get_element(&updated, DYNAMIC_TAG_VECTOR3, 0), Some(replacement));
+    assert_eq!(array_get_element(&updated, DYNAMIC_TAG_VECTOR3, 1), Some(second));
     assert!(array_set_element(&payload, DYNAMIC_TAG_VECTOR3, 0, &[0; 16]).is_none());
 }
 
@@ -141,10 +132,7 @@ fn set_replaces_a_fixed_width_element_in_place() {
     assert_eq!(array_len(&updated), Some(3));
 
     // A wrong-width replacement is rejected rather than corrupting neighbours.
-    assert_eq!(
-        array_set_element(&payload, DYNAMIC_TAG_I32, 1, &[1, 2, 3]),
-        None
-    );
+    assert_eq!(array_set_element(&payload, DYNAMIC_TAG_I32, 1, &[1, 2, 3]), None);
     // Out-of-range and null-array sets fail.
     assert_eq!(
         array_set_element(&payload, DYNAMIC_TAG_I32, 5, &0i32.to_le_bytes()),
@@ -167,10 +155,7 @@ fn set_resizes_when_a_string_element_changes_length() {
     // rejected.
     let mut malformed = 4i32.to_le_bytes().to_vec();
     malformed.extend_from_slice(b"ab");
-    assert_eq!(
-        array_set_element(&payload, DYNAMIC_TAG_STRING, 1, &malformed),
-        None
-    );
+    assert_eq!(array_set_element(&payload, DYNAMIC_TAG_STRING, 1, &malformed), None);
 }
 
 #[test]
@@ -185,8 +170,7 @@ fn insert_grows_fixed_width_elements_at_every_boundary() {
         array_insert_element(&payload, DYNAMIC_TAG_I32, 1, &99i32.to_le_bytes()).unwrap(),
         i32_array(&[10, 99, 20, 30])
     );
-    let appended =
-        array_insert_element(&payload, DYNAMIC_TAG_I32, 3, &99i32.to_le_bytes()).unwrap();
+    let appended = array_insert_element(&payload, DYNAMIC_TAG_I32, 3, &99i32.to_le_bytes()).unwrap();
     assert_eq!(appended, i32_array(&[10, 20, 30, 99]));
     assert_eq!(array_len(&appended), Some(4));
 
@@ -209,18 +193,10 @@ fn insert_rejects_out_of_range_null_and_malformed() {
         array_insert_element(&payload, DYNAMIC_TAG_I32, -1, &0i32.to_le_bytes()),
         None
     );
-    assert_eq!(
-        array_insert_element(&payload, DYNAMIC_TAG_I32, 1, &[1, 2, 3]),
-        None
-    );
+    assert_eq!(array_insert_element(&payload, DYNAMIC_TAG_I32, 1, &[1, 2, 3]), None);
     // A null collection cannot be inserted into.
     assert_eq!(
-        array_insert_element(
-            &(-1i32).to_le_bytes(),
-            DYNAMIC_TAG_I32,
-            0,
-            &0i32.to_le_bytes()
-        ),
+        array_insert_element(&(-1i32).to_le_bytes(), DYNAMIC_TAG_I32, 0, &0i32.to_le_bytes()),
         None
     );
 }
@@ -228,8 +204,7 @@ fn insert_rejects_out_of_range_null_and_malformed() {
 #[test]
 fn insert_grows_variable_width_string_elements() {
     let payload = string_array(&["a", "cc"]);
-    let inserted =
-        array_insert_element(&payload, DYNAMIC_TAG_STRING, 1, &string_element("bbb")).unwrap();
+    let inserted = array_insert_element(&payload, DYNAMIC_TAG_STRING, 1, &string_element("bbb")).unwrap();
     assert_eq!(inserted, string_array(&["a", "bbb", "cc"]));
     // Every element is still walkable after the splice.
     assert_eq!(
@@ -240,10 +215,7 @@ fn insert_grows_variable_width_string_elements() {
     // A string element whose prefix disagrees with its length is refused.
     let mut malformed = 4i32.to_le_bytes().to_vec();
     malformed.extend_from_slice(b"ab");
-    assert_eq!(
-        array_insert_element(&payload, DYNAMIC_TAG_STRING, 1, &malformed),
-        None
-    );
+    assert_eq!(array_insert_element(&payload, DYNAMIC_TAG_STRING, 1, &malformed), None);
 }
 
 #[test]
@@ -270,10 +242,7 @@ fn remove_shrinks_fixed_width_elements() {
     // Out-of-range and null-collection removals fail.
     assert_eq!(array_remove_element(&payload, DYNAMIC_TAG_I32, 3), None);
     assert_eq!(array_remove_element(&payload, DYNAMIC_TAG_I32, -1), None);
-    assert_eq!(
-        array_remove_element(&(-1i32).to_le_bytes(), DYNAMIC_TAG_I32, 0),
-        None
-    );
+    assert_eq!(array_remove_element(&(-1i32).to_le_bytes(), DYNAMIC_TAG_I32, 0), None);
 }
 
 #[test]
@@ -290,8 +259,7 @@ fn remove_shrinks_variable_width_string_elements() {
 #[test]
 fn insert_then_remove_round_trips_the_payload() {
     let payload = string_array(&["a", "cc"]);
-    let grown =
-        array_insert_element(&payload, DYNAMIC_TAG_STRING, 1, &string_element("bbb")).unwrap();
+    let grown = array_insert_element(&payload, DYNAMIC_TAG_STRING, 1, &string_element("bbb")).unwrap();
     let shrunk = array_remove_element(&grown, DYNAMIC_TAG_STRING, 1).unwrap();
     assert_eq!(shrunk, payload);
 }
@@ -319,17 +287,11 @@ fn aggregate_elements_use_strict_self_delimited_bodies_for_mutation() {
         array_get_element(&updated, DYNAMIC_TAG_AGGREGATE, 0),
         Some(replacement.clone())
     );
-    let inserted =
-        array_insert_element(&updated, DYNAMIC_TAG_AGGREGATE, 1, &aggregate(&[0])).unwrap();
+    let inserted = array_insert_element(&updated, DYNAMIC_TAG_AGGREGATE, 1, &aggregate(&[0])).unwrap();
     assert_eq!(array_len(&inserted), Some(3));
-    assert_eq!(
-        array_remove_element(&inserted, DYNAMIC_TAG_AGGREGATE, 1),
-        Some(updated)
-    );
+    assert_eq!(array_remove_element(&inserted, DYNAMIC_TAG_AGGREGATE, 1), Some(updated));
 
-    assert!(
-        array_set_element(&payload, DYNAMIC_TAG_AGGREGATE, 0, &(-1i32).to_le_bytes()).is_none()
-    );
+    assert!(array_set_element(&payload, DYNAMIC_TAG_AGGREGATE, 0, &(-1i32).to_le_bytes()).is_none());
     let mut truncated = 4i32.to_le_bytes().to_vec();
     truncated.extend_from_slice(&[1, 2]);
     assert!(array_insert_element(&payload, DYNAMIC_TAG_AGGREGATE, 0, &truncated).is_none());

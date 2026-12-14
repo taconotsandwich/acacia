@@ -19,10 +19,10 @@ Package: `acacia-core`. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `field_map` | Loads `field_map.bin` into `FieldMapResource`; fixed blob and dynamic field codecs, in-place array elements, dictionary and hash-set payloads, authored normalization, reflection |
+| `field_map` | Loads `field_map.bin` into `FieldMapResource`; fixed blob and dynamic field codecs, in-place array elements, dictionary and hash-set payloads, authored normalization, `field_ids`, `reflection` |
 | `fixed_field_arena` | Paged, slot-addressed storage for fixed-size fields: `FixedFieldAllocation`, `FixedBlobSlot` |
 | `dynamic_script_fields` | `DynamicScriptFields`: strings, lists, dictionaries, sets and other variable-size values per entity, with change stamps |
-| `reference_table` | `ScriptReferenceTable`, the per-entity graph of managed reference objects; transactions, mark and sweep, the detached network graph |
+| `reference_table` | `ScriptReferenceTable`, the per-entity graph of managed reference objects; `types`, `mutation`, `schema_types`, `table_types`, `table_tail`, transactions, mark and sweep, the detached network graph |
 | `authored_fields`, `pending_script_fields` | Typed reads of a Rust script's authored `#[field]` values; `PendingScriptFields`, the staged authored bytes |
 | `script_reference_fields` | `ScriptReferenceFieldRegistry`, where node references inside authored fields are recorded for remapping |
 | `script_field_snapshot`, `managed_script_fields`, `native_script_fields` | `ScriptFieldSnapshot`; the readers that collect an entity's fields from managed or native storage |

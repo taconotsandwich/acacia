@@ -49,14 +49,22 @@ pub use pending_script_fields::{PENDING_SCRIPT_FIELDS_COMPONENT_NAME, PendingScr
 #[cfg(feature = "managed-data")]
 pub use reference_table::GCHandle;
 #[cfg(feature = "managed-data")]
-pub use reference_table::{
-    AdoptedReference, CollectedReference, DETACHED_REFERENCE_EXTERNAL_FLAG, DetachedReferenceNode,
-    DrainedReferenceHandle, MAX_REFERENCE_ID, ReferenceEdgeSlot, ReferenceEdgeStorage, ReferenceEntry, ReferenceId,
-    ReferenceImplementation, ReferenceLayoutId, ReferenceLink, ReferenceMark, ReferenceMutation,
-    ReferenceMutationPatch, ReferenceMutationRollback, ReferenceMutationSource, ReferenceOwnerId,
-    ReferenceOwnerRoleContract, ReferencePayload, ReferencePayloadFingerprint, ReferencePayloadRole,
-    ReferenceRoleContract, ReferenceRoleReplacement, ReferenceRoot, ReferenceSchema, ReferenceSchemaDigest,
-    ReferenceTableError, ReferenceTableTransaction, ScriptReferenceTable, encode_owner_payload_from_value,
+pub use reference_table::mutation::{
+    AdoptedReference, DetachedReferenceNode, ReferenceEntry, ReferenceMutation, ReferenceMutationPatch,
+    ReferenceMutationRollback, ReferenceMutationSource, ReferencePayloadFingerprint,
+};
+#[cfg(feature = "managed-data")]
+pub use reference_table::schema_types::{ReferenceRoleContract, ReferenceSchema};
+#[cfg(feature = "managed-data")]
+pub use reference_table::table_tail::ReferenceTableError;
+#[cfg(feature = "managed-data")]
+pub use reference_table::table_types::{ReferenceTableTransaction, ScriptReferenceTable};
+#[cfg(feature = "managed-data")]
+pub use reference_table::types::{
+    CollectedReference, DETACHED_REFERENCE_EXTERNAL_FLAG, DrainedReferenceHandle, MAX_REFERENCE_ID, ReferenceEdgeSlot,
+    ReferenceEdgeStorage, ReferenceId, ReferenceImplementation, ReferenceLayoutId, ReferenceLink, ReferenceMark,
+    ReferenceOwnerId, ReferenceOwnerRoleContract, ReferencePayload, ReferencePayloadRole, ReferenceRoleReplacement,
+    ReferenceRoot, ReferenceSchemaDigest, encode_owner_payload_from_value,
 };
 pub use replication_policy::ReplicationPolicy;
 #[cfg(feature = "managed-data")]

@@ -1,3 +1,18 @@
+use std::collections::{BTreeMap, BTreeSet};
+use std::sync::atomic::{AtomicU64, Ordering};
+
+use serde::{Deserialize, Serialize};
+
+use crate::field_map::{
+    FieldBlobEntry, ReferenceFieldRole, canonicalize_authored_script_table, dynamic_value_to_binary,
+    try_apply_value_table_to_blob,
+};
+
+use super::GCHandle;
+use super::mutation::ReferenceEntry;
+use super::schema_types::ReferenceRoleContract;
+use super::table_tail::ReferenceTableError;
+
 pub const MAX_REFERENCE_ID: u64 = i64::MAX as u64;
 pub const DETACHED_REFERENCE_EXTERNAL_FLAG: u64 = 1 << 63;
 
@@ -26,7 +41,7 @@ impl ReferenceId {
 }
 
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
-pub struct ReferenceOwnerId(u64);
+pub struct ReferenceOwnerId(pub(super) u64);
 
 impl ReferenceOwnerId {
     pub fn new(value: u64) -> Result<Self, ReferenceTableError> {
@@ -41,7 +56,7 @@ impl ReferenceOwnerId {
     }
 }
 
-fn mint_reference_owner_id() -> ReferenceOwnerId {
+pub(super) fn mint_reference_owner_id() -> ReferenceOwnerId {
     let value = NEXT_REFERENCE_OWNER_ID
         .try_update(Ordering::Relaxed, Ordering::Relaxed, |current| {
             current.checked_add(1).filter(|next| *next != 0)
@@ -51,7 +66,7 @@ fn mint_reference_owner_id() -> ReferenceOwnerId {
 }
 
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
-pub struct ReferenceLayoutId(u64);
+pub struct ReferenceLayoutId(pub(super) u64);
 
 impl ReferenceLayoutId {
     pub const fn get(self) -> u64 {
@@ -61,7 +76,7 @@ impl ReferenceLayoutId {
 
 #[derive(Clone, Copy, Debug, Deserialize, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize)]
 #[repr(transparent)]
-pub struct ReferenceSchemaDigest(u128);
+pub struct ReferenceSchemaDigest(pub(super) u128);
 
 impl ReferenceSchemaDigest {
     pub const fn new(value: u128) -> Self {
@@ -97,17 +112,17 @@ pub enum ReferenceEdgeStorage {
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ReferenceLink {
-    slot: ReferenceEdgeSlot,
-    storage: ReferenceEdgeStorage,
-    target: ReferenceId,
-    contract_id: usize,
-    byte_offset: usize,
+    pub(super) slot: ReferenceEdgeSlot,
+    pub(super) storage: ReferenceEdgeStorage,
+    pub(super) target: ReferenceId,
+    pub(super) contract_id: usize,
+    pub(super) byte_offset: usize,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ReferencePayloadRole {
-    link: ReferenceLink,
-    contract: ReferenceRoleContract,
+    pub(super) link: ReferenceLink,
+    pub(super) contract: ReferenceRoleContract,
 }
 
 impl ReferencePayloadRole {
@@ -134,9 +149,9 @@ impl ReferencePayloadRole {
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ReferenceOwnerRoleContract {
-    field_name: String,
-    role: ReferenceFieldRole,
-    contract: ReferenceRoleContract,
+    pub(super) field_name: String,
+    pub(super) role: ReferenceFieldRole,
+    pub(super) contract: ReferenceRoleContract,
 }
 
 impl ReferenceOwnerRoleContract {
@@ -156,10 +171,7 @@ impl ReferenceOwnerRoleContract {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ReferenceRoleReplacement {
     Null,
-    Reference {
-        id: ReferenceId,
-        concrete_type_id: u64,
-    },
+    Reference { id: ReferenceId, concrete_type_id: u64 },
 }
 
 impl ReferenceLink {
@@ -182,8 +194,8 @@ impl ReferenceLink {
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct ReferenceImplementation {
-    concrete_type_id: u64,
-    layout_id: ReferenceLayoutId,
+    pub(super) concrete_type_id: u64,
+    pub(super) layout_id: ReferenceLayoutId,
 }
 
 impl ReferenceImplementation {
@@ -198,8 +210,8 @@ impl ReferenceImplementation {
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct ReferenceRoot {
-    owner: ReferenceOwnerId,
-    id: ReferenceId,
+    pub(super) owner: ReferenceOwnerId,
+    pub(super) id: ReferenceId,
 }
 
 impl ReferenceRoot {
@@ -214,9 +226,9 @@ impl ReferenceRoot {
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ReferenceMark {
-    owner: ReferenceOwnerId,
-    revision: u64,
-    reachable: BTreeSet<ReferenceId>,
+    pub(super) owner: ReferenceOwnerId,
+    pub(super) revision: u64,
+    pub(super) reachable: BTreeSet<ReferenceId>,
 }
 
 impl ReferenceMark {
@@ -231,8 +243,8 @@ impl ReferenceMark {
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct CollectedReference {
-    id: ReferenceId,
-    entry: ReferenceEntry,
+    pub(super) id: ReferenceId,
+    pub(super) entry: ReferenceEntry,
 }
 
 impl CollectedReference {
@@ -251,10 +263,10 @@ impl CollectedReference {
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct DrainedReferenceHandle {
-    id: ReferenceId,
-    concrete_type_id: u64,
-    layout_id: ReferenceLayoutId,
-    gc_handle: GCHandle,
+    pub(super) id: ReferenceId,
+    pub(super) concrete_type_id: u64,
+    pub(super) layout_id: ReferenceLayoutId,
+    pub(super) gc_handle: GCHandle,
 }
 
 impl DrainedReferenceHandle {
@@ -277,8 +289,8 @@ impl DrainedReferenceHandle {
 
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct ReferencePayload {
-    fixed: Vec<u8>,
-    dynamic: BTreeMap<String, Vec<u8>>,
+    pub(super) fixed: Vec<u8>,
+    pub(super) dynamic: BTreeMap<String, Vec<u8>>,
 }
 
 impl ReferencePayload {

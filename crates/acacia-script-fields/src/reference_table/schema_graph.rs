@@ -1,4 +1,15 @@
-fn validate_reference_schema_graph(
+use std::collections::{BTreeMap, BTreeSet, HashSet};
+
+use crate::field_map::{
+    DYNAMIC_TAG_AGGREGATE, DynamicFieldKind, DynamicReferenceRole, FIELD_TAG_REFERENCE_RID, FieldBlobEntry,
+    FieldMapResource, ReferenceFieldRole, SerializedTypeOwnerKind,
+};
+
+use super::fingerprints::{push_network_len, push_network_string};
+use super::schema_types::{ReferenceBindingKey, ReferenceRoleContract, ReferenceSchema};
+use super::table_tail::ReferenceTableError;
+
+pub(super) fn validate_reference_schema_graph(
     resource: &FieldMapResource,
     schema: &ReferenceSchema,
 ) -> Result<(), String> {
@@ -22,9 +33,7 @@ fn validate_reference_schema_graph(
             .reference_layout_id(*type_id)
             .ok_or_else(|| format!("reference type {type_id:#018x} has no canonical layout"))?;
         if layout_id.get() == 0 {
-            return Err(format!(
-                "reference type {type_id:#018x} has reserved layout ID zero"
-            ));
+            return Err(format!("reference type {type_id:#018x} has reserved layout ID zero"));
         }
         concrete_types.insert((entry.full_name.clone(), *type_id));
     }
@@ -33,9 +42,7 @@ fn validate_reference_schema_graph(
     let mut contract_names = BTreeSet::new();
     let mut implementer_union = BTreeSet::new();
     for (contract_id, contract) in contracts.iter().enumerate() {
-        if contract.declared_type.is_empty()
-            || !contract_names.insert(contract.declared_type.as_str())
-        {
+        if contract.declared_type.is_empty() || !contract_names.insert(contract.declared_type.as_str()) {
             return Err(format!(
                 "reference contract {contract_id} repeats or omits its declared type"
             ));
@@ -65,9 +72,7 @@ fn validate_reference_schema_graph(
         }
     }
     if implementer_union != concrete_types {
-        return Err(
-            "reference types must exactly match the union of contract implementers".to_owned(),
-        );
+        return Err("reference types must exactly match the union of contract implementers".to_owned());
     }
 
     let mut expected_binding_keys = HashSet::new();
@@ -134,9 +139,7 @@ fn validate_reference_schema_graph(
         }
     }
     if binding_keys != expected_binding_keys {
-        return Err(
-            "reference bindings must exactly match every RID-bearing field role".to_owned(),
-        );
+        return Err("reference bindings must exactly match every RID-bearing field role".to_owned());
     }
     if used_contracts.len() != contracts.len()
         || (0..contracts.len()).any(|contract_id| !used_contracts.contains(&contract_id))
@@ -170,10 +173,7 @@ fn collect_expected_reference_bindings(
         if field.kind == DynamicFieldKind::Dictionary
             && (field.key_tag == FIELD_TAG_REFERENCE_RID
                 || (field.key_tag == DYNAMIC_TAG_AGGREGATE
-                    && field
-                        .key_layout
-                        .iter()
-                        .any(|leaf| leaf.tag == FIELD_TAG_REFERENCE_RID)))
+                    && field.key_layout.iter().any(|leaf| leaf.tag == FIELD_TAG_REFERENCE_RID)))
         {
             return Err(format!(
                 "{owner_kind:?} type {owner_type_id:#018x} field {:?} contains a RID dictionary key",
@@ -207,10 +207,7 @@ fn collect_expected_reference_bindings(
                 },
             )?;
         } else if tag == DYNAMIC_TAG_AGGREGATE {
-            for leaf in aggregate
-                .iter()
-                .filter(|leaf| leaf.tag == FIELD_TAG_REFERENCE_RID)
-            {
+            for leaf in aggregate.iter().filter(|leaf| leaf.tag == FIELD_TAG_REFERENCE_RID) {
                 insert_expected_reference_binding(
                     bindings,
                     ReferenceBindingKey {
@@ -248,22 +245,14 @@ fn reference_binding_matches_layout(layout: &FieldBlobEntry, key: &ReferenceBind
             .fields
             .iter()
             .any(|field| field.name == key.field_name && field.type_tag == FIELD_TAG_REFERENCE_RID),
-        ReferenceFieldRole::Dynamic {
-            role,
-            aggregate_path,
-        } => {
-            let Some(field) = layout
-                .dynamic_fields
-                .iter()
-                .find(|field| field.name == key.field_name)
-            else {
+        ReferenceFieldRole::Dynamic { role, aggregate_path } => {
+            let Some(field) = layout.dynamic_fields.iter().find(|field| field.name == key.field_name) else {
                 return false;
             };
             let (tag, aggregate) = match (field.kind, role) {
-                (
-                    DynamicFieldKind::Scalar | DynamicFieldKind::Dictionary,
-                    DynamicReferenceRole::Value,
-                ) => (field.value_tag, field.value_layout.as_slice()),
+                (DynamicFieldKind::Scalar | DynamicFieldKind::Dictionary, DynamicReferenceRole::Value) => {
+                    (field.value_tag, field.value_layout.as_slice())
+                }
                 (
                     DynamicFieldKind::Array | DynamicFieldKind::List | DynamicFieldKind::Set,
                     DynamicReferenceRole::Element,
@@ -283,9 +272,7 @@ fn reference_binding_matches_layout(layout: &FieldBlobEntry, key: &ReferenceBind
     }
 }
 
-fn reference_contract_signature(
-    contract: &ReferenceRoleContract,
-) -> Result<Vec<u8>, ReferenceTableError> {
+pub(super) fn reference_contract_signature(contract: &ReferenceRoleContract) -> Result<Vec<u8>, ReferenceTableError> {
     let mut bytes = Vec::new();
     push_network_string(&mut bytes, &contract.declared_type)?;
     push_network_len(&mut bytes, contract.implementations.len())?;
@@ -296,7 +283,7 @@ fn reference_contract_signature(
     Ok(bytes)
 }
 
-fn reference_binding_sort_key(key: &ReferenceBindingKey) -> (u8, u64, &str, u8, bool, &str) {
+pub(super) fn reference_binding_sort_key(key: &ReferenceBindingKey) -> (u8, u64, &str, u8, bool, &str) {
     let owner_kind = match key.owner_kind {
         SerializedTypeOwnerKind::Script => 0,
         SerializedTypeOwnerKind::Reference => 1,
@@ -322,7 +309,7 @@ fn reference_binding_sort_key(key: &ReferenceBindingKey) -> (u8, u64, &str, u8, 
     )
 }
 
-fn push_reference_binding_key(
+pub(super) fn push_reference_binding_key(
     out: &mut Vec<u8>,
     key: &ReferenceBindingKey,
 ) -> Result<(), ReferenceTableError> {

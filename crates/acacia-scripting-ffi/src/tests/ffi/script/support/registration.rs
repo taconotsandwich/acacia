@@ -1,7 +1,7 @@
 use super::*;
 
 pub(crate) fn fixed_i32_field_map_entry(name: &str, field_name: &str) -> FieldBlobEntry {
-    acacia_script_fields::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
+    acacia_script_fields::field_map::reflection::seal_script_layout_fingerprint(FieldBlobEntry {
         type_id: xxhash_rust::xxh64::xxh64(name.as_bytes(), 0),
         layout_fingerprint: 0,
         network_schema_id: 0,

@@ -1,8 +1,6 @@
-fn vector_equal(
-    left: &[u8],
-    right: &[u8],
-    component_count: usize,
-) -> Result<bool, HashCollectionError> {
+use super::{FNV_PRIME, HashCollectionError};
+
+pub(super) fn vector_equal(left: &[u8], right: &[u8], component_count: usize) -> Result<bool, HashCollectionError> {
     let expected_width = component_count * std::mem::size_of::<f32>();
     if left.len() != expected_width || right.len() != expected_width {
         return Err(HashCollectionError::MalformedPayload);
@@ -15,11 +13,7 @@ fn vector_equal(
     Ok(true)
 }
 
-fn hash_vector(
-    hash: &mut u64,
-    bytes: &[u8],
-    component_count: usize,
-) -> Result<(), HashCollectionError> {
+pub(super) fn hash_vector(hash: &mut u64, bytes: &[u8], component_count: usize) -> Result<(), HashCollectionError> {
     let expected_width = component_count * std::mem::size_of::<f32>();
     if bytes.len() != expected_width {
         return Err(HashCollectionError::MalformedPayload);
@@ -30,12 +24,8 @@ fn hash_vector(
     Ok(())
 }
 
-fn canonical_f32(bytes: &[u8]) -> Result<u32, HashCollectionError> {
-    let bits = u32::from_le_bytes(
-        bytes
-            .try_into()
-            .map_err(|_| HashCollectionError::MalformedPayload)?,
-    );
+pub(super) fn canonical_f32(bytes: &[u8]) -> Result<u32, HashCollectionError> {
+    let bits = u32::from_le_bytes(bytes.try_into().map_err(|_| HashCollectionError::MalformedPayload)?);
     let value = f32::from_bits(bits);
     Ok(if value == 0.0 {
         0
@@ -46,12 +36,8 @@ fn canonical_f32(bytes: &[u8]) -> Result<u32, HashCollectionError> {
     })
 }
 
-fn canonical_f64(bytes: &[u8]) -> Result<u64, HashCollectionError> {
-    let bits = u64::from_le_bytes(
-        bytes
-            .try_into()
-            .map_err(|_| HashCollectionError::MalformedPayload)?,
-    );
+pub(super) fn canonical_f64(bytes: &[u8]) -> Result<u64, HashCollectionError> {
+    let bits = u64::from_le_bytes(bytes.try_into().map_err(|_| HashCollectionError::MalformedPayload)?);
     let value = f64::from_bits(bits);
     Ok(if value == 0.0 {
         0
@@ -62,15 +48,9 @@ fn canonical_f64(bytes: &[u8]) -> Result<u64, HashCollectionError> {
     })
 }
 
-fn string_payload(bytes: &[u8]) -> Result<Option<&[u8]>, HashCollectionError> {
-    let prefix = bytes
-        .get(..4)
-        .ok_or(HashCollectionError::MalformedPayload)?;
-    let length = i32::from_le_bytes(
-        prefix
-            .try_into()
-            .map_err(|_| HashCollectionError::MalformedPayload)?,
-    );
+pub(super) fn string_payload(bytes: &[u8]) -> Result<Option<&[u8]>, HashCollectionError> {
+    let prefix = bytes.get(..4).ok_or(HashCollectionError::MalformedPayload)?;
+    let length = i32::from_le_bytes(prefix.try_into().map_err(|_| HashCollectionError::MalformedPayload)?);
     if length == -1 {
         return if bytes.len() == 4 {
             Ok(None)
@@ -89,12 +69,12 @@ fn string_payload(bytes: &[u8]) -> Result<Option<&[u8]>, HashCollectionError> {
     Ok(Some(payload))
 }
 
-fn hash_byte(hash: &mut u64, value: u8) {
+pub(super) fn hash_byte(hash: &mut u64, value: u8) {
     *hash ^= u64::from(value);
     *hash = hash.wrapping_mul(FNV_PRIME);
 }
 
-fn hash_bytes(hash: &mut u64, bytes: &[u8]) {
+pub(super) fn hash_bytes(hash: &mut u64, bytes: &[u8]) {
     for &byte in bytes {
         hash_byte(hash, byte);
     }

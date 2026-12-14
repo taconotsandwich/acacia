@@ -25,7 +25,7 @@ pub(super) fn setup_world() -> World {
 }
 
 pub(super) fn canonical_field_blob(entry: FieldBlobEntry) -> FieldBlobEntry {
-    acacia_script_fields::field_map::seal_script_layout_fingerprint(entry).unwrap()
+    acacia_script_fields::field_map::reflection::seal_script_layout_fingerprint(entry).unwrap()
 }
 
 pub(super) fn insert_managed_script(
