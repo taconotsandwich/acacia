@@ -640,3 +640,67 @@ fn joint_break_magnitudes_scales_impulses_by_inv_dt_and_returns_none_for_missing
         "zero inv_dt must yield zero magnitudes, got ({force_0}, {torque_0})"
     );
 }
+
+#[test]
+fn a_spherical_joint_carries_force_and_no_torque() {
+    // A spherical joint without limits locks only the linear axes, so a
+    // pull on the jointed body loads the joint with force alone.
+    let mut world = RapierBackend3D::new();
+    let ea = Entity::new(1, 1);
+    let eb = Entity::new(2, 1);
+    let config = PhysicsConfig3D {
+        gravity: Vec3::ZERO,
+        fixed_timestep: 1.0 / 60.0,
+        ..PhysicsConfig3D::default()
+    };
+    let rb_static = Rigidbody3D {
+        body_type: acacia_core::BodyType::Static,
+        ..Rigidbody3D::default()
+    };
+    let rb_dynamic = Rigidbody3D {
+        gravity_scale: 0.0,
+        ..Rigidbody3D::default()
+    };
+    let at = |position| GlobalTransform3D {
+        position,
+        rotation: Quat::IDENTITY,
+        scale: Vec3::ONE,
+    };
+    let sphere = Collider3D::sphere(0.5);
+    world.sync_entity(ea, &rb_static, &at(Vec3::ZERO), Some(&sphere), None, &config);
+    world.sync_entity(
+        eb,
+        &rb_dynamic,
+        &at(Vec3::new(2.0, 0.0, 0.0)),
+        Some(&sphere),
+        None,
+        &config,
+    );
+
+    let joint_entity = Entity::new(10, 1);
+    let mut joint = make_joint(
+        ea,
+        eb,
+        JointType3D::Spherical {
+            swing_limit: None,
+            twist_limits: None,
+        },
+    );
+    joint.anchor_a = Vec3::new(1.0, 0.0, 0.0);
+    joint.anchor_b = Vec3::new(-1.0, 0.0, 0.0);
+    world.sync_joint(joint_entity, ea, eb, &joint);
+
+    for _ in 0..10 {
+        world.apply_force_entry(&ForceEntry3D::Force {
+            entity: eb,
+            force: Vec3::new(-1000.0, 0.0, 0.0),
+        });
+        world.step(&config);
+    }
+
+    let (force, torque) = world
+        .joint_break_magnitudes(joint_entity, 60.0)
+        .expect("the joint is present");
+    assert!(force > 1.0, "the pull loads the joint with force, got {force}");
+    assert_eq!(torque, 0.0, "a joint with free rotation carries no torque");
+}

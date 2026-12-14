@@ -339,8 +339,9 @@ impl PhysicsBackend3D for RapierBackend3D {
         let handle = self.lookup_joint(joint_entity)?;
         let impulse_joint = self.core.impulse_joint_set.get(handle)?;
         let impulses = impulse_joint.impulses;
-        let force_mag = Vec3::new(impulses[3], impulses[4], impulses[5]).length() * inv_dt;
-        let torque_mag = Vec3::new(impulses[0], impulses[1], impulses[2]).length() * inv_dt;
+        // Rapier keeps the linear axes' impulses first, then the angular ones.
+        let force_mag = Vec3::new(impulses[0], impulses[1], impulses[2]).length() * inv_dt;
+        let torque_mag = Vec3::new(impulses[3], impulses[4], impulses[5]).length() * inv_dt;
         Some((force_mag, torque_mag))
     }
 
