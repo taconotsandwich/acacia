@@ -5,7 +5,7 @@ use acacia_binary::{Table, Value};
 use acacia_node::{COMPONENT_METADATA_TABLE, NodeData};
 use uuid::Uuid;
 
-use crate::{PlayWorldDiff, PlayWorldMirror, PlayWorldQuery, PlayWorldTracker, PlayWorldView};
+use crate::{PlayUiCanvasSnapshot, PlayWorldDiff, PlayWorldMirror, PlayWorldQuery, PlayWorldTracker, PlayWorldView};
 
 const HEALTH: &str = "Game.Health";
 
@@ -211,4 +211,44 @@ fn the_whole_world_names_the_next_revision() {
 
     assert_eq!(diff.revision, 5);
     assert!(diff.reset && !diff.is_empty());
+}
+
+#[test]
+fn ui_canvases_travel_and_update_the_mirror_when_requested() {
+    let first = PlayUiCanvasSnapshot {
+        node_id: Uuid::from_u128(10),
+        presentation: vec![1, 2, 3],
+    };
+    let second = PlayUiCanvasSnapshot {
+        node_id: Uuid::from_u128(10),
+        presentation: vec![4, 5, 6],
+    };
+    let with_canvases = |since| PlayWorldQuery {
+        since,
+        view: PlayWorldView {
+            inspect: None,
+            ui_canvases: true,
+        },
+    };
+    let mut tracker = PlayWorldTracker::default();
+    let mut mirror = PlayWorldMirror::default();
+    assert!(mirror.ui_canvases().is_empty());
+
+    let world = vec![node(1, "Player", 10)];
+    let whole = tracker.diff(with_canvases(0), world.clone(), Some(vec![first.clone()]));
+    assert!(mirror.apply(whole));
+    assert_eq!(mirror.ui_canvases().as_slice(), std::slice::from_ref(&first));
+
+    let unchanged = tracker.diff(
+        with_canvases(mirror.revision()),
+        world.clone(),
+        Some(vec![first.clone()]),
+    );
+    assert!(unchanged.is_empty());
+    assert!(!mirror.apply(unchanged));
+    assert_eq!(mirror.ui_canvases().as_slice(), std::slice::from_ref(&first));
+
+    let updated = tracker.diff(with_canvases(mirror.revision()), world, Some(vec![second.clone()]));
+    assert!(mirror.apply(updated));
+    assert_eq!(mirror.ui_canvases().as_slice(), &[second]);
 }
