@@ -52,7 +52,7 @@ use acacia_import::ArtifactChange;
 use acacia_node::{NodeData, NodeFile};
 use uuid::Uuid;
 
-use crate::import_support as support;
+use crate::support;
 
 /// Position/scale agreement tolerance. Local transforms are copied through both
 /// frontends verbatim, so they match to well within this.

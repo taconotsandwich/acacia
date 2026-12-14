@@ -190,7 +190,7 @@ fn texture_settings(registry: &ImporterRegistry, configure: impl FnOnce(&mut Tab
 }
 
 fn image_registry(target: ImportTarget) -> ImporterRegistry {
-    crate::import_support::fixture_importer_registry(
+    crate::support::fixture_importer_registry(
         target,
         &["acacia-rendering", "acacia-rendering2d", "acacia-animation2d"],
     )

@@ -101,7 +101,7 @@ path = "ui/*.png"
 
     let asset_id = AssetId::new();
     let source_key = AssetKey::project("assets/buttons.spriteatlas").unwrap();
-    let registry = crate::import_support::fixture_importer_registry(
+    let registry = crate::support::fixture_importer_registry(
         ImportTarget::default(),
         &["acacia-rendering2d"],
     );
@@ -198,7 +198,7 @@ duration = 0.25
             ]),
         );
     });
-    let service = crate::import_support::import_service(
+    let service = crate::support::import_service(
         &project,
         ImportTarget::default(),
         &[
@@ -327,7 +327,7 @@ value = 1.0
     )
     .expect("anim3d file");
 
-    let service = crate::import_support::import_service(
+    let service = crate::support::import_service(
         asset_dir
             .parent()
             .expect("asset directory has project root"),

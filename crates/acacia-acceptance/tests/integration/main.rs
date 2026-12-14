@@ -149,41 +149,6 @@ mod animation2d_audio;
 mod animation3d_rendering3d;
 #[cfg(all(feature = "acacia-animation3d", feature = "acacia-physics3d"))]
 mod animation_physics3d;
-#[cfg(all(feature = "harness", feature = "acacia-rendering3d"))]
-mod import_baked_lighting;
-#[cfg(all(feature = "harness", feature = "acacia-graph", feature = "acacia-rendering"))]
-mod import_graph_pipeline;
-#[cfg(all(feature = "harness", feature = "acacia-rendering"))]
-mod import_image_algorithm;
-#[cfg(all(
-    feature = "harness",
-    any(
-        feature = "acacia-import-obj",
-        all(feature = "acacia-import-gltf", feature = "acacia-animation3d")
-    )
-))]
-mod import_model_dirty_tracking;
-#[cfg(all(
-    feature = "harness",
-    feature = "acacia-import-gltf",
-    feature = "acacia-import-fbx",
-    feature = "acacia-animation3d"
-))]
-mod import_model_parity;
-#[cfg(all(feature = "harness", feature = "acacia-animation2d", feature = "acacia-animation3d"))]
-mod import_sprite;
-#[cfg(all(feature = "harness", feature = "acacia-rendering2d"))]
-mod import_sprite_sheet;
-#[cfg(feature = "harness")]
-mod import_support;
-#[cfg(all(feature = "harness", feature = "acacia-terrain3d"))]
-mod import_terrain;
-#[cfg(all(feature = "harness", feature = "acacia-ui"))]
-mod import_ui_copy_assets;
-#[cfg(all(feature = "harness", feature = "acacia-ui"))]
-mod import_ui_documents;
-#[cfg(all(unix, feature = "harness", feature = "acacia-video"))]
-mod import_video_supervisor;
 // Audio in Play beside input, and beside the Game View it presents into. The
 // audio editor is a dependency on unix only.
 #[cfg(all(

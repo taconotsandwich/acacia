@@ -116,30 +116,30 @@ savepoint, folds changes into `ImportOutcome`s and emits root
   `acacia-binary`, `ureq`.
 - Engine package features add format and domain import crates;
   `import-worker` adds `acacia-dylib`, `acacia-engine-packages`,
-  `acacia-script-cs` and `acacia-node/node-references`; `shader-compiler`
+  `acacia-script-cs`, `acacia-node/node-references`; `shader-compiler`
   adds `acacia-rendering-shader-aot`, `acacia-shader`, `acacia-shader-aot`.
 - Dependents: `acacia-editor`, `acacia-editor-host`, `acacia-editor-app`,
   `acacia-editor-cli`, `acacia-build`, `acacia-import-cli`,
-  `acacia-test-runner`, `acacia-dev-fixtures`, domain editor crates and
-  `acacia-acceptance`.
+  `acacia-test-runner`, `acacia-dev-fixtures`, domain editors, `acacia-acceptance`.
 
 ## Features
 
-- Engine package features (the `default` list), written by `just
-  packages sync --write`; each adds the importers of one package.
+- Engine package features (`default`), written by `just packages sync --write`.
 - `import-worker`: worker runtime and binary, excluding shader AOT crates.
 - `import-worker-fixtures`: test importers and fixture constructors.
 - `shader-compiler`: Stage 2 shader/material compilation in pipeline hosts.
+- `test-animation3d`, `test-graph`, `test-terrain3d`, `test-ui`: dev-only
+  features enabling domain inspection crates for `tests/integration/`.
 
 ## Testing
 
 - `src/tests/` covers planning, claims, batch graphs, scheduling, cache and
-  retry, state, Stage 2 shader/material compilation, worker lifecycle and
-  catalog scoping, service, failed loads, built-in importers, watcher and
-  rename detection; `tests/integration/` imports through a real worker.
-- Steps: `breadth.acacia-import` (with `import-worker-fixtures`),
-  `breadth.acacia-import.shader-compiler` (with `import-worker-fixtures` and
-  `shader-compiler`), `isolation.import-default-check`,
+  retry, state, Stage 2 shader/material compilation, worker lifecycle, catalog
+  scoping, service, failed loads, built-in importers, watcher, rename detection.
+- `tests/integration/` exercises `acacia-import-worker` end-to-end across
+  worker contracts, package importers (`import_*`) and `tests/fixtures/import_model_parity/`.
+- Steps: `breadth.acacia-import` (`import-worker-fixtures`),
+  `breadth.acacia-import.shader-compiler`, `isolation.import-default-check`,
   `isolation.editor-only-lint`.
 
 ## Entry points

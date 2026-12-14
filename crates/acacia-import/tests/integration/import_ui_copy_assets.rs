@@ -2,7 +2,7 @@ use std::fs;
 
 use acacia_asset::{AssetKey, ImportRole, ImportTarget};
 
-use crate::import_support;
+use crate::support;
 
 // The copy importer takes TrueType and OpenType sources only with
 // `acacia-ui`, and then imports them as fonts once they parse as a face.
@@ -30,7 +30,7 @@ fn copy_importer_imports_font_and_cursor_binary_assets() {
     }
 
     let target = ImportTarget::standard("linux", ImportRole::Client).expect("valid target");
-    let service = import_support::import_service(project.path(), target, &["acacia-ui"]);
+    let service = support::import_service(project.path(), target, &["acacia-ui"]);
     let imported = service.import_all().expect("import font/cursor assets");
     assert_eq!(imported.len(), files.len());
 

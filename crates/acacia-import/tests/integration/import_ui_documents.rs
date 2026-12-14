@@ -2,7 +2,7 @@ use acacia_asset::{ImportTarget, ProjectImportStore};
 use acacia_import::HostPluginRole;
 use acacia_ui_core::{CompiledUiDocument, compiled::CompiledNodeId};
 
-use crate::import_support as support;
+use crate::support;
 
 #[path = "import_ui_documents/package_changes.rs"]
 mod package_changes;
@@ -18,7 +18,12 @@ fn write_manifest(root: &std::path::Path, ui_package: bool) {
     std::fs::write(
         root.join("acacia.toml"),
         format!(
-            "[project]\nname = \"editor-documents\"\n[engine]\nversion = \"acacia-test-engine\"\n[engine.packages]\nenabled = [{packages}]\n"
+            concat!(
+                "[project]\nname = \"editor-documents\"\n",
+                "[engine]\nversion = \"acacia-test-engine\"\n",
+                "[engine.packages]\nenabled = [{packages}]\n",
+            ),
+            packages = packages
         ),
     )
     .unwrap();
