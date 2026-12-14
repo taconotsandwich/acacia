@@ -178,10 +178,10 @@ impl ResolvedAdapter {
 }
 
 impl ResolvedAdapter {
-    pub(crate) fn prepare(&mut self, _world: &mut World) -> Result<(), TweenError> {
+    #[cfg(feature = "material")]
+    pub(crate) fn prepare(&mut self, world: &mut World) -> Result<(), TweenError> {
         match self {
-            #[cfg(feature = "material")]
-            Self::Material(target) => target.prepare(_world),
+            Self::Material(target) => target.prepare(world),
             #[allow(unreachable_patterns)]
             _ => Ok(()),
         }

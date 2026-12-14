@@ -122,11 +122,15 @@ pub fn begin(world: &mut World, clip: &TweenClip, bindings: &TweenBindings) -> R
     {
         return Err(TweenError::ConflictingTarget);
     }
+    #[cfg(feature = "material")]
     playback.prepare_targets(world)?;
     let mut originals = Vec::new();
     for node in &playback.nodes {
         if let NodeContent::Leaf { target, .. } = &node.content {
-            let mut target = target.restoration_target(world)?;
+            let target = target.restoration_target(world)?;
+            #[cfg(feature = "material")]
+            let mut target = target;
+            #[cfg(feature = "material")]
             target.prepare(world)?;
             let original = target.read(world).map_err(|_| TweenError::MissingBinding)?;
             originals.push((target, original));
