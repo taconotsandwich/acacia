@@ -92,7 +92,8 @@ Package: `acacia-timeline`. Zone: tooling.
 ## Testing
 
 - `src/tests/project/`: document round trips, track and clip structure,
-  keys, sampling and reimport history. `src/tests/session/`: authoring,
+  keys, sampling and reimport history; `src/tests/project_sampling.rs`:
+  clip blend weights outside a clip. `src/tests/session/`: authoring,
   gestures, asset history, the preview, and a golden document per track
   type that the managed tests load. `src/tests/shell.rs` and
   `src/tests/shell_tween.rs` (with `shell`): panel bounds clamping,
