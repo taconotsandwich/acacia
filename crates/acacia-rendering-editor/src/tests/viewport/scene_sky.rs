@@ -31,14 +31,3 @@ pub fn render_settled(r: &mut ViewportRenderer) -> Vec<u8> {
     )
     .expect("capture a current viewport frame")
 }
-
-pub fn green_pixels(frame: &[u8]) -> usize {
-    frame
-        .as_chunks::<4>()
-        .0
-        .iter()
-        .filter(|[red, green, blue, _]| {
-            *green > 96 && *green > red.saturating_add(48) && *green > blue.saturating_add(48)
-        })
-        .count()
-}
