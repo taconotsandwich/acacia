@@ -462,3 +462,121 @@ fn table_box_reads_the_role_spans_and_edges_from_the_style() {
     };
     assert_eq!(table_box(&block, TableSpans::default()), None);
 }
+
+#[test]
+fn zero_width_solid_borders_do_not_claim_collapsed_segments() {
+    let mut t = Table::new();
+    let zero_solid = |display| ComputedStyle {
+        display,
+        border_width: Sides::all(LengthPercentage::Px(0.0)),
+        border_style: Sides::all(BorderStyle::Solid),
+        vertical_align: VerticalAlign::Top,
+        ..Default::default()
+    };
+    let table = t.part(
+        None,
+        ComputedStyle {
+            border_collapse: BorderCollapse::Collapse,
+            ..zero_solid(Display::Table)
+        },
+        TableSpans::default(),
+    );
+    let row = t.display(table, Display::TableRow);
+    let cell = t.part(Some(row), zero_solid(Display::TableCell), TableSpans::default());
+    t.block(cell, 20.0, 10.0);
+    t.compute();
+
+    let borders = t.geometry(table).collapsed_borders.as_ref().expect("the borders collapse");
+    assert_eq!(borders.vertical(0, 0).owner, None);
+    assert_eq!(borders.horizontal(0, 0).owner, None);
+}
+
+#[test]
+fn cell_percentage_padding_resolves_against_table_inner_width() {
+    let mut t = Table::new();
+    let table = t.part(
+        None,
+        ComputedStyle {
+            box_sizing: BoxSizing::BorderBox,
+            width: LengthPercentageAuto::Px(140.0),
+            padding: Sides::all(LengthPercentage::Px(20.0)),
+            ..table_style(0.0)
+        },
+        TableSpans::default(),
+    );
+    let row = t.display(table, Display::TableRow);
+    let cell = t.part(
+        Some(row),
+        ComputedStyle {
+            display: Display::TableCell,
+            vertical_align: VerticalAlign::Top,
+            padding: Sides {
+                left: LengthPercentage::Percent(10.0),
+                ..Sides::all(LengthPercentage::Px(0.0))
+            },
+            ..Default::default()
+        },
+        TableSpans::default(),
+    );
+    let child = t.block(cell, 50.0, 10.0);
+    t.compute();
+
+    assert_eq!(t.tree.content_origin(cell).0, 10.0);
+    assert_eq!(t.tree.layout(child).x, 10.0);
+}
+
+#[test]
+fn table_does_not_shrink_below_its_rows_when_height_is_smaller() {
+    let mut t = Table::new();
+    let table = t.part(
+        None,
+        ComputedStyle {
+            height: LengthPercentageAuto::Px(20.0),
+            ..table_style(0.0)
+        },
+        TableSpans::default(),
+    );
+    let row = t.display(table, Display::TableRow);
+    t.cell(row, 40.0, 50.0, TableSpans::default());
+    t.compute();
+
+    assert_eq!(t.tree.layout(table).height, 50.0);
+    assert_eq!(t.geometry(table).grid[3], 50.0);
+}
+
+#[test]
+fn colspan_column_metrics_subtract_intervening_border_spacing() {
+    let mut t = Table::new();
+    let table = t.part(None, table_style(10.0), TableSpans::default());
+    let row = t.display(table, Display::TableRow);
+    t.cell(row, 100.0, 10.0, spans(3, 1));
+    t.compute();
+
+    let widths: Vec<f32> = t.geometry(table).columns.iter().map(|column| column[1]).collect();
+    assert_eq!(widths.iter().sum::<f32>(), 80.0);
+    assert_eq!(t.tree.layout(table).width, 120.0);
+}
+
+#[test]
+fn out_of_flow_child_inside_a_row_group_creates_no_anonymous_row() {
+    let mut t = Table::new();
+    let table = t.part(None, table_style(10.0), TableSpans::default());
+    let group = t.display(table, Display::TableRowGroup);
+    let row = t.display(group, Display::TableRow);
+    t.cell(row, 20.0, 20.0, TableSpans::default());
+    let abs = t.tree.add_node(
+        computed_to_taffy(&ComputedStyle {
+            position: Position::Absolute,
+            width: LengthPercentageAuto::Px(10.0),
+            height: LengthPercentageAuto::Px(10.0),
+            ..Default::default()
+        }),
+        0,
+    );
+    t.tree.add_child(group, abs);
+    t.compute();
+
+    assert_eq!(t.geometry(table).row_nodes, vec![Some(row)]);
+    assert_eq!(t.tree.layout(table).height, 40.0);
+    assert_eq!(t.tree.layout(abs).width, 10.0);
+}

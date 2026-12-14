@@ -119,6 +119,16 @@ fn a_root_resolves_its_explicit_baseline_and_counts_each_change() {
 }
 
 #[test]
+fn explicit_baseline_none_when_already_none_reports_unchanged() {
+    let mut tree = LayoutTree::new();
+    let root = tree.add_node(taffy::Style::default(), 0);
+    assert!(!tree.set_explicit_baseline(root, None));
+    assert!(tree.set_explicit_baseline(root, Some(12.0)));
+    assert!(tree.set_explicit_baseline(root, None));
+    assert!(!tree.set_explicit_baseline(root, None));
+}
+
+#[test]
 fn layout_styles_compare_by_what_they_lay_out() {
     let narrow = ComputedStyle {
         display: Display::Block,

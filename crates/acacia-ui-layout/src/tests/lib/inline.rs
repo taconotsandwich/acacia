@@ -256,3 +256,37 @@ fn a_tree_measured_without_a_delegate_gives_an_inline_context_no_lines() {
     tree.set_inline_context(lines, false);
     assert!(!tree.is_inline_context(lines));
 }
+
+#[test]
+fn floated_children_are_skipped_when_finding_an_atomic_inlines_last_baseline() {
+    let mut tree = LayoutTree::new();
+    let mut words = Words::default();
+    let root = tree.add_node(computed_to_taffy(&block_style(Some(300.0), None)), 0);
+    let lines = paragraph(&mut tree, &mut words, root, 0);
+    let inline_block = tree.add_node(
+        computed_to_taffy(&ComputedStyle {
+            display: Display::InlineBlock,
+            width: LengthPercentageAuto::Px(100.0),
+            ..Default::default()
+        }),
+        0,
+    );
+    tree.add_child(lines, inline_block);
+    words.atomics.insert(lines, vec![inline_block]);
+    paragraph(&mut tree, &mut words, inline_block, 2);
+    let floated_index = words.words.len() as u32 + 1;
+    words.words.insert(floated_index, 4);
+    let floated = tree.add_node(
+        computed_to_taffy(&ComputedStyle {
+            float: acacia_ui_style::Float::Left,
+            ..block_style(Some(80.0), None)
+        }),
+        floated_index,
+    );
+    tree.set_inline_context(floated, true);
+    tree.add_child(inline_block, floated);
+    tree.compute_with_inline(800.0, 600.0, &mut words);
+
+    let laid_out = words.laid_out.last().copied().expect("the inline-block was laid out");
+    assert_eq!(laid_out.last_baseline, Some(ASCENT));
+}
