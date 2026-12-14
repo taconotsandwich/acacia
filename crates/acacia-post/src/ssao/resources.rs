@@ -1,13 +1,26 @@
-struct SsaoShaderPackages {
+use std::sync::Arc;
+
+use acacia_ecs::World;
+use acacia_gpu::api::{BindGroupLayout, ComputePass, ComputePipeline, TextureView};
+use acacia_gpu::{GpuDevice, GpuError, api::ShaderArtifactPackage};
+use acacia_render3d::render_camera3d;
+use acacia_rhi::{
+    BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, ShaderStages, TextureSampleType, TextureViewDimension,
+};
+use glam::Mat4;
+
+use crate::pipeline_cache::{PostPipelineCell, PostPipelineKey};
+
+pub(super) struct SsaoShaderPackages {
     main_f16: Option<ShaderArtifactPackage>,
     main_f32: Option<ShaderArtifactPackage>,
     blur: Option<ShaderArtifactPackage>,
-    temporal: Option<ShaderArtifactPackage>,
-    history_copy: Option<ShaderArtifactPackage>,
+    pub(super) temporal: Option<ShaderArtifactPackage>,
+    pub(super) history_copy: Option<ShaderArtifactPackage>,
 }
 
 impl SsaoShaderPackages {
-    fn from_world(world: &World) -> Self {
+    pub(super) fn from_world(world: &World) -> Self {
         Self {
             main_f16: crate::shader_package::fixed(world, "ssao_f16"),
             main_f32: crate::shader_package::fixed(world, "ssao_f32"),
@@ -27,11 +40,11 @@ impl SsaoShaderPackages {
 }
 
 /// Build-once GPU pipelines for the SSAO and SSAO-blur compute passes.
-struct SsaoPipelines {
-    main_layout: BindGroupLayout,
-    main_pipeline: ComputePipeline,
-    blur_layout: BindGroupLayout,
-    blur_pipeline: ComputePipeline,
+pub(super) struct SsaoPipelines {
+    pub(super) main_layout: BindGroupLayout,
+    pub(super) main_pipeline: ComputePipeline,
+    pub(super) blur_layout: BindGroupLayout,
+    pub(super) blur_pipeline: ComputePipeline,
 }
 
 impl SsaoPipelines {
@@ -79,14 +92,14 @@ impl SsaoPipelines {
 /// The blur shader's bindings: the AO it reads and the blurred AO it writes. A
 /// binding the shader does not declare makes the pass's bind group invalid, so
 /// the blur never runs and the lighting reads an empty occlusion texture.
-fn blur_layout_entries() -> Vec<BindGroupLayoutEntry> {
+pub(super) fn blur_layout_entries() -> Vec<BindGroupLayoutEntry> {
     vec![
         crate::temporal::compute_sampled_tex_entry(0),
         crate::temporal::compute_storage_tex_entry(1, acacia_rhi::TextureFormat::R32Float),
     ]
 }
 
-fn ssao_pipelines(
+pub(super) fn ssao_pipelines(
     cell: &PostPipelineCell<SsaoPipelines>,
     gpu: &GpuDevice,
     packages: &SsaoShaderPackages,
@@ -104,12 +117,12 @@ fn ssao_pipelines(
     .map_err(|error| error.to_string())
 }
 
-struct SsaoComputePipeline {
-    layout: BindGroupLayout,
-    pipeline: ComputePipeline,
+pub(super) struct SsaoComputePipeline {
+    pub(super) layout: BindGroupLayout,
+    pub(super) pipeline: ComputePipeline,
 }
 
-fn ssao_temporal_pipeline(
+pub(super) fn ssao_temporal_pipeline(
     cell: &PostPipelineCell<SsaoComputePipeline>,
     gpu: &GpuDevice,
     package: &ShaderArtifactPackage,
@@ -125,7 +138,7 @@ fn ssao_temporal_pipeline(
     })
 }
 
-fn ssao_history_copy_pipeline(
+pub(super) fn ssao_history_copy_pipeline(
     cell: &PostPipelineCell<SsaoComputePipeline>,
     gpu: &GpuDevice,
     package: &ShaderArtifactPackage,
@@ -141,14 +154,14 @@ fn ssao_history_copy_pipeline(
     })
 }
 
-fn active_camera_projection(world: &World) -> (Mat4, Mat4, Mat4) {
+pub(super) fn active_camera_projection(world: &World) -> (Mat4, Mat4, Mat4) {
     let (proj, view) = render_camera3d(world)
         .map(|(_, camera, transform)| (camera.projection_matrix(), camera.view_matrix(&transform)))
         .unwrap_or((Mat4::IDENTITY, Mat4::IDENTITY));
     (proj, proj.inverse(), view)
 }
 
-fn run_r32_copy(
+pub(super) fn run_r32_copy(
     gpu: &GpuDevice,
     pass: &mut ComputePass<'_>,
     src: &TextureView,

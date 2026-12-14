@@ -1,18 +1,25 @@
+use acacia_ecs::World;
+use acacia_gpu::GpuDevice;
+use acacia_render::camera::CurrentRenderCameraOutput;
+use acacia_render::feature::RenderFeature;
+
+use crate::pipeline_cache::PostPipelineKey;
+
+use super::VolumetricFeature;
+use super::pipelines::{VolumetricClusterParamsPipeline, VolumetricIntegratePipeline, VolumetricScatterPipeline};
+use super::resources::VolumetricShaderPackages;
+
 impl VolumetricFeature {
-    fn warm_pipelines(&self, world: &World) -> Result<(), String> {
+    pub(super) fn warm_pipelines(&self, world: &World) -> Result<(), String> {
         if !self.is_active()
             || !self.draws_in_output(world)
             || self.config.grid_size.min_element() == 0
-            || world
-                .get_resource::<CurrentRenderCameraOutput>()
-                .is_some_and(|output| {
-                    !output
-                        .environment_effects
-                        .contains(acacia_render::EnvironmentEffects::FOG)
-                })
-            || world
-                .get_resource::<acacia_light3d::SceneLightBuffer>()
-                .is_none()
+            || world.get_resource::<CurrentRenderCameraOutput>().is_some_and(|output| {
+                !output
+                    .environment_effects
+                    .contains(acacia_render::EnvironmentEffects::FOG)
+            })
+            || world.get_resource::<acacia_light3d::SceneLightBuffer>().is_none()
         {
             return Ok(());
         }
@@ -42,9 +49,7 @@ impl VolumetricFeature {
                 shaders
                     .cluster_params
                     .as_ref()
-                    .ok_or_else(|| {
-                        "baked volumetric cluster-params shader package missing".to_string()
-                    })?,
+                    .ok_or_else(|| "baked volumetric cluster-params shader package missing".to_string())?,
             )
         } else {
             None
@@ -61,9 +66,7 @@ impl VolumetricFeature {
             &self.scatter
         };
         scatter_cell
-            .get_or_try_build(key, || {
-                VolumetricScatterPipeline::build(&gpu, scatter, clustered)
-            })
+            .get_or_try_build(key, || VolumetricScatterPipeline::build(&gpu, scatter, clustered))
             .map_err(|error| error.to_string())?;
         self.integrate
             .get_or_try_build(key, || VolumetricIntegratePipeline::build(&gpu, integrate))
@@ -71,9 +74,9 @@ impl VolumetricFeature {
         if world
             .get_resource::<acacia_render::CurrentPipelineWarmTarget>()
             .is_some_and(|target| {
-                target.pass("atmosphere_apply").is_some_and(|pass| {
-                    pass.reads.iter().any(|name| name == "volumetric_volume")
-                })
+                target
+                    .pass("atmosphere_apply")
+                    .is_some_and(|pass| pass.reads.iter().any(|name| name == "volumetric_volume"))
             })
         {
             crate::atmosphere_apply::warm_atmosphere_apply(world)?;

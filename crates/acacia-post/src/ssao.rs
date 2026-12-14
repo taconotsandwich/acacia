@@ -7,29 +7,26 @@
 //! 2. `"ssao_blur"` – reads `"ao"`, writes `"ao_blurred"` at half resolution
 //!    (`R32Float`, scale 0.5).
 
+mod resources;
+
 use std::sync::Arc;
 
 use acacia_ecs::World;
-use acacia_gpu::api::{
-    BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindingResource, ComputePass, ComputePipeline, TextureView,
-};
-use acacia_gpu::{GpuDevice, GpuError, StreamedBuffer, api::ShaderArtifactPackage};
+use acacia_gpu::api::{BindGroupDescriptor, BindGroupEntry, BindingResource};
+use acacia_gpu::{GpuDevice, StreamedBuffer};
 use acacia_render::feature::{PipelineSlot, RenderFeature, RenderingPath};
 use acacia_render::graph::RenderGraph;
-use acacia_render3d::render_camera3d;
-use acacia_rhi::{
-    BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, TextureSampleType, TextureViewDescriptor,
-    TextureViewDimension,
-};
-use acacia_rhi::{BufferUsages, ShaderStages};
-use glam::Mat4;
+use acacia_rhi::{BufferUsages, TextureViewDescriptor};
 
 use crate::SsaoConfig;
-use crate::pipeline_cache::{PostPipelineCell, PostPipelineKey};
+use crate::pipeline_cache::PostPipelineCell;
 use crate::ssao_temporal::{DISOCCLUSION_TOLERANCE, SsaoTemporalState};
 use crate::uniforms::{SsaoParamsGpu, SsaoTemporalParamsGpu};
 
-include!("ssao/resources.rs");
+use self::resources::{
+    SsaoComputePipeline, SsaoPipelines, SsaoShaderPackages, active_camera_projection, run_r32_copy,
+    ssao_history_copy_pipeline, ssao_pipelines, ssao_temporal_pipeline,
+};
 
 /// Ground Truth Ambient Occlusion render feature.
 ///
@@ -527,7 +524,6 @@ impl RenderFeature for SsaoFeature {
     }
 }
 
-#[cfg(test)]
 #[cfg(test)]
 #[path = "tests/ssao/mod.rs"]
 mod tests;

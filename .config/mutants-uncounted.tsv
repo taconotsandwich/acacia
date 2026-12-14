@@ -50,7 +50,43 @@ acacia-post	crates/acacia-post/src/exposure.rs:53:62: replace * with +	device	HI
 acacia-post	crates/acacia-post/src/exposure/meter.rs:90:38: replace < with <= in LuminanceMeter::reserve	device	reserve takes a GpuDevice and its slots hold GPU buffers
 acacia-post	crates/acacia-post/src/fullscreen.rs:386:13: delete match arm TextureFormat::Rgba8Unorm in FullscreenPipelineRes::composite_pipeline_for	device	its pipelines are built only on a GpuDevice
 acacia-post	crates/acacia-post/src/motion_blur/gpu.rs:128:17: delete field label from struct SamplerDescriptor expression in bind_group	device	the debug label of a GPU sampler
+acacia-post	crates/acacia-post/src/ssr/build.rs:100:51: replace == with != in SsrFeature::build_passes	device	inside the ssr_hiz compute pass closure, which runs only on a GpuDevice
+acacia-post	crates/acacia-post/src/ssr/build.rs:103:80: replace - with + in SsrFeature::build_passes	device	inside the ssr_hiz compute pass closure, which runs only on a GpuDevice
+acacia-post	crates/acacia-post/src/ssr/build.rs:103:80: replace - with / in SsrFeature::build_passes	device	inside the ssr_hiz compute pass closure, which runs only on a GpuDevice
+acacia-post	crates/acacia-post/src/ssr/build.rs:106:46: replace == with != in SsrFeature::build_passes	device	inside the ssr_hiz compute pass closure, which runs only on a GpuDevice
+acacia-post	crates/acacia-post/src/ssr/build.rs:109:75: replace - with + in SsrFeature::build_passes	device	inside the ssr_hiz compute pass closure, which runs only on a GpuDevice
+acacia-post	crates/acacia-post/src/ssr/build.rs:109:75: replace - with / in SsrFeature::build_passes	device	inside the ssr_hiz compute pass closure, which runs only on a GpuDevice
+acacia-post	crates/acacia-post/src/ssr/build.rs:145:30: replace == with != in SsrFeature::build_passes	device	inside the ssr_hiz compute pass closure, which runs only on a GpuDevice
+acacia-post	crates/acacia-post/src/ssr/build.rs:147:37: replace == with != in SsrFeature::build_passes	device	inside the ssr_hiz compute pass closure, which runs only on a GpuDevice
+acacia-post	crates/acacia-post/src/ssr/build.rs:163:61: delete ! in SsrFeature::build_passes	device	trace_state is read only inside the ssr compute pass closure on a GpuDevice
+acacia-post	crates/acacia-post/src/ssr/build.rs:177:44: delete ! in SsrFeature::build_passes	device	inside the ssr compute pass closure, which runs only on a GpuDevice
+acacia-post	crates/acacia-post/src/ssr/build.rs:382:48: delete ! in SsrFeature::build_passes	device	inside the ssr_temporal compute pass closure, which runs only on a GpuDevice
+acacia-post	crates/acacia-post/src/ssr/build.rs:382:82: replace | with & in SsrFeature::build_passes	device	inside the ssr_temporal compute pass closure, which runs only on a GpuDevice
+acacia-post	crates/acacia-post/src/ssr/build.rs:382:82: replace | with ^ in SsrFeature::build_passes	equivalent	HIZ_ENCODED and TRACE_ENCODED are disjoint single-bit masks, so | and ^ build the same mask
+acacia-post	crates/acacia-post/src/ssr/build.rs:45:81: replace / with % in SsrFeature::build_passes	device	exposure_ratio is encoded only into GPU uniform structs inside the ssr and ssr_temporal compute closures
+acacia-post	crates/acacia-post/src/ssr/build.rs:45:81: replace / with * in SsrFeature::build_passes	device	exposure_ratio is encoded only into GPU uniform structs inside the ssr and ssr_temporal compute closures
+acacia-post	crates/acacia-post/src/ssr/build.rs:46:100: replace > with < in SsrFeature::build_passes	device	history_valid is encoded only into SsrParamsGpu inside the ssr compute closure
+acacia-post	crates/acacia-post/src/ssr/build.rs:46:100: replace > with == in SsrFeature::build_passes	device	history_valid is encoded only into SsrParamsGpu inside the ssr compute closure
+acacia-post	crates/acacia-post/src/ssr/build.rs:46:100: replace > with >= in SsrFeature::build_passes	device	history_valid is encoded only into SsrParamsGpu inside the ssr compute closure
+acacia-post	crates/acacia-post/src/ssr/build.rs:46:52: replace && with || in SsrFeature::build_passes	device	history_valid is encoded only into SsrParamsGpu inside the ssr compute closure
+acacia-post	crates/acacia-post/src/ssr/build.rs:46:82: replace && with || in SsrFeature::build_passes	device	history_valid is encoded only into SsrParamsGpu inside the ssr compute closure
+acacia-post	crates/acacia-post/src/ssr/build.rs:49:29: replace | with ^ in SsrFeature::build_passes	equivalent	HIZ_ENCODED and TRACE_ENCODED are disjoint single-bit masks, so | and ^ build the same mask
+acacia-post	crates/acacia-post/src/ssr/build.rs:49:45: replace | with ^ in SsrFeature::build_passes	equivalent	HIZ_ENCODED | TRACE_ENCODED and HISTORY_ENCODED are disjoint single-bit masks, so | and ^ build the same mask
+acacia-post	crates/acacia-post/src/ssr/build.rs:49:63: replace | with ^ in SsrFeature::build_passes	equivalent	HIZ_ENCODED | TRACE_ENCODED | HISTORY_ENCODED and RESOLVE_ENCODED share no bit, so | and ^ build the same mask
+acacia-post	crates/acacia-post/src/ssr/build.rs:65:63: delete ! in SsrFeature::build_passes	device	inside the ssr_hiz compute pass closure, which runs only on a GpuDevice
+acacia-post	crates/acacia-post/src/ssr/build.rs:68:31: replace == with != in SsrFeature::build_passes	device	inside the ssr_hiz compute pass closure, which runs only on a GpuDevice
 acacia-post	crates/acacia-post/src/temporal.rs:174:17: replace | with & in create_persistent_texture	device	the usages go only to gpu.create_texture
+acacia-post	crates/acacia-post/src/volumetric/build.rs:246:21: replace && with || in VolumetricFeature::build_passes	device	inside the volumetric_scatter compute pass closure, which runs only on a GpuDevice
+acacia-post	crates/acacia-post/src/volumetric/build.rs:247:25: replace || with && in VolumetricFeature::build_passes	device	inside the volumetric_scatter compute pass closure, which runs only on a GpuDevice
+acacia-post	crates/acacia-post/src/volumetric/build.rs:248:25: replace || with && in VolumetricFeature::build_passes	device	inside the volumetric_scatter compute pass closure, which runs only on a GpuDevice
+acacia-post	crates/acacia-post/src/volumetric/build.rs:249:25: replace || with && in VolumetricFeature::build_passes	device	inside the volumetric_scatter compute pass closure, which runs only on a GpuDevice
+acacia-post	crates/acacia-post/src/volumetric/warmup.rs:14:9: replace VolumetricFeature::warm_pipelines -> Result<(), String> with Ok(())	device	past the early return only a GpuDevice warms the pipelines
+acacia-post	crates/acacia-post/src/volumetric/warmup.rs:16:13: replace || with && in VolumetricFeature::warm_pipelines	device	past the early return only a GpuDevice warms the pipelines
+acacia-post	crates/acacia-post/src/volumetric/warmup.rs:16:52: replace == with != in VolumetricFeature::warm_pipelines	device	past the early return only a GpuDevice warms the pipelines
+acacia-post	crates/acacia-post/src/volumetric/warmup.rs:17:13: replace || with && in VolumetricFeature::warm_pipelines	device	past the early return only a GpuDevice warms the pipelines
+acacia-post	crates/acacia-post/src/volumetric/warmup.rs:18:17: delete ! in VolumetricFeature::warm_pipelines	device	past the early return only a GpuDevice warms the pipelines
+acacia-post	crates/acacia-post/src/volumetric/warmup.rs:22:13: replace || with && in VolumetricFeature::warm_pipelines	device	past the early return only a GpuDevice warms the pipelines
+acacia-post	crates/acacia-post/src/volumetric/warmup.rs:79:75: replace == with != in VolumetricFeature::warm_pipelines	device	past the early return only a GpuDevice warms the pipelines
 acacia-process-supervisor	crates/acacia-process-supervisor/src/command.rs:180:38: replace match guard Instant::now() < grace && interrupted(deadline, should_cancel).is_none() with false in run_captured	production	Distinguishing the descendant exit grace requires controlling its exit within the uninjectable wall-clock deadline after the root exits.
 acacia-process-supervisor	crates/acacia-process-supervisor/src/lib.rs:313:48: replace && with || in abort_prepared_child	production	After successful root reap, distinguishing the skipped containment check requires a prepared group surviving termination; concrete OS calls expose no failure-injection seam.
 acacia-process-supervisor	crates/acacia-process-supervisor/src/lib.rs:355:26: replace match guard Instant::now() < deadline with true in bounded_reap	production	Reaching the abort deadline requires a child that remains alive after termination; neither the concrete child nor Instant::now can be injected.

@@ -30,8 +30,8 @@ Package: `acacia-post`. Zone: runtime.
 | `pipeline_cache` | `PostPipelineCell`, a build-once pipeline slot keyed by `PostPipelineKey` |
 | `uniforms`, `shader_package` | Uniform structs encoded with `encase`; baked package lookup |
 | `depth_copy`, `hiz` | `DepthCopyFeature`, `HiZBuildFeature` (conservative max-depth pyramid via `cs_down_max` with `COPY_SRC` for occlusion culling) |
-| `ssao`, `ssao_temporal`, `ssr`, `ssr_temporal`, `temporal` | GTAO and SSR passes, their per-view temporal state and reprojection |
-| `volumetric`, `atmosphere_apply` | `VolumetricFeature` (scatter and integrate into a froxel volume), `build_atmosphere_apply` |
+| `ssao`, `ssao_temporal`, `ssr`, `ssr_temporal`, `temporal` | GTAO (`ssao::resources`) and SSR (`ssr::{resources, build, history::SsrSceneHistoryFeature}`) passes, their per-view temporal state and reprojection |
+| `volumetric`, `atmosphere_apply` | `VolumetricFeature` (`volumetric::{resources, pipelines, integrate, build, warmup, uniforms}`), `build_atmosphere_apply` |
 | `dof`, `motion_blur`, `temporal_aa` | `DepthOfFieldFeature`, `MotionBlurFeature`, `TemporalAaFeature` |
 | `exposure` | `ExposureMeterFeature`, `LuminanceHistogram`, `LuminanceMeter`, the frame-end readback and adaptation systems |
 | `camera_effect_availability` | `CameraEffectAvailability`: lens effects off for one view camera |

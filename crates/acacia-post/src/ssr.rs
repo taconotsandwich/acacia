@@ -2,32 +2,28 @@
 //! scene-colour frame. Opaque lighting consumes its confidence through the
 //! shared indirect evaluator; scene colour is never blended by SSR.
 
-use crate::SsrConfig;
-use crate::pipeline_cache::{PostPipelineCell, PostPipelineKey};
-use crate::ssr_temporal::{
-    DISOCCLUSION_TOLERANCE, HISTORY_ENCODED, HIZ_ENCODED, RESOLVE_ENCODED, SsrTemporalState, TRACE_ENCODED,
-};
-use crate::uniforms::{HiZParamsGpu, SsrParamsGpu, SsrTemporalParamsGpu};
-use acacia_ecs::World;
-use acacia_gpu::api::{
-    BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindingResource, ComputePass, ComputePipeline,
-    ComputePipelineDescriptor, PipelineCompilationOptions, PipelineLayoutDescriptor, ShaderModuleDescriptor,
-    TextureView,
-};
-use acacia_gpu::{GpuDevice, GpuError, StreamedBuffer, StreamedBuffers, api::ShaderArtifactPackage};
-use acacia_render::feature::{PipelineSlot, RenderFeature, RenderingPath};
-use acacia_render::graph::RenderGraph;
-use acacia_rhi::{
-    BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BufferBindingType, TextureSampleType,
-    TextureViewDescriptor, TextureViewDimension,
-};
-use acacia_rhi::{BufferUsages, ShaderStages, TextureFormat};
-use glam::Mat4;
+mod build;
+pub mod history;
+mod resources;
+
 use std::sync::Arc;
 
-include!("ssr/resources.rs");
-include!("ssr/history.rs");
-include!("ssr/build.rs");
+use acacia_ecs::World;
+use acacia_gpu::api::{ComputePass, TextureView};
+use acacia_gpu::{GpuDevice, GpuError, StreamedBuffer, StreamedBuffers};
+use acacia_render::feature::{PipelineSlot, RenderFeature, RenderingPath};
+use acacia_render::graph::RenderGraph;
+use acacia_rhi::{BufferUsages, TextureFormat, TextureViewDescriptor};
+use glam::Mat4;
+
+use crate::SsrConfig;
+use crate::pipeline_cache::{PostPipelineCell, PostPipelineKey};
+use crate::ssr_temporal::SsrTemporalState;
+
+use self::resources::{
+    SsrPipelines, SsrShaderPackages, TextureCopyDispatch, build_ssr_copy_pipeline, build_ssr_hiz_pipelines,
+    build_ssr_temporal_pipeline, run_texture_copy,
+};
 
 /// Traces current opaque depth and normal against retained scene radiance.
 pub struct SsrFeature {
@@ -140,7 +136,9 @@ impl RenderFeature for SsrFeature {
         Ok(())
     }
 
-    ssr_build!();
+    fn build(&self, graph: &mut RenderGraph, world: &World) {
+        self.build_passes(graph, world);
+    }
 
     fn is_active(&self) -> bool {
         self.config.enabled

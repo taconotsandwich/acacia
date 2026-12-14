@@ -1,14 +1,25 @@
-struct SsrShaderPackages {
+use acacia_ecs::World;
+use acacia_gpu::api::{
+    BindGroupLayout, ComputePass, ComputePipeline, ComputePipelineDescriptor, PipelineCompilationOptions,
+    PipelineLayoutDescriptor, ShaderModuleDescriptor, TextureView,
+};
+use acacia_gpu::{GpuDevice, GpuError, api::ShaderArtifactPackage};
+use acacia_rhi::{
+    BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BufferBindingType, ShaderStages, TextureFormat,
+    TextureSampleType, TextureViewDimension,
+};
+
+pub(super) struct SsrShaderPackages {
     trace_f16: Option<ShaderArtifactPackage>,
     trace_f32: Option<ShaderArtifactPackage>,
-    hiz: Option<ShaderArtifactPackage>,
-    temporal: Option<ShaderArtifactPackage>,
-    history_copy: Option<ShaderArtifactPackage>,
-    depth_copy: Option<ShaderArtifactPackage>,
+    pub(super) hiz: Option<ShaderArtifactPackage>,
+    pub(super) temporal: Option<ShaderArtifactPackage>,
+    pub(super) history_copy: Option<ShaderArtifactPackage>,
+    pub(super) depth_copy: Option<ShaderArtifactPackage>,
 }
 
 impl SsrShaderPackages {
-    fn from_world(world: &World) -> Self {
+    pub(super) fn from_world(world: &World) -> Self {
         Self {
             trace_f16: crate::shader_package::fixed(world, "ssr_f16"),
             trace_f32: crate::shader_package::fixed(world, "ssr_f32"),
@@ -19,7 +30,7 @@ impl SsrShaderPackages {
         }
     }
 
-    fn trace(&self, supports_f16: bool) -> Option<&ShaderArtifactPackage> {
+    pub(super) fn trace(&self, supports_f16: bool) -> Option<&ShaderArtifactPackage> {
         if supports_f16 {
             self.trace_f16.as_ref()
         } else {
@@ -28,13 +39,13 @@ impl SsrShaderPackages {
     }
 }
 
-struct SsrPipelines {
-    ssr_layout: BindGroupLayout,
-    ssr_pipeline: ComputePipeline,
+pub(super) struct SsrPipelines {
+    pub(super) ssr_layout: BindGroupLayout,
+    pub(super) ssr_pipeline: ComputePipeline,
 }
 
 impl SsrPipelines {
-    fn build(gpu: &GpuDevice, trace_package: &ShaderArtifactPackage) -> Result<Self, GpuError> {
+    pub(super) fn build(gpu: &GpuDevice, trace_package: &ShaderArtifactPackage) -> Result<Self, GpuError> {
         let uint_tex = |binding| BindGroupLayoutEntry {
             binding,
             visibility: ShaderStages::COMPUTE,
@@ -77,34 +88,34 @@ impl SsrPipelines {
 
 const SSR_HIZ_MAX_MIPS: u32 = 10;
 
-fn ssr_hiz_mip_count(width: u32, height: u32) -> u32 {
+pub(super) fn ssr_hiz_mip_count(width: u32, height: u32) -> u32 {
     crate::hiz::mip_level_count(width, height, SSR_HIZ_MAX_MIPS)
 }
 
-fn ssr_hiz_mip_offset(width: u32, height: u32, level: u32) -> u32 {
+pub(super) fn ssr_hiz_mip_offset(width: u32, height: u32, level: u32) -> u32 {
     crate::hiz::mip_offset_elements(width, height, level)
 }
 
-fn ssr_hiz_buffer_size(width: u32, height: u32, levels: u32) -> u64 {
+pub(super) fn ssr_hiz_buffer_size(width: u32, height: u32, levels: u32) -> u64 {
     crate::hiz::pyramid_buffer_size(width, height, levels)
 }
 
-fn build_ssr_temporal_pipeline(
+pub(super) fn build_ssr_temporal_pipeline(
     gpu: &GpuDevice,
     shader_package: &ShaderArtifactPackage,
 ) -> Result<(BindGroupLayout, ComputePipeline), GpuError> {
     crate::temporal::create_temporal_resolve_pipeline(gpu, "ssr_temporal", TextureFormat::Rgba16Float, shader_package)
 }
 
-struct TextureCopyDispatch<'a> {
-    src: &'a TextureView,
-    dst: &'a TextureView,
-    extent: [u32; 2],
-    format: TextureFormat,
-    shader_package: &'a ShaderArtifactPackage,
+pub(super) struct TextureCopyDispatch<'a> {
+    pub(super) src: &'a TextureView,
+    pub(super) dst: &'a TextureView,
+    pub(super) extent: [u32; 2],
+    pub(super) format: TextureFormat,
+    pub(super) shader_package: &'a ShaderArtifactPackage,
 }
 
-fn build_ssr_copy_pipeline(
+pub(super) fn build_ssr_copy_pipeline(
     gpu: &GpuDevice,
     shader_package: &ShaderArtifactPackage,
     format: TextureFormat,
@@ -112,7 +123,7 @@ fn build_ssr_copy_pipeline(
     crate::temporal::create_history_copy_pipeline(gpu, "ssr_history_copy", format, shader_package)
 }
 
-fn run_texture_copy(
+pub(super) fn run_texture_copy(
     gpu: &GpuDevice,
     pass: &mut ComputePass<'_>,
     dispatch: TextureCopyDispatch<'_>,
@@ -138,7 +149,7 @@ fn run_texture_copy(
     )
 }
 
-fn build_ssr_hiz_pipelines(
+pub(super) fn build_ssr_hiz_pipelines(
     gpu: &GpuDevice,
     shader_package: &ShaderArtifactPackage,
 ) -> Result<(BindGroupLayout, ComputePipeline, ComputePipeline), GpuError> {

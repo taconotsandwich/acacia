@@ -26,15 +26,6 @@ acacia-light3d	crates/acacia-light3d/src/lighting_lookup/ltc/block_3.rs	generate
 acacia-material	bindings/output/pbr_parameters.rs	generated
 acacia-physics2d-ffi	crates/acacia-physics2d-ffi/src/ffi_types_physics2d.rs	generated
 acacia-physics3d-ffi	crates/acacia-physics3d-ffi/src/ffi_types_physics3d.rs	generated
-acacia-post	crates/acacia-post/src/ssao/resources.rs	included
-acacia-post	crates/acacia-post/src/ssr/build.rs	included
-acacia-post	crates/acacia-post/src/ssr/history.rs	included
-acacia-post	crates/acacia-post/src/ssr/resources.rs	included
-acacia-post	crates/acacia-post/src/volumetric/build.rs	included
-acacia-post	crates/acacia-post/src/volumetric/integrate.rs	included
-acacia-post	crates/acacia-post/src/volumetric/pipelines.rs	included
-acacia-post	crates/acacia-post/src/volumetric/resources.rs	included
-acacia-post	crates/acacia-post/src/volumetric/warmup.rs	included
 acacia-render2d	crates/acacia-render2d/src/pipeline/shader_variants.rs	included
 acacia-render2d	crates/acacia-render2d/src/render_feature/feature.rs	included
 acacia-render2d	crates/acacia-render2d/src/render_feature/sprite_batch.rs	included

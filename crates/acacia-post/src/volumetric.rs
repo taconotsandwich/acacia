@@ -10,35 +10,25 @@
 //! 3. `"atmosphere_apply"` – samples the volume at each pixel's depth and
 //!    blends the fog over the lit scene in `"hdr"`.
 
+mod build;
+mod integrate;
+mod pipelines;
+mod resources;
+mod uniforms;
+mod warmup;
+
 use std::sync::Arc;
 
-use acacia_core::{CompareFunction, FilterMode};
 use acacia_ecs::World;
-use acacia_gpu::api::{
-    BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindingResource, Buffer, BufferInitDescriptor,
-    ComputePipeline, ComputePipelineDescriptor, PipelineCompilationOptions, PipelineLayoutDescriptor, Sampler,
-    ShaderModuleDescriptor, TextureView,
-};
-use acacia_gpu::{GpuDevice, GpuError, StreamedBuffer, api::ShaderArtifactPackage};
-use acacia_light3d::shadow::ShadowUniformBuffer;
-use acacia_render::ResourceSizing;
-use acacia_render::camera::CurrentRenderCameraOutput;
+use acacia_gpu::StreamedBuffer;
 use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::graph::RenderGraph;
-use acacia_render3d::render_camera3d;
-use acacia_rhi::{
-    BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BufferBindingType, SamplerBindingType,
-    SamplerDescriptor, StorageTextureAccess, TextureDescriptor, TextureSampleType, TextureViewDescriptor,
-    TextureViewDimension,
-};
-use acacia_rhi::{BufferUsages, Extent3d, ShaderStages, TextureDimension, TextureFormat, TextureUsages};
-use glam::{Mat4, UVec3, Vec2};
-
-mod uniforms;
-use uniforms::*;
+use acacia_rhi::BufferUsages;
 
 use crate::VolumetricConfig;
-use crate::pipeline_cache::{PostPipelineCell, PostPipelineKey};
+use crate::pipeline_cache::PostPipelineCell;
+
+use self::pipelines::{VolumetricClusterParamsPipeline, VolumetricIntegratePipeline, VolumetricScatterPipeline};
 
 /// Froxel-based volumetric fog and god rays.
 ///
@@ -82,12 +72,6 @@ impl Default for VolumetricFeature {
     }
 }
 
-include!("volumetric/resources.rs");
-include!("volumetric/pipelines.rs");
-include!("volumetric/integrate.rs");
-include!("volumetric/build.rs");
-include!("volumetric/warmup.rs");
-
 impl RenderFeature for VolumetricFeature {
     fn in_capture(&self) -> bool {
         false
@@ -121,7 +105,9 @@ impl RenderFeature for VolumetricFeature {
         self.warm_pipelines(world)
     }
 
-    volumetric_build!();
+    fn build(&self, graph: &mut RenderGraph, world: &World) {
+        self.build_passes(graph, world);
+    }
 
     fn is_active(&self) -> bool {
         self.config.enabled

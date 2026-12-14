@@ -169,7 +169,10 @@ impl Plugin for UnlitPlugin {
             .filter_map(|id| pipeline.feature_index(id))
             .min()
             .expect("LitPlugin registers a scene/post boundary");
-        pipeline.insert_feature(history_index, Box::new(acacia_post::ssr::SsrSceneHistoryFeature));
+        pipeline.insert_feature(
+            history_index,
+            Box::new(acacia_post::ssr::history::SsrSceneHistoryFeature),
+        );
 
         app.schedule.add_exclusive_system_to_set(
             Phase::PreRender,
