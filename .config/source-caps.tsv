@@ -29,8 +29,6 @@ crates/acacia-acceptance/src/scenario/reviewed_cli/support/local_registry.rs	-	1
 crates/acacia-acceptance/src/scenario/reviewed_editor.rs	-	1
 crates/acacia-acceptance/src/scenario/reviewed_input/oracle.rs	-	1
 crates/acacia-acceptance/src/scenario/reviewed_managed/field.rs	-	1
-crates/acacia-acceptance/src/scenario/reviewed_managed_sdk.rs	-	1
-crates/acacia-acceptance/src/scenario/reviewed_managed_sdk/fixture.rs	-	2
 crates/acacia-acceptance/src/scenario/reviewed_runtime/observations.rs	-	1
 crates/acacia-acceptance/src/scenario/reviewed_rust_facade.rs	-	3
 crates/acacia-acceptance/src/scenario/reviewed_semantic_ui.rs	-	3
