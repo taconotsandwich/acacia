@@ -347,6 +347,13 @@ isolation-nostd-host-bare-build:
 isolation-nostd-host-bare-tripwire: isolation-nostd-host-bare-build
     grep -q -a acacia_host_init target/acacia-dev/nostd-host/bare/staged/libacacia_host.a
 
+# no_std desktop and bare releases built and verified through the shipped CLI
+[private, group("feature-isolation")]
+[metadata("id=isolation.cli-nostd-export", "timeout=1800", "host=no-std", "resource=acacia-cli-bin", "kind=libtest")]
+[metadata("fixtures=import-worker")]
+isolation-cli-nostd-export: import-fixture-worker
+    cargo test --no-fail-fast --locked -p acacia-cli --no-default-features --features build,scripting-rs --test integration -- nostd_export:: --ignored --nocapture
+
 # runtime render3d-without-animation link
 [private, group("feature-isolation")]
 [metadata("id=isolation.runtime-render3d-build", "timeout=600", "host=per-host", "packages=acacia-rendering3d")]

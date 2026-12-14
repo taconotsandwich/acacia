@@ -2,6 +2,8 @@
 
 #[cfg(feature = "build")]
 mod android_export;
+#[cfg(all(feature = "build", feature = "acacia-core"))]
+mod build_requests;
 #[allow(dead_code)]
 mod cli_support;
 mod command_output;
@@ -25,6 +27,12 @@ mod linux_editor_hierarchy;
 mod linux_export;
 mod net_impairment_readiness;
 mod network_manifest;
+#[cfg(all(
+    any(target_os = "macos", target_os = "linux"),
+    feature = "build",
+    feature = "scripting-rs"
+))]
+mod nostd_export;
 #[cfg(all(feature = "build", feature = "acacia-persistence", feature = "scripting-rs"))]
 mod persistence;
 mod pkg_install;
