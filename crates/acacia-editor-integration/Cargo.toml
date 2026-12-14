@@ -243,6 +243,7 @@ acacia-ui = [
     "dep:acacia-ui",
     "acacia-ui/test-support",
     "dep:acacia-ui-api",
+    "dep:acacia-ui-authoring",
     "dep:acacia-ui-compiler",
     "dep:acacia-ui-core",
     "dep:acacia-ui-script",
@@ -276,6 +277,7 @@ acacia-video = [
     "acacia-runtime/acacia-video",
     "acacia-editor-manifest?/editor-package-acacia-video",
     "acacia-editor-shaders?/acacia-video",
+    "dep:acacia-video",
 ]
 acacia-physics = [
     "acacia-core",
@@ -503,10 +505,12 @@ acacia-test = { path = "../acacia-test", features = ["native"], optional = true 
 acacia-tween = { path = "../acacia-tween", default-features = false, optional = true }
 acacia-ui = { path = "../acacia-ui", default-features = false, optional = true }
 acacia-ui-api = { path = "../acacia-ui-api", optional = true }
+acacia-ui-authoring = { path = "../acacia-ui-authoring", optional = true }
 acacia-ui-compiler = { path = "../acacia-ui-compiler", features = ["authoring"], optional = true }
 acacia-ui-core = { path = "../acacia-ui-core", default-features = false, features = ["authoring"], optional = true }
 acacia-ui-mount = { path = "../acacia-ui-mount", optional = true }
 acacia-ui-script = { path = "../acacia-ui-script", optional = true }
+acacia-video = { path = "../acacia-video", default-features = false, features = ["authoring"], optional = true }
 acacia-window = { path = "../acacia-window", default-features = false, optional = true }
 
 [target.'cfg(unix)'.dependencies]

@@ -129,6 +129,8 @@ mod timeline_animation3d;
     feature = "acacia-rendering3d"
 ))]
 mod ui_ux_snapshots;
+#[cfg(all(unix, feature = "acacia-ui", feature = "acacia-video"))]
+mod ui_video_source;
 
 #[cfg(all(unix, feature = "editor-shell"))]
 #[allow(dead_code)]

@@ -80,7 +80,6 @@ acacia-ui-authoring = { path = "../acacia-ui-authoring" }
 acacia-ui-text = { path = "../acacia-ui-text" }
 acacia-audio = { path = "../acacia-audio", features = ["test-support"] }
 acacia-loader = { path = "../acacia-loader", features = ["authoring"] }
-acacia-ui-editor = { path = "../acacia-ui-editor", default-features = false }
 acacia-render = { path = "../acacia-render", features = ["shader-authoring"] }
 acacia-rhi = { path = "../acacia-rhi" }
 acacia-shader = { path = "../acacia-shader" }

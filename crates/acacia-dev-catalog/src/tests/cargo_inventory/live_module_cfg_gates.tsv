@@ -58,6 +58,7 @@ acacia-editor-integration	integration	terrain_shape_tool	all(+acacia-terrain2d,+
 acacia-editor-integration	integration	tilemap_palette	all(+acacia-tilemap3d,+editor-shell)
 acacia-editor-integration	integration	timeline_animation3d	all(+acacia-animation3d,+acacia-timeline,+import-worker-fixtures)
 acacia-editor-integration	integration	ui_ux_snapshots	all(+acacia-rendering3d,+acacia-ui,+import-worker-fixtures)
+acacia-editor-integration	integration	ui_video_source	all(+acacia-ui,+acacia-video)
 acacia-fbx	integration	mesh_feature	+mesh
 acacia-fbx	integration	no_mesh_feature	-mesh
 acacia-graph-editor	integration	host	+host
@@ -217,7 +218,6 @@ acacia-vfx-shader-aot	integration	vfx_fixture	+acacia-particles3d
 acacia-vfx-shader-aot	integration	vfx_parity_shared	any(+acacia-particles2d,+acacia-particles3d)
 acacia-vfx-shader-aot	integration	vfx_particles	+acacia-particles3d
 acacia-vfx-shader-aot	integration	vfx_particles_2d	+acacia-particles2d
-acacia-video	integration	ui_video_source	+ui
 acacia-video	integration	video_presentation	+ui
 acacia-world-view-integration	integration	world_view_rendering2d_environment3d	all(+acacia-environment3d,+acacia-rendering2d)
 acacia-world-view-integration	integration	world_view_rendering2d_post	all(+acacia-post,+acacia-rendering2d)

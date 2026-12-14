@@ -167,12 +167,18 @@ fn warning_recipes_cover_workspace_packages_and_gated_targets() {
         for (name, package) in &inventory.packages {
             if packages.contains(name) {
                 let mut features = BTreeSet::new();
-                for gate in package
-                    .targets
-                    .iter()
-                    .flat_map(|target| target.module_feature_gates.values())
-                {
-                    enabling_features(&gate.predicate, &mut features);
+                for target in &package.targets {
+                    for gate in target.module_feature_gates.values() {
+                        enabling_features(&gate.predicate, &mut features);
+                    }
+                    for gate in target
+                        .ungated_tests
+                        .iter()
+                        .chain(target.module_feature_gates.values().flat_map(|module| &module.tests))
+                        .filter_map(|test| test.gate.as_ref())
+                    {
+                        enabling_features(gate, &mut features);
+                    }
                 }
                 module_gated.extend(features.iter().map(|feature| format!("{name}/{feature}")));
             }
