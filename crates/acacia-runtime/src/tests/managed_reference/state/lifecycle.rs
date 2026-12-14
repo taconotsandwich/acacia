@@ -207,5 +207,99 @@ fn managed_reference_lifecycle_survives_clone_reload_and_node_round_trip() {
     MANAGED_REFERENCE_COLLECTION_MODE.store(0, Ordering::SeqCst);
 }
 
+#[cfg(not(target_arch = "wasm32"))]
+#[test]
+fn managed_two_frame_self_destroy_lifecycle_fires_exact_sequence_and_tears_down() {
+    const SCRIPT_NAME: &str = "ScriptTestAssembly.SelfDestroyLifecycleScript";
+
+    let _managed_play_guard = crate::managed_scripts::test_support::enter_managed_play_test();
+    crate::retain_managed_pinvoke_exports();
+    let scripts_dir = build_managed_reference_scripts();
+
+    let trace_dir = tempfile::tempdir().expect("temp trace dir");
+    let trace_path = trace_dir.path().join("lifecycle.bin");
+    let trace_str = trace_path.to_str().expect("UTF-8 trace path").to_owned();
+
+    let mut app = acacia_app::App::new();
+    app.add_plugins(acacia_app::MinimalPlugins);
+    app.add_plugin(acacia_node::NodePlugin);
+    app.add_plugin(acacia_script_cs::ScriptingPlugin);
+    crate::install_pending_script_attach_pass(&mut app);
+    app.add_resource(acacia_ecs::FixedTimestep::with_fixed_delta(1.0 / 60.0));
+
+    let entity = acacia_node::create_node(&mut app.world, acacia_node::NodeDimension::D3);
+    let mut authored = acacia_binary::Table::new();
+    authored.insert("TracePath".to_string(), acacia_binary::Value::String(trace_str));
+    let mut pending = acacia_script_fields::PendingScriptFields::default();
+    pending.insert_authored_fields(
+        SCRIPT_NAME.to_string(),
+        acacia_binary::binary_value::encode_table(&authored).unwrap(),
+    );
+    acacia_script_fields::PendingScriptFields::register(&mut app.world);
+    app.world.add_component(entity, pending);
+
+    assert!(crate::setup_managed_play(&mut app, scripts_dir.path(), &[]).expect("setup managed play"));
+    assert!(crate::managed_play_is_loaded(&app.world));
+    assert!(
+        app.world
+            .get_resource::<acacia_script_cs::dispatch::ScriptDispatcher>()
+            .is_some_and(|d| d.dispatch_packet.is_some())
+    );
+    assert!(
+        app.world
+            .get_resource::<acacia_script_cs::data_dispatch::DataDispatcher>()
+            .is_some_and(|d| d.load.is_some() && d.evict.is_some() && d.reload.is_some())
+    );
+    assert!(
+        app.world
+            .get_resource::<acacia_script_cs::dispatch::ManagedPlayDispatcher>()
+            .is_some()
+    );
+
+    let type_id = {
+        let field_map = app
+            .world
+            .resource::<acacia_script_fields::field_map::FieldMapResource>();
+        acacia_scripting_core::script_host::ScriptTypeId(
+            field_map
+                .get_by_name(SCRIPT_NAME)
+                .expect("SelfDestroyLifecycleScript metadata")
+                .type_id,
+        )
+    };
+
+    for _ in 0..2 {
+        app.world
+            .resource_mut::<acacia_app::Time>()
+            .advance_seconds_before_schedule(1.0 / 60.0);
+        app.world.resource_mut::<acacia_ecs::FixedTimestep>().delta_secs = 1.0 / 60.0;
+        app.update();
+    }
+
+    assert_eq!(
+        std::fs::read(&trace_path).expect("read lifecycle trace"),
+        vec![1, 2, 3, 4, 5, 6, 7],
+        "expected Awake(1), OnEnable(2), Start(3), Update1(4), Update2(5), OnDisable(6), OnDestroy(7)"
+    );
+    assert!(
+        app.world
+            .resource::<acacia_scripting_core::ManagedScriptStore>()
+            .get(entity, type_id)
+            .is_none(),
+        "self-destroyed script must leave ManagedScriptStore empty for its entity"
+    );
+    assert_eq!(
+        crate::teardown_managed_play(&mut app.world).expect("teardown managed play"),
+        0
+    );
+    assert!(!crate::managed_play_is_loaded(&app.world));
+    assert_eq!(
+        app.world
+            .get_resource::<acacia_scripting_core::ManagedScriptStore>()
+            .map_or(0, |s| s.len()),
+        0
+    );
+}
+
 #[cfg(feature = "input-maps")]
 include!("input_lifecycle.rs");
