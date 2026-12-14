@@ -19,6 +19,7 @@ use support::*;
 mod press_focus;
 mod timeline;
 mod timeline_keys;
+mod timeline_rendering;
 mod timeline_tracks;
 mod tween;
 

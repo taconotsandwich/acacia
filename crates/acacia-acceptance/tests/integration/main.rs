@@ -239,13 +239,6 @@ mod tilemap_physics2d;
     feature = "import-worker-fixtures"
 ))]
 mod timeline_animation3d;
-#[cfg(all(
-    unix,
-    feature = "acacia-editor",
-    feature = "acacia-timeline",
-    feature = "acacia-rendering"
-))]
-mod timeline_rendering;
 #[cfg(all(feature = "acacia-water", feature = "acacia-physics3d"))]
 mod water_physics3d;
 
