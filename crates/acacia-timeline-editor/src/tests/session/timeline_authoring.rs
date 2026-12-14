@@ -464,3 +464,31 @@ fn field_target_requires_selected_marker_and_add_key_uses_clip_local_time() {
         shot.key_times()
     );
 }
+
+#[test]
+fn timeline_add_track_of_type_selects_only_registered_tracks() {
+    let mut shot = Shot::new();
+    let clip = shot.add_clip("TransformPosition");
+    let before = shot.session.snapshot().timeline_selection;
+    assert_eq!(before.track, clip.track_id);
+    assert_eq!(before.clip, clip.id);
+
+    let added = shot.session.timeline_add_track_of_type("TransformPosition");
+    assert!(added.is_success(), "{added:?}");
+    assert_eq!(shot.view().tracks.len(), 2);
+
+    let after = shot.session.snapshot().timeline_selection;
+    assert_eq!(after.track, before.track);
+    assert_eq!(after.clip, before.clip);
+}
+
+#[test]
+fn published_timeline_panel_rebuilds_snapshot_without_reading_disk() {
+    let shot = Shot::new();
+    let published = shot.session.publish_snapshot();
+    assert!(published.timeline_panel.is_some());
+
+    std::fs::remove_file(&shot.source).unwrap();
+    let rebuilt = shot.session.snapshot_from_published_files();
+    assert_eq!(rebuilt.timeline_panel, published.timeline_panel);
+}

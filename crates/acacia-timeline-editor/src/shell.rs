@@ -409,3 +409,7 @@ impl ShellPanel for Timeline {
         Timeline::publish(self, commands, document, generation, snapshot, elements, collections);
     }
 }
+
+#[cfg(test)]
+#[path = "tests/shell.rs"]
+mod tests;

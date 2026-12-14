@@ -444,3 +444,96 @@ fn timeline_toolbar_ruler_and_gutter_match_panel_layout() {
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }
+
+#[test]
+fn timeline_commands_do_not_apply_while_bounds_are_zero() {
+    let (_temp, mut app, thread, entity, source) = project_fixture();
+    let before = std::fs::read(&source).unwrap();
+    let add_track = {
+        let store = app.world.resource::<UiDocumentStore>();
+        let document = store.get(entity).unwrap();
+        let node = document
+            .resolve(document.element_handle("timeline-add-track").unwrap())
+            .unwrap();
+        acacia_ui_mount::UiActionSource::new(document, node)
+    };
+    asset_preview::show(&mut app, "timeline", "assets");
+    {
+        let queue = app.world.resource_mut::<acacia_events::EngineEventQueue>();
+        queue.begin_frame();
+        let mut stream = acacia_ui_mount::UiActionSink::new(queue);
+        let payload = acacia_ui_api::UiActionPayload::new(acacia_ui_api::UiActionPayloadData::Command(
+            acacia_ui_api::UiActionCommand {
+                action: acacia_ui_api::UiActionId::from_name("timeline-add-track"),
+                argument: acacia_ui_api::UiOptionValue::none(),
+            },
+        ));
+        assert!(stream.push(
+            entity,
+            add_track,
+            0,
+            acacia_ui_api::UiEventId::Command.at(acacia_ui_api::UiEventPhase::End),
+            acacia_ui_api::UiActionModifiers::EMPTY,
+            payload,
+        ));
+    }
+    run_until_idle(&mut app);
+
+    let snapshot = thread.handle().read().snapshot;
+    let view = snapshot.timeline_panel.as_ref().unwrap();
+    assert!(view.tracks.is_empty(), "hidden panel must ignore timeline commands");
+    assert_eq!(std::fs::read(&source).unwrap(), before);
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}
+
+fn clip_rect_at(
+    app: &App,
+    thread: &SessionThread,
+    entity: acacia_core::Entity,
+    index: usize,
+) -> acacia_ui_api::UiElementRect {
+    let snapshot = thread.handle().read().snapshot;
+    let clip = &snapshot.timeline_panel.as_ref().unwrap().clips[index];
+    let key = format!("{}:{}{}", clip.track_id.len(), clip.track_id, clip.id);
+    item_rect(app, entity, "timeline-clips", &key, "timeline-clip-body")
+}
+
+#[test]
+fn dragging_a_clip_updates_only_its_own_presented_position() {
+    let (_temp, mut app, thread, entity, _source) = project_fixture();
+    add_clip(&mut app, entity);
+    let add_clip_btn = menus::point(&app, entity, "timeline-add-clip", None);
+    click_at(&mut app, add_clip_btn);
+
+    let first_before = clip_rect_at(&app, &thread, entity, 0);
+    let second_before = clip_rect_at(&app, &thread, entity, 1);
+    let start = [
+        first_before.x + first_before.width.get() / 2.0,
+        first_before.y + first_before.height.get() / 2.0,
+    ];
+    let end = [start[0] + scale(&app, entity), start[1]];
+    pointer_frame(&mut app, start, true);
+    pointer_frame(&mut app, end, true);
+    run_until_idle(&mut app);
+
+    let first_during = clip_rect_at(&app, &thread, entity, 0);
+    let second_during = clip_rect_at(&app, &thread, entity, 1);
+    assert!(
+        (first_during.x - (first_before.x + scale(&app, entity))).abs() < 1.0,
+        "dragged clip must move during preview: before={}, during={}",
+        first_before.x,
+        first_during.x
+    );
+    assert!(
+        (second_during.x - second_before.x).abs() < 0.1,
+        "sibling clip must keep its position during preview: before={}, during={}",
+        second_before.x,
+        second_during.x
+    );
+
+    pointer_frame(&mut app, end, false);
+    run_until_idle(&mut app);
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}

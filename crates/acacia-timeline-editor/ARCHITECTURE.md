@@ -94,7 +94,9 @@ Package: `acacia-timeline`. Zone: tooling.
 - `src/tests/project/`: document round trips, track and clip structure,
   keys, sampling and reimport history. `src/tests/session/`: authoring,
   gestures, asset history, the preview, and a golden document per track
-  type that the managed tests load.
+  type that the managed tests load. `src/tests/shell.rs` and
+  `src/tests/shell_tween.rs` (with `shell`): panel bounds clamping,
+  published pixel coordinates, and tween cancellation.
 - `tests/integration/main.rs` (needs `shell`): the mounted panel with
   toolbar and clip gestures on source history, drags across focus and
   reload, keys and markers, a registered track type, non-timeline asset
