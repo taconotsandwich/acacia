@@ -95,9 +95,11 @@ name. `emit_model` writes the assets.
 ## Testing
 
 - `src/tests/` covers the frontend (cameras, multiple scenes, Draco
-  diagnostics, texture transforms, material extensions, cubic spline
-  sampling), URI decoding, input analysis and confinement, the
-  disabled animation package and the ATEX bake through the wrapper.
+  diagnostics, texture transforms, material extensions, color space
+  diagnostics, triangle strip conversion, mesh labels, native and cubic
+  spline sampling), URI decoding, input analysis and confinement, the
+  registered importer wrapper, the disabled animation package and the ATEX
+  bake through the wrapper.
 - `tests/integration/` imports the files in `tests/fixtures/` and GLB
   documents built in `tests/integration/main.rs` end to end: node and
   morph animation, bone ordering, external inputs; `mesh_feature`

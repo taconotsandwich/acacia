@@ -321,3 +321,36 @@ fn embedded_texture_is_compressed_to_atex_through_wrapper() {
     fs::remove_dir_all(&source_dir).ok();
     fs::remove_dir_all(&cache_dir).ok();
 }
+
+#[test]
+fn registered_importer_analyze_reports_external_inputs() {
+    let dir = make_temp_dir();
+    let asset_root = dir.canonicalize().expect("canonical asset root");
+    let source = asset_root.join("scene.gltf");
+    let buffer = asset_root.join("geometry.bin");
+    fs::write(&buffer, [0u8; 4]).expect("write external buffer");
+    fs::write(
+        &source,
+        r#"{"asset":{"version":"2.0"},"buffers":[{"uri":"geometry.bin","byteLength":4}]}"#,
+    )
+    .expect("write gltf");
+
+    let asset_id = AssetId::new();
+    let source_key = acacia_asset::AssetKey::project("assets/scene.gltf").unwrap();
+    let registered = importer(true);
+    let request = acacia_asset::ImportAnalyzeRequest::new(
+        asset_id,
+        source_key.clone(),
+        source.to_string_lossy().into_owned(),
+        asset_root.to_string_lossy().into_owned(),
+        registered.settings_schema().defaults(),
+        acacia_asset::ImportTarget::default(),
+        [(source_key, asset_id)].into_iter().collect(),
+    )
+    .unwrap();
+
+    let analysis = registered.analyze(&request).expect("analyze gltf");
+    assert_eq!(analysis.source_inputs(), &[buffer]);
+
+    fs::remove_dir_all(&dir).ok();
+}
