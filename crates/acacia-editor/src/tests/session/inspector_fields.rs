@@ -841,3 +841,48 @@ fn inspect_query_intersects_shared_components_by_descriptor_identity_and_reads_e
         Some(&EditorHostValue::Bool(false))
     );
 }
+
+#[test]
+fn multi_select_collapses_differing_comma_text_fields_without_splitting_channels() {
+    let mut descriptor = acacia_api_desc::component_descriptor!(
+        acacia_api_desc::DescriptorKey::new("acacia.test.TextHost").unwrap(),
+        "TextHost",
+        "Text Host",
+        acacia_api_desc::ComponentCategory::Custom("test".into()),
+        acacia_api_desc::ComponentClassification::authoring(),
+        acacia_api_desc::ComponentDimension::Any,
+    );
+    descriptor.fields.push(acacia_api_desc::field_descriptor!(
+        "label",
+        "Label",
+        acacia_api_desc::FieldType::String
+    ));
+    let mut manifest = acacia_api_manifest::DescriptorManifest::new();
+    manifest.components = vec![descriptor];
+    let mut state = EditorState::default();
+    state.set_project("MultiText", "/tmp/inspector-multi-text", "Loaded");
+    state.set_component_manifest(manifest);
+    state.set_nodes(vec![Node::new("a", "A"), Node::new("b", "B")]);
+    let mut session = EditorSession::from_state(state);
+
+    assert!(session.attach_component_to_node("a", "TextHost").is_success());
+    assert!(session.attach_component_to_node("b", "TextHost").is_success());
+    assert!(
+        session
+            .set_node_component_field("a", "TextHost", "label", "alpha, beta")
+            .is_success()
+    );
+    assert!(
+        session
+            .set_node_component_field("b", "TextHost", "label", "alpha, gamma")
+            .is_success()
+    );
+
+    session.select_nodes(&["a".to_string(), "b".to_string()]);
+    let label_row = panel(&session)
+        .rows
+        .into_iter()
+        .find(|row| row.component == "TextHost" && row.field_key == "label")
+        .unwrap();
+    assert_eq!(label_row.value, "-");
+}
