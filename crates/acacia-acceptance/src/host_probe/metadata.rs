@@ -101,7 +101,6 @@ impl FromStr for AcceptanceEnvironment {
 pub enum PlatformTarget {
     AndroidArm64,
     WebWasm32,
-    Windows,
     Ios,
     Android,
 }
@@ -111,7 +110,6 @@ impl PlatformTarget {
         match value {
             "android-arm64" => Some(Self::AndroidArm64),
             "web-wasm32" => Some(Self::WebWasm32),
-            "windows" => Some(Self::Windows),
             "ios" => Some(Self::Ios),
             "android" => Some(Self::Android),
             _ => None,
@@ -123,7 +121,6 @@ impl PlatformTarget {
         match self {
             Self::AndroidArm64 => "android-arm64",
             Self::WebWasm32 => "web-wasm32",
-            Self::Windows => "windows",
             Self::Ios => "ios",
             Self::Android => "android",
         }
@@ -299,16 +296,9 @@ pub(crate) fn platform_binding_violations(
         violations.push("`@capability:web-toolchain` requires `@target:web-wasm32`".to_owned());
     }
     if capabilities.contains(&ScenarioCapability::TargetDevice)
-        && !matches!(
-            platform_target,
-            Some(PlatformTarget::Windows | PlatformTarget::Ios | PlatformTarget::Android)
-        )
+        && !matches!(platform_target, Some(PlatformTarget::Ios | PlatformTarget::Android))
     {
-        violations.push(
-            "`@capability:target-device` requires `@target:windows`, `@target:ios`, or \
-             `@target:android`"
-                .to_owned(),
-        );
+        violations.push("`@capability:target-device` requires `@target:ios` or `@target:android`".to_owned());
     }
     let required = required_adapter_capabilities(adapters, platform_target);
     let optional = optional_adapter_capabilities(adapters, platform_target);
@@ -354,7 +344,7 @@ fn required_adapter_capabilities(
     if adapters.iter().any(|adapter| {
         matches!(
             adapter,
-            ScenarioAdapter::EditorSession | ScenarioAdapter::EditorNdjsonProcess | ScenarioAdapter::EditorUi
+            ScenarioAdapter::EditorSession | ScenarioAdapter::EditorNdjsonProcess
         )
     }) {
         required.insert(ScenarioCapability::UnixEditorHost);
@@ -373,7 +363,7 @@ fn required_adapter_capabilities(
             Some(PlatformTarget::WebWasm32) => {
                 required.insert(ScenarioCapability::WebToolchain);
             }
-            Some(PlatformTarget::Windows | PlatformTarget::Ios | PlatformTarget::Android) | None => {}
+            Some(PlatformTarget::Ios | PlatformTarget::Android) | None => {}
         }
     }
     required
@@ -384,12 +374,10 @@ fn optional_adapter_capabilities(
     platform_target: Option<PlatformTarget>,
 ) -> BTreeSet<ScenarioCapability> {
     let mut optional = BTreeSet::new();
-    if adapters.iter().any(|adapter| {
-        matches!(
-            adapter,
-            ScenarioAdapter::RuntimePlay | ScenarioAdapter::EditorUi | ScenarioAdapter::CliProcess
-        )
-    }) {
+    if adapters
+        .iter()
+        .any(|adapter| matches!(adapter, ScenarioAdapter::RuntimePlay | ScenarioAdapter::CliProcess))
+    {
         optional.insert(ScenarioCapability::CompleteDescendantContainment);
     }
     if adapters.contains(&ScenarioAdapter::RuntimePlay) {
@@ -402,10 +390,7 @@ fn optional_adapter_capabilities(
         optional.insert(ScenarioCapability::UnixEditorHost);
     }
     if adapters.contains(&ScenarioAdapter::PlatformBuild)
-        && matches!(
-            platform_target,
-            Some(PlatformTarget::Windows | PlatformTarget::Ios | PlatformTarget::Android)
-        )
+        && matches!(platform_target, Some(PlatformTarget::Ios | PlatformTarget::Android))
     {
         optional.insert(ScenarioCapability::TargetDevice);
     }

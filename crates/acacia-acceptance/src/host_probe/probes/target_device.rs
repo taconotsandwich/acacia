@@ -2,13 +2,11 @@ use std::path::PathBuf;
 
 use super::{
     ANDROID_TARGET_DEVICE_PROBE_ID, ConcreteProbeResult, ExecutionTarget, IOS_TARGET_DEVICE_PROBE_ID,
-    TargetDeviceOwner, WINDOWS_TARGET_DEVICE_PROBE_ID,
+    TargetDeviceOwner,
     android::android_adb,
     toolchain::{HostProbeSystem, ProbeIssue, ProbeSystem},
 };
-use crate::{
-    ANDROID_DEVICE_ID_ENV, IOS_DEVICE_ID_ENV, PlatformTarget, TARGET_DEVICE_RUNNER_PATH_ENV, WINDOWS_DEVICE_ID_ENV,
-};
+use crate::{ANDROID_DEVICE_ID_ENV, IOS_DEVICE_ID_ENV, PlatformTarget, TARGET_DEVICE_RUNNER_PATH_ENV};
 
 pub(super) fn target_device_probe(
     execution_target: ExecutionTarget,
@@ -118,12 +116,6 @@ fn target_identity(
     execution_target: ExecutionTarget,
 ) -> Result<(PlatformTarget, &'static str, &'static str, &'static str), String> {
     match execution_target.platform_target() {
-        Some(PlatformTarget::Windows) => Ok((
-            PlatformTarget::Windows,
-            WINDOWS_TARGET_DEVICE_PROBE_ID,
-            "Windows",
-            WINDOWS_DEVICE_ID_ENV,
-        )),
         Some(PlatformTarget::Ios) => Ok((
             PlatformTarget::Ios,
             IOS_TARGET_DEVICE_PROBE_ID,
@@ -140,7 +132,7 @@ fn target_identity(
             Err("android-arm64 selects Android build staging, not Android runtime execution".to_owned())
         }
         Some(PlatformTarget::WebWasm32) => Err("web export is not target-device runtime execution".to_owned()),
-        None => Err("target-device launch requires an exact Windows, iOS, or Android execution target".to_owned()),
+        None => Err("target-device launch requires an exact iOS or Android execution target".to_owned()),
     }
 }
 

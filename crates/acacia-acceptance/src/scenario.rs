@@ -10,7 +10,6 @@ mod reviewed_assets;
 mod reviewed_cli;
 mod reviewed_editor;
 mod reviewed_gpu;
-mod reviewed_hierarchy;
 mod reviewed_imports;
 mod reviewed_input;
 mod reviewed_loopback;
@@ -39,7 +38,7 @@ use crate::{ScenarioExecutionId, ScenarioMetadata};
 
 pub(crate) use adapters::fixed_timestep_seconds;
 pub use adapters::{
-    AssetServerAdapter, CargoProcessAdapter, CliProcessAdapter, EditorUiAdapter, GpuReadbackAdapter, HeadlessCanvas,
+    AssetServerAdapter, CargoProcessAdapter, CliProcessAdapter, GpuReadbackAdapter, HeadlessCanvas,
     ImportProcessAdapter, InputFrameAdapter, InstalledAdapterReport, InstalledClockControl, InstalledRandomnessControl,
     LoopbackAdapter, LoopbackCloseStep, LoopbackReplicationSession, LoopbackSetupTransition, ManagedCoreclrAdapter,
     NavigationQueryAdapter, PersistenceStoreAdapter, PlatformBuildAdapter, RuntimePlayAdapter,
@@ -71,8 +70,6 @@ pub use reviewed_editor::ReviewedEditorAssertion;
 pub(crate) use reviewed_editor::ReviewedEditorDriver;
 pub use reviewed_gpu::ReviewedGpuAssertion;
 pub(crate) use reviewed_gpu::ReviewedGpuDriver;
-pub use reviewed_hierarchy::ReviewedHierarchyAssertion;
-pub(crate) use reviewed_hierarchy::ReviewedHierarchyDriver;
 pub use reviewed_imports::ReviewedImportAssertion;
 pub(crate) use reviewed_imports::ReviewedImportDriver;
 pub(crate) use reviewed_input::ReviewedInputDriver;
@@ -191,9 +188,6 @@ impl ScenarioScope {
         }
         if self.plan().metadata().adapters.contains(&ScenarioAdapter::CliProcess) {
             self.install_cli_process()?;
-        }
-        if self.plan().metadata().adapters.contains(&ScenarioAdapter::EditorUi) {
-            self.install_editor_ui()?;
         }
         #[cfg(unix)]
         if self

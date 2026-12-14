@@ -14,7 +14,6 @@ const ARTIFACT_RESOURCE: &str = "target-runtime-producer-artifacts";
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum ReviewedPlatformRuntimeScenario {
-    Windows,
     Ios,
     Android,
 }
@@ -22,7 +21,6 @@ enum ReviewedPlatformRuntimeScenario {
 impl ReviewedPlatformRuntimeScenario {
     fn from_world(world: &AcceptanceWorld) -> Result<Self, String> {
         let scenario = match world.scope.plan().scenario_id().as_str() {
-            "platform-windows-runtime-launch-001" => Self::Windows,
             "platform-ios-runtime-launch-001" => Self::Ios,
             "platform-android-runtime-launch-001" => Self::Android,
             other => {
@@ -44,7 +42,6 @@ impl ReviewedPlatformRuntimeScenario {
 
     const fn target(self) -> PlatformTarget {
         match self {
-            Self::Windows => PlatformTarget::Windows,
             Self::Ios => PlatformTarget::Ios,
             Self::Android => PlatformTarget::Android,
         }

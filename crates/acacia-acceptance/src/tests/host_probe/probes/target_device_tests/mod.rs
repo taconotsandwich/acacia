@@ -24,7 +24,7 @@ fn collector_rejects_unsupported_capabilities_before_target_probe_dispatch() {
     let mut probe_calls = 0;
     let error = collect_host_capability_probes_with(
         &requirements,
-        ExecutionTarget::for_platform(AutomationMode::Automated, PlatformTarget::Windows),
+        ExecutionTarget::for_platform(AutomationMode::Automated, PlatformTarget::Ios),
         |_, _, _| {
             probe_calls += 1;
             Ok(())
@@ -53,7 +53,6 @@ fn target_device_is_a_supported_probe_category_but_nativeaot_is_not() {
 fn tier_two_runtime_targets_have_distinct_unavailable_launch_outcomes() {
     let requirement = runner_capability(ScenarioCapability::TargetDevice);
     let cases = [
-        (PlatformTarget::Windows, WINDOWS_TARGET_DEVICE_PROBE_ID, "Windows"),
         (PlatformTarget::Ios, IOS_TARGET_DEVICE_PROBE_ID, "iOS"),
         (PlatformTarget::Android, ANDROID_TARGET_DEVICE_PROBE_ID, "Android"),
     ];
@@ -92,8 +91,8 @@ fn tier_two_runtime_targets_have_distinct_unavailable_launch_outcomes() {
         observed_reasons.insert(reason.clone());
     }
 
-    assert_eq!(observed_probe_ids.len(), 3);
-    assert_eq!(observed_reasons.len(), 3);
+    assert_eq!(observed_probe_ids.len(), 2);
+    assert_eq!(observed_reasons.len(), 2);
 }
 
 #[test]
@@ -127,9 +126,7 @@ fn target_device_requires_an_actual_target_execution_partition() {
         error,
         HostCapabilityProbeCollectionError::ProbeRegistration {
             capability: ScenarioCapability::TargetDevice,
-            reason: "target-device launch requires an exact Windows, iOS, or Android execution \
-                     target"
-                .to_owned(),
+            reason: "target-device launch requires an exact iOS or Android execution target".to_owned(),
         }
     );
 }

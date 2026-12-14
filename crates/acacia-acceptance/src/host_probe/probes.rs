@@ -36,7 +36,6 @@ const DOTNET_PROBE_ID: &str = "dotnet-hostfxr";
 const ANDROID_TOOLCHAIN_PROBE_ID: &str = "android-build-toolchain";
 const WEB_TOOLCHAIN_PROBE_ID: &str = "web-rust-toolchain";
 const BARE_TOOLCHAIN_PROBE_ID: &str = "bare-rust-toolchain";
-const WINDOWS_TARGET_DEVICE_PROBE_ID: &str = "windows-actual-target-runner";
 const IOS_TARGET_DEVICE_PROBE_ID: &str = "ios-actual-target-runner";
 const ANDROID_TARGET_DEVICE_PROBE_ID: &str = "android-actual-target-runner";
 

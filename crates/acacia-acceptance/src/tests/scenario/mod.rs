@@ -42,8 +42,6 @@ mod reviewed_cli;
 mod reviewed_editor;
 #[cfg(not(target_arch = "wasm32"))]
 mod reviewed_gpu;
-#[path = "reviewed_hierarchy/scenario_tests/mod.rs"]
-mod reviewed_hierarchy;
 mod reviewed_imports;
 #[cfg(not(target_arch = "wasm32"))]
 mod reviewed_managed;

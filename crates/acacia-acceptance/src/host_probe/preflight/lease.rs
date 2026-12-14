@@ -180,11 +180,8 @@ impl CapabilityProbeFacts {
                 runner,
                 device_id,
             } => {
-                if !matches!(
-                    target,
-                    PlatformTarget::Windows | PlatformTarget::Ios | PlatformTarget::Android
-                ) {
-                    return Err("target-device probe must identify Windows, iOS, or Android".to_owned());
+                if !matches!(target, PlatformTarget::Ios | PlatformTarget::Android) {
+                    return Err("target-device probe must identify iOS or Android".to_owned());
                 }
                 require_strings([runner, device_id])
             }

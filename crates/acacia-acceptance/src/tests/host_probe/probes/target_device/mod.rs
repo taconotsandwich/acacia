@@ -36,25 +36,25 @@ fn configured_target_device_retains_exact_runner_and_device() {
         TARGET_DEVICE_RUNNER_PATH_ENV
     );
     let runner = RunnerFixture::new();
-    let mut system = TestProbeSystem::new("target-device-windows");
+    let mut system = TestProbeSystem::new("target-device-ios");
     system.set_var(TARGET_DEVICE_RUNNER_PATH_ENV, runner.path.clone());
-    system.set_var(WINDOWS_DEVICE_ID_ENV, "windows-device-17");
-    let (probe_id, result) = target_device_probe_with(execution_target(PlatformTarget::Windows), &system).unwrap();
+    system.set_var(IOS_DEVICE_ID_ENV, "ios-device-17");
+    let (probe_id, result) = target_device_probe_with(execution_target(PlatformTarget::Ios), &system).unwrap();
 
-    assert_eq!(probe_id, WINDOWS_TARGET_DEVICE_PROBE_ID);
+    assert_eq!(probe_id, IOS_TARGET_DEVICE_PROBE_ID);
     let ConcreteProbeResult::Available { facts, owner } = result else {
         panic!("complete target-device configuration must be available")
     };
     assert_eq!(
         facts,
         CapabilityProbeFacts::TargetDevice {
-            target: PlatformTarget::Windows,
+            target: PlatformTarget::Ios,
             runner: runner.path.to_str().unwrap().to_owned(),
-            device_id: "windows-device-17".to_owned(),
+            device_id: "ios-device-17".to_owned(),
         }
     );
     assert_eq!(owner.runner_path(), runner.path);
-    assert_eq!(owner.device_id(), "windows-device-17");
+    assert_eq!(owner.device_id(), "ios-device-17");
     assert_eq!(owner.adb_directory(), None);
     owner.validate_unchanged().unwrap();
     assert!(runner.directory.path().is_dir());
@@ -120,7 +120,6 @@ fn configured_android_device_without_sdk_adb_fails() {
 fn ios_target_device_reads_only_its_own_device_variable() {
     let mut system = TestProbeSystem::new("target-device-ios");
     system.set_var(ANDROID_DEVICE_ID_ENV, "emulator-5554");
-    system.set_var(WINDOWS_DEVICE_ID_ENV, "windows-device-17");
     let (probe_id, result) = target_device_probe_with(execution_target(PlatformTarget::Ios), &system).unwrap();
 
     assert_eq!(probe_id, IOS_TARGET_DEVICE_PROBE_ID);
@@ -129,7 +128,6 @@ fn ios_target_device_reads_only_its_own_device_variable() {
     };
     assert!(reason.contains(IOS_DEVICE_ID_ENV), "{reason}");
     assert!(!reason.contains(ANDROID_DEVICE_ID_ENV), "{reason}");
-    assert!(!reason.contains(WINDOWS_DEVICE_ID_ENV), "{reason}");
 
     let runner = RunnerFixture::new();
     system.set_var(TARGET_DEVICE_RUNNER_PATH_ENV, runner.path.clone());

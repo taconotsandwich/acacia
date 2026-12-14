@@ -63,7 +63,6 @@ pub(crate) const fn repository_fixture_directory(role: ExecutableRole) -> Option
         ExecutableRole::AcaciaCli => Some("target/acacia-dev/acceptance-cli/debug"),
         ExecutableRole::AcceptanceTest => Some("target/acacia-dev/acceptance-test-worker"),
         ExecutableRole::ImportWorker => Some("target/acacia-dev/import-fixture-worker/debug"),
-        ExecutableRole::EditorUiDriver => Some("target/acacia-dev/acceptance-editor-driver/debug/examples"),
         ExecutableRole::Dotnet | ExecutableRole::WasmBindgen | ExecutableRole::TargetDeviceRunner => None,
     }
 }

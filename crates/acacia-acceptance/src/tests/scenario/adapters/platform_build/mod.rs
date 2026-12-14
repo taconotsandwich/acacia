@@ -151,7 +151,7 @@ fn decision(target: PlatformTarget, root: &Path) -> (CapabilityExecutionDecision
                 cargo.parent().unwrap().to_path_buf(),
             )
         }
-        PlatformTarget::Windows | PlatformTarget::Ios | PlatformTarget::Android => {
+        PlatformTarget::Ios | PlatformTarget::Android => {
             panic!("test only constructs reviewed build targets")
         }
     };

@@ -193,9 +193,6 @@ impl ScenarioScope {
         if let Some(cli_process) = &self.cli_process {
             reports.push(cli_process.installation());
         }
-        if let Some(editor_ui) = &self.editor_ui {
-            reports.push(editor_ui.installation());
-        }
         #[cfg(unix)]
         if let Some(editor_ndjson_process) = &self.editor_ndjson_process {
             reports.push(editor_ndjson_process.installation());

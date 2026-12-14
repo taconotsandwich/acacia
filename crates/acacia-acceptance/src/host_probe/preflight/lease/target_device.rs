@@ -21,10 +21,7 @@ impl TargetDeviceOwner {
         device_id: String,
         adb: Option<ExecutableFileIdentity>,
     ) -> Result<Self, String> {
-        if !matches!(
-            target,
-            PlatformTarget::Windows | PlatformTarget::Ios | PlatformTarget::Android
-        ) {
+        if !matches!(target, PlatformTarget::Ios | PlatformTarget::Android) {
             return Err(format!(
                 "target-device owner cannot retain non-runtime target `{target}`"
             ));
@@ -36,7 +33,7 @@ impl TargetDeviceOwner {
             (PlatformTarget::Android, None) => {
                 return Err("Android target-device owner requires the Android SDK adb".to_owned());
             }
-            (PlatformTarget::Windows | PlatformTarget::Ios, Some(_)) => {
+            (PlatformTarget::Ios, Some(_)) => {
                 return Err(format!(
                     "target-device owner for `{target}` cannot retain an Android SDK adb"
                 ));

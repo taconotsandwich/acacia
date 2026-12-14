@@ -59,9 +59,8 @@ fn fixed_clock() -> ClockControl {
 }
 
 #[test]
-fn windows_ios_and_android_install_with_exact_target_device_configuration() {
+fn ios_and_android_install_with_exact_target_device_configuration() {
     for (target, device_id) in [
-        (PlatformTarget::Windows, "windows-device-01"),
         (PlatformTarget::Ios, "ios-device-01"),
         (PlatformTarget::Android, "android-device-01"),
     ] {
@@ -159,7 +158,7 @@ fn target_device_install_rejects_facts_for_a_different_target() {
         containment_lease(),
     ]);
     let error = PlatformBuildAdapter::install(
-        PlatformTarget::Windows,
+        PlatformTarget::Ios,
         fixed_clock(),
         &decision,
         fixture.path(),
@@ -167,7 +166,7 @@ fn target_device_install_rejects_facts_for_a_different_target() {
     )
     .unwrap_err();
     assert!(
-        error.contains("target `windows` retained target-device facts for `android`"),
+        error.contains("target `ios` retained target-device facts for `android`"),
         "{error}"
     );
 }
@@ -176,10 +175,10 @@ fn target_device_install_rejects_facts_for_a_different_target() {
 fn target_device_and_artifact_targets_reject_the_wrong_clock_class() {
     let target_fixture = TestRoot::new("target-clock");
     let runner = target_runner(&target_fixture);
-    let target_decision = target_device_decision(PlatformTarget::Windows, &runner, "windows-device-01");
+    let target_decision = target_device_decision(PlatformTarget::Ios, &runner, "ios-device-01");
     for clock in [ClockControl::None, ClockControl::Wall] {
         let error = PlatformBuildAdapter::install(
-            PlatformTarget::Windows,
+            PlatformTarget::Ios,
             clock,
             &target_decision,
             target_fixture.path(),
@@ -206,12 +205,7 @@ fn target_device_and_artifact_targets_reject_the_wrong_clock_class() {
 fn target_device_install_rejects_duplicate_and_unexpected_leases() {
     let fixture = TestRoot::new("lease-inventory");
     let runner = target_runner(&fixture);
-    let target = target_device_lease(
-        PlatformTarget::Windows,
-        "windows-device-probe",
-        &runner,
-        "windows-device-01",
-    );
+    let target = target_device_lease(PlatformTarget::Ios, "ios-device-probe", &runner, "ios-device-01");
     let containment = containment_lease();
 
     for (decision, expected) in [
@@ -242,7 +236,7 @@ fn target_device_install_rejects_duplicate_and_unexpected_leases() {
         ),
     ] {
         let error = PlatformBuildAdapter::install(
-            PlatformTarget::Windows,
+            PlatformTarget::Ios,
             fixed_clock(),
             &decision,
             fixture.path(),
@@ -257,10 +251,10 @@ fn target_device_install_rejects_duplicate_and_unexpected_leases() {
 fn target_device_child_requires_the_exact_retained_runner() {
     let fixture = TestRoot::new("exact-runner");
     let runner = target_runner(&fixture);
-    let decision = target_device_decision(PlatformTarget::Windows, &runner, "windows-device-01");
+    let decision = target_device_decision(PlatformTarget::Ios, &runner, "ios-device-01");
     let mut resources = ScenarioAdapterResources::default();
     let adapter = PlatformBuildAdapter::install(
-        PlatformTarget::Windows,
+        PlatformTarget::Ios,
         fixed_clock(),
         &decision,
         fixture.path(),
@@ -285,17 +279,12 @@ fn target_device_configuration_revalidates_the_retained_containment_lease() {
             .then_some(crate::ProcessContainmentGuarantee::CompleteDescendantTree)
     });
     let decision = decision_with_leases(vec![
-        target_device_lease(
-            PlatformTarget::Windows,
-            "windows-device-probe",
-            &runner,
-            "windows-device-01",
-        ),
+        target_device_lease(PlatformTarget::Ios, "ios-device-probe", &runner, "ios-device-01"),
         containment,
     ]);
     let mut resources = ScenarioAdapterResources::default();
     let adapter = PlatformBuildAdapter::install(
-        PlatformTarget::Windows,
+        PlatformTarget::Ios,
         fixed_clock(),
         &decision,
         fixture.path(),
@@ -312,10 +301,10 @@ fn target_device_configuration_revalidates_the_retained_containment_lease() {
 fn target_device_close_revalidates_the_exact_runner() {
     let fixture = TestRoot::new("runner-drift");
     let runner = target_runner(&fixture);
-    let decision = target_device_decision(PlatformTarget::Windows, &runner, "windows-device-01");
+    let decision = target_device_decision(PlatformTarget::Ios, &runner, "ios-device-01");
     let mut resources = ScenarioAdapterResources::default();
     let _adapter = PlatformBuildAdapter::install(
-        PlatformTarget::Windows,
+        PlatformTarget::Ios,
         fixed_clock(),
         &decision,
         fixture.path(),

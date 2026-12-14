@@ -66,9 +66,9 @@ fn structured_launch_failure_is_a_product_mismatch_not_a_protocol_error() {
 
 fn authority() -> TargetRuntimeAuthority {
     TargetRuntimeAuthority {
-        target: "windows".to_owned(),
-        probe_id: "windows-actual-target-runner".to_owned(),
-        device_id: "windows-device-17".to_owned(),
+        target: "ios".to_owned(),
+        probe_id: "ios-actual-target-runner".to_owned(),
+        device_id: "ios-device-17".to_owned(),
         timestep_seconds_bits: (1.0_f32 / 60.0).to_bits(),
         package: identity("probe.zip", b"package"),
         executable: identity("probe.exe", b"executable"),

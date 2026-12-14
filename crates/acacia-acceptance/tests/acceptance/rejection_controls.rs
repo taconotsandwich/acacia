@@ -71,7 +71,7 @@ pub(crate) fn run() -> Result<(), String> {
             name: "target-outside-platform",
             automation: Some("automated"),
             environment: Some("headless"),
-            target: Some("windows"),
+            target: Some("android"),
             arguments: &[],
             expected_error: "is forbidden outside the platform environment",
         },

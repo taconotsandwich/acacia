@@ -127,18 +127,16 @@ pub(crate) enum ExecutableRole {
     AcceptanceTest,
     Dotnet,
     ImportWorker,
-    EditorUiDriver,
     WasmBindgen,
     TargetDeviceRunner,
 }
 
 impl ExecutableRole {
-    pub(crate) const ALL: [Self; 7] = [
+    pub(crate) const ALL: [Self; 6] = [
         Self::AcaciaCli,
         Self::AcceptanceTest,
         Self::Dotnet,
         Self::ImportWorker,
-        Self::EditorUiDriver,
         Self::WasmBindgen,
         Self::TargetDeviceRunner,
     ];
@@ -149,7 +147,6 @@ impl ExecutableRole {
             Self::AcceptanceTest => "ACACIA_ACCEPTANCE_TEST_PATH",
             Self::Dotnet => "DOTNET_HOST_PATH",
             Self::ImportWorker => "ACACIA_IMPORT_FIXTURE_WORKER_PATH",
-            Self::EditorUiDriver => "ACACIA_ACCEPTANCE_EDITOR_UI_DRIVER_PATH",
             Self::WasmBindgen => "ACACIA_WASM_BINDGEN_PATH",
             Self::TargetDeviceRunner => "ACACIA_ACCEPTANCE_TARGET_DEVICE_RUNNER_PATH",
         }
@@ -164,9 +161,6 @@ impl ExecutableRole {
             Self::Dotnet => format!("dotnet{}", std::env::consts::EXE_SUFFIX),
             Self::ImportWorker => {
                 format!("acacia-import-worker{}", std::env::consts::EXE_SUFFIX)
-            }
-            Self::EditorUiDriver => {
-                format!("hierarchy-driver{}", std::env::consts::EXE_SUFFIX)
             }
             Self::WasmBindgen => format!("wasm-bindgen{}", std::env::consts::EXE_SUFFIX),
             Self::TargetDeviceRunner => {

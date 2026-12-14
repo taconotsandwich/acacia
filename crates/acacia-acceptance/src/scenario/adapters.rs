@@ -5,7 +5,6 @@ mod cli_process;
 mod editor_ndjson_process;
 #[cfg(unix)]
 mod editor_session;
-mod editor_ui;
 mod gpu_readback;
 mod import_process;
 mod input_frame;
@@ -35,7 +34,6 @@ pub use cli_process::CliProcessAdapter;
 pub use editor_ndjson_process::EditorNdjsonProcessAdapter;
 #[cfg(unix)]
 pub use editor_session::EditorSessionAdapter;
-pub use editor_ui::EditorUiAdapter;
 pub use gpu_readback::GpuReadbackAdapter;
 pub use import_process::ImportProcessAdapter;
 pub use input_frame::InputFrameAdapter;
