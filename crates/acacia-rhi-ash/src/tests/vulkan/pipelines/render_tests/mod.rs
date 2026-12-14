@@ -1,7 +1,8 @@
 use acacia_rhi::{
     BufferBindingType, ColorTargetState, ColorWrites, FragmentState, GraphicsFeatures, ObjectHandle, PrimitiveTopology,
     RenderPipelineDescriptor, RhiDevice, RhiError, ShaderAbiEntry, ShaderBindingArray, ShaderBindingType,
-    ShaderEntryPointId, ShaderStage, TextureFormat, VertexState, validation::ValidationResolver,
+    ShaderEntryPointId, ShaderStage, TextureFormat, VertexAttribute, VertexBufferLayout, VertexFormat, VertexState,
+    VertexStepMode, validation::ValidationResolver,
 };
 
 use crate::VulkanEntryPointExtension;
@@ -385,4 +386,89 @@ fn live_render_pipeline_accepts_non_zero_depth_bias_clamp_when_supported() {
         .expect("pipeline with non-zero depth bias clamp succeeds");
     device.destroy(ObjectHandle::RenderPipeline(pipeline)).unwrap();
     device.destroy(ObjectHandle::Shader(shader)).unwrap();
+}
+
+#[test]
+fn vertex_attribute_offset_limit_allows_exact_maximum_and_rejects_above() {
+    let mut limits = render_limits();
+    limits.max_vertex_input_attribute_offset = 64;
+
+    let mut descriptor = render_descriptor();
+    descriptor.fragment = None;
+    let mut vertex = render_entry(ShaderStage::Vertex, 1, "vs");
+    vertex
+        .interface
+        .inputs
+        .push(location(0, super::super::shader_interfaces::ShaderScalar::F32, 4));
+
+    descriptor.vertex.buffers = vec![VertexBufferLayout::new(
+        128,
+        VertexStepMode::Vertex,
+        vec![VertexAttribute {
+            format: VertexFormat::Float32x4,
+            offset: 64,
+            shader_location: 0,
+        }],
+    )];
+    validate_render_shader_interfaces_for_test(&descriptor, &vertex, None, &limits, 0, true, true)
+        .expect("attribute offset equal to maxVertexInputAttributeOffset is valid");
+
+    descriptor.vertex.buffers[0].attributes[0].offset = 65;
+    let error = validate_render_shader_interfaces_for_test(&descriptor, &vertex, None, &limits, 0, true, true)
+        .expect_err("attribute offset exceeding maxVertexInputAttributeOffset is rejected");
+    assert!(
+        matches!(
+            error,
+            RhiError::LimitExceeded {
+                name: "maxVertexInputAttributeOffset",
+                required: 65,
+                supported: 64,
+            }
+        ),
+        "expected maxVertexInputAttributeOffset LimitExceeded, got {error:?}",
+    );
+}
+
+#[test]
+fn uint_vertex_formats_match_u32_shader_inputs() {
+    let cases = [
+        (VertexFormat::Uint8x2, 2),
+        (VertexFormat::Uint8x4, 4),
+        (VertexFormat::Uint16x2, 2),
+        (VertexFormat::Uint16x4, 4),
+        (VertexFormat::Uint32, 1),
+        (VertexFormat::Uint32x2, 2),
+        (VertexFormat::Uint32x3, 3),
+        (VertexFormat::Uint32x4, 4),
+    ];
+
+    for (format, components) in cases {
+        let mut descriptor = render_descriptor();
+        descriptor.fragment = None;
+        descriptor.vertex.buffers = vec![VertexBufferLayout::new(
+            16,
+            VertexStepMode::Vertex,
+            vec![VertexAttribute {
+                format,
+                offset: 0,
+                shader_location: 0,
+            }],
+        )];
+
+        let mut vertex = render_entry(ShaderStage::Vertex, 1, "vs");
+        vertex.interface.inputs.push(location(
+            0,
+            super::super::shader_interfaces::ShaderScalar::U32,
+            components,
+        ));
+        validate_render_shader_interfaces_for_test(&descriptor, &vertex, None, &render_limits(), 0, true, true)
+            .unwrap_or_else(|error| panic!("{format:?} should match u32 shader input: {error:?}"));
+
+        vertex.interface.inputs[0].ty.scalar = super::super::shader_interfaces::ShaderScalar::F32;
+        assert!(
+            validate_render_shader_interfaces_for_test(&descriptor, &vertex, None, &render_limits(), 0, true, true)
+                .is_err(),
+            "{format:?} should be rejected against an f32 shader input",
+        );
+    }
 }

@@ -120,3 +120,7 @@ fn invalid_handle(kind: &'static str, error: impl std::fmt::Display) -> RhiError
         reason: format!("failed to access the raw {kind} handle: {error}"),
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/vulkan/surface_platform/mod.rs"]
+mod tests;

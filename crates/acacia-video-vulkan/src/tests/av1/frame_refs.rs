@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use acacia_video::{Demuxer, MemorySource};
 
-use super::{find_latest_forward, parse_reference_indices, parse_skip_mode, parse_superres};
+use super::{find_earliest_backward, find_latest_forward, parse_reference_indices, parse_skip_mode, parse_superres};
 use crate::av1::motion::{FilmGrain, GlobalMotion};
 use crate::av1::obu::codec_configuration;
 use crate::av1::params::{LoopFilter, Segmentation};
@@ -138,4 +138,14 @@ fn find_latest_forward_returns_none_or_largest_slot_below_center() {
     assert_eq!(find_latest_forward(&[10; 8], &[false; 8], 5), None);
     let shifted = [1, 2, 3, 4, 20, 20, 20, 20];
     assert_eq!(find_latest_forward(&shifted, &[false; 8], 10), Some(3));
+}
+
+#[test]
+fn find_earliest_backward_ignores_used_and_forward_slots() {
+    let shifted = [10, 12, 5, 20, 20, 20, 20, 20];
+    let used = [true, false, false, false, false, false, false, false];
+    assert_eq!(find_earliest_backward(&shifted, &used, 10), Some(1));
+
+    let all_forward = [1, 2, 3, 4, 5, 6, 7, 8];
+    assert_eq!(find_earliest_backward(&all_forward, &used, 10), None);
 }

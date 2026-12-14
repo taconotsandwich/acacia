@@ -65,3 +65,40 @@ fn uniform_two_by_two_tiles_sum_log2_cols_and_rows_for_context_id() {
     assert_eq!(info.context_update_tile_id, 3);
     assert_eq!(info.tile_size_bytes, 2);
 }
+
+#[test]
+fn uniform_tiles_exceeding_max_tile_area_force_multiple_tiles() {
+    let seq = fixture_sequence();
+    // 4096x2368 with 64x64 superblocks => 64x37 = 2368 SBs > 2304 max_tile_area_sb.
+    // uniform=1, increment_cols=0, increment_rows=0,
+    // context_update_tile_id=0 (1 bit), tile_size_bytes_minus_1=0 (2 bits).
+    let bytes = pack_bits(&[(1, 1), (0, 1), (0, 1), (0, 1), (0, 2)]);
+    let info = parse_tile_info(&mut BitReader::new(&bytes), &seq, 4096, 2368).expect("large uniform tiles parse");
+    assert_eq!((info.cols, info.rows), (1, 2));
+}
+
+#[test]
+fn non_uniform_tiles_clamp_row_height_when_min_log2_tiles_positive() {
+    let seq = fixture_sequence();
+    // 4096x2368 => sb_cols=64, sb_rows=37, min_log2_tiles=1.
+    // uniform=0, col width=64 (ns(64): 63 in 6 bits) => adjusted_area=576 => max_tile_height=9.
+    // Rows of 9, 9, 9, 9, 1 SBs: ns(9) value 8 encodes as 0b111 (3 bits) + 1 (1 bit); last row has maximum=1 (0 bits).
+    // context_update_tile_id=0 (3 bits), tile_size_bytes_minus_1=0 (2 bits).
+    let bytes = pack_bits(&[
+        (0, 1),
+        (63, 6),
+        (0b111, 3),
+        (1, 1),
+        (0b111, 3),
+        (1, 1),
+        (0b111, 3),
+        (1, 1),
+        (0b111, 3),
+        (1, 1),
+        (0, 3),
+        (0, 2),
+    ]);
+    let info = parse_tile_info(&mut BitReader::new(&bytes), &seq, 4096, 2368).expect("large non-uniform tiles parse");
+    assert_eq!((info.cols, info.rows), (1, 5));
+    assert_eq!(info.height_in_sbs_minus_1, vec![8, 8, 8, 8, 0]);
+}

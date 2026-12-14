@@ -445,3 +445,29 @@ fn supported_hardware_opens_vulkan_session_and_decodes_frame() {
         "Vulkan backend yields FramePayload::GpuNv12"
     );
 }
+
+#[test]
+fn seek_after_interrupt_attributes_decode_error_to_interruption() {
+    let Some(device) = gpu_or_skip() else {
+        return;
+    };
+    if physical_device_support(device).is_none() {
+        return;
+    }
+    let backend = Arc::new(VulkanBackend::new(device));
+    let mut decoder = backend
+        .open(MemorySource::new(HARDWARE_WEBM), DecodeOptions::default())
+        .expect("supported hardware device opens hardware fixture");
+    assert!(
+        matches!(decoder.seek(f64::NAN), Err(VideoError::Decode(_))),
+        "non-finite seek without an interrupt reports a decode error"
+    );
+    decoder
+        .interrupt_handle()
+        .expect("Vulkan decoder exposes an interrupt handle")
+        .interrupt();
+    assert!(
+        matches!(decoder.seek(f64::NAN), Err(VideoError::Interrupted)),
+        "non-finite seek after an interrupt attributes the failure to Interrupted"
+    );
+}
