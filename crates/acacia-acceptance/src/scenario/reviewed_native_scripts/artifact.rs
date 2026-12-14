@@ -42,7 +42,7 @@ pub(in crate::scenario) struct NativeWorkerArtifact {
 pub(in crate::scenario) struct NativeCodeArtifact {
     pub(in crate::scenario) path: String,
     pub(in crate::scenario) byte_length: u64,
-    pub(in crate::scenario) sha256: String,
+    pub(in crate::scenario) identity: String,
 }
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]

@@ -61,9 +61,8 @@ impl ExecutableLocations {
 pub(crate) const fn repository_fixture_directory(role: ExecutableRole) -> Option<&'static str> {
     match role {
         ExecutableRole::AcaciaCli => Some("target/acacia-dev/acceptance-cli/debug"),
-        ExecutableRole::AcceptanceTest => Some("target/acacia-dev/acceptance-test-worker"),
         ExecutableRole::ImportWorker => Some("target/acacia-dev/import-fixture-worker/debug"),
-        ExecutableRole::Dotnet | ExecutableRole::WasmBindgen | ExecutableRole::TargetDeviceRunner => None,
+        ExecutableRole::Dotnet => None,
     }
 }
 
@@ -82,16 +81,4 @@ pub(crate) fn repository_fixture_in(root: &Path, role: ExecutableRole) -> Option
     let joined = root.join(directory);
     let resolved = joined.canonicalize().unwrap_or(joined);
     Some(resolved.join(role.file_name()))
-}
-
-/// The acceptance-test worker a lib test hosts: the configured one, else the
-/// checkout's `test-worker` fixture, these lib tests built without debuginfo.
-/// The running test binary is not hosted, as its debuginfo can put it over
-/// the executable capture cap.
-#[cfg(test)]
-pub(crate) fn acceptance_test_worker() -> PathBuf {
-    ExecutableLocations::read(|name| std::env::var_os(name))
-        .path(ExecutableRole::AcceptanceTest)
-        .map(Path::to_path_buf)
-        .unwrap()
 }

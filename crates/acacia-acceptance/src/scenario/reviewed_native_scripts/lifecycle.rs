@@ -189,10 +189,10 @@ fn read_strict_result(
     artifact.validate_header(NativeWorkerCase::Lifecycle)?;
     validate_code_artifact(
         &artifact.worker,
-        &fixture.worker_hosted_path,
+        &fixture.worker_path,
         fixture.worker_byte_length,
-        fixture.worker_sha256.as_ref(),
-        "acceptance test worker",
+        &fixture.worker_identity,
+        "native worker",
     )?;
     if artifact.abi_marker != acacia_script_cs::host_marker::ACACIA_FFI_ABI_VERSION {
         return Err(format!(
@@ -208,16 +208,16 @@ fn validate_code_artifact(
     artifact: &NativeCodeArtifact,
     expected_path: &Path,
     expected_length: u64,
-    expected_sha256: &str,
+    expected_identity: &str,
     label: &str,
 ) -> Result<(), String> {
     if Path::new(&artifact.path) != expected_path
         || artifact.byte_length != expected_length
-        || artifact.sha256 != expected_sha256
+        || artifact.identity != expected_identity
     {
         return Err(format!(
             "native worker {label} identity differs from retained fixture: observed \
-             {artifact:?}; expected path={}, length={expected_length}, sha256={expected_sha256}",
+             {artifact:?}; expected path={}, length={expected_length}, identity={expected_identity}",
             expected_path.display()
         ));
     }

@@ -1,6 +1,5 @@
 mod containment;
 mod identity;
-mod target_device;
 mod toolchain;
 
 use std::{
@@ -11,12 +10,11 @@ use std::{
 use acacia_gpu::GpuDevice;
 use acacia_script_cs::hosting::hostfxr::Hostfxr;
 
-use super::super::{PlatformTarget, ScenarioCapability};
+use super::super::ScenarioCapability;
 
 pub use containment::{
     COMPLETE_DESCENDANT_CONTAINMENT_OWNER_ID, CompleteDescendantContainmentFacts, ProcessContainmentBackend,
 };
-pub(crate) use target_device::TargetDeviceOwner;
 pub(crate) use toolchain::{
     AndroidNdkExecutableIdentities, AndroidToolchainOwner, BareToolchainOwner, WebToolchainOwner,
 };
@@ -70,11 +68,6 @@ pub enum CapabilityProbeFacts {
         llvm_nm_path: PathBuf,
         target: String,
     },
-    TargetDevice {
-        target: PlatformTarget,
-        runner: String,
-        device_id: String,
-    },
 }
 
 impl CapabilityProbeFacts {
@@ -90,7 +83,6 @@ impl CapabilityProbeFacts {
             Self::AndroidToolchain { .. } => ScenarioCapability::AndroidToolchain,
             Self::WebToolchain { .. } => ScenarioCapability::WebToolchain,
             Self::BareToolchain { .. } => ScenarioCapability::BareToolchain,
-            Self::TargetDevice { .. } => ScenarioCapability::TargetDevice,
         }
     }
 
@@ -175,16 +167,6 @@ impl CapabilityProbeFacts {
                 llvm_nm_path,
                 target,
             } => BareToolchainOwner::validate_facts(rustup_path, rustc_path, llvm_nm_path, target),
-            Self::TargetDevice {
-                target,
-                runner,
-                device_id,
-            } => {
-                if !matches!(target, PlatformTarget::Ios | PlatformTarget::Android) {
-                    return Err("target-device probe must identify iOS or Android".to_owned());
-                }
-                require_strings([runner, device_id])
-            }
         }
     }
 }
@@ -221,7 +203,6 @@ enum CapabilityLeaseOwner {
     AndroidToolchain(Rc<AndroidToolchainOwner>),
     WebToolchain(Rc<WebToolchainOwner>),
     BareToolchain(Rc<BareToolchainOwner>),
-    TargetDevice(Rc<TargetDeviceOwner>),
     #[cfg(test)]
     Synthetic {
         capability: ScenarioCapability,
@@ -240,7 +221,6 @@ impl CapabilityLeaseOwner {
             Self::AndroidToolchain(_) => ScenarioCapability::AndroidToolchain,
             Self::WebToolchain(_) => ScenarioCapability::WebToolchain,
             Self::BareToolchain(_) => ScenarioCapability::BareToolchain,
-            Self::TargetDevice(_) => ScenarioCapability::TargetDevice,
             #[cfg(test)]
             Self::Synthetic { capability, .. } => *capability,
         }
@@ -256,7 +236,6 @@ impl CapabilityLeaseOwner {
             Self::AndroidToolchain(owner) => Rc::strong_count(owner),
             Self::WebToolchain(owner) => Rc::strong_count(owner),
             Self::BareToolchain(owner) => Rc::strong_count(owner),
-            Self::TargetDevice(owner) => Rc::strong_count(owner),
             #[cfg(test)]
             Self::Synthetic { owner, .. } => Rc::strong_count(owner),
         }
@@ -274,7 +253,6 @@ impl CapabilityLeaseOwner {
             (Self::AndroidToolchain(left), Self::AndroidToolchain(right)) => Rc::ptr_eq(left, right),
             (Self::WebToolchain(left), Self::WebToolchain(right)) => Rc::ptr_eq(left, right),
             (Self::BareToolchain(left), Self::BareToolchain(right)) => Rc::ptr_eq(left, right),
-            (Self::TargetDevice(left), Self::TargetDevice(right)) => Rc::ptr_eq(left, right),
             #[cfg(test)]
             (
                 Self::Synthetic {
@@ -451,6 +429,7 @@ impl CapabilityProbeLease {
         Ok(Rc::clone(marker))
     }
 
+    #[cfg(test)]
     pub(crate) fn unix_editor_host(&self) -> Result<(String, String), String> {
         self.validate_access(ScenarioCapability::UnixEditorHost)?;
         let CapabilityLeaseOwner::UnixEditorHost(owner) = &self.owner else {

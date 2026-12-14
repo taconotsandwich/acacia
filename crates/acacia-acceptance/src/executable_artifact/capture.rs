@@ -69,6 +69,15 @@ pub(super) struct CapturedExecutable {
     pub(super) max_byte_length: u64,
 }
 
+#[derive(Clone, Debug)]
+pub(super) struct CapturedExecutableIdentity {
+    pub(super) canonical_path: PathBuf,
+    pub(super) byte_length: u64,
+    pub(super) platform_identity: Option<PlatformFileIdentity>,
+    pub(super) permission_identity: PermissionIdentity,
+    pub(super) metadata: Metadata,
+}
+
 #[derive(Debug)]
 pub(super) enum ExecutableCaptureError {
     NotAbsolute {
@@ -225,42 +234,7 @@ pub(super) fn capture_executable(
     candidate: PathBuf,
     max_byte_length: u64,
 ) -> Result<CapturedExecutable, ExecutableCaptureError> {
-    if !candidate.is_absolute() {
-        return Err(ExecutableCaptureError::NotAbsolute { candidate });
-    }
-    let canonical_path = candidate
-        .canonicalize()
-        .map_err(|source| ExecutableCaptureError::Resolve {
-            candidate: candidate.clone(),
-            source,
-        })?;
-    if canonical_path != candidate {
-        return Err(ExecutableCaptureError::NotCanonical {
-            candidate,
-            canonical_path,
-        });
-    }
-    let mut file = open_file_no_follow(&canonical_path).map_err(|source| ExecutableCaptureError::Read {
-        canonical_path: canonical_path.clone(),
-        source,
-    })?;
-    let metadata = file.metadata().map_err(|source| ExecutableCaptureError::Metadata {
-        canonical_path: canonical_path.clone(),
-        source,
-    })?;
-    let named = fs::symlink_metadata(&canonical_path).map_err(|source| ExecutableCaptureError::Metadata {
-        canonical_path: canonical_path.clone(),
-        source,
-    })?;
-    if !metadata.is_file() || !named.is_file() {
-        return Err(ExecutableCaptureError::NotRegularFile { canonical_path });
-    }
-    if !same_named_file(&metadata, &named) {
-        return Err(ExecutableCaptureError::ChangedDuringRead { canonical_path });
-    }
-    if !permissions_are_executable(&metadata) {
-        return Err(ExecutableCaptureError::NotExecutable { canonical_path });
-    }
+    let (canonical_path, mut file, metadata) = open_checked_executable(candidate)?;
     if metadata.len() > max_byte_length {
         return Err(ExecutableCaptureError::TooLarge {
             canonical_path,
@@ -310,6 +284,75 @@ pub(super) fn capture_executable(
         metadata: observed,
         max_byte_length,
     })
+}
+
+/// Captures metadata identity of an already-running executable without reading
+/// its full body into the shipped-executable byte limit.
+pub(super) fn capture_executable_identity(
+    candidate: PathBuf,
+) -> Result<CapturedExecutableIdentity, ExecutableCaptureError> {
+    let (canonical_path, file, metadata) = open_checked_executable(candidate)?;
+    let observed = file.metadata().map_err(|source| ExecutableCaptureError::Metadata {
+        canonical_path: canonical_path.clone(),
+        source,
+    })?;
+    let named_after = fs::symlink_metadata(&canonical_path).map_err(|source| ExecutableCaptureError::Metadata {
+        canonical_path: canonical_path.clone(),
+        source,
+    })?;
+    if !stable_metadata(&metadata, &observed) || !same_named_file(&observed, &named_after) {
+        return Err(ExecutableCaptureError::ChangedDuringRead { canonical_path });
+    }
+    Ok(CapturedExecutableIdentity {
+        canonical_path,
+        byte_length: observed.len(),
+        platform_identity: platform_file_identity(&observed),
+        permission_identity: permission_identity(&observed),
+        metadata: observed,
+    })
+}
+
+fn open_checked_executable(candidate: PathBuf) -> Result<(PathBuf, File, Metadata), ExecutableCaptureError> {
+    if !candidate.is_absolute() {
+        return Err(ExecutableCaptureError::NotAbsolute { candidate });
+    }
+    let canonical_path = candidate
+        .canonicalize()
+        .map_err(|source| ExecutableCaptureError::Resolve {
+            candidate: candidate.clone(),
+            source,
+        })?;
+    if canonical_path != candidate {
+        return Err(ExecutableCaptureError::NotCanonical {
+            candidate,
+            canonical_path,
+        });
+    }
+    let file = open_file_no_follow(&canonical_path).map_err(|source| ExecutableCaptureError::Read {
+        canonical_path: canonical_path.clone(),
+        source,
+    })?;
+    let metadata = file.metadata().map_err(|source| ExecutableCaptureError::Metadata {
+        canonical_path: canonical_path.clone(),
+        source,
+    })?;
+    let named = fs::symlink_metadata(&canonical_path).map_err(|source| ExecutableCaptureError::Metadata {
+        canonical_path: canonical_path.clone(),
+        source,
+    })?;
+    if !metadata.is_file() || !named.is_file() {
+        return Err(ExecutableCaptureError::NotRegularFile { canonical_path });
+    }
+    if !same_named_file(&metadata, &named) {
+        return Err(ExecutableCaptureError::ChangedDuringRead { canonical_path });
+    }
+    if !permissions_are_executable(&metadata) {
+        return Err(ExecutableCaptureError::NotExecutable { canonical_path });
+    }
+    if metadata.len() == 0 {
+        return Err(ExecutableCaptureError::Empty { canonical_path });
+    }
+    Ok((canonical_path, file, metadata))
 }
 
 fn open_file_no_follow(path: &Path) -> io::Result<File> {

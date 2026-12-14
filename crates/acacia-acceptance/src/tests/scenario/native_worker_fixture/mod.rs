@@ -1,7 +1,9 @@
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::{
+    fs,
+    sync::atomic::{AtomicU64, Ordering},
+};
 
 use super::*;
-use crate::executable_artifact::ExecutableLocations;
 use crate::{
     CapabilityPreflightOutcome, ProcessContainmentGuarantee, ScenarioExecutionId, ScenarioId,
     host_probe::runner_capability,
@@ -28,7 +30,7 @@ impl TestRoot {
         let workspace_root = scenario_root.join("project");
         fs::create_dir_all(&source_root).unwrap();
         fs::create_dir_all(&workspace_root).unwrap();
-        let worker = source_root.join(ExecutableRole::AcceptanceTest.file_name());
+        let worker = source_root.join("native-worker");
         fs::write(&worker, b"reviewed acceptance test executable").unwrap();
         #[cfg(unix)]
         {
@@ -68,25 +70,24 @@ fn capability_decision() -> CapabilityExecutionDecision {
 }
 
 #[test]
-fn fixture_hosts_and_revalidates_exact_worker_artifact() {
+fn fixture_retains_and_revalidates_exact_worker_artifact() {
     let fixture = TestRoot::new();
     let decision = capability_decision();
-    let mut resources = ScenarioAdapterResources::with_executables(
-        ExecutableLocations::default().with(ExecutableRole::AcceptanceTest, &fixture.worker),
-    );
+    let mut resources = ScenarioAdapterResources::default();
 
-    let adapter = NativeWorkerFixture::install(
+    let adapter = NativeWorkerFixture::install_with_executable(
         &fixture.workspace_root,
         &fixture.scenario_root,
         &decision,
+        fixture.worker.clone(),
         &mut resources,
     )
     .unwrap();
 
     let identity = adapter.identity().unwrap();
-    assert_eq!(identity.worker_source_path, fixture.worker);
-    assert!(identity.worker_hosted_path.starts_with(&fixture.scenario_root));
+    assert_eq!(identity.worker_path, fixture.worker);
     assert_eq!(identity.worker_byte_length, fixture.worker.metadata().unwrap().len());
+    assert_eq!(adapter.command().unwrap().get_program(), fixture.worker.as_os_str());
     assert_eq!(
         adapter.command().unwrap().get_current_dir(),
         Some(fixture.workspace_root.as_path())
@@ -96,4 +97,25 @@ fn fixture_hosts_and_revalidates_exact_worker_artifact() {
     assert!(close.failures.is_empty(), "{:?}", close.failures);
     assert!(resources.all_closed());
     assert!(adapter.command().unwrap_err().contains("closed"));
+}
+
+#[test]
+fn fixture_detects_mutated_worker_executable() {
+    let fixture = TestRoot::new();
+    let decision = capability_decision();
+    let mut resources = ScenarioAdapterResources::default();
+
+    let adapter = NativeWorkerFixture::install_with_executable(
+        &fixture.workspace_root,
+        &fixture.scenario_root,
+        &decision,
+        fixture.worker.clone(),
+        &mut resources,
+    )
+    .unwrap();
+
+    fs::write(&fixture.worker, b"tampered worker executable").unwrap();
+    assert!(adapter.command().unwrap_err().contains("changed"));
+    let close = resources.close_all();
+    assert_eq!(close.failures.len(), 1);
 }

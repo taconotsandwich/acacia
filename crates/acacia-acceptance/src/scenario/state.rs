@@ -4,12 +4,10 @@ use crate::fixture::ConstructedWorkspace;
 use crate::{FixtureWorkspace, ScenarioAdapterResources};
 
 use super::adapters::{
-    AssetServerAdapter, CargoProcessAdapter, CliProcessAdapter, GpuReadbackAdapter, ImportProcessAdapter,
-    InputFrameAdapter, InstalledAdapterRegistry, LoopbackAdapter, ManagedCoreclrAdapter, NavigationQueryAdapter,
-    PersistenceStoreAdapter, PlatformBuildAdapter, RuntimePlayAdapter, SemanticUiAdapter,
+    AssetServerAdapter, CargoProcessAdapter, CliProcessAdapter, GpuReadbackAdapter, InputFrameAdapter,
+    InstalledAdapterRegistry, LoopbackAdapter, ManagedCoreclrAdapter, NavigationQueryAdapter, RuntimePlayAdapter,
+    SemanticUiAdapter,
 };
-#[cfg(unix)]
-use super::adapters::{EditorNdjsonProcessAdapter, EditorSessionAdapter};
 use super::native_worker_fixture::NativeWorkerFixture;
 use super::plan::ScenarioPlan;
 use super::processes::ScenarioProcessRegistry;
@@ -219,18 +217,11 @@ pub struct ScenarioScope {
     pub(super) asset_server: Option<AssetServerAdapter>,
     pub(super) cargo_process: Option<CargoProcessAdapter>,
     pub(super) cli_process: Option<CliProcessAdapter>,
-    #[cfg(unix)]
-    pub(super) editor_ndjson_process: Option<EditorNdjsonProcessAdapter>,
-    #[cfg(unix)]
-    pub(super) editor_session: Option<EditorSessionAdapter>,
     pub(super) gpu_readback: Option<GpuReadbackAdapter>,
-    pub(super) import_process: Option<ImportProcessAdapter>,
     pub(super) input_frame: Option<InputFrameAdapter>,
     pub(super) loopback: Option<LoopbackAdapter>,
     pub(super) managed_coreclr: Option<ManagedCoreclrAdapter>,
     pub(super) navigation_query: Option<NavigationQueryAdapter>,
-    pub(super) persistence_store: Option<PersistenceStoreAdapter>,
-    pub(super) platform_build: Option<PlatformBuildAdapter>,
     pub(super) semantic_ui: Option<SemanticUiAdapter>,
     pub(super) native_worker_fixture: Option<NativeWorkerFixture>,
     pub(super) installed_adapters: InstalledAdapterRegistry,

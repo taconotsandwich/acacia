@@ -21,7 +21,7 @@ use crate::scenario::reviewed_gpu::{GPU_CAPABILITY_ENV_VALUE, GpuWorkerArtifact,
 use crate::{
     CapabilityExecutionDecision, CapabilityProbeLease, ClockControl, RandomnessControl, ScenarioAdapter,
     ScenarioCapability,
-    executable_artifact::{ExecutableRole, HostedExecutableArtifact, RequiredExecutableArtifact},
+    executable_artifact::CurrentExecutableIdentity,
     scenario::{
         ScenarioScope,
         reviewed_gpu::{GpuIdentityArtifact, GpuWorkerCase, RESULT_FILE, read_strict_result},
@@ -33,8 +33,7 @@ const RESOURCE_NAME: &str = "gpu-readback";
 const OUTPUT_LIMIT: u64 = 1024 * 1024;
 
 struct GpuReadbackState {
-    retained_worker: RequiredExecutableArtifact,
-    hosted_worker: HostedExecutableArtifact,
+    retained_worker: CurrentExecutableIdentity,
     gpu: CapabilityProbeLease,
     containment: CapabilityProbeLease,
     expected_identity: GpuIdentityArtifact,
@@ -58,10 +57,7 @@ impl GpuReadbackState {
             .map_err(|error| format!("validate retained process-containment lease: {error}"))?;
         self.retained_worker
             .validate_unchanged()
-            .map_err(|error| format!("validate retained acceptance-test worker: {error}"))?;
-        self.hosted_worker
-            .validate_unchanged(&self.retained_worker)
-            .map_err(|error| format!("validate hosted acceptance-test worker: {error}"))?;
+            .map_err(|error| format!("validate retained GPU worker executable: {error}"))?;
         if let Some(case) = self.completed_case {
             let artifact = read_strict_result(&self.result_path, &self.filesystem_root, case)?;
             artifact.validate_parent_lease(&self.gpu)?;
@@ -89,7 +85,7 @@ impl std::fmt::Debug for GpuReadbackAdapter {
         let (open, worker, completed_case) = self.state.try_borrow().map_or((false, None, None), |state| {
             (
                 !state.closed,
-                Some(state.hosted_worker.canonical_path().to_owned()),
+                Some(state.retained_worker.canonical_path().to_owned()),
                 state.completed_case,
             )
         });
@@ -133,16 +129,10 @@ impl GpuReadbackAdapter {
         containment
             .validate_complete_descendant_containment()
             .map_err(|error| format!("validate process-containment lease: {error}"))?;
-        let retained_worker = resources
-            .executables()
-            .capture(ExecutableRole::AcceptanceTest)
-            .map_err(|error| format!("capture exact acceptance-test worker: {error}"))?;
-        let hosted_worker = retained_worker
-            .copy_into(scenario_root)
-            .map_err(|error| format!("host exact acceptance-test worker: {error}"))?;
+        let retained_worker = CurrentExecutableIdentity::current_exe()
+            .map_err(|error| format!("capture current GPU worker executable: {error}"))?;
         let state = Rc::new(RefCell::new(GpuReadbackState {
             retained_worker,
-            hosted_worker,
             gpu: gpu.clone(),
             containment: containment.clone(),
             expected_identity,
@@ -190,7 +180,7 @@ impl GpuReadbackAdapter {
             }
             state.validate()?;
             (
-                state.hosted_worker.canonical_path().to_owned(),
+                state.retained_worker.canonical_path().to_owned(),
                 state.result_path.clone(),
             )
         };

@@ -1,6 +1,5 @@
 use std::{
     cell::RefCell,
-    fs,
     path::{Path, PathBuf},
     process::Command,
     rc::Rc,
@@ -9,15 +8,13 @@ use std::{
 use super::{ScenarioAdapterResources, ScenarioScope, prepare_command_environment, set_controlled_command_path};
 use crate::{
     CapabilityExecutionDecision, CapabilityProbeLease, ScenarioAdapter, ScenarioCapability,
-    executable_artifact::{ArtifactDigest, ExecutableRole, HostedExecutableArtifact, RequiredExecutableArtifact},
+    executable_artifact::CurrentExecutableIdentity,
 };
 
 const RESOURCE_NAME: &str = "native-worker-fixture";
-const FIXTURE_ROOT_NAME: &str = "native-worker-fixture";
 
 struct NativeWorkerFixtureState {
-    retained_worker: RequiredExecutableArtifact,
-    hosted_worker: HostedExecutableArtifact,
+    retained_worker: CurrentExecutableIdentity,
     containment: CapabilityProbeLease,
     closed: bool,
 }
@@ -29,10 +26,7 @@ impl NativeWorkerFixtureState {
             .map_err(|error| format!("validate retained process-containment lease: {error}"))?;
         self.retained_worker
             .validate_unchanged()
-            .map_err(|error| format!("validate retained acceptance test executable: {error}"))?;
-        self.hosted_worker
-            .validate_unchanged(&self.retained_worker)
-            .map_err(|error| format!("validate hosted acceptance test executable: {error}"))?;
+            .map_err(|error| format!("validate retained native worker executable: {error}"))?;
         Ok(())
     }
 
@@ -64,10 +58,9 @@ impl std::fmt::Debug for NativeWorkerFixture {
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct NativeWorkerFixtureIdentity {
-    pub(crate) worker_source_path: PathBuf,
-    pub(crate) worker_hosted_path: PathBuf,
+    pub(crate) worker_path: PathBuf,
     pub(crate) worker_byte_length: u64,
-    pub(crate) worker_sha256: ArtifactDigest,
+    pub(crate) worker_identity: String,
 }
 
 impl NativeWorkerFixture {
@@ -77,25 +70,39 @@ impl NativeWorkerFixture {
         decision: &CapabilityExecutionDecision,
         resources: &mut ScenarioAdapterResources,
     ) -> Result<Self, String> {
+        let retained_worker = CurrentExecutableIdentity::current_exe()
+            .map_err(|error| format!("capture current native worker executable: {error}"))?;
+        Self::install_with_identity(filesystem_root, scenario_root, decision, retained_worker, resources)
+    }
+
+    #[cfg(test)]
+    fn install_with_executable(
+        filesystem_root: &Path,
+        scenario_root: &Path,
+        decision: &CapabilityExecutionDecision,
+        executable: PathBuf,
+        resources: &mut ScenarioAdapterResources,
+    ) -> Result<Self, String> {
+        let retained_worker = CurrentExecutableIdentity::capture(executable)
+            .map_err(|error| format!("capture native worker executable: {error}"))?;
+        Self::install_with_identity(filesystem_root, scenario_root, decision, retained_worker, resources)
+    }
+
+    fn install_with_identity(
+        filesystem_root: &Path,
+        scenario_root: &Path,
+        decision: &CapabilityExecutionDecision,
+        retained_worker: CurrentExecutableIdentity,
+        resources: &mut ScenarioAdapterResources,
+    ) -> Result<Self, String> {
         validate_owned_workspace(filesystem_root, scenario_root)?;
         let containment = containment_lease(decision)?;
         containment
             .validate_complete_descendant_containment()
             .map_err(|error| format!("validate process-containment lease: {error}"))?;
 
-        let retained_worker = resources
-            .executables()
-            .capture(ExecutableRole::AcceptanceTest)
-            .map_err(|error| format!("capture exact acceptance test executable: {error}"))?;
-
-        let fixture_root = create_owned_directory(scenario_root, FIXTURE_ROOT_NAME)?;
-
-        let hosted_worker = retained_worker
-            .copy_into(&fixture_root)
-            .map_err(|error| format!("host exact acceptance test executable: {error}"))?;
         let state = Rc::new(RefCell::new(NativeWorkerFixtureState {
             retained_worker,
-            hosted_worker,
             containment: containment.clone(),
             closed: false,
         }));
@@ -122,7 +129,7 @@ impl NativeWorkerFixture {
                 return Err("scenario native worker fixture is closed".to_owned());
             }
             state.validate()?;
-            state.hosted_worker.canonical_path().to_owned()
+            state.retained_worker.canonical_path().to_owned()
         };
         let mut command = Command::new(executable);
         prepare_command_environment(&mut command, &self.filesystem_root)?;
@@ -140,10 +147,9 @@ impl NativeWorkerFixture {
         }
         state.validate()?;
         Ok(NativeWorkerFixtureIdentity {
-            worker_source_path: state.retained_worker.canonical_path().to_owned(),
-            worker_hosted_path: state.hosted_worker.canonical_path().to_owned(),
+            worker_path: state.retained_worker.canonical_path().to_owned(),
             worker_byte_length: state.retained_worker.byte_length(),
-            worker_sha256: state.retained_worker.sha256().clone(),
+            worker_identity: state.retained_worker.identity_token(),
         })
     }
 }
@@ -223,26 +229,6 @@ fn validate_owned_workspace(filesystem_root: &Path, scenario_root: &Path) -> Res
         ));
     }
     Ok(())
-}
-
-fn create_owned_directory(parent: &Path, name: &str) -> Result<PathBuf, String> {
-    let path = parent.join(name);
-    fs::create_dir(&path)
-        .map_err(|error| format!("create native worker fixture directory {}: {error}", path.display()))?;
-    let canonical = path.canonicalize().map_err(|error| {
-        format!(
-            "canonicalize native worker fixture directory {}: {error}",
-            path.display()
-        )
-    })?;
-    if canonical != path {
-        return Err(format!(
-            "native worker fixture directory {} resolved to {}",
-            path.display(),
-            canonical.display()
-        ));
-    }
-    Ok(canonical)
 }
 
 #[cfg(test)]

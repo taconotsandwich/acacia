@@ -9,8 +9,8 @@ Package: none. Zone: dev.
 - Owns `tests/features`, scenario tags/steps, isolated fixtures, host
   capability probes, and scenario adapters/drivers.
 - Runs `ExecutionTarget` scenarios selected by environment variables through
-  adapters (runtime, CLI, cargo, import, editor, GPU, loopback, .NET, platform
-  builds), oracles, and direct assertion drivers.
+  adapters (runtime, CLI, cargo, GPU, loopback, .NET), oracles, and direct
+  assertion drivers.
 
 ## Layout
 
@@ -60,10 +60,7 @@ Test-side files: `tests/acceptance.rs` with `tests/acceptance/` and
    backend that is not `Send`.
 2. The library builds only with `harness`, so a test that spans two
    packages links neither the harness nor the packages it drives.
-3. A platform build runs the executables its toolchain probe retained,
-   identity-checked before each child. The Web toolchain needs the `clang`
-   first on PATH, which its lease hands cc-rs as `CC_wasm32_unknown_unknown`.
-4. A role executable (`RequiredExecutableArtifact`) is read under
+3. A role executable (`RequiredExecutableArtifact`) is read under
    `MAX_SHIPPED_EXECUTABLE_BYTES` and staged into a `Bundle::prefix` layout
    (`bin/` and `lib/` via `native_libs_dir`, staging shared libraries with
    `acacia-native-libs`); a toolchain program (`ExecutableFileIdentity`) is
@@ -73,13 +70,13 @@ Test-side files: `tests/acceptance.rs` with `tests/acceptance/` and
 
 ## Dependencies
 
-- `acacia-validation` (`target_runtime` protocol and digests),
-  `acacia-process-supervisor` (containment), `acacia-editor-protocol` and
-  the package editors, `acacia-script-rs`, `acacia-script-cs`,
-  `acacia-acceptance-native-script-probe`; with `harness`, `acacia-build`
-  and `acacia-import-cli`; with `facade`, `acacia`; the engine package
-  crates behind their package features; `cucumber`, `futures`, `wasmparser`,
-  `acacia-native-libs`, `goblin` in tests.
+- `acacia-process-supervisor` (containment), `acacia-editor-protocol` and
+  the package editors, `acacia-runtime`, `acacia-script-cs`,
+  `acacia-acceptance-native-script-probe`; with `harness`, `acacia-build`;
+  with `facade`, `acacia`; the engine package crates behind their package
+  features; `cucumber`, `flate2`, `futures`, `wasmparser`,
+  `acacia-native-libs`, and the shader and GPU test support crates behind
+  `acacia-rendering`.
 - Dependents: none.
 
 ## Features

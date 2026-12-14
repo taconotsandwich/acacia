@@ -73,7 +73,6 @@ acacia-dev-support = { path = "../acacia-dev-support" }
 acacia-engine-packages = { path = "../acacia-engine-packages" }
 acacia-native-libs = { path = "../acacia-native-libs" }
 acacia-project = { path = "../acacia-project", optional = true }
-acacia-validation = { path = "../acacia-validation" }
 serde_json.workspace = true
 sha2.workspace = true
 tempfile.workspace = true

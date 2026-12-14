@@ -408,8 +408,7 @@ fn collector_probes_each_requested_supported_capability_once() {
                 | ScenarioCapability::Nativeaot
                 | ScenarioCapability::AndroidToolchain
                 | ScenarioCapability::BareToolchain
-                | ScenarioCapability::WebToolchain
-                | ScenarioCapability::TargetDevice => {
+                | ScenarioCapability::WebToolchain => {
                     panic!("unsupported capability must be rejected before dispatch")
                 }
             }

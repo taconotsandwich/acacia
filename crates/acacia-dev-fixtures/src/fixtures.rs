@@ -10,7 +10,6 @@ use acacia_engine_packages::{
 };
 
 use crate::import_artifacts::{IMPORT_FIXTURE_WORKER, IMPORT_FIXTURE_WORKER_BUILD_ARGS};
-use crate::target_device_artifacts::ACCEPTANCE_TARGET_DEVICE_RUNNER;
 use crate::test_artifacts::{CargoArtifactSelector, capture_cargo_artifacts, contained, publish_executable};
 use acacia_dev_support::workspace_artifacts::{ArtifactKind, require_produced};
 
@@ -30,9 +29,11 @@ pub const ACCEPTANCE_ACACIA_CLI: &str = "target/acacia-dev/acceptance-cli/debug/
 pub const ACCEPTANCE_ACACIA_CLI: &str = "target/acacia-dev/acceptance-cli/debug/acacia";
 
 #[cfg(windows)]
-pub const ACCEPTANCE_TEST_WORKER: &str = "target/acacia-dev/acceptance-test-worker/acacia-acceptance-test.exe";
+const ACCEPTANCE_TARGET_DEVICE_RUNNER: &str =
+    "target/acacia-dev/acceptance-target-device-runner/acacia-target-device-runner.exe";
 #[cfg(not(windows))]
-pub const ACCEPTANCE_TEST_WORKER: &str = "target/acacia-dev/acceptance-test-worker/acacia-acceptance-test";
+const ACCEPTANCE_TARGET_DEVICE_RUNNER: &str =
+    "target/acacia-dev/acceptance-target-device-runner/acacia-target-device-runner";
 
 const PLAY_CHILD_FIXTURE: &str = "target/acacia-dev/play-child-fixture/debug/acacia-play-child";
 
@@ -93,18 +94,6 @@ pub const ACACIA_CLI: Fixture = Fixture {
     executable: binary("acceptance Acacia CLI", &["acacia"]),
     published: ACCEPTANCE_ACACIA_CLI,
 };
-pub const TEST_WORKER: Fixture = Fixture {
-    name: "test-worker",
-    args: &["test", "-p", "acacia-acceptance", "--lib", "--no-run"],
-    scope: ProfileScope::None,
-    executable: CargoArtifactSelector {
-        label: "acceptance-test worker",
-        target_names: &["acacia_acceptance"],
-        target_kind: "lib",
-        test_profile: true,
-    },
-    published: ACCEPTANCE_TEST_WORKER,
-};
 pub const TARGET_DEVICE_RUNNER: Fixture = Fixture {
     name: "target-device-runner",
     args: &[
@@ -127,11 +116,10 @@ const VIDEO_FIXTURE_GENERATOR: Fixture = Fixture {
     published: "target/acacia-dev/video-fixture-generator/debug/acacia-video-fixtures",
 };
 
-pub const FIXTURES: [&Fixture; 6] = [
+pub const FIXTURES: [&Fixture; 5] = [
     &IMPORT_WORKER,
     &PLAY_CHILD,
     &ACACIA_CLI,
-    &TEST_WORKER,
     &TARGET_DEVICE_RUNNER,
     &VIDEO_FIXTURE_GENERATOR,
 ];

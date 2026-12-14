@@ -59,6 +59,7 @@ pub struct FixtureFileIdentity {
 }
 
 impl FixtureIdentity {
+    #[cfg(test)]
     pub(crate) fn validate_current_source(&self) -> Result<(), FixtureIsolationError> {
         let source_path = fs::canonicalize(&self.source_path).map_err(|error| {
             FixtureIsolationError::new(format!(

@@ -15,15 +15,9 @@ bindings/output/pbr_parameters.rs	-	10
 bindings/output/pbr_slots.rs	-	1
 crates/acacia-acceptance/src/scenario/adapters/cargo_process/outer_owner.rs	-	5
 crates/acacia-acceptance/src/scenario/reviewed_cli/invalid_build.rs	-	3
-crates/acacia-acceptance/src/tests/scenario/build_package_platform/android.rs	-	4
 crates/acacia-acceptance/src/tests/scenario/build_package_platform/invalid_build.rs	-	1
-crates/acacia-acceptance/src/tests/scenario/build_package_platform/javascript.rs	-	2
-crates/acacia-acceptance/src/tests/scenario/build_package_platform/web.rs	-	3
-crates/acacia-acceptance/src/tests/scenario/build_package_platform/web_asset_manifest.rs	-	1
-crates/acacia-acceptance/src/tests/scenario/build_package_platform/web_expected.rs	-	3
 crates/acacia-acceptance/src/tests/scenario/reviewed_rust_facade/fixture/mod.rs	-	1
 crates/acacia-acceptance/src/tests/scenario/reviewed_rust_facade/model/mod.rs	-	2
-crates/acacia-acceptance/tests/steps/reviewed_platform_build.rs	-	1
 crates/acacia-acceptance/tests/steps/reviewed_rust_facade.rs	-	1
 crates/acacia-acl/src/tests/mod.rs	-	1
 crates/acacia-animation2d-ffi/src/tests/catalog.rs	-	1

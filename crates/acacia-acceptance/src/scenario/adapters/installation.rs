@@ -42,8 +42,6 @@ pub enum InstalledRandomnessControl {
 pub(crate) enum InstalledWorkspaceOwnership {
     /// The adapter operates on the shared scenario workspace.
     SharedScenarioWorkspace,
-    /// The adapter owns an independent copy of the reviewed fixture.
-    IndependentFixtureCopy,
 }
 
 /// Controls observed from one concrete boundary adapter.
@@ -63,8 +61,6 @@ pub struct InstalledAdapterReport {
 impl InstalledAdapterReport {
     pub(crate) const SHARED_SCENARIO_WORKSPACE: InstalledWorkspaceOwnership =
         InstalledWorkspaceOwnership::SharedScenarioWorkspace;
-    pub(crate) const INDEPENDENT_FIXTURE_COPY: InstalledWorkspaceOwnership =
-        InstalledWorkspaceOwnership::IndependentFixtureCopy;
 
     pub(super) fn observed(
         adapter: ScenarioAdapter,
@@ -193,19 +189,8 @@ impl ScenarioScope {
         if let Some(cli_process) = &self.cli_process {
             reports.push(cli_process.installation());
         }
-        #[cfg(unix)]
-        if let Some(editor_ndjson_process) = &self.editor_ndjson_process {
-            reports.push(editor_ndjson_process.installation());
-        }
-        #[cfg(unix)]
-        if let Some(editor_session) = &self.editor_session {
-            reports.push(editor_session.installation());
-        }
         if let Some(gpu_readback) = &self.gpu_readback {
             reports.push(gpu_readback.installation());
-        }
-        if let Some(import_process) = &self.import_process {
-            reports.push(import_process.installation());
         }
         if let Some(input_frame) = &self.input_frame {
             reports.push(input_frame.installation());
@@ -219,14 +204,8 @@ impl ScenarioScope {
         if let Some(navigation_query) = &self.navigation_query {
             reports.push(navigation_query.installation());
         }
-        if let Some(persistence_store) = &self.persistence_store {
-            reports.push(persistence_store.installation());
-        }
         if let Some(semantic_ui) = &self.semantic_ui {
             reports.push(semantic_ui.installation());
-        }
-        if let Some(platform_build) = &self.platform_build {
-            reports.push(platform_build.installation());
         }
         reports
     }

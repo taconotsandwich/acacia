@@ -7,13 +7,13 @@ use crate::{
 };
 
 #[test]
-#[ignore = "requires the staged acceptance test worker and a qualified process containment probe"]
+#[ignore = "requires a qualified process containment probe"]
 fn linked_native_lifecycle_uses_the_qualified_worker_fixture() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../..")
         .canonicalize()
         .unwrap();
-    let features = load_features(&root.join("crates/acacia-acceptance/tests/features")).unwrap();
+    let features = load_features(root.join("crates/acacia-acceptance/tests/features")).unwrap();
     let metadata = parse_feature_metadata(&features)
         .unwrap()
         .into_iter()

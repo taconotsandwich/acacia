@@ -4,9 +4,7 @@ use std::{collections::BTreeMap, ffi::OsString, fmt};
 
 use super::{RunnerCapability, ScenarioCapability};
 
-pub(crate) use lease::{
-    AndroidNdkExecutableIdentities, AndroidToolchainOwner, BareToolchainOwner, TargetDeviceOwner, WebToolchainOwner,
-};
+pub(crate) use lease::{AndroidNdkExecutableIdentities, AndroidToolchainOwner, BareToolchainOwner, WebToolchainOwner};
 pub use lease::{
     COMPLETE_DESCENDANT_CONTAINMENT_OWNER_ID, CapabilityProbeFacts, CapabilityProbeLease,
     CompleteDescendantContainmentFacts, ProcessContainmentBackend,
