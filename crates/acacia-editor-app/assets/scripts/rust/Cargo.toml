@@ -28,10 +28,6 @@ linkme.workspace = true
 tracing.workspace = true
 
 [[example]]
-name = "hierarchy-driver"
-path = "examples/hierarchy_driver/main.rs"
-
-[[example]]
 name = "editor-perf"
 path = "examples/editor_perf/main.rs"
 
