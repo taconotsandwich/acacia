@@ -1,4 +1,5 @@
 use super::*;
+use crate::executable_artifact::ContentDigest;
 
 fn limits(depth: usize, entries: u64, bytes: u64) -> InventoryLimits {
     InventoryLimits {
@@ -16,7 +17,7 @@ fn recorded_artifact_reader_rejects_same_length_digest_mismatch() {
     let artifact = PlatformFileArtifact {
         path: "runtime.js".to_owned(),
         byte_length: 6,
-        digest: EvidenceDigest::from_bytes(b"forged"),
+        digest: ContentDigest::from_bytes(b"forged"),
     };
 
     let error = read_file(root.path(), &artifact).unwrap_err();

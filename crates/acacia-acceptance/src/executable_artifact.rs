@@ -1,11 +1,11 @@
 use std::path::{Path, PathBuf};
 use std::{
     ffi::OsStr,
+    fmt,
     fs::File,
     io::{self, Read, Seek as _, SeekFrom, Write},
 };
 
-use acacia_asset::{Sha256Digest, hash_bytes};
 use acacia_native_libs::{needed_libraries, pinned_library_dirs, stage_libraries};
 use acacia_paths::install::{Bundle, InstallLayout, Tool};
 use sha2::{Digest as _, Sha256};
@@ -23,6 +23,101 @@ use host_destination::{ensure_host_subdirectory, prepare_host_destination, valid
 pub(crate) use locations::ExecutableLocations;
 #[cfg(test)]
 pub(crate) use locations::acceptance_test_worker;
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) struct ArtifactDigest(String);
+
+impl ArtifactDigest {
+    pub(crate) fn from_bytes(bytes: [u8; 32]) -> Self {
+        Self(encode_hex(&bytes))
+    }
+
+    pub(crate) fn parse(value: &str) -> Result<Self, String> {
+        if is_sha256_hex(value) {
+            Ok(Self(value.to_owned()))
+        } else {
+            Err(format!(
+                "SHA-256 digest `{value}` is not canonical lowercase hexadecimal"
+            ))
+        }
+    }
+
+    pub(crate) fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+impl fmt::Display for ArtifactDigest {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str(self.as_str())
+    }
+}
+
+impl AsRef<str> for ArtifactDigest {
+    fn as_ref(&self) -> &str {
+        self.as_str()
+    }
+}
+
+#[derive(Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd, serde::Serialize)]
+#[serde(transparent)]
+pub(crate) struct ContentDigest(String);
+
+impl ContentDigest {
+    pub(crate) fn from_bytes(bytes: &[u8]) -> Self {
+        Self(format!("sha256:{}", encode_hex(&Sha256::digest(bytes).into())))
+    }
+
+    pub(crate) fn parse(value: impl Into<String>) -> Result<Self, String> {
+        let value = value.into();
+        let valid = value.strip_prefix("sha256:").is_some_and(is_sha256_hex);
+        if valid {
+            Ok(Self(value))
+        } else {
+            Err(format!("content digest `{value}` is not canonical `sha256:<hex>`"))
+        }
+    }
+
+    pub(crate) fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+impl fmt::Display for ContentDigest {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str(self.as_str())
+    }
+}
+
+impl<'de> serde::Deserialize<'de> for ContentDigest {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        let value = String::deserialize(deserializer)?;
+        Self::parse(value).map_err(serde::de::Error::custom)
+    }
+}
+
+fn encode_hex(bytes: &[u8; 32]) -> String {
+    let mut encoded = String::with_capacity(64);
+    for byte in bytes {
+        use fmt::Write as _;
+        let _ = write!(&mut encoded, "{byte:02x}");
+    }
+    encoded
+}
+
+fn is_sha256_hex(value: &str) -> bool {
+    value.len() == 64
+        && value
+            .bytes()
+            .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
+}
+
+pub(crate) fn hash_bytes(bytes: &[u8]) -> ArtifactDigest {
+    ArtifactDigest::from_bytes(Sha256::digest(bytes).into())
+}
 
 impl std::error::Error for ExecutableArtifactError {}
 
@@ -87,7 +182,7 @@ impl ExecutableRole {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct ExecutableFileIdentity {
     canonical_path: PathBuf,
-    sha256: Sha256Digest,
+    sha256: ArtifactDigest,
     byte_length: u64,
     platform_identity: Option<PlatformFileIdentity>,
     permission_identity: Option<PermissionIdentity>,
@@ -153,7 +248,7 @@ impl ExecutableFileIdentity {
         &self,
         label: &str,
         expected_byte_length: u64,
-        expected_sha256: &Sha256Digest,
+        expected_sha256: &ArtifactDigest,
     ) -> Result<(), String> {
         if self.byte_length == expected_byte_length && &self.sha256 == expected_sha256 {
             Ok(())
@@ -328,7 +423,7 @@ impl RequiredExecutableArtifact {
         &self.identity.canonical_path
     }
 
-    pub(crate) const fn sha256(&self) -> &Sha256Digest {
+    pub(crate) const fn sha256(&self) -> &ArtifactDigest {
         &self.identity.sha256
     }
 
@@ -562,7 +657,7 @@ fn copy_file_create_new(
 }
 
 struct StreamedIdentity {
-    sha256: Sha256Digest,
+    sha256: ArtifactDigest,
     byte_length: u64,
 }
 
@@ -600,7 +695,7 @@ fn copy_and_hash_bounded(
         hasher.update(&chunk[..read]);
     }
     Ok(StreamedIdentity {
-        sha256: Sha256Digest::from_bytes(hasher.finalize().into()),
+        sha256: ArtifactDigest::from_bytes(hasher.finalize().into()),
         byte_length,
     })
 }

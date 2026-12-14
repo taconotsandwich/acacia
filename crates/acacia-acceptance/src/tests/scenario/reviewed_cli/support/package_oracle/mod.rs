@@ -4,7 +4,7 @@ use acacia_pkg::lockfile::LOCKFILE_VERSION;
 fn file(bytes: &[u8]) -> ProjectTreeEntry {
     ProjectTreeEntry::File {
         byte_length: bytes.len() as u64,
-        digest: EvidenceDigest::from_bytes(bytes),
+        digest: crate::executable_artifact::ContentDigest::from_bytes(bytes),
     }
 }
 

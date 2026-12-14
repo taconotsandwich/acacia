@@ -1,9 +1,6 @@
 use std::collections::BTreeSet;
 
-use crate::{
-    AcceptanceWorld, FixtureSourceKind, FixtureWorkspace, ObservationId, ObservationUnit, ObservationValue,
-    ObservedObservation,
-};
+use crate::{AcceptanceWorld, FixtureSourceKind, FixtureWorkspace};
 
 #[cfg(unix)]
 mod authoring;
@@ -19,20 +16,6 @@ mod projection;
 mod protocol;
 #[cfg(unix)]
 mod save;
-
-const AUTHORING_CASE_MAP: &str = "create-top-level-node=>Gameplay Root top-level 3D node, selection, dirty, history projection; select-camera=>selected Camera projection; rename-camera=>Gameplay Camera projection; disable-camera=>disabled Camera projection; enable-disabled-root=>enabled authored root projection";
-const HISTORY_TRACE: &str =
-    "renamed projection, exact initial projection after undo, exact renamed projection after redo";
-const HISTORY_IDENTITY: &str = "undo and redo report the same nonempty transaction ID";
-const SAVED_BYTES: &str = "byte-identical to independently reviewed canonical Main Camera world bytes";
-const REOPENED_PROJECTION: &str = "exact reviewed Main Camera projection";
-const REOPENED_CLEAN: &str = "clear";
-const ROUTE_RESPONSES: &str = "exact reviewed select Camera, rename Main Camera, enable disabled root responses";
-const ROUTE_PROJECTION: &str = "exact reviewed edited project projection";
-const ROUTE_PARITY: &str = "direct and NDJSON response sequences and final projections are identical";
-const MALFORMED_RESPONSE: &str = "InvalidArguments naming the missing name argument";
-const MALFORMED_UNCHANGED: &str =
-    "world, selection, undo, redo, dirty-state, and disk projections equal their recorded pre-request values";
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum EditorAction {
@@ -192,8 +175,9 @@ impl AcceptanceWorld {
     pub fn record_reviewed_editor_action_projection(&mut self, projection: &str) -> Result<(), String> {
         #[cfg(unix)]
         {
+            Self::mark_editor_recorded(&mut self.reviewed_editor.recorded, "authoring.case-map")?;
             let projection_action = EditorAction::from_projection_text(projection)?;
-            let result = match self.reviewed_editor.state.as_ref() {
+            match self.reviewed_editor.state.as_ref() {
                 Some(EditorState::Authoring(state)) if state.action() == projection_action => state.qualify(),
                 Some(EditorState::Authoring(state)) => Err(format!(
                     "reviewed editor projection {projection_action:?} differs from case action {:?}",
@@ -203,11 +187,7 @@ impl AcceptanceWorld {
                     "reviewed editor authoring projection does not belong to state {other:?}"
                 )),
                 None => Err("reviewed editor authoring Then ran before Given".to_owned()),
-            };
-            self.record_editor_observations(vec![unitless(
-                "authoring.case-map",
-                qualified_text(AUTHORING_CASE_MAP, result),
-            )])
+            }
         }
         #[cfg(not(unix))]
         {
@@ -320,83 +300,56 @@ impl AcceptanceWorld {
     pub fn record_reviewed_editor(&mut self, assertion: ReviewedEditorAssertion) -> Result<(), String> {
         #[cfg(unix)]
         {
-            let observations = match (assertion, self.reviewed_editor.state.as_ref()) {
+            match (assertion, self.reviewed_editor.state.as_ref()) {
                 (ReviewedEditorAssertion::HistoryTrace, Some(EditorState::History(state))) => {
-                    vec![unitless(
-                        "history.transition-trace",
-                        qualified_text(HISTORY_TRACE, state.qualify_trace()),
-                    )]
+                    Self::mark_editor_recorded(&mut self.reviewed_editor.recorded, "history.transition-trace")?;
+                    state.qualify_trace()
                 }
                 (ReviewedEditorAssertion::HistoryIdentity, Some(EditorState::History(state))) => {
-                    vec![unitless(
-                        "history.transaction-identity",
-                        qualified_text(HISTORY_IDENTITY, state.qualify_identity()),
-                    )]
+                    Self::mark_editor_recorded(&mut self.reviewed_editor.recorded, "history.transaction-identity")?;
+                    state.qualify_identity()
                 }
                 (ReviewedEditorAssertion::SavedBytes, Some(EditorState::Save(state))) => {
-                    vec![unitless(
-                        "saved-world.bytes",
-                        qualified_text(SAVED_BYTES, state.qualify_saved_bytes()),
-                    )]
+                    Self::mark_editor_recorded(&mut self.reviewed_editor.recorded, "saved-world.bytes")?;
+                    state.qualify_saved_bytes()
                 }
                 (ReviewedEditorAssertion::ReopenedProjection, Some(EditorState::Save(state))) => {
-                    vec![unitless(
-                        "reopened.semantic-projection",
-                        qualified_text(REOPENED_PROJECTION, state.qualify_reopened_projection()),
-                    )]
+                    Self::mark_editor_recorded(&mut self.reviewed_editor.recorded, "reopened.semantic-projection")?;
+                    state.qualify_reopened_projection()
                 }
                 (ReviewedEditorAssertion::ReopenedClean, Some(EditorState::Save(state))) => {
-                    vec![unitless(
-                        "reopened.dirty-state",
-                        qualified_text(REOPENED_CLEAN, state.qualify_reopened_clean()),
-                    )]
+                    Self::mark_editor_recorded(&mut self.reviewed_editor.recorded, "reopened.dirty-state")?;
+                    state.qualify_reopened_clean()
                 }
                 (ReviewedEditorAssertion::RouteResponses, Some(EditorState::Parity(state))) => {
-                    vec![
-                        unitless(
-                            "direct.response-sequence",
-                            qualified_text(ROUTE_RESPONSES, state.qualify_direct_responses()),
-                        ),
-                        unitless(
-                            "ndjson.response-sequence",
-                            qualified_text(ROUTE_RESPONSES, state.qualify_ndjson_responses()),
-                        ),
-                    ]
+                    Self::mark_editor_recorded(&mut self.reviewed_editor.recorded, "direct.response-sequence")?;
+                    Self::mark_editor_recorded(&mut self.reviewed_editor.recorded, "ndjson.response-sequence")?;
+                    state.qualify_direct_responses()?;
+                    state.qualify_ndjson_responses()
                 }
                 (ReviewedEditorAssertion::RouteProjections, Some(EditorState::Parity(state))) => {
-                    vec![
-                        unitless(
-                            "direct.final-projection",
-                            qualified_text(ROUTE_PROJECTION, state.qualify_direct_projection()),
-                        ),
-                        unitless(
-                            "ndjson.final-projection",
-                            qualified_text(ROUTE_PROJECTION, state.qualify_ndjson_projection()),
-                        ),
-                    ]
+                    Self::mark_editor_recorded(&mut self.reviewed_editor.recorded, "direct.final-projection")?;
+                    Self::mark_editor_recorded(&mut self.reviewed_editor.recorded, "ndjson.final-projection")?;
+                    state.qualify_direct_projection()?;
+                    state.qualify_ndjson_projection()
                 }
                 (ReviewedEditorAssertion::RouteParity, Some(EditorState::Parity(state))) => {
-                    vec![unitless(
-                        "route-parity",
-                        qualified_text(ROUTE_PARITY, state.qualify_route_parity()),
-                    )]
+                    Self::mark_editor_recorded(&mut self.reviewed_editor.recorded, "route-parity")?;
+                    state.qualify_route_parity()
                 }
-                (ReviewedEditorAssertion::MalformedResponse, Some(EditorState::Malformed(state))) => vec![unitless(
-                    "route.response",
-                    qualified_text(MALFORMED_RESPONSE, state.qualify_response()),
-                )],
-                (ReviewedEditorAssertion::MalformedUnchanged, Some(EditorState::Malformed(state))) => vec![unitless(
-                    "editor.projection-digests",
-                    qualified_text(MALFORMED_UNCHANGED, state.qualify_unchanged()),
-                )],
-                (_, None) => return Err("reviewed editor Then ran before Given".to_owned()),
-                (assertion, Some(state)) => {
-                    return Err(format!(
-                        "reviewed editor assertion {assertion:?} does not belong to state {state:?}"
-                    ));
+                (ReviewedEditorAssertion::MalformedResponse, Some(EditorState::Malformed(state))) => {
+                    Self::mark_editor_recorded(&mut self.reviewed_editor.recorded, "route.response")?;
+                    state.qualify_response()
                 }
-            };
-            self.record_editor_observations(observations)
+                (ReviewedEditorAssertion::MalformedUnchanged, Some(EditorState::Malformed(state))) => {
+                    Self::mark_editor_recorded(&mut self.reviewed_editor.recorded, "editor.projection-digests")?;
+                    state.qualify_unchanged()
+                }
+                (_, None) => Err("reviewed editor Then ran before Given".to_owned()),
+                (assertion, Some(state)) => Err(format!(
+                    "reviewed editor assertion {assertion:?} does not belong to state {state:?}"
+                )),
+            }
         }
         #[cfg(not(unix))]
         {
@@ -451,35 +404,14 @@ impl AcceptanceWorld {
     }
 
     #[cfg(unix)]
-    fn record_editor_observations(
-        &mut self,
-        observations: Vec<(&'static str, ObservationUnit, ObservationValue)>,
-    ) -> Result<(), String> {
-        for (id, unit, value) in observations {
-            if !self.reviewed_editor.recorded.insert(id.to_owned()) {
-                return Err(format!(
-                    "reviewed editor observation `{id}` was recorded more than once"
-                ));
-            }
-            self.scope.record_observation(ObservedObservation::new(
-                ObservationId::parse(id).map_err(|error| error.to_string())?,
-                unit,
-                value,
-            ))?;
+    fn mark_editor_recorded(recorded: &mut BTreeSet<String>, id: &'static str) -> Result<(), String> {
+        if !recorded.insert(id.to_owned()) {
+            return Err(format!(
+                "reviewed editor observation `{id}` was recorded more than once"
+            ));
         }
         Ok(())
     }
-}
-
-fn qualified_text(expected: &str, result: Result<(), String>) -> ObservationValue {
-    ObservationValue::Text(match result {
-        Ok(()) => expected.to_owned(),
-        Err(error) => error,
-    })
-}
-
-fn unitless(id: &'static str, value: ObservationValue) -> (&'static str, ObservationUnit, ObservationValue) {
-    (id, ObservationUnit::Unitless, value)
 }
 
 #[cfg(not(unix))]

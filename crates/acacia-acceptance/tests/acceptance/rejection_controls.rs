@@ -1,4 +1,4 @@
-use std::{fs, process::Command};
+use std::process::Command;
 
 use super::runner_support::{AUTOMATION_ENV, ENVIRONMENT_ENV, TARGET_ENV};
 
@@ -94,26 +94,11 @@ pub(crate) fn run() -> Result<(), String> {
     ];
     let executable =
         std::env::current_exe().map_err(|error| format!("resolve rejection-control executable: {error}"))?;
-    let directory = std::env::temp_dir().join(format!("acacia-acceptance-rejection-controls-{}", std::process::id()));
-    if directory.exists() {
-        fs::remove_dir_all(&directory).map_err(|error| {
-            format!(
-                "remove stale rejection-control directory {}: {error}",
-                directory.display()
-            )
-        })?;
-    }
-    fs::create_dir(&directory)
-        .map_err(|error| format!("create rejection-control directory {}: {error}", directory.display()))?;
 
-    let result = probes.into_iter().try_for_each(|probe| {
-        let evidence = directory.join(format!("{}.evidence", probe.name));
-        fs::write(&evidence, "forged preseeded passing evidence")
-            .map_err(|error| format!("preseed rejection-control evidence {}: {error}", evidence.display()))?;
+    probes.into_iter().try_for_each(|probe| {
         let mut command = Command::new(&executable);
         command
             .env(REJECTION_CHILD_ENV, "1")
-            .env(acacia_acceptance::EVIDENCE_ENV, &evidence)
             .env_remove(AUTOMATION_ENV)
             .env_remove(ENVIRONMENT_ENV)
             .env_remove(TARGET_ENV)
@@ -133,13 +118,6 @@ pub(crate) fn run() -> Result<(), String> {
         if output.status.success() {
             return Err(format!("rejection control `{}` unexpectedly succeeded", probe.name));
         }
-        if evidence.exists() {
-            return Err(format!(
-                "rejection control `{}` retained preseeded evidence {}",
-                probe.name,
-                evidence.display()
-            ));
-        }
         let stderr = String::from_utf8_lossy(&output.stderr);
         if !stderr.contains(probe.expected_error) {
             return Err(format!(
@@ -148,8 +126,5 @@ pub(crate) fn run() -> Result<(), String> {
             ));
         }
         Ok(())
-    });
-    fs::remove_dir_all(&directory)
-        .map_err(|error| format!("remove rejection-control directory {}: {error}", directory.display()))?;
-    result
+    })
 }

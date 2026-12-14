@@ -6,12 +6,10 @@ use std::{
     rc::Rc,
 };
 
-use acacia_asset::Sha256Digest;
-
 use super::{ScenarioAdapterResources, ScenarioScope, prepare_command_environment, set_controlled_command_path};
 use crate::{
     CapabilityExecutionDecision, CapabilityProbeLease, ScenarioAdapter, ScenarioCapability,
-    executable_artifact::{ExecutableRole, HostedExecutableArtifact, RequiredExecutableArtifact},
+    executable_artifact::{ArtifactDigest, ExecutableRole, HostedExecutableArtifact, RequiredExecutableArtifact},
 };
 
 const RESOURCE_NAME: &str = "native-worker-fixture";
@@ -69,7 +67,7 @@ pub(crate) struct NativeWorkerFixtureIdentity {
     pub(crate) worker_source_path: PathBuf,
     pub(crate) worker_hosted_path: PathBuf,
     pub(crate) worker_byte_length: u64,
-    pub(crate) worker_sha256: Sha256Digest,
+    pub(crate) worker_sha256: ArtifactDigest,
 }
 
 impl NativeWorkerFixture {

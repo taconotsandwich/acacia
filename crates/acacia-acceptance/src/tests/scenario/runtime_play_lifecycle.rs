@@ -4,10 +4,6 @@ use acacia_editor_play::PlayError;
 use acacia_node::{NodeFile, parse_node_file, read_node_file};
 
 use super::*;
-use crate::{
-    ArtifactLogicalPath, ArtifactMediaType, ObservationId, ObservationUnit, ObservationValue, ObservedObservation,
-    ScenarioArtifact, ScenarioArtifactId,
-};
 
 const FRAME_COUNT: u32 = 3;
 const FIXTURE_NAME: &str = "sample-core";
@@ -43,7 +39,7 @@ enum LifecycleState {
 #[test]
 fn runtime_play_lifecycle_preserves_the_reviewed_public_projection() {
     crate::initialize_editor_registry();
-    let (mut scope, recorded) = installed_shared_scope();
+    let mut scope = installed_shared_scope();
     let source_identity = scope.plan().fixture().clone();
     let authored_source = read_and_parse(&source_identity.source_path.join(WORLD_PATH));
     let authored_projection = project_complete_node_file(&authored_source).unwrap();
@@ -111,21 +107,6 @@ fn runtime_play_lifecycle_preserves_the_reviewed_public_projection() {
     assert_eq!(reentered_projection, reviewed_runtime_projection);
     assert_reviewed_core_roots(&reentered_snapshot);
 
-    let observation = ObservedObservation::new(
-        ObservationId::parse("scenario.result").unwrap(),
-        ObservationUnit::Unitless,
-        ObservationValue::Bool(true),
-    );
-    scope.record_observation(observation.clone()).unwrap();
-    let artifact_id = ScenarioArtifactId::parse("runtime.lifecycle.reentered").unwrap();
-    let artifact = ScenarioArtifact::from_bytes(
-        artifact_id.clone(),
-        ArtifactLogicalPath::parse("snapshots/runtime-lifecycle-reentered.json").unwrap(),
-        ArtifactMediaType::parse("application/json").unwrap(),
-        reentered_projection.canonical_public_bytes(),
-    );
-    scope.record_artifact(artifact).unwrap();
-
     let report = scope.complete().unwrap();
     assert!(report.is_success(), "{report}");
     assert!(!scenario_root.exists());
@@ -136,25 +117,13 @@ fn runtime_play_lifecycle_preserves_the_reviewed_public_projection() {
     source_identity
         .validate_current_source()
         .expect("shared core source path, bytes, digests, and permission modes must remain unchanged");
-
-    let records = recorded.borrow();
-    assert_eq!(records.len(), 1);
-    let (draft, recorded_report) = &records[0];
-    assert_eq!(recorded_report, &report);
-    assert_eq!(draft.workspace_root.as_deref(), Some(working_root.as_path()));
-    assert_eq!(draft.installed_adapters, [installation]);
-    assert_eq!(draft.observations, [observation]);
-    assert_eq!(
-        draft.artifacts.get(&artifact_id).unwrap().bytes(),
-        reentered_projection.canonical_public_bytes()
-    );
 }
 
-fn installed_shared_scope() -> (ScenarioScope, CompletionRecords) {
-    let (plan, recorded) = plan_with_completion_from(FIXTURE_NAME, FixtureSourceKind::Shared, metadata());
+fn installed_shared_scope() -> ScenarioScope {
+    let plan = plan_for_fixture_from(FIXTURE_NAME, FixtureSourceKind::Shared, metadata());
     let mut scope = ScenarioScope::default();
     scope.install(plan).unwrap();
-    (scope, recorded)
+    scope
 }
 
 fn read_and_parse(path: &Path) -> NodeFile {

@@ -1,11 +1,6 @@
 use std::collections::{BTreeSet, VecDeque};
 
-use acacia_asset::hash_bytes;
-
-use crate::{
-    AcceptanceWorld, FixtureSourceKind, FixtureWorkspace, ObservationId, ObservationUnit, ObservationValue,
-    ObservedObservation,
-};
+use crate::{AcceptanceWorld, FixtureSourceKind, FixtureWorkspace, executable_artifact::hash_bytes};
 
 mod contract;
 mod expected;
@@ -20,10 +15,6 @@ use contract::{
 };
 
 const ORDERED_ROOTS: &str = "Camera, World";
-const SUBTREE_UNCHANGED: &str = "equals the recorded original World subtree digest";
-const VALIDATION_ERROR: &str = "typed dimension-validation error";
-const STATE_UNCHANGED: &str = "hierarchy, selection, undo, redo, and world equal their recorded pre-drop projection";
-const REVIEWED_DIAGNOSTIC: &str = "exact reviewed public mixed-dimension diagnostic";
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum ReviewedHierarchyScenario {
@@ -53,7 +44,7 @@ enum ReviewedHierarchyObservation {
     InvalidDimension(HierarchyCallbackObservation),
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub enum ReviewedHierarchyAssertion {
     OrderedRoots,
     WorldSubtree,
@@ -67,7 +58,7 @@ pub enum ReviewedHierarchyAssertion {
 pub(crate) struct ReviewedHierarchyDriver {
     scenario: Option<ReviewedHierarchyScenario>,
     observation: Option<ReviewedHierarchyObservation>,
-    recorded: BTreeSet<String>,
+    recorded: BTreeSet<ReviewedHierarchyAssertion>,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -96,46 +87,51 @@ impl AcceptanceWorld {
     }
 
     pub fn record_reviewed_hierarchy(&mut self, assertion: ReviewedHierarchyAssertion) -> Result<(), String> {
-        let observations = match (&self.reviewed_hierarchy.observation, assertion) {
+        if !self.reviewed_hierarchy.recorded.insert(assertion) {
+            return Err(format!(
+                "reviewed hierarchy assertion {assertion:?} was verified more than once"
+            ));
+        }
+        match (&self.reviewed_hierarchy.observation, assertion) {
             (
                 Some(ReviewedHierarchyObservation::MultipleRoots(observation)),
                 ReviewedHierarchyAssertion::OrderedRoots,
-            ) => ordered_root_observations(observation),
+            ) => verify_ordered_roots(observation),
             (
                 Some(ReviewedHierarchyObservation::MultipleRoots(observation)),
                 ReviewedHierarchyAssertion::WorldSubtree,
-            ) => vec![unitless("world.subtree-digest", subtree_observation(observation))],
+            ) => verify_subtree_unchanged(observation),
             (
                 Some(ReviewedHierarchyObservation::MultipleRoots(observation)),
                 ReviewedHierarchyAssertion::CameraSelection,
-            ) => vec![unitless(
-                "selection.node-name",
-                ObservationValue::Text(observation.after.selection.node_name.clone()),
-            )],
+            ) => {
+                if observation.after.selection.node_name == "Camera" {
+                    Ok(())
+                } else {
+                    Err(format!(
+                        "expected Camera selection, observed `{}`",
+                        observation.after.selection.node_name
+                    ))
+                }
+            }
             (
                 Some(ReviewedHierarchyObservation::InvalidDimension(observation)),
                 ReviewedHierarchyAssertion::DimensionError,
-            ) => vec![unitless("drop.error-class", dimension_error_observation(observation))],
+            ) => verify_dimension_error(observation),
             (
                 Some(ReviewedHierarchyObservation::InvalidDimension(observation)),
                 ReviewedHierarchyAssertion::RejectedState,
-            ) => vec![unitless(
-                "editor-state.projection-digest",
-                rejected_state_observation(observation),
-            )],
+            ) => verify_rejected_state(observation),
             (
                 Some(ReviewedHierarchyObservation::InvalidDimension(observation)),
                 ReviewedHierarchyAssertion::PublicDiagnostic,
-            ) => vec![unitless("ui.diagnostic", diagnostic_observation(observation))],
-            (None, _) => return Err("reviewed hierarchy Then ran before When".to_owned()),
-            _ => {
-                return Err(format!(
-                    "reviewed hierarchy assertion {assertion:?} does not belong to the active \
-                     result"
-                ));
-            }
-        };
-        self.record_hierarchy_observations(observations)
+            ) => verify_diagnostic(observation),
+            (None, _) => Err("reviewed hierarchy Then ran before When".to_owned()),
+            _ => Err(format!(
+                "reviewed hierarchy assertion {assertion:?} does not belong to the active \
+                 result"
+            )),
+        }
     }
 
     fn prepare_reviewed_hierarchy(&mut self, expected: ReviewedHierarchyScenario) -> Result<(), String> {
@@ -192,30 +188,9 @@ impl AcceptanceWorld {
         });
         Ok(())
     }
-
-    fn record_hierarchy_observations(
-        &mut self,
-        observations: Vec<(&'static str, ObservationUnit, ObservationValue)>,
-    ) -> Result<(), String> {
-        for (id, unit, value) in observations {
-            if !self.reviewed_hierarchy.recorded.insert(id.to_owned()) {
-                return Err(format!(
-                    "reviewed hierarchy observation `{id}` was recorded more than once"
-                ));
-            }
-            self.scope.record_observation(ObservedObservation::new(
-                ObservationId::parse(id).map_err(|error| error.to_string())?,
-                unit,
-                value,
-            ))?;
-        }
-        Ok(())
-    }
 }
 
-fn ordered_root_observations(
-    observation: &HierarchyCallbackObservation,
-) -> Vec<(&'static str, ObservationUnit, ObservationValue)> {
+fn verify_ordered_roots(observation: &HierarchyCallbackObservation) -> Result<(), String> {
     let mut roots = observation
         .after
         .world
@@ -228,42 +203,32 @@ fn ordered_root_observations(
         })
         .collect::<Vec<_>>();
     roots.sort_by_key(|node| node.order);
-    let count = roots.len() as u64;
     let order = roots
         .iter()
         .map(|node| node.name.as_str())
         .collect::<Vec<_>>()
         .join(", ");
-    let order = match multiple_roots::qualify_multiple_root_drag(observation) {
-        Ok(()) => ObservationValue::Text(ORDERED_ROOTS.to_owned()),
-        Err(error) => ObservationValue::Text(format!(
-            "observed reviewed root order `{order}`; callback qualification failed: {error}"
-        )),
-    };
-    vec![
-        (
-            "hierarchy.root-count",
-            ObservationUnit::Count,
-            ObservationValue::U64(count),
-        ),
-        ("hierarchy.root-order", ObservationUnit::Unitless, order),
-    ]
+    if roots.len() != 2 || order != ORDERED_ROOTS {
+        return Err(format!(
+            "expected 2 roots ordered `{ORDERED_ROOTS}`, observed count={} order=`{order}`",
+            roots.len()
+        ));
+    }
+    multiple_roots::qualify_multiple_root_drag(observation)
+        .map_err(|error| format!("observed reviewed root order `{order}`; callback qualification failed: {error}"))
 }
 
-fn subtree_observation(observation: &HierarchyCallbackObservation) -> ObservationValue {
-    let result = (|| {
-        let before = normalized_world_remainder(&observation.before.world)?;
-        let after = normalized_world_remainder(&observation.after.world)?;
-        if before != after {
-            let before_digest = projection_digest(&before)?;
-            let after_digest = projection_digest(&after)?;
-            return Err(format!(
-                "recorded World subtree digest {before_digest} changed to {after_digest}"
-            ));
-        }
-        Ok(())
-    })();
-    qualified_text(SUBTREE_UNCHANGED, result)
+fn verify_subtree_unchanged(observation: &HierarchyCallbackObservation) -> Result<(), String> {
+    let before = normalized_world_remainder(&observation.before.world)?;
+    let after = normalized_world_remainder(&observation.after.world)?;
+    if before != after {
+        let before_digest = projection_digest(&before)?;
+        let after_digest = projection_digest(&after)?;
+        return Err(format!(
+            "recorded World subtree digest {before_digest} changed to {after_digest}"
+        ));
+    }
+    Ok(())
 }
 
 fn normalized_world_remainder(world: &WorldProjection) -> Result<Vec<WorldNodeProjection>, String> {
@@ -303,23 +268,23 @@ fn projection_digest<T: serde::Serialize>(value: &T) -> Result<String, String> {
         .map_err(|error| format!("serialize independent hierarchy projection: {error}"))
 }
 
-fn dimension_error_observation(observation: &HierarchyCallbackObservation) -> ObservationValue {
+fn verify_dimension_error(observation: &HierarchyCallbackObservation) -> Result<(), String> {
     let qualifies = observation.command.status == CallbackStatus::Failed
         && observation.command.error_kind == Some(CallbackErrorKind::Validation)
         && [fixture::SPRITE_ID, fixture::WORLD_ROOT_ID, "2D", "3D"]
             .into_iter()
             .all(|required| observation.command.message.contains(required));
-    ObservationValue::Text(if qualifies {
-        VALIDATION_ERROR.to_owned()
+    if qualifies {
+        Ok(())
     } else {
-        format!(
+        Err(format!(
             "status={:?}; error-kind={:?}; message={:?}",
             observation.command.status, observation.command.error_kind, observation.command.message
-        )
-    })
+        ))
+    }
 }
 
-fn rejected_state_observation(observation: &HierarchyCallbackObservation) -> ObservationValue {
+fn verify_rejected_state(observation: &HierarchyCallbackObservation) -> Result<(), String> {
     let before = (
         &observation.before.world,
         &observation.before.selection,
@@ -333,36 +298,26 @@ fn rejected_state_observation(observation: &HierarchyCallbackObservation) -> Obs
         &observation.rows_after,
     );
     if before == after {
-        ObservationValue::Text(STATE_UNCHANGED.to_owned())
+        Ok(())
     } else {
         let before_digest = projection_digest(&before).unwrap_or_else(|error| format!("unavailable ({error})"));
         let after_digest = projection_digest(&after).unwrap_or_else(|error| format!("unavailable ({error})"));
-        ObservationValue::Text(format!(
+        Err(format!(
             "pre-drop projection digest={before_digest}; post-drop projection \
              digest={after_digest}"
         ))
     }
 }
 
-fn diagnostic_observation(observation: &HierarchyCallbackObservation) -> ObservationValue {
-    ObservationValue::Text(match mixed_dimension::qualify_mixed_dimension_drop(observation) {
-        Ok(_) => REVIEWED_DIAGNOSTIC.to_owned(),
-        Err(error) => format!(
-            "mixed-dimension callback qualification failed: {error}; diagnostics={:?}",
-            observation.appended_diagnostics
-        ),
-    })
-}
-
-fn qualified_text(expected: &str, result: Result<(), String>) -> ObservationValue {
-    ObservationValue::Text(match result {
-        Ok(()) => expected.to_owned(),
-        Err(error) => error,
-    })
-}
-
-fn unitless(id: &'static str, value: ObservationValue) -> (&'static str, ObservationUnit, ObservationValue) {
-    (id, ObservationUnit::Unitless, value)
+fn verify_diagnostic(observation: &HierarchyCallbackObservation) -> Result<(), String> {
+    mixed_dimension::qualify_mixed_dimension_drop(observation)
+        .map(|_| ())
+        .map_err(|error| {
+            format!(
+                "mixed-dimension callback qualification failed: {error}; diagnostics={:?}",
+                observation.appended_diagnostics
+            )
+        })
 }
 
 #[cfg(test)]

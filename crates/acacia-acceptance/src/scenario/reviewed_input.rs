@@ -8,13 +8,14 @@ use acacia_input::{
     types::{ActionValue, custom_value_type_id},
 };
 
-use crate::{AcceptanceWorld, ObservationId, ObservationUnit, ObservationValue, ObservedObservation};
+use crate::AcceptanceWorld;
 #[cfg(test)]
 pub(in crate::scenario) use oracle::{
     CUSTOM_CONFIG, InputProjection, ROUTING_CONFIG, action_id, drive_and_project, reviewed_routing_projection,
 };
 use oracle::{
-    RoutingFrameProjection, jump_event_observation, jump_phase_observation, malformed_projection_observation,
+    JUMP_EVENT_SEQUENCE, JUMP_PHASE_SEQUENCE, MALFORMED_PROJECTION_UNCHANGED, RoutingFrameProjection,
+    UNRELATED_PHASE_SEQUENCE, jump_event_observation, jump_phase_observation, malformed_projection_observation,
     unrelated_event_count, unrelated_phase_observation,
 };
 
@@ -268,65 +269,67 @@ impl AcceptanceWorld {
     }
 
     pub fn record_reviewed_input_then(&mut self, assertion: ReviewedInputAssertion) -> Result<(), String> {
-        let observations = self.reviewed_input_observations(assertion)?;
-        for (id, unit, value) in observations {
-            if !self.reviewed_input.recorded.insert(id.to_owned()) {
-                return Err(format!("reviewed input observation `{id}` was recorded more than once"));
-            }
-            self.scope.record_observation(ObservedObservation::new(
-                ObservationId::parse(id).map_err(|error| error.to_string())?,
-                unit,
-                value,
-            ))?;
+        let key = format!("{assertion:?}");
+        if !self.reviewed_input.recorded.insert(key) {
+            return Err(format!(
+                "reviewed input assertion `{assertion:?}` was recorded more than once"
+            ));
         }
-        Ok(())
-    }
-
-    fn reviewed_input_observations(
-        &self,
-        assertion: ReviewedInputAssertion,
-    ) -> Result<Vec<(&'static str, ObservationUnit, ObservationValue)>, String> {
         let result = self
             .reviewed_input
             .result
             .as_ref()
             .ok_or_else(|| "reviewed input Then ran before When".to_owned())?;
         match (assertion, result) {
-            (ReviewedInputAssertion::JumpPhases, ReviewedInputResult::Routing(frames)) => Ok(vec![(
-                "jump.phase-sequence",
-                ObservationUnit::Unitless,
-                ObservationValue::Text(jump_phase_observation(frames)),
-            )]),
-            (ReviewedInputAssertion::JumpEvents, ReviewedInputResult::Routing(frames)) => Ok(vec![(
-                "jump.event-sequence",
-                ObservationUnit::Unitless,
-                ObservationValue::Text(jump_event_observation(frames)),
-            )]),
-            (ReviewedInputAssertion::UnrelatedState, ReviewedInputResult::Routing(frames)) => Ok(vec![
-                (
-                    "unrelated.phase-sequence",
-                    ObservationUnit::Unitless,
-                    ObservationValue::Text(unrelated_phase_observation(frames)),
-                ),
-                (
-                    "unrelated.event-count",
-                    ObservationUnit::Count,
-                    ObservationValue::U64(unrelated_event_count(frames)),
-                ),
-            ]),
-            (ReviewedInputAssertion::MalformedError, ReviewedInputResult::Malformed(result)) => Ok(vec![(
-                "input.error-class",
-                ObservationUnit::Unitless,
-                ObservationValue::Text(result.error.to_string()),
-            )]),
-            (ReviewedInputAssertion::MalformedProjection, ReviewedInputResult::Malformed(result)) => Ok(vec![(
-                "input.projection-digest",
-                ObservationUnit::Unitless,
-                ObservationValue::Text(malformed_projection_observation(&result.before, &result.after)),
-            )]),
-            (assertion, result) => Err(format!(
-                "reviewed input assertion {assertion:?} does not belong to result {result:?}"
-            )),
+            (ReviewedInputAssertion::JumpPhases, ReviewedInputResult::Routing(frames)) => {
+                let actual = jump_phase_observation(frames);
+                if actual != JUMP_PHASE_SEQUENCE {
+                    return Err(format!(
+                        "jump.phase-sequence was `{actual}`; expected `{JUMP_PHASE_SEQUENCE}`"
+                    ));
+                }
+            }
+            (ReviewedInputAssertion::JumpEvents, ReviewedInputResult::Routing(frames)) => {
+                let actual = jump_event_observation(frames);
+                if actual != JUMP_EVENT_SEQUENCE {
+                    return Err(format!(
+                        "jump.event-sequence was `{actual}`; expected `{JUMP_EVENT_SEQUENCE}`"
+                    ));
+                }
+            }
+            (ReviewedInputAssertion::UnrelatedState, ReviewedInputResult::Routing(frames)) => {
+                let phase = unrelated_phase_observation(frames);
+                if phase != UNRELATED_PHASE_SEQUENCE {
+                    return Err(format!(
+                        "unrelated.phase-sequence was `{phase}`; expected `{UNRELATED_PHASE_SEQUENCE}`"
+                    ));
+                }
+                let event_count = unrelated_event_count(frames);
+                if event_count != 0 {
+                    return Err(format!("unrelated.event-count was {event_count}; expected 0"));
+                }
+            }
+            (ReviewedInputAssertion::MalformedError, ReviewedInputResult::Malformed(result)) => {
+                let expected = "typed malformed-input error for HandJoint schema-hash mismatch";
+                let actual = result.error.to_string();
+                if actual != expected {
+                    return Err(format!("input.error-class was `{actual}`; expected `{expected}`"));
+                }
+            }
+            (ReviewedInputAssertion::MalformedProjection, ReviewedInputResult::Malformed(result)) => {
+                let actual = malformed_projection_observation(&result.before, &result.after);
+                if actual != MALFORMED_PROJECTION_UNCHANGED {
+                    return Err(format!(
+                        "input.projection-digest was `{actual}`; expected `{MALFORMED_PROJECTION_UNCHANGED}`"
+                    ));
+                }
+            }
+            (assertion, result) => {
+                return Err(format!(
+                    "reviewed input assertion {assertion:?} does not belong to result {result:?}"
+                ));
+            }
         }
+        Ok(())
     }
 }

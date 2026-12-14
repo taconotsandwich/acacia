@@ -1,6 +1,6 @@
 use std::collections::BTreeSet;
 
-use crate::{AcceptanceWorld, ObservationId, ObservationUnit, ObservationValue, ObservedObservation};
+use crate::AcceptanceWorld;
 
 mod graph;
 mod reload;
@@ -120,24 +120,12 @@ impl AcceptanceWorld {
     }
 
     pub fn record_reviewed_asset_then(&mut self, assertion: ReviewedAssetAssertion) -> Result<(), String> {
-        let observations = self.reviewed_asset_observations(assertion)?;
-        for (id, unit, value) in observations {
-            if !self.reviewed_assets.recorded.insert(id.to_owned()) {
-                return Err(format!("reviewed asset observation `{id}` was recorded more than once"));
-            }
-            self.scope.record_observation(ObservedObservation::new(
-                ObservationId::parse(id).map_err(|error| error.to_string())?,
-                unit,
-                value,
-            ))?;
+        let key = format!("{assertion:?}");
+        if !self.reviewed_assets.recorded.insert(key) {
+            return Err(format!(
+                "reviewed asset assertion `{assertion:?}` was recorded more than once"
+            ));
         }
-        Ok(())
-    }
-
-    fn reviewed_asset_observations(
-        &self,
-        assertion: ReviewedAssetAssertion,
-    ) -> Result<Vec<(&'static str, ObservationUnit, ObservationValue)>, String> {
         let result = self
             .reviewed_assets
             .result
@@ -145,131 +133,21 @@ impl AcceptanceWorld {
             .ok_or_else(|| "reviewed asset Then ran before When".to_owned())?;
         match (assertion, result) {
             (ReviewedAssetAssertion::GraphProjection, AssetResult::Graph(result)) => {
-                result.validate_reviewed_projections()?;
-                Ok(vec![
-                    (
-                        "sync.graph",
-                        ObservationUnit::Unitless,
-                        ObservationValue::Text("exact reviewed diamond dependency graph".to_owned()),
-                    ),
-                    (
-                        "sync.payloads",
-                        ObservationUnit::Unitless,
-                        ObservationValue::Text("exact reviewed asset payloads".to_owned()),
-                    ),
-                    (
-                        "sync.handle-states",
-                        ObservationUnit::Unitless,
-                        ObservationValue::Text("exact reviewed loaded handle states".to_owned()),
-                    ),
-                    (
-                        "sync.dependencies",
-                        ObservationUnit::Unitless,
-                        ObservationValue::Text("exact reviewed dependency projection".to_owned()),
-                    ),
-                    (
-                        "async.graph",
-                        ObservationUnit::Unitless,
-                        ObservationValue::Text("exact reviewed diamond dependency graph".to_owned()),
-                    ),
-                    (
-                        "async.payloads",
-                        ObservationUnit::Unitless,
-                        ObservationValue::Text("exact reviewed asset payloads".to_owned()),
-                    ),
-                    (
-                        "async.handle-states",
-                        ObservationUnit::Unitless,
-                        ObservationValue::Text("exact reviewed loaded handle states".to_owned()),
-                    ),
-                    (
-                        "async.dependencies",
-                        ObservationUnit::Unitless,
-                        ObservationValue::Text("exact reviewed dependency projection".to_owned()),
-                    ),
-                ])
+                result.validate_reviewed_projections()
             }
-            (ReviewedAssetAssertion::GraphParity, AssetResult::Graph(result)) => {
-                result.validate_parity()?;
-                Ok(vec![(
-                    "sync-async.full-projection",
-                    ObservationUnit::Unitless,
-                    ObservationValue::Text(
-                        "sync and async graph, payload, handle-state, and dependency projections are identical"
-                            .to_owned(),
-                    ),
-                )])
-            }
+            (ReviewedAssetAssertion::GraphParity, AssetResult::Graph(result)) => result.validate_parity(),
             (ReviewedAssetAssertion::ReloadSelectionState, AssetResult::ReloadSelection(result)) => {
-                result.validate_state()?;
-                Ok(vec![
-                    (
-                        "asset.handle-state",
-                        ObservationUnit::Unitless,
-                        ObservationValue::Text("loaded".to_owned()),
-                    ),
-                    (
-                        "asset.payload",
-                        ObservationUnit::Unitless,
-                        ObservationValue::Text("b:new".to_owned()),
-                    ),
-                ])
+                result.validate_state()
             }
             (ReviewedAssetAssertion::ReloadSelectionEvents, AssetResult::ReloadSelection(result)) => {
-                result.validate_events()?;
-                Ok(vec![
-                    (
-                        "events.reloaded-count",
-                        ObservationUnit::Count,
-                        ObservationValue::U64(result.reloaded_count),
-                    ),
-                    (
-                        "events.reload-failed-count",
-                        ObservationUnit::Count,
-                        ObservationValue::U64(result.failed_count),
-                    ),
-                ])
+                result.validate_events()
             }
             (ReviewedAssetAssertion::ReloadFailureMismatch, AssetResult::ReloadFailure(result)) => {
-                result.validate_mismatch()?;
-                Ok(vec![(
-                    "reload.error",
-                    ObservationUnit::Unitless,
-                    ObservationValue::Text(
-                        "TypeMismatch with exact asset ID, requested Text, and actual incompatible replacement type"
-                            .to_owned(),
-                    ),
-                )])
+                result.validate_mismatch()
             }
-            (ReviewedAssetAssertion::ReloadFailureState, AssetResult::ReloadFailure(result)) => {
-                result.validate_state()?;
-                Ok(vec![
-                    (
-                        "asset.handle-state",
-                        ObservationUnit::Unitless,
-                        ObservationValue::Text("loaded".to_owned()),
-                    ),
-                    (
-                        "asset.payload",
-                        ObservationUnit::Unitless,
-                        ObservationValue::Text("old".to_owned()),
-                    ),
-                ])
-            }
+            (ReviewedAssetAssertion::ReloadFailureState, AssetResult::ReloadFailure(result)) => result.validate_state(),
             (ReviewedAssetAssertion::ReloadFailureEvents, AssetResult::ReloadFailure(result)) => {
-                result.validate_events()?;
-                Ok(vec![
-                    (
-                        "events.reload-failed-count",
-                        ObservationUnit::Count,
-                        ObservationValue::U64(result.failed_count),
-                    ),
-                    (
-                        "events.reloaded-count",
-                        ObservationUnit::Count,
-                        ObservationValue::U64(result.reloaded_count),
-                    ),
-                ])
+                result.validate_events()
             }
             (assertion, result) => Err(format!(
                 "reviewed asset assertion {assertion:?} does not belong to result {result:?}"

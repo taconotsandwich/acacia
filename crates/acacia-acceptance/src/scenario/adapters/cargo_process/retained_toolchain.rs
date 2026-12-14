@@ -1,8 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use acacia_asset::Sha256Digest;
-
-use crate::executable_artifact::ExecutableFileIdentity;
+use crate::executable_artifact::{ArtifactDigest, ExecutableFileIdentity};
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(in crate::scenario::adapters) struct RetainedRustToolchain {
@@ -67,7 +65,7 @@ impl RetainedRustToolchain {
 
 struct ExpectedExecutableContent {
     byte_length: u64,
-    sha256: Sha256Digest,
+    sha256: ArtifactDigest,
 }
 
 impl ExpectedExecutableContent {
@@ -79,7 +77,7 @@ impl ExpectedExecutableContent {
             return Err(format!("{label} build-time byte length must be positive"));
         }
         let sha256 =
-            Sha256Digest::parse(sha256).map_err(|error| format!("{label} build-time digest is invalid: {error}"))?;
+            ArtifactDigest::parse(sha256).map_err(|error| format!("{label} build-time digest is invalid: {error}"))?;
         Ok(Self { byte_length, sha256 })
     }
 

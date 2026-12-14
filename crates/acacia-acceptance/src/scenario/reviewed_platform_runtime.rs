@@ -8,10 +8,7 @@ use files::TargetRuntimeArtifacts;
 pub use files::{TARGET_RUNTIME_EXECUTABLE_PATH_ENV, TARGET_RUNTIME_PACKAGE_PATH_ENV};
 use projection::{TargetRuntimeAuthority, TargetRuntimeObservations, project_result};
 
-use crate::{
-    AcceptanceWorld, ArtifactLogicalPath, ArtifactMediaType, ObservationId, ObservationUnit, ObservationValue,
-    ObservedObservation, PlatformTarget, ScenarioArtifact, ScenarioArtifactId,
-};
+use crate::{AcceptanceWorld, PlatformTarget};
 
 const ARTIFACT_RESOURCE: &str = "target-runtime-producer-artifacts";
 
@@ -54,7 +51,7 @@ impl ReviewedPlatformRuntimeScenario {
     }
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub enum ReviewedPlatformRuntimeAssertion {
     ProbeProjection,
     ProducerArtifacts,
@@ -66,7 +63,7 @@ pub(crate) struct ReviewedPlatformRuntimeDriver {
     scenario: Option<ReviewedPlatformRuntimeScenario>,
     artifacts: Option<Rc<TargetRuntimeArtifacts>>,
     observations: Option<TargetRuntimeObservations>,
-    recorded: BTreeSet<String>,
+    recorded: BTreeSet<ReviewedPlatformRuntimeAssertion>,
 }
 
 impl AcceptanceWorld {
@@ -118,18 +115,6 @@ impl AcceptanceWorld {
         let configuration = self.scope.platform_build()?.target_device_configuration()?;
         let authority = TargetRuntimeAuthority::from_retained(&configuration, &artifacts);
         let observations = project_result(&authority, &execution.result);
-        record_protocol_artifact(
-            &mut self.scope,
-            "target-runtime.request",
-            "target-runtime/request.json",
-            &execution.request_bytes,
-        )?;
-        record_protocol_artifact(
-            &mut self.scope,
-            "target-runtime.result",
-            "target-runtime/result.json",
-            &execution.result_bytes,
-        )?;
         self.reviewed_platform_runtime.observations = Some(observations);
         Ok(())
     }
@@ -143,44 +128,46 @@ impl AcceptanceWorld {
             .observations
             .as_ref()
             .ok_or_else(|| "reviewed platform-runtime Then ran before When".to_owned())?;
-        let projected = projected_observations(assertion, observations);
-        for (id, unit, value) in projected {
-            if !self.reviewed_platform_runtime.recorded.insert(id.to_owned()) {
-                return Err(format!(
-                    "reviewed platform-runtime observation `{id}` was recorded more than once"
-                ));
-            }
-            self.scope.record_observation(ObservedObservation::new(
-                ObservationId::parse(id).map_err(|error| error.to_string())?,
-                unit,
-                value,
-            ))?;
+        if !self.reviewed_platform_runtime.recorded.insert(assertion) {
+            return Err(format!(
+                "reviewed platform-runtime assertion {assertion:?} was verified more than once"
+            ));
         }
-        Ok(())
+        verify_observations(assertion, observations)
     }
 }
 
-fn projected_observations(
+fn verify_observations(
     assertion: ReviewedPlatformRuntimeAssertion,
     observations: &TargetRuntimeObservations,
-) -> Vec<(&'static str, ObservationUnit, ObservationValue)> {
+) -> Result<(), String> {
     match assertion {
-        ReviewedPlatformRuntimeAssertion::ProbeProjection => vec![
-            (
-                "target-probe.frame-count",
-                ObservationUnit::Count,
-                ObservationValue::U64(observations.frame_count),
-            ),
-            text("target-probe.world-projection", observations.world_projection.clone()),
-        ],
-        ReviewedPlatformRuntimeAssertion::ProducerArtifacts => vec![text(
-            "target-probe.package-provenance",
-            observations.package_provenance.clone(),
-        )],
-        ReviewedPlatformRuntimeAssertion::TargetDevice => vec![text(
-            "target-probe.device-provenance",
-            observations.device_provenance.clone(),
-        )],
+        ReviewedPlatformRuntimeAssertion::ProbeProjection => {
+            if observations.frame_count != 3 {
+                return Err(format!(
+                    "expected target-probe frame count 3, observed {}",
+                    observations.frame_count
+                ));
+            }
+            if observations.world_projection != projection::EXPECTED_WORLD_OBSERVATION {
+                return Err(observations.world_projection.clone());
+            }
+            Ok(())
+        }
+        ReviewedPlatformRuntimeAssertion::ProducerArtifacts => {
+            if observations.package_provenance == projection::EXPECTED_PACKAGE_OBSERVATION {
+                Ok(())
+            } else {
+                Err(observations.package_provenance.clone())
+            }
+        }
+        ReviewedPlatformRuntimeAssertion::TargetDevice => {
+            if observations.device_provenance == projection::EXPECTED_DEVICE_OBSERVATION {
+                Ok(())
+            } else {
+                Err(observations.device_provenance.clone())
+            }
+        }
     }
 }
 
@@ -193,24 +180,6 @@ fn require_target(scenario: ReviewedPlatformRuntimeScenario, expected: PlatformT
             scenario.target()
         ))
     }
-}
-
-fn text(id: &'static str, value: String) -> (&'static str, ObservationUnit, ObservationValue) {
-    (id, ObservationUnit::Unitless, ObservationValue::Text(value))
-}
-
-fn record_protocol_artifact(
-    scope: &mut super::ScenarioScope,
-    id: &str,
-    logical_path: &str,
-    bytes: &[u8],
-) -> Result<(), String> {
-    scope.record_artifact(ScenarioArtifact::from_bytes(
-        ScenarioArtifactId::parse(id).map_err(|error| error.to_string())?,
-        ArtifactLogicalPath::parse(logical_path).map_err(|error| error.to_string())?,
-        ArtifactMediaType::parse("application/json").map_err(|error| error.to_string())?,
-        bytes,
-    ))
 }
 
 #[cfg(test)]

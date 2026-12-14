@@ -13,22 +13,19 @@ fn quadrant_projection_preserves_layout_pixel_tail_and_padding_mismatches() {
 
     let projected = quadrant(&observation);
 
-    assert_eq!(value(&projected, "readback.width"), &ObservationValue::U64(9));
+    assert_eq!(projected.width, 9);
     assert_eq!(
-        value(&projected, "readback.row-layout"),
-        &ObservationValue::Text("tight=9x6@32 bytes; padded=8x6@256 bytes".to_owned())
+        projected.row_layout.as_ref().map_err(String::as_str),
+        Err("tight=9x6@32 bytes; padded=8x6@256 bytes")
     );
     assert_eq!(
-        value(&projected, "readback.active-pixels"),
-        &ObservationValue::Text("tight-match=false; padded-match=true".to_owned())
+        projected.active_pixels.as_ref().map_err(String::as_str),
+        Err("tight-match=false; padded-match=true")
     );
+    assert_eq!(projected.tight_trailing_bytes, 1);
     assert_eq!(
-        value(&projected, "tight.trailing-byte-count"),
-        &ObservationValue::U64(1)
-    );
-    assert_eq!(
-        value(&projected, "padded.padding-bytes"),
-        &ObservationValue::Text("layout-complete=true; changed-padding-byte-count=1".to_owned())
+        projected.padding_integrity.as_ref().map_err(String::as_str),
+        Err("layout-complete=true; changed-padding-byte-count=1")
     );
 }
 
@@ -53,40 +50,21 @@ fn resize_projection_preserves_handle_dimension_and_stale_byte_mismatches() {
 
     let projected = resize(&observation);
 
+    assert!(!projected.released_handle_invalid);
+    assert!(!projected.replacement_handle_distinct);
+    assert_eq!(projected.width, 6);
+    assert_eq!(projected.height, 3);
     assert_eq!(
-        value(&projected, "released-handle.state"),
-        &ObservationValue::Text("live".to_owned())
-    );
-    assert_eq!(
-        value(&projected, "replacement-handle.identity"),
-        &ObservationValue::Text("reused the released handle".to_owned())
-    );
-    assert_eq!(value(&projected, "replacement.width"), &ObservationValue::U64(6));
-    assert_eq!(value(&projected, "replacement.height"), &ObservationValue::U64(3));
-    assert_eq!(
-        value(&projected, "replacement.active-pixels"),
-        &ObservationValue::Text(
+        projected.active_pixels.as_ref().map_err(String::as_str),
+        Err(
             "pre-red-tight=true; pre-red-padded=true; replacement-blue-tight=false; \
-                 replacement-blue-padded=false"
-                .to_owned()
+             replacement-blue-padded=false"
         )
     );
-    assert_eq!(
-        value(&projected, "replacement.old-row-count"),
-        &ObservationValue::U64(1)
-    );
-    assert_eq!(
-        value(&projected, "replacement.red-pixel-count"),
-        &ObservationValue::U64(1)
-    );
-    assert_eq!(
-        value(&projected, "replacement.tight-tail-byte-count"),
-        &ObservationValue::U64(28)
-    );
-    assert_eq!(
-        value(&projected, "replacement.padding-byte-change-count"),
-        &ObservationValue::U64(1)
-    );
+    assert_eq!(projected.old_rows, 1);
+    assert_eq!(projected.red_pixels, 1);
+    assert_eq!(projected.tight_tail, 28);
+    assert_eq!(projected.padding_changes, 1);
 }
 
 fn tight_projection(width: u32, height: u32, bytes: Vec<u8>) -> Rgba8ReadbackProjection {
@@ -112,12 +90,4 @@ fn padded_projection(width: u32, height: u32, tight: &[u8], bytes_per_row: usize
         bytes_per_row,
         bytes,
     }
-}
-
-fn value<'a>(projected: &'a [(&str, ObservationUnit, ObservationValue)], id: &str) -> &'a ObservationValue {
-    &projected
-        .iter()
-        .find(|(projected_id, _, _)| *projected_id == id)
-        .unwrap()
-        .2
 }

@@ -1,10 +1,17 @@
 use super::artifact::{
     FieldIdentityArtifact, ManagedNegativeControlArtifact, ManagedWorkerArtifact, ManagedWorkerResult,
 };
-use crate::{ObservationUnit, ObservationValue};
 
 const FIELD_SCRIPT_NAME: &str = "AcaciaAcceptance.ManagedRuntime.FieldBoundaryProbe";
-const REJECTION_TRACE: &str = "wrong-layout-fingerprint=>registration-commit-quarantined with the healthy subset registered; swapped-field-identities=>registration-commit-quarantined with the healthy subset registered; missing-required-export=>function-not-found before native mutation";
+const EXPECTED_SCRIPT_TYPE_ID: u64 = 0xff9c_537a_cb73_adec;
+const EXPECTED_LAYOUT_FINGERPRINT: u64 = 0xcd4a_516f_8e52_1c96;
+const EXPECTED_BLOB_SIZE: u32 = 8;
+const EXPECTED_BLOB_ALIGNMENT: u32 = 4;
+const EXPECTED_FIXED_FIELDS: &str = "Health(type-tag=1, offset=0), Speed(type-tag=0, offset=4)";
+const EXPECTED_DYNAMIC_FIELDS: &str = "Label(type-tag=13, dynamic-kind=0, element-tag=0, key-tag=0)";
+const EXPECTED_HEALTH: i32 = 137;
+const EXPECTED_SPEED_BITS: u32 = 0x4020_0000;
+const EXPECTED_LABEL: &str = "reviewed-field";
 
 pub(in crate::scenario) struct ManagedFieldObservation {
     script_type_name: String,
@@ -61,57 +68,71 @@ pub(in crate::scenario) fn observe(artifact: &ManagedWorkerArtifact) -> Result<M
     })
 }
 
-pub(in crate::scenario) fn observations(
-    observation: &ManagedFieldObservation,
-) -> Vec<(&'static str, ObservationUnit, ObservationValue)> {
-    vec![
-        text("script.type-name", observation.script_type_name.clone()),
-        text("script.type-id", format!("0x{:016x}", observation.script_type_id)),
-        text(
-            "layout.fingerprint",
-            format!("0x{:016x}", observation.layout_fingerprint),
-        ),
-        (
-            "layout.blob-size",
-            ObservationUnit::Bytes,
-            ObservationValue::U64(u64::from(observation.blob_size)),
-        ),
-        (
-            "layout.blob-alignment",
-            ObservationUnit::Bytes,
-            ObservationValue::U64(u64::from(observation.blob_alignment)),
-        ),
-        text("layout.fixed-fields", fixed_field_text(&observation.fixed_fields)),
-        text("layout.dynamic-fields", dynamic_field_text(&observation.dynamic_fields)),
-        (
-            "values.managed-health",
-            ObservationUnit::Unitless,
-            ObservationValue::I64(i64::from(observation.managed_health)),
-        ),
-        (
-            "values.native-health",
-            ObservationUnit::Unitless,
-            ObservationValue::I64(i64::from(observation.native_health)),
-        ),
-        text(
-            "values.managed-speed-bits",
-            format!("0x{:08x}", observation.managed_speed_bits),
-        ),
-        text(
-            "values.native-speed-bits",
-            format!("0x{:08x}", observation.native_speed_bits),
-        ),
-        text("values.managed-label", observation.managed_label.clone()),
-        text("values.native-label", observation.native_label.clone()),
-        text(
-            "controls.rejection-trace",
-            rejection_trace(&observation.negative_controls),
-        ),
-    ]
+pub(in crate::scenario) fn verify_projection(observation: &ManagedFieldObservation) -> Result<(), String> {
+    if observation.script_type_name != FIELD_SCRIPT_NAME {
+        return Err(format!(
+            "script type name `{}` is not `{FIELD_SCRIPT_NAME}`",
+            observation.script_type_name
+        ));
+    }
+    if observation.script_type_id != EXPECTED_SCRIPT_TYPE_ID {
+        return Err(format!(
+            "script type ID {:#018x} is not {EXPECTED_SCRIPT_TYPE_ID:#018x}",
+            observation.script_type_id
+        ));
+    }
+    if observation.layout_fingerprint != EXPECTED_LAYOUT_FINGERPRINT {
+        return Err(format!(
+            "layout fingerprint {:#018x} is not {EXPECTED_LAYOUT_FINGERPRINT:#018x}",
+            observation.layout_fingerprint
+        ));
+    }
+    if observation.blob_size != EXPECTED_BLOB_SIZE || observation.blob_alignment != EXPECTED_BLOB_ALIGNMENT {
+        return Err(format!(
+            "blob layout size={} align={} does not match size={EXPECTED_BLOB_SIZE} align={EXPECTED_BLOB_ALIGNMENT}",
+            observation.blob_size, observation.blob_alignment
+        ));
+    }
+    let fixed = fixed_field_text(&observation.fixed_fields);
+    if fixed != EXPECTED_FIXED_FIELDS {
+        return Err(format!("fixed fields `{fixed}` do not match `{EXPECTED_FIXED_FIELDS}`"));
+    }
+    let dynamic = dynamic_field_text(&observation.dynamic_fields);
+    if dynamic != EXPECTED_DYNAMIC_FIELDS {
+        return Err(format!(
+            "dynamic fields `{dynamic}` do not match `{EXPECTED_DYNAMIC_FIELDS}`"
+        ));
+    }
+    if observation.managed_health != EXPECTED_HEALTH || observation.native_health != EXPECTED_HEALTH {
+        return Err(format!(
+            "health values managed={} native={} do not match {EXPECTED_HEALTH}",
+            observation.managed_health, observation.native_health
+        ));
+    }
+    if observation.managed_speed_bits != EXPECTED_SPEED_BITS || observation.native_speed_bits != EXPECTED_SPEED_BITS {
+        return Err(format!(
+            "speed bit values managed={:#010x} native={:#010x} do not match {EXPECTED_SPEED_BITS:#010x}",
+            observation.managed_speed_bits, observation.native_speed_bits
+        ));
+    }
+    if observation.managed_label != EXPECTED_LABEL || observation.native_label != EXPECTED_LABEL {
+        return Err(format!(
+            "label values managed=`{}` native=`{}` do not match `{EXPECTED_LABEL}`",
+            observation.managed_label, observation.native_label
+        ));
+    }
+    Ok(())
 }
 
-fn text(id: &'static str, value: String) -> (&'static str, ObservationUnit, ObservationValue) {
-    (id, ObservationUnit::Unitless, ObservationValue::Text(value))
+pub(in crate::scenario) fn verify_rejection_controls(observation: &ManagedFieldObservation) -> Result<(), String> {
+    if controls_match(&observation.negative_controls) {
+        Ok(())
+    } else {
+        Err(format!(
+            "managed field negative controls mismatch: {:?}",
+            observation.negative_controls
+        ))
+    }
 }
 
 fn fixed_field_text(fields: &[FieldIdentityArtifact]) -> String {
@@ -152,14 +173,6 @@ fn optional_u32(value: Option<u32>) -> String {
 
 fn optional_u8(value: Option<u8>) -> String {
     value.map_or_else(|| "none".to_owned(), |value| value.to_string())
-}
-
-fn rejection_trace(controls: &[ManagedNegativeControlArtifact]) -> String {
-    if controls_match(controls) {
-        REJECTION_TRACE.to_owned()
-    } else {
-        format!("{controls:?}")
-    }
 }
 
 fn controls_match(controls: &[ManagedNegativeControlArtifact]) -> bool {

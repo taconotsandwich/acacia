@@ -3,9 +3,8 @@ use std::collections::BTreeSet;
 use acacia_node::{NodeFile, parse_node_file, read_node_file};
 
 use crate::{
-    AcceptanceWorld, FixtureIdentity, FixtureWorkspace, ObservationId, ObservedObservation, RuntimeNode3dProjection,
-    RuntimeNodeFileProjection, RuntimeWorldRootsProjection, project_complete_node_file, project_named_3d_node,
-    project_world_roots,
+    AcceptanceWorld, FixtureIdentity, FixtureWorkspace, RuntimeNode3dProjection, RuntimeNodeFileProjection,
+    RuntimeWorldRootsProjection, project_complete_node_file, project_named_3d_node, project_world_roots,
 };
 
 mod observations;
@@ -313,20 +312,13 @@ impl AcceptanceWorld {
     }
 
     pub fn record_reviewed_runtime_then(&mut self, assertion: ReviewedRuntimeAssertion) -> Result<(), String> {
-        let observations = self.reviewed_runtime_observations(assertion)?;
-        for (id, unit, value) in observations {
-            if !self.reviewed_runtime.recorded.insert(id.to_owned()) {
-                return Err(format!(
-                    "reviewed runtime observation `{id}` was recorded more than once"
-                ));
-            }
-            self.scope.record_observation(ObservedObservation::new(
-                ObservationId::parse(id).map_err(|error| error.to_string())?,
-                unit,
-                value,
-            ))?;
+        let key = format!("{assertion:?}");
+        if !self.reviewed_runtime.recorded.insert(key) {
+            return Err(format!(
+                "reviewed runtime assertion `{assertion:?}` was recorded more than once"
+            ));
         }
-        Ok(())
+        self.verify_reviewed_runtime_assertion(assertion)
     }
 
     fn install_reviewed_runtime_fixture(&mut self) -> Result<(), String> {

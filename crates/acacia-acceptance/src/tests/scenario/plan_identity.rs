@@ -8,28 +8,14 @@ fn scenario_plan(execution_id: ScenarioExecutionId, metadata: ScenarioMetadata) 
         &Path::new(env!("CARGO_MANIFEST_DIR")).join("../../samples"),
     )
     .unwrap();
-    let authority_id = metadata
-        .execution_ids()
-        .into_iter()
-        .next()
-        .ok_or_else(|| "test scenario metadata has no execution identity".to_owned())?;
-    let authority = test_evidence_authority(authority_id, metadata.clone());
     let decision = CapabilityExecutionDecision::for_test(execution_id.clone(), Vec::new());
-    ScenarioPlan::new(
-        execution_id,
-        metadata,
-        authority,
-        Some(fixture),
-        decision,
-        ScenarioCompletionSink::from_recorder(|_, _, _| Ok(())),
-    )
+    ScenarioPlan::new(execution_id, metadata, Some(fixture), decision)
 }
 
 #[test]
 fn scenario_plan_rejects_a_different_base_scenario_identity() {
     let metadata = metadata();
-    let execution_id =
-        ScenarioExecutionId::ordinary(GherkinScenarioId::parse("runtime-different-scenario-001").unwrap());
+    let execution_id = ScenarioExecutionId::ordinary(ScenarioId::parse("runtime-different-scenario-001").unwrap());
 
     let error = scenario_plan(execution_id, metadata).unwrap_err();
 
@@ -55,7 +41,7 @@ fn scenario_plan_rejects_a_case_identity_for_ordinary_metadata() {
 fn scenario_plan_accepts_only_reviewed_outline_cases() {
     let mut metadata = metadata();
     metadata.cases =
-        vec![crate::ScenarioCaseMetadata::reviewed(crate::ScenarioCaseId::parse("reviewed-case").unwrap(), 1).unwrap()];
+        vec![crate::ScenarioCaseMetadata::new(crate::ScenarioCaseId::parse("reviewed-case").unwrap(), 1).unwrap()];
     let reviewed = ScenarioExecutionId::outline(
         metadata.scenario_id.clone(),
         crate::ScenarioCaseId::parse("reviewed-case").unwrap(),

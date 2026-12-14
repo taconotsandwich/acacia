@@ -4,12 +4,10 @@ use std::{
 };
 
 use acacia_script_cs::hosting::nativeaot::ManagedVersionFn;
-use acacia_validation::{
-    EvidenceDefinitionId, EvidenceDigest, GherkinScenarioId, MutationId, NegativeControlId, OracleId,
-};
 
 use super::{runtime::ManagedRuntimeHarness, worker::ManagedWorkerScenario};
 use crate::bounded_file::read_bounded_nofollow_regular_file;
+use crate::executable_artifact::ContentDigest;
 use crate::scenario::reviewed_managed::{
     ManagedAbiObservation, ManagedAbiViolation, ManagedProducerArtifact, ManagedProducerFileArtifact,
     ManagedWorkerArtifact, ManagedWorkerCase, ManagedWorkerResult, observe_managed_abi, publish_worker_result,
@@ -17,7 +15,6 @@ use crate::scenario::reviewed_managed::{
 };
 
 const SCENARIO_ID: &str = "managed-abi-marker-001";
-const EVIDENCE_ID: &str = "acceptance.managed-abi-marker-001";
 const MAX_ENGINE_ASSEMBLY_BYTES: u64 = 128 * 1024 * 1024;
 const WRONG_ENGINE_ASSEMBLY_PATH: &str =
     "managed-artifacts/bin/ManagedRuntimeFixture/release/ManagedRuntimeFixture.dll";
@@ -141,12 +138,8 @@ fn managed_abi_controls() -> [ManagedAbiControl; 3] {
 }
 
 fn assert_control_detection(baseline: &ManagedAbiObservation) {
-    GherkinScenarioId::parse(SCENARIO_ID).expect("reviewed managed ABI scenario ID is canonical");
-    OracleId::parse(SCENARIO_ID).expect("reviewed managed ABI oracle ID is canonical");
-    EvidenceDefinitionId::parse(EVIDENCE_ID).expect("reviewed managed ABI evidence ID is canonical");
+    crate::ScenarioId::parse(SCENARIO_ID).expect("reviewed managed ABI scenario ID is canonical");
     for control in managed_abi_controls() {
-        NegativeControlId::parse(control.control_id).expect("reviewed managed ABI control ID is canonical");
-        MutationId::parse(control.mutation_id).expect("reviewed managed ABI mutation ID is canonical");
         let mut mutated = baseline.clone();
         match control.mutation {
             ManagedAbiMutation::WrongMarker => mutated.abi_version = 0,
@@ -159,7 +152,7 @@ fn assert_control_detection(baseline: &ManagedAbiObservation) {
             ManagedAbiMutation::WrongAssemblyProvenance => {
                 mutated.resolved_engine_assembly.role = "gameplay-assembly".to_owned();
                 mutated.resolved_engine_assembly.path = WRONG_ENGINE_ASSEMBLY_PATH.to_owned();
-                mutated.resolved_engine_assembly.digest = EvidenceDigest::from_bytes(b"wrong Acacia.Engine assembly");
+                mutated.resolved_engine_assembly.digest = ContentDigest::from_bytes(b"wrong Acacia.Engine assembly");
             }
         }
         assert_eq!(
@@ -213,6 +206,6 @@ fn resolved_engine_provenance(
         role: "engine-assembly".to_owned(),
         path: components.join("/"),
         byte_length: bytes.len() as u64,
-        digest: EvidenceDigest::from_bytes(&bytes),
+        digest: ContentDigest::from_bytes(&bytes),
     }
 }

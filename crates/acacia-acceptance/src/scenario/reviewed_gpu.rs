@@ -8,7 +8,7 @@ mod protocol;
 
 use std::collections::BTreeSet;
 
-use crate::{AcceptanceWorld, ObservationId, ObservedObservation};
+use crate::AcceptanceWorld;
 
 #[cfg(test)]
 pub(in crate::scenario) use artifact::GpuTeardownArtifact;
@@ -44,7 +44,7 @@ impl GpuScenario {
     }
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub enum ReviewedGpuAssertion {
     ReadbackLayout,
     ActivePixels,
@@ -58,7 +58,7 @@ pub enum ReviewedGpuAssertion {
 pub(crate) struct ReviewedGpuDriver {
     scenario: Option<GpuScenario>,
     artifact: Option<GpuWorkerArtifact>,
-    recorded: BTreeSet<String>,
+    recorded: BTreeSet<ReviewedGpuAssertion>,
 }
 
 impl AcceptanceWorld {
@@ -96,68 +96,35 @@ impl AcceptanceWorld {
             .as_ref()
             .ok_or_else(|| "reviewed GPU Then ran before When".to_owned())?
             .clone();
-        let (required_scenario, ids): (GpuScenario, &[&str]) = match assertion {
-            ReviewedGpuAssertion::ReadbackLayout => (
-                GpuScenario::Quadrant,
-                &["readback.width", "readback.height", "readback.row-layout"],
-            ),
-            ReviewedGpuAssertion::ActivePixels => (GpuScenario::Quadrant, &["readback.active-pixels"]),
-            ReviewedGpuAssertion::PaddingIntegrity => (
-                GpuScenario::Quadrant,
-                &["tight.trailing-byte-count", "padded.padding-bytes"],
-            ),
-            ReviewedGpuAssertion::ReplacementIdentity => (
-                GpuScenario::Resize,
-                &["released-handle.state", "replacement-handle.identity"],
-            ),
-            ReviewedGpuAssertion::ReplacementPixels => (
-                GpuScenario::Resize,
-                &["replacement.width", "replacement.height", "replacement.active-pixels"],
-            ),
-            ReviewedGpuAssertion::NoStaleBytes => (
-                GpuScenario::Resize,
-                &[
-                    "replacement.old-row-count",
-                    "replacement.red-pixel-count",
-                    "replacement.tight-tail-byte-count",
-                    "replacement.padding-byte-change-count",
-                ],
-            ),
+        let required_scenario = match assertion {
+            ReviewedGpuAssertion::ReadbackLayout
+            | ReviewedGpuAssertion::ActivePixels
+            | ReviewedGpuAssertion::PaddingIntegrity => GpuScenario::Quadrant,
+            ReviewedGpuAssertion::ReplacementIdentity
+            | ReviewedGpuAssertion::ReplacementPixels
+            | ReviewedGpuAssertion::NoStaleBytes => GpuScenario::Resize,
         };
         if scenario != required_scenario {
             return Err(format!(
                 "reviewed GPU assertion {assertion:?} does not belong to {scenario:?}"
             ));
         }
-        let observations = match (scenario, artifact.result()) {
+        if !self.reviewed_gpu.recorded.insert(assertion) {
+            return Err(format!(
+                "reviewed GPU assertion {assertion:?} was verified more than once"
+            ));
+        }
+        match (scenario, artifact.result()) {
             (GpuScenario::Quadrant, GpuWorkerResult::QuadrantReadback { observation }) => {
-                observations::quadrant(observation)
+                observations::verify_quadrant(observation, assertion)
             }
             (GpuScenario::Resize, GpuWorkerResult::ResizeIntegrity { observation }) => {
-                observations::resize(observation)
+                observations::verify_resize(observation, assertion)
             }
-            (scenario, result) => {
-                return Err(format!(
-                    "reviewed GPU scenario {scenario:?} received incompatible worker result \
-                     {result:?}"
-                ));
-            }
-        };
-        for id in ids {
-            let (_, unit, value) = observations
-                .iter()
-                .find(|(observed_id, _, _)| observed_id == id)
-                .cloned()
-                .ok_or_else(|| format!("reviewed GPU driver did not produce `{id}`"))?;
-            if !self.reviewed_gpu.recorded.insert((*id).to_owned()) {
-                return Err(format!("reviewed GPU observation `{id}` was recorded more than once"));
-            }
-            self.scope.record_observation(ObservedObservation::new(
-                ObservationId::parse(*id).map_err(|error| error.to_string())?,
-                unit,
-                value,
-            ))?;
+            (scenario, result) => Err(format!(
+                "reviewed GPU scenario {scenario:?} received incompatible worker result \
+                 {result:?}"
+            )),
         }
-        Ok(())
     }
 }

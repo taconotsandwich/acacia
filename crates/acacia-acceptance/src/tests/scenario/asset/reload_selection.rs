@@ -42,7 +42,7 @@ fn reviewed_asset_reload_selection_driver_enforces_given_count_and_records_event
     use std::collections::BTreeSet;
 
     use crate::{
-        AcceptanceWorld, ClockControl, GherkinScenarioId, RandomnessControl, ReviewedAssetAssertion, ScenarioAdapter,
+        AcceptanceWorld, ClockControl, RandomnessControl, ReviewedAssetAssertion, ScenarioAdapter, ScenarioId,
     };
 
     let mut metadata = super::super::metadata_with(
@@ -50,8 +50,8 @@ fn reviewed_asset_reload_selection_driver_enforces_given_count_and_records_event
         ClockControl::None,
         RandomnessControl::None,
     );
-    metadata.scenario_id = GherkinScenarioId::parse("asset-reload-loader-selection-001").unwrap();
-    let (scope, recorded) = super::super::installed_constructed_scope_with_metadata(metadata);
+    metadata.scenario_id = ScenarioId::parse("asset-reload-loader-selection-001").unwrap();
+    let scope = super::super::installed_constructed_scope_with_metadata(metadata);
     let mut world = AcceptanceWorld {
         scope,
         ..AcceptanceWorld::default()
@@ -72,8 +72,4 @@ fn reviewed_asset_reload_selection_driver_enforces_given_count_and_records_event
             .contains("closed contract")
     );
     assert!(world.scope.complete().unwrap().is_success());
-    let recorded = recorded.borrow();
-    assert!(recorded[0].0.observations.iter().any(|observation| {
-        observation.id().as_str() == "events.reloaded-count" && *observation.value() == crate::ObservationValue::U64(1)
-    }));
 }

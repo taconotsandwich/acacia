@@ -12,7 +12,7 @@ const STARTUP_WORLD: &str = "assets/worlds/main.acacia";
 #[test]
 fn shared_core_smoke_reports_the_exact_frame_five_root_projection() {
     crate::initialize_editor_registry();
-    let (plan, recorded) = plan_with_completion_from(CORE_SAMPLE, FixtureSourceKind::Shared, metadata());
+    let plan = plan_for_fixture_from(CORE_SAMPLE, FixtureSourceKind::Shared, metadata());
     let mut scope = ScenarioScope::default();
     scope.install(plan).unwrap();
     let source_identity = scope.plan().fixture().clone();
@@ -51,7 +51,6 @@ fn shared_core_smoke_reports_the_exact_frame_five_root_projection() {
         scope.runtime_play().unwrap().snapshot(),
         Err(PlayError::NotActive)
     ));
-    assert_eq!(recorded.borrow().len(), 1);
 
     let recaptured = identify_fixture_source(
         CORE_SAMPLE,
@@ -72,8 +71,8 @@ fn reviewed_runtime_smoke_driver_executes_two_givens_and_rejects_extra() {
     use std::collections::BTreeSet;
 
     use crate::{
-        AcceptanceWorld, ClockControl, FixedTimestep, GherkinScenarioId, RandomnessControl, ReviewedRuntimeAssertion,
-        ScenarioAdapter,
+        AcceptanceWorld, ClockControl, FixedTimestep, RandomnessControl, ReviewedRuntimeAssertion, ScenarioAdapter,
+        ScenarioId,
     };
 
     crate::initialize_editor_registry();
@@ -82,8 +81,8 @@ fn reviewed_runtime_smoke_driver_executes_two_givens_and_rejects_extra() {
         ClockControl::Fixed(FixedTimestep::parse("1/60").unwrap()),
         RandomnessControl::None,
     );
-    metadata.scenario_id = GherkinScenarioId::parse("runtime-play-smoke-001").unwrap();
-    let (plan, _) = plan_with_completion_from(CORE_SAMPLE, FixtureSourceKind::Shared, metadata);
+    metadata.scenario_id = ScenarioId::parse("runtime-play-smoke-001").unwrap();
+    let plan = plan_for_fixture_from(CORE_SAMPLE, FixtureSourceKind::Shared, metadata);
     let mut world = AcceptanceWorld::default();
     world.scope.install(plan).unwrap();
 

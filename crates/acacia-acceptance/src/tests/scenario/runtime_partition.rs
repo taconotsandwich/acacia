@@ -39,7 +39,7 @@ fn isolated_fixed_frame_partitions_have_bit_identical_complete_projections() {
 }
 
 fn observe_partition(frame_batches: &[u32]) -> PartitionObservation {
-    let (mut scope, _) = installed_scope("falling_body");
+    let mut scope = installed_scope("falling_body");
     let source_identity = scope.plan().fixture().clone();
     let scenario_root = install_planned_workspace(&mut scope);
     let world_path = scope

@@ -12,10 +12,6 @@ use std::{
 
 use acacia_editor_play::PlayError;
 use acacia_node::{parse_node_file, read_node_file};
-use acacia_validation::{
-    EvidenceDefinitionId, EvidenceDigest, OracleClass, OracleId, OracleIndependence, RequirementCriticality,
-    RequirementId,
-};
 use cucumber::{
     World, given,
     writer::Verbosity,
@@ -25,12 +21,8 @@ use futures::FutureExt as _;
 
 use super::*;
 use crate::{
-    AcceptanceEnvironment, AutomationMode, CapabilityExecutionDecision, ClockControl, ExpectedValueAuthority,
-    FixedTimestep, ObservationContract, ObservationExpectation, ObservationId, ObservationRequirement,
-    ObservationSetContract, ObservationUnit, ObservationValue, RandomnessControl, ScenarioAdapter, ScenarioCapability,
-    ScenarioReviewStatus,
-    contract::{ScenarioEvidenceAuthority, ScenarioEvidencePolicy},
-    identify_fixture_source,
+    AcceptanceEnvironment, AutomationMode, CapabilityExecutionDecision, ClockControl, FixedTimestep, RandomnessControl,
+    ScenarioAdapter, ScenarioCapability, ScenarioId, identify_fixture_source,
 };
 
 mod adapter_installation;
@@ -40,12 +32,10 @@ mod build_package_platform;
 mod contained;
 mod containment;
 mod editor_import_input_ui;
-mod evidence_lifecycle;
 use crate::executable_artifact as executable_artifacts;
 #[cfg(not(target_arch = "wasm32"))]
 mod managed_runtime;
 mod navigation;
-mod negative_control_recording;
 mod plan_identity;
 mod reviewed_cli;
 #[cfg(unix)]
@@ -69,8 +59,6 @@ const HELPER_PID_FILE_ENV: &str = "ACACIA_ACCEPTANCE_SCOPE_HELPER_PID_FILE";
 const HELPER_TEST: &str = "scenario::tests::scenario_process_tree_helper";
 static NEXT_TEMP_PATH_ID: AtomicU64 = AtomicU64::new(0);
 
-type CompletionRecords = Rc<RefCell<Vec<(ScenarioCompletionDraft, ScenarioTeardownReport)>>>;
-
 fn metadata() -> ScenarioMetadata {
     metadata_with(
         BTreeSet::from([ScenarioAdapter::RuntimePlay]),
@@ -85,16 +73,8 @@ fn metadata_with(
     randomness: RandomnessControl,
 ) -> ScenarioMetadata {
     ScenarioMetadata {
-        source_path: PathBuf::from("scenario-scope-test.feature"),
-        source_line: 1,
-        feature: "Scenario scope".to_owned(),
-        scenario: "Scenario teardown".to_owned(),
-        scenario_id: GherkinScenarioId::parse("runtime-scenario-scope-001").unwrap(),
+        scenario_id: ScenarioId::parse("runtime-scenario-scope-001").unwrap(),
         cases: Vec::new(),
-        requirement_id: RequirementId::parse("runtime.acceptance.scenario-scope").unwrap(),
-        criticality: RequirementCriticality::Required,
-        oracle_class: OracleClass::StateTransition,
-        oracle_independence: OracleIndependence::IndependentlyDerived,
         automation: AutomationMode::Automated,
         clock,
         randomness,
@@ -105,66 +85,35 @@ fn metadata_with(
     }
 }
 
-fn test_evidence_policy() -> ScenarioEvidencePolicy {
-    let observation_id = ObservationId::parse("scenario.result").unwrap();
-    ScenarioEvidencePolicy::new(
-        EvidenceDefinitionId::parse("acceptance.runtime-scenario-scope-001").unwrap(),
-        OracleId::parse("runtime-scenario-scope-001").unwrap(),
-        vec![observation_id.clone()],
-        ObservationSetContract::new(vec![
-            ObservationContract::new(
-                observation_id,
-                ObservationRequirement::Required,
-                ObservationUnit::Unitless,
-                ObservationExpectation::Exact(ObservationValue::Bool(true)),
-                ExpectedValueAuthority::reviewed_literal(EvidenceDigest::from_bytes(b"scenario scope reviewed result")),
-            )
-            .unwrap(),
-        ])
-        .unwrap(),
-        Vec::new(),
-    )
-    .unwrap()
-}
-
-fn test_evidence_authority(execution_id: ScenarioExecutionId, metadata: ScenarioMetadata) -> ScenarioEvidenceAuthority {
-    ScenarioEvidenceAuthority::for_test(
-        execution_id,
-        metadata,
-        test_evidence_policy(),
-        ScenarioReviewStatus::Approved,
-    )
-}
-
-fn installed_scope(fixture_name: &str) -> (ScenarioScope, CompletionRecords) {
+fn installed_scope(fixture_name: &str) -> ScenarioScope {
     installed_scope_with_metadata(fixture_name, metadata())
 }
 
-fn installed_scope_with_metadata(fixture_name: &str, metadata: ScenarioMetadata) -> (ScenarioScope, CompletionRecords) {
+fn installed_scope_with_metadata(fixture_name: &str, metadata: ScenarioMetadata) -> ScenarioScope {
     crate::initialize_editor_registry();
-    let (plan, recorded) = plan_with_completion_from(fixture_name, FixtureSourceKind::Local, metadata);
+    let plan = plan_for_fixture_from(fixture_name, FixtureSourceKind::Local, metadata);
     let mut scope = ScenarioScope::default();
     scope.install(plan).unwrap();
-    (scope, recorded)
+    scope
 }
 
-fn installed_constructed_scope_with_metadata(metadata: ScenarioMetadata) -> (ScenarioScope, CompletionRecords) {
+fn installed_constructed_scope_with_metadata(metadata: ScenarioMetadata) -> ScenarioScope {
     crate::initialize_editor_registry();
-    let (plan, recorded) = plan_with_reviewed_input(metadata, None);
+    let plan = plan_with_reviewed_input(metadata, None);
     let mut scope = ScenarioScope::default();
     scope.install(plan).unwrap();
-    (scope, recorded)
+    scope
 }
 
-fn plan_with_completion(fixture_name: &str, metadata: ScenarioMetadata) -> (ScenarioPlan, CompletionRecords) {
-    plan_with_completion_from(fixture_name, FixtureSourceKind::Local, metadata)
+fn plan_for_fixture(fixture_name: &str, metadata: ScenarioMetadata) -> ScenarioPlan {
+    plan_for_fixture_from(fixture_name, FixtureSourceKind::Local, metadata)
 }
 
-fn plan_with_completion_from(
+fn plan_for_fixture_from(
     fixture_name: &str,
     source_kind: FixtureSourceKind,
     metadata: ScenarioMetadata,
-) -> (ScenarioPlan, CompletionRecords) {
+) -> ScenarioPlan {
     let fixture = identify_fixture_source(
         fixture_name,
         source_kind,
@@ -175,31 +124,14 @@ fn plan_with_completion_from(
     plan_with_reviewed_input(metadata, Some(fixture))
 }
 
-fn plan_with_reviewed_input(
-    metadata: ScenarioMetadata,
-    fixture: Option<FixtureIdentity>,
-) -> (ScenarioPlan, CompletionRecords) {
-    let recorded = Rc::new(RefCell::new(Vec::new()));
-    let sink_records = Rc::clone(&recorded);
-    let expected_id = metadata
+fn plan_with_reviewed_input(metadata: ScenarioMetadata, fixture: Option<FixtureIdentity>) -> ScenarioPlan {
+    let plan_id = metadata
         .execution_ids()
         .into_iter()
         .next()
         .expect("ordinary test metadata has one execution identity");
-    let plan_id = expected_id.clone();
-    let authority = test_evidence_authority(plan_id.clone(), metadata.clone());
     let decision = CapabilityExecutionDecision::for_test(plan_id.clone(), Vec::new());
-    let sink = ScenarioCompletionSink::from_recorder(move |execution_id, draft, report| {
-        if execution_id != &expected_id {
-            return Err(format!(
-                "unexpected scenario completion execution identity `{execution_id}`"
-            ));
-        }
-        sink_records.borrow_mut().push((draft, report));
-        Ok(())
-    });
-    let plan = ScenarioPlan::new(plan_id, metadata, authority, fixture, decision, sink).unwrap();
-    (plan, recorded)
+    ScenarioPlan::new(plan_id, metadata, fixture, decision).unwrap()
 }
 
 fn install_planned_workspace(scope: &mut ScenarioScope) -> PathBuf {
@@ -211,7 +143,7 @@ fn install_planned_workspace(scope: &mut ScenarioScope) -> PathBuf {
 
 #[test]
 fn scenario_teardown_exits_active_play_mode() {
-    let (mut scope, recorded) = installed_scope("falling_body");
+    let mut scope = installed_scope("falling_body");
     let root = install_planned_workspace(&mut scope);
     let world_path = scope
         .fixture()
@@ -230,15 +162,12 @@ fn scenario_teardown_exits_active_play_mode() {
         Err(PlayError::NotActive)
     ));
     assert!(!root.exists());
-    let recorded = recorded.borrow();
-    assert_eq!(recorded.len(), 1);
-    assert_eq!(recorded[0].1, report);
 }
 
 #[cfg(unix)]
 #[test]
 fn scenario_teardown_terminates_child_process_tree() {
-    let (mut scope, _) = installed_scope("falling_body");
+    let mut scope = installed_scope("falling_body");
     install_planned_workspace(&mut scope);
     let pid_file = unique_pid_file("tree");
     let mut command = helper_command("root", Some(&pid_file));
@@ -285,7 +214,7 @@ fn scenario_teardown_runs_after_skipped_step() {
 }
 
 fn run_controlled_scenario(step: &str) -> (String, Vec<ScenarioTeardownReport>) {
-    let (plan, recorded) = plan_with_completion("falling_body", metadata());
+    let plan = plan_for_fixture("falling_body", metadata());
     let feature_root = unique_feature_directory();
     fs::create_dir(&feature_root).unwrap();
     fs::write(
@@ -294,6 +223,8 @@ fn run_controlled_scenario(step: &str) -> (String, Vec<ScenarioTeardownReport>) 
     )
     .unwrap();
     let hook_plan = Rc::new(RefCell::new(Some(plan)));
+    let reports = Rc::new(RefCell::new(Vec::new()));
+    let hook_reports = Rc::clone(&reports);
     let writer = Basic::new::<crate::AcceptanceWorld>(Vec::new(), Coloring::Never, Verbosity::Default);
     let writer = futures::executor::block_on(
         crate::AcceptanceWorld::cucumber()
@@ -308,9 +239,11 @@ fn run_controlled_scenario(step: &str) -> (String, Vec<ScenarioTeardownReport>) 
                 }
                 .boxed_local()
             })
-            .after(|_, _, _, _, world| {
+            .after(move |_, _, _, _, world| {
+                let hook_reports = Rc::clone(&hook_reports);
                 async move {
-                    world.unwrap().scope.complete().unwrap();
+                    let report = world.unwrap().scope.complete().unwrap();
+                    hook_reports.borrow_mut().push(report);
                 }
                 .boxed_local()
             })
@@ -321,7 +254,7 @@ fn run_controlled_scenario(step: &str) -> (String, Vec<ScenarioTeardownReport>) 
     fs::remove_dir_all(feature_root).unwrap();
 
     let output = String::from_utf8(writer.inner_writer().to_vec()).unwrap();
-    let reports = recorded.borrow().iter().map(|(_, report)| report.clone()).collect();
+    let reports = reports.borrow().clone();
     (output, reports)
 }
 
@@ -346,7 +279,7 @@ fn controlled_step_failure(_: &mut crate::AcceptanceWorld) {
 #[cfg(unix)]
 #[test]
 fn scenario_workspace_is_removed_only_after_process_reaping() {
-    let (mut scope, _) = installed_scope("falling_body");
+    let mut scope = installed_scope("falling_body");
     let workspace_root = install_planned_workspace(&mut scope);
     let mut command = helper_command("leaf", None);
     let process = scope.processes_mut().spawn("workspace-holder", &mut command).unwrap();
@@ -377,7 +310,7 @@ fn scenario_workspace_is_removed_only_after_process_reaping() {
 
 #[test]
 fn all_adapter_handles_close_after_one_fails() {
-    let (mut scope, _) = installed_scope("falling_body");
+    let mut scope = installed_scope("falling_body");
     let workspace_root = install_planned_workspace(&mut scope);
     let calls = Rc::new(RefCell::new(Vec::new()));
     let close_failure_enabled = Rc::new(Cell::new(true));
@@ -420,7 +353,7 @@ fn all_adapter_handles_close_after_one_fails() {
 
 #[test]
 fn all_adapter_handles_close_after_one_panics() {
-    let (mut scope, _) = installed_scope("falling_body");
+    let mut scope = installed_scope("falling_body");
     let workspace_root = install_planned_workspace(&mut scope);
     let calls = Rc::new(RefCell::new(Vec::new()));
     let close_panic_enabled = Rc::new(Cell::new(true));
@@ -463,7 +396,7 @@ fn all_adapter_handles_close_after_one_panics() {
 
 #[test]
 fn completion_is_recorded_exactly_once() {
-    let (mut scope, recorded) = installed_scope("falling_body");
+    let mut scope = installed_scope("falling_body");
     install_planned_workspace(&mut scope);
     let closes = Rc::new(RefCell::new(0_u32));
     let close_count = Rc::clone(&closes);
@@ -481,23 +414,21 @@ fn completion_is_recorded_exactly_once() {
     assert!(first.is_success(), "{first}");
     assert!(second.contains("more than once"), "{second}");
     assert_eq!(*closes.borrow(), 1);
-    assert_eq!(recorded.borrow().len(), 1);
 }
 
 #[test]
-fn drop_emergency_cleanup_does_not_record_success() {
-    let (mut scope, recorded) = installed_scope("falling_body");
+fn drop_emergency_cleanup_removes_workspace_without_complete() {
+    let mut scope = installed_scope("falling_body");
     let workspace_root = install_planned_workspace(&mut scope);
 
     drop(scope);
 
     assert!(!workspace_root.exists());
-    assert!(recorded.borrow().is_empty());
 }
 
 #[test]
 fn plan_rejects_a_different_fixture_selection() {
-    let (scope, _) = installed_scope("falling_body");
+    let scope = installed_scope("falling_body");
 
     let error = scope
         .fixture_identity(FixtureSourceKind::Shared, "sample-core")

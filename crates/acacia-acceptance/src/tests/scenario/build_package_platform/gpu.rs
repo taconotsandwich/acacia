@@ -1,6 +1,6 @@
 use crate::{
     AcceptanceEnvironment, AutomationMode, CapabilityPreflightOutcome, CapabilityPreflightStatus, ExecutionTarget,
-    ScenarioCapability, collect_host_capability_probes, contract::runner_capability,
+    ScenarioCapability, collect_host_capability_probes, host_probe::runner_capability,
     preflight_runner_capability_environment, qualify_quadrant_readback,
     validate_runner_capability_declaration_environment,
 };

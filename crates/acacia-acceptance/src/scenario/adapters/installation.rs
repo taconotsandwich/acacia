@@ -46,12 +46,6 @@ pub(crate) enum InstalledWorkspaceOwnership {
     IndependentFixtureCopy,
 }
 
-impl InstalledWorkspaceOwnership {
-    pub(crate) const fn is_shared_scenario_workspace(self) -> bool {
-        matches!(self, Self::SharedScenarioWorkspace)
-    }
-}
-
 /// Controls observed from one concrete boundary adapter.
 ///
 /// There is intentionally no public constructor. Adapter implementations
@@ -88,17 +82,6 @@ impl InstalledAdapterReport {
         }
     }
 
-    #[cfg(test)]
-    pub(crate) fn observed_for_test(
-        adapter: ScenarioAdapter,
-        filesystem_root: PathBuf,
-        workspace_ownership: InstalledWorkspaceOwnership,
-        clock: InstalledClockControl,
-        randomness: InstalledRandomnessControl,
-    ) -> Self {
-        Self::observed(adapter, filesystem_root, workspace_ownership, clock, randomness)
-    }
-
     #[must_use]
     pub const fn adapter(&self) -> ScenarioAdapter {
         self.adapter
@@ -107,11 +90,6 @@ impl InstalledAdapterReport {
     #[must_use]
     pub fn filesystem_root(&self) -> &Path {
         &self.filesystem_root
-    }
-
-    #[must_use]
-    pub(crate) const fn workspace_ownership(&self) -> InstalledWorkspaceOwnership {
-        self.workspace_ownership
     }
 
     #[must_use]

@@ -7,8 +7,8 @@ use std::{
 use super::*;
 use crate::executable_artifact::ExecutableLocations;
 use crate::{
-    CapabilityPreflightOutcome, CapabilityProbeFacts, GherkinScenarioId, ProcessContainmentGuarantee,
-    ScenarioExecutionId, contract::runner_capability,
+    CapabilityPreflightOutcome, CapabilityProbeFacts, ProcessContainmentGuarantee, ScenarioExecutionId, ScenarioId,
+    host_probe::runner_capability,
 };
 
 static NEXT_ROOT: AtomicU64 = AtomicU64::new(0);
@@ -71,7 +71,7 @@ fn write_executable(path: &Path, bytes: &[u8]) -> PathBuf {
 }
 
 fn capability_decision() -> CapabilityExecutionDecision {
-    let execution_id = ScenarioExecutionId::ordinary(GherkinScenarioId::parse("editor-ui-adapter-test-001").unwrap());
+    let execution_id = ScenarioExecutionId::ordinary(ScenarioId::parse("editor-ui-adapter-test-001").unwrap());
     let operating_system = "macos".to_owned();
     let architecture = "aarch64".to_owned();
     let unix_host = CapabilityProbeLease::from_unix_editor_host_probe(

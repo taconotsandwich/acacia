@@ -5,10 +5,7 @@ mod process;
 
 use std::collections::{BTreeSet, HashSet};
 
-use crate::{
-    AcceptanceWorld, FixtureSourceKind, FixtureWorkspace, ObservationId, ObservationUnit, ObservationValue,
-    ObservedObservation,
-};
+use crate::{AcceptanceWorld, FixtureSourceKind, FixtureWorkspace};
 
 use cases::ReviewedRustFacadeScenario;
 use fixture::MaterializedProbe;
@@ -16,25 +13,6 @@ use process::{CargoAction, FacadeExecution};
 
 const FIXTURE_NAME: &str = "rust_facade";
 const CORE_SENTINEL: &str = "acacia-rust-facade-core-ok";
-const ONLY_DIRECT_FIRST_PARTY: &str = "acacia is the only direct first-party dependency";
-const CORE_PURITY: &str =
-    "no optional facade package, authoring lane, editor crate, or C# scripting host is in the normal closure";
-const DEFAULT_PROJECTION: &str =
-    "default activates acacia-core, acacia-input, acacia-post, acacia-rendering, acacia-rendering3d, and acacia-window";
-const ENGINE_PROVENANCE: &str = "every linked first-party implementation resolves to an existing engine crate";
-const FACADE_IMPORTS: &str = "all reviewed probe imports resolve only through acacia";
-const DIMENSION_REQUIRED: &str =
-    "dimension-2d=>acacia-physics2d,acacia-rendering2d; dimension-3d=>acacia-physics3d,acacia-rendering3d";
-const DIMENSION_FORBIDDEN: &str = "dimension-2d excludes acacia-physics3d,acacia-rendering3d; dimension-3d excludes acacia-physics2d,acacia-rendering2d";
-const PREREQUISITE_PROJECTION: &str = "tilemap=>core,rendering,rendering2d; light2d=>core,rendering,rendering2d; terrain=>core,post,rendering,rendering3d; cloth=>core,physics3d,post,rendering,rendering3d; graph=>core,input,rendering,ui,window; video=>audio,core,input,rendering,ui,window; timeline=>animation3d,audio,core,tweening; particles2d=>core,rendering,rendering2d; particles3d=>core,post,rendering,rendering3d";
-const FEATURE_PURITY: &str = "no authoring, editor, internal runtime, or C# scripting lane is activated";
-const SURFACE_IMPORTS: &str =
-    "every reviewed facade import compiles with acacia as its sole direct first-party dependency";
-const SURFACE_PURITY: &str =
-    "the complete facade closure contains no authoring, editor, or C# scripting host dependency";
-const DUAL_FALL: &str = "both reviewed bodies fall below authored height 10";
-const DUAL_DISTANCE: &str = "2D and 3D fall distances agree within 0.1 world units";
-const DUAL_ISOLATION: &str = "neither physics world contains the other dimension's body";
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ReviewedRustFacadeProbe {
@@ -205,136 +183,92 @@ impl AcceptanceWorld {
             .as_ref()
             .ok_or_else(|| "reviewed Rust facade Then has no materialized probe".to_owned())?
             .source;
-        let (id, unit, value) = match (scenario, assertion) {
-            (ReviewedRustFacadeScenario::Core, ReviewedRustFacadeAssertion::CoreSentinel) => (
-                "core.sentinel",
-                ObservationUnit::Unitless,
-                qualified_text(
-                    CORE_SENTINEL,
-                    require_exact_stdout(execution.primary_stdout()?, CORE_SENTINEL),
-                ),
-            ),
+        let id = match (&scenario, &assertion) {
+            (ReviewedRustFacadeScenario::Core, ReviewedRustFacadeAssertion::CoreSentinel) => {
+                require_exact_stdout(execution.primary_stdout()?, CORE_SENTINEL)?;
+                "core.sentinel"
+            }
             (ReviewedRustFacadeScenario::Core, ReviewedRustFacadeAssertion::OnlyDirectFirstParty)
-            | (ReviewedRustFacadeScenario::Surface, ReviewedRustFacadeAssertion::SurfaceDirectDependency) => (
-                "direct-first-party.projection",
-                ObservationUnit::Unitless,
-                qualified_text(
-                    ONLY_DIRECT_FIRST_PARTY,
-                    metadata.require_only_direct_first_party_dependency(&crates_root),
-                ),
-            ),
-            (ReviewedRustFacadeScenario::Core, ReviewedRustFacadeAssertion::CorePurity) => (
-                "core-closure.purity",
-                ObservationUnit::Unitless,
-                qualified_text(CORE_PURITY, metadata.require_core_purity(&crates_root)),
-            ),
-            (ReviewedRustFacadeScenario::Default, ReviewedRustFacadeAssertion::DefaultFeatureProjection) => (
-                "default-feature.projection",
-                ObservationUnit::Unitless,
-                qualified_text(DEFAULT_PROJECTION, metadata.require_default_projection()),
-            ),
-            (ReviewedRustFacadeScenario::Default, ReviewedRustFacadeAssertion::EngineImplementationProvenance) => (
-                "implementation.provenance",
-                ObservationUnit::Unitless,
-                qualified_text(
-                    ENGINE_PROVENANCE,
-                    metadata.require_existing_engine_implementations(&crates_root),
-                ),
-            ),
-            (ReviewedRustFacadeScenario::Dimension(_), ReviewedRustFacadeAssertion::FacadeOnlyImports) => (
-                "imports.provenance",
-                ObservationUnit::Unitless,
-                qualified_text(FACADE_IMPORTS, fixture::require_imports_only_acacia(probe_source)),
-            ),
-            (ReviewedRustFacadeScenario::Dimension(case), ReviewedRustFacadeAssertion::DimensionRequired(value)) => (
-                "dimension.required-closure",
-                ObservationUnit::Unitless,
-                qualified_text(
-                    DIMENSION_REQUIRED,
-                    require_declared_set(&value, case.features())
-                        .and_then(|required| metadata.require_dimension_required(&required)),
-                ),
-            ),
-            (ReviewedRustFacadeScenario::Dimension(case), ReviewedRustFacadeAssertion::DimensionForbidden(value)) => (
-                "dimension.forbidden-closure",
-                ObservationUnit::Unitless,
-                qualified_text(
-                    DIMENSION_FORBIDDEN,
-                    require_declared_set(&value, case.forbidden())
-                        .and_then(|forbidden| metadata.require_dimension_forbidden(&forbidden)),
-                ),
-            ),
-            (ReviewedRustFacadeScenario::Prerequisite(case), ReviewedRustFacadeAssertion::Prerequisites(value)) => (
-                "prerequisite.projection",
-                ObservationUnit::Unitless,
-                qualified_text(
-                    PREREQUISITE_PROJECTION,
-                    require_declared_set(&value, case.prerequisites())
-                        .and_then(|expected| metadata.require_prerequisites(case.feature(), &expected)),
-                ),
-            ),
-            (ReviewedRustFacadeScenario::Prerequisite(_), ReviewedRustFacadeAssertion::FeaturePurity) => (
-                "feature.purity",
-                ObservationUnit::Unitless,
-                qualified_text(
-                    FEATURE_PURITY,
-                    metadata.require_feature_and_package_purity(&crates_root),
-                ),
-            ),
-            (ReviewedRustFacadeScenario::Surface, ReviewedRustFacadeAssertion::SurfaceImports) => (
-                "surface.imports",
-                ObservationUnit::Unitless,
-                qualified_text(
-                    SURFACE_IMPORTS,
-                    fixture::require_imports_only_acacia(probe_source)
-                        .and_then(|()| metadata.require_reviewed_surface_features())
-                        .and_then(|()| metadata.require_only_direct_first_party_dependency(&crates_root)),
-                ),
-            ),
-            (ReviewedRustFacadeScenario::Surface, ReviewedRustFacadeAssertion::NoFacadeOwnedImplementation) => (
-                "facade-owned-implementation.count",
-                ObservationUnit::Count,
-                ObservationValue::U64(fixture::facade_owned_declaration_count()?),
-            ),
-            (ReviewedRustFacadeScenario::Surface, ReviewedRustFacadeAssertion::SurfacePurity) => (
-                "surface-closure.purity",
-                ObservationUnit::Unitless,
-                qualified_text(
-                    SURFACE_PURITY,
-                    metadata.require_feature_and_package_purity(&crates_root),
-                ),
-            ),
-            (ReviewedRustFacadeScenario::DualDimension, ReviewedRustFacadeAssertion::DualBodiesFall) => (
-                "dual-dimension.fall",
-                ObservationUnit::Unitless,
-                qualified_text(
-                    DUAL_FALL,
-                    model::DualDimensionOutput::parse(execution.primary_stdout()?)?.require_both_fell(),
-                ),
-            ),
-            (ReviewedRustFacadeScenario::DualDimension, ReviewedRustFacadeAssertion::DualFallDistance) => (
-                "dual-dimension.distance-parity",
-                ObservationUnit::Unitless,
-                qualified_text(
-                    DUAL_DISTANCE,
-                    model::DualDimensionOutput::parse(execution.primary_stdout()?)?.require_matching_fall_distance(),
-                ),
-            ),
-            (ReviewedRustFacadeScenario::DualDimension, ReviewedRustFacadeAssertion::DualWorldIsolation) => (
-                "dual-dimension.world-isolation",
-                ObservationUnit::Unitless,
-                qualified_text(
-                    DUAL_ISOLATION,
-                    model::DualDimensionOutput::parse(execution.primary_stdout()?)?.require_world_isolation(),
-                ),
-            ),
+            | (ReviewedRustFacadeScenario::Surface, ReviewedRustFacadeAssertion::SurfaceDirectDependency) => {
+                metadata.require_only_direct_first_party_dependency(&crates_root)?;
+                "direct-first-party.projection"
+            }
+            (ReviewedRustFacadeScenario::Core, ReviewedRustFacadeAssertion::CorePurity) => {
+                metadata.require_core_purity(&crates_root)?;
+                "core-closure.purity"
+            }
+            (ReviewedRustFacadeScenario::Default, ReviewedRustFacadeAssertion::DefaultFeatureProjection) => {
+                metadata.require_default_projection()?;
+                "default-feature.projection"
+            }
+            (ReviewedRustFacadeScenario::Default, ReviewedRustFacadeAssertion::EngineImplementationProvenance) => {
+                metadata.require_existing_engine_implementations(&crates_root)?;
+                "implementation.provenance"
+            }
+            (ReviewedRustFacadeScenario::Dimension(_), ReviewedRustFacadeAssertion::FacadeOnlyImports) => {
+                fixture::require_imports_only_acacia(probe_source)?;
+                "imports.provenance"
+            }
+            (ReviewedRustFacadeScenario::Dimension(case), ReviewedRustFacadeAssertion::DimensionRequired(value)) => {
+                let required = require_declared_set(value, case.features())?;
+                metadata.require_dimension_required(&required)?;
+                "dimension.required-closure"
+            }
+            (ReviewedRustFacadeScenario::Dimension(case), ReviewedRustFacadeAssertion::DimensionForbidden(value)) => {
+                let forbidden = require_declared_set(value, case.forbidden())?;
+                metadata.require_dimension_forbidden(&forbidden)?;
+                "dimension.forbidden-closure"
+            }
+            (ReviewedRustFacadeScenario::Prerequisite(case), ReviewedRustFacadeAssertion::Prerequisites(value)) => {
+                let expected = require_declared_set(value, case.prerequisites())?;
+                metadata.require_prerequisites(case.feature(), &expected)?;
+                "prerequisite.projection"
+            }
+            (ReviewedRustFacadeScenario::Prerequisite(_), ReviewedRustFacadeAssertion::FeaturePurity) => {
+                metadata.require_feature_and_package_purity(&crates_root)?;
+                "feature.purity"
+            }
+            (ReviewedRustFacadeScenario::Surface, ReviewedRustFacadeAssertion::SurfaceImports) => {
+                fixture::require_imports_only_acacia(probe_source)?;
+                metadata.require_reviewed_surface_features()?;
+                metadata.require_only_direct_first_party_dependency(&crates_root)?;
+                "surface.imports"
+            }
+            (ReviewedRustFacadeScenario::Surface, ReviewedRustFacadeAssertion::NoFacadeOwnedImplementation) => {
+                let count = fixture::facade_owned_declaration_count()?;
+                if count != 0 {
+                    return Err(format!("facade-owned-implementation.count was {count}; expected 0"));
+                }
+                "facade-owned-implementation.count"
+            }
+            (ReviewedRustFacadeScenario::Surface, ReviewedRustFacadeAssertion::SurfacePurity) => {
+                metadata.require_feature_and_package_purity(&crates_root)?;
+                "surface-closure.purity"
+            }
+            (ReviewedRustFacadeScenario::DualDimension, ReviewedRustFacadeAssertion::DualBodiesFall) => {
+                model::DualDimensionOutput::parse(execution.primary_stdout()?)?.require_both_fell()?;
+                "dual-dimension.fall"
+            }
+            (ReviewedRustFacadeScenario::DualDimension, ReviewedRustFacadeAssertion::DualFallDistance) => {
+                model::DualDimensionOutput::parse(execution.primary_stdout()?)?.require_matching_fall_distance()?;
+                "dual-dimension.distance-parity"
+            }
+            (ReviewedRustFacadeScenario::DualDimension, ReviewedRustFacadeAssertion::DualWorldIsolation) => {
+                model::DualDimensionOutput::parse(execution.primary_stdout()?)?.require_world_isolation()?;
+                "dual-dimension.world-isolation"
+            }
             (scenario, assertion) => {
                 return Err(format!(
                     "reviewed Rust facade assertion {assertion:?} does not belong to {scenario:?}"
                 ));
             }
         };
-        self.record_rust_facade_observation(id, unit, value)
+        if !self.reviewed_rust_facade.recorded.insert(id.to_owned()) {
+            return Err(format!(
+                "reviewed Rust facade observation `{id}` was recorded more than once"
+            ));
+        }
+        Ok(())
     }
 
     fn configure_reviewed_rust_facade(
@@ -349,7 +283,8 @@ impl AcceptanceWorld {
         let expected = scenario.expected_features();
         if default_features != scenario.default_features() || features != expected {
             return Err(format!(
-                "requested defaults={default_features}, features={features:?}; reviewed {scenario:?} requires defaults={}, features={expected:?}",
+                "requested defaults={default_features}, features={features:?}; reviewed \
+                 {scenario:?} requires defaults={}, features={expected:?}",
                 scenario.default_features()
             ));
         }
@@ -373,24 +308,6 @@ impl AcceptanceWorld {
         self.reviewed_rust_facade
             .scenario
             .ok_or_else(|| "reviewed Rust facade step ran before Background".to_owned())
-    }
-
-    fn record_rust_facade_observation(
-        &mut self,
-        id: &'static str,
-        unit: ObservationUnit,
-        value: ObservationValue,
-    ) -> Result<(), String> {
-        if !self.reviewed_rust_facade.recorded.insert(id.to_owned()) {
-            return Err(format!(
-                "reviewed Rust facade observation `{id}` was recorded more than once"
-            ));
-        }
-        self.scope.record_observation(ObservedObservation::new(
-            ObservationId::parse(id).map_err(|error| error.to_string())?,
-            unit,
-            value,
-        ))
     }
 }
 
@@ -419,11 +336,4 @@ fn require_exact_stdout(bytes: &[u8], sentinel: &str) -> Result<(), String> {
             expected
         ))
     }
-}
-
-fn qualified_text(expected: &str, result: Result<(), String>) -> ObservationValue {
-    ObservationValue::Text(match result {
-        Ok(()) => expected.to_owned(),
-        Err(error) => error,
-    })
 }

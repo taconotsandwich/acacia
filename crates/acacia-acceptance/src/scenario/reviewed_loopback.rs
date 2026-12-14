@@ -3,8 +3,7 @@ use std::collections::BTreeSet;
 use acacia_net::ChannelKind;
 
 use crate::{
-    AcceptanceWorld, AppliedReplicationMessageProjection, NetworkHealthProjection, ObservationId, ObservationUnit,
-    ObservationValue, ObservedObservation, OnePumpReplicationObservation,
+    AcceptanceWorld, AppliedReplicationMessageProjection, NetworkHealthProjection, OnePumpReplicationObservation,
 };
 
 const SCENARIO_ID: &str = "runtime-network-loopback-replication-001";
@@ -69,39 +68,45 @@ impl AcceptanceWorld {
     }
 
     pub fn record_reviewed_loopback_replication(&mut self, assertion: ReviewedLoopbackAssertion) -> Result<(), String> {
+        let key = format!("{assertion:?}");
+        if !self.reviewed_loopback.recorded.insert(key) {
+            return Err(format!(
+                "reviewed loopback assertion `{assertion:?}` was recorded more than once"
+            ));
+        }
         match assertion {
             ReviewedLoopbackAssertion::EntityMapping => {
-                let value = self.loopback_observation()?.state.client_mapping_count as u64;
-                self.record_loopback_observation(
-                    "client.entity-mapping-count",
-                    ObservationUnit::Count,
-                    ObservationValue::U64(value),
-                )
+                let count = self.loopback_observation()?.state.client_mapping_count;
+                if count != 1 {
+                    return Err(format!("client.entity-mapping-count was {count}; expected 1"));
+                }
             }
             ReviewedLoopbackAssertion::Health => {
-                let value = self.loopback_observation()?.state.health.map_or_else(
+                let health = self.loopback_observation()?.state.health;
+                let formatted = health.map_or_else(
                     || "absent".to_owned(),
                     |health| format!("current={}; maximum={}", health.current, health.maximum),
                 );
-                self.record_loopback_observation(
-                    "client.health",
-                    ObservationUnit::Unitless,
-                    ObservationValue::Text(value),
-                )
+                if formatted != "current=50; maximum=100" {
+                    return Err(format!(
+                        "client.health was `{formatted}`; expected `current=50; maximum=100`"
+                    ));
+                }
             }
             ReviewedLoopbackAssertion::UnrelatedAppliedMessages => {
                 let type_id = self
                     .reviewed_loopback
                     .health_component_type_id
                     .ok_or_else(|| "reviewed loopback Health component identity was not captured".to_owned())?;
-                let value = unrelated_applied_message_count(self.loopback_observation()?, type_id);
-                self.record_loopback_observation(
-                    "client.unrelated-applied-message-count",
-                    ObservationUnit::Count,
-                    ObservationValue::U64(value),
-                )
+                let count = unrelated_applied_message_count(self.loopback_observation()?, type_id);
+                if count != 0 {
+                    return Err(format!(
+                        "client.unrelated-applied-message-count was {count}; expected 0"
+                    ));
+                }
             }
         }
+        Ok(())
     }
 
     fn loopback_observation(&self) -> Result<&OnePumpReplicationObservation, String> {
@@ -109,24 +114,6 @@ impl AcceptanceWorld {
             .observation
             .as_ref()
             .ok_or_else(|| "reviewed loopback Then ran before When".to_owned())
-    }
-
-    fn record_loopback_observation(
-        &mut self,
-        id: &str,
-        unit: ObservationUnit,
-        value: ObservationValue,
-    ) -> Result<(), String> {
-        if !self.reviewed_loopback.recorded.insert(id.to_owned()) {
-            return Err(format!(
-                "reviewed loopback observation `{id}` was recorded more than once"
-            ));
-        }
-        self.scope.record_observation(ObservedObservation::new(
-            ObservationId::parse(id).map_err(|error| error.to_string())?,
-            unit,
-            value,
-        ))
     }
 }
 

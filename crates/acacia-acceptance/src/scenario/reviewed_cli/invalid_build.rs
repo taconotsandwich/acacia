@@ -1,16 +1,12 @@
 use std::{fs, path::Path};
 
 use super::{CliOutput, artifact::PlatformFileArtifact, inventory::capture_tree, run_cli};
-use crate::{ObservationUnit, ObservationValue, ScenarioScope, scenario::process_observation::path_entry_exists};
+use crate::{ScenarioScope, scenario::process_observation::path_entry_exists};
 
 const REVIEWED_PROFILES: &[&str] = &["dev", "release"];
 const REVIEWED_TARGETS: &[&str] = &[
     "windows", "linux", "macos", "steamos", "fedora", "ubuntu", "android", "ios", "ios-sim", "web", "bare",
 ];
-const REVIEWED_REJECTION: &str = "the exact typed rejection selected by the reviewed example row";
-const REVIEWED_HOST_REJECTION: &str = "the exact typed host rejection selected by the reviewed example row";
-const REVIEWED_PROJECT_INVENTORY: &str = "byte-for-byte identical to the captured pre-build inventory";
-const REVIEWED_OUTPUT_INVENTORY: &str = "byte-for-byte identical to the captured empty output inventory";
 
 #[derive(Debug)]
 struct IndependentRejection {
@@ -127,11 +123,7 @@ fn execute_request(
 }
 
 impl InvalidBuildObservation {
-    pub(super) fn rejection_value(
-        &self,
-        declared_class: &str,
-        declared_message: &str,
-    ) -> Result<ObservationValue, String> {
+    pub(super) fn verify_rejection(&self, declared_class: &str, declared_message: &str) -> Result<(), String> {
         if declared_class != self.independent.error_class {
             return Err(format!(
                 "reviewed Outline declares rejection class `{declared_class}` but the independent \
@@ -152,10 +144,8 @@ impl InvalidBuildObservation {
             && self.output.stdout.text.is_empty()
             && self.output.stderr.valid_utf8
             && self.output.stderr.text == expected_stderr;
-        Ok(ObservationValue::Text(if matches {
-            REVIEWED_REJECTION.to_owned()
-        } else {
-            format!(
+        if !matches {
+            return Err(format!(
                 "exit={:?}; stdout-utf8={}; stdout={:?}; stderr-utf8={}; stderr={:?}; \
                  independently-derived={}:{}",
                 self.output.exit_code,
@@ -165,11 +155,12 @@ impl InvalidBuildObservation {
                 self.output.stderr.text,
                 self.independent.error_class,
                 self.independent.error_message
-            )
-        }))
+            ));
+        }
+        Ok(())
     }
 
-    pub(super) fn host_rejection_value(&self, declared_message: &str) -> Result<ObservationValue, String> {
+    pub(super) fn verify_host_rejection(&self, declared_message: &str) -> Result<(), String> {
         if declared_message != self.independent.error_message {
             return Err(format!(
                 "reviewed host Outline declares rejection message `{declared_message}` but the independent parser derived `{}`",
@@ -185,10 +176,8 @@ impl InvalidBuildObservation {
             && self.output.stdout.text.is_empty()
             && self.output.stderr.valid_utf8
             && (self.output.stderr.text == ordinary || wrapped_parse);
-        Ok(ObservationValue::Text(if matches {
-            REVIEWED_HOST_REJECTION.to_owned()
-        } else {
-            format!(
+        if !matches {
+            return Err(format!(
                 "exit={:?}; stdout-utf8={}; stdout={:?}; stderr-utf8={}; stderr={:?}; independently-derived={}",
                 self.output.exit_code,
                 self.output.stdout.valid_utf8,
@@ -196,50 +185,42 @@ impl InvalidBuildObservation {
                 self.output.stderr.valid_utf8,
                 self.output.stderr.text,
                 self.independent.error_message
-            )
-        }))
+            ));
+        }
+        Ok(())
     }
 
-    pub(super) fn inventory_observations(&self) -> Vec<(&'static str, ObservationUnit, ObservationValue)> {
+    pub(super) fn verify_inventories(&self) -> Result<(), String> {
+        if !self.project_unchanged {
+            return Err("project inventory changed across invalid-build rejection".to_owned());
+        }
         let output_unchanged = !self.before_output.existed
             && !self.after_output.existed
             && self.before_output.files == self.after_output.files;
-        vec![
-            (
-                "project.inventory",
-                ObservationUnit::Unitless,
-                ObservationValue::Text(if self.project_unchanged {
-                    REVIEWED_PROJECT_INVENTORY.to_owned()
-                } else {
-                    "project inventory changed across invalid-build rejection".to_owned()
-                }),
-            ),
-            (
-                "output.inventory",
-                ObservationUnit::Unitless,
-                ObservationValue::Text(if output_unchanged {
-                    REVIEWED_OUTPUT_INVENTORY.to_owned()
-                } else {
-                    format!(
-                        "output changed: before-existed={}, before={:?}; after-existed={}, \
-                         after={:?}",
-                        self.before_output.existed,
-                        self.before_output.files,
-                        self.after_output.existed,
-                        self.after_output.files
-                    )
-                }),
-            ),
-        ]
+        if !output_unchanged {
+            return Err(format!(
+                "output changed: before-existed={}, before={:?}; after-existed={}, after={:?}",
+                self.before_output.existed,
+                self.before_output.files,
+                self.after_output.existed,
+                self.after_output.files
+            ));
+        }
+        Ok(())
     }
 
-    pub(super) fn publication_observations(&self) -> Vec<(&'static str, ObservationUnit, ObservationValue)> {
-        vec![
-            count("published-artifact.count", self.published_artifacts),
-            count("published-manifest.count", self.published_manifests),
-            count("published-lockfile.count", self.published_lockfiles),
-            count("partial-staging-tree.count", self.partial_staging_trees),
-        ]
+    pub(super) fn verify_publication(&self) -> Result<(), String> {
+        for (name, count) in [
+            ("published artifact", self.published_artifacts),
+            ("published manifest", self.published_manifests),
+            ("published lockfile", self.published_lockfiles),
+            ("partial staging tree", self.partial_staging_trees),
+        ] {
+            if count != 0 {
+                return Err(format!("invalid build left {count} {name}(s)"));
+            }
+        }
+        Ok(())
     }
 }
 
@@ -374,8 +355,4 @@ fn is_lockfile(path: &str) -> bool {
         let lower = name.to_ascii_lowercase();
         lower.ends_with(".lock") || lower == "packages.lock"
     })
-}
-
-fn count(id: &'static str, value: u64) -> (&'static str, ObservationUnit, ObservationValue) {
-    (id, ObservationUnit::Count, ObservationValue::U64(value))
 }

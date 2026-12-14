@@ -4,7 +4,8 @@ use acacia_binary::binary_value::{decode_table, encode_table};
 use acacia_binary::{Table, Value};
 use acacia_core::SaveDocument;
 use acacia_storage::{PersistenceError, PersistenceManager};
-use acacia_validation::EvidenceDigest;
+
+use crate::executable_artifact::{ArtifactDigest, hash_bytes};
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(in crate::scenario) struct LivePersistenceState {
@@ -111,7 +112,7 @@ pub(in crate::scenario) fn apply_slot(
     Ok(())
 }
 
-pub(in crate::scenario) fn live_projection_digest(state: &LivePersistenceState) -> EvidenceDigest {
+pub(in crate::scenario) fn live_projection_digest(state: &LivePersistenceState) -> ArtifactDigest {
     let mut bytes = b"acacia-persistence-live-projection\0".to_vec();
     push_string(&mut bytes, &state.level);
     bytes.extend_from_slice(&state.score.to_le_bytes());
@@ -124,7 +125,7 @@ pub(in crate::scenario) fn live_projection_digest(state: &LivePersistenceState) 
     for item in &state.inventory {
         push_string(&mut bytes, item);
     }
-    EvidenceDigest::from_bytes(&bytes)
+    hash_bytes(&bytes)
 }
 
 fn take_integer(fields: &mut Table, name: &'static str) -> Result<i64, ProjectionError> {

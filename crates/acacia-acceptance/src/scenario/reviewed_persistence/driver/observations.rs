@@ -1,8 +1,6 @@
-use acacia_validation::{MutationOutcome, NegativeControlId};
-
 use super::{PersistenceResult, PersistenceScenario, ReviewedPersistenceAssertion, SaveOutcome};
 use crate::{
-    AcceptanceWorld, ObservationId, ObservationUnit, ObservationValue, ObservedObservation, ScenarioArtifactSet,
+    AcceptanceWorld,
     scenario::reviewed_persistence::{
         LivePersistenceState, REVIEWED_FORMAT, REVIEWED_SCHEMA, RecordedLiveProjection, RecordedSlotProjection,
         RollbackExpectation, RollbackLoadOutcome, RollbackViolation, expected_inspection, qualify_rollback,
@@ -10,39 +8,14 @@ use crate::{
     },
 };
 
-const REVIEWED_STATE: &str =
-    "level=forest-temple; score=4200; health=87; inventory=[bronze-key,healing-herb,moon-shard]";
-const REVIEWED_METADATA: &str = "character=Aria; checkpoint=forest-gate";
-const REVIEWED_CONTAINER: &str = "ACSV with a supported header and a timestamp inside the save-call bounds";
-const SAVE_LIVE_UNCHANGED: &str = "equals the recorded pre-save live-state projection digest";
-const LOAD_LIVE_UNCHANGED: &str = "equals the recorded pre-load live-state projection digest";
-const CORRUPT_SLOT_UNCHANGED: &str = "equals recorded corrupt payload digest D";
-const NEWER_SCHEMA_SLOT_UNCHANGED: &str = "equals recorded newer-schema container digest D";
-const INVALID_DATA_ERROR: &str = "PersistenceError::InvalidData";
-const UNSUPPORTED_SCHEMA_ERROR: &str = "typed unsupported-schema error with a newer schema";
-
 impl AcceptanceWorld {
     pub fn record_reviewed_persistence_then(&mut self, assertion: ReviewedPersistenceAssertion) -> Result<(), String> {
-        let observations = self.reviewed_persistence_observations(assertion)?;
-        for (id, value) in observations {
-            if !self.reviewed_persistence.recorded.insert(id.to_owned()) {
-                return Err(format!(
-                    "reviewed persistence observation `{id}` was recorded more than once"
-                ));
-            }
-            self.scope.record_observation(ObservedObservation::new(
-                ObservationId::parse(id).map_err(|error| error.to_string())?,
-                ObservationUnit::Unitless,
-                ObservationValue::Text(value),
-            ))?;
+        let key = format!("{assertion:?}");
+        if !self.reviewed_persistence.recorded.insert(key) {
+            return Err(format!(
+                "reviewed persistence assertion `{assertion:?}` was recorded more than once"
+            ));
         }
-        Ok(())
-    }
-
-    fn reviewed_persistence_observations(
-        &self,
-        assertion: ReviewedPersistenceAssertion,
-    ) -> Result<Vec<(&'static str, String)>, String> {
         let result = self
             .reviewed_persistence
             .result
@@ -50,7 +23,7 @@ impl AcceptanceWorld {
             .ok_or_else(|| "reviewed persistence Then ran before When".to_owned())?;
         match (assertion, result) {
             (ReviewedPersistenceAssertion::SavedArtifact, PersistenceResult::Save { outcome, .. }) => {
-                Ok(save_observations(outcome))
+                verify_save_outcome(outcome)
             }
             (
                 ReviewedPersistenceAssertion::SavePreservedLiveState,
@@ -59,83 +32,64 @@ impl AcceptanceWorld {
                     live_after,
                     ..
                 },
-            ) => Ok(vec![(
-                "live-state.projection-digest",
-                if live_before == live_after {
-                    SAVE_LIVE_UNCHANGED.to_owned()
-                } else {
-                    format!("live state changed from {live_before:?} to {live_after:?}")
-                },
-            )]),
-            (ReviewedPersistenceAssertion::LoadedProjection, PersistenceResult::Load { outcome, live }) => Ok(vec![(
-                "live-state.typed-projection",
-                if outcome.is_ok() && live == &LivePersistenceState::reviewed() {
-                    REVIEWED_STATE.to_owned()
-                } else {
-                    format!("load outcome={outcome:?}; live={live:?}")
-                },
-            )]),
-            (ReviewedPersistenceAssertion::InvalidDataError, PersistenceResult::Rollback(observation)) => Ok(vec![(
-                "load.error-class",
-                if observation.load_outcome == RollbackLoadOutcome::InvalidData {
-                    INVALID_DATA_ERROR.to_owned()
-                } else {
-                    format!("observed {:?}", observation.load_outcome)
-                },
-            )]),
+            ) => {
+                if live_before != live_after {
+                    return Err(format!("live state changed from {live_before:?} to {live_after:?}"));
+                }
+                Ok(())
+            }
+            (ReviewedPersistenceAssertion::LoadedProjection, PersistenceResult::Load { outcome, live }) => {
+                if outcome.is_err() || live != &LivePersistenceState::reviewed() {
+                    return Err(format!("load outcome={outcome:?}; live={live:?}"));
+                }
+                Ok(())
+            }
+            (ReviewedPersistenceAssertion::InvalidDataError, PersistenceResult::Rollback(observation)) => {
+                if observation.load_outcome != RollbackLoadOutcome::InvalidData {
+                    return Err(format!("observed {:?}", observation.load_outcome));
+                }
+                Ok(())
+            }
             (ReviewedPersistenceAssertion::UnsupportedSchemaError, PersistenceResult::Rollback(observation)) => {
-                Ok(vec![(
-                    "load.error-class",
-                    if observation.load_outcome
-                        == (RollbackLoadOutcome::UnsupportedSchema {
-                            expected: REVIEWED_SCHEMA,
-                            actual: REVIEWED_SCHEMA + 1,
-                        })
-                    {
-                        UNSUPPORTED_SCHEMA_ERROR.to_owned()
-                    } else {
-                        format!("observed {:?}", observation.load_outcome)
-                    },
-                )])
+                if observation.load_outcome
+                    != (RollbackLoadOutcome::UnsupportedSchema {
+                        expected: REVIEWED_SCHEMA,
+                        actual: REVIEWED_SCHEMA + 1,
+                    })
+                {
+                    return Err(format!("observed {:?}", observation.load_outcome));
+                }
+                Ok(())
             }
             (ReviewedPersistenceAssertion::FailedLoadPreservedLiveState, PersistenceResult::Rollback(observation)) => {
-                Ok(vec![(
-                    "live-state.projection-digest",
-                    if observation.live_before == observation.live_after {
-                        LOAD_LIVE_UNCHANGED.to_owned()
-                    } else {
-                        format!(
-                            "live projection changed from {:?} to {:?}",
-                            observation.live_before.digest(),
-                            observation.live_after.digest()
-                        )
-                    },
-                )])
+                if observation.live_before != observation.live_after {
+                    return Err(format!(
+                        "live projection changed from {:?} to {:?}",
+                        observation.live_before.digest(),
+                        observation.live_after.digest()
+                    ));
+                }
+                Ok(())
             }
             (ReviewedPersistenceAssertion::FailedLoadPreservedSlot, PersistenceResult::Rollback(observation)) => {
                 let scenario = self
                     .reviewed_persistence
                     .scenario
                     .ok_or_else(|| "reviewed persistence scenario was not installed".to_owned())?;
-                let expected = match scenario {
-                    PersistenceScenario::CorruptRollback => CORRUPT_SLOT_UNCHANGED,
-                    PersistenceScenario::UnsupportedSchemaRollback => NEWER_SCHEMA_SLOT_UNCHANGED,
-                    _ => {
-                        return Err(format!("slot rollback assertion does not belong to {scenario:?}"));
-                    }
-                };
-                Ok(vec![(
-                    "save-slot.digest",
-                    if observation.slot_before == observation.slot_after {
-                        expected.to_owned()
-                    } else {
-                        format!(
-                            "slot digest changed from {:?} to {:?}",
-                            observation.slot_before.digest(),
-                            observation.slot_after.digest()
-                        )
-                    },
-                )])
+                if !matches!(
+                    scenario,
+                    PersistenceScenario::CorruptRollback | PersistenceScenario::UnsupportedSchemaRollback
+                ) {
+                    return Err(format!("slot rollback assertion does not belong to {scenario:?}"));
+                }
+                if observation.slot_before != observation.slot_after {
+                    return Err(format!(
+                        "slot digest changed from {:?} to {:?}",
+                        observation.slot_before.digest(),
+                        observation.slot_after.digest()
+                    ));
+                }
+                Ok(())
             }
             (assertion, result) => Err(format!(
                 "reviewed persistence assertion {assertion:?} does not belong to result {result:?}"
@@ -159,24 +113,14 @@ impl AcceptanceWorld {
             }
         };
         let approved_save = self.read_reviewed_save_fixture()?;
-        let (controls, observation_values, expectation, expected_outcome) = match scenario {
+        let (controls, expectation, expected_outcome) = match scenario {
             PersistenceScenario::CorruptRollback => (
                 corrupt_controls(),
-                [
-                    ("load.error-class", INVALID_DATA_ERROR),
-                    ("live-state.projection-digest", LOAD_LIVE_UNCHANGED),
-                    ("save-slot.digest", CORRUPT_SLOT_UNCHANGED),
-                ],
                 RollbackExpectation::Malformed,
                 RollbackLoadOutcome::InvalidData,
             ),
             PersistenceScenario::UnsupportedSchemaRollback => (
                 unsupported_schema_controls(),
-                [
-                    ("load.error-class", UNSUPPORTED_SCHEMA_ERROR),
-                    ("live-state.projection-digest", LOAD_LIVE_UNCHANGED),
-                    ("save-slot.digest", NEWER_SCHEMA_SLOT_UNCHANGED),
-                ],
                 RollbackExpectation::UnsupportedSchema {
                     expected: REVIEWED_SCHEMA,
                     actual: REVIEWED_SCHEMA + 1,
@@ -213,44 +157,16 @@ impl AcceptanceWorld {
                     control.id, control.detected_as
                 ));
             }
-            let control_id = NegativeControlId::parse(control.id).map_err(|error| error.to_string())?;
-            let observations = observation_values
-                .iter()
-                .map(|(id, expected)| {
-                    let value = if *id == control.observation_id {
-                        control.mutated_value
-                    } else {
-                        *expected
-                    };
-                    Ok(ObservedObservation::new(
-                        ObservationId::parse(*id).map_err(|error| error.to_string())?,
-                        ObservationUnit::Unitless,
-                        ObservationValue::Text(value.to_string()),
-                    ))
-                })
-                .collect::<Result<Vec<_>, String>>()?;
-            self.scope.record_negative_control(
-                &control_id,
-                MutationOutcome::Caught,
-                Some(observations),
-                ScenarioArtifactSet::default(),
-            )?;
         }
         self.reviewed_persistence.controls_recorded = true;
         Ok(())
     }
 }
 
-fn save_observations(outcome: &SaveOutcome) -> Vec<(&'static str, String)> {
+fn verify_save_outcome(outcome: &SaveOutcome) -> Result<(), String> {
     let observation = match outcome {
         SaveOutcome::Written(observation) => observation,
-        SaveOutcome::Rejected(error) => {
-            return vec![
-                ("save.container", format!("save rejected: {error}")),
-                ("save.typed-fields", format!("save rejected: {error}")),
-                ("save.metadata", format!("save rejected: {error}")),
-            ];
-        }
+        SaveOutcome::Rejected(error) => return Err(format!("save rejected: {error}")),
     };
     let expected = expected_inspection(
         observation
@@ -266,49 +182,31 @@ fn save_observations(outcome: &SaveOutcome) -> Vec<(&'static str, String)> {
             && observation.info_timestamp == inspected.timestamp_unix_seconds
             && observation.info_schema == REVIEWED_SCHEMA
     });
+    if !container_matches {
+        return Err(format!("observed save container {observation:?}"));
+    }
     let fields_match = observation
         .inspection
         .as_ref()
         .is_ok_and(|inspected| inspected.fields == expected.fields);
+    if !fields_match {
+        return Err(format!("observed save fields {:?}", observation.inspection));
+    }
     let metadata_match = observation.inspection.as_ref().is_ok_and(|inspected| {
         inspected.metadata == reviewed_metadata() && observation.info_metadata == reviewed_metadata()
     });
-    vec![
-        (
-            "save.container",
-            if container_matches {
-                REVIEWED_CONTAINER.to_owned()
-            } else {
-                format!("observed save container {observation:?}")
-            },
-        ),
-        (
-            "save.typed-fields",
-            if fields_match {
-                REVIEWED_STATE.to_owned()
-            } else {
-                format!("observed save fields {:?}", observation.inspection)
-            },
-        ),
-        (
-            "save.metadata",
-            if metadata_match {
-                REVIEWED_METADATA.to_owned()
-            } else {
-                format!(
-                    "observed save metadata inspection={:?}; info={:?}",
-                    observation.inspection, observation.info_metadata
-                )
-            },
-        ),
-    ]
+    if !metadata_match {
+        return Err(format!(
+            "observed save metadata inspection={:?}; info={:?}",
+            observation.inspection, observation.info_metadata
+        ));
+    }
+    Ok(())
 }
 
 #[derive(Clone, Copy)]
 struct ControlAttempt {
     id: &'static str,
-    observation_id: &'static str,
-    mutated_value: &'static str,
     mutation: RollbackMutation,
     detected_as: RollbackViolation,
 }
@@ -324,22 +222,16 @@ fn corrupt_controls() -> [ControlAttempt; 3] {
     [
         ControlAttempt {
             id: "control.persistence-corrupt-rollback.accepts-malformed-slot",
-            observation_id: "load.error-class",
-            mutated_value: "accepted malformed save slot",
             mutation: RollbackMutation::AcceptsInput,
             detected_as: RollbackViolation::UnexpectedLoadOutcome,
         },
         ControlAttempt {
             id: "control.persistence-corrupt-rollback.commits-live-state",
-            observation_id: "live-state.projection-digest",
-            mutated_value: "changed to reviewed loaded-state projection digest",
             mutation: RollbackMutation::CommitsLiveState,
             detected_as: RollbackViolation::LiveStateChanged,
         },
         ControlAttempt {
             id: "control.persistence-corrupt-rollback.rewrites-slot",
-            observation_id: "save-slot.digest",
-            mutated_value: "changed to different valid save digest",
             mutation: RollbackMutation::RewritesSlot,
             detected_as: RollbackViolation::SlotChanged,
         },
@@ -350,22 +242,16 @@ fn unsupported_schema_controls() -> [ControlAttempt; 3] {
     [
         ControlAttempt {
             id: "control.persistence-unsupported-schema-rollback.accepts-newer-schema",
-            observation_id: "load.error-class",
-            mutated_value: "accepted newer-schema save slot",
             mutation: RollbackMutation::AcceptsInput,
             detected_as: RollbackViolation::UnexpectedLoadOutcome,
         },
         ControlAttempt {
             id: "control.persistence-unsupported-schema-rollback.commits-live-state",
-            observation_id: "live-state.projection-digest",
-            mutated_value: "changed to reviewed loaded-state projection digest",
             mutation: RollbackMutation::CommitsLiveState,
             detected_as: RollbackViolation::LiveStateChanged,
         },
         ControlAttempt {
             id: "control.persistence-unsupported-schema-rollback.rewrites-slot",
-            observation_id: "save-slot.digest",
-            mutated_value: "changed to schema-1 save digest",
             mutation: RollbackMutation::RewritesSlot,
             detected_as: RollbackViolation::SlotChanged,
         },

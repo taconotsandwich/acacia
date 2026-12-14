@@ -24,15 +24,7 @@ use super::{
     package_oracle::{ProjectTreeSnapshot, capture_project_tree, validate_no_publication, validate_publication_delta},
     run_cli,
 };
-use crate::{ObservationUnit, ObservationValue, ScenarioScope, scenario::process_observation::path_entry_exists};
-
-const REVIEWED_GRAPH: &str = "the exact reviewed highest-compatible c11-shared graph";
-const REVIEWED_LOCK: &str = "the canonical lockfile with exact reviewed source identities, \
-                            versions, tags, commits, and dependency edges";
-const REVIEWED_STORAGE: &str = "the reviewed files and commit identity";
-const REVIEWED_CYCLE: &str = "typed circular-dependency c11-cycle-a, c11-cycle-b, c11-cycle-a";
-const REVIEWED_PROJECT_INVENTORY: &str = "byte-for-byte identical to the captured pre-resolution inventory";
-const REVIEWED_REGISTRY_INVENTORY: &str = "byte-for-byte identical to the captured immutable registry inventory";
+use crate::{ScenarioScope, scenario::process_observation::path_entry_exists};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(super) enum PackageCase {
@@ -215,9 +207,7 @@ impl PackagePreparation {
 }
 
 impl PackageObservation {
-    pub(super) fn diamond_shared_release_observation(
-        &self,
-    ) -> Result<Vec<(&'static str, ObservationUnit, ObservationValue)>, String> {
+    pub(super) fn verify_diamond_shared_release(&self) -> Result<(), String> {
         self.require_case(PackageCase::Diamond)?;
         let count = self
             .observed_lockfile
@@ -232,12 +222,13 @@ impl PackageObservation {
                     .filter(|package| package.name == "c11-shared")
                     .count() as u64
             });
-        Ok(vec![count_observation("shared-release.count", count)])
+        if count != 1 {
+            return Err(format!("shared-release.count was {count}; expected 1"));
+        }
+        Ok(())
     }
 
-    pub(super) fn diamond_graph_observations(
-        &self,
-    ) -> Result<Vec<(&'static str, ObservationUnit, ObservationValue)>, String> {
+    pub(super) fn verify_diamond_graph(&self) -> Result<(), String> {
         self.require_case(PackageCase::Diamond)?;
         let reviewed = self
             .reviewed_lockfile
@@ -260,57 +251,49 @@ impl PackageObservation {
             && self.output.stdout.valid_utf8
             && self.output.stdout.text.is_empty()
             && self.integrity_failures.is_empty();
+        if !graph_matches {
+            return Err(self.graph_actual());
+        }
         let lock_matches = self
             .observed_lockfile
             .as_ref()
             .ok()
             .and_then(Option::as_ref)
             .is_some_and(|observed| observed.bytes == reviewed.bytes && observed.semantic == reviewed.semantic);
-        Ok(vec![
-            text_observation("graph.projection", graph_matches, REVIEWED_GRAPH, self.graph_actual()),
-            text_observation("lockfile.projection", lock_matches, REVIEWED_LOCK, self.lock_actual()),
-        ])
+        if !lock_matches {
+            return Err(self.lock_actual());
+        }
+        Ok(())
     }
 
-    pub(super) fn diamond_storage_observations(
-        &self,
-    ) -> Result<Vec<(&'static str, ObservationUnit, ObservationValue)>, String> {
+    pub(super) fn verify_diamond_storage(&self) -> Result<(), String> {
         self.require_case(PackageCase::Diamond)?;
         let reviewed = self
             .reviewed_lockfile
             .as_ref()
             .ok_or_else(|| "reviewed diamond lockfile is absent".to_owned())?;
-        let checkout_matches = self
-            .checkouts
-            .as_ref()
-            .is_ok_and(|observed| observed == &reviewed_checkout_identities(&reviewed.semantic));
         let cache_matches = self
             .cache_repositories
             .as_ref()
             .is_ok_and(|observed| observed == &self.reviewed_cache_repositories)
             && self.integrity_failures.is_empty();
-        Ok(vec![
-            text_observation(
-                "owned-cache.projection",
-                cache_matches,
-                REVIEWED_STORAGE,
-                format!(
-                    "observed={:?}; reviewed={:?}; integrity={:?}",
-                    self.cache_repositories, self.reviewed_cache_repositories, self.integrity_failures
-                ),
-            ),
-            text_observation(
-                "readonly-checkout.projection",
-                checkout_matches,
-                REVIEWED_STORAGE,
-                format!("observed={:?}", self.checkouts),
-            ),
-        ])
+        if !cache_matches {
+            return Err(format!(
+                "owned-cache observed={:?}; reviewed={:?}; integrity={:?}",
+                self.cache_repositories, self.reviewed_cache_repositories, self.integrity_failures
+            ));
+        }
+        let checkout_matches = self
+            .checkouts
+            .as_ref()
+            .is_ok_and(|observed| observed == &reviewed_checkout_identities(&reviewed.semantic));
+        if !checkout_matches {
+            return Err(format!("readonly-checkout observed={:?}", self.checkouts));
+        }
+        Ok(())
     }
 
-    pub(super) fn cycle_error_observation(
-        &self,
-    ) -> Result<Vec<(&'static str, ObservationUnit, ObservationValue)>, String> {
+    pub(super) fn verify_cycle_error(&self) -> Result<(), String> {
         self.require_case(PackageCase::Cycle)?;
         let expected = "error: circular dependency detected: c11-cycle-a -> c11-cycle-b -> c11-cycle-a\n";
         let matches = self.output.exit_code == Some(1)
@@ -318,24 +301,20 @@ impl PackageObservation {
             && self.output.stdout.text.is_empty()
             && self.output.stderr.valid_utf8
             && self.output.stderr.text == expected;
-        Ok(vec![text_observation(
-            "package.error",
-            matches,
-            REVIEWED_CYCLE,
-            format!(
+        if !matches {
+            return Err(format!(
                 "exit={:?}; stdout-utf8={}; stdout={:?}; stderr-utf8={}; stderr={:?}",
                 self.output.exit_code,
                 self.output.stdout.valid_utf8,
                 self.output.stdout.text,
                 self.output.stderr.valid_utf8,
                 self.output.stderr.text
-            ),
-        )])
+            ));
+        }
+        Ok(())
     }
 
-    pub(super) fn cycle_publication_observations(
-        &self,
-    ) -> Result<Vec<(&'static str, ObservationUnit, ObservationValue)>, String> {
+    pub(super) fn verify_cycle_publication(&self) -> Result<(), String> {
         self.require_case(PackageCase::Cycle)?;
         let lock_count = self
             .observed_lockfile
@@ -346,38 +325,33 @@ impl PackageObservation {
             .as_ref()
             .map_or(1, |repositories| repositories.len() as u64);
         let checkout_count = self.checkouts.as_ref().map_or(1, |checkouts| checkouts.len() as u64);
-        Ok(vec![
-            count_observation("published-lockfile.count", lock_count),
-            count_observation("published-cache.count", cache_count),
-            count_observation("published-checkout.count", checkout_count),
-            count_observation("published-build-artifact.count", self.build_artifact_count),
-        ])
+        for (name, count) in [
+            ("published lockfile", lock_count),
+            ("published cache", cache_count),
+            ("published checkout", checkout_count),
+            ("published build artifact", self.build_artifact_count),
+        ] {
+            if count != 0 {
+                return Err(format!("cycle rejection left {count} {name}(s)"));
+            }
+        }
+        Ok(())
     }
 
-    pub(super) fn cycle_inventory_observations(
-        &self,
-    ) -> Result<Vec<(&'static str, ObservationUnit, ObservationValue)>, String> {
+    pub(super) fn verify_cycle_inventories(&self) -> Result<(), String> {
         self.require_case(PackageCase::Cycle)?;
         let project_matches =
             self.before_project == self.after_project && self.publication.as_ref().is_ok_and(BTreeSet::is_empty);
-        let registry_matches = self.integrity_failures.is_empty();
-        Ok(vec![
-            text_observation(
-                "project.inventory",
-                project_matches,
-                REVIEWED_PROJECT_INVENTORY,
-                format!(
-                    "before={:?}; after={:?}; publication={:?}",
-                    self.before_project, self.after_project, self.publication
-                ),
-            ),
-            text_observation(
-                "registry.inventory",
-                registry_matches,
-                REVIEWED_REGISTRY_INVENTORY,
-                format!("integrity failures={:?}", self.integrity_failures),
-            ),
-        ])
+        if !project_matches {
+            return Err(format!(
+                "before={:?}; after={:?}; publication={:?}",
+                self.before_project, self.after_project, self.publication
+            ));
+        }
+        if !self.integrity_failures.is_empty() {
+            return Err(format!("integrity failures={:?}", self.integrity_failures));
+        }
+        Ok(())
     }
 
     fn require_case(&self, expected: PackageCase) -> Result<(), String> {
@@ -408,21 +382,4 @@ impl PackageObservation {
             self.observed_lockfile, self.reviewed_lockfile
         )
     }
-}
-
-fn count_observation(id: &'static str, value: u64) -> (&'static str, ObservationUnit, ObservationValue) {
-    (id, ObservationUnit::Count, ObservationValue::U64(value))
-}
-
-fn text_observation(
-    id: &'static str,
-    matches: bool,
-    expected: &str,
-    actual: String,
-) -> (&'static str, ObservationUnit, ObservationValue) {
-    (
-        id,
-        ObservationUnit::Unitless,
-        ObservationValue::Text(if matches { expected.to_owned() } else { actual }),
-    )
 }

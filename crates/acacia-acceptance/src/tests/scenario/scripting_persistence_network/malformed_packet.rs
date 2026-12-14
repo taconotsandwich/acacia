@@ -13,7 +13,7 @@ fn loopback_metadata() -> ScenarioMetadata {
 
 #[test]
 fn public_wire_boundary_counts_one_decode_failure_without_mutation() {
-    let (mut scope, _) = installed_scope_with_metadata("falling_body", loopback_metadata());
+    let mut scope = installed_scope_with_metadata("falling_body", loopback_metadata());
     install_planned_workspace(&mut scope);
     scope
         .loopback()
@@ -35,7 +35,7 @@ fn public_wire_boundary_counts_one_decode_failure_without_mutation() {
 
 #[test]
 fn malformed_injection_rejects_an_empty_payload_before_using_the_action() {
-    let (mut scope, _) = installed_scope_with_metadata("falling_body", loopback_metadata());
+    let mut scope = installed_scope_with_metadata("falling_body", loopback_metadata());
     install_planned_workspace(&mut scope);
     scope
         .loopback()

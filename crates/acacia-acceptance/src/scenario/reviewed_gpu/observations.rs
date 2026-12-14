@@ -1,6 +1,5 @@
-use crate::{
-    ObservationUnit, ObservationValue, QuadrantReadbackObservation, ResizeReadbackObservation, Rgba8ReadbackProjection,
-};
+use super::ReviewedGpuAssertion;
+use crate::{QuadrantReadbackObservation, ResizeReadbackObservation, Rgba8ReadbackProjection};
 
 const BYTES_PER_PIXEL: usize = 4;
 const PADDED_ROW_BYTES: usize = 256;
@@ -18,9 +17,102 @@ const GREEN: [u8; BYTES_PER_PIXEL] = [0, 255, 0, 255];
 const BLUE: [u8; BYTES_PER_PIXEL] = [0, 0, 255, 255];
 const WHITE: [u8; BYTES_PER_PIXEL] = [255, 255, 255, 255];
 
-pub(super) fn quadrant(
+#[derive(Debug, Eq, PartialEq)]
+pub(super) struct QuadrantMetrics {
+    pub(super) width: u32,
+    pub(super) height: u32,
+    pub(super) row_layout: Result<(), String>,
+    pub(super) active_pixels: Result<(), String>,
+    pub(super) tight_trailing_bytes: usize,
+    pub(super) padding_integrity: Result<(), String>,
+}
+
+#[derive(Debug, Eq, PartialEq)]
+pub(super) struct ResizeMetrics {
+    pub(super) released_handle_invalid: bool,
+    pub(super) replacement_handle_distinct: bool,
+    pub(super) width: u32,
+    pub(super) height: u32,
+    pub(super) active_pixels: Result<(), String>,
+    pub(super) old_rows: usize,
+    pub(super) red_pixels: usize,
+    pub(super) tight_tail: usize,
+    pub(super) padding_changes: usize,
+}
+
+pub(super) fn verify_quadrant(
     observation: &QuadrantReadbackObservation,
-) -> Vec<(&'static str, ObservationUnit, ObservationValue)> {
+    assertion: ReviewedGpuAssertion,
+) -> Result<(), String> {
+    let metrics = quadrant(observation);
+    match assertion {
+        ReviewedGpuAssertion::ReadbackLayout => {
+            if metrics.width != QUADRANT_WIDTH || metrics.height != QUADRANT_HEIGHT {
+                return Err(format!(
+                    "expected {QUADRANT_WIDTH}x{QUADRANT_HEIGHT} readback, observed {}x{}",
+                    metrics.width, metrics.height
+                ));
+            }
+            metrics.row_layout
+        }
+        ReviewedGpuAssertion::ActivePixels => metrics.active_pixels,
+        ReviewedGpuAssertion::PaddingIntegrity => {
+            if metrics.tight_trailing_bytes != 0 {
+                return Err(format!(
+                    "tight readback had {} trailing bytes",
+                    metrics.tight_trailing_bytes
+                ));
+            }
+            metrics.padding_integrity
+        }
+        other => Err(format!("quadrant readback cannot verify {other:?}")),
+    }
+}
+
+pub(super) fn verify_resize(
+    observation: &ResizeReadbackObservation,
+    assertion: ReviewedGpuAssertion,
+) -> Result<(), String> {
+    let metrics = resize(observation);
+    match assertion {
+        ReviewedGpuAssertion::ReplacementIdentity => {
+            if !metrics.released_handle_invalid {
+                return Err("released handle remained live".to_owned());
+            }
+            if !metrics.replacement_handle_distinct {
+                return Err("replacement handle reused the released handle".to_owned());
+            }
+            Ok(())
+        }
+        ReviewedGpuAssertion::ReplacementPixels => {
+            if metrics.width != RESIZE_AFTER_WIDTH || metrics.height != RESIZE_AFTER_HEIGHT {
+                return Err(format!(
+                    "expected {RESIZE_AFTER_WIDTH}x{RESIZE_AFTER_HEIGHT} replacement readback, \
+                     observed {}x{}",
+                    metrics.width, metrics.height
+                ));
+            }
+            metrics.active_pixels
+        }
+        ReviewedGpuAssertion::NoStaleBytes => {
+            if metrics.old_rows != 0
+                || metrics.red_pixels != 0
+                || metrics.tight_tail != 0
+                || metrics.padding_changes != 0
+            {
+                return Err(format!(
+                    "stale resize bytes found: old_rows={}; red_pixels={}; tight_tail={}; \
+                     padding_changes={}",
+                    metrics.old_rows, metrics.red_pixels, metrics.tight_tail, metrics.padding_changes
+                ));
+            }
+            Ok(())
+        }
+        other => Err(format!("resize integrity cannot verify {other:?}")),
+    }
+}
+
+pub(super) fn quadrant(observation: &QuadrantReadbackObservation) -> QuadrantMetrics {
     let expected = quadrant_reference();
     let tight_pixels = active_pixels_match(&observation.tight, QUADRANT_WIDTH, QUADRANT_HEIGHT, &expected);
     let padded_pixels = active_pixels_match(&observation.padded, QUADRANT_WIDTH, QUADRANT_HEIGHT, &expected);
@@ -29,69 +121,43 @@ pub(super) fn quadrant(
     let padded_layout = exact_layout(&observation.padded, QUADRANT_WIDTH, QUADRANT_HEIGHT, PADDED_ROW_BYTES);
     let padding_changes = padding_change_count(&observation.padded, QUADRANT_WIDTH, QUADRANT_HEIGHT);
     let padding_exact = padded_layout && padding_changes == 0;
-    vec![
-        (
-            "readback.width",
-            ObservationUnit::Pixels,
-            ObservationValue::U64(u64::from(observation.tight.width)),
-        ),
-        (
-            "readback.height",
-            ObservationUnit::Pixels,
-            ObservationValue::U64(u64::from(observation.tight.height)),
-        ),
-        (
-            "readback.row-layout",
-            ObservationUnit::Unitless,
-            ObservationValue::Text(if tight_layout && padded_layout {
-                "tight rows and 256-byte-aligned padded rows".to_owned()
-            } else {
-                format!(
-                    "tight={}x{}@{} bytes; padded={}x{}@{} bytes",
-                    observation.tight.width,
-                    observation.tight.height,
-                    observation.tight.bytes_per_row,
-                    observation.padded.width,
-                    observation.padded.height,
-                    observation.padded.bytes_per_row
-                )
-            }),
-        ),
-        (
-            "readback.active-pixels",
-            ObservationUnit::Unitless,
-            ObservationValue::Text(if tight_pixels && padded_pixels {
-                "every RGBA8 pixel equals the independent CPU quadrant reference".to_owned()
-            } else {
-                format!("tight-match={tight_pixels}; padded-match={padded_pixels}")
-            }),
-        ),
-        (
-            "tight.trailing-byte-count",
-            ObservationUnit::Count,
-            ObservationValue::U64(
-                observation
-                    .tight
-                    .bytes
-                    .len()
-                    .saturating_sub(tight_row_bytes.saturating_mul(QUADRANT_HEIGHT as usize)) as u64,
-            ),
-        ),
-        (
-            "padded.padding-bytes",
-            ObservationUnit::Unitless,
-            ObservationValue::Text(if padding_exact {
-                "every padding byte in each padded row retains the sentinel value".to_owned()
-            } else {
-                format!("layout-complete={padded_layout}; changed-padding-byte-count={padding_changes}")
-            }),
-        ),
-    ]
+    QuadrantMetrics {
+        width: observation.tight.width,
+        height: observation.tight.height,
+        row_layout: if tight_layout && padded_layout {
+            Ok(())
+        } else {
+            Err(format!(
+                "tight={}x{}@{} bytes; padded={}x{}@{} bytes",
+                observation.tight.width,
+                observation.tight.height,
+                observation.tight.bytes_per_row,
+                observation.padded.width,
+                observation.padded.height,
+                observation.padded.bytes_per_row
+            ))
+        },
+        active_pixels: if tight_pixels && padded_pixels {
+            Ok(())
+        } else {
+            Err(format!("tight-match={tight_pixels}; padded-match={padded_pixels}"))
+        },
+        tight_trailing_bytes: observation
+            .tight
+            .bytes
+            .len()
+            .saturating_sub(tight_row_bytes.saturating_mul(QUADRANT_HEIGHT as usize)),
+        padding_integrity: if padding_exact {
+            Ok(())
+        } else {
+            Err(format!(
+                "layout-complete={padded_layout}; changed-padding-byte-count={padding_changes}"
+            ))
+        },
+    }
 }
 
-pub(super) fn resize(
-    observation: &ResizeReadbackObservation,
-) -> Vec<(&'static str, ObservationUnit, ObservationValue)> {
+pub(super) fn resize(observation: &ResizeReadbackObservation) -> ResizeMetrics {
     let before = solid_reference(RESIZE_BEFORE_WIDTH, RESIZE_BEFORE_HEIGHT, RED);
     let after = solid_reference(RESIZE_AFTER_WIDTH, RESIZE_AFTER_HEIGHT, BLUE);
     let before_tight = exact_tight_pixels(
@@ -131,75 +197,25 @@ pub(super) fn resize(
         .len()
         .saturating_sub(tight_expected_length);
     let padding_changes = padding_change_count(&observation.after_padded, RESIZE_AFTER_WIDTH, RESIZE_AFTER_HEIGHT);
-    vec![
-        (
-            "released-handle.state",
-            ObservationUnit::Unitless,
-            ObservationValue::Text(
-                if observation.released_handle_invalid {
-                    "invalid"
-                } else {
-                    "live"
-                }
-                .to_owned(),
-            ),
-        ),
-        (
-            "replacement-handle.identity",
-            ObservationUnit::Unitless,
-            ObservationValue::Text(
-                if observation.replacement_handle_distinct {
-                    "distinct from the released handle"
-                } else {
-                    "reused the released handle"
-                }
-                .to_owned(),
-            ),
-        ),
-        (
-            "replacement.width",
-            ObservationUnit::Pixels,
-            ObservationValue::U64(u64::from(observation.after_tight.width)),
-        ),
-        (
-            "replacement.height",
-            ObservationUnit::Pixels,
-            ObservationValue::U64(u64::from(observation.after_tight.height)),
-        ),
-        (
-            "replacement.active-pixels",
-            ObservationUnit::Unitless,
-            ObservationValue::Text(if all_pixels_exact {
-                "exactly 7 by 2 blue RGBA8 pixels".to_owned()
-            } else {
-                format!(
-                    "pre-red-tight={before_tight}; pre-red-padded={before_padded}; \
-                     replacement-blue-tight={after_tight}; \
-                     replacement-blue-padded={after_padded}"
-                )
-            }),
-        ),
-        (
-            "replacement.old-row-count",
-            ObservationUnit::Count,
-            ObservationValue::U64(old_rows as u64),
-        ),
-        (
-            "replacement.red-pixel-count",
-            ObservationUnit::Count,
-            ObservationValue::U64(red_pixels as u64),
-        ),
-        (
-            "replacement.tight-tail-byte-count",
-            ObservationUnit::Count,
-            ObservationValue::U64(tight_tail as u64),
-        ),
-        (
-            "replacement.padding-byte-change-count",
-            ObservationUnit::Count,
-            ObservationValue::U64(padding_changes as u64),
-        ),
-    ]
+    ResizeMetrics {
+        released_handle_invalid: observation.released_handle_invalid,
+        replacement_handle_distinct: observation.replacement_handle_distinct,
+        width: observation.after_tight.width,
+        height: observation.after_tight.height,
+        active_pixels: if all_pixels_exact {
+            Ok(())
+        } else {
+            Err(format!(
+                "pre-red-tight={before_tight}; pre-red-padded={before_padded}; \
+                 replacement-blue-tight={after_tight}; \
+                 replacement-blue-padded={after_padded}"
+            ))
+        },
+        old_rows,
+        red_pixels,
+        tight_tail,
+        padding_changes,
+    }
 }
 
 fn exact_tight_pixels(projection: &Rgba8ReadbackProjection, width: u32, height: u32, expected: &[u8]) -> bool {

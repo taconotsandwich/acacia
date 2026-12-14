@@ -23,9 +23,8 @@ fn containment_lease() -> CapabilityProbeLease {
 }
 
 fn decision_with_leases(leases: Vec<CapabilityProbeLease>) -> CapabilityExecutionDecision {
-    let execution_id = crate::ScenarioExecutionId::ordinary(
-        crate::GherkinScenarioId::parse("target-device-adapter-test-001").unwrap(),
-    );
+    let execution_id =
+        crate::ScenarioExecutionId::ordinary(crate::ScenarioId::parse("target-device-adapter-test-001").unwrap());
     let outcomes = leases
         .into_iter()
         .map(|probe| CapabilityPreflightOutcome::Available {

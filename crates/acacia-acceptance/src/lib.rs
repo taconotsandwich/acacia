@@ -1,4 +1,4 @@
-//! Shared world state and contract validation for Acacia's Gherkin acceptance
+//! Shared world state and runner support for Acacia's Gherkin acceptance
 //! suite.
 //!
 //! The whole library is the scenario harness, so it builds only with the
@@ -18,18 +18,12 @@ extern crate acacia_window_editor;
 
 mod bounded_file;
 mod bounded_wasm;
-mod catalog_check;
-mod contract;
 mod dotnet_tooling;
-mod evidence;
 mod executable_artifact;
-mod feature_identity;
 mod fixture;
+mod host_probe;
 mod linked_packages;
-mod partition_check;
-mod qualification;
 mod scenario;
-mod summary;
 
 use std::path::{Path, PathBuf};
 
@@ -37,63 +31,25 @@ use acacia_node::NodeFile;
 use cucumber::World;
 
 pub use acacia_process_supervisor::ProcessContainmentGuarantee;
-pub use acacia_validation::{
-    GherkinScenarioId, OracleClass, OracleIndependence, RequirementCriticality, RequirementId, ValidationOutcome,
+pub use fixture::{
+    FixtureFileIdentity, FixtureIdentity, FixtureIsolationError, FixtureSourceKind, FixtureWorkspace,
+    identify_fixture_directory_source, identify_fixture_source, resolve_fixture_source, resolve_scenario_fixtures,
 };
-pub use catalog_check::check_catalog_evidence;
-pub use contract::{
+pub use host_probe::{
     ANDROID_DEVICE_ID_ENV, ANDROID_TOOLCHAIN_CAPABILITY_ENV, AcceptanceEnvironment, AutomationMode,
     BARE_TOOLCHAIN_CAPABILITY_ENV, COMPLETE_DESCENDANT_CONTAINMENT_CAPABILITY_ENV,
     COMPLETE_DESCENDANT_CONTAINMENT_OWNER_ID, CapabilityExecutionDecision, CapabilityExecutionPlan,
     CapabilityPreflightError, CapabilityPreflightOutcome, CapabilityPreflightReason, CapabilityPreflightStatus,
     CapabilityPreflightSummary, CapabilityProbeFacts, CapabilityProbeLease, CapabilityProbeRegistry, ClockControl,
-    CompleteDescendantContainmentFacts, DOTNET_CAPABILITY_ENV, ExecutionPartition, ExecutionTarget,
-    FeatureContractError, FixedTimestep, FixtureLayout, GPU_CAPABILITY_ENV, HostCapabilityProbeCollectionError,
-    IOS_DEVICE_ID_ENV, NATIVE_FFI_CAPABILITY_ENV, NATIVEAOT_CAPABILITY_ENV, PlatformTarget, ProcessContainmentBackend,
-    RandomnessControl, ReviewedFeatureCorpus, ReviewedFeatureExecution, RunnerCapability, ScenarioAdapter,
-    ScenarioCapability, ScenarioCaseId, ScenarioCaseMetadata, ScenarioCatalog, ScenarioCatalogEntry,
-    ScenarioExecutionId, ScenarioInputAuthority, ScenarioMetadata, ScenarioReviewStatus, TARGET_DEVICE_CAPABILITY_ENV,
-    TARGET_DEVICE_RUNNER_PATH_ENV, UNIX_EDITOR_HOST_CAPABILITY_ENV, WEB_TOOLCHAIN_CAPABILITY_ENV,
-    WINDOWS_DEVICE_ID_ENV, checked_in_scenario_catalog, collect_host_capability_probes, load_features,
-    plan_runner_capability_environment, preflight_runner_capability_environment, required_runner_capabilities,
-    review_feature_corpus, runtime_scenario_execution_id, validate_feature_catalog, validate_feature_metadata,
-    validate_feature_suite, validate_runner_capability_declaration_environment, validate_runner_capability_environment,
-    validate_step_definitions,
-};
-pub use evidence::{
-    ArtifactLogicalPath, ArtifactLogicalPathError, ArtifactMediaType, ArtifactMediaTypeError, AuthorityBindingError,
-    AutomatedEvidenceEnvelope, AutomatedEvidenceReport, AutomatedEvidenceRunView, AutomatedRunAuthority,
-    AutomatedRunSubject, CapabilityDecision, CapabilityDecisionEvidence, CapabilityDecisionEvidenceError, EVIDENCE_ENV,
-    EvidenceAggregationError, EvidenceOutput, ExpectedValueAuthority, ExpectedValueAuthorityKind, FINAL_MARKER,
-    HarnessContractCode, HarnessContractCodeError, MANUAL_EVIDENCE_MEDIA_TYPE, ManualEvidenceSubmission,
-    ManualJudgment, ManualJudgmentArtifact, ManualJudgmentSummary, ManualReviewerIdentityBasis, ManualScenarioJudgment,
-    NegativeControlAttemptEvidence, NegativeControlEvidence, NegativeControlEvidenceError, ObservationContract,
-    ObservationContractError, ObservationEvaluationError, ObservationExpectation, ObservationId, ObservationIdError,
-    ObservationRequirement, ObservationSetContract, ObservationSetError, ObservationUnit, ObservationValue,
-    ObservationValueKind, ObservationVerdict, ObservedObservation, ProcessExitTerminal, ProcessFailureOutcomeView,
-    ScenarioAdapterFailurePhase, ScenarioArtifact, ScenarioArtifactFailureKind, ScenarioArtifactId,
-    ScenarioArtifactIdError, ScenarioArtifactSet, ScenarioArtifactSetError, ScenarioEvidenceCollector,
-    ScenarioEvidenceInventoryFailure, ScenarioFailure, ScenarioFailureCategory, ScenarioFailureConstructionError,
-    ScenarioFailureView, ScenarioHookErrorKind, ScenarioHookPhase, ScenarioNegativeControlFailure, ScenarioOutcome,
-    ScenarioOutcomeEvidence, ScenarioOutcomeEvidenceError, ScenarioSkip, ScenarioSkipConstructionError,
-    ScenarioStepErrorKind, ScenarioStepKind, ScenarioStepPhase, ScenarioTeardownEvidence,
-    ScenarioTeardownEvidenceError, ScenarioTeardownNotStarted, ScenarioTeardownNotStartedKind, TypedObservation,
-    TypedObservationSet,
-};
-pub use feature_identity::FeatureCorpusSnapshot;
-pub use fixture::{
-    FixtureFileIdentity, FixtureIdentity, FixtureIsolationError, FixtureSourceKind, FixtureWorkspace,
-    fixture_inventory_digest, identify_fixture_directory_source, identify_fixture_source, resolve_fixture_source,
-    resolve_scenario_fixtures,
-};
-pub use partition_check::check_partition_evidence;
-pub use qualification::{
-    AcceptanceAggregateQualification, AcceptanceCatalogCounts, AcceptanceEvidenceSubmission,
-    AcceptanceExecutionQualification, AcceptanceQualification, AcceptanceQualificationError,
-    AcceptanceRunAuthoritySeed, COMPLETE_ACCEPTANCE_CATALOG_MARKER, CompleteAcceptanceCatalogQualification,
-    PublishedAcceptanceCatalogArtifact, acceptance_catalog, acceptance_catalog_digest, qualify_acceptance_report,
-    qualify_acceptance_reports, qualify_complete_acceptance_catalog, qualify_manual_evidence,
-    qualify_published_acceptance_catalog, qualify_published_acceptance_report,
+    CompleteDescendantContainmentFacts, DOTNET_CAPABILITY_ENV, ExecutionTarget, FixedTimestep, GPU_CAPABILITY_ENV,
+    HostCapabilityProbeCollectionError, IOS_DEVICE_ID_ENV, NATIVE_FFI_CAPABILITY_ENV, NATIVEAOT_CAPABILITY_ENV,
+    PlatformTarget, ProcessContainmentBackend, RandomnessControl, RunnerCapability, ScenarioAdapter,
+    ScenarioCapability, ScenarioCaseId, ScenarioCaseMetadata, ScenarioExecutionId, ScenarioId, ScenarioMetadata,
+    TARGET_DEVICE_CAPABILITY_ENV, TARGET_DEVICE_RUNNER_PATH_ENV, UNIX_EDITOR_HOST_CAPABILITY_ENV,
+    WEB_TOOLCHAIN_CAPABILITY_ENV, WINDOWS_DEVICE_ID_ENV, collect_host_capability_probes, load_features,
+    parse_feature_metadata, plan_runner_capability_environment, preflight_runner_capability_environment,
+    required_runner_capabilities, runtime_scenario_execution_id, validate_runner_capability_declaration_environment,
+    validate_runner_capability_environment,
 };
 pub use scenario::{
     AppliedComponentRemovalProjection, AppliedReplicationEntryProjection, AppliedReplicationMessageProjection,
@@ -112,16 +68,15 @@ pub use scenario::{
     ReviewedSemanticUiDispatch, ReviewedSemanticUiExclusion, ReviewedSemanticUiInput, ReviewedSemanticUiSetup,
     ReviewedUnroutableAssertion, Rgba8ReadbackProjection, RuntimeNode3dProjection, RuntimeNodeFileProjection,
     RuntimePlayAdapter, RuntimeRootNodeProjection, RuntimeTransform3dProjection, RuntimeWorldRootsProjection,
-    ScenarioAdapterResources, ScenarioCompletionSink, ScenarioPlan, ScenarioProcessId, ScenarioProcessRegistry,
-    ScenarioScope, ScenarioTeardownFailure, ScenarioTeardownObservation, ScenarioTeardownPhase,
-    ScenarioTeardownPhaseReport, ScenarioTeardownReport, SemanticUiAdapter, TARGET_RUNTIME_EXECUTABLE_PATH_ENV,
-    TARGET_RUNTIME_PACKAGE_PATH_ENV, TargetDeviceConfiguration, project_complete_node_file, project_named_3d_node,
-    project_world_roots, qualify_malformed_packet_counter_atomicity, qualify_one_pump_replication,
-    qualify_quadrant_readback, qualify_resize_readback,
+    ScenarioAdapterResources, ScenarioPlan, ScenarioProcessId, ScenarioProcessRegistry, ScenarioScope,
+    ScenarioTeardownFailure, ScenarioTeardownObservation, ScenarioTeardownPhase, ScenarioTeardownPhaseReport,
+    ScenarioTeardownReport, SemanticUiAdapter, TARGET_RUNTIME_EXECUTABLE_PATH_ENV, TARGET_RUNTIME_PACKAGE_PATH_ENV,
+    TargetDeviceConfiguration, project_complete_node_file, project_named_3d_node, project_world_roots,
+    qualify_malformed_packet_counter_atomicity, qualify_one_pump_replication, qualify_quadrant_readback,
+    qualify_resize_readback,
 };
 #[cfg(unix)]
 pub use scenario::{EditorNdjsonProcessAdapter, EditorSessionAdapter};
-pub use summary::{acceptance_summary, write_acceptance_summary};
 
 /// State threaded through the steps of one scenario.
 ///
@@ -132,7 +87,7 @@ pub use summary::{acceptance_summary, write_acceptance_summary};
 /// ```
 #[derive(Debug, World)]
 pub struct AcceptanceWorld {
-    /// Scenario-owned backend, fixture, child processes, adapters, and cleanup evidence.
+    /// Scenario-owned backend, fixture, child processes, and adapters.
     pub scope: ScenarioScope,
     /// The world document parsed from the fixture, entered into play mode.
     pub world: Option<NodeFile>,
@@ -229,10 +184,4 @@ pub fn default_shared_samples_path() -> PathBuf {
         .and_then(Path::parent)
         .expect("acceptance crate lives at <repo>/crates/acacia-acceptance")
         .join("samples")
-}
-
-/// Return the workspace root: the nearest ancestor of the current directory
-/// whose `Cargo.toml` declares `[workspace]`.
-fn workspace_root() -> Result<PathBuf, String> {
-    acacia_paths::find_workspace_root()
 }

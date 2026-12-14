@@ -4,7 +4,7 @@ use std::collections::BTreeSet;
 
 use acacia_core::Rect;
 
-use crate::{AcceptanceWorld, ObservationId, ObservationUnit, ObservationValue, ObservedObservation};
+use crate::AcceptanceWorld;
 pub(in crate::scenario) use oracle::{SemanticNode, activation_recipient, focus_recipient, physical_recipient};
 
 pub(in crate::scenario) const Z_ORDER_DOCUMENT: &str = r#"<html><head><style>
@@ -32,8 +32,7 @@ html, body { margin: 0; padding: 0; width: 200px; height: 100px; position: relat
 #outside { position: absolute; left: 30px; top: 0; width: 40px; height: 40px; z-index: 2; }
 </style></head><body><button id="background"></button><div id="clip"><button id="outside"></button></div></body></html>"#;
 
-const DISPATCH_CASE_MAP: &str = "ancestor-clipping=>background activation count 1; z-order=>high activation count 1; disabled-state=>enabled peer activation count 1; focus-routing=>first text A and second text B";
-const INELIGIBLE_CASE_MAP: &str = "ancestor-clipping=>overflowing child activation count 0; z-order=>low activation count 0; disabled-state=>disabled activation and focus counts 0; focus-routing=>cross-routed text count 0";
+const SCENARIO_ID: &str = "runtime-ui-semantic-hit-testing-001";
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum SemanticUiCase {
@@ -45,7 +44,7 @@ enum SemanticUiCase {
 
 impl SemanticUiCase {
     fn parse(world: &AcceptanceWorld) -> Result<Self, String> {
-        if world.scope.plan().scenario_id().as_str() != "runtime-ui-semantic-hit-testing-001" {
+        if world.scope.plan().scenario_id().as_str() != SCENARIO_ID {
             return Err(format!(
                 "reviewed semantic UI binding does not own scenario `{}`",
                 world.scope.plan().scenario_id()
@@ -318,12 +317,14 @@ impl AcceptanceWorld {
             .result
             .as_ref()
             .ok_or_else(|| "reviewed semantic UI Then ran before When".to_owned())?;
-        let value = if dispatch_matches(result) {
-            DISPATCH_CASE_MAP.to_owned()
-        } else {
-            format!("{}=>observed {result:?}", case.label())
-        };
-        self.record_semantic_ui_observation("dispatch.case-map", value)
+        Self::mark_semantic_ui_recorded(&mut self.reviewed_semantic_ui.recorded, "dispatch.case-map")?;
+        if !dispatch_matches(result) {
+            return Err(format!(
+                "semantic UI dispatch `{}` mismatch: observed {result:?}",
+                case.label()
+            ));
+        }
+        Ok(())
     }
 
     pub fn record_reviewed_semantic_ui_exclusion(
@@ -346,25 +347,23 @@ impl AcceptanceWorld {
             .result
             .as_ref()
             .ok_or_else(|| "reviewed semantic UI Then ran before When".to_owned())?;
-        let value = if exclusion_matches(result) {
-            INELIGIBLE_CASE_MAP.to_owned()
-        } else {
-            format!("{}=>observed {result:?}", case.label())
-        };
-        self.record_semantic_ui_observation("ineligible.case-map", value)
+        Self::mark_semantic_ui_recorded(&mut self.reviewed_semantic_ui.recorded, "ineligible.case-map")?;
+        if !exclusion_matches(result) {
+            return Err(format!(
+                "semantic UI exclusion `{}` mismatch: observed {result:?}",
+                case.label()
+            ));
+        }
+        Ok(())
     }
 
-    fn record_semantic_ui_observation(&mut self, id: &'static str, value: String) -> Result<(), String> {
-        if !self.reviewed_semantic_ui.recorded.insert(id.to_owned()) {
+    fn mark_semantic_ui_recorded(recorded: &mut BTreeSet<String>, id: &'static str) -> Result<(), String> {
+        if !recorded.insert(id.to_owned()) {
             return Err(format!(
                 "reviewed semantic UI observation `{id}` was recorded more than once"
             ));
         }
-        self.scope.record_observation(ObservedObservation::new(
-            ObservationId::parse(id).map_err(|error| error.to_string())?,
-            ObservationUnit::Unitless,
-            ObservationValue::Text(value),
-        ))
+        Ok(())
     }
 }
 

@@ -8,9 +8,9 @@ use std::{
 use super::*;
 use crate::executable_artifact::{ExecutableLocations, acceptance_test_worker};
 use crate::{
-    AcceptanceEnvironment, AutomationMode, CapabilityPreflightOutcome, ExecutionTarget, GherkinScenarioId,
-    ProcessContainmentGuarantee, ScenarioExecutionId, ScenarioProcessRegistry, collect_host_capability_probes,
-    contract::{preflight_runner_capability_values, runner_capability},
+    AcceptanceEnvironment, AutomationMode, CapabilityPreflightOutcome, ExecutionTarget, ProcessContainmentGuarantee,
+    ScenarioExecutionId, ScenarioId, ScenarioProcessRegistry, collect_host_capability_probes,
+    host_probe::{preflight_runner_capability_values, runner_capability},
     qualify_quadrant_readback, qualify_resize_readback,
     scenario::reviewed_gpu::{GpuWorkerCase, GpuWorkerResult},
 };
@@ -40,7 +40,7 @@ fn adapter_rejects_unconsumed_controls_and_missing_leases() {
     let filesystem_root = scenario_root.join("project");
     fs::create_dir(&filesystem_root).unwrap();
     let decision = CapabilityExecutionDecision::for_test(
-        ScenarioExecutionId::ordinary(GherkinScenarioId::parse("gpu-adapter-control-test-001").unwrap()),
+        ScenarioExecutionId::ordinary(ScenarioId::parse("gpu-adapter-control-test-001").unwrap()),
         Vec::new(),
     );
 
@@ -131,7 +131,7 @@ fn capability_decision(scenario_id: &str, gpu: &CapabilityProbeLease) -> Capabil
         || Some(ProcessContainmentGuarantee::CompleteDescendantTree),
     );
     CapabilityExecutionDecision::for_test(
-        ScenarioExecutionId::ordinary(GherkinScenarioId::parse(scenario_id).unwrap()),
+        ScenarioExecutionId::ordinary(ScenarioId::parse(scenario_id).unwrap()),
         vec![
             CapabilityPreflightOutcome::Available {
                 requirement: runner_capability(ScenarioCapability::Gpu),

@@ -8,7 +8,7 @@ mod retry;
 
 use std::collections::BTreeSet;
 
-use crate::{AcceptanceWorld, ObservationId, ObservationUnit, ObservationValue, ObservedObservation};
+use crate::AcceptanceWorld;
 
 use self::{lifecycle::LifecycleExecution, retry::AttachmentRetryObservation};
 #[cfg(test)]
@@ -45,7 +45,7 @@ enum NativeScriptExecution {
     AttachmentRetry(AttachmentRetryObservation),
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub enum ReviewedNativeScriptAssertion {
     LifecycleTrace,
     ScriptedEntityAbsent,
@@ -61,7 +61,7 @@ pub(crate) struct ReviewedNativeScriptDriver {
     scenario: Option<NativeScriptScenario>,
     given_count: u8,
     execution: Option<NativeScriptExecution>,
-    recorded: BTreeSet<String>,
+    recorded: BTreeSet<ReviewedNativeScriptAssertion>,
 }
 
 impl AcceptanceWorld {
@@ -123,82 +123,94 @@ impl AcceptanceWorld {
         &mut self,
         assertion: ReviewedNativeScriptAssertion,
     ) -> Result<(), String> {
+        if !self.reviewed_native_scripts.recorded.insert(assertion) {
+            return Err(format!(
+                "reviewed native-script assertion {assertion:?} was verified more than once"
+            ));
+        }
         match assertion {
-            ReviewedNativeScriptAssertion::LifecycleTrace => {
-                let value = match self.native_lifecycle_execution()? {
-                    LifecycleExecution::Completed { artifact, .. } => lifecycle::completed_trace_observation(artifact),
-                    LifecycleExecution::ProcessExited { status, diagnostic } => {
-                        lifecycle::aborted_trace_observation(*status, diagnostic)
+            ReviewedNativeScriptAssertion::LifecycleTrace => match self.native_lifecycle_execution()? {
+                LifecycleExecution::Completed { artifact, .. } => {
+                    let trace = lifecycle::completed_trace_observation(artifact);
+                    if trace == "Attach, Update(1), Update(2), Destroy" {
+                        Ok(())
+                    } else {
+                        Err(format!("native lifecycle trace `{trace}` mismatched reviewed trace"))
                     }
-                };
-                self.record_native_script_observation(
-                    "native.trace",
-                    ObservationUnit::Unitless,
-                    ObservationValue::Text(value),
-                )
-            }
-            ReviewedNativeScriptAssertion::ScriptedEntityAbsent => {
-                let LifecycleExecution::Completed { artifact, .. } = self.native_lifecycle_execution()? else {
-                    return Ok(());
-                };
-                self.record_native_script_observation(
-                    "scripted-entity.count",
-                    ObservationUnit::Count,
-                    ObservationValue::U64(artifact.result.scripted_entity_count),
-                )
-            }
-            ReviewedNativeScriptAssertion::NoNativeScriptFailure => {
-                let LifecycleExecution::Completed {
+                }
+                LifecycleExecution::ProcessExited { status, diagnostic } => {
+                    Err(lifecycle::aborted_trace_observation(*status, diagnostic))
+                }
+            },
+            ReviewedNativeScriptAssertion::ScriptedEntityAbsent => match self.native_lifecycle_execution()? {
+                LifecycleExecution::Completed { artifact, .. } => {
+                    if artifact.result.scripted_entity_count == 0 {
+                        Ok(())
+                    } else {
+                        Err(format!(
+                            "expected 0 surviving scripted entities, observed {}",
+                            artifact.result.scripted_entity_count
+                        ))
+                    }
+                }
+                LifecycleExecution::ProcessExited { status, diagnostic } => {
+                    Err(lifecycle::aborted_trace_observation(*status, diagnostic))
+                }
+            },
+            ReviewedNativeScriptAssertion::NoNativeScriptFailure => match self.native_lifecycle_execution()? {
+                LifecycleExecution::Completed {
                     native_script_failure_count,
                     ..
-                } = self.native_lifecycle_execution()?
-                else {
-                    return Ok(());
-                };
-                self.record_native_script_observation(
-                    "native-script-failure.count",
-                    ObservationUnit::Count,
-                    ObservationValue::U64(*native_script_failure_count),
-                )
-            }
+                } => {
+                    if *native_script_failure_count == 0 {
+                        Ok(())
+                    } else {
+                        Err(format!(
+                            "expected 0 native script failures, observed {native_script_failure_count}"
+                        ))
+                    }
+                }
+                LifecycleExecution::ProcessExited { status, diagnostic } => {
+                    Err(lifecycle::aborted_trace_observation(*status, diagnostic))
+                }
+            },
             ReviewedNativeScriptAssertion::AttachmentFailure => {
                 let observation = self.attachment_retry_observation()?;
                 let count = observation.failure_count();
                 let kind = observation.failure_kind();
-                self.record_native_script_observation(
-                    "attachment-failure.count",
-                    ObservationUnit::Count,
-                    ObservationValue::U64(count),
-                )?;
-                self.record_native_script_observation(
-                    "attachment-failure.kind",
-                    ObservationUnit::Unitless,
-                    ObservationValue::Text(kind),
-                )
+                if count == 1 && kind == "ColumnNotRegistered" {
+                    Ok(())
+                } else {
+                    Err(format!(
+                        "expected 1 ColumnNotRegistered attachment failure, observed count={count}, kind=`{kind}`"
+                    ))
+                }
             }
             ReviewedNativeScriptAssertion::AttachedInstance => {
                 let value = self.attachment_retry_observation()?.attached_count();
-                self.record_native_script_observation(
-                    "attached-instance.count",
-                    ObservationUnit::Count,
-                    ObservationValue::U64(value),
-                )
+                if value == 1 {
+                    Ok(())
+                } else {
+                    Err(format!("expected 1 attached instance, observed {value}"))
+                }
             }
             ReviewedNativeScriptAssertion::AttachedInstanceUpdate => {
                 let value = self.attachment_retry_observation()?.update_count();
-                self.record_native_script_observation(
-                    "attached-instance.update-count",
-                    ObservationUnit::Count,
-                    ObservationValue::U64(value),
-                )
+                if value == 1 {
+                    Ok(())
+                } else {
+                    Err(format!(
+                        "expected 1 attached instance update after attachment, observed {value}"
+                    ))
+                }
             }
             ReviewedNativeScriptAssertion::PendingStateTransition => {
                 let value = self.attachment_retry_observation()?.pending_transition();
-                self.record_native_script_observation(
-                    "pending-state.transition",
-                    ObservationUnit::Unitless,
-                    ObservationValue::Text(value),
-                )
+                if value == "present after first failure, consumed only after second-attempt success" {
+                    Ok(())
+                } else {
+                    Err(format!("unexpected pending-state transition: {value}"))
+                }
             }
         }
     }
@@ -221,23 +233,5 @@ impl AcceptanceWorld {
             }
             None => Err("reviewed attachment-retry Then ran before When".to_owned()),
         }
-    }
-
-    fn record_native_script_observation(
-        &mut self,
-        id: &str,
-        unit: ObservationUnit,
-        value: ObservationValue,
-    ) -> Result<(), String> {
-        if !self.reviewed_native_scripts.recorded.insert(id.to_owned()) {
-            return Err(format!(
-                "reviewed native-script observation `{id}` was recorded more than once"
-            ));
-        }
-        self.scope.record_observation(ObservedObservation::new(
-            ObservationId::parse(id).map_err(|error| error.to_string())?,
-            unit,
-            value,
-        ))
     }
 }

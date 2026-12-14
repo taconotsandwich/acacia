@@ -14,7 +14,7 @@ use crate::executable_artifact::ExecutableFileIdentity;
 use crate::scenario::reviewed_platform_build::PlatformBuildWorkerOwnership;
 use crate::{
     CapabilityExecutionDecision, CapabilityProbeLease, ClockControl, PlatformTarget, ScenarioAdapter,
-    ScenarioCapability, contract::runner_capability, scenario::ScenarioScope,
+    ScenarioCapability, host_probe::runner_capability, scenario::ScenarioScope,
 };
 
 #[path = "platform_build/environment.rs"]

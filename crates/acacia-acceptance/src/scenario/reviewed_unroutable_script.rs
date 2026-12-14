@@ -24,9 +24,7 @@ use {
     },
 };
 
-use crate::{
-    AcceptanceWorld, ObservationId, ObservationUnit, ObservationValue, ObservedObservation, RuntimePlayAdapter,
-};
+use crate::{AcceptanceWorld, RuntimePlayAdapter};
 
 const DIAGNOSTIC_CODE: &str = "ACACIA_RUNTIME_UNROUTED_SCRIPT";
 const DIAGNOSTIC_MESSAGE: &str = "pending authored scripts could not be routed";
@@ -317,42 +315,39 @@ impl AcceptanceWorld {
 
     pub fn record_reviewed_unroutable(&mut self, assertion: ReviewedUnroutableAssertion) -> Result<(), String> {
         match assertion {
-            ReviewedUnroutableAssertion::Diagnostic => self.record_unroutable_diagnostic(),
+            ReviewedUnroutableAssertion::Diagnostic => self.verify_unroutable_diagnostic(),
             ReviewedUnroutableAssertion::Sentinel => {
+                self.mark_unroutable_recorded("sentinel.value")?;
                 let value = self.unroutable_observation()?.sentinel_value();
-                self.record_unroutable_observation(
-                    "sentinel.value",
-                    ObservationUnit::Unitless,
-                    ObservationValue::I64(value),
-                )
+                if value != 3 {
+                    return Err(format!("sentinel.value was {value}; expected 3"));
+                }
+                Ok(())
             }
             ReviewedUnroutableAssertion::AuthoredScriptField => {
-                let value = self.unroutable_observation()?.authored_script_count();
-                self.record_unroutable_observation(
-                    "authored-script-field.count",
-                    ObservationUnit::Count,
-                    ObservationValue::U64(value),
-                )
+                self.mark_unroutable_recorded("authored-script-field.count")?;
+                let count = self.unroutable_observation()?.authored_script_count();
+                if count != 1 {
+                    return Err(format!("authored-script-field.count was {count}; expected 1"));
+                }
+                Ok(())
             }
         }
     }
 
-    fn record_unroutable_diagnostic(&mut self) -> Result<(), String> {
-        for id in ["diagnostic.count", "diagnostic.script-name"] {
-            if self.reviewed_unroutable.recorded.contains(id) {
-                return Err(format!(
-                    "reviewed unroutable observation `{id}` was recorded more than once"
-                ));
-            }
+    fn verify_unroutable_diagnostic(&mut self) -> Result<(), String> {
+        self.mark_unroutable_recorded("diagnostic.count")?;
+        self.mark_unroutable_recorded("diagnostic.script-name")?;
+        let observation = self.unroutable_observation()?;
+        let count = observation.diagnostic_count();
+        if count != 1 {
+            return Err(format!("diagnostic.count was {count}; expected 1"));
         }
-        let count = self.unroutable_observation()?.diagnostic_count();
-        let name = self.unroutable_observation()?.diagnostic_name_actual();
-        self.record_unroutable_observation("diagnostic.count", ObservationUnit::Count, ObservationValue::U64(count))?;
-        self.record_unroutable_observation(
-            "diagnostic.script-name",
-            ObservationUnit::Unitless,
-            ObservationValue::Text(name),
-        )
+        let name = observation.diagnostic_name_actual();
+        if name != SCRIPT_NAME {
+            return Err(format!("diagnostic.script-name was `{name}`; expected `{SCRIPT_NAME}`"));
+        }
+        Ok(())
     }
 
     fn unroutable_observation(&self) -> Result<&UnroutableObservation, String> {
@@ -362,21 +357,12 @@ impl AcceptanceWorld {
             .ok_or_else(|| "reviewed unroutable Then ran before When".to_owned())
     }
 
-    fn record_unroutable_observation(
-        &mut self,
-        id: &'static str,
-        unit: ObservationUnit,
-        value: ObservationValue,
-    ) -> Result<(), String> {
+    fn mark_unroutable_recorded(&mut self, id: &'static str) -> Result<(), String> {
         if !self.reviewed_unroutable.recorded.insert(id.to_owned()) {
             return Err(format!(
                 "reviewed unroutable observation `{id}` was recorded more than once"
             ));
         }
-        self.scope.record_observation(ObservedObservation::new(
-            ObservationId::parse(id).map_err(|error| error.to_string())?,
-            unit,
-            value,
-        ))
+        Ok(())
     }
 }

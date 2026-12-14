@@ -2,13 +2,12 @@ use std::path::Path;
 
 use super::*;
 use crate::{
-    CapabilityPreflightOutcome, CapabilityProbeFacts, FixtureSourceKind, FixtureWorkspace, GherkinScenarioId,
-    ProcessContainmentGuarantee, ScenarioExecutionId, contract::runner_capability, identify_fixture_directory_source,
+    CapabilityPreflightOutcome, CapabilityProbeFacts, FixtureSourceKind, FixtureWorkspace, ProcessContainmentGuarantee,
+    ScenarioExecutionId, ScenarioId, host_probe::runner_capability, identify_fixture_directory_source,
 };
 
 fn capability_decision() -> CapabilityExecutionDecision {
-    let execution_id =
-        ScenarioExecutionId::ordinary(GherkinScenarioId::parse("editor-session-adapter-test-001").unwrap());
+    let execution_id = ScenarioExecutionId::ordinary(ScenarioId::parse("editor-session-adapter-test-001").unwrap());
     let operating_system = std::env::consts::OS.to_owned();
     let architecture = std::env::consts::ARCH.to_owned();
     let unix_host = CapabilityProbeLease::from_unix_editor_host_probe(

@@ -12,7 +12,7 @@ const STARTUP_WORLD: &str = "assets/worlds/main.acacia";
 
 #[test]
 fn fresh_play_restores_only_the_reviewed_authored_node_projection() {
-    let (mut scope, recorded) = installed_scope(FALLING_BODY_FIXTURE);
+    let mut scope = installed_scope(FALLING_BODY_FIXTURE);
     let source_identity = scope.plan().fixture().clone();
     let scenario_root = install_planned_workspace(&mut scope);
     let world_path = scope.fixture().unwrap().working_root().join(STARTUP_WORLD);
@@ -63,7 +63,6 @@ fn fresh_play_restores_only_the_reviewed_authored_node_projection() {
         scope.runtime_play().unwrap().snapshot(),
         Err(PlayError::NotActive)
     ));
-    assert_eq!(recorded.borrow().len(), 1);
 
     let recaptured = identify_fixture_source(
         FALLING_BODY_FIXTURE,

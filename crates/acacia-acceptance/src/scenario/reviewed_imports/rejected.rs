@@ -3,14 +3,7 @@ use std::path::{Path, PathBuf};
 use acacia_import::{ImportFailure, ImportFailureContext, ImportFailureKind, ImportFailurePhase, ProjectImportService};
 
 use super::publication::{PublicationCounts, PublicationProjection};
-use crate::{ObservationUnit, ObservationValue, ScenarioExecutionId};
-
-const FAILURE_CASE_MAP: &str = "unsupported-extension=>Preparation/InvalidInput; \
-malformed-gltf=>Analysis/ImporterRejected; \
-missing-dependency=>Analysis/ImporterRejected";
-const CONTEXT_CASE_MAP: &str = "unsupported-extension=>no source key, asset ID, importer; \
-malformed-gltf=>malformed source key, asset ID, gltf importer; \
-missing-dependency=>source key, asset ID, gltf importer";
+use crate::ScenarioExecutionId;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(super) enum RejectedImportCase {
@@ -190,11 +183,7 @@ impl FailureProjection {
 }
 
 impl RejectedImportObservation {
-    pub(super) fn failure_observation(
-        &self,
-        declared_phase: &str,
-        declared_kind: &str,
-    ) -> Result<(&'static str, ObservationValue), String> {
+    pub(super) fn verify_failure(&self, declared_phase: &str, declared_kind: &str) -> Result<(), String> {
         if declared_phase != self.case.phase_text() || declared_kind != self.case.kind_text() {
             return Err(format!(
                 "reviewed rejected-import row `{}` declares {declared_phase}/{declared_kind}, \
@@ -204,20 +193,19 @@ impl RejectedImportObservation {
                 self.case.kind_text()
             ));
         }
-        let value = match self.failure.as_ref() {
-            Some(failure) if failure.phase == self.case.phase() && failure.kind == self.case.kind() => {
-                FAILURE_CASE_MAP.to_owned()
-            }
-            Some(failure) => format!("{}=>{:?}/{:?}", self.case.case_id(), failure.phase, failure.kind),
-            None => format!("{}=>import-succeeded", self.case.case_id()),
-        };
-        Ok(("failure.case-map", ObservationValue::Text(value)))
+        match self.failure.as_ref() {
+            Some(failure) if failure.phase == self.case.phase() && failure.kind == self.case.kind() => Ok(()),
+            Some(failure) => Err(format!(
+                "{}=>{:?}/{:?}",
+                self.case.case_id(),
+                failure.phase,
+                failure.kind
+            )),
+            None => Err(format!("{}=>import-succeeded", self.case.case_id())),
+        }
     }
 
-    pub(super) fn context_observation(
-        &self,
-        declared_context: &str,
-    ) -> Result<(&'static str, ObservationValue), String> {
+    pub(super) fn verify_context(&self, declared_context: &str) -> Result<(), String> {
         if declared_context != self.case.declared_context() {
             return Err(format!(
                 "reviewed rejected-import row `{}` declares context `{declared_context}`, \
@@ -231,26 +219,23 @@ impl RejectedImportObservation {
                 && failure.has_asset_id == self.case.has_asset_id()
                 && failure.importer.as_deref() == self.case.importer()
         });
-        let value = if matches {
-            CONTEXT_CASE_MAP.to_owned()
+        if matches {
+            Ok(())
         } else {
             match self.failure.as_ref() {
-                Some(failure) => format!(
+                Some(failure) => Err(format!(
                     "{}=>source-key={:?}, asset-id-present={}, importer={:?}",
                     self.case.case_id(),
                     failure.source_key,
                     failure.has_asset_id,
                     failure.importer
-                ),
-                None => format!("{}=>import-succeeded", self.case.case_id()),
+                )),
+                None => Err(format!("{}=>import-succeeded", self.case.case_id())),
             }
-        };
-        Ok(("source-context.case-map", ObservationValue::Text(value)))
+        }
     }
 
-    pub(super) fn publication_observations(
-        &self,
-    ) -> Result<Vec<(&'static str, ObservationUnit, ObservationValue)>, String> {
+    pub(super) fn verify_publication(&self) -> Result<(), String> {
         if self.before != self.after {
             return Err(format!(
                 "rejected import case `{}` changed the full publication projection: \
@@ -260,17 +245,21 @@ impl RejectedImportObservation {
                 self.after
             ));
         }
-        Ok(vec![
-            count("publication.registry-count", self.counts.registry),
-            count("publication.manifest-count", self.counts.manifest),
-            count("publication.object-count", self.counts.objects),
-            count("publication.imported-source-count", self.counts.imported_sources),
-            count("publication.dependency-count", self.counts.dependencies),
-            count("publication.staging-count", self.counts.staging),
-        ])
+        for (name, count) in [
+            ("registry", self.counts.registry),
+            ("manifest", self.counts.manifest),
+            ("object", self.counts.objects),
+            ("imported-source", self.counts.imported_sources),
+            ("dependency", self.counts.dependencies),
+            ("staging", self.counts.staging),
+        ] {
+            if count != 0 {
+                return Err(format!(
+                    "rejected import case `{}` retained {count} {name} entries",
+                    self.case.case_id()
+                ));
+            }
+        }
+        Ok(())
     }
-}
-
-fn count(id: &'static str, value: u64) -> (&'static str, ObservationUnit, ObservationValue) {
-    (id, ObservationUnit::Count, ObservationValue::U64(value))
 }

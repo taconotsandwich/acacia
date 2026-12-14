@@ -1,9 +1,7 @@
 use std::{ffi::OsStr, path::Path, path::PathBuf, process::Command};
 
-use acacia_asset::Sha256Digest;
-
 use super::environment::set_controlled_command_path;
-use crate::{CapabilityProbeLease, PlatformTarget, ScenarioCapability};
+use crate::{CapabilityProbeLease, PlatformTarget, ScenarioCapability, executable_artifact::ArtifactDigest};
 
 /// The device the runner child targets. The process-level device variables are
 /// per target; the runner child only ever sees the one its probe retained.
@@ -25,7 +23,7 @@ pub struct TargetDeviceConfiguration {
     probe_id: String,
     runner: PathBuf,
     runner_byte_length: u64,
-    runner_digest: Sha256Digest,
+    runner_digest: ArtifactDigest,
     device_id: String,
     adb_directory: Option<PathBuf>,
     timestep_seconds_bits: u32,
@@ -53,8 +51,8 @@ impl TargetDeviceConfiguration {
     }
 
     #[must_use]
-    pub const fn runner_digest(&self) -> &Sha256Digest {
-        &self.runner_digest
+    pub fn runner_digest(&self) -> &str {
+        self.runner_digest.as_str()
     }
 
     #[must_use]

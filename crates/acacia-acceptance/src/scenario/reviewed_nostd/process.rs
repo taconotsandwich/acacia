@@ -7,7 +7,7 @@ use std::{
 
 use super::{ReviewedNostdAssertion, ReviewedNostdScenario};
 use crate::{
-    ObservationUnit, ObservationValue, ScenarioCapability,
+    ScenarioCapability,
     scenario::{
         ScenarioScope,
         reviewed_cli::{CliOutput, inventory::capture_tree, run_cli_with_timeout, run_observed_process},
@@ -41,28 +41,53 @@ pub(super) enum NostdObservation {
 }
 
 impl NostdObservation {
-    pub(super) fn project(
+    pub(super) fn verify(
         &self,
         scenario: ReviewedNostdScenario,
         assertion: ReviewedNostdAssertion,
-    ) -> Result<Vec<(&'static str, ObservationUnit, ObservationValue)>, String> {
+    ) -> Result<(), String> {
         match (self, scenario, assertion) {
             (Self::Desktop { tree, .. }, ReviewedNostdScenario::Desktop, ReviewedNostdAssertion::DesktopTree) => {
-                Ok(vec![text("linked-tree.projection", tree)])
+                if tree == DESKTOP_TREE {
+                    Ok(())
+                } else {
+                    Err(format!("desktop linked tree mismatch: {tree}"))
+                }
             }
             (Self::Desktop { exit_code, .. }, ReviewedNostdScenario::Desktop, ReviewedNostdAssertion::DesktopExit) => {
-                Ok(vec![count("executable.exit-code", *exit_code)])
+                if *exit_code == 0 {
+                    Ok(())
+                } else {
+                    Err(format!("desktop no-std runtime exited with code {exit_code}"))
+                }
             }
             (
                 Self::Desktop { std_runtime_count, .. },
                 ReviewedNostdScenario::Desktop,
                 ReviewedNostdAssertion::DesktopGraph,
-            ) => Ok(vec![count("host-graph.std-runtime-count", *std_runtime_count)]),
+            ) => {
+                if *std_runtime_count == 0 {
+                    Ok(())
+                } else {
+                    Err(format!(
+                        "generated no-std host graph still depends on std acacia-runtime \
+                         ({std_runtime_count} package(s))"
+                    ))
+                }
+            }
             (Self::Bare { tree, .. }, ReviewedNostdScenario::Bare, ReviewedNostdAssertion::BareTree) => {
-                Ok(vec![text("linked-tree.projection", tree)])
+                if tree == BARE_TREE {
+                    Ok(())
+                } else {
+                    Err(format!("bare linked tree mismatch: {tree}"))
+                }
             }
             (Self::Bare { exports, .. }, ReviewedNostdScenario::Bare, ReviewedNostdAssertion::BareExports) => {
-                Ok(vec![text("staticlib.exports", exports)])
+                if exports == BARE_EXPORTS {
+                    Ok(())
+                } else {
+                    Err(format!("bare staticlib exports mismatch: {exports}"))
+                }
             }
             (observation, scenario, assertion) => Err(format!(
                 "reviewed no-std assertion {assertion:?} does not match {scenario:?} observation {observation:?}"
@@ -292,12 +317,4 @@ fn require_success(output: &CliOutput, description: &str) -> Result<(), String> 
             output.exit_code, output.stdout.text, output.stderr.text
         ))
     }
-}
-
-fn text(id: &'static str, value: &str) -> (&'static str, ObservationUnit, ObservationValue) {
-    (id, ObservationUnit::Unitless, ObservationValue::Text(value.to_owned()))
-}
-
-fn count(id: &'static str, value: u64) -> (&'static str, ObservationUnit, ObservationValue) {
-    (id, ObservationUnit::Count, ObservationValue::U64(value))
 }

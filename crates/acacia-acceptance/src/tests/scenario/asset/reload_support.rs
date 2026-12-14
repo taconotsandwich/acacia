@@ -19,7 +19,7 @@ pub(super) fn asset_scope() -> (ScenarioScope, std::path::PathBuf) {
         ClockControl::None,
         RandomnessControl::None,
     );
-    let (mut scope, _) = installed_scope_with_metadata("falling_body", metadata);
+    let mut scope = installed_scope_with_metadata("falling_body", metadata);
     let root = install_planned_workspace(&mut scope);
     (scope, root)
 }

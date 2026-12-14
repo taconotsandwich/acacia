@@ -3,8 +3,8 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use super::*;
 use crate::executable_artifact::ExecutableLocations;
 use crate::{
-    CapabilityPreflightOutcome, GherkinScenarioId, ProcessContainmentGuarantee, ScenarioExecutionId,
-    contract::runner_capability,
+    CapabilityPreflightOutcome, ProcessContainmentGuarantee, ScenarioExecutionId, ScenarioId,
+    host_probe::runner_capability,
 };
 
 static NEXT_ROOT: AtomicU64 = AtomicU64::new(0);
@@ -54,8 +54,7 @@ impl Drop for TestRoot {
 }
 
 fn capability_decision() -> CapabilityExecutionDecision {
-    let execution_id =
-        ScenarioExecutionId::ordinary(GherkinScenarioId::parse("native-worker-fixture-test-001").unwrap());
+    let execution_id = ScenarioExecutionId::ordinary(ScenarioId::parse("native-worker-fixture-test-001").unwrap());
     let containment = CapabilityProbeLease::complete_descendant_containment_for_test("containment", || {
         Some(ProcessContainmentGuarantee::CompleteDescendantTree)
     });

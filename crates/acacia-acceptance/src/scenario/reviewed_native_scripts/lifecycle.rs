@@ -7,8 +7,6 @@ use std::{
     time::Duration,
 };
 
-use acacia_asset::hash_bytes;
-
 use super::{
     artifact::{
         NativeCodeArtifact, NativeWorkerArtifact, NativeWorkerCase, RESULT_FILE, RESULT_LIMIT, WORKER_RESULT_ENV,
@@ -17,8 +15,9 @@ use super::{
     fixture::trace_projection,
 };
 use crate::{
-    FixedTimestep, ScenarioFailure, ScenarioScope,
+    FixedTimestep, ScenarioScope,
     bounded_file::read_bounded_nofollow_regular_file,
+    executable_artifact::hash_bytes,
     scenario::native_worker_fixture::NativeWorkerFixtureIdentity,
     scenario::process_observation::{drain_worker_processes, wait_for_worker_exit},
 };
@@ -159,9 +158,6 @@ pub(super) fn execute(scope: &mut ScenarioScope) -> Result<LifecycleExecution, S
     let status = wait.expect("successful native worker wait retains its exit status");
     if !status.success() {
         let diagnostic = process_diagnostic(status, &output.stdout, &output.stderr);
-        scope.record_failure(
-            ScenarioFailure::process_exited("native-lifecycle-worker", status).map_err(|error| error.to_string())?,
-        )?;
         return Ok(LifecycleExecution::ProcessExited { status, diagnostic });
     }
 

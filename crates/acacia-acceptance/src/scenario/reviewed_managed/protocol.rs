@@ -5,7 +5,7 @@ use std::{
 #[cfg(test)]
 use std::{fs::OpenOptions, io::Write as _};
 
-use acacia_validation::EvidenceDigest;
+use crate::executable_artifact::ContentDigest;
 
 use super::artifact::{
     ManagedClockArtifact, ManagedExternalFileArtifact, ManagedProducerFileArtifact, ManagedWorkerArtifact,
@@ -288,7 +288,7 @@ fn validate_producer_file(working_root: &Path, artifact: &ManagedProducerFileArt
         ));
     }
     let bytes = fs::read(&absolute).map_err(|error| format!("read managed producer `{}`: {error}", artifact.role))?;
-    let actual = EvidenceDigest::from_bytes(&bytes);
+    let actual = ContentDigest::from_bytes(&bytes);
     if actual != artifact.digest {
         return Err(format!(
             "managed producer `{}` digest {actual} does not match {}",
@@ -319,7 +319,7 @@ fn validate_external_file(artifact: &ManagedExternalFileArtifact, label: &str) -
             artifact.byte_length
         ));
     }
-    let digest = EvidenceDigest::from_bytes(&fs::read(path).map_err(|error| format!("read {label}: {error}"))?);
+    let digest = ContentDigest::from_bytes(&fs::read(path).map_err(|error| format!("read {label}: {error}"))?);
     if digest != artifact.digest {
         return Err(format!("{label} digest {digest} does not match {}", artifact.digest));
     }

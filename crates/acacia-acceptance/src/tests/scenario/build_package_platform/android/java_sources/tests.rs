@@ -1,6 +1,5 @@
-use acacia_validation::EvidenceDigest;
-
 use super::*;
+use crate::executable_artifact::ContentDigest;
 
 #[test]
 fn java_helpers_reject_missing_and_changed_source_bytes() {
@@ -20,7 +19,7 @@ fn java_helpers_reject_missing_and_changed_source_bytes() {
         files.push(PlatformFileArtifact {
             path,
             byte_length: u64::try_from(source.len()).unwrap(),
-            digest: EvidenceDigest::from_bytes(&source),
+            digest: ContentDigest::from_bytes(&source),
         });
     }
     validate(root.path(), &files).unwrap();
@@ -29,7 +28,7 @@ fn java_helpers_reject_missing_and_changed_source_bytes() {
     let changed = b"package com.acacia.audio; class AudioFocus {}";
     std::fs::write(root.path().join(&files[0].path), changed).unwrap();
     files[0].byte_length = u64::try_from(changed.len()).unwrap();
-    files[0].digest = EvidenceDigest::from_bytes(changed);
+    files[0].digest = ContentDigest::from_bytes(changed);
     assert!(
         validate(root.path(), &files)
             .unwrap_err()
