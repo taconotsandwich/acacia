@@ -1674,7 +1674,9 @@ dependencies = [
  "acacia-test-runner",
  "clap",
  "ctrlc",
+ "goblin",
  "libc",
+ "plist",
  "semver",
  "serde",
  "serde_json",
@@ -1687,6 +1689,7 @@ dependencies = [
  "wait-timeout",
  "wayland-client",
  "which",
+ "zip",
 ]
 
 [[package]]
@@ -5582,12 +5585,8 @@ name = "acacia-target-device-runner"
 version = "0.1.0"
 dependencies = [
  "acacia-process-supervisor",
- "acacia-test",
- "acacia-test-runner",
- "acacia-validation",
  "serde_json",
  "tempfile",
- "zip",
 ]
 
 [[package]]

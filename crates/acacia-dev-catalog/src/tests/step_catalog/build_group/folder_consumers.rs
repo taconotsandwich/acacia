@@ -99,7 +99,13 @@ pub(super) fn assert_workspace_consumers(root: &Path, steps: &[CatalogStep], gro
     produced.sort_unstable();
     assert_eq!(
         produced,
-        ["acacia-cli", "import-worker", "play-child", "video-fixture-generator"]
+        [
+            "acacia-cli",
+            "import-worker",
+            "play-child",
+            "target-device-runner",
+            "video-fixture-generator"
+        ]
     );
     for (id, folder) in [
         (

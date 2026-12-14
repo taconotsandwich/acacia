@@ -44,7 +44,6 @@ pub const ROW_BIN_LANES: &[(&str, &str)] = &[
     ("breadth.acacia-import", "acacia-import-worker-bin"),
     ("breadth.acacia-import.worker-features", "acacia-cli-bin"),
     ("breadth.acacia-import.worker-features", "acacia-import-worker-bin"),
-    ("breadth.acacia-target-device-runner", "acacia-cli-bin"),
 ];
 
 /// One generated verifier step, which `acacia-dev-catalog` prints as the line
@@ -140,8 +139,8 @@ fn feature_rows(_root: &Path, inventory: &CargoInventory) -> Result<Vec<Row>, St
 
 impl Host {
     /// Whether a step gated on `gate` runs everywhere this host gate holds.
-    /// The `android` gate depends on a device, not the host, so no host
-    /// admits it.
+    /// The `android` and `android-ndk` gates depend on a target setup, not
+    /// the host alone, so no generated row host admits them.
     pub fn admits(self, gate: &str) -> bool {
         match gate {
             "any" | "per-host" => true,
@@ -150,7 +149,7 @@ impl Host {
             "macos" | "macos-aarch64" | "ios" => self == Self::MacOsAarch64,
             "linux" | "linux-x86_64" | "net" | "ui" => self == Self::LinuxX86_64,
             "windows" => self == Self::Windows,
-            "linux-aarch64" | "android" => false,
+            "linux-aarch64" | "android" | "android-ndk" => false,
             gate => panic!("unknown verifier host `{gate}`"),
         }
     }

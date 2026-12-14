@@ -6,170 +6,401 @@ use std::{
     time::{Duration, Instant},
 };
 
-use acacia_validation::{
-    EvidenceDigest,
-    target_runtime::{
-        CONTROLLED_FRAME_COUNT, PROTOCOL_VERSION, REQUEST_SCHEMA, TargetRuntimeFileIdentity,
-        TargetRuntimeInputArtifact, TargetRuntimeRequest, TargetRuntimeResult, TargetRuntimeWorldProjection,
-    },
-};
-
 #[test]
-fn misuse_exits_two_without_writing_a_result() {
-    let directory = tempfile::tempdir().unwrap();
-    let root = directory.path();
-    let valid = request(root, "android", &write(root, "probe.apk", b"package"));
-    let request_path = root.join("request.json");
-    let result_path = root.join("result.json");
-    let (request_flag, result_flag) = (OsStr::new("--request"), OsStr::new("--result"));
-    let arguments = [
-        request_flag,
-        request_path.as_os_str(),
-        result_flag,
-        result_path.as_os_str(),
-    ];
+fn misuse_exits_two() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    let apk = root.join("sample.apk");
+    fs::write(&apk, b"apk").unwrap();
 
-    for misuse in [
+    for args in [
         &[][..],
-        &arguments[..2],
-        &[arguments[2], arguments[3], arguments[0], arguments[1]][..],
-        &[&arguments[..], &[OsStr::new("--verbose")][..]].concat()[..],
+        &[OsStr::new("unknown")][..],
+        &[OsStr::new("android"), OsStr::new("--apk"), apk.as_os_str()][..],
+        &[
+            OsStr::new("android"),
+            OsStr::new("--apk"),
+            root.join("missing.apk").as_os_str(),
+            OsStr::new("--package"),
+            OsStr::new("com.acacia.sample"),
+        ][..],
+        &[
+            OsStr::new("android"),
+            OsStr::new("--apk"),
+            apk.as_os_str(),
+            OsStr::new("--package"),
+            OsStr::new("com.acacia.sample"),
+            OsStr::new("--verbose"),
+        ][..],
     ] {
-        assert_misuse(root, misuse, "usage:");
+        let output = run_runner(root, args, &[]);
+        assert_eq!(output.status.code(), Some(2), "stderr: {}", stderr(&output));
     }
-    assert_misuse(root, &arguments, "read request");
-
-    let mut oversized = serde_json::to_vec(&valid).unwrap();
-    oversized.resize(64 * 1024 + 1, b' ');
-    fs::write(&request_path, oversized).unwrap();
-    assert_misuse(root, &arguments, "larger than 65536 bytes");
-    fs::write(&request_path, b"{").unwrap();
-    assert_misuse(root, &arguments, "parse request");
-    let frames = CONTROLLED_FRAME_COUNT + 1;
-    let invalid = TargetRuntimeRequest {
-        controlled_frame_count: frames,
-        ..valid.clone()
-    };
-    fs::write(&request_path, serde_json::to_vec(&invalid).unwrap()).unwrap();
-    assert_misuse(root, &arguments, &format!("controls {frames} frames"));
-
-    fs::write(&request_path, serde_json::to_vec(&valid).unwrap()).unwrap();
-    fs::write(&result_path, b"claimed").unwrap();
-    let output = run(root, &arguments, &[]);
-    assert_eq!(output.status.code(), Some(2), "{}", stderr(&output));
-    assert!(stderr(&output).contains("claim result"), "{}", stderr(&output));
-    assert_eq!(fs::read(&result_path).unwrap(), b"claimed");
-    assert!(!root.join("target-runtime-runner").exists());
-}
-
-#[test]
-fn an_unsupported_target_becomes_a_canonical_result_with_a_launch_error() {
-    let directory = tempfile::tempdir().unwrap();
-    let root = directory.path();
-    let request = request(root, "windows", &write(root, "probe.zip", b"package"));
-
-    let result = run_request(root, &request, &[]);
-    let error = result.launch_error.as_deref().unwrap();
-    assert!(error.contains("`windows`"), "{error}");
-    assert_eq!(result.frame_count, 0);
-    assert_eq!(result.world, empty_world());
-    assert_eq!(result.launched_package, unread("probe.zip"));
-    assert_eq!(result.launched_executable, unread("libprobe.so"));
 }
 
 #[cfg(unix)]
 #[test]
-fn a_failed_install_becomes_a_result_with_a_launch_error() {
-    use std::{io::Write as _, os::unix::fs::PermissionsExt as _};
+fn android_launches_observes_logs_across_polls_and_uninstalls() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    let tools = install_fake_tools(root);
+    let apk = root.join("app-debug.apk");
+    fs::write(&apk, b"apk bytes").unwrap();
+    let log_out = root.join("out/android.log");
+    let path_env = prepend_path(&tools);
 
-    let directory = tempfile::tempdir().unwrap();
-    let root = directory.path();
+    let output = run_runner(
+        root,
+        &[
+            OsStr::new("android"),
+            OsStr::new("--apk"),
+            apk.as_os_str(),
+            OsStr::new("--package"),
+            OsStr::new("com.acacia.sample_2d_minimal"),
+            OsStr::new("--device"),
+            OsStr::new("fixture-android-1"),
+            OsStr::new("--timeout-secs"),
+            OsStr::new("10"),
+            OsStr::new("--log-out"),
+            log_out.as_os_str(),
+        ],
+        &[
+            ("PATH", path_env.as_os_str()),
+            ("FAKE_DEVICE_STATE", root.as_os_str()),
+            ("FAKE_ANDROID_MODE", OsStr::new("delayed-boot")),
+        ],
+    );
+    assert!(
+        output.status.success(),
+        "status={:?}\nstdout={}\nstderr={}",
+        output.status,
+        String::from_utf8_lossy(&output.stdout),
+        stderr(&output)
+    );
+    let captured = fs::read_to_string(&log_out).unwrap();
+    assert!(
+        captured.contains("starting Acacia project 'sample-2d-minimal'"),
+        "{captured}"
+    );
+    assert!(captured.contains("graphics backend: wgpu on Vulkan"), "{captured}");
+    assert!(
+        captured.contains("loaded startup node data/worlds/main.bin"),
+        "{captured}"
+    );
+    assert!(!root.join("android-installed").exists());
+    assert!(root.join("android-force-stopped").exists());
+    assert!(root.join("android-uninstalled").exists());
+}
+
+#[cfg(unix)]
+#[test]
+fn android_install_failure_surfaces_adb_output_and_leaves_clean_state() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    let tools = install_fake_tools(root);
+    let apk = root.join("app-debug.apk");
+    fs::write(&apk, b"apk bytes").unwrap();
+    let path_env = prepend_path(&tools);
+
+    let output = run_runner(
+        root,
+        &[
+            OsStr::new("android"),
+            OsStr::new("--apk"),
+            apk.as_os_str(),
+            OsStr::new("--package"),
+            OsStr::new("com.acacia.sample_2d_minimal"),
+            OsStr::new("--device"),
+            OsStr::new("fixture-android-1"),
+        ],
+        &[
+            ("PATH", path_env.as_os_str()),
+            ("FAKE_DEVICE_STATE", root.as_os_str()),
+            ("FAKE_ANDROID_MODE", OsStr::new("install-failure")),
+        ],
+    );
+    assert_eq!(output.status.code(), Some(1));
+    assert!(
+        stderr(&output).contains("INSTALL_FAILED_INSUFFICIENT_STORAGE"),
+        "{}",
+        stderr(&output)
+    );
+    assert!(root.join("android-uninstalled").exists());
+}
+
+#[cfg(unix)]
+#[test]
+fn android_early_crash_fails_promptly_and_cleans_up() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    let tools = install_fake_tools(root);
+    let apk = root.join("app-debug.apk");
+    fs::write(&apk, b"apk bytes").unwrap();
+    let path_env = prepend_path(&tools);
+
+    let output = run_runner(
+        root,
+        &[
+            OsStr::new("android"),
+            OsStr::new("--apk"),
+            apk.as_os_str(),
+            OsStr::new("--package"),
+            OsStr::new("com.acacia.sample_2d_minimal"),
+            OsStr::new("--device"),
+            OsStr::new("fixture-android-1"),
+            OsStr::new("--timeout-secs"),
+            OsStr::new("30"),
+        ],
+        &[
+            ("PATH", path_env.as_os_str()),
+            ("FAKE_DEVICE_STATE", root.as_os_str()),
+            ("FAKE_ANDROID_MODE", OsStr::new("fatal-crash")),
+        ],
+    );
+    assert_eq!(output.status.code(), Some(1));
+    let err = stderr(&output);
+    assert!(err.contains("FATAL EXCEPTION"), "{err}");
+    assert!(root.join("android-uninstalled").exists());
+}
+
+#[cfg(unix)]
+#[test]
+fn android_missing_logs_times_out_writes_captured_logs_and_cleans_up() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    let tools = install_fake_tools(root);
+    let apk = root.join("app-debug.apk");
+    fs::write(&apk, b"apk bytes").unwrap();
+    let log_out = root.join("out/android-timeout.log");
+    let path_env = prepend_path(&tools);
+
+    let output = run_runner(
+        root,
+        &[
+            OsStr::new("android"),
+            OsStr::new("--apk"),
+            apk.as_os_str(),
+            OsStr::new("--package"),
+            OsStr::new("com.acacia.sample_2d_minimal"),
+            OsStr::new("--device"),
+            OsStr::new("fixture-android-1"),
+            OsStr::new("--timeout-secs"),
+            OsStr::new("1"),
+            OsStr::new("--log-out"),
+            log_out.as_os_str(),
+        ],
+        &[
+            ("PATH", path_env.as_os_str()),
+            ("FAKE_DEVICE_STATE", root.as_os_str()),
+            ("FAKE_ANDROID_MODE", OsStr::new("never-renders")),
+        ],
+    );
+    assert_eq!(output.status.code(), Some(1));
+    let err = stderr(&output);
+    assert!(err.contains("timed out waiting for Android logs"), "{err}");
+    assert!(err.contains("loaded startup node"), "{err}");
+    assert!(
+        fs::read_to_string(&log_out)
+            .unwrap()
+            .contains("starting Acacia project")
+    );
+    assert!(root.join("android-uninstalled").exists());
+}
+
+#[cfg(unix)]
+#[test]
+fn ios_sim_boots_launches_observes_logs_and_cleans_up() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    let tools = install_fake_tools(root);
+    let app = root.join("sample-2d-minimal.app");
+    fs::create_dir(&app).unwrap();
+    fs::write(app.join("Info.plist"), b"<plist/>").unwrap();
+    let log_out = root.join("out/ios.log");
+    let path_env = prepend_path(&tools);
+
+    let output = run_runner(
+        root,
+        &[
+            OsStr::new("ios-sim"),
+            OsStr::new("--app"),
+            app.as_os_str(),
+            OsStr::new("--bundle-id"),
+            OsStr::new("com.acacia.sample-2d-minimal"),
+            OsStr::new("--app-name"),
+            OsStr::new("sample-2d-minimal"),
+            OsStr::new("--device"),
+            OsStr::new("SIM-UDID-1"),
+            OsStr::new("--timeout-secs"),
+            OsStr::new("10"),
+            OsStr::new("--log-out"),
+            log_out.as_os_str(),
+        ],
+        &[
+            ("PATH", path_env.as_os_str()),
+            ("FAKE_DEVICE_STATE", root.as_os_str()),
+            ("FAKE_IOS_MODE", OsStr::new("boot-and-render")),
+        ],
+    );
+    assert!(
+        output.status.success(),
+        "status={:?}\nstdout={}\nstderr={}",
+        output.status,
+        String::from_utf8_lossy(&output.stdout),
+        stderr(&output)
+    );
+    let captured = fs::read_to_string(&log_out).unwrap();
+    assert!(captured.contains("frame schedule complete"), "{captured}");
+    assert!(captured.contains("renders=1"), "{captured}");
+    assert_eq!(
+        fs::read_to_string(root.join("ios-rust-log")).unwrap().trim(),
+        "info,acacia_winit::frame=trace"
+    );
+    assert!(root.join("ios-terminated").exists());
+    assert!(root.join("ios-uninstalled").exists());
+    assert!(root.join("ios-shutdown").exists());
+}
+
+#[cfg(unix)]
+fn install_fake_tools(root: &Path) -> PathBuf {
+    use std::os::unix::fs::PermissionsExt as _;
+
     let tools = root.join("tools");
     fs::create_dir(&tools).unwrap();
+
     let adb = tools.join("adb");
     fs::write(
         &adb,
-        include_str!("../../../acacia-test-runner/src/device/fixtures/adb.sh"),
+        r#"#!/bin/sh
+set -eu
+if [ "$1" = "devices" ]; then
+    printf 'List of devices attached\nfixture-android-1\tdevice\n'
+    exit 0
+fi
+[ "$1" = "-s" ] || exit 2
+shift 2
+case "$1" in
+logcat)
+    case "${2:-}" in
+    -c) : > "$FAKE_DEVICE_STATE/logcat-polls" ;;
+    -d)
+        printf 'poll\n' >> "$FAKE_DEVICE_STATE/logcat-polls"
+        count=$(wc -l < "$FAKE_DEVICE_STATE/logcat-polls")
+        case "${FAKE_ANDROID_MODE:-}" in
+        delayed-boot)
+            printf 'I/acacia: starting Acacia project '\''sample-2d-minimal'\''\n'
+            if [ "$count" -ge 2 ]; then
+                printf 'I/acacia: graphics backend: wgpu on Vulkan\n'
+                printf 'I/acacia: loaded startup node data/worlds/main.bin from assets/worlds/main.acacia\n'
+                printf 'I/ActivityTaskManager: Displayed %s for +42ms\n' \
+                    'com.acacia.sample_2d_minimal/android.app.NativeActivity'
+            fi
+            ;;
+        fatal-crash)
+            printf 'E/AndroidRuntime: FATAL EXCEPTION: main\n'
+            printf 'E/AndroidRuntime: Process: com.acacia.sample_2d_minimal, PID: 1234\n'
+            ;;
+        never-renders)
+            printf 'I/acacia: starting Acacia project '\''sample-2d-minimal'\''\n'
+            ;;
+        esac
+        ;;
+    esac
+    ;;
+install)
+    if [ "${FAKE_ANDROID_MODE:-}" = "install-failure" ]; then
+        printf 'adb: failed to install: Failure [INSTALL_FAILED_INSUFFICIENT_STORAGE]\n' >&2
+        exit 1
+    fi
+    touch "$FAKE_DEVICE_STATE/android-installed"
+    ;;
+uninstall)
+    rm -f "$FAKE_DEVICE_STATE/android-installed"
+    touch "$FAKE_DEVICE_STATE/android-uninstalled"
+    ;;
+shell)
+    shift
+    case "${1:-}" in
+    am)
+        case "${2:-}" in
+        start) printf 'Status: ok\nActivity: com.acacia.sample_2d_minimal/android.app.NativeActivity\n' ;;
+        force-stop) touch "$FAKE_DEVICE_STATE/android-force-stopped" ;;
+        esac
+        ;;
+    pidof)
+        printf '1234\n'
+        ;;
+    *) exit 2 ;;
+    esac
+    ;;
+*) exit 2 ;;
+esac
+"#,
     )
     .unwrap();
     fs::set_permissions(&adb, fs::Permissions::from_mode(0o755)).unwrap();
-    let mut writer = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
-    let options = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
-    writer.start_file("lib/arm64-v8a/libprobe.so", options).unwrap();
-    writer.write_all(b"arm64 executable").unwrap();
-    let apk = writer.finish().unwrap().into_inner();
-    let package = write(root, "probe.apk", &apk);
-    let request = request(root, "android", &package);
-    let mut paths = vec![tools.clone()];
+
+    let xcrun = tools.join("xcrun");
+    fs::write(
+        &xcrun,
+        r#"#!/bin/sh
+set -eu
+[ "$1" = "simctl" ] || exit 2
+shift
+case "$1" in
+list)
+    if [ -e "$FAKE_DEVICE_STATE/ios-booted" ]; then state=Booted; else state=Shutdown; fi
+    printf '{"devices":{"ios":[{"udid":"SIM-UDID-1","state":"%s","isAvailable":true}]}}\n' "$state"
+    ;;
+boot) touch "$FAKE_DEVICE_STATE/ios-booted" ;;
+bootstatus) exit 0 ;;
+install) touch "$FAKE_DEVICE_STATE/ios-installed" ;;
+launch)
+    stdout_path=""
+    stderr_path=""
+    for arg in "$@"; do
+        case "$arg" in
+        --stdout=*) stdout_path="${arg#--stdout=}" ;;
+        --stderr=*) stderr_path="${arg#--stderr=}" ;;
+        esac
+    done
+    printf '%s\n' "${SIMCTL_CHILD_RUST_LOG:-}" > "$FAKE_DEVICE_STATE/ios-rust-log"
+    cat > "$stdout_path" <<'EOF'
+INFO starting Acacia project 'sample-2d-minimal'
+INFO graphics backend: native Metal
+INFO loaded startup node data/worlds/main.bin from assets/worlds/main.acacia
+TRACE acacia_winit::frame: frame schedule complete renders=1
+EOF
+    : > "$stderr_path"
+    printf 'com.acacia.sample-2d-minimal: 4321\n'
+    ;;
+terminate) touch "$FAKE_DEVICE_STATE/ios-terminated" ;;
+uninstall)
+    rm -f "$FAKE_DEVICE_STATE/ios-installed"
+    touch "$FAKE_DEVICE_STATE/ios-uninstalled"
+    ;;
+shutdown)
+    rm -f "$FAKE_DEVICE_STATE/ios-booted"
+    touch "$FAKE_DEVICE_STATE/ios-shutdown"
+    ;;
+*) exit 2 ;;
+esac
+"#,
+    )
+    .unwrap();
+    fs::set_permissions(&xcrun, fs::Permissions::from_mode(0o755)).unwrap();
+
+    tools
+}
+
+#[cfg(unix)]
+fn prepend_path(dir: &Path) -> std::ffi::OsString {
+    let mut paths = vec![dir.to_path_buf()];
     paths.extend(std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default()));
-    let path = std::env::join_paths(paths).unwrap();
-
-    let result = run_request(
-        root,
-        &request,
-        &[
-            ("PATH", path.as_os_str()),
-            ("DEVICE_FIXTURE", tools.as_os_str()),
-            ("DEVICE_MODE", OsStr::new("install-failure")),
-        ],
-    );
-    let error = result.launch_error.as_deref().unwrap();
-    assert!(error.contains("adb: failed to install"), "{error}");
-    assert_eq!(result.frame_count, 0);
-    assert_eq!(result.world, empty_world());
-    assert_eq!(result.launched_package, request.package.identity);
-    assert_eq!(result.launched_executable, request.executable.identity);
+    std::env::join_paths(paths).unwrap()
 }
 
-fn run_request(root: &Path, request: &TargetRuntimeRequest, environment: &[(&str, &OsStr)]) -> TargetRuntimeResult {
-    let request_path = root.join("request.json");
-    let result_path = root.join("result.json");
-    fs::write(&request_path, serde_json::to_vec(request).unwrap()).unwrap();
-    let output = run(
-        root,
-        &[
-            OsStr::new("--request"),
-            request_path.as_os_str(),
-            OsStr::new("--result"),
-            result_path.as_os_str(),
-        ],
-        environment,
-    );
-    assert!(output.status.success(), "{}", stderr(&output));
-    let bytes = fs::read(&result_path).unwrap();
-    let result = serde_json::from_slice::<TargetRuntimeResult>(&bytes).unwrap();
-    result.validate_protocol().unwrap();
-    let canonical = serde_json::to_vec(&result).unwrap();
-    assert_eq!(
-        String::from_utf8_lossy(&canonical),
-        String::from_utf8_lossy(&bytes),
-        "the result is not canonical JSON"
-    );
-    assert_eq!(
-        (
-            result.target.as_str(),
-            result.probe_id.as_str(),
-            result.device_id.as_str(),
-            result.timestep_seconds_bits,
-        ),
-        (
-            request.target.as_str(),
-            request.probe_id.as_str(),
-            request.device_id.as_str(),
-            request.timestep_seconds_bits,
-        )
-    );
-    result
-}
-
-fn assert_misuse(root: &Path, arguments: &[&OsStr], message: &str) {
-    let output = run(root, arguments, &[]);
-    assert_eq!(output.status.code(), Some(2), "{}", stderr(&output));
-    assert!(stderr(&output).contains(message), "{}", stderr(&output));
-    assert!(!root.join("result.json").exists());
-}
-
-fn run(root: &Path, arguments: &[&OsStr], environment: &[(&str, &OsStr)]) -> Output {
+fn run_runner(root: &Path, arguments: &[&OsStr], environment: &[(&str, &OsStr)]) -> Output {
     let mut command = Command::new(env!("CARGO_BIN_EXE_acacia-target-device-runner"));
     command
         .current_dir(root)
@@ -183,54 +414,6 @@ fn run(root: &Path, arguments: &[&OsStr], environment: &[(&str, &OsStr)]) -> Out
         &|| false,
     )
     .unwrap_or_else(|error| panic!("{error}"))
-}
-
-fn request(root: &Path, target: &str, package: &Path) -> TargetRuntimeRequest {
-    let executable = write(root, "libprobe.so", b"arm64 executable");
-    TargetRuntimeRequest {
-        schema: REQUEST_SCHEMA.to_owned(),
-        version: PROTOCOL_VERSION,
-        target: target.to_owned(),
-        probe_id: "target-runtime-probe".to_owned(),
-        device_id: "fixture-device".to_owned(),
-        timestep_seconds_bits: (1.0_f32 / 60.0).to_bits(),
-        controlled_frame_count: CONTROLLED_FRAME_COUNT,
-        package: input(package),
-        executable: input(&executable),
-    }
-}
-
-fn input(path: &Path) -> TargetRuntimeInputArtifact {
-    let bytes = fs::read(path).unwrap();
-    TargetRuntimeInputArtifact {
-        path: path.to_str().unwrap().to_owned(),
-        identity: TargetRuntimeFileIdentity {
-            file_name: path.file_name().unwrap().to_str().unwrap().to_owned(),
-            byte_length: bytes.len() as u64,
-            digest: EvidenceDigest::from_bytes(&bytes),
-        },
-    }
-}
-
-fn write(root: &Path, name: &str, bytes: &[u8]) -> PathBuf {
-    let path = root.join(name);
-    fs::write(&path, bytes).unwrap();
-    path
-}
-
-fn unread(file_name: &str) -> TargetRuntimeFileIdentity {
-    TargetRuntimeFileIdentity {
-        file_name: file_name.to_owned(),
-        byte_length: 0,
-        digest: EvidenceDigest::from_bytes(&[]),
-    }
-}
-
-fn empty_world() -> TargetRuntimeWorldProjection {
-    TargetRuntimeWorldProjection {
-        world_name: String::new(),
-        roots: Vec::new(),
-    }
 }
 
 fn stderr(output: &Output) -> String {

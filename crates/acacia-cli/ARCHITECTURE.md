@@ -119,26 +119,26 @@ Package: none. Zone: tooling.
   `acacia-rendering3d`, it checks that probe data is written beside a scene.
 - `tests/integration/` is one binary: `command_output` runs the built
   binary (help, version, check, doctor, trace, watch), `editor_sessions`
-  (`editor`, Unix) and `project_test_process` (`test` and `scripting-rs`,
-  Unix), `network_manifest`, `net_impairment_readiness`,
-  `pkg_install` (`pkg install` diamond and cycle resolution), and the
-  ignored `server_images` builds.
+  (`editor`, Unix), `project_test_process` (`test` and `scripting-rs`, Unix),
+  `android_export` (`build`, ignored), `ios_export` (`build`, ignored),
+  `linux_export` (Linux, `build` and `acacia-rendering`, ignored) and
+  `web_export` (`build`, ignored) via `export_support`, `network_manifest`,
+  `net_impairment_readiness`, `pkg_install` (`pkg install` diamond and cycle
+  resolution), and the ignored `server_images` builds.
 - `tests/backend_conformance.rs` and `tests/net_impairment.rs` (Linux
-  x86_64, `acacia-rendering`, ignored) build and launch client and
-  dedicated-server products from `tests/fixtures/backend-conformance`
-  through `tests/product_harness/` with local MSBuild props to include
-  staged C# sources. It compares receipt formats and dependency slices.
-  `client_ready` gates connects on ready markers.
-  `examples/network_workloads.rs` drives the registered network benchmark.
+  x86_64, `acacia-rendering`, ignored) launch products from
+  `tests/fixtures/backend-conformance` via `tests/product_harness/`.
+  `examples/network_workloads.rs` drives the network benchmark.
 - Steps: `breadth.acacia-cli`, `breadth.acacia-cli.editor-sessions`,
   `fast.cli-command-output`, `fast.cli-bake-lighting`,
   `fast.test-framework-cli`, `fast.test-framework-cli-process`,
   `release.cli-minimal-build`, `release.cli-default-build`,
   `release.cli-full-build`, `dogfood.backend-conformance`,
-  `formal.reachability.benchmark-workloads`, and by exact test name
+  `android.cli-export`, `android.cli-export-device`, `ios.cli-export`,
+  `linux.cli-export`, `web.cli-export`,
+  `formal.reachability.benchmark-workloads`,
   `net.server-base-images`, `net.image-publish`, `net.server-images`,
-  `net.kubernetes`, `net.impairment`. `acceptance.fixture-acacia-cli`
-  builds the binary the acceptance scenarios drive.
+  `net.kubernetes`, `net.impairment`, `acceptance.fixture-acacia-cli`.
 
 ## Entry points
 

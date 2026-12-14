@@ -60,6 +60,11 @@ linux-network-isolation:
 packed-player-host:
     @cargo run -p acacia-dev-probe --locked -- packed-player-host
 
+# Ready when ACACIA_ACCEPTANCE_ANDROID_DEVICE_ID names a device.
+[group("capabilities")]
+android-device:
+    @cargo run -p acacia-dev-probe --locked -- android-device
+
 # Ready when ACACIA_ACCEPTANCE_IOS_DEVICE_ID names a device.
 [group("capabilities")]
 ios-device:

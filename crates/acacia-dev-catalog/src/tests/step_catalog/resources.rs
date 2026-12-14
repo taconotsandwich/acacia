@@ -25,7 +25,10 @@ fn required_resources(step: &CatalogStep, lanes: usize) -> BTreeSet<&'static str
         ),
         ("audio-device", probes(&["audio-output-device"])),
         ("ui-session", probes(&["linux-kde-gui", "macos-gui"])),
-        ("target-device", probes(&["ios-device"]) || step.host == "android"),
+        (
+            "target-device",
+            probes(&["android-device", "ios-device"]) || step.host == "android",
+        ),
         ("runtime-wasm", names("target/acacia-dev/runtime-wasm32")),
         ("nostd-host", names("target/acacia-dev/nostd-host")),
         (

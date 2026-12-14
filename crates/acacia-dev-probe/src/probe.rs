@@ -18,6 +18,7 @@ mod audio;
 
 const GPU_ADAPTER_ENV: &str = "ACACIA_GPU_TEST_ADAPTER";
 const REQUIRE_AV1_DECODE_ENV: &str = "ACACIA_REQUIRE_AV1_DECODE";
+const ANDROID_DEVICE_ID_ENV: &str = "ACACIA_ACCEPTANCE_ANDROID_DEVICE_ID";
 const IOS_DEVICE_ID_ENV: &str = "ACACIA_ACCEPTANCE_IOS_DEVICE_ID";
 const QEMU: Tool = Tool {
     program: "qemu-system-aarch64",
@@ -86,11 +87,8 @@ impl ProbePreflight for ProbeKind {
             Self::AudioOutputDevice => classify_audio_output_device(audio::probe()),
             Self::LinuxNetworkIsolation => classify_network_isolation(cached_network_isolation_probe()),
             Self::PackedPlayerHost => packed_player_host_preflight(),
-            Self::IosDevice => preflight_target_device(
-                IOS_DEVICE_ID_ENV,
-                "; boot an iOS simulator and export its UDID",
-                &mut std::env::var_os,
-            ),
+            Self::AndroidDevice => preflight_target_device(TargetDevice::Android, &mut std::env::var_os),
+            Self::IosDevice => preflight_target_device(TargetDevice::Ios, &mut std::env::var_os),
             Self::LinuxKdeGui => ui_session_preflight(linux_kde_session_unavailable()),
             Self::MacOsGui => ui_session_preflight(macos_gui_session_unavailable()),
             Self::ChromeForTesting => classify_chrome_for_testing(acacia_chrome_for_testing::chrome_for_testing()),
@@ -152,11 +150,23 @@ fn ui_session_preflight(unavailable: Option<String>) -> CapabilityPreflight {
     unavailable.map_or(CapabilityPreflight::Ready, CapabilityPreflight::Unavailable)
 }
 
+#[derive(Clone, Copy, Debug)]
+enum TargetDevice {
+    Android,
+    Ios,
+}
+
 fn preflight_target_device(
-    variable: &'static str,
-    setup: &'static str,
+    device: TargetDevice,
     environment: &mut impl FnMut(&'static str) -> Option<OsString>,
 ) -> CapabilityPreflight {
+    let (variable, setup) = match device {
+        TargetDevice::Android => (
+            ANDROID_DEVICE_ID_ENV,
+            "; start an Android emulator or connect a device and export its serial",
+        ),
+        TargetDevice::Ios => (IOS_DEVICE_ID_ENV, "; boot an iOS simulator and export its UDID"),
+    };
     match environment(variable) {
         None => CapabilityPreflight::Unavailable(format!(
             "required target-device capability is unavailable: {variable} is not set{setup}"

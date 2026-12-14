@@ -8,6 +8,9 @@
   "play-child": {
     "ACACIA_PLAY_CHILD_PATH": "target/acacia-dev/play-child-fixture/debug/acacia-play-child"
   },
+  "target-device-runner": {
+    "ACACIA_TARGET_DEVICE_RUNNER_PATH": "target/acacia-dev/acceptance-target-device-runner/acacia-target-device-runner"
+  },
   "video-fixture-generator": {
     "ACACIA_VIDEO_FIXTURE_GENERATOR_PATH": "target/acacia-dev/video-fixture-generator/debug/acacia-video-fixtures"
   },
