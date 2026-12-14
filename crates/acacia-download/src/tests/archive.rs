@@ -62,3 +62,44 @@ fn append_tar_file(builder: &mut tar::Builder<flate2::write::GzEncoder<std::fs::
     header.set_cksum();
     builder.append_data(&mut header, path, bytes).unwrap();
 }
+
+#[test]
+fn tar_gz_traversal_entry_is_rejected_without_creating_escape() {
+    let temporary = tempfile::tempdir().unwrap();
+    let outside = temporary.path().join("escaped.txt");
+    let staging = temporary.path().join("staging");
+    std::fs::create_dir(&staging).unwrap();
+    let archive_path = temporary.path().join("traversal.tar.gz");
+
+    // Craft a raw ustar header whose path escapes staging; tar::Builder refuses `..`.
+    let mut header = [0_u8; 512];
+    let escape_path = b"../escaped.txt";
+    header[..escape_path.len()].copy_from_slice(escape_path);
+    header[100..108].copy_from_slice(b"0000644\0");
+    header[108..116].copy_from_slice(b"0000000\0");
+    header[116..124].copy_from_slice(b"0000000\0");
+    header[124..136].copy_from_slice(b"00000000003\0");
+    header[136..148].copy_from_slice(b"00000000000\0");
+    header[148..156].fill(b' ');
+    header[156] = b'0';
+    header[257..263].copy_from_slice(b"ustar\0");
+    header[263..265].copy_from_slice(b"00");
+    let checksum: u64 = header.iter().map(|b| u64::from(*b)).sum();
+    header[148..156].copy_from_slice(format!("{checksum:06o}\0 ").as_bytes());
+    let mut payload = [0_u8; 512];
+    payload[..3].copy_from_slice(b"bad");
+
+    let mut encoder = flate2::write::GzEncoder::new(
+        std::fs::File::create(&archive_path).unwrap(),
+        flate2::Compression::default(),
+    );
+    encoder.write_all(&header).unwrap();
+    encoder.write_all(&payload).unwrap();
+    encoder.write_all(&[0_u8; 1024]).unwrap();
+    encoder.finish().unwrap();
+
+    let error = extract(&archive_path, ArchiveFormat::TarGz, &staging, &Default::default()).unwrap_err();
+    assert!(matches!(error, crate::DownloadError::Archive(_)), "{error:?}");
+    assert!(!outside.exists(), "traversal entry must never write outside staging");
+    assert_eq!(std::fs::read_dir(&staging).unwrap().count(), 0);
+}

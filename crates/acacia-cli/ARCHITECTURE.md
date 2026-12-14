@@ -121,8 +121,9 @@ Package: none. Zone: tooling.
 - `tests/integration/` is one binary: `command_output` runs the built
   binary (help, version, check, doctor, trace, watch), `editor_sessions`
   (`editor`, Unix) and `project_test_process` (`test` and `scripting-rs`,
-  Unix), `network_manifest`,
-  `net_impairment_readiness`, and the ignored `server_images` builds.
+  Unix), `network_manifest`, `net_impairment_readiness`,
+  `pkg_install` (`pkg install` diamond and cycle resolution), and the
+  ignored `server_images` builds.
 - `tests/backend_conformance.rs` and `tests/net_impairment.rs` (Linux
   x86_64, `acacia-rendering`, ignored) build and launch client and
   dedicated-server products from `tests/fixtures/backend-conformance`

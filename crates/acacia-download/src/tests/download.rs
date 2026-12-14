@@ -241,4 +241,34 @@ mod loopback {
         );
         assert_eq!(std::fs::read_dir(directory.path()).unwrap().count(), 0);
     }
+
+    #[test]
+    fn checksum_mismatch_rejects_and_leaves_no_archive_file() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let directory = tempfile::tempdir().unwrap();
+        let url = format!("http://{}/archive.tar.gz", listener.local_addr().unwrap());
+        let expected_sha512 = "0".repeat(128);
+        std::thread::scope(|scope| {
+            let server = scope.spawn(|| {
+                let (mut stream, _) = listener.accept().unwrap();
+                stream.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+                read_request(&mut stream);
+                stream
+                    .write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 6\r\nConnection: close\r\n\r\nabcdef")
+                    .unwrap();
+            });
+            let error = fetch(
+                &request(&url, &expected_sha512),
+                directory.path(),
+                &DownloadControl::new("test archive", Some(Instant::now() + Duration::from_secs(5)), None),
+            )
+            .expect_err("mismatched SHA-512 must fail");
+            assert!(
+                matches!(error, DownloadError::ChecksumMismatch { ref expected, .. } if expected == &expected_sha512),
+                "{error:?}"
+            );
+            assert_eq!(std::fs::read_dir(directory.path()).unwrap().count(), 0);
+            server.join().unwrap();
+        });
+    }
 }
