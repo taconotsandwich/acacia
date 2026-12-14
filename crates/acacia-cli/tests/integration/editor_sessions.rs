@@ -7,6 +7,8 @@ use std::{
 };
 use wait_timeout::ChildExt;
 
+mod reviewed;
+
 /// Hosts load the managed editor on the pinned SDK, so the first one started
 /// would spend its command's budget downloading it.
 fn prepare_pinned_dotnet_sdk() {

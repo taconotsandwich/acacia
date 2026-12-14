@@ -299,6 +299,7 @@ pub(crate) const GPU_PROBE_TEST_SOURCE_INVENTORY: &[&str] = &[
     ),
     "crates/acacia-rendering3d-editor/tests/integration/world_view_tweening_rendering3d.rs",
     "crates/acacia-cli/tests/integration/linux_export.rs",
+    "crates/acacia-cli/tests/integration/linux_editor_hierarchy.rs",
 ];
 
 // Each GPU source and the required steps that run it: one step for a test
@@ -964,4 +965,5 @@ pub(crate) const GPU_SOURCE_BINDINGS: &[(&str, &[&str])] = &[
         &["gpu.rendering3d-viewport"],
     ),
     ("crates/acacia-cli/tests/integration/linux_export.rs", &["linux.cli-export"]),
+    ("crates/acacia-cli/tests/integration/linux_editor_hierarchy.rs", &["linux.editor-hierarchy"]),
 ];

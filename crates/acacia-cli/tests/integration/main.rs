@@ -13,6 +13,14 @@ mod export_support;
 mod import_workflows;
 #[cfg(feature = "build")]
 mod ios_export;
+#[cfg(all(
+    target_os = "linux",
+    feature = "build",
+    feature = "editor",
+    feature = "acacia-ui",
+    feature = "scripting-rs"
+))]
+mod linux_editor_hierarchy;
 #[cfg(all(target_os = "linux", feature = "build", feature = "acacia-rendering"))]
 mod linux_export;
 mod net_impairment_readiness;
@@ -28,8 +36,11 @@ mod server_images;
 mod web_export;
 
 #[allow(dead_code)]
+#[path = "../product_harness/display.rs"]
+mod display;
+#[allow(dead_code)]
 #[path = "../product_harness/process.rs"]
 mod process;
 #[allow(dead_code)]
 #[path = "../product_harness/support.rs"]
-mod product_support;
+mod support;

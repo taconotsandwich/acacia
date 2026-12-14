@@ -6,7 +6,7 @@ mod gameplay;
 mod publish;
 #[path = "server_images/registry.rs"]
 mod registry;
-use super::{process, product_support as support};
+use super::{process, support};
 
 use std::{ffi::OsString, fs, path::Path, process::Command, time::Duration};
 

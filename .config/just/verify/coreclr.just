@@ -31,7 +31,7 @@ coreclr-scripted-play: coreclr-engine-build coreclr-fixture-import-worker
 
 # CoreCLR and linked Rust scripts in one project child
 [private, group("coreclr")]
-[metadata("id=coreclr.mixed-scripted-play", "timeout=3600", "host=dev-only-host", "resource=dotnet-output,project-play-build", "kind=libtest", "needs=dotnet")]
+[metadata("id=coreclr.mixed-scripted-play", "timeout=3600", "host=dev-only-host", "resource=dotnet-output,project-play-build,acacia-play-child-bin", "kind=libtest", "needs=dotnet")]
 coreclr-mixed-scripted-play: coreclr-engine-build coreclr-fixture-import-worker
     cargo test -p acacia-play-child --no-default-features --features play-backend,gamepad,input-maps,node-references --test integration managed_and_native_scripts_run_in_one_session --locked -- --ignored --exact
 
