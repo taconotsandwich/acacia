@@ -173,25 +173,26 @@ fn new_selected_dependency_resolves_through_published_claim_owner() {
     let consumer = asset_dir.join("consumer.selectconsumer");
     std::fs::write(&consumer, b"asset-dependency-auxiliary").expect("write new consumer");
     let cancellation = ImportBatchCancellation::new();
-    let cancel_from_progress = cancellation.clone();
     let mut planned = None;
+    let mut progress = |event| {
+        if let ImportBatchProgress::Planned { actions } = event {
+            planned = Some(
+                actions
+                    .into_iter()
+                    .map(|action| action.source_path)
+                    .collect::<Vec<_>>(),
+            );
+            cancellation.cancel();
+        }
+    };
+    let mut reporter = crate::pipeline::ImportBatchProgressReporter::new(&cancellation, &mut progress);
+    let mut transaction = service.begin().expect("begin selected batch transaction");
 
-    let completion = service
+    let completion = transaction
         .import_files_with_progress(
             std::slice::from_ref(&consumer),
             ImportOptions::default(),
-            &cancellation,
-            |event| {
-                if let ImportBatchProgress::Planned { actions } = event {
-                    planned = Some(
-                        actions
-                            .into_iter()
-                            .map(|action| action.source_path)
-                            .collect::<Vec<_>>(),
-                    );
-                    cancel_from_progress.cancel();
-                }
-            },
+            &mut reporter,
         )
         .expect("plan new consumer through the published claim owner");
 
@@ -202,7 +203,15 @@ fn new_selected_dependency_resolves_through_published_claim_owner() {
             "assets/owner.selectowner".to_string(),
         ])
     );
-    assert_eq!(completion, ImportBatchCompletion::Cancelled);
+    assert!(matches!(completion, crate::pipeline::ImportBatchRun::Cancelled));
+    drop(transaction);
+    assert!(
+        ProjectImportStore::open(&project_root)
+            .expect("open unchanged generation")
+            .registry()
+            .lookup_by_path("assets/consumer.selectconsumer")
+            .is_none()
+    );
 }
 
 #[test]
@@ -533,4 +542,116 @@ fn rejected_claimed_single_file_can_be_caught_without_committing_owner_work() {
         baseline
     );
     assert_eq!(generation_count(&project_root), baseline_count);
+}
+
+#[test]
+fn new_selected_dependency_publishes_through_published_claim_owner() {
+    let project = tempfile::tempdir().expect("project tempdir");
+    let project_root = project.path().canonicalize().expect("canonical project");
+    let asset_dir = project_root.join("assets");
+    std::fs::create_dir(&asset_dir).expect("create assets");
+    let owner = asset_dir.join("owner.selectowner");
+    let shared = asset_dir.join("shared.auxiliary");
+    std::fs::write(&owner, b"claim auxiliary").expect("write owner");
+    std::fs::write(&shared, b"shared").expect("write auxiliary");
+    let mut seed = ProjectImportStore::begin_write(&project_root).expect("seed project registry");
+    seed.registry_mut()
+        .register_authored_source("assets/shared.auxiliary", "AuxiliaryAsset")
+        .expect("register auxiliary without an importer");
+    seed.commit().expect("publish seeded registry");
+    let service = fixture_service_with_packages(
+        &project_root,
+        [crate::worker::test_importers::PACKAGE_SELECTION_GRAPH],
+        WorkerPoolConfig::default(),
+    );
+    service.import_all().expect("publish claimed graph");
+
+    let consumer = asset_dir.join("consumer.selectconsumer");
+    std::fs::write(&consumer, b"asset-dependency-auxiliary").expect("write new consumer");
+    let cancellation = ImportBatchCancellation::new();
+    let mut planned = None;
+    let completion = service
+        .import_files_with_progress(
+            std::slice::from_ref(&consumer),
+            ImportOptions::default(),
+            &cancellation,
+            |event| {
+                if let ImportBatchProgress::Planned { actions } = event {
+                    planned = Some(
+                        actions
+                            .into_iter()
+                            .map(|action| action.source_path)
+                            .collect::<Vec<_>>(),
+                    );
+                }
+            },
+        )
+        .expect("import new consumer through the published claim owner");
+
+    assert_eq!(
+        planned,
+        Some(vec![
+            "assets/consumer.selectconsumer".to_string(),
+            "assets/owner.selectowner".to_string(),
+        ])
+    );
+    let ImportBatchCompletion::Published { outcomes, .. } = completion else {
+        panic!("selected dependency batch must publish");
+    };
+    assert_eq!(
+        outcomes
+            .iter()
+            .map(|outcome| (outcome.source_path.as_str(), outcome.executed))
+            .collect::<Vec<_>>(),
+        [
+            ("owner.selectowner", false),
+            ("consumer.selectconsumer", true),
+        ]
+    );
+    let snapshot = ProjectImportStore::open(&project_root).expect("open published generation");
+    let consumer_id = snapshot
+        .registry()
+        .lookup_by_path("assets/consumer.selectconsumer")
+        .expect("consumer entry")
+        .id();
+    assert!(snapshot
+        .manifest(&ImportTarget::default())
+        .expect("target manifest")
+        .output(consumer_id)
+        .is_some());
+}
+
+#[test]
+fn selected_dependency_on_claimed_importer_source_publishes_through_owner() {
+    let project = tempfile::tempdir().expect("project tempdir");
+    let project_root = project.path().canonicalize().expect("canonical project");
+    let asset_dir = project_root.join("assets");
+    std::fs::create_dir(&asset_dir).expect("create assets");
+    let owner = asset_dir.join("owner.selectowner");
+    let shared = asset_dir.join("shared.txt");
+    let first = asset_dir.join("first.selectconsumer");
+    std::fs::write(&owner, b"owner").expect("write owner");
+    std::fs::write(&shared, b"shared").expect("write shared");
+    std::fs::write(&first, b"asset-dependency").expect("write first consumer");
+
+    let service = fixture_service_with_packages(
+        &project_root,
+        [crate::worker::test_importers::PACKAGE_SELECTION_GRAPH],
+        WorkerPoolConfig::default(),
+    );
+    service.import_all().expect("publish claimed dependency graph");
+
+    let second = asset_dir.join("second.selectconsumer");
+    std::fs::write(&second, b"asset-dependency").expect("write second consumer");
+    let outcome = service
+        .import_file(&second)
+        .expect("import selected consumer of claimed importer source");
+    assert_eq!(outcome.source_path, "second.selectconsumer");
+    assert!(outcome.executed);
+
+    let snapshot = ProjectImportStore::open(&project_root).expect("open published generation");
+    let shared_key = acacia_asset::AssetKey::project("assets/shared.txt").unwrap();
+    let manifest = snapshot.manifest(&ImportTarget::default()).expect("target manifest");
+    assert!(manifest.get(&shared_key).is_none());
+    assert!(manifest.output(outcome.asset_id).is_some());
 }

@@ -88,7 +88,8 @@ savepoint, folds changes into `ImportOutcome`s and emits root
    and manifest it started with, and nothing is visible until commit.
 6. Changed declarations or inputs found by the second analysis fail the
    action with `InputsChanged` instead of publishing a mixed result.
-7. A claimed source has exactly one retained owner; cyclic claims fail
+7. A claimed source has exactly one retained owner, whose primary output
+   satisfies dependencies on that claimed source; cyclic claims fail
    planning.
 8. `RegistryValidationMode::Strict` rejects any registry entry the
    catalog cannot account for; `TolerateUnbound` forgives only entries

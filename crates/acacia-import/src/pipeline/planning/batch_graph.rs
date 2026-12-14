@@ -60,12 +60,16 @@ pub(super) fn build_batch_plan(
         ids.sort_by_key(AssetId::uuid);
         ids.dedup();
     }
+    let primary_ids = candidates
+        .iter()
+        .map(|candidate| candidate.planned.asset_id)
+        .collect::<Vec<_>>();
     let mut edges = BTreeSet::new();
 
     for (consumer, candidate) in candidates.iter_mut().enumerate() {
         let dependencies = candidate.planned.planning_action.asset_dependencies().to_vec();
         for dependency in dependencies {
-            let owner = resolve_dependency_owner(
+            let Some(owner) = resolve_dependency_owner(
                 dependency.asset_id(),
                 dependency.references(),
                 &index_by_source,
@@ -77,9 +81,13 @@ pub(super) fn build_batch_plan(
                 manifest,
                 project_root,
                 target,
-            )?;
-            let Some(producer) = owner else {
+            )?
+            else {
                 continue;
+            };
+            let (producer, expected_output) = match owner {
+                DependencyOwner::Direct(producer) => (producer, dependency.asset_id()),
+                DependencyOwner::ClaimOwner(producer) => (producer, primary_ids[producer]),
             };
             if producer == consumer {
                 return Err(planning_failure(
@@ -93,7 +101,7 @@ pub(super) fn build_batch_plan(
                 ));
             }
             edges.insert((producer, consumer));
-            candidate.planned.internal_dependencies.push(dependency.asset_id());
+            candidate.planned.internal_dependencies.push(expected_output);
         }
         candidate.planned.internal_dependencies.sort_by_key(AssetId::uuid);
         candidate.planned.internal_dependencies.dedup();
@@ -132,6 +140,18 @@ pub(super) fn build_batch_plan(
     })
 }
 
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(super) enum DependencyOwner {
+    Direct(usize),
+    ClaimOwner(usize),
+}
+
+#[derive(Default)]
+struct ResolvedOwners {
+    direct: BTreeSet<usize>,
+    claimed: BTreeSet<usize>,
+}
+
 #[allow(clippy::too_many_arguments)]
 fn resolve_dependency_owner(
     dependency: AssetId,
@@ -145,12 +165,12 @@ fn resolve_dependency_owner(
     manifest: &ImportManifest,
     project_root: &Path,
     target: &ImportTarget,
-) -> Result<Option<usize>, ImportFailure> {
-    let mut owners = BTreeSet::new();
+) -> Result<Option<DependencyOwner>, ImportFailure> {
+    let mut owners = ResolvedOwners::default();
     let mut missing_imported_source = None;
 
     if let Some(index) = index_by_primary.get(&dependency) {
-        owners.insert(*index);
+        owners.direct.insert(*index);
     }
     if let Some(claimed_source) = claimed_source_by_id.get(&dependency) {
         collect_source_owner(
@@ -212,8 +232,9 @@ fn resolve_dependency_owner(
         }
     }
 
-    if owners.len() > 1 {
-        let sources = owners
+    let all_owners = owners.direct.union(&owners.claimed).copied().collect::<BTreeSet<_>>();
+    if all_owners.len() > 1 {
+        let sources = all_owners
             .iter()
             .map(|index| {
                 index_by_source
@@ -233,8 +254,11 @@ fn resolve_dependency_owner(
             ),
         ));
     }
-    if let Some(owner) = owners.into_iter().next() {
-        return Ok(Some(owner));
+    if let Some(owner) = owners.direct.into_iter().next() {
+        return Ok(Some(DependencyOwner::Direct(owner)));
+    }
+    if let Some(owner) = owners.claimed.into_iter().next() {
+        return Ok(Some(DependencyOwner::ClaimOwner(owner)));
     }
     if let Some(source) = missing_imported_source {
         return Err(planning_failure(
@@ -251,13 +275,13 @@ fn collect_source_owner(
     index_by_source: &BTreeMap<AssetKey, usize>,
     claimed_candidates: &BTreeMap<AssetKey, AssetId>,
     claimed_owner_by_source: &BTreeMap<AssetKey, AssetKey>,
-    owners: &mut BTreeSet<usize>,
+    owners: &mut ResolvedOwners,
     missing_imported_source: &mut Option<AssetKey>,
 ) {
     if let Some(index) = index_by_source.get(source) {
-        owners.insert(*index);
+        owners.direct.insert(*index);
     } else if let Some(owner_source) = claimed_owner_by_source.get(source) {
-        owners.insert(
+        owners.claimed.insert(
             *index_by_source
                 .get(owner_source)
                 .expect("a retained claimed-source owner is present in the batch"),
