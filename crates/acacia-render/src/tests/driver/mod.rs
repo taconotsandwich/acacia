@@ -565,3 +565,135 @@ fn inter_output_work_compiles_without_an_output_and_restores_the_view_graph_afte
     assert!(!frame.graph.is_frame_scoped());
     assert!(!world.resource::<CurrentRenderCameraOutput>().capture);
 }
+
+#[test]
+fn output_render_extent_resolves_target_viewport_and_render_scale() {
+    let mut world = World::new();
+    let descriptor = RenderOutputDescriptor::default();
+    assert_eq!(output_render_extent(&mut world, &descriptor), None);
+
+    world.insert_resource(FrameTarget::imported(
+        crate::frame_target::FrameTargetKind::Swapchain,
+        GpuTextureId::PLACEHOLDER,
+        200,
+        100,
+        acacia_rhi::TextureFormat::Rgba8UnormSrgb,
+    ));
+    world.insert_resource(RenderTargetSettings {
+        render_scale: 0.5,
+        ..Default::default()
+    });
+    assert_eq!(output_render_extent(&mut world, &descriptor), Some((100, 50)));
+
+    let partial = RenderOutputDescriptor {
+        viewport: CameraViewport {
+            x: 0.25,
+            y: 0.5,
+            width: 0.5,
+            height: 0.25,
+        },
+        ..Default::default()
+    };
+    assert_eq!(output_render_extent(&mut world, &partial), Some((50, 13)));
+
+    let capture = RenderOutputDescriptor {
+        capture: true,
+        ..partial
+    };
+    assert_eq!(output_render_extent(&mut world, &capture), Some((100, 25)));
+
+    let missing_texture = RenderOutputDescriptor {
+        target_texture: Some(99),
+        ..Default::default()
+    };
+    assert_eq!(output_render_extent(&mut world, &missing_texture), None);
+}
+
+#[derive(Default)]
+struct GuardedPrepareCount(usize);
+
+impl Resource for GuardedPrepareCount {}
+
+fn increment_guarded_prepare_count(world: &mut World) {
+    world.resource_mut::<GuardedPrepareCount>().0 += 1;
+}
+
+struct ConditionalFeature {
+    id: &'static str,
+    active: bool,
+    draws: bool,
+}
+
+impl crate::feature::RenderFeature for ConditionalFeature {
+    fn id(&self) -> &'static str {
+        self.id
+    }
+
+    fn name(&self) -> &str {
+        self.id
+    }
+
+    fn build(&self, _graph: &mut RenderGraph, _world: &World) {}
+
+    fn is_active(&self) -> bool {
+        self.active
+    }
+
+    fn draws_in_output(&self, _world: &World) -> bool {
+        self.draws
+    }
+}
+
+#[test]
+fn feature_gated_output_preparers_run_only_when_their_feature_draws() {
+    let mut world = World::new();
+    world.insert_resource(GuardedPrepareCount::default());
+    let mut preparers = RenderOutputPreparers::default();
+    preparers.register(&["guarded"], increment_guarded_prepare_count);
+    world.insert_resource(preparers);
+    let target = frame_target();
+    let settings = RenderTargetSettings::default();
+
+    let mut run_with_pipeline = |pipeline: RenderPipeline| {
+        world.insert_resource(pipeline);
+        let mut graph = RenderGraph::new(64, 64);
+        let mut frame = RenderPipelineFrame::begin(&mut world, &mut graph, &target, &settings);
+        frame.render_output(&mut world, RenderOutputDescriptor::default());
+        world.resource::<GuardedPrepareCount>().0
+    };
+
+    assert_eq!(run_with_pipeline(pipeline_of("other")), 0);
+
+    let mut disabled = RenderPipeline::new();
+    disabled.add_feature(Box::new(ConditionalFeature {
+        id: "guarded",
+        active: true,
+        draws: true,
+    }));
+    disabled.set_feature_enabled("guarded", false);
+    assert_eq!(run_with_pipeline(disabled), 0);
+
+    let mut inactive = RenderPipeline::new();
+    inactive.add_feature(Box::new(ConditionalFeature {
+        id: "guarded",
+        active: false,
+        draws: true,
+    }));
+    assert_eq!(run_with_pipeline(inactive), 0);
+
+    let mut not_drawn = RenderPipeline::new();
+    not_drawn.add_feature(Box::new(ConditionalFeature {
+        id: "guarded",
+        active: true,
+        draws: false,
+    }));
+    assert_eq!(run_with_pipeline(not_drawn), 0);
+
+    let mut active_drawing = RenderPipeline::new();
+    active_drawing.add_feature(Box::new(ConditionalFeature {
+        id: "guarded",
+        active: true,
+        draws: true,
+    }));
+    assert_eq!(run_with_pipeline(active_drawing), 1);
+}

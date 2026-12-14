@@ -354,3 +354,26 @@ fn changing_text_selection_or_text_run_publishes_only_that_node() {
     assert_eq!(update.changed, vec![input]);
     assert!(update.removed.is_empty());
 }
+
+#[test]
+fn update_is_empty_only_when_neither_changed_nor_removed_has_entries() {
+    assert!(WindowAccessibilityUpdate::default().is_empty());
+
+    let mut exchange = WindowAccessibility::default();
+    let mut stated = tree(vec![
+        node(1, WindowAccessibilityRole::Window),
+        node(2, WindowAccessibilityRole::Button),
+    ]);
+    exchange.publish(PRIMARY_WINDOW_ID, stated.clone());
+    let first = exchange.take_update(PRIMARY_WINDOW_ID).expect("initial publish");
+    assert!(!first.is_empty());
+
+    stated.focus = Some(WindowAccessibilityNodeId(2));
+    exchange.publish(PRIMARY_WINDOW_ID, stated);
+    let focus_only = exchange.take_update(PRIMARY_WINDOW_ID).expect("focus change");
+    assert!(focus_only.is_empty());
+
+    exchange.publish(PRIMARY_WINDOW_ID, tree(vec![node(1, WindowAccessibilityRole::Window)]));
+    let removal = exchange.take_update(PRIMARY_WINDOW_ID).expect("node removal");
+    assert!(!removal.is_empty());
+}

@@ -524,3 +524,62 @@ fn orphan_pass_callback_never_invoked() {
     ));
     assert!(!dead_called.load(Ordering::SeqCst));
 }
+
+#[test]
+fn failing_render_pass_reports_its_graph_pass_label() {
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
+    let mut textures = TextureStore::new();
+    let mut buffers = BufferStore::new();
+    let mut pool = TexturePool::new();
+    let mut buffer_pool = BufferPool::new();
+    let pipelines = PipelineCache::new();
+    let bind_groups = BindGroupStore::new();
+    let samplers = SamplerCache::new();
+
+    let output_handle = textures.create(
+        &gpu,
+        &acacia_rhi::TextureDescriptor::new(
+            acacia_rhi::Extent3d {
+                width: 64,
+                height: 64,
+                depth_or_array_layers: 1,
+            },
+            acacia_rhi::TextureDimension::D2,
+            acacia_rhi::TextureFormat::Rgba8Unorm,
+            acacia_rhi::TextureUsages::RENDER_ATTACHMENT
+                | acacia_rhi::TextureUsages::COPY_SRC
+                | acacia_rhi::TextureUsages::TEXTURE_BINDING,
+        )
+        .with_label("output"),
+    );
+
+    let mut graph = RenderGraph::new(64, 64);
+    graph.import_texture("output", output_handle);
+    graph.add_pass("unpipelined_draw", |b| {
+        b.write_to("output");
+        b.set_execute(|ctx, _res| {
+            ctx.pass().draw(0..3, 0..1);
+        });
+    });
+    graph.set_output("output");
+
+    let error = graph
+        .execute(
+            &gpu,
+            &mut pool,
+            &mut buffer_pool,
+            &mut textures,
+            &mut buffers,
+            &pipelines,
+            &bind_groups,
+            &samplers,
+        )
+        .expect_err("drawing without a pipeline must fail submission validation");
+    let message = error.to_string();
+    assert!(
+        message.contains("render pass `unpipelined_draw`:"),
+        "expected failing render pass label in `{message}`"
+    );
+}
