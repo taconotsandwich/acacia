@@ -40,6 +40,12 @@ tween-allocations:
 tween-allocations-audio:
     env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-tween --no-default-features --features audio,script-bridge --test allocations --test integration --no-fail-fast -- audio
 
+# Camera adapter target sampling, completion, and allocation contracts.
+[private, group("tween"), group("general")]
+[metadata("id=tween.camera", "timeout=1200", "host=per-host", "kind=libtest", "packages=acacia-rendering2d,acacia-rendering3d")]
+tween-camera:
+    env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-tween --no-default-features --features camera-2d,camera-3d --test integration --test camera_allocations --no-fail-fast -- camera_targets:: camera_adapter_sampling_and_completion_allocate_nothing
+
 # Native libraries with the tween adapters, which tween.managed requires.
 [private, group("tween"), group("general")]
 [metadata("id=tween.managed-native-ffi", "timeout=1800", "host=per-host")]

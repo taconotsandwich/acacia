@@ -142,7 +142,7 @@ Package: `acacia-rendering`. Zone: tooling.
   Play presentation (`runtime`: `present`, GPU `runtime_present`).
 - Steps: `breadth.acacia-rendering-editor` (`import-worker`, `play-child`),
   `gpu.project-tests-viewport-capture`, `gpu.host-play-cpu`,
-  `gpu.render-frame-outcomes`.
+  `gpu.runtime-present`, `gpu.render-frame-outcomes`.
 
 ## Entry points
 

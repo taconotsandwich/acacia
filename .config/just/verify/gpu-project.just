@@ -88,3 +88,68 @@ gpu-editor-perf:
 [env("LP_NUM_THREADS", "0")]
 gpu-runtime-camera2d-jobs:
     cargo test --locked -p acacia-runtime --lib --no-default-features --features acacia-rendering2d -- tests::render_2d::runtime_2d_render_pipeline_draws_every_camera2d --exact
+
+# compute FFI GPU readback contracts
+[private, group("gpu")]
+[metadata("id=gpu.compute-ffi-readback", "timeout=300", "host=per-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
+[env("ACACIA_REQUIRE_GPU", "1")]
+[env("ACACIA_GPU_TEST_ADAPTER", "any")]
+[env("LP_NUM_THREADS", "0")]
+gpu-compute-ffi-readback:
+    cargo test -p acacia-compute-ffi --test integration --locked -- readback:: --nocapture
+
+# rendering FFI GPU readback and texture upload contracts
+[private, group("gpu")]
+[metadata("id=gpu.rendering-ffi-readback", "timeout=300", "host=per-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
+[env("ACACIA_REQUIRE_GPU", "1")]
+[env("ACACIA_GPU_TEST_ADAPTER", "any")]
+[env("LP_NUM_THREADS", "0")]
+gpu-rendering-ffi-readback:
+    cargo test -p acacia-rendering-ffi --test integration --locked -- readback:: --nocapture
+
+# Check runtime frame presentation.
+[private, group("gpu"), group("gpu-runtime")]
+[metadata("id=gpu.runtime-present", "timeout=600", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
+[env("ACACIA_REQUIRE_GPU", "1")]
+[env("ACACIA_GPU_TEST_ADAPTER", "any")]
+[env("LP_NUM_THREADS", "0")]
+gpu-runtime-present:
+    cargo test -p acacia-rendering-editor --no-default-features --features runtime --test integration --locked -- runtime_present:: --nocapture
+
+# editor environment3d World View GPU contracts
+[private, group("gpu")]
+[metadata("id=gpu.environment3d-viewport", "timeout=600", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
+[env("ACACIA_REQUIRE_GPU", "1")]
+[env("ACACIA_GPU_TEST_ADAPTER", "any")]
+[env("LP_NUM_THREADS", "0")]
+gpu-environment3d-viewport:
+    cargo test -p acacia-environment3d-editor --test integration --locked -- capture_convergence:: --nocapture
+
+# editor host model-thumbnail GPU contracts
+[private, group("gpu")]
+[metadata("id=gpu.host-model-thumbnails", "timeout=1200", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
+[env("ACACIA_REQUIRE_GPU", "1")]
+[env("ACACIA_GPU_TEST_ADAPTER", "any")]
+[env("LP_NUM_THREADS", "0")]
+gpu-host-model-thumbnails:
+    cargo test -p acacia-rendering3d-editor --features runtime,world-view --test integration --locked -- world_view_rendering_rendering3d::model_thumbnails::
+
+# rendering3d World View GPU contracts
+[private, group("gpu"), group("gpu-shell")]
+[metadata("id=gpu.rendering3d-viewport", "timeout=1200", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest", "packages=acacia-post,acacia-tweening")]
+[env("ACACIA_REQUIRE_GPU", "1")]
+[env("ACACIA_GPU_TEST_ADAPTER", "any")]
+[env("LP_NUM_THREADS", "0")]
+[metadata("fixtures=import-worker")]
+gpu-rendering3d-viewport: import-fixture-worker
+    cargo test -p acacia-rendering3d-editor --features runtime,world-view,tweening --test integration --locked -- world_view_ --skip world_view_rendering_rendering3d::model_thumbnails::
+
+# project test authoring mutation, undo, and scoped viewport capture
+[private, group("test-framework"), group("gpu")]
+[metadata("id=gpu.project-tests-editor-capture", "timeout=1800", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest", "packages=acacia-script-rs")]
+[env("ACACIA_REQUIRE_GPU", "1")]
+[env("ACACIA_GPU_TEST_ADAPTER", "any")]
+[env("LP_NUM_THREADS", "0")]
+[metadata("fixtures=import-worker")]
+gpu-project-tests-editor-capture: import-fixture-worker
+    cargo test -p acacia-rendering3d-editor --features runtime,project-tests --test integration --locked -- runtime_editor_capture::

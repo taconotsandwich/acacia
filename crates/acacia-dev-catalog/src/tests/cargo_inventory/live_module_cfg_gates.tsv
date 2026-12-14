@@ -226,10 +226,10 @@ acacia-tween-ffi	integration	ffi	+dimension-3d
 acacia-tween-ffi	integration	performance	+dimension-3d
 acacia-ui-paint	integration	shader_registry	+shader-authoring
 acacia-vfx-shader-aot	integration	vfx_depth_collision	+acacia-particles3d
-acacia-video	integration	video_presentation	+ui
 acacia-vfx-shader-aot	integration	vfx_fixture	+acacia-particles3d
 acacia-vfx-shader-aot	integration	vfx_parity_shared	any(+acacia-particles2d,+acacia-particles3d)
 acacia-vfx-shader-aot	integration	vfx_particles	+acacia-particles3d
 acacia-vfx-shader-aot	integration	vfx_particles_2d	+acacia-particles2d
+acacia-video	integration	video_presentation	+ui
 acacia-zone-editor	integration	runtime_integration	+runtime
 acacia-zone-editor	integration	shell_integration	+shell

@@ -50,7 +50,8 @@ Package: `acacia-compute`. Zone: runtime.
   truncating reads, readback without GPU resources.
 - `tests/integration/readback.rs`: round trips an unaligned buffer through
   GPU readback.
-- Steps: `breadth.acacia-compute-ffi`, `fast.bindgen-consistency`.
+- Steps: `breadth.acacia-compute-ffi`, `gpu.compute-ffi-readback`,
+  `fast.bindgen-consistency`.
 
 ## Entry points
 

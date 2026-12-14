@@ -138,8 +138,9 @@ Package: `acacia-rendering3d`. Zone: tooling.
   (`tweening`), `world_view_rendering_*` (`world-view`),
   `world_view_tweening_rendering3d`, and `runtime_editor_capture`
   (`project-tests`).
-- Steps: `breadth.acacia-rendering3d-editor`,
-  `formal.reachability.benchmark-workloads`.
+- Steps: `breadth.acacia-rendering3d-editor` (`.doc`, `.integration`),
+  `gpu.host-model-thumbnails`, `gpu.rendering3d-viewport` (`import-worker`),
+  `gpu.project-tests-editor-capture`, `formal.reachability.benchmark-workloads`.
 
 ## Entry points
 

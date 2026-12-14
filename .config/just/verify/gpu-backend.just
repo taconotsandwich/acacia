@@ -59,6 +59,16 @@ gpu-stress:
 gpu-wgpu-timestamps:
     cargo test --locked -p acacia-rhi-wgpu --lib timestamps::tests:: --
 
+# video surface presentation readback
+[private, group("gpu"), group("gpu-readback")]
+[metadata("id=gpu.video-presentation", "timeout=600", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest", "packages=acacia-ui")]
+[env("ACACIA_REQUIRE_GPU", "1")]
+[env("ACACIA_GPU_TEST_ADAPTER", "any")]
+[env("LP_NUM_THREADS", "0")]
+[env("ACACIA_VIDEO_PRESENTATION_ARTIFACT_DIR", justfile_directory() / "target/acacia-dev/video-presentation-readback")]
+gpu-video-presentation:
+    cargo test -p acacia-video --test integration --locked -- --ignored video_presentation:: --nocapture
+
 # GPU ordered backend recording contract
 [private, group("gpu")]
 [metadata("id=gpu.ordered-backend-recording", "timeout=300", "host=per-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]

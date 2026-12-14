@@ -49,6 +49,9 @@ explicit	breadth.acacia-render.shader	acacia-render.shader breadth tests	acacia-
 explicit	breadth.acacia-render2d.lighting	acacia-render2d.lighting breadth tests	acacia-render2d	test|-p|acacia-render2d|--no-default-features|--features|lighting-2d|--test|integration|--|light2d_mrt::	test:integration	600	none	none
 explicit	breadth.acacia-render2d.shader	acacia-render2d.shader breadth tests	acacia-render2d	test|-p|acacia-render2d|--no-default-features|--features|shader-authoring|--test|integration|--|shader_parse::	test:integration	600	none	none
 explicit	breadth.acacia-render3d.shader	acacia-render3d.shader breadth tests	acacia-render3d	test|-p|acacia-render3d|--no-default-features|--features|shader-authoring|--test|integration|--|shader_registry::	test:integration	600	none	none
+explicit	breadth.acacia-rendering3d-editor	acacia-rendering3d-editor unit breadth tests	acacia-rendering3d-editor	test|-p|acacia-rendering3d-editor|--features|runtime,world-view,tweening|--lib	lib	600	import-worker	none
+explicit	breadth.acacia-rendering3d-editor.doc	acacia-rendering3d-editor doctests	acacia-rendering3d-editor	test|-p|acacia-rendering3d-editor|--features|runtime,world-view,tweening|--doc	doc:acacia_rendering3d_editor	600	none	none
+explicit	breadth.acacia-rendering3d-editor.integration	acacia-rendering3d-editor CPU integration breadth tests	acacia-rendering3d-editor	test|-p|acacia-rendering3d-editor|--features|runtime,tweening|--test|integration|--|camera_status::|tween_preview::	test:integration	600	none	none
 explicit	breadth.acacia-script-cs.audio-processors	acacia-script-cs.audio-processors breadth tests	acacia-script-cs	test|-p|acacia-script-cs|--features|dotnet,acacia-audio,test-support|--test|script_lifecycle|--|audio_processors::	test:script_lifecycle	1800	none	dotnet-toolchain
 explicit	breadth.acacia-script-cs.nativeaot	acacia-script-cs.nativeaot breadth tests	acacia-script-cs	test|-p|acacia-script-cs|--features|dotnet,acacia-core|--test|integration|--|nativeaot_hosting::|--ignored	test:integration	1800	none	dotnet-toolchain
 explicit	breadth.acacia-script-cs.nativeaot-parity	acacia-script-cs.nativeaot-parity breadth tests	acacia-script-cs	test|-p|acacia-script-cs|--features|dotnet,acacia-core|--test|script_lifecycle|nativeaot_parity_scenario|--|--ignored|--exact	test:script_lifecycle	1800	none	dotnet-toolchain
@@ -120,7 +123,6 @@ default	-	-	acacia-project	-	-	300	none	none
 default	-	-	acacia-render	-	-	1200	none	gpu-adapter
 default	-	-	acacia-rendering-editor	test|-p|acacia-rendering-editor|--features|runtime,host,test-support,test-control,rendering3d-test-support,ui-test-support,import-worker-fixtures	-	1200	import-worker-play-child	gpu-adapter
 default	-	-	acacia-rendering2d-editor	test|-p|acacia-rendering2d-editor|--features|runtime,host,world-view,tweening	-	600	none	none
-default	-	-	acacia-rendering3d-editor	test|-p|acacia-rendering3d-editor|--features|runtime,world-view,tweening	-	600	import-worker	none
 default	-	-	acacia-runtime	-	-	600	none	dotnet-toolchain
 default	-	-	acacia-script-cs	test|-p|acacia-script-cs|--features|dotnet,dimension-3d	-	1800	none	dotnet-toolchain
 default	-	-	acacia-script-time	test|-p|acacia-script-time|--all-features	-	1200	none	none

@@ -50,7 +50,7 @@ Package: `acacia-environment3d`. Zone: tooling.
   capture convergence in the World View.
 - `acacia-acceptance` links the crate in
   `world_view_rendering2d_environment3d` (`world-view-environment3d-tests`).
-- Steps: `breadth.acacia-environment3d-editor`.
+- Steps: `breadth.acacia-environment3d-editor`, `gpu.environment3d-viewport`.
 
 ## Entry points
 

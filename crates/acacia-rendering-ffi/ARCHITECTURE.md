@@ -82,8 +82,8 @@ Package: `acacia-rendering`. Zone: runtime.
   and that `Texture` and `Shader` requests resolve to their declared ids.
 - `tests/integration/readback.rs`: GPU screen capture readback and image
   texture upload/oversize rejection through the FFI surface.
-- Steps: `breadth.acacia-rendering-ffi`; `fast.bindgen-consistency`
-  checks the generated bindings.
+- Steps: `breadth.acacia-rendering-ffi`, `gpu.rendering-ffi-readback`;
+  `fast.bindgen-consistency` checks the generated bindings.
 
 ## Entry points
 

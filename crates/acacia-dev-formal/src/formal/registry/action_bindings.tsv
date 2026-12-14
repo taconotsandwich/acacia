@@ -129,6 +129,6 @@ dogfood-runtime	exercise runtime asset server window keyboard and mouse APIs fro
 dogfood	send legal and illegal input	action.dogfood.send-legal-and-illegal-input	deferred	-
 dogfood	step read save load and build Linux and macOS artifacts	action.dogfood.step-read-save-load-and-build-linux-and-macos-artifacts	deferred	-
 dogfood	reject missing startup node file missing asset and broken script variants	action.dogfood.reject-missing-startup-node-file-missing-asset-and-broken-script-variants	deferred	-
-tween	compose and control native playback	action.tween.compose-and-control-native-playback	covered	formal.tween.allocations-audio;formal.tween.native;formal.tween.native-audio;formal.tween.native-material;formal.tween.native-material-color;formal.tween.native-ui
-tween	keep prepared playback allocation free	action.tween.keep-prepared-playback-allocation-free	covered	formal.tween.allocations;formal.tween.allocations-audio
+tween	compose and control native playback	action.tween.compose-and-control-native-playback	covered	formal.tween.allocations-audio;formal.tween.camera;formal.tween.native;formal.tween.native-audio;formal.tween.native-material;formal.tween.native-material-color;formal.tween.native-ui
+tween	keep prepared playback allocation free	action.tween.keep-prepared-playback-allocation-free	covered	formal.tween.allocations;formal.tween.allocations-audio;formal.tween.camera
 tween	execute the required native managed bridge	action.tween.execute-the-required-native-managed-bridge	covered	formal.tween.managed
