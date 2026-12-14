@@ -243,6 +243,7 @@ pub(crate) fn supports_windows(package: &str) -> Result<bool, String> {
         | "acacia-profiler"
         | "acacia-reflect"
         | "acacia-render"
+        | "acacia-render-integration"
         | "acacia-rendering-ffi"
         | "acacia-render2d"
         | "acacia-rendering2d-ffi"

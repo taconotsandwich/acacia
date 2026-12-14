@@ -301,6 +301,7 @@ members = [
     "crates/acacia-net-cdylib",
     "crates/acacia-net-derive",
     "crates/acacia-script-rs-derive",
+    "crates/acacia-render-integration",
     "crates/acacia-acceptance",
     "crates/acacia-acceptance/test-support/native-script-probe",
 ]
