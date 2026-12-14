@@ -1,3 +1,5 @@
+use acacia_asset::{ImportValidateSettingsRequest, ImporterSettings};
+
 use super::*;
 
 struct Fixture(SharedProcess);
@@ -75,9 +77,11 @@ fn worker_cleanup_does_not_join_a_driver_that_keeps_waiting() {
 
 #[test]
 fn failed_handshake_stops_driver_while_the_command_sender_remains_open() {
+    // Keep stdin open until the driver drops it so `write_shared_session_token`
+    // does not race with child exit (`BrokenPipe`) before `read_worker_hello`.
     let (mut child, containment) = ProcessContainment::spawn(
         Command::new("sh")
-            .args(["-c", "printf malformed"])
+            .args(["-c", "printf malformed; cat >/dev/null"])
             .stdin(Stdio::piped())
             .stdout(Stdio::piped()),
     )
@@ -92,8 +96,7 @@ fn failed_handshake_stops_driver_while_the_command_sender_remains_open() {
         termination_error: None,
     })));
     let (commands_tx, commands_rx) = mpsc::channel();
-    let (startup_tx, startup_rx) = mpsc::sync_channel(1);
-    let (finished_tx, finished_rx) = mpsc::channel();
+    let (startup_tx, startup_rx) = mpsc::sync_channel(0);
     let driver = std::thread::spawn(move || {
         run_driver(
             stdin,
@@ -112,16 +115,29 @@ fn failed_handshake_stops_driver_while_the_command_sender_remains_open() {
             .unwrap(),
             "test-worker".into(),
         );
-        let _ = finished_tx.send(());
     });
-    let startup = startup_rx.recv_timeout(Duration::from_secs(2));
-    let stopped = finished_rx.recv_timeout(Duration::from_secs(1));
-    // Release the sender even on regression, then join before reporting it.
-    drop(commands_tx);
-    drop(startup_rx);
+    let startup = startup_rx.recv();
+    let (reply_tx, reply_rx) = mpsc::sync_channel(1);
+    drop(reply_rx);
+    let accepted_command = commands_tx
+        .send(DriverCommand::Invoke {
+            importer_id: "test-importer".into(),
+            request: Box::new(ImporterRequest::ValidateSettings(ImportValidateSettingsRequest {
+                settings: ImporterSettings::empty(),
+            })),
+            target: ImportTarget::default(),
+            reply: reply_tx,
+        })
+        .is_ok();
+    if accepted_command {
+        drop(commands_tx);
+    }
     driver.join().unwrap();
-    assert!(matches!(startup, Ok(Err(WorkerStartupError::ReadHello { .. }))));
-    assert!(stopped.is_ok(), "failed handshake kept accepting commands");
+    assert!(
+        matches!(startup, Ok(Err(WorkerStartupError::ReadHello { .. }))),
+        "unexpected startup result: {startup:?}"
+    );
+    assert!(!accepted_command, "failed handshake kept accepting commands");
 }
 
 #[test]
