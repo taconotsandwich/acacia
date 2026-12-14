@@ -480,10 +480,16 @@ keys = ["project://assets/sound.b"]
     server.add_catalog(catalog);
 
     let handle = server.load_from_bytes::<TextAsset>(id, b"old");
+    assert_eq!(handle.state(), AssetState::Loaded);
     assert_eq!(handle.get().unwrap().content, "b:old");
+    let _ = server.drain_events();
 
     server.perform_reload(id, b"new").unwrap();
+    assert_eq!(handle.state(), AssetState::Loaded);
     assert_eq!(handle.get().unwrap().content, "b:new");
+    let events = server.drain_events();
+    assert_eq!(events.len(), 1);
+    assert!(matches!(events[0], AssetEvent::Reloaded { id: event_id } if event_id == id));
 }
 
 #[test]
@@ -610,10 +616,19 @@ keys = ["project://assets/asset.txt"]
     assert_eq!(handle.state(), AssetState::Loaded);
     assert_eq!(handle.get().unwrap().content, "old");
     let events = server.drain_events();
-    assert!(events
-        .iter()
-        .all(|event| !matches!(event, AssetEvent::Reloaded { id: event_id } if *event_id == id)));
-    assert!(events.iter().any(
-        |event| matches!(event, AssetEvent::ReloadFailed { id: event_id, .. } if *event_id == id)
-    ));
+    assert_eq!(events.len(), 1);
+    match &events[0] {
+        AssetEvent::ReloadFailed { id: event_id, error } => {
+            assert_eq!(*event_id, id);
+            assert!(matches!(
+                &**error,
+                AssetError::TypeMismatch {
+                    id: inner_id,
+                    requested,
+                    actual,
+                } if *inner_id == id && requested == "TextAsset" && actual == "OtherAsset"
+            ));
+        }
+        other => panic!("expected ReloadFailed event, got {other:?}"),
+    }
 }
