@@ -314,8 +314,6 @@ mod runtime_editor_capture;
 mod runtime_present;
 #[cfg(all(unix, feature = "package-parity"))]
 mod runtime_ui;
-#[cfg(all(unix, feature = "acacia-editor", feature = "acacia-video"))]
-mod video_presentation;
 
 #[cfg(all(feature = "acacia-ui", feature = "acacia-video"))]
 mod ui_video_source;

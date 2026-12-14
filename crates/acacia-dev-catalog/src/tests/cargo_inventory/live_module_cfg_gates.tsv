@@ -74,7 +74,6 @@ acacia-acceptance	integration	timeline_rendering	all(+acacia-editor,+acacia-rend
 acacia-acceptance	integration	ui_ux_snapshots	all(+acacia-rendering3d,+acacia-ui,+import-worker-fixtures)
 acacia-acceptance	integration	ui_video_source	all(+acacia-ui,+acacia-video)
 acacia-acceptance	integration	uniform_sky	+acacia-rendering3d
-acacia-acceptance	integration	video_presentation	all(+acacia-editor,+acacia-video)
 acacia-acceptance	integration	water_physics3d	all(+acacia-physics3d,+acacia-water)
 acacia-acceptance	integration	world_view_editor_rendering3d	all(+acacia-editor,+acacia-rendering3d,+world-view-tests)
 acacia-acceptance	integration	world_view_rendering2d_environment3d	all(+acacia-environment3d,+acacia-rendering2d,+world-view-environment3d-tests,+world-view-rendering2d-tests)
@@ -230,6 +229,7 @@ acacia-tween-ffi	integration	ffi	+dimension-3d
 acacia-tween-ffi	integration	performance	+dimension-3d
 acacia-ui-paint	integration	shader_registry	+shader-authoring
 acacia-vfx-shader-aot	integration	vfx_depth_collision	+acacia-particles3d
+acacia-video	integration	video_presentation	+ui
 acacia-vfx-shader-aot	integration	vfx_fixture	+acacia-particles3d
 acacia-vfx-shader-aot	integration	vfx_parity_shared	any(+acacia-particles2d,+acacia-particles3d)
 acacia-vfx-shader-aot	integration	vfx_particles	+acacia-particles3d

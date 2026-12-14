@@ -132,15 +132,15 @@ only tests call `install_backends`, so playback decodes with rav1d.
   the generator from `ACACIA_VIDEO_FIXTURE_GENERATOR_PATH` with `--large`.
   `tests/installed_backends.rs` and `tests/late_backend_install.rs` are
   binaries of their own because installation is process-wide.
+- `tests/integration/`: authoring manifest; `#[ignore]`d `video_presentation` (`ui`).
 - `src/decode/fixtures/`: the WebM matrix, its rav1d `references` and
   the importer's `author` media, written by `acacia-video-fixtures`, and
   two committed MP4 clips in `contracts`.
 - Steps (no breadth step): `video.playback-core` after
   `video.fixture-generator`; `video.packed-lifecycle`;
   `isolation.video-featureless-lint`, `isolation.video-ui-only-lint`,
-  `isolation.video-audio-only-lint`; through other crates
-  `gpu.video-presentation`, `video.packaged-contract`,
-  `video.decode-conformance`. Benchmarks: the `video` set.
+  `isolation.video-audio-only-lint`; through `gpu.video-presentation`,
+  `video.packaged-contract`, `video.decode-conformance`. Benchmarks: `video`.
 
 ## Entry points
 

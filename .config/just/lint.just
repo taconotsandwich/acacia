@@ -369,6 +369,7 @@ _lint-runtime *args:
         --features acacia-tween-ffi/dimension-3d \
         --features acacia-tween/profiler \
         --features acacia-ui-paint/shader-authoring \
+        --features acacia-video/ui \
         --features acacia-video-fixtures/generator \
         --features acacia-vfx-shader-aot/acacia-particles2d \
         --features acacia-vfx-shader-aot/acacia-particles3d \

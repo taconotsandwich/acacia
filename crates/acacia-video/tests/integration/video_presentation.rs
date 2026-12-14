@@ -31,7 +31,7 @@ use frames::{
     BT601_PRIMARIES, BT709_PRIMARIES, FULL_RANGE, LIMITED_RANGE, NON_SQUARE_PIXELS, TEN_BIT, decode_first_frame,
     flat_frame, open_fixture_decoder, poster, ramp_frame, with_odd_width,
 };
-use harness::{Presenter, channels_match, native_gpu};
+use harness::{Presenter, channels_match, native_gpu, ui_shader_library};
 use reference::{assert_pixels_match, cpu_reference};
 
 #[derive(Clone, Copy)]
@@ -116,7 +116,7 @@ fn decoded_fixture_matrix_survives_ui_presentation() {
     let tolerance = |hardware: u8| {
         if software { SOFTWARE_TOLERANCE } else { hardware }
     };
-    let shaders = acacia_editor_shaders::editor_shader_library();
+    let shaders = ui_shader_library(&gpu);
     let formats = [TextureFormat::Rgba8Unorm, TextureFormat::Rgba8UnormSrgb];
     let mut measured = [0u8; COLOR_FIXTURES.len() + 2];
 
@@ -215,7 +215,7 @@ fn a_flat_frame_presents_the_colour_the_decoder_would_compute() {
     let Some(gpu) = native_gpu() else {
         return;
     };
-    let shaders = acacia_editor_shaders::editor_shader_library();
+    let shaders = ui_shader_library(&gpu);
     let base = poster();
 
     // Black, white, mid grey, and the three primaries at their limited-range
@@ -279,7 +279,7 @@ fn a_source_outside_the_output_space_presents_what_the_decoder_would_compute() {
     let Some(gpu) = native_gpu() else {
         return;
     };
-    let shaders = acacia_editor_shaders::editor_shader_library();
+    let shaders = ui_shader_library(&gpu);
     let base = poster();
 
     // Spread across the ramp rather than at its ends: a transfer curve is
@@ -349,7 +349,7 @@ fn a_rotated_source_presents_turned_by_the_sampler() {
     let Some(gpu) = native_gpu() else {
         return;
     };
-    let shaders = acacia_editor_shaders::editor_shader_library();
+    let shaders = ui_shader_library(&gpu);
     let base = poster();
     const WIDTH: u32 = 16;
     const HEIGHT: u32 = 8;
@@ -420,7 +420,7 @@ fn a_stream_that_changes_resolution_presents_every_size() {
     let Some(gpu) = native_gpu() else {
         return;
     };
-    let shaders = acacia_editor_shaders::editor_shader_library();
+    let shaders = ui_shader_library(&gpu);
     let base = poster();
     let mut presenter = Presenter::new(&gpu, &shaders, TextureFormat::Rgba8Unorm);
 
