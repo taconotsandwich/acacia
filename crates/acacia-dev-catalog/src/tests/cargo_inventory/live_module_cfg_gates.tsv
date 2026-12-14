@@ -52,7 +52,6 @@ acacia-acceptance	integration	rig	all(+acacia-animation3d,+import-worker-fixture
 acacia-acceptance	integration	route_registry	all(+acacia-animation3d,+acacia-graph,+acacia-terrain2d,+acacia-tilemap3d,any(+acacia-navigation2d,+acacia-navigation3d))
 acacia-acceptance	integration	runtime_capture	+project-tests
 acacia-acceptance	integration	runtime_configuration	+package-parity
-acacia-acceptance	integration	runtime_editor_capture	+project-tests
 acacia-acceptance	integration	runtime_hydration	all(+acacia-rendering3d,+package-parity)
 acacia-acceptance	integration	runtime_ui	+package-parity
 acacia-acceptance	integration	shader_library	+acacia-rendering
@@ -81,15 +80,12 @@ acacia-acceptance	integration	world_view_rendering3d_animation3d	all(+acacia-ani
 acacia-acceptance	integration	world_view_rendering3d_ui	all(+acacia-rendering3d,+acacia-ui,+world-view-tests)
 acacia-acceptance	integration	world_view_rendering_dimensions	all(+acacia-rendering2d,+acacia-rendering3d,+world-view-rendering2d-tests)
 acacia-acceptance	integration	world_view_rendering_navigation3d	all(+acacia-navigation3d,+acacia-rendering,+world-view-navigation3d-tests)
-acacia-acceptance	integration	world_view_rendering_post	all(+acacia-post,+acacia-rendering,+world-view-post-tests)
 acacia-acceptance	integration	world_view_rendering_rendering2d	all(+acacia-rendering,+acacia-rendering2d,+world-view-rendering2d-tests)
-acacia-acceptance	integration	world_view_rendering_rendering3d	all(+acacia-rendering,+acacia-rendering3d,+world-view-tests)
 acacia-acceptance	integration	world_view_rendering_terrain2d	all(+acacia-rendering,+acacia-terrain2d,+world-view-terrain2d-tests)
 acacia-acceptance	integration	world_view_rendering_tilemap	all(+acacia-rendering,+acacia-tilemap,+world-view-tilemap-tests)
 acacia-acceptance	integration	world_view_rendering_tilemap3d	all(+acacia-rendering,+acacia-tilemap3d,+world-view-tilemap3d-tests)
 acacia-acceptance	integration	world_view_rendering_ui	all(+acacia-rendering,+acacia-ui,+world-view-tests)
 acacia-acceptance	integration	world_view_tilemap_rendering3d	all(+acacia-rendering3d,+acacia-tilemap,+world-view-tilemap-tests)
-acacia-acceptance	integration	world_view_tweening_rendering3d	all(+acacia-rendering3d,+acacia-tweening,+world-view-tests)
 acacia-animation3d-editor	integration	host	all(+graph,+host)
 acacia-animation3d-editor	integration	shell	all(+animation2d,+shell)
 acacia-animation3d-editor	integration	world_view	+world-view
@@ -155,7 +151,11 @@ acacia-render2d	integration	light2d_mrt	+lighting-2d
 acacia-render2d	integration	pipeline_registration	+render
 acacia-render2d	integration	shader_parse	+shader-authoring
 acacia-render3d	integration	shader_registry	+shader-authoring
+acacia-rendering3d-editor	integration	runtime_editor_capture	+project-tests
 acacia-rendering3d-editor	integration	tween_preview	+tweening
+acacia-rendering3d-editor	integration	world_view_rendering_post	+world-view
+acacia-rendering3d-editor	integration	world_view_rendering_rendering3d	+world-view
+acacia-rendering3d-editor	integration	world_view_tweening_rendering3d	all(+tweening,+world-view)
 acacia-rendering3d-shader-aot	integration	cloth_output	+acacia-cloth
 acacia-rendering3d-shader-aot	integration	deform_harness	any(+acacia-animation3d,+acacia-cloth)
 acacia-rendering3d-shader-aot	integration	mesh_deform	+acacia-animation3d

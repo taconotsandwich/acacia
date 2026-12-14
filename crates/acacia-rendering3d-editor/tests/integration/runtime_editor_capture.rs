@@ -79,11 +79,11 @@ fn captures_authoring_mutations_and_undo_from_each_scoped_viewport() {
     crate::initialize_editor_registry();
     for _ in 0..2 {
         let project = tempfile::tempdir().unwrap();
-        std::fs::write(
-            project.path().join("acacia.toml"),
-            "[engine.packages]\nenabled = [\"acacia-rendering3d\", \"acacia-script-rs\"]\n",
-        )
-        .unwrap();
+        acacia_editor_runtime::test_support::write_test_manifest(
+            project.path(),
+            &["acacia-rendering3d", "acacia-script-rs"],
+            "",
+        );
         EditorSession::create_project(project.path().join("fixture"), None).unwrap();
         let original = EditorSession::open_project(project.path().join("fixture"), None)
             .unwrap()

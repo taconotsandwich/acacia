@@ -446,8 +446,10 @@ _lint-editor *args:
         --features acacia-behavior-editor/runtime \
         --features acacia-persistence-editor/runtime \
         --features acacia-rendering2d-editor/runtime \
+        --features acacia-rendering3d-editor/project-tests \
         --features acacia-rendering3d-editor/runtime \
         --features acacia-rendering3d-editor/tweening \
+        --features acacia-rendering3d-editor/world-view \
         --features acacia-rendering-editor/runtime \
         --features acacia-graph-editor/host \
         --features acacia-graph-editor/shell \

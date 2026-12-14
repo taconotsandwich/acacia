@@ -303,8 +303,6 @@ mod render_frame;
 mod runtime_capture;
 #[cfg(all(unix, feature = "package-parity"))]
 mod runtime_configuration;
-#[cfg(all(unix, feature = "project-tests"))]
-mod runtime_editor_capture;
 #[cfg(all(unix, feature = "package-parity"))]
 mod runtime_ui;
 
@@ -317,13 +315,6 @@ mod ui_video_source;
     feature = "acacia-rendering3d"
 ))]
 mod ui_ux_snapshots;
-
-#[cfg(all(
-    feature = "world-view-tests",
-    feature = "acacia-rendering",
-    feature = "acacia-rendering3d"
-))]
-mod world_view_rendering_rendering3d;
 
 #[cfg(all(
     feature = "world-view-rendering2d-tests",
@@ -345,13 +336,6 @@ mod world_view_tilemap_rendering3d;
     feature = "acacia-rendering2d"
 ))]
 mod world_view_rendering_rendering2d;
-
-#[cfg(all(
-    feature = "world-view-post-tests",
-    feature = "acacia-rendering",
-    feature = "acacia-post"
-))]
-mod world_view_rendering_post;
 
 #[cfg(all(feature = "world-view-tests", feature = "acacia-rendering", feature = "acacia-ui"))]
 mod world_view_rendering_ui;
@@ -416,13 +400,6 @@ mod world_view_rendering3d_animation3d;
     feature = "acacia-rendering3d"
 ))]
 mod world_view_editor_rendering3d;
-
-#[cfg(all(
-    feature = "world-view-tests",
-    feature = "acacia-tweening",
-    feature = "acacia-rendering3d"
-))]
-mod world_view_tweening_rendering3d;
 
 #[path = "../support/editor_registry.rs"]
 mod editor_registry;
