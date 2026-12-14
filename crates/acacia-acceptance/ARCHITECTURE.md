@@ -1,18 +1,16 @@
 # acacia-acceptance
 
-The Gherkin acceptance harness: reviewed scenario corpus, cucumber partition
-runner, `acacia-validation` qualification, and cross-package integration
-tests.
+The Gherkin acceptance harness and cross-package integration tests.
 
 Package: none. Zone: dev.
 
 ## Responsibilities
 
-- Owns the feature contract (`tests/features`), scenario tags/steps, and
-  checked-in `ScenarioCatalog`.
-- Runs `ExecutionTarget` scenarios through adapters (runtime, CLI, cargo,
-  import, editor, GPU, loopback, .NET, platform builds) and oracles, writes
-  per-partition evidence, and qualifies partitions, catalogs, and summaries.
+- Owns `tests/features`, scenario tags/steps, isolated fixtures, host
+  capability probes, and scenario adapters/drivers.
+- Runs `ExecutionTarget` scenarios selected by environment variables through
+  adapters (runtime, CLI, cargo, import, editor, GPU, loopback, .NET, platform
+  builds), oracles, and direct assertion drivers.
 - Hosts cross-package integration tests, GPU frame and sprite benchmarks.
 
 ## Layout
@@ -20,15 +18,10 @@ Package: none. Zone: dev.
 | Module | Responsibility |
 |---|---|
 | `src/lib.rs` | `AcceptanceWorld`, the default feature, fixture and sample paths |
-| `contract` | `load_features`, `validate_feature_suite`, `review_feature_corpus`; `ScenarioMetadata`, `AcceptanceEnvironment`, `AutomationMode`, `PlatformTarget`, `ScenarioAdapter`, the tag schema and step definitions |
-| `src/contract/catalog.rs`, `src/contract/catalog/` | `ScenarioCatalog`, `checked_in_scenario_catalog` (`src/contract/catalog/checked_in/`), `ReviewedFeatureCorpus` and its digest, evidence authority |
-| `src/contract/execution.rs`, `src/contract/execution/` | `ExecutionPartition`, `ExecutionTarget`, runner capabilities, host capability probes and the `CapabilityExecutionPlan` |
-| `feature_identity`, `fixture` | `FeatureCorpusSnapshot`; `resolve_scenario_fixtures`, `FixtureIdentity` and isolated fixture workspaces |
-| `scenario` | `ScenarioScope`, the adapters (`src/scenario/adapters/`), oracles, child-process registry and containment, and one reviewed driver per scenario family |
-| `evidence` | `ScenarioEvidenceCollector`, `AutomatedEvidenceReport`, `AutomatedEvidenceEnvelope`, observations, negative controls, manual evidence, `EVIDENCE_ENV`, `FINAL_MARKER` |
-| `qualification` | `qualify_acceptance_report`, `AcceptanceQualification`, `AcceptanceRunAuthoritySeed`, published evidence and the acceptance catalog digest |
-| `partition_check`, `catalog_check`, `summary` | The binary's `partition`, `catalog` and `summary` commands |
-| `bounded_file`, `bounded_wasm`, `executable_artifact`, `dotnet_tooling` | Bounded no-follow reads, core wasm preflight, captured tool executables, the .NET tooling the gate runs against |
+| `host_probe` | `load_features`, `parse_feature_metadata`, `ScenarioMetadata`, `AcceptanceEnvironment`, `AutomationMode`, `PlatformTarget`, `ExecutionTarget`, `ScenarioId`, `ScenarioExecutionId`, tag parsing, host capability probes, and `CapabilityExecutionPlan` |
+| `fixture` | `resolve_scenario_fixtures`, `FixtureIdentity`, `FixtureSourceKind`, `FixtureWorkspace` and isolated fixture workspaces |
+| `scenario` | `ScenarioPlan`, `ScenarioScope`, the adapters (`src/scenario/adapters/`), oracles, child-process registry and containment, and one driver per scenario family |
+| `bounded_file`, `bounded_wasm`, `executable_artifact`, `dotnet_tooling` | Bounded no-follow reads, core wasm preflight, local content digests, captured tool executables, the .NET tooling the gate runs against |
 | `linked_packages` | `LINKED_PACKAGES` and the package editors registered with the editor registry, generated from the package catalog |
 | `build.rs` | Retains the cargo and rustc paths and identities, host target, cargo home and target root; exports the `acacia_*` symbols on Linux and Windows |
 
@@ -40,56 +33,39 @@ and `benches/`.
 ## Key types
 
 - `AcceptanceWorld`: the cucumber world of one scenario: its
-  `ScenarioScope` (plan, evidence draft, adapters, child processes), the
-  world document and its read-back snapshot, the frame and the reviewed
-  drivers.
-- `ScenarioMetadata`: a scenario's requirement, criticality, oracle class
-  and independence, automation, clock and randomness control,
-  environment, platform target, adapters and capabilities.
-- `ReviewedFeatureCorpus`: the feature corpus reviewed against the
-  checked-in catalog and bound by its digest.
-- `ExecutionPartition`: the approved scenario executions of one target.
-- `AcceptanceQualification`: the target, the acceptance
-  `ValidationCatalog`, the `EvidenceBundle` and its `CatalogAssessment`.
+  `ScenarioScope` (plan, fixture, adapters, child processes), the world
+  document and its read-back snapshot, the frame and the scenario drivers.
+- `ScenarioMetadata`: a scenario's execution identity, outline cases,
+  automation, clock and randomness control, environment, platform target,
+  adapters and capabilities.
+- `ExecutionTarget` and `CapabilityExecutionPlan`: execution environment
+  filter and preflighted host capability decisions per scenario.
 
 ## Flow
 
-1. The `acceptance` runner captures the corpus, validates it against the
-   step definitions and reviews it against the checked-in catalog.
-2. It builds the partition named by `ACACIA_ACCEPTANCE_AUTOMATION`,
-   `ACACIA_ACCEPTANCE_ENVIRONMENT` and `ACACIA_ACCEPTANCE_TARGET`, probes
-   host capabilities, plans the capability environment, resolves fixtures
-   and captures the run authority.
-3. It materializes the reviewed corpus for execution and runs the
-   scenarios of the partition; each scenario installs its plan in the
-   world's scope before and completes its evidence after.
-4. The collector finishes the report, fixture revalidation is recorded,
-   and the qualified report is published to the path in `EVIDENCE_ENV`;
-   the process exits non-zero unless the partition passed.
-5. `partition` checks that document, and `catalog` checks the headless,
-   network, editor, gpu, managed, android-arm64 and web-wasm32 documents
-   together.
+1. The `acceptance` runner verifies rejection controls and resolves the
+   `ExecutionTarget` named by `ACACIA_ACCEPTANCE_AUTOMATION`,
+   `ACACIA_ACCEPTANCE_ENVIRONMENT` and `ACACIA_ACCEPTANCE_TARGET`.
+2. It loads and expands `.feature` files, parses `ScenarioMetadata`, probes
+   host capabilities, builds `CapabilityExecutionPlan`, and resolves fixture
+   identities.
+3. It filters scenarios matching the target whose required capabilities are
+   available, installing `ScenarioPlan` before each scenario and tearing down
+   `ScenarioScope` after.
+4. Each `Then` driver asserts its expectations directly; the process exits
+   non-zero if any step failed, skipped, or failed teardown.
 
 ## Invariants and decisions
 
-1. Only scenarios whose catalog entry is `Approved` enter a partition.
-2. The runner executes the bytes it reviewed: the materialized corpus
-   must have the reviewed digest, or the run stops.
-3. Scenarios run one at a time on one thread through
+1. Scenarios run one at a time on one thread through
    `futures::executor::block_on`, because the world owns a runtime play
    backend that is not `Send`.
-4. A catalog is nonempty and its scenario, evidence, oracle,
-   negative-control and mutation ids are unique.
-5. `partition` accepts only a document for the named target that reports
-   success and qualifies against the live repository.
-6. `catalog` takes exactly its seven ordered partition documents, each a
-   regular file of at most 16 MiB that does not change while it is read.
-7. The library builds only with `harness`, so a test that spans two
+2. The library builds only with `harness`, so a test that spans two
    packages links neither the harness nor the packages it drives.
-8. A platform build runs the executables its toolchain probe retained,
+3. A platform build runs the executables its toolchain probe retained,
    identity-checked before each child. The Web toolchain needs the `clang`
    first on PATH, which its lease hands cc-rs as `CC_wasm32_unknown_unknown`.
-9. A role executable (`RequiredExecutableArtifact`) is read under
+4. A role executable (`RequiredExecutableArtifact`) is read under
    `MAX_SHIPPED_EXECUTABLE_BYTES` and staged into a `Bundle::prefix` layout
    (`bin/` and `lib/` via `native_libs_dir`, staging shared libraries with
    `acacia-native-libs`); a toolchain program (`ExecutableFileIdentity`) is
@@ -99,7 +75,7 @@ and `benches/`.
 
 ## Dependencies
 
-- `acacia-validation` (catalogs, evidence bundles, assessment),
+- `acacia-validation` (`target_runtime` protocol and digests),
   `acacia-process-supervisor` (containment), `acacia-editor-protocol` and
   the package editors, `acacia-script-rs`, `acacia-script-cs`,
   `acacia-acceptance-native-script-probe`; with `harness`, `acacia-build`
@@ -110,8 +86,8 @@ and `benches/`.
 
 ## Features
 
-- `harness`: the library, the binary and the `acceptance` runner, with
-  the packages the scenarios link.
+- `harness`: the library and the `acceptance` runner, with the packages the
+  scenarios link.
 - `facade`: the `acacia` facade for tests that install packages through
   it, with authoring builds of the packages it serializes.
 - `default`: `harness`, `facade` and the engine package features, whose
@@ -124,10 +100,9 @@ and `benches/`.
 
 ## Testing
 
-- `src/tests/`: bounded reads and wasm, the catalog and partition checks,
-  contract, evidence, executable artifacts, feature identity, fixtures,
-  qualification, scenario and summary.
-- `tests/integration/`: `feature_contract` and the cross-package modules.
+- `src/tests/`: bounded reads and wasm, host probes, executable artifacts,
+  fixtures, and scenario adapters, oracles, and drivers.
+- `tests/integration/`: cross-package integration modules.
   Behavior editor fixtures use the schema declared by `acacia-behavior`.
 - No verifier step builds or runs the crate or
   `acacia-acceptance-native-script-probe`: both are in acacia-dev-catalog's
@@ -139,7 +114,6 @@ and `benches/`.
 
 ## Entry points
 
-- The `acacia-acceptance` binary: `partition`, `catalog`, `summary`.
 - The `acceptance` test target, a custom cucumber main.
-- Library: `AcceptanceWorld`, `checked_in_scenario_catalog`,
-  `qualify_acceptance_report`, `acceptance_summary`.
+- Library: `AcceptanceWorld`, `host_probe` metadata/probe/planning APIs,
+  fixture resolution, and `ScenarioScope`.

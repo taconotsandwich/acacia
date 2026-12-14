@@ -1,6 +1,5 @@
 use std::{collections::BTreeSet, path::Path};
 
-use acacia_validation::EvidenceDigest;
 use serde::{
     Deserialize, Deserializer, Serialize,
     de::{self, DeserializeSeed, SeqAccess, Visitor},
@@ -10,6 +9,7 @@ use super::{
     artifact::PlatformBuildArtifact,
     inventory::{file, read_file, strict_relative_path},
 };
+use crate::executable_artifact::ContentDigest;
 
 const BUNDLE_ROOT: &str = "builds/web/release/bundle";
 use acacia_build::build::WEB_ASSET_MANIFEST_VERSION;
@@ -33,7 +33,7 @@ struct WebAssetManifest {
 struct WebAssetManifestEntry {
     path: String,
     byte_length: u64,
-    digest: EvidenceDigest,
+    digest: ContentDigest,
 }
 
 fn deserialize_manifest_entries<'de, D>(deserializer: D) -> Result<Vec<WebAssetManifestEntry>, D::Error>
@@ -183,7 +183,7 @@ mod tests {
         WebAssetManifestEntry {
             path: path.to_owned(),
             byte_length: bytes.len() as u64,
-            digest: EvidenceDigest::from_bytes(bytes),
+            digest: ContentDigest::from_bytes(bytes),
         }
     }
 
@@ -208,7 +208,7 @@ mod tests {
         );
 
         let mut wrong_digest = reviewed.clone();
-        wrong_digest.files[0].digest = EvidenceDigest::from_bytes(b"wrong");
+        wrong_digest.files[0].digest = ContentDigest::from_bytes(b"wrong");
         assert!(
             qualify_manifest(&wrong_digest, &reviewed.files)
                 .unwrap_err()

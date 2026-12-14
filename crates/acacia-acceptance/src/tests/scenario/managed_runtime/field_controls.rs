@@ -1,7 +1,6 @@
 use std::ptr;
 
 use acacia_script_cs::{StatusCode, hosting::runtime::ScriptingError, types::FfiScriptTypeId};
-use acacia_validation::EvidenceDigest;
 use serde::Serialize;
 use {
     acacia_script_fields::{PendingScriptFields, ScriptReferenceFieldRegistry, field_map::FieldMapResource},
@@ -14,6 +13,7 @@ use super::{
     fields::{SWAPPED_FIELD_FINGERPRINT, WRONG_FIELD_FINGERPRINT},
     runtime::{FIELD_SCRIPT_NAME, ManagedRuntimeHarness},
 };
+use crate::executable_artifact::ContentDigest;
 use crate::scenario::reviewed_managed::ManagedNegativeControlArtifact;
 
 const CALLBACK_BITS: [u16; 8] = [1, 2, 4, 8, 16, 32, 64, 128];
@@ -314,7 +314,7 @@ fn native_state_digest(
     entity: acacia_core::Entity,
     target_type: ScriptTypeId,
     refused: Option<&str>,
-) -> EvidenceDigest {
+) -> ContentDigest {
     let world = &harness.app.world;
     let pending = world
         .get_component::<PendingScriptFields>(entity)
@@ -435,7 +435,7 @@ fn native_state_digest(
         component_count,
         reference_names,
     };
-    EvidenceDigest::from_bytes(&serde_json::to_vec(&projection).expect("serialize managed native state projection"))
+    ContentDigest::from_bytes(&serde_json::to_vec(&projection).expect("serialize managed native state projection"))
 }
 
 fn sorted_pending_fields(pending: &PendingScriptFields) -> Vec<PendingFieldProjection> {
@@ -493,8 +493,8 @@ fn negative(
     control_id: &str,
     error_class: &str,
     error_message: String,
-    state_before: EvidenceDigest,
-    state_after: EvidenceDigest,
+    state_before: ContentDigest,
+    state_after: ContentDigest,
 ) -> ManagedNegativeControlArtifact {
     ManagedNegativeControlArtifact {
         control_id: control_id.to_owned(),

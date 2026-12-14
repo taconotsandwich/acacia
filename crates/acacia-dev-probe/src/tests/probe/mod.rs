@@ -6,7 +6,7 @@ fn args(values: &[&str]) -> Vec<String> {
 
 fn usage() -> String {
     "usage: acacia-dev-probe <gpu-adapter|gpu-bindless-textures|vulkan-av1-decoder|apple-hardware-av1-decoder|\
-     audio-output-device|linux-network-isolation|packed-player-host|ios-device|windows-device|\
+     audio-output-device|linux-network-isolation|packed-player-host|ios-device|\
      linux-kde-gui|macos-gui|chrome-for-testing|qemu|oci-engine|kind|kubectl>"
         .to_owned()
 }
@@ -67,30 +67,27 @@ fn wrong_usage_exits_two_with_the_usage_line_and_probes_nothing() {
 
 #[test]
 fn device_kinds_read_only_their_target_variable() {
-    for (target, variable) in [
-        (TargetDevice::Ios, IOS_DEVICE_ID_ENV),
-        (TargetDevice::Windows, WINDOWS_DEVICE_ID_ENV),
-    ] {
-        let mut lookups = Vec::new();
-        let CapabilityPreflight::Unavailable(reason) = preflight_target_device(target, &mut |name| {
-            lookups.push(name);
-            None
-        }) else {
-            panic!("an unset {variable} must be unavailable");
-        };
-        assert!(reason.contains(&format!("{variable} is not set")), "{reason}");
-        assert_eq!(lookups, [variable]);
-        assert_eq!(
-            preflight_target_device(target, &mut |_| Some(OsString::new())),
-            CapabilityPreflight::Failed(format!(
-                "target-device capability preflight failed: {variable} is empty"
-            ))
-        );
-        assert_eq!(
-            preflight_target_device(target, &mut |_| Some(OsString::from("device-01"))),
-            CapabilityPreflight::Ready
-        );
-    }
+    let variable = IOS_DEVICE_ID_ENV;
+    let setup = "; boot an iOS simulator and export its UDID";
+    let mut lookups = Vec::new();
+    let CapabilityPreflight::Unavailable(reason) = preflight_target_device(variable, setup, &mut |name| {
+        lookups.push(name);
+        None
+    }) else {
+        panic!("an unset {variable} must be unavailable");
+    };
+    assert!(reason.contains(&format!("{variable} is not set")), "{reason}");
+    assert_eq!(lookups, [variable]);
+    assert_eq!(
+        preflight_target_device(variable, setup, &mut |_| Some(OsString::new())),
+        CapabilityPreflight::Failed(format!(
+            "target-device capability preflight failed: {variable} is empty"
+        ))
+    );
+    assert_eq!(
+        preflight_target_device(variable, setup, &mut |_| Some(OsString::from("device-01"))),
+        CapabilityPreflight::Ready
+    );
 }
 
 #[test]
@@ -444,24 +441,17 @@ fn apple_hardware_av1_decoder_capability_is_unavailable_without_decoder_or_apple
 
 #[test]
 fn unset_target_device_is_unavailable_with_one_fixed_hint_per_target() {
-    for (target, expected) in [
-        (
-            TargetDevice::Ios,
-            "required target-device capability is unavailable: ACACIA_ACCEPTANCE_IOS_DEVICE_ID \
-             is not set; boot an iOS simulator and export its UDID",
-        ),
-        (
-            TargetDevice::Windows,
-            "required target-device capability is unavailable: \
-             ACACIA_ACCEPTANCE_WINDOWS_DEVICE_ID is not set",
-        ),
-    ] {
-        let CapabilityPreflight::Unavailable(reason) = preflight_target_device(target, &mut |_| None) else {
-            panic!("an unset {target:?} device must be unavailable");
-        };
-        assert_eq!(reason, expected);
-        assert!(!reason.contains("containers/macos"), "{reason}");
-    }
+    let expected = "required target-device capability is unavailable: ACACIA_ACCEPTANCE_IOS_DEVICE_ID \
+                    is not set; boot an iOS simulator and export its UDID";
+    let CapabilityPreflight::Unavailable(reason) = preflight_target_device(
+        IOS_DEVICE_ID_ENV,
+        "; boot an iOS simulator and export its UDID",
+        &mut |_| None,
+    ) else {
+        panic!("an unset iOS device must be unavailable");
+    };
+    assert_eq!(reason, expected);
+    assert!(!reason.contains("containers/macos"), "{reason}");
 }
 
 #[test]

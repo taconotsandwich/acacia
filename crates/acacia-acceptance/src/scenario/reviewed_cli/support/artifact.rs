@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use acacia_validation::EvidenceDigest;
+use crate::executable_artifact::ContentDigest;
 
 pub(in crate::scenario) const RESULT_SCHEMA: &str = "acacia-platform-build-result";
 pub(in crate::scenario) const RESULT_VERSION: u32 = 0;
@@ -70,7 +70,7 @@ pub(in crate::scenario) enum PlatformBuildObservations {
 pub(in crate::scenario) struct PlatformFileArtifact {
     pub path: String,
     pub byte_length: u64,
-    pub digest: EvidenceDigest,
+    pub digest: ContentDigest,
 }
 
 impl PlatformBuildArtifact {

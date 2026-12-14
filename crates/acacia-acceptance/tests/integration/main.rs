@@ -58,13 +58,6 @@ mod rig;
 ))]
 mod route_registry;
 
-// The checked-in Gherkin corpus against the scenario harness.
-#[cfg(feature = "harness")]
-mod feature_contract;
-#[cfg(feature = "harness")]
-#[path = "../steps/mod.rs"]
-mod steps;
-
 // The render compositions span render packages no single crate's package
 // reaches.
 #[cfg(feature = "acacia-rendering")]

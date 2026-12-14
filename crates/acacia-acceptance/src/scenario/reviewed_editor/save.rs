@@ -1,7 +1,6 @@
-use acacia_asset::hash_bytes;
 use acacia_editor::session::{EditorCommandResult, EditorRefreshHint};
 
-use crate::{ScenarioScope, scenario::read_bounded_regular_file};
+use crate::{ScenarioScope, executable_artifact::hash_bytes, scenario::read_bounded_regular_file};
 
 use super::{
     fixture::{CAMERA_ID, WORLD_PATH, expected_saved_world},

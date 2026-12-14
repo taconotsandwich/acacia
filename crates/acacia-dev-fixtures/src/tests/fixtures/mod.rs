@@ -125,13 +125,7 @@ fn scoped_fixtures_build_with_engine_profile_and_acceptance_only_keep_current_bu
     // The import worker, whose consumers enable import packages outside
     // their own profile, and acceptance-only fixtures keep their current
     // build under narrow profiles.
-    for fixture in [
-        &IMPORT_WORKER,
-        &CONTROLLED_PLAY_CHILD,
-        &EDITOR_UI_DRIVER,
-        &TEST_WORKER,
-        &TARGET_DEVICE_RUNNER,
-    ] {
+    for fixture in [&IMPORT_WORKER, &TEST_WORKER, &TARGET_DEVICE_RUNNER] {
         let base = fixture.build_args().into_iter().map(str::to_owned).collect::<Vec<_>>();
         assert_eq!(fixture.build_args_for_profile(Some(&two_d)), base, "{}", fixture.name);
         assert_eq!(fixture.build_args_for_profile(Some(&core)), base, "{}", fixture.name);

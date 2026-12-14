@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use acacia_validation::EvidenceDigest;
+use crate::executable_artifact::ContentDigest;
 
 pub(in crate::scenario) const RESULT_SCHEMA: &str = "acacia-managed-scenario-result";
 pub(in crate::scenario) const RESULT_VERSION: u32 = 0;
@@ -117,7 +117,7 @@ pub(in crate::scenario) struct ManagedProducerArtifact {
 pub(in crate::scenario) struct ManagedExternalFileArtifact {
     pub path: String,
     pub byte_length: u64,
-    pub digest: EvidenceDigest,
+    pub digest: ContentDigest,
 }
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
@@ -126,7 +126,7 @@ pub(in crate::scenario) struct ManagedProducerFileArtifact {
     pub role: String,
     pub path: String,
     pub byte_length: u64,
-    pub digest: EvidenceDigest,
+    pub digest: ContentDigest,
 }
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
@@ -194,8 +194,8 @@ pub(in crate::scenario) struct ManagedNegativeControlArtifact {
     pub control_id: String,
     pub error_class: String,
     pub error_message: String,
-    pub state_before: EvidenceDigest,
-    pub state_after: EvidenceDigest,
+    pub state_before: ContentDigest,
+    pub state_after: ContentDigest,
 }
 
 impl ManagedWorkerArtifact {

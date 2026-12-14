@@ -1,8 +1,7 @@
 use std::path::Path;
 
-use acacia_validation::EvidenceDigest;
-
 use super::{MAIN_ROOT, PlatformFileArtifact, file, read_utf8};
+use crate::executable_artifact::ContentDigest;
 
 // Reviewed product bytes, independent of the producer sources at test time.
 pub(super) const REVIEWED_SOURCE_DIGESTS: [(&str, &str); 4] = [
@@ -32,7 +31,7 @@ pub(super) fn validate(root: &Path, files: &[PlatformFileArtifact]) -> Result<()
     for (name, expected) in REVIEWED_SOURCE_DIGESTS {
         let path = bundled_path(name);
         let observed = read_utf8(root, file(files, &path)?)?;
-        if EvidenceDigest::from_bytes(observed.as_bytes()).as_str() != expected {
+        if ContentDigest::from_bytes(observed.as_bytes()).as_str() != expected {
             return Err(format!(
                 "generated Android file '{path}' differs from the reviewed bytes"
             ));

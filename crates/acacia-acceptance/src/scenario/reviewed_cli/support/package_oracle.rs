@@ -4,7 +4,7 @@ use std::{
     path::{Component, Path},
 };
 
-use acacia_validation::EvidenceDigest;
+use crate::executable_artifact::ContentDigest;
 
 use super::inventory::{
     InventoryBudget, InventoryLimits, REVIEWED_INVENTORY_LIMITS, next_inventory_depth, read_bounded_artifact_file,
@@ -23,7 +23,7 @@ pub(in crate::scenario) struct ReviewedLockEntry {
 #[derive(Clone, Debug, Eq, PartialEq)]
 enum ProjectTreeEntry {
     Directory,
-    File { byte_length: u64, digest: EvidenceDigest },
+    File { byte_length: u64, digest: ContentDigest },
 }
 
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
@@ -214,7 +214,7 @@ fn collect_project_tree(
                 relative,
                 ProjectTreeEntry::File {
                     byte_length: bytes.len() as u64,
-                    digest: EvidenceDigest::from_bytes(&bytes),
+                    digest: ContentDigest::from_bytes(&bytes),
                 },
             )?;
         } else {

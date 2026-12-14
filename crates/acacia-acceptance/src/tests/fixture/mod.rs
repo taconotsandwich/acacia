@@ -4,23 +4,6 @@ use cucumber::gherkin::{Feature, GherkinEnv};
 
 use super::*;
 
-fn resolve_declared_scenario_fixtures(
-    features: &[Feature],
-    local_fixtures: &Path,
-    shared_samples: &Path,
-) -> Result<BTreeMap<String, FixtureIdentity>, FixtureIsolationError> {
-    let selections = collect_scenario_fixture_selections(features)?;
-    let mut scenarios = BTreeMap::new();
-    for (scenario_id, selection) in selections {
-        let Some((source_kind, fixture_name)) = selection else {
-            continue;
-        };
-        let identity = identify_fixture_source(&fixture_name, source_kind, local_fixtures, shared_samples)?;
-        scenarios.insert(scenario_id, identity);
-    }
-    Ok(scenarios)
-}
-
 fn validate_declared_scenario_fixture_inventory(
     features: &[Feature],
     fixtures: &BTreeMap<String, FixtureIdentity>,
@@ -237,28 +220,9 @@ fn captured_fixture_identity_rejects_digest_mismatch_with_matching_files() {
     let fixture = local.path().join("bound");
     fs::rename(source.path(), &fixture).unwrap();
     let mut identity = identify_fixture_source("bound", FixtureSourceKind::Local, local.path(), shared.path()).unwrap();
-    identity.content_digest = EvidenceDigest::from_bytes(b"corrupted-digest");
+    identity.content_digest = crate::executable_artifact::hash_bytes(b"corrupted-digest");
 
     assert!(identity.validate_current_source().is_err());
-}
-
-#[test]
-fn fixture_inventory_digest_is_independent_of_checkout_location() {
-    let source = source_fixture();
-    let local = ScenarioTempDir::create().unwrap();
-    let shared = ScenarioTempDir::create().unwrap();
-    let fixture = local.path().join("bound");
-    fs::rename(source.path(), &fixture).unwrap();
-    let identity = identify_fixture_source("bound", FixtureSourceKind::Local, local.path(), shared.path()).unwrap();
-    let mut relocated = identity.clone();
-    relocated.source_path = Path::new("/different/checkout/tests/fixtures/bound").to_owned();
-    let original_inventory = BTreeMap::from([("scenario-001".to_owned(), identity)]);
-    let relocated_inventory = BTreeMap::from([("scenario-001".to_owned(), relocated)]);
-
-    assert_eq!(
-        fixture_inventory_digest(&original_inventory).unwrap(),
-        fixture_inventory_digest(&relocated_inventory).unwrap()
-    );
 }
 
 #[test]
@@ -284,7 +248,7 @@ Feature: fixture authority
     .unwrap();
 
     let features = [feature];
-    let fixtures = resolve_declared_scenario_fixtures(&features, local.path(), shared.path()).unwrap();
+    let fixtures = resolve_scenario_fixtures(&features, local.path(), shared.path()).unwrap();
     assert_eq!(fixtures.keys().map(String::as_str).collect::<Vec<_>>(), ["bound-001"]);
     assert_eq!(fixtures["bound-001"].name, "bound");
     validate_declared_scenario_fixture_inventory(&features, &fixtures).unwrap();
@@ -319,16 +283,8 @@ Feature: fixture authority
     )
     .unwrap();
 
-    let error = resolve_declared_scenario_fixtures(&[feature], local.path(), shared.path()).unwrap_err();
+    let error = resolve_scenario_fixtures(&[feature], local.path(), shared.path()).unwrap_err();
     assert!(error.to_string().contains("at most one explicit"));
-}
-
-#[test]
-fn empty_fixture_inventory_has_a_stable_bound_digest() {
-    let empty = BTreeMap::new();
-    let first = fixture_inventory_digest(&empty).unwrap();
-    let second = fixture_inventory_digest(&empty).unwrap();
-    assert_eq!(first, second);
 }
 
 #[test]
@@ -351,7 +307,7 @@ Feature: fixture authority
     )
     .unwrap();
 
-    let error = resolve_declared_scenario_fixtures(&[feature], local.path(), shared.path()).unwrap_err();
+    let error = resolve_scenario_fixtures(&[feature], local.path(), shared.path()).unwrap_err();
     assert!(error.to_string().contains("duplicate scenario ID"));
 }
 

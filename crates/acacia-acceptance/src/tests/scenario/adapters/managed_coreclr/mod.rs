@@ -10,9 +10,9 @@ use acacia_script_cs::hosting::hostfxr::Hostfxr;
 use super::*;
 use crate::executable_artifact::{ExecutableLocations, acceptance_test_worker};
 use crate::{
-    CapabilityPreflightOutcome, FixtureSourceKind, FixtureWorkspace, GherkinScenarioId, ProcessContainmentGuarantee,
-    ScenarioExecutionId, ScenarioProcessRegistry, contract::runner_capability,
-    dotnet_tooling::discover_tooling_hostfxr, identify_fixture_source,
+    CapabilityPreflightOutcome, FixtureSourceKind, FixtureWorkspace, ProcessContainmentGuarantee, ScenarioExecutionId,
+    ScenarioId, ScenarioProcessRegistry, dotnet_tooling::discover_tooling_hostfxr, host_probe::runner_capability,
+    identify_fixture_source,
 };
 
 const WORKER_TIMEOUT: Duration = Duration::from_secs(600);
@@ -41,8 +41,7 @@ fn exact_worker_copy(parent: &Path) -> PathBuf {
 }
 
 fn capability_decision() -> CapabilityExecutionDecision {
-    let execution_id =
-        ScenarioExecutionId::ordinary(GherkinScenarioId::parse("managed-coreclr-adapter-test-001").unwrap());
+    let execution_id = ScenarioExecutionId::ordinary(ScenarioId::parse("managed-coreclr-adapter-test-001").unwrap());
     let executable = std::env::current_exe().unwrap().canonicalize().unwrap();
     let native_ffi = CapabilityProbeLease::from_native_ffi_probe(
         "managed-coreclr-native-ffi",

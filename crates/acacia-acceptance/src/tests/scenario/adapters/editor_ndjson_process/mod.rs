@@ -7,8 +7,8 @@ use acacia_editor_protocol::{EditorHostRequest, EditorHostValue};
 
 use super::*;
 use crate::{
-    CapabilityPreflightOutcome, CapabilityProbeFacts, FixtureSourceKind, GherkinScenarioId,
-    ProcessContainmentGuarantee, ScenarioExecutionId, contract::runner_capability, identify_fixture_directory_source,
+    CapabilityPreflightOutcome, CapabilityProbeFacts, FixtureSourceKind, ProcessContainmentGuarantee,
+    ScenarioExecutionId, ScenarioId, host_probe::runner_capability, identify_fixture_directory_source,
 };
 
 const SNAPSHOT_API: &str = "Acacia.Editor.Headless.Snapshot";
@@ -40,8 +40,7 @@ fn response_reader_rejects_noncanonical_boundaries() {
 }
 
 fn capability_decision() -> CapabilityExecutionDecision {
-    let execution_id =
-        ScenarioExecutionId::ordinary(GherkinScenarioId::parse("editor-ndjson-adapter-test-001").unwrap());
+    let execution_id = ScenarioExecutionId::ordinary(ScenarioId::parse("editor-ndjson-adapter-test-001").unwrap());
     let operating_system = std::env::consts::OS.to_owned();
     let architecture = std::env::consts::ARCH.to_owned();
     let unix_host = CapabilityProbeLease::from_unix_editor_host_probe(

@@ -6,17 +6,8 @@ use acacia_asset::{
 use acacia_core::AssetId;
 use acacia_import::{ArtifactChange, ArtifactChangeKind, ImportOutcome, ProjectImportService};
 
-use crate::{ObservationUnit, ObservationValue};
-
 const TERRAIN_KEY: &str = "project://assets/reviewed-height.png";
 const RESOLUTION: u32 = 5;
-const SAME_ASSET_ID: &str = "equals the recorded pre-reimport source asset ID";
-const ACTION_CHANGED: &str = "differs from the recorded tile_world_size=1 action digest";
-const OBJECT_CHANGED: &str = "differs from the recorded tile_world_size=1 object digest";
-const GENERATION_UNCHANGED: &str = "equals the recorded pre-reimport generation SHA";
-const HEAD_UNCHANGED: &str = "byte-identical to the recorded pre-reimport HEAD bytes";
-const ARTIFACTS_UNCHANGED: &str = "every artifact identity, dependency, and object digest equals \
-the recorded pre-reimport projection";
 
 #[derive(Debug)]
 pub(super) struct TerrainBaseline {
@@ -32,20 +23,20 @@ pub(super) struct TerrainBaseline {
 
 #[derive(Debug)]
 pub(super) struct ChangedTerrainObservation {
-    source_asset_id: ObservationValue,
-    tile_world_size: ObservationValue,
-    action_digest: ObservationValue,
-    object_digest: ObservationValue,
+    source_asset_id: Result<(), String>,
+    tile_world_size: Result<(), String>,
+    action_digest: Result<(), String>,
+    object_digest: Result<(), String>,
     stale_count: u64,
 }
 
 #[derive(Debug)]
 pub(super) struct NoopTerrainObservation {
-    result: ObservationValue,
-    generation: ObservationValue,
-    head: ObservationValue,
+    skipped: bool,
+    generation: Result<(), String>,
+    head: Result<(), String>,
     changed_asset_count: u64,
-    artifacts: ObservationValue,
+    artifacts: Result<(), String>,
     stale_count: u64,
 }
 
@@ -156,35 +147,38 @@ pub(super) fn execute_changed(
         .len() as u64;
 
     Ok(ChangedTerrainObservation {
-        source_asset_id: ObservationValue::Text(if source_identity_matches {
-            SAME_ASSET_ID.to_owned()
+        source_asset_id: if source_identity_matches {
+            Ok(())
         } else {
-            format!(
+            Err(format!(
                 "baseline={}; configured={configured_id}; outcome={}; manifest={}",
                 baseline.asset_id, changed.asset_id, record.asset_id
-            )
-        }),
-        tile_world_size: if semantic_eight {
-            ObservationValue::U64(8)
-        } else {
-            ObservationValue::from_f64(f64::from_bits(record.tile_world_size_bits))
+            ))
         },
-        action_digest: ObservationValue::Text(if action_changed {
-            ACTION_CHANGED.to_owned()
+        tile_world_size: if semantic_eight {
+            Ok(())
         } else {
-            format!(
+            Err(format!(
+                "observed tile_world_size={}",
+                f64::from_bits(record.tile_world_size_bits)
+            ))
+        },
+        action_digest: if action_changed {
+            Ok(())
+        } else {
+            Err(format!(
                 "baseline={}; changed={}; pre-reimport-stale={stale_before:?}",
                 baseline.record.action_sha256, record.action_sha256
-            )
-        }),
-        object_digest: ObservationValue::Text(if object_changed {
-            OBJECT_CHANGED.to_owned()
+            ))
+        },
+        object_digest: if object_changed {
+            Ok(())
         } else {
-            format!(
+            Err(format!(
                 "baseline={}; changed={}",
                 baseline.record.object_sha256, record.object_sha256
-            )
-        }),
+            ))
+        },
         stale_count,
     })
 }
@@ -224,36 +218,32 @@ pub(super) fn execute_noop(
         .len() as u64;
 
     Ok(NoopTerrainObservation {
-        result: ObservationValue::Text(if outcome.is_skipped() {
-            "Skipped".to_owned()
+        skipped: outcome.is_skipped(),
+        generation: if generation_matches {
+            Ok(())
         } else {
-            "Executed".to_owned()
-        }),
-        generation: ObservationValue::Text(if generation_matches {
-            GENERATION_UNCHANGED.to_owned()
-        } else {
-            format!(
+            Err(format!(
                 "baseline={}; current={:?}",
                 baseline.generation,
                 current_store.generation_sha256()
-            )
-        }),
-        head: ObservationValue::Text(if head_matches {
-            HEAD_UNCHANGED.to_owned()
+            ))
+        },
+        head: if head_matches {
+            Ok(())
         } else {
-            format!(
+            Err(format!(
                 "baseline-bytes={}; baseline-digest={}; current-bytes={}; current-digest={}",
                 baseline.head_bytes.len(),
                 acacia_asset::hash_bytes(&baseline.head_bytes),
                 current_head.len(),
                 acacia_asset::hash_bytes(&current_head)
-            )
-        }),
+            ))
+        },
         changed_asset_count,
-        artifacts: ObservationValue::Text(if artifacts_match {
-            ARTIFACTS_UNCHANGED.to_owned()
+        artifacts: if artifacts_match {
+            Ok(())
         } else {
-            format!(
+            Err(format!(
                 "baseline={:?}; current={current_artifacts:?}; kinds={:?}",
                 baseline.artifacts,
                 outcome
@@ -261,71 +251,66 @@ pub(super) fn execute_noop(
                     .iter()
                     .map(|artifact| artifact.kind)
                     .collect::<Vec<_>>()
-            )
-        }),
+            ))
+        },
         stale_count,
     })
 }
 
 impl ChangedTerrainObservation {
-    pub(super) fn identity_observation(&self) -> (&'static str, ObservationValue) {
-        ("source-asset.id", self.source_asset_id.clone())
+    pub(super) fn verify_identity(&self) -> Result<(), String> {
+        self.source_asset_id.clone()
     }
 
-    pub(super) fn setting_observation(&self) -> (&'static str, ObservationUnit, ObservationValue) {
-        (
-            "terrain.tile-world-size",
-            ObservationUnit::WorldUnits,
-            self.tile_world_size.clone(),
-        )
+    pub(super) fn verify_setting(&self) -> Result<(), String> {
+        self.tile_world_size.clone()
     }
 
-    pub(super) fn digest_observations(&self) -> Vec<(&'static str, ObservationValue)> {
-        vec![
-            ("action.digest", self.action_digest.clone()),
-            ("object.digest", self.object_digest.clone()),
-        ]
+    pub(super) fn verify_digests(&self) -> Result<(), String> {
+        self.action_digest.clone()?;
+        self.object_digest.clone()
     }
 
-    pub(super) fn stale_observation(&self) -> (&'static str, ObservationUnit, ObservationValue) {
-        (
-            "stale-asset.count",
-            ObservationUnit::Count,
-            ObservationValue::U64(self.stale_count),
-        )
+    pub(super) fn verify_stale_set(&self) -> Result<(), String> {
+        if self.stale_count != 0 {
+            return Err(format!("stale-asset.count was {}; expected 0", self.stale_count));
+        }
+        Ok(())
     }
 }
 
 impl NoopTerrainObservation {
-    pub(super) fn result_observation(&self) -> (&'static str, ObservationValue) {
-        ("import.result", self.result.clone())
+    pub(super) fn verify_result(&self) -> Result<(), String> {
+        if !self.skipped {
+            return Err("unchanged terrain reimport executed instead of skipping".to_owned());
+        }
+        Ok(())
     }
 
-    pub(super) fn generation_observations(&self) -> Vec<(&'static str, ObservationValue)> {
-        vec![
-            ("generation.sha", self.generation.clone()),
-            ("project-import-head.bytes", self.head.clone()),
-        ]
+    pub(super) fn verify_generation(&self) -> Result<(), String> {
+        self.generation.clone()?;
+        self.head.clone()
     }
 
-    pub(super) fn changed_asset_observation(&self) -> (&'static str, ObservationUnit, ObservationValue) {
-        (
-            "changed-asset-id.count",
-            ObservationUnit::Count,
-            ObservationValue::U64(self.changed_asset_count),
-        )
+    pub(super) fn verify_changed_assets(&self) -> Result<(), String> {
+        if self.changed_asset_count != 0 {
+            return Err(format!(
+                "changed-asset-id.count was {}; expected 0",
+                self.changed_asset_count
+            ));
+        }
+        Ok(())
     }
 
-    pub(super) fn artifact_observation(&self) -> (&'static str, ObservationValue) {
-        ("artifact.projection", self.artifacts.clone())
+    pub(super) fn verify_artifacts(&self) -> Result<(), String> {
+        self.artifacts.clone()
     }
 
-    pub(super) fn stale_observation(&self) -> (&'static str, ObservationUnit, ObservationValue) {
-        (
-            "stale-asset.count",
-            ObservationUnit::Count,
-            ObservationValue::U64(self.stale_count),
-        )
+    pub(super) fn verify_stale_set(&self) -> Result<(), String> {
+        if self.stale_count != 0 {
+            return Err(format!("stale-asset.count was {}; expected 0", self.stale_count));
+        }
+        Ok(())
     }
 }
 

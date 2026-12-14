@@ -43,8 +43,8 @@ fn reviewed_input_driver_prepares_executes_and_rejects_repeated_given() {
     use std::collections::BTreeSet;
 
     use crate::{
-        AcceptanceWorld, ClockControl, FixedTimestep, GherkinScenarioId, RandomnessControl, ReviewedInputAction,
-        ReviewedInputAssertion, ReviewedInputGiven, ScenarioAdapter,
+        AcceptanceWorld, ClockControl, FixedTimestep, RandomnessControl, ReviewedInputAction, ReviewedInputAssertion,
+        ReviewedInputGiven, ScenarioAdapter, ScenarioId,
     };
 
     let mut metadata = super::super::super::metadata_with(
@@ -52,8 +52,8 @@ fn reviewed_input_driver_prepares_executes_and_rejects_repeated_given() {
         ClockControl::Fixed(FixedTimestep::parse("1/60").unwrap()),
         RandomnessControl::None,
     );
-    metadata.scenario_id = GherkinScenarioId::parse("runtime-input-frame-routing-001").unwrap();
-    let (scope, _) = super::super::super::installed_constructed_scope_with_metadata(metadata);
+    metadata.scenario_id = ScenarioId::parse("runtime-input-frame-routing-001").unwrap();
+    let scope = super::super::super::installed_constructed_scope_with_metadata(metadata);
     let mut world = AcceptanceWorld {
         scope,
         ..Default::default()

@@ -4,13 +4,12 @@ use crate::fixture::ConstructedWorkspace;
 use crate::{FixtureWorkspace, ScenarioAdapterResources};
 
 use super::adapters::{
-    AssetServerAdapter, CargoProcessAdapter, CliProcessAdapter, EditorUiAdapter, GpuReadbackAdapter,
-    ImportProcessAdapter, InputFrameAdapter, InstalledAdapterRegistry, LoopbackAdapter, ManagedCoreclrAdapter,
-    NavigationQueryAdapter, PersistenceStoreAdapter, PlatformBuildAdapter, RuntimePlayAdapter, SemanticUiAdapter,
+    AssetServerAdapter, CargoProcessAdapter, CliProcessAdapter, GpuReadbackAdapter, ImportProcessAdapter,
+    InputFrameAdapter, InstalledAdapterRegistry, LoopbackAdapter, ManagedCoreclrAdapter, NavigationQueryAdapter,
+    PersistenceStoreAdapter, PlatformBuildAdapter, RuntimePlayAdapter, SemanticUiAdapter,
 };
 #[cfg(unix)]
 use super::adapters::{EditorNdjsonProcessAdapter, EditorSessionAdapter};
-use super::evidence::ScenarioEvidenceDraft;
 use super::native_worker_fixture::NativeWorkerFixture;
 use super::plan::ScenarioPlan;
 use super::processes::ScenarioProcessRegistry;
@@ -143,41 +142,6 @@ impl ScenarioTeardownReport {
         });
     }
 
-    #[cfg(test)]
-    pub(crate) fn successful_for_test() -> Self {
-        let mut report = Self::new();
-        for phase in [
-            ScenarioTeardownPhase::ExitPlay,
-            ScenarioTeardownPhase::TerminateProcessTrees,
-            ScenarioTeardownPhase::ReapProcesses,
-            ScenarioTeardownPhase::CloseAdapters,
-            ScenarioTeardownPhase::RemoveWorkspace,
-        ] {
-            report.push(phase, ResourceCleanupReport::default());
-        }
-        report
-    }
-
-    #[cfg(test)]
-    pub(crate) fn failed_for_test(failed_phase: ScenarioTeardownPhase, resource: &str, message: &str) -> Self {
-        let mut report = Self::new();
-        for phase in [
-            ScenarioTeardownPhase::ExitPlay,
-            ScenarioTeardownPhase::TerminateProcessTrees,
-            ScenarioTeardownPhase::ReapProcesses,
-            ScenarioTeardownPhase::CloseAdapters,
-            ScenarioTeardownPhase::RemoveWorkspace,
-        ] {
-            let cleanup = if phase == failed_phase {
-                ResourceCleanupReport::failure(resource, message)
-            } else {
-                ResourceCleanupReport::default()
-            };
-            report.push(phase, cleanup);
-        }
-        report
-    }
-
     #[must_use]
     pub fn phases(&self) -> &[ScenarioTeardownPhaseReport] {
         &self.phases
@@ -251,12 +215,10 @@ impl ResourceCleanupReport {
 #[derive(Debug, Default)]
 pub struct ScenarioScope {
     pub(super) plan: Option<ScenarioPlan>,
-    pub(super) evidence: Option<ScenarioEvidenceDraft>,
     pub(super) runtime_play: Option<RuntimePlayAdapter>,
     pub(super) asset_server: Option<AssetServerAdapter>,
     pub(super) cargo_process: Option<CargoProcessAdapter>,
     pub(super) cli_process: Option<CliProcessAdapter>,
-    pub(super) editor_ui: Option<EditorUiAdapter>,
     #[cfg(unix)]
     pub(super) editor_ndjson_process: Option<EditorNdjsonProcessAdapter>,
     #[cfg(unix)]

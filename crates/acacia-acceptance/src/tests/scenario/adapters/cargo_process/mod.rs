@@ -2,7 +2,7 @@ use std::{ffi::OsString, fs};
 
 use super::test_support::*;
 use super::*;
-use crate::{CapabilityPreflightOutcome, CapabilityProbeLease, ScenarioCapability, contract::runner_capability};
+use crate::{CapabilityPreflightOutcome, CapabilityProbeLease, ScenarioCapability, host_probe::runner_capability};
 #[test]
 fn actions_own_exact_cargo_arguments() {
     let fixture = TestRoot::new();

@@ -8,7 +8,6 @@ pub enum ProbeKind {
     LinuxNetworkIsolation,
     PackedPlayerHost,
     IosDevice,
-    WindowsDevice,
     LinuxKdeGui,
     MacOsGui,
     ChromeForTesting,
@@ -19,7 +18,7 @@ pub enum ProbeKind {
 }
 
 impl ProbeKind {
-    pub const ALL: [Self; 16] = [
+    pub const ALL: [Self; 15] = [
         Self::GpuAdapter,
         Self::GpuBindlessTextures,
         Self::VulkanAv1Decoder,
@@ -28,7 +27,6 @@ impl ProbeKind {
         Self::LinuxNetworkIsolation,
         Self::PackedPlayerHost,
         Self::IosDevice,
-        Self::WindowsDevice,
         Self::LinuxKdeGui,
         Self::MacOsGui,
         Self::ChromeForTesting,
@@ -48,7 +46,6 @@ impl ProbeKind {
             Self::LinuxNetworkIsolation => "linux-network-isolation",
             Self::PackedPlayerHost => "packed-player-host",
             Self::IosDevice => "ios-device",
-            Self::WindowsDevice => "windows-device",
             Self::LinuxKdeGui => "linux-kde-gui",
             Self::MacOsGui => "macos-gui",
             Self::ChromeForTesting => "chrome-for-testing",

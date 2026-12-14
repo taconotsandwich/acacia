@@ -1,18 +1,11 @@
-use std::{
-    cell::RefCell,
-    collections::{BTreeMap, BTreeSet},
-    path::Path,
-    rc::Rc,
-};
+use std::{collections::BTreeSet, path::Path};
 
 use super::*;
 use crate::{
     AcceptanceEnvironment, AcceptanceWorld, CapabilityPreflightOutcome, CapabilityProbeFacts, CapabilityProbeLease,
     ProcessContainmentGuarantee, ReviewedEditorAssertion, ScenarioCaseId, ScenarioCaseMetadata,
-    contract::runner_capability,
+    host_probe::runner_capability,
 };
-
-type Drafts = Rc<RefCell<Vec<ScenarioCompletionDraft>>>;
 
 #[test]
 fn reviewed_authoring_outline_executes_all_five_independent_actions() {
@@ -38,22 +31,17 @@ fn reviewed_authoring_outline_executes_all_five_independent_actions() {
             "enabled authored root",
         ),
     ] {
-        let (mut world, drafts) = reviewed_editor_world("editor-authoring-action-001", Some((case_id, ordinal)), false);
+        let mut world = reviewed_editor_world("editor-authoring-action-001", Some((case_id, ordinal)), false);
         world.prepare_reviewed_editor_authoring().unwrap();
         world.execute_reviewed_editor_action(action).unwrap();
         world.record_reviewed_editor_action_projection(projection).unwrap();
         assert!(world.scope.complete().unwrap().is_success());
-        assert_text(
-            &observations(&drafts),
-            "authoring.case-map",
-            "create-top-level-node=>Gameplay Root top-level 3D node, selection, dirty, history projection; select-camera=>selected Camera projection; rename-camera=>Gameplay Camera projection; disable-camera=>disabled Camera projection; enable-disabled-root=>enabled authored root projection",
-        );
     }
 }
 
 #[test]
 fn reviewed_history_and_save_reopen_execute_through_the_owned_session() {
-    let (mut history, history_drafts) = reviewed_editor_world("editor-history-undo-redo-001", None, false);
+    let mut history = reviewed_editor_world("editor-history-undo-redo-001", None, false);
     history.prepare_reviewed_editor_history().unwrap();
     history.execute_reviewed_editor_history().unwrap();
     history
@@ -63,19 +51,8 @@ fn reviewed_history_and_save_reopen_execute_through_the_owned_session() {
         .record_reviewed_editor(ReviewedEditorAssertion::HistoryIdentity)
         .unwrap();
     assert!(history.scope.complete().unwrap().is_success());
-    let history_observations = observations(&history_drafts);
-    assert_text(
-        &history_observations,
-        "history.transition-trace",
-        "renamed projection, exact initial projection after undo, exact renamed projection after redo",
-    );
-    assert_text(
-        &history_observations,
-        "history.transaction-identity",
-        "undo and redo report the same nonempty transaction ID",
-    );
 
-    let (mut save, save_drafts) = reviewed_editor_world("editor-save-reopen-001", None, false);
+    let mut save = reviewed_editor_world("editor-save-reopen-001", None, false);
     save.prepare_reviewed_editor_save().unwrap();
     save.execute_reviewed_editor_save().unwrap();
     for assertion in [
@@ -86,23 +63,11 @@ fn reviewed_history_and_save_reopen_execute_through_the_owned_session() {
         save.record_reviewed_editor(assertion).unwrap();
     }
     assert!(save.scope.complete().unwrap().is_success());
-    let save_observations = observations(&save_drafts);
-    assert_text(
-        &save_observations,
-        "saved-world.bytes",
-        "byte-identical to independently reviewed canonical Main Camera world bytes",
-    );
-    assert_text(
-        &save_observations,
-        "reopened.semantic-projection",
-        "exact reviewed Main Camera projection",
-    );
-    assert_text(&save_observations, "reopened.dirty-state", "clear");
 }
 
 #[test]
 fn reviewed_process_routes_execute_parity_and_malformed_rollback() {
-    let (mut parity, parity_drafts) = reviewed_editor_world("editor-ndjson-parity-001", None, true);
+    let mut parity = reviewed_editor_world("editor-ndjson-parity-001", None, true);
     parity.prepare_reviewed_editor_parity().unwrap();
     parity.prepare_reviewed_editor_request_sequence().unwrap();
     parity.execute_reviewed_editor_parity().unwrap();
@@ -114,34 +79,8 @@ fn reviewed_process_routes_execute_parity_and_malformed_rollback() {
         parity.record_reviewed_editor(assertion).unwrap();
     }
     assert!(parity.scope.complete().unwrap().is_success());
-    let parity_observations = observations(&parity_drafts);
-    assert_text(
-        &parity_observations,
-        "direct.response-sequence",
-        "exact reviewed select Camera, rename Main Camera, enable disabled root responses",
-    );
-    assert_text(
-        &parity_observations,
-        "ndjson.response-sequence",
-        "exact reviewed select Camera, rename Main Camera, enable disabled root responses",
-    );
-    assert_text(
-        &parity_observations,
-        "direct.final-projection",
-        "exact reviewed edited project projection",
-    );
-    assert_text(
-        &parity_observations,
-        "ndjson.final-projection",
-        "exact reviewed edited project projection",
-    );
-    assert_text(
-        &parity_observations,
-        "route-parity",
-        "direct and NDJSON response sequences and final projections are identical",
-    );
 
-    let (mut malformed, malformed_drafts) = reviewed_editor_world("editor-malformed-route-rollback-001", None, true);
+    let mut malformed = reviewed_editor_world("editor-malformed-route-rollback-001", None, true);
     malformed.prepare_reviewed_editor_rollback().unwrap();
     malformed.execute_reviewed_editor_malformed_request().unwrap();
     malformed
@@ -151,27 +90,16 @@ fn reviewed_process_routes_execute_parity_and_malformed_rollback() {
         .record_reviewed_editor(ReviewedEditorAssertion::MalformedUnchanged)
         .unwrap();
     assert!(malformed.scope.complete().unwrap().is_success());
-    let malformed_observations = observations(&malformed_drafts);
-    assert_text(
-        &malformed_observations,
-        "route.response",
-        "InvalidArguments naming the missing name argument",
-    );
-    assert_text(
-        &malformed_observations,
-        "editor.projection-digests",
-        "world, selection, undo, redo, dirty-state, and disk projections equal their recorded pre-request values",
-    );
 }
 
-fn reviewed_editor_world(scenario_id: &str, case: Option<(&str, usize)>, contained: bool) -> (AcceptanceWorld, Drafts) {
+fn reviewed_editor_world(scenario_id: &str, case: Option<(&str, usize)>, contained: bool) -> AcceptanceWorld {
     let adapters = if contained {
         BTreeSet::from([ScenarioAdapter::EditorSession, ScenarioAdapter::EditorNdjsonProcess])
     } else {
         BTreeSet::from([ScenarioAdapter::EditorSession])
     };
     let mut metadata = metadata_with(adapters, ClockControl::None, RandomnessControl::None);
-    metadata.scenario_id = GherkinScenarioId::parse(scenario_id).unwrap();
+    metadata.scenario_id = ScenarioId::parse(scenario_id).unwrap();
     metadata.environment = AcceptanceEnvironment::Editor;
     metadata.capabilities = if contained {
         BTreeSet::from([
@@ -184,12 +112,11 @@ fn reviewed_editor_world(scenario_id: &str, case: Option<(&str, usize)>, contain
     let execution_id = match case {
         Some((case_id, ordinal)) => {
             let case_id = ScenarioCaseId::parse(case_id).unwrap();
-            metadata.cases = vec![ScenarioCaseMetadata::reviewed(case_id.clone(), ordinal).unwrap()];
+            metadata.cases = vec![ScenarioCaseMetadata::new(case_id.clone(), ordinal).unwrap()];
             ScenarioExecutionId::outline(metadata.scenario_id.clone(), case_id)
         }
         None => ScenarioExecutionId::ordinary(metadata.scenario_id.clone()),
     };
-    let authority = test_evidence_authority(execution_id.clone(), metadata.clone());
     let fixture = crate::identify_fixture_source(
         "editor_authoring",
         FixtureSourceKind::Local,
@@ -223,29 +150,9 @@ fn reviewed_editor_world(scenario_id: &str, case: Option<(&str, usize)>, contain
         });
     }
     let decision = CapabilityExecutionDecision::for_test(execution_id.clone(), outcomes);
-    let drafts = Rc::new(RefCell::new(Vec::new()));
-    let sink_drafts = Rc::clone(&drafts);
-    let sink = ScenarioCompletionSink::from_recorder(move |_, draft, _| {
-        sink_drafts.borrow_mut().push(draft);
-        Ok(())
-    });
-    let plan = ScenarioPlan::new(execution_id, metadata, authority, Some(fixture), decision, sink).unwrap();
+    let plan = ScenarioPlan::new(execution_id, metadata, Some(fixture), decision).unwrap();
     crate::initialize_editor_registry();
     let mut world = AcceptanceWorld::default();
     world.scope.install(plan).unwrap();
-    (world, drafts)
-}
-
-fn observations(drafts: &Drafts) -> BTreeMap<String, ObservationValue> {
-    let drafts = drafts.borrow();
-    assert_eq!(drafts.len(), 1);
-    drafts[0]
-        .observations
-        .iter()
-        .map(|observation| (observation.id().as_str().to_owned(), observation.value().clone()))
-        .collect()
-}
-
-fn assert_text(observations: &BTreeMap<String, ObservationValue>, id: &str, expected: &str) {
-    assert_eq!(observations.get(id), Some(&ObservationValue::Text(expected.to_owned())));
+    world
 }

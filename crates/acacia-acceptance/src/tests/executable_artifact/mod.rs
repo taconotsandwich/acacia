@@ -47,7 +47,6 @@ fn capture_binds_exact_canonical_executable_bytes() {
         ExecutableRole::AcaciaCli,
         ExecutableRole::AcceptanceTest,
         ExecutableRole::ImportWorker,
-        ExecutableRole::EditorUiDriver,
         ExecutableRole::WasmBindgen,
         ExecutableRole::TargetDeviceRunner,
     ] {
@@ -87,12 +86,12 @@ fn capture_rejects_relative_wrong_name_directory_and_non_executable_inputs() {
     {
         use std::os::unix::fs::PermissionsExt as _;
 
-        let non_executable = TempExecutable::new(ExecutableRole::EditorUiDriver, b"binary");
+        let non_executable = TempExecutable::new(ExecutableRole::AcceptanceTest, b"binary");
         let mut permissions = non_executable.path.metadata().unwrap().permissions();
         permissions.set_mode(0o644);
         fs::set_permissions(&non_executable.path, permissions).unwrap();
         assert!(matches!(
-            RequiredExecutableArtifact::capture(ExecutableRole::EditorUiDriver, non_executable.path.clone()),
+            RequiredExecutableArtifact::capture(ExecutableRole::AcceptanceTest, non_executable.path.clone()),
             Err(ExecutableArtifactError::NotExecutable { .. })
         ));
     }
@@ -146,7 +145,7 @@ fn validation_detects_executable_permission_mutation() {
 
 #[test]
 fn capture_rejects_a_sparse_executable_over_the_hard_limit() {
-    let fixture = TempExecutable::new(ExecutableRole::EditorUiDriver, b"small");
+    let fixture = TempExecutable::new(ExecutableRole::AcceptanceTest, b"small");
     OpenOptions::new()
         .write(true)
         .open(&fixture.path)
@@ -156,7 +155,7 @@ fn capture_rejects_a_sparse_executable_over_the_hard_limit() {
 
     assert!(matches!(
         RequiredExecutableArtifact::capture(
-            ExecutableRole::EditorUiDriver,
+            ExecutableRole::AcceptanceTest,
             fixture.path.clone()
         ),
         Err(ExecutableArtifactError::TooLarge {
@@ -229,12 +228,12 @@ fn hosted_copy_refuses_a_preexisting_destination() {
 fn hosted_copy_refuses_a_preexisting_dangling_symlink_destination() {
     use std::os::unix::fs::symlink;
 
-    let fixture = TempExecutable::new(ExecutableRole::EditorUiDriver, b"retained driver");
-    let retained = RequiredExecutableArtifact::capture(ExecutableRole::EditorUiDriver, fixture.path.clone()).unwrap();
+    let fixture = TempExecutable::new(ExecutableRole::ImportWorker, b"retained worker");
+    let retained = RequiredExecutableArtifact::capture(ExecutableRole::ImportWorker, fixture.path.clone()).unwrap();
     let host = fixture.root.join("host");
     let bin = host.join("bin");
     fs::create_dir_all(&bin).unwrap();
-    let destination = bin.join(ExecutableRole::EditorUiDriver.file_name());
+    let destination = bin.join(ExecutableRole::ImportWorker.file_name());
     symlink(fixture.root.join("missing-symlink-target"), &destination).unwrap();
 
     assert!(matches!(

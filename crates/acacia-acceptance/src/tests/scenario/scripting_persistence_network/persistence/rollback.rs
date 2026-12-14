@@ -1,5 +1,3 @@
-use acacia_validation::{EvidenceDefinitionId, GherkinScenarioId, MutationId, NegativeControlId, OracleId};
-
 use super::support::*;
 use crate::scenario::reviewed_persistence::{
     REVIEWED_SCHEMA, RecordedLiveProjection, RecordedSlotProjection, ReviewedSaveError, RollbackExpectation,
@@ -8,9 +6,7 @@ use crate::scenario::reviewed_persistence::{
 };
 
 const CORRUPT_SCENARIO_ID: &str = "runtime-persistence-corrupt-rollback-001";
-const CORRUPT_EVIDENCE_ID: &str = "acceptance.runtime-persistence-corrupt-rollback-001";
 const UNSUPPORTED_SCENARIO_ID: &str = "runtime-persistence-unsupported-schema-rollback-001";
-const UNSUPPORTED_EVIDENCE_ID: &str = "acceptance.runtime-persistence-unsupported-schema-rollback-001";
 const UNSUPPORTED_SCHEMA: u32 = REVIEWED_SCHEMA + 1;
 
 #[derive(Clone, Copy)]
@@ -54,7 +50,6 @@ fn corrupt_save_returns_invalid_data_without_committing_or_rewriting() {
     assert_slot_unchanged(&harness, &corrupt, &corrupt_digest);
     assert_control_detection(
         CORRUPT_SCENARIO_ID,
-        CORRUPT_EVIDENCE_ID,
         RollbackExpectation::Malformed,
         &observation,
         &corrupt_controls(),
@@ -116,7 +111,6 @@ fn unsupported_schema_requires_a_typed_versioned_error_without_committing_or_rew
     assert_slot_unchanged(&harness, &unsupported, &unsupported_digest);
     assert_control_detection(
         UNSUPPORTED_SCENARIO_ID,
-        UNSUPPORTED_EVIDENCE_ID,
         expectation,
         &observation,
         &unsupported_controls(),
@@ -183,17 +177,12 @@ fn unsupported_controls() -> [RollbackControl; 3] {
 
 fn assert_control_detection(
     scenario_id: &str,
-    evidence_id: &str,
     expectation: RollbackExpectation,
     baseline: &RollbackObservation,
     controls: &[RollbackControl],
 ) {
-    GherkinScenarioId::parse(scenario_id).expect("reviewed rollback scenario ID is canonical");
-    OracleId::parse(scenario_id).expect("reviewed rollback oracle ID is canonical");
-    EvidenceDefinitionId::parse(evidence_id).expect("reviewed rollback evidence ID is canonical");
+    crate::ScenarioId::parse(scenario_id).expect("reviewed rollback scenario ID is canonical");
     for control in controls {
-        NegativeControlId::parse(control.control_id).expect("reviewed rollback control ID is canonical");
-        MutationId::parse(control.mutation_id).expect("reviewed rollback mutation ID is canonical");
         let mut mutated = baseline.clone();
         match control.mutation {
             RollbackMutation::AcceptsInput => {

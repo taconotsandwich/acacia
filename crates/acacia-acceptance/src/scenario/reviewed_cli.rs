@@ -5,10 +5,7 @@ use std::{
     time::Duration,
 };
 
-use crate::{
-    AcceptanceWorld, FixtureSourceKind, FixtureWorkspace, ObservationId, ObservationUnit, ObservationValue,
-    ObservedObservation, ScenarioScope,
-};
+use crate::{AcceptanceWorld, FixtureSourceKind, FixtureWorkspace, ScenarioScope};
 
 mod invalid_build;
 mod package;
@@ -211,6 +208,7 @@ impl AcceptanceWorld {
         declared_class: &str,
         declared_message: &str,
     ) -> Result<(), String> {
+        self.mark_cli_recorded("build.error")?;
         let observation = match self.reviewed_cli.observation.as_ref() {
             Some(ReviewedCliObservation::InvalidBuild(observation)) => observation,
             Some(ReviewedCliObservation::Package(_)) => {
@@ -218,11 +216,11 @@ impl AcceptanceWorld {
             }
             None => return Err("invalid-build Then ran before When".to_owned()),
         };
-        let value = observation.rejection_value(declared_class, declared_message)?;
-        self.record_reviewed_cli_observations(vec![("build.error", ObservationUnit::Unitless, value)])
+        observation.verify_rejection(declared_class, declared_message)
     }
 
     pub fn record_reviewed_host_rejection(&mut self, declared_message: &str) -> Result<(), String> {
+        self.mark_cli_recorded("build.error")?;
         let observation = match self.reviewed_cli.observation.as_ref() {
             Some(ReviewedCliObservation::InvalidBuild(observation)) => observation,
             Some(ReviewedCliObservation::Package(_)) => {
@@ -230,44 +228,46 @@ impl AcceptanceWorld {
             }
             None => return Err("invalid host-build Then ran before When".to_owned()),
         };
-        let value = observation.host_rejection_value(declared_message)?;
-        self.record_reviewed_cli_observations(vec![("build.error", ObservationUnit::Unitless, value)])
+        observation.verify_host_rejection(declared_message)
     }
 
     pub fn record_reviewed_cli(&mut self, assertion: ReviewedCliAssertion) -> Result<(), String> {
-        let observations = match (&self.reviewed_cli.observation, assertion) {
+        let key = format!("{assertion:?}");
+        if !self.reviewed_cli.recorded.insert(key) {
+            return Err(format!(
+                "reviewed CLI assertion `{assertion:?}` was recorded more than once"
+            ));
+        }
+        match (&self.reviewed_cli.observation, assertion) {
             (Some(ReviewedCliObservation::InvalidBuild(observation)), ReviewedCliAssertion::InvalidInventories) => {
-                observation.inventory_observations()
+                observation.verify_inventories()
             }
             (Some(ReviewedCliObservation::InvalidBuild(observation)), ReviewedCliAssertion::InvalidPublication) => {
-                observation.publication_observations()
+                observation.verify_publication()
             }
             (Some(ReviewedCliObservation::Package(observation)), ReviewedCliAssertion::DiamondSharedRelease) => {
-                observation.diamond_shared_release_observation()?
+                observation.verify_diamond_shared_release()
             }
             (Some(ReviewedCliObservation::Package(observation)), ReviewedCliAssertion::DiamondGraph) => {
-                observation.diamond_graph_observations()?
+                observation.verify_diamond_graph()
             }
             (Some(ReviewedCliObservation::Package(observation)), ReviewedCliAssertion::DiamondStorage) => {
-                observation.diamond_storage_observations()?
+                observation.verify_diamond_storage()
             }
             (Some(ReviewedCliObservation::Package(observation)), ReviewedCliAssertion::CycleError) => {
-                observation.cycle_error_observation()?
+                observation.verify_cycle_error()
             }
             (Some(ReviewedCliObservation::Package(observation)), ReviewedCliAssertion::CyclePublication) => {
-                observation.cycle_publication_observations()?
+                observation.verify_cycle_publication()
             }
             (Some(ReviewedCliObservation::Package(observation)), ReviewedCliAssertion::CycleInventories) => {
-                observation.cycle_inventory_observations()?
+                observation.verify_cycle_inventories()
             }
-            (None, _) => return Err("reviewed CLI Then ran before When".to_owned()),
-            _ => {
-                return Err(format!(
-                    "reviewed CLI assertion {assertion:?} does not belong to the active result"
-                ));
-            }
-        };
-        self.record_reviewed_cli_observations(observations)
+            (None, _) => Err("reviewed CLI Then ran before When".to_owned()),
+            _ => Err(format!(
+                "reviewed CLI assertion {assertion:?} does not belong to the active result"
+            )),
+        }
     }
 
     fn require_reviewed_cli_execution(&self, expected: ReviewedCliScenario) -> Result<(), String> {
@@ -286,19 +286,9 @@ impl AcceptanceWorld {
         Ok(())
     }
 
-    fn record_reviewed_cli_observations(
-        &mut self,
-        observations: Vec<(&'static str, ObservationUnit, ObservationValue)>,
-    ) -> Result<(), String> {
-        for (id, unit, value) in observations {
-            if !self.reviewed_cli.recorded.insert(id.to_owned()) {
-                return Err(format!("reviewed CLI observation `{id}` was recorded more than once"));
-            }
-            self.scope.record_observation(ObservedObservation::new(
-                ObservationId::parse(id).map_err(|error| error.to_string())?,
-                unit,
-                value,
-            ))?;
+    fn mark_cli_recorded(&mut self, id: &'static str) -> Result<(), String> {
+        if !self.reviewed_cli.recorded.insert(id.to_owned()) {
+            return Err(format!("reviewed CLI observation `{id}` was recorded more than once"));
         }
         Ok(())
     }

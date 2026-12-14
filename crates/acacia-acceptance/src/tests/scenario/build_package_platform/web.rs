@@ -365,7 +365,7 @@ fn assert_same_artifact(
 
 #[cfg(test)]
 mod tests {
-    use acacia_validation::EvidenceDigest;
+    use crate::executable_artifact::ContentDigest;
 
     use super::*;
 
@@ -399,7 +399,7 @@ mod tests {
             linked_files: vec![PlatformFileArtifact {
                 path: format!("{LINKED_ROOT}/scripts/unexpected.js"),
                 byte_length: 1,
-                digest: EvidenceDigest::from_bytes(b"x"),
+                digest: ContentDigest::from_bytes(b"x"),
             }],
             bundle_files: Vec::new(),
             observations: None,

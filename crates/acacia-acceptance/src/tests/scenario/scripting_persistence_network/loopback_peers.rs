@@ -25,7 +25,7 @@ fn start_replication(scope: &mut ScenarioScope) {
 
 #[test]
 fn loopback_peers_establish_the_baseline_in_three_exact_pairs() {
-    let (mut scope, _) = installed_scope_with_metadata("falling_body", loopback_metadata());
+    let mut scope = installed_scope_with_metadata("falling_body", loopback_metadata());
     start_replication(&mut scope);
 
     {
@@ -65,7 +65,7 @@ fn loopback_peers_establish_the_baseline_in_three_exact_pairs() {
 
 #[test]
 fn loopback_replication_peers_can_only_start_once() {
-    let (mut scope, _) = installed_scope_with_metadata("falling_body", loopback_metadata());
+    let mut scope = installed_scope_with_metadata("falling_body", loopback_metadata());
     start_replication(&mut scope);
 
     let error = scope
@@ -83,7 +83,7 @@ fn loopback_replication_peers_can_only_start_once() {
 
 #[test]
 fn loopback_teardown_shuts_down_both_apps_before_dropping_the_fabric() {
-    let (mut scope, _) = installed_scope_with_metadata("falling_body", loopback_metadata());
+    let mut scope = installed_scope_with_metadata("falling_body", loopback_metadata());
     start_replication(&mut scope);
 
     let report = scope.teardown().unwrap();
@@ -103,8 +103,8 @@ fn loopback_teardown_shuts_down_both_apps_before_dropping_the_fabric() {
 
 #[test]
 fn fixed_loopback_addresses_are_isolated_by_scenario_fabric() {
-    let (mut first, _) = installed_scope_with_metadata("falling_body", loopback_metadata());
-    let (mut second, _) = installed_scope_with_metadata("falling_body", loopback_metadata());
+    let mut first = installed_scope_with_metadata("falling_body", loopback_metadata());
+    let mut second = installed_scope_with_metadata("falling_body", loopback_metadata());
     start_replication(&mut first);
     start_replication(&mut second);
 

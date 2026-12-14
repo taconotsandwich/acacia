@@ -1,7 +1,7 @@
 use crate::{
     AcceptanceEnvironment, AutomationMode, CapabilityPreflightOutcome, CapabilityProbeLease, ExecutionTarget,
     ScenarioCapability, collect_host_capability_probes,
-    contract::runner_capability,
+    host_probe::runner_capability,
     preflight_runner_capability_environment,
     scenario::reviewed_gpu::{
         GpuIdentityArtifact, GpuReadbackSession, GpuWorkerArtifact, GpuWorkerCase, GpuWorkerResult,

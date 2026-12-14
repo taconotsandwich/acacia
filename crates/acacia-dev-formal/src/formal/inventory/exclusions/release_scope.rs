@@ -121,25 +121,11 @@ pub(super) const RELEASE_SCOPE_EXCLUSIONS: &[ExclusionRow] = &[
         rationale: "acacia-editor-ui example `editor-perf` is excluded from libtest correctness evidence because the benchmark registry owns its frame and phase measurements; gpu.editor-perf executes untimed scenario and report correctness through the shared `editor_perf` test target, while Cargo test does not execute this example main.",
     },
     ExclusionRow {
-        package: "acacia-editor-ui",
-        target: "hierarchy-driver",
-        target_kind: "example",
-        target_class: "example",
-        rationale: "acacia-editor-ui example `hierarchy-driver` is excluded from libtest correctness evidence because it is an acceptance hierarchy callback driver executable and Cargo test does not execute this example main.",
-    },
-    ExclusionRow {
         package: "acacia-net",
         target: "smoke",
         target_kind: "example",
         target_class: "example",
         rationale: "acacia-net example `smoke` is excluded from correctness evidence because an example executable is not a qualifying test oracle.",
-    },
-    ExclusionRow {
-        package: "acacia-play-child",
-        target: "controlled-play-child",
-        target_kind: "example",
-        target_class: "example",
-        rationale: "acacia-play-child example `controlled-play-child` is excluded from libtest correctness evidence because it is a controlled-clock Play child executable and Cargo test does not execute this example main.",
     },
     ExclusionRow {
         package: "acacia-shader-aot",

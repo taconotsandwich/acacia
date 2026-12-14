@@ -13,7 +13,7 @@ fn loopback_metadata() -> ScenarioMetadata {
 
 #[test]
 fn one_ordered_loopback_pair_applies_one_exact_health_delta() {
-    let (mut scope, _) = installed_scope_with_metadata("falling_body", loopback_metadata());
+    let mut scope = installed_scope_with_metadata("falling_body", loopback_metadata());
     install_planned_workspace(&mut scope);
     scope
         .loopback()
@@ -46,7 +46,7 @@ fn one_ordered_loopback_pair_applies_one_exact_health_delta() {
 
 #[test]
 fn one_replication_session_rejects_a_second_reviewed_action() {
-    let (mut scope, _) = installed_scope_with_metadata("falling_body", loopback_metadata());
+    let mut scope = installed_scope_with_metadata("falling_body", loopback_metadata());
     install_planned_workspace(&mut scope);
     scope
         .loopback()

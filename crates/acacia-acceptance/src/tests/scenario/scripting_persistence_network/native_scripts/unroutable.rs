@@ -4,7 +4,7 @@ use super::super::super::*;
 
 #[test]
 fn public_runtime_app_reports_unroutable_script_once_and_runs_later_sentinel() {
-    let (mut scope, _) = installed_constructed_scope_with_metadata(metadata());
+    let mut scope = installed_constructed_scope_with_metadata(metadata());
     scope.install_constructed_workspace().unwrap();
     let scenario_root = scope
         .workspace_paths()

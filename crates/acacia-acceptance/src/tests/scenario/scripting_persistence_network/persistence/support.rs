@@ -6,9 +6,9 @@ use std::{
 };
 
 use acacia_storage::PersistenceManager;
-use acacia_validation::EvidenceDigest;
 
 use super::super::super::*;
+use crate::executable_artifact::{ArtifactDigest, hash_bytes};
 use crate::scenario::reviewed_persistence::decode_hex;
 pub(super) use crate::scenario::reviewed_persistence::{
     FixtureLoadError, LivePersistenceState, ProjectionError, apply_slot, expected_inspection, reviewed_metadata,
@@ -58,7 +58,7 @@ fn persistence_scope_with_clock(clock: ClockControl) -> (ScenarioScope, PathBuf,
         clock,
         RandomnessControl::None,
     );
-    let (mut scope, _) = installed_scope_with_metadata("persistence_state", metadata);
+    let mut scope = installed_scope_with_metadata("persistence_state", metadata);
     let source_artifact = scope.plan().fixture().source_path.join("artifacts/approved-save.hex");
     let captured_source = fs::read(&source_artifact).unwrap();
     let scenario_root = install_planned_workspace(&mut scope);
@@ -85,8 +85,8 @@ pub(super) fn with_schema(mut bytes: Vec<u8>, schema: u32) -> Vec<u8> {
     bytes
 }
 
-pub(super) fn digest(bytes: &[u8]) -> EvidenceDigest {
-    EvidenceDigest::from_bytes(bytes)
+pub(super) fn digest(bytes: &[u8]) -> ArtifactDigest {
+    hash_bytes(bytes)
 }
 
 pub(super) fn unix_seconds() -> i64 {
@@ -102,7 +102,7 @@ pub(super) fn unix_seconds() -> i64 {
 pub(super) fn assert_slot_unchanged(
     harness: &PersistenceHarness,
     expected_bytes: &[u8],
-    expected_digest: &EvidenceDigest,
+    expected_digest: &ArtifactDigest,
 ) {
     let actual = harness.slot_bytes();
     assert_eq!(actual, expected_bytes);

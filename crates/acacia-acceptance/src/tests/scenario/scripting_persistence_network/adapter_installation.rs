@@ -43,7 +43,7 @@ fn navigation_query_metadata(clock: ClockControl, randomness: RandomnessControl)
 #[test]
 fn navigation_query_owns_one_public_query_and_reports_no_controls() {
     let metadata = navigation_query_metadata(ClockControl::None, RandomnessControl::None);
-    let (mut scope, _) = installed_scope_with_metadata("falling_body", metadata);
+    let mut scope = installed_scope_with_metadata("falling_body", metadata);
     let scenario_root = install_planned_workspace(&mut scope);
     let working_root = scope.fixture().unwrap().working_root().to_owned();
 
@@ -115,7 +115,7 @@ fn navigation_query_rejects_unconsumed_clock_and_randomness_controls() {
         ),
     ] {
         let metadata = navigation_query_metadata(clock, randomness);
-        let (mut scope, _) = installed_scope_with_metadata("falling_body", metadata);
+        let mut scope = installed_scope_with_metadata("falling_body", metadata);
         let workspace = FixtureWorkspace::copy_from_identity(scope.plan().fixture()).unwrap();
         let scenario_root = workspace.scenario_root().to_owned();
 
@@ -134,7 +134,7 @@ fn navigation_query_rejects_unconsumed_clock_and_randomness_controls() {
 #[test]
 fn semantic_ui_owns_one_headless_canvas_and_reports_no_controls() {
     let metadata = semantic_ui_metadata(ClockControl::None, RandomnessControl::None);
-    let (mut scope, _) = installed_scope_with_metadata("falling_body", metadata);
+    let mut scope = installed_scope_with_metadata("falling_body", metadata);
     let scenario_root = install_planned_workspace(&mut scope);
     let working_root = scope.fixture().unwrap().working_root().to_owned();
 
@@ -198,7 +198,7 @@ fn semantic_ui_rejects_unconsumed_clock_and_randomness_controls() {
         ),
     ] {
         let metadata = semantic_ui_metadata(clock, randomness);
-        let (mut scope, _) = installed_scope_with_metadata("falling_body", metadata);
+        let mut scope = installed_scope_with_metadata("falling_body", metadata);
         let workspace = FixtureWorkspace::copy_from_identity(scope.plan().fixture()).unwrap();
         let scenario_root = workspace.scenario_root().to_owned();
 
@@ -220,7 +220,7 @@ fn input_frame_owns_configured_resource_and_fixed_clock_readback() {
         ClockControl::Fixed(FixedTimestep::parse("1/60").unwrap()),
         RandomnessControl::None,
     );
-    let (mut scope, _) = installed_scope_with_metadata("falling_body", metadata);
+    let mut scope = installed_scope_with_metadata("falling_body", metadata);
     let scenario_root = install_planned_workspace(&mut scope);
     let working_root = scope.fixture().unwrap().working_root().to_owned();
 
@@ -285,7 +285,7 @@ fn input_frame_rejects_unconsumed_clock_and_randomness_controls() {
         ),
     ] {
         let metadata = input_frame_metadata(clock, randomness);
-        let (mut scope, _) = installed_scope_with_metadata("falling_body", metadata);
+        let mut scope = installed_scope_with_metadata("falling_body", metadata);
         let workspace = FixtureWorkspace::copy_from_identity(scope.plan().fixture()).unwrap();
         let scenario_root = workspace.scenario_root().to_owned();
 
@@ -303,7 +303,7 @@ fn input_frame_rejects_unconsumed_clock_and_randomness_controls() {
 
 #[test]
 fn runtime_and_persistence_adapters_install_scenario_owned_user_paths() {
-    let (mut scope, _) = installed_scope("falling_body");
+    let mut scope = installed_scope("falling_body");
     let scenario_root = install_planned_workspace(&mut scope);
     let working_root = scope.fixture().unwrap().working_root().to_owned();
     let expected_user_root = scenario_root.join("user");
@@ -326,7 +326,7 @@ fn runtime_and_persistence_adapters_install_scenario_owned_user_paths() {
         ClockControl::Wall,
         RandomnessControl::None,
     );
-    let (mut persistence_scope, _) = installed_scope_with_metadata("persistence_state", metadata);
+    let mut persistence_scope = installed_scope_with_metadata("persistence_state", metadata);
     let persistence_root = install_planned_workspace(&mut persistence_scope);
     let project_root = persistence_scope.fixture().unwrap().working_root().to_owned();
     let adapter = persistence_scope.persistence_store().unwrap();
@@ -360,7 +360,7 @@ fn runtime_and_persistence_adapters_install_scenario_owned_user_paths() {
 
 #[test]
 fn loopback_reports_the_exact_scenario_ownership_root() {
-    let (mut scope, _) = installed_scope_with_metadata("falling_body", loopback_metadata());
+    let mut scope = installed_scope_with_metadata("falling_body", loopback_metadata());
     let workspace = FixtureWorkspace::copy_from_identity(scope.plan().fixture()).unwrap();
     let expected_root = workspace.working_root().to_owned();
 
@@ -379,7 +379,7 @@ fn loopback_reports_the_exact_scenario_ownership_root() {
 
 #[test]
 fn loopback_installation_requires_a_reviewed_declaration() {
-    let (mut scope, _) = installed_scope("falling_body");
+    let mut scope = installed_scope("falling_body");
     install_planned_workspace(&mut scope);
 
     let error = scope.install_loopback().unwrap_err();
@@ -396,7 +396,7 @@ fn loopback_installation_requires_a_reviewed_declaration() {
 
 #[test]
 fn duplicate_loopback_installation_is_rejected() {
-    let (mut scope, _) = installed_scope_with_metadata("falling_body", loopback_metadata());
+    let mut scope = installed_scope_with_metadata("falling_body", loopback_metadata());
     install_planned_workspace(&mut scope);
 
     let error = scope.install_loopback().unwrap_err();
@@ -413,7 +413,7 @@ fn duplicate_loopback_installation_is_rejected() {
 
 #[test]
 fn loopback_teardown_closes_the_scenario_owned_fabric() {
-    let (mut scope, _) = installed_scope_with_metadata("falling_body", loopback_metadata());
+    let mut scope = installed_scope_with_metadata("falling_body", loopback_metadata());
     let scenario_root = install_planned_workspace(&mut scope);
     assert!(scope.loopback().unwrap().fabric().is_ok());
 
@@ -442,7 +442,7 @@ fn loopback_installation_preserves_runtime_play_controls() {
         ClockControl::Fixed(FixedTimestep::parse("1/60").unwrap()),
         RandomnessControl::None,
     );
-    let (mut scope, _) = installed_scope_with_metadata("falling_body", metadata);
+    let mut scope = installed_scope_with_metadata("falling_body", metadata);
 
     install_planned_workspace(&mut scope);
 

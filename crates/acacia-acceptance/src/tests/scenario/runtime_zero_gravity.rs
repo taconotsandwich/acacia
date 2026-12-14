@@ -6,7 +6,7 @@ const BODY_NAME: &str = "ZeroGravityBody";
 
 #[test]
 fn positive_zero_gravity_preserves_the_authored_transform_bits() {
-    let (mut scope, _) = installed_scope("zero_gravity_body");
+    let mut scope = installed_scope("zero_gravity_body");
     let source_identity = scope.plan().fixture().clone();
     let scenario_root = install_planned_workspace(&mut scope);
     let world_path = scope

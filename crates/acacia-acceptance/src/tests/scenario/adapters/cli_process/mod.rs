@@ -8,8 +8,8 @@ use std::{
 use super::*;
 use crate::executable_artifact::ExecutableLocations;
 use crate::{
-    CapabilityPreflightOutcome, GherkinScenarioId, ProcessContainmentGuarantee, ScenarioCapability,
-    ScenarioExecutionId, contract::runner_capability,
+    CapabilityPreflightOutcome, ProcessContainmentGuarantee, ScenarioCapability, ScenarioExecutionId, ScenarioId,
+    host_probe::runner_capability,
 };
 
 static NEXT_ROOT: AtomicU64 = AtomicU64::new(0);
@@ -73,13 +73,12 @@ impl Drop for TestRoot {
 }
 
 fn capability_free_decision() -> CapabilityExecutionDecision {
-    let execution_id = ScenarioExecutionId::ordinary(GherkinScenarioId::parse("cli-process-adapter-test-001").unwrap());
+    let execution_id = ScenarioExecutionId::ordinary(ScenarioId::parse("cli-process-adapter-test-001").unwrap());
     CapabilityExecutionDecision::for_test(execution_id, Vec::new())
 }
 
 fn contained_decision(observed: Rc<Cell<Option<ProcessContainmentGuarantee>>>) -> CapabilityExecutionDecision {
-    let execution_id =
-        ScenarioExecutionId::ordinary(GherkinScenarioId::parse("cli-process-contained-test-001").unwrap());
+    let execution_id = ScenarioExecutionId::ordinary(ScenarioId::parse("cli-process-contained-test-001").unwrap());
     let containment =
         CapabilityProbeLease::complete_descendant_containment_for_test("containment", move || observed.get());
     CapabilityExecutionDecision::for_test(

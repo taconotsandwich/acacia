@@ -147,4 +147,4 @@ Package: `acacia-editor`. Zone: tooling.
 
 - `acacia_editor_ui::EditorShell`, named in the editor world's node
   scripts.
-- The `hierarchy-driver`, `editor-perf` and `ui-spikes` examples.
+- The `editor-perf` and `ui-spikes` examples.

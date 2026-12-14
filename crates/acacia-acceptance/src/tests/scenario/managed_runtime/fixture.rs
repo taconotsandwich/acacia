@@ -4,8 +4,7 @@ use std::{
     process::{Command, Output},
 };
 
-use acacia_validation::EvidenceDigest;
-
+use crate::executable_artifact::ContentDigest;
 use crate::scenario::reviewed_managed::{
     ManagedExternalFileArtifact, ManagedProducerArtifact, ManagedProducerFileArtifact, PRODUCER_FILES,
 };
@@ -147,7 +146,7 @@ impl BuiltManagedFixture {
             role: role.to_owned(),
             path: relative.to_owned(),
             byte_length: bytes.len() as u64,
-            digest: EvidenceDigest::from_bytes(&bytes),
+            digest: ContentDigest::from_bytes(&bytes),
         }
     }
 
@@ -387,7 +386,7 @@ fn external_file(path: &Path) -> ManagedExternalFileArtifact {
     ManagedExternalFileArtifact {
         path: path_text(path),
         byte_length: bytes.len() as u64,
-        digest: EvidenceDigest::from_bytes(&bytes),
+        digest: ContentDigest::from_bytes(&bytes),
     }
 }
 

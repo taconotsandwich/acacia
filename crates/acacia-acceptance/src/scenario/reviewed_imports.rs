@@ -3,10 +3,7 @@ use std::{collections::BTreeSet, path::PathBuf};
 use acacia_asset::ImportTarget;
 use acacia_import::HostPluginRole;
 
-use crate::{
-    AcceptanceWorld, FixtureSourceKind, FixtureWorkspace, ObservationId, ObservationUnit, ObservationValue,
-    ObservedObservation,
-};
+use crate::{AcceptanceWorld, FixtureSourceKind, FixtureWorkspace};
 
 mod fixture;
 mod publication;
@@ -177,8 +174,8 @@ impl AcceptanceWorld {
             Some(_) => return Err("rejected-import Then observed another import result".to_owned()),
             None => return Err("rejected-import Then ran before When".to_owned()),
         };
-        let (id, value) = observation.failure_observation(phase, kind)?;
-        self.record_import_observations(vec![(id, ObservationUnit::Unitless, value)])
+        Self::mark_import_recorded(&mut self.reviewed_imports.recorded, "failure.case-map")?;
+        observation.verify_failure(phase, kind)
     }
 
     pub fn record_reviewed_rejected_context(&mut self, context: &str) -> Result<(), String> {
@@ -187,59 +184,62 @@ impl AcceptanceWorld {
             Some(_) => return Err("rejected-import Then observed another import result".to_owned()),
             None => return Err("rejected-import Then ran before When".to_owned()),
         };
-        let (id, value) = observation.context_observation(context)?;
-        self.record_import_observations(vec![(id, ObservationUnit::Unitless, value)])
+        Self::mark_import_recorded(&mut self.reviewed_imports.recorded, "source-context.case-map")?;
+        observation.verify_context(context)
     }
 
     pub fn record_reviewed_import(&mut self, assertion: ReviewedImportAssertion) -> Result<(), String> {
-        let observations = match (&self.reviewed_imports.observation, assertion) {
+        let key = format!("{assertion:?}");
+        if !self.reviewed_imports.recorded.insert(key) {
+            return Err(format!(
+                "reviewed import assertion `{assertion:?}` was recorded more than once"
+            ));
+        }
+        match (&self.reviewed_imports.observation, assertion) {
             (Some(ImportObservation::Supported(observation)), ReviewedImportAssertion::SupportedDependencies) => {
-                unitless(observation.dependency_observations())
+                observation.verify_dependencies()
             }
             (Some(ImportObservation::Supported(observation)), ReviewedImportAssertion::SupportedScene) => {
-                unitless(vec![observation.scene_observation()])
+                observation.verify_scene()
             }
             (Some(ImportObservation::Supported(observation)), ReviewedImportAssertion::SupportedRegistry) => {
-                unitless(observation.registry_observations())
+                observation.verify_registry()
             }
             (Some(ImportObservation::Rejected(observation)), ReviewedImportAssertion::RejectedPublication) => {
-                observation.publication_observations()?
+                observation.verify_publication()
             }
             (Some(ImportObservation::ChangedTerrain(observation)), ReviewedImportAssertion::ChangedTerrainIdentity) => {
-                unitless(vec![observation.identity_observation()])
+                observation.verify_identity()
             }
             (Some(ImportObservation::ChangedTerrain(observation)), ReviewedImportAssertion::ChangedTerrainSetting) => {
-                vec![observation.setting_observation()]
+                observation.verify_setting()
             }
             (Some(ImportObservation::ChangedTerrain(observation)), ReviewedImportAssertion::ChangedTerrainDigests) => {
-                unitless(observation.digest_observations())
+                observation.verify_digests()
             }
             (Some(ImportObservation::ChangedTerrain(observation)), ReviewedImportAssertion::ChangedTerrainStaleSet) => {
-                vec![observation.stale_observation()]
+                observation.verify_stale_set()
             }
             (Some(ImportObservation::NoopTerrain(observation)), ReviewedImportAssertion::NoopResult) => {
-                unitless(vec![observation.result_observation()])
+                observation.verify_result()
             }
             (Some(ImportObservation::NoopTerrain(observation)), ReviewedImportAssertion::NoopGeneration) => {
-                unitless(observation.generation_observations())
+                observation.verify_generation()
             }
             (Some(ImportObservation::NoopTerrain(observation)), ReviewedImportAssertion::NoopChangedAssets) => {
-                vec![observation.changed_asset_observation()]
+                observation.verify_changed_assets()
             }
             (Some(ImportObservation::NoopTerrain(observation)), ReviewedImportAssertion::NoopArtifacts) => {
-                unitless(vec![observation.artifact_observation()])
+                observation.verify_artifacts()
             }
             (Some(ImportObservation::NoopTerrain(observation)), ReviewedImportAssertion::NoopStaleSet) => {
-                vec![observation.stale_observation()]
+                observation.verify_stale_set()
             }
-            (None, _) => return Err("reviewed import Then ran before When".to_owned()),
-            _ => {
-                return Err(format!(
-                    "reviewed import assertion {assertion:?} does not belong to the active result"
-                ));
-            }
-        };
-        self.record_import_observations(observations)
+            (None, _) => Err("reviewed import Then ran before When".to_owned()),
+            _ => Err(format!(
+                "reviewed import assertion {assertion:?} does not belong to the active result"
+            )),
+        }
     }
 
     fn prepare_reviewed_terrain(&mut self, scenario: ReviewedImportScenario) -> Result<(), String> {
@@ -351,40 +351,14 @@ impl AcceptanceWorld {
             .ok_or_else(|| "reviewed import When has no prepared input".to_owned())
     }
 
-    fn record_import_observations(
-        &mut self,
-        observations: Vec<(&'static str, ObservationUnit, ObservationValue)>,
-    ) -> Result<(), String> {
-        for (id, unit, value) in observations {
-            if !self.reviewed_imports.recorded.insert(id.to_owned()) {
-                return Err(format!(
-                    "reviewed import observation `{id}` was recorded more than once"
-                ));
-            }
-            self.scope.record_observation(ObservedObservation::new(
-                ObservationId::parse(id).map_err(|error| error.to_string())?,
-                unit,
-                value,
-            ))?;
+    fn mark_import_recorded(recorded: &mut BTreeSet<String>, id: &'static str) -> Result<(), String> {
+        if !recorded.insert(id.to_owned()) {
+            return Err(format!(
+                "reviewed import observation `{id}` was recorded more than once"
+            ));
         }
         Ok(())
     }
-}
-
-fn unitless(
-    observations: Vec<(&'static str, ObservationValue)>,
-) -> Vec<(&'static str, ObservationUnit, ObservationValue)> {
-    observations
-        .into_iter()
-        .map(|(id, value)| (id, ObservationUnit::Unitless, value))
-        .collect()
-}
-
-fn qualified_text(expected: &str, result: Result<(), String>) -> ObservationValue {
-    ObservationValue::Text(match result {
-        Ok(()) => expected.to_owned(),
-        Err(error) => error,
-    })
 }
 
 fn require_scenario_path(scope: &crate::ScenarioScope, path: &std::path::Path) -> Result<(), String> {

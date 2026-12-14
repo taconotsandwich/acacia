@@ -8,8 +8,7 @@ use std::{
 use super::*;
 use crate::{
     CapabilityPreflightOutcome,
-    contract::{AndroidToolchainOwner, TargetDeviceOwner, WebToolchainOwner},
-    contract::{RunnerCapability, runner_capability},
+    host_probe::{AndroidToolchainOwner, RunnerCapability, TargetDeviceOwner, WebToolchainOwner, runner_capability},
 };
 
 mod cargo_environment;
@@ -69,7 +68,7 @@ fn web_clang(root: &Path) -> PathBuf {
 
 fn decision(target: PlatformTarget, root: &Path) -> (CapabilityExecutionDecision, PathBuf) {
     let execution_id =
-        crate::ScenarioExecutionId::ordinary(crate::GherkinScenarioId::parse("platform-adapter-test-001").unwrap());
+        crate::ScenarioExecutionId::ordinary(crate::ScenarioId::parse("platform-adapter-test-001").unwrap());
     let (capability, lease, cargo_directory) = match target {
         PlatformTarget::AndroidArm64 => {
             let sdk = root.join("sdk");
@@ -152,7 +151,7 @@ fn decision(target: PlatformTarget, root: &Path) -> (CapabilityExecutionDecision
                 cargo.parent().unwrap().to_path_buf(),
             )
         }
-        PlatformTarget::Windows | PlatformTarget::Ios | PlatformTarget::Android => {
+        PlatformTarget::Ios | PlatformTarget::Android => {
             panic!("test only constructs reviewed build targets")
         }
     };

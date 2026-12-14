@@ -27,8 +27,6 @@ const RESULT_FILE: &str = "target-runtime-result.json";
 const RUNNER_TIMEOUT: Duration = Duration::from_secs(3_600);
 
 pub(super) struct TargetRuntimeExecution {
-    pub request_bytes: Vec<u8>,
-    pub result_bytes: Vec<u8>,
     pub result: TargetRuntimeResult,
 }
 
@@ -131,12 +129,8 @@ pub(super) fn execute(
     validate_request_unchanged(&request_path, &request_bytes)?;
     artifacts.validate_unchanged()?;
     scope.platform_build()?.validate_retained_inputs()?;
-    let (result_bytes, result) = read_result(&result_path)?;
-    Ok(TargetRuntimeExecution {
-        request_bytes,
-        result_bytes,
-        result,
-    })
+    let result = read_result(&result_path)?;
+    Ok(TargetRuntimeExecution { result })
 }
 
 fn write_request(path: &Path, request: &TargetRuntimeRequest) -> Result<Vec<u8>, String> {
@@ -180,7 +174,7 @@ fn validate_request_unchanged(path: &Path, expected: &[u8]) -> Result<(), String
     }
 }
 
-fn read_result(path: &Path) -> Result<(Vec<u8>, TargetRuntimeResult), String> {
+fn read_result(path: &Path) -> Result<TargetRuntimeResult, String> {
     let bytes = read_bounded_regular_file(path, RESULT_LIMIT, "target-runtime result")?;
     if bytes.is_empty() {
         return Err("target-runtime result is empty".to_owned());
@@ -193,7 +187,7 @@ fn read_result(path: &Path) -> Result<(Vec<u8>, TargetRuntimeResult), String> {
     if canonical != bytes {
         return Err("target-runtime result is not exact canonical JSON".to_owned());
     }
-    Ok((bytes, result))
+    Ok(result)
 }
 
 #[cfg(test)]

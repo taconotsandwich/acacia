@@ -1,11 +1,8 @@
-use std::{
-    cell::{Cell, RefCell},
-    rc::Rc,
-};
+use std::{cell::Cell, rc::Rc};
 
 use super::*;
 use crate::{
-    CapabilityPreflightOutcome, CapabilityProbeLease, ProcessContainmentGuarantee, contract::runner_capability,
+    CapabilityPreflightOutcome, CapabilityProbeLease, ProcessContainmentGuarantee, host_probe::runner_capability,
 };
 
 #[test]
@@ -17,7 +14,6 @@ fn post_reap_containment_drift_is_a_teardown_failure() {
         .capabilities
         .insert(ScenarioCapability::CompleteDescendantContainment);
     let execution_id = metadata.execution_ids().into_iter().next().unwrap();
-    let authority = test_evidence_authority(execution_id.clone(), metadata.clone());
     let fixture = identify_fixture_source(
         "falling_body",
         FixtureSourceKind::Local,
@@ -36,13 +32,7 @@ fn post_reap_containment_drift_is_a_teardown_failure() {
             probe: lease,
         }],
     );
-    let recorded = Rc::new(RefCell::new(Vec::new()));
-    let sink_records = Rc::clone(&recorded);
-    let sink = ScenarioCompletionSink::from_recorder(move |_, draft, report| {
-        sink_records.borrow_mut().push((draft, report));
-        Ok(())
-    });
-    let plan = ScenarioPlan::new(execution_id, metadata, authority, Some(fixture), decision, sink).unwrap();
+    let plan = ScenarioPlan::new(execution_id, metadata, Some(fixture), decision).unwrap();
     let mut scope = ScenarioScope::default();
     scope.install(plan).unwrap();
     install_planned_workspace(&mut scope);
@@ -59,6 +49,4 @@ fn post_reap_containment_drift_is_a_teardown_failure() {
         })
         .expect("post-reap containment drift must be a teardown failure");
     assert!(failure.message.contains("guarantee drifted"), "{failure:?}");
-    assert_eq!(recorded.borrow().len(), 1);
-    assert!(!recorded.borrow()[0].1.is_success());
 }

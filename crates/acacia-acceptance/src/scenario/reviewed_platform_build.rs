@@ -5,10 +5,7 @@ pub(in crate::scenario) mod worker_host;
 use std::collections::BTreeSet;
 
 pub(in crate::scenario) use super::reviewed_cli::{artifact, inventory};
-use crate::{
-    AcceptanceWorld, FixtureSourceKind, FixtureWorkspace, ObservationId, ObservationUnit, ObservationValue,
-    ObservedObservation,
-};
+use crate::{AcceptanceWorld, FixtureSourceKind, FixtureWorkspace};
 pub(in crate::scenario) use artifact::{PlatformBuildArtifact, PlatformBuildCase, PlatformBuildObservations};
 pub(in crate::scenario) use process::PlatformBuildWorkerOwnership;
 
@@ -44,7 +41,7 @@ impl ReviewedPlatformBuildScenario {
     }
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub enum ReviewedPlatformBuildAssertion {
     AndroidProject,
     AndroidRuntime,
@@ -59,7 +56,7 @@ pub enum ReviewedPlatformBuildAssertion {
 pub(crate) struct ReviewedPlatformBuildDriver {
     scenario: Option<ReviewedPlatformBuildScenario>,
     artifact: Option<PlatformBuildArtifact>,
-    recorded: BTreeSet<String>,
+    recorded: BTreeSet<ReviewedPlatformBuildAssertion>,
 }
 
 impl AcceptanceWorld {
@@ -103,34 +100,30 @@ impl AcceptanceWorld {
             .ok_or_else(|| "reviewed platform-build Then ran before When".to_owned())?
             .observations()?
             .clone();
-        let projected = projected_observations(scenario, assertion, observations)?;
-        for (id, unit, value) in projected {
-            if !self.reviewed_platform_build.recorded.insert(id.to_owned()) {
-                return Err(format!(
-                    "reviewed platform-build observation `{id}` was recorded more than once"
-                ));
-            }
-            self.scope.record_observation(ObservedObservation::new(
-                ObservationId::parse(id).map_err(|error| error.to_string())?,
-                unit,
-                value,
-            ))?;
+        if !self.reviewed_platform_build.recorded.insert(assertion) {
+            return Err(format!(
+                "reviewed platform-build assertion {assertion:?} was verified more than once"
+            ));
         }
-        Ok(())
+        verify_observations(scenario, assertion, observations)
     }
 }
 
-fn projected_observations(
+fn verify_observations(
     scenario: ReviewedPlatformBuildScenario,
     assertion: ReviewedPlatformBuildAssertion,
     observations: PlatformBuildObservations,
-) -> Result<Vec<(&'static str, ObservationUnit, ObservationValue)>, String> {
+) -> Result<(), String> {
     match (scenario, assertion, observations) {
         (
             ReviewedPlatformBuildScenario::Android,
             ReviewedPlatformBuildAssertion::AndroidProject,
             PlatformBuildObservations::Android { gradle_project, .. },
-        ) => Ok(vec![text("gradle-project.projection", gradle_project)]),
+        ) => expect_str(
+            "gradle-project.projection",
+            &gradle_project,
+            "the required settings, manifest entries, sources, and assets",
+        ),
         (
             ReviewedPlatformBuildScenario::Android,
             ReviewedPlatformBuildAssertion::AndroidRuntime,
@@ -139,20 +132,39 @@ fn projected_observations(
                 runtime_library_provenance,
                 ..
             },
-        ) => Ok(vec![
-            text("runtime-library.machine", runtime_library_machine),
-            text("runtime-library.provenance", runtime_library_provenance),
-        ]),
+        ) => {
+            expect_str(
+                "runtime-library.machine",
+                &runtime_library_machine,
+                "AArch64 in arm64-v8a/libacacia_runtime.so",
+            )?;
+            expect_str(
+                "runtime-library.provenance",
+                &runtime_library_provenance,
+                "the independently inspected retained producer artifact",
+            )
+        }
         (
             ReviewedPlatformBuildScenario::Android,
             ReviewedPlatformBuildAssertion::AndroidStaging,
             PlatformBuildObservations::Android { staging_provenance, .. },
-        ) => Ok(vec![text("staging.provenance", staging_provenance)]),
+        ) => expect_str(
+            "staging.provenance",
+            &staging_provenance,
+            concat!(
+                "every producer-derived staged runtime, data, and script file length and digest ",
+                "equals its retained producer artifact",
+            ),
+        ),
         (
             ReviewedPlatformBuildScenario::Web,
             ReviewedPlatformBuildAssertion::WebAssemblyExport,
             PlatformBuildObservations::Web { wasm_export, .. },
-        ) => Ok(vec![text("wasm.export", wasm_export)]),
+        ) => expect_str(
+            "wasm.export",
+            &wasm_export,
+            "the real artifact exports acacia_runtime_run_web as a function",
+        ),
         (
             ReviewedPlatformBuildScenario::Web,
             ReviewedPlatformBuildAssertion::JavaScriptRuntimeCall,
@@ -160,12 +172,23 @@ fn projected_observations(
                 javascript_runtime_call,
                 ..
             },
-        ) => Ok(vec![text("javascript.runtime-call", javascript_runtime_call)]),
+        ) => expect_str(
+            "javascript.runtime-call",
+            &javascript_runtime_call,
+            "a directly exported function body calls the exact WebAssembly member",
+        ),
         (
             ReviewedPlatformBuildScenario::Web,
             ReviewedPlatformBuildAssertion::WebBundle,
             PlatformBuildObservations::Web { bundle_projection, .. },
-        ) => Ok(vec![text("bundle.projection", bundle_projection)]),
+        ) => expect_str(
+            "bundle.projection",
+            &bundle_projection,
+            concat!(
+                "index.html, main.js, asset-manifest.json, data files, references, and digests ",
+                "equal the reviewed producer projection",
+            ),
+        ),
         (
             ReviewedPlatformBuildScenario::Web,
             ReviewedPlatformBuildAssertion::ManagedBootScripts,
@@ -173,11 +196,15 @@ fn projected_observations(
                 managed_boot_script_count,
                 ..
             },
-        ) => Ok(vec![(
-            "managed-boot-script.count",
-            ObservationUnit::Count,
-            ObservationValue::U64(managed_boot_script_count),
-        )]),
+        ) => {
+            if managed_boot_script_count == 0 {
+                Ok(())
+            } else {
+                Err(format!(
+                    "expected 0 managed boot scripts, observed {managed_boot_script_count}"
+                ))
+            }
+        }
         (scenario, assertion, observations) => Err(format!(
             "reviewed platform-build assertion {assertion:?} does not match {scenario:?} \
              observations {observations:?}"
@@ -185,8 +212,12 @@ fn projected_observations(
     }
 }
 
-fn text(id: &'static str, value: String) -> (&'static str, ObservationUnit, ObservationValue) {
-    (id, ObservationUnit::Unitless, ObservationValue::Text(value))
+fn expect_str(label: &str, actual: &str, expected: &str) -> Result<(), String> {
+    if actual == expected {
+        Ok(())
+    } else {
+        Err(format!("{label} expected `{expected}`, observed `{actual}`"))
+    }
 }
 
 #[cfg(test)]

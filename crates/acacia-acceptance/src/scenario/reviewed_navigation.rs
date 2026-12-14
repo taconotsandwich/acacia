@@ -4,11 +4,7 @@ use std::collections::BTreeSet;
 
 use oracle::{NavigationObservation, observe_public_query, qualify_reviewed_graph, reviewed_two_route_mesh};
 
-use crate::{AcceptanceWorld, ObservationId, ObservationUnit, ObservationValue, ObservedObservation};
-
-const ROUTE_EXPECTATION: &str = "equals the independently reconstructed Dijkstra route";
-const COST_EXPECTATION: &str =
-    "equals the independently accumulated centroid-distance times destination-area-cost minimum";
+use crate::AcceptanceWorld;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ReviewedNavigationAssertion {
@@ -60,16 +56,12 @@ impl AcceptanceWorld {
             .observation
             .as_ref()
             .ok_or_else(|| "reviewed navigation Then ran before When".to_owned())?;
-        let (id, expected, matches, actual) = match assertion {
-            ReviewedNavigationAssertion::Route => (
-                "path.route",
-                ROUTE_EXPECTATION,
-                observation.route_matches(),
-                observation.route_actual(),
-            ),
+        let (id, matches, actual) = match assertion {
+            ReviewedNavigationAssertion::Route => {
+                ("path.route", observation.route_matches(), observation.route_actual())
+            }
             ReviewedNavigationAssertion::TraversalCost => (
                 "path.traversal-cost",
-                COST_EXPECTATION,
                 observation.cost_matches(),
                 observation.cost_actual(),
             ),
@@ -79,10 +71,9 @@ impl AcceptanceWorld {
                 "reviewed navigation observation `{id}` was recorded more than once"
             ));
         }
-        self.scope.record_observation(ObservedObservation::new(
-            ObservationId::parse(id).map_err(|error| error.to_string())?,
-            ObservationUnit::Unitless,
-            ObservationValue::Text(if matches { expected.to_owned() } else { actual }),
-        ))
+        if !matches {
+            return Err(format!("reviewed navigation `{id}` mismatch: {actual}"));
+        }
+        Ok(())
     }
 }

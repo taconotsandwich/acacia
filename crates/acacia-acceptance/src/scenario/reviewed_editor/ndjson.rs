@@ -314,8 +314,8 @@ impl MalformedState {
         if disk_before != disk_after {
             return Err(format!(
                 "malformed request changed editor world bytes from {} to {}",
-                acacia_asset::hash_bytes(disk_before),
-                acacia_asset::hash_bytes(disk_after)
+                crate::executable_artifact::hash_bytes(disk_before),
+                crate::executable_artifact::hash_bytes(disk_after)
             ));
         }
         Ok(())

@@ -13,9 +13,9 @@ fn result_reader_rejects_noncanonical_json_without_prequalifying_observations() 
     let result = TargetRuntimeResult {
         schema: RESULT_SCHEMA.to_owned(),
         version: PROTOCOL_VERSION,
-        target: "windows".to_owned(),
-        probe_id: "windows-actual-target-runner".to_owned(),
-        device_id: "windows-device".to_owned(),
+        target: "ios".to_owned(),
+        probe_id: "ios-actual-target-runner".to_owned(),
+        device_id: "ios-device".to_owned(),
         timestep_seconds_bits: (1.0_f32 / 60.0).to_bits(),
         launch_error: None,
         frame_count: 2,

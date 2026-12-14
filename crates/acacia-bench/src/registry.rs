@@ -139,8 +139,8 @@ pub struct Capability {
     /// [`ProbeKind::ALL`](acacia_dev_support::probe_kind::ProbeKind::ALL).
     /// Accepted names: `gpu-adapter`, `gpu-bindless-textures`, `vulkan-av1-decoder`,
     /// `apple-hardware-av1-decoder`, `audio-output-device`, `linux-network-isolation`,
-    /// `packed-player-host`, `ios-device`, `windows-device`, `linux-kde-gui`,
-    /// `macos-gui`, `chrome-for-testing`, `qemu`, `oci-engine`, `kind`, `kubectl`.
+    /// `packed-player-host`, `ios-device`, `linux-kde-gui`, `macos-gui`,
+    /// `chrome-for-testing`, `qemu`, `oci-engine`, `kind`, `kubectl`.
     /// Omission runs no probe; probe exit 77 means unavailable.
     pub probe: Option<String>,
     /// Program-to-version-argv map; empty by default. Programs must be on PATH,

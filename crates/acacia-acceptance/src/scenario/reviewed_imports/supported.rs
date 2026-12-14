@@ -4,45 +4,35 @@ use acacia_asset::{AssetKey, ImportTarget, ImporterSettingValue, ProjectImportSt
 use acacia_import::ProjectImportService;
 use acacia_import_cli::{ImportModelReport, StagedDependencyKind, cmd_import_model_with_service};
 
-use super::{fixture::ReviewedModelSource, qualified_text};
-use crate::ObservationValue;
+use super::fixture::ReviewedModelSource;
 
 mod projections;
 
 const MODEL_KEY: &str = "project://assets/imported/reviewed-textured/reviewed-textured.gltf";
 const TEXTURE_KEY: &str = "project://assets/imported/reviewed-textured/textures/reviewed-red.png";
-const SOURCE_PROJECTION: &str = "exact hand-authored source dependency path and digest projection";
-const STAGED_PROJECTION: &str = "exact hand-authored staged dependency path and digest projection";
-const SCENE_PROJECTION: &str = "exact hand-authored hierarchy, mesh fields, material binding, and texture key";
-const REGISTRY_PROJECTION: &str = "exact hand-authored registry dependency graph";
-const OBJECT_PROJECTION: &str = "every published object digest equals the hand-authored projection";
 
 #[derive(Debug)]
 pub(super) struct SupportedImportObservation {
-    source_paths: ObservationValue,
-    staged_paths: ObservationValue,
-    scene: ObservationValue,
-    registry: ObservationValue,
-    objects: ObservationValue,
+    source_paths: Result<(), String>,
+    staged_paths: Result<(), String>,
+    scene: Result<(), String>,
+    registry: Result<(), String>,
+    objects: Result<(), String>,
 }
 
 impl SupportedImportObservation {
-    pub(super) fn dependency_observations(&self) -> Vec<(&'static str, ObservationValue)> {
-        vec![
-            ("dependencies.source-paths-digests", self.source_paths.clone()),
-            ("dependencies.staged-paths-digests", self.staged_paths.clone()),
-        ]
+    pub(super) fn verify_dependencies(&self) -> Result<(), String> {
+        self.source_paths.clone()?;
+        self.staged_paths.clone()
     }
 
-    pub(super) fn scene_observation(&self) -> (&'static str, ObservationValue) {
-        ("scene.projection", self.scene.clone())
+    pub(super) fn verify_scene(&self) -> Result<(), String> {
+        self.scene.clone()
     }
 
-    pub(super) fn registry_observations(&self) -> Vec<(&'static str, ObservationValue)> {
-        vec![
-            ("registry.dependency-graph", self.registry.clone()),
-            ("objects.digests", self.objects.clone()),
-        ]
+    pub(super) fn verify_registry(&self) -> Result<(), String> {
+        self.registry.clone()?;
+        self.objects.clone()
     }
 }
 
@@ -66,35 +56,26 @@ pub(super) fn execute(
     let texture_record = manifest.and_then(|manifest| manifest.get(&texture_key));
 
     Ok(SupportedImportObservation {
-        source_paths: qualified_text(SOURCE_PROJECTION, validate_source_projection(&report, source)),
-        staged_paths: qualified_text(STAGED_PROJECTION, validate_staged_projection(&report, project)),
-        scene: qualified_text(
-            SCENE_PROJECTION,
-            validate_scene_projection(
-                &store,
-                &target,
-                &report,
-                model_entry,
-                texture_entry,
-                model_record,
-                texture_record,
-            ),
+        source_paths: validate_source_projection(&report, source),
+        staged_paths: validate_staged_projection(&report, project),
+        scene: validate_scene_projection(
+            &store,
+            &target,
+            &report,
+            model_entry,
+            texture_entry,
+            model_record,
+            texture_record,
         ),
-        registry: qualified_text(
-            REGISTRY_PROJECTION,
-            projections::validate_registry_projection(
-                project,
-                &report,
-                model_entry,
-                texture_entry,
-                model_record,
-                texture_record,
-            ),
+        registry: projections::validate_registry_projection(
+            project,
+            &report,
+            model_entry,
+            texture_entry,
+            model_record,
+            texture_record,
         ),
-        objects: qualified_text(
-            OBJECT_PROJECTION,
-            projections::validate_object_digests(&store, model_record, texture_record),
-        ),
+        objects: projections::validate_object_digests(&store, model_record, texture_record),
     })
 }
 

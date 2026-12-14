@@ -7,7 +7,7 @@ use std::{
 };
 
 use super::*;
-use crate::{GherkinScenarioId, ScenarioExecutionId};
+use crate::{ScenarioExecutionId, ScenarioId};
 
 static NEXT_ROOT: AtomicU64 = AtomicU64::new(0);
 pub(super) const SCENARIO_CARGO_HOME_NAME: &str = ".acacia-acceptance-cargo-home";
@@ -102,8 +102,7 @@ impl Drop for TestRoot {
 }
 
 pub(super) fn capability_free_decision() -> CapabilityExecutionDecision {
-    let execution_id =
-        ScenarioExecutionId::ordinary(GherkinScenarioId::parse("cargo-process-adapter-test-001").unwrap());
+    let execution_id = ScenarioExecutionId::ordinary(ScenarioId::parse("cargo-process-adapter-test-001").unwrap());
     CapabilityExecutionDecision::for_test(execution_id, Vec::new())
 }
 

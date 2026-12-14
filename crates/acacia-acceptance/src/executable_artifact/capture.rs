@@ -5,11 +5,9 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use acacia_asset::Sha256Digest;
 use sha2::{Digest as _, Sha256};
 
-use super::ExecutableFileIdentity;
-use super::{ExecutableArtifactError, ExecutableRole};
+use super::{ArtifactDigest, ExecutableArtifactError, ExecutableFileIdentity, ExecutableRole};
 
 // The cap describes a shipped-shaped executable, not a build-tree one, which is
 // why every fixture build that feeds it is built without debuginfo.
@@ -361,7 +359,7 @@ pub(super) fn open_directory_no_follow(directory: &Path) -> io::Result<File> {
 }
 
 struct StreamedIdentity {
-    sha256: Sha256Digest,
+    sha256: ArtifactDigest,
     byte_length: u64,
 }
 
@@ -386,7 +384,7 @@ fn hash_bounded(file: &mut File, max_byte_length: u64) -> io::Result<StreamedIde
         }
     }
     Ok(StreamedIdentity {
-        sha256: Sha256Digest::from_bytes(hasher.finalize().into()),
+        sha256: ArtifactDigest::from_bytes(hasher.finalize().into()),
         byte_length,
     })
 }

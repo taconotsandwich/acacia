@@ -1,4 +1,3 @@
-mod authority;
 mod error;
 mod identity;
 #[cfg(test)]
@@ -6,20 +5,17 @@ mod identity;
 mod tests;
 
 use std::{
-    collections::{BTreeMap, BTreeSet},
+    collections::BTreeMap,
     env, fs, io,
     path::{Path, PathBuf},
     sync::atomic::{AtomicU64, Ordering},
 };
 
-use acacia_validation::EvidenceDigest;
 use cucumber::gherkin::{Feature, Scenario, Step};
 
-pub use authority::resolve_scenario_fixtures;
-pub(crate) use authority::validate_scenario_fixture_inventory;
+use crate::executable_artifact::ArtifactDigest;
 use identity::collect_fixture_identity;
 pub(crate) use identity::fixture_content_digest;
-pub use identity::fixture_inventory_digest;
 
 const PROJECT_MANIFEST: &str = "acacia.toml";
 const LOCAL_FIXTURE_STEP_PREFIX: &str = "the local fixture project ";
@@ -42,14 +38,6 @@ impl FixtureSourceKind {
             Self::Shared => "shared",
         }
     }
-
-    pub(crate) fn parse(value: &str) -> Option<Self> {
-        match value {
-            "local" => Some(Self::Local),
-            "shared" => Some(Self::Shared),
-            _ => None,
-        }
-    }
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -57,7 +45,7 @@ pub struct FixtureIdentity {
     pub name: String,
     pub source_kind: FixtureSourceKind,
     pub source_path: PathBuf,
-    pub content_digest: EvidenceDigest,
+    pub(crate) content_digest: ArtifactDigest,
     pub files: Vec<FixtureFileIdentity>,
 }
 
@@ -66,7 +54,7 @@ pub struct FixtureFileIdentity {
     pub relative_path: String,
     pub permission_mode: u32,
     pub byte_length: u64,
-    pub content_digest: EvidenceDigest,
+    pub(crate) content_digest: ArtifactDigest,
     pub contents: Vec<u8>,
 }
 
@@ -253,13 +241,29 @@ pub fn identify_fixture_directory_source(
 
 type ScenarioFixtureSelection = Option<(FixtureSourceKind, String)>;
 
-pub(crate) fn explicit_fixture_selection_scenario_ids(
+pub fn resolve_scenario_fixtures(
     features: &[Feature],
-) -> Result<BTreeSet<String>, FixtureIsolationError> {
-    Ok(collect_scenario_fixture_selections(features)?
-        .into_iter()
-        .filter_map(|(scenario_id, selection)| selection.map(|_| scenario_id))
-        .collect())
+    local_fixtures: &Path,
+    shared_samples: &Path,
+) -> Result<BTreeMap<String, FixtureIdentity>, FixtureIsolationError> {
+    let selections = collect_scenario_fixture_selections(features)?;
+    let mut identities_by_source: BTreeMap<(FixtureSourceKind, String), FixtureIdentity> = BTreeMap::new();
+    let mut scenarios = BTreeMap::new();
+    for (scenario_id, selection) in selections {
+        let Some((source_kind, fixture_name)) = selection else {
+            continue;
+        };
+        let cache_key = (source_kind, fixture_name.clone());
+        let identity = if let Some(identity) = identities_by_source.get(&cache_key) {
+            identity.clone()
+        } else {
+            let identity = identify_fixture_source(&fixture_name, source_kind, local_fixtures, shared_samples)?;
+            identities_by_source.insert(cache_key, identity.clone());
+            identity
+        };
+        scenarios.insert(scenario_id, identity);
+    }
+    Ok(scenarios)
 }
 
 fn collect_scenario_fixture_selections(

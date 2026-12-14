@@ -106,7 +106,7 @@ fn reviewed_asset_reload_failure_driver_counts_failed_reload_event() {
     use std::collections::BTreeSet;
 
     use crate::{
-        AcceptanceWorld, ClockControl, GherkinScenarioId, RandomnessControl, ReviewedAssetAssertion, ScenarioAdapter,
+        AcceptanceWorld, ClockControl, RandomnessControl, ReviewedAssetAssertion, ScenarioAdapter, ScenarioId,
     };
 
     let mut metadata = super::super::metadata_with(
@@ -114,8 +114,8 @@ fn reviewed_asset_reload_failure_driver_counts_failed_reload_event() {
         ClockControl::None,
         RandomnessControl::None,
     );
-    metadata.scenario_id = GherkinScenarioId::parse("asset-failed-reload-preservation-001").unwrap();
-    let (scope, recorded) = super::super::installed_constructed_scope_with_metadata(metadata);
+    metadata.scenario_id = ScenarioId::parse("asset-failed-reload-preservation-001").unwrap();
+    let scope = super::super::installed_constructed_scope_with_metadata(metadata);
     let mut world = AcceptanceWorld {
         scope,
         ..AcceptanceWorld::default()
@@ -132,9 +132,4 @@ fn reviewed_asset_reload_failure_driver_counts_failed_reload_event() {
         .record_reviewed_asset_then(ReviewedAssetAssertion::ReloadFailureEvents)
         .unwrap();
     assert!(world.scope.complete().unwrap().is_success());
-    let recorded = recorded.borrow();
-    assert!(recorded[0].0.observations.iter().any(|observation| {
-        observation.id().as_str() == "events.reload-failed-count"
-            && *observation.value() == crate::ObservationValue::U64(1)
-    }));
 }

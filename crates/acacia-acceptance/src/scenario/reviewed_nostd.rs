@@ -2,7 +2,7 @@ mod process;
 
 use std::collections::BTreeSet;
 
-use crate::{AcceptanceWorld, ObservationId, ObservedObservation};
+use crate::AcceptanceWorld;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(in crate::scenario) enum ReviewedNostdScenario {
@@ -20,7 +20,7 @@ impl ReviewedNostdScenario {
     }
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub enum ReviewedNostdAssertion {
     DesktopTree,
     DesktopExit,
@@ -33,7 +33,7 @@ pub enum ReviewedNostdAssertion {
 pub(crate) struct ReviewedNostdDriver {
     scenario: Option<ReviewedNostdScenario>,
     observation: Option<process::NostdObservation>,
-    recorded: BTreeSet<String>,
+    recorded: BTreeSet<ReviewedNostdAssertion>,
 }
 
 impl AcceptanceWorld {
@@ -70,19 +70,11 @@ impl AcceptanceWorld {
             .observation
             .as_ref()
             .ok_or_else(|| "reviewed no-std Then ran before When".to_owned())?;
-        let values = observation.project(scenario, assertion)?;
-        for (id, unit, value) in values {
-            if !self.reviewed_nostd.recorded.insert(id.to_owned()) {
-                return Err(format!(
-                    "reviewed no-std observation `{id}` was recorded more than once"
-                ));
-            }
-            self.scope.record_observation(ObservedObservation::new(
-                ObservationId::parse(id).map_err(|error| error.to_string())?,
-                unit,
-                value,
-            ))?;
+        if !self.reviewed_nostd.recorded.insert(assertion) {
+            return Err(format!(
+                "reviewed no-std assertion {assertion:?} was verified more than once"
+            ));
         }
-        Ok(())
+        observation.verify(scenario, assertion)
     }
 }

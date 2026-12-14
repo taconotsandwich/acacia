@@ -6,8 +6,7 @@ use std::{
 use super::*;
 use crate::executable_artifact::ExecutableLocations;
 use crate::{
-    CapabilityPreflightOutcome, CapabilityProbeFacts, GherkinScenarioId, ScenarioExecutionId,
-    contract::runner_capability,
+    CapabilityPreflightOutcome, CapabilityProbeFacts, ScenarioExecutionId, ScenarioId, host_probe::runner_capability,
 };
 
 static NEXT_ROOT: AtomicU64 = AtomicU64::new(0);
@@ -57,8 +56,7 @@ impl Drop for TestRoot {
 }
 
 fn capability_decision() -> CapabilityExecutionDecision {
-    let execution_id =
-        ScenarioExecutionId::ordinary(GherkinScenarioId::parse("import-process-adapter-test-001").unwrap());
+    let execution_id = ScenarioExecutionId::ordinary(ScenarioId::parse("import-process-adapter-test-001").unwrap());
     let operating_system = "macos".to_owned();
     let architecture = "aarch64".to_owned();
     let unix_host = CapabilityProbeLease::from_unix_editor_host_probe(

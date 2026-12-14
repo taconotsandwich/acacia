@@ -14,7 +14,7 @@ fn asset_server_metadata() -> ScenarioMetadata {
 
 #[test]
 fn runtime_play_installs_declared_timestep_before_enter() {
-    let (mut scope, _) = installed_scope("falling_body");
+    let mut scope = installed_scope("falling_body");
     install_planned_workspace(&mut scope);
     let adapter = scope.runtime_play().unwrap();
 
@@ -24,7 +24,7 @@ fn runtime_play_installs_declared_timestep_before_enter() {
 
 #[test]
 fn runtime_play_reports_backend_timestep_readback() {
-    let (mut scope, _) = installed_scope("falling_body");
+    let mut scope = installed_scope("falling_body");
     install_planned_workspace(&mut scope);
     let reports = scope.installed_adapter_reports();
 
@@ -41,8 +41,8 @@ fn runtime_play_reports_backend_timestep_readback() {
 
 #[test]
 fn identical_installed_timestep_reproduces_runtime_observations() {
-    let (mut first, _) = installed_scope("falling_body");
-    let (mut second, _) = installed_scope("falling_body");
+    let mut first = installed_scope("falling_body");
+    let mut second = installed_scope("falling_body");
     let first_root = install_planned_workspace(&mut first);
     let second_root = install_planned_workspace(&mut second);
     assert_ne!(first_root, second_root);
@@ -85,7 +85,7 @@ fn identical_installed_timestep_reproduces_runtime_observations() {
 
 #[test]
 fn runtime_play_reports_and_uses_the_exact_fixture_root() {
-    let (mut scope, _) = installed_scope("falling_body");
+    let mut scope = installed_scope("falling_body");
     let workspace = FixtureWorkspace::copy_from_identity(scope.plan().fixture()).unwrap();
     let expected_root = workspace.working_root().to_owned();
 
@@ -97,7 +97,7 @@ fn runtime_play_reports_and_uses_the_exact_fixture_root() {
 
 #[test]
 fn asset_server_reports_the_exact_scenario_filesystem_root() {
-    let (mut scope, _) = installed_scope_with_metadata("falling_body", asset_server_metadata());
+    let mut scope = installed_scope_with_metadata("falling_body", asset_server_metadata());
     let workspace = FixtureWorkspace::copy_from_identity(scope.plan().fixture()).unwrap();
     let expected_root = workspace.working_root().to_owned();
 
@@ -113,7 +113,7 @@ fn asset_server_reports_the_exact_scenario_filesystem_root() {
     assert!(scope.asset_server().unwrap().server().is_ok());
     assert!(scope.teardown().unwrap().is_success());
 
-    let (mut constructed, _) = installed_constructed_scope_with_metadata(asset_server_metadata());
+    let mut constructed = installed_constructed_scope_with_metadata(asset_server_metadata());
     constructed.install_constructed_workspace().unwrap();
     let (constructed_root, constructed_scenario_root) = constructed.workspace_paths().unwrap();
     let constructed_root = constructed_root.to_owned();
@@ -136,8 +136,8 @@ fn asset_server_reports_the_exact_scenario_filesystem_root() {
 
 #[test]
 fn asset_servers_are_isolated_to_their_scenario_roots() {
-    let (mut first, _) = installed_scope_with_metadata("falling_body", asset_server_metadata());
-    let (mut second, _) = installed_scope_with_metadata("falling_body", asset_server_metadata());
+    let mut first = installed_scope_with_metadata("falling_body", asset_server_metadata());
+    let mut second = installed_scope_with_metadata("falling_body", asset_server_metadata());
     let first_workspace = FixtureWorkspace::copy_from_identity(first.plan().fixture()).unwrap();
     let second_workspace = FixtureWorkspace::copy_from_identity(second.plan().fixture()).unwrap();
     let first_root = first_workspace.working_root().to_owned();
@@ -163,7 +163,7 @@ fn asset_servers_are_isolated_to_their_scenario_roots() {
 
 #[test]
 fn asset_server_installation_requires_a_reviewed_declaration() {
-    let (mut scope, _) = installed_scope("falling_body");
+    let mut scope = installed_scope("falling_body");
     install_planned_workspace(&mut scope);
 
     let error = scope.install_asset_server().unwrap_err();
@@ -180,7 +180,7 @@ fn asset_server_installation_requires_a_reviewed_declaration() {
 
 #[test]
 fn duplicate_asset_server_installation_is_rejected() {
-    let (mut scope, _) = installed_scope_with_metadata("falling_body", asset_server_metadata());
+    let mut scope = installed_scope_with_metadata("falling_body", asset_server_metadata());
     install_planned_workspace(&mut scope);
 
     let error = scope.install_asset_server().unwrap_err();
@@ -197,7 +197,7 @@ fn duplicate_asset_server_installation_is_rejected() {
 
 #[test]
 fn asset_server_teardown_closes_the_owned_runtime_before_workspace_removal() {
-    let (mut scope, _) = installed_scope_with_metadata("falling_body", asset_server_metadata());
+    let mut scope = installed_scope_with_metadata("falling_body", asset_server_metadata());
     let scenario_root = install_planned_workspace(&mut scope);
     assert!(scope.asset_server().unwrap().server().is_ok());
 
@@ -221,7 +221,7 @@ fn asset_server_teardown_closes_the_owned_runtime_before_workspace_removal() {
 
 #[test]
 fn failed_adapter_close_blocks_workspace_removal_in_the_qualifying_report() {
-    let (mut scope, _) = installed_scope("falling_body");
+    let mut scope = installed_scope("falling_body");
     let scenario_root = install_planned_workspace(&mut scope);
     let attempts = Rc::new(Cell::new(0_u32));
     let close_attempts = Rc::clone(&attempts);
@@ -258,7 +258,7 @@ fn asset_server_installation_preserves_runtime_play_controls() {
         ClockControl::Fixed(FixedTimestep::parse("1/60").unwrap()),
         RandomnessControl::None,
     );
-    let (mut scope, _) = installed_scope_with_metadata("falling_body", metadata);
+    let mut scope = installed_scope_with_metadata("falling_body", metadata);
 
     install_planned_workspace(&mut scope);
 
@@ -280,7 +280,7 @@ fn asset_server_installation_preserves_runtime_play_controls() {
 
 #[test]
 fn declared_timestep_with_default_backend_fails_installation() {
-    let (scope, _) = installed_scope("falling_body");
+    let scope = installed_scope("falling_body");
     let workspace = FixtureWorkspace::copy_from_identity(scope.plan().fixture()).unwrap();
     let adapter = RuntimePlayAdapter::unconfigured_for_test(workspace.working_root(), workspace.scenario_root());
     let expected = ClockControl::Fixed(FixedTimestep::parse("1/60").unwrap());
@@ -298,7 +298,7 @@ fn declared_adapter_without_installation_cannot_pass() {
         ClockControl::None,
         RandomnessControl::None,
     );
-    let (mut scope, _) = installed_scope_with_metadata("falling_body", metadata);
+    let mut scope = installed_scope_with_metadata("falling_body", metadata);
 
     let report = scope.teardown().unwrap();
 
@@ -315,7 +315,7 @@ fn undeclared_adapter_installation_is_rejected() {
         ClockControl::None,
         RandomnessControl::None,
     );
-    let (mut scope, _) = installed_scope_with_metadata("falling_body", metadata);
+    let mut scope = installed_scope_with_metadata("falling_body", metadata);
     install_planned_workspace(&mut scope);
 
     let error = scope.install_runtime_play().unwrap_err();
@@ -332,7 +332,7 @@ fn undeclared_adapter_installation_is_rejected() {
 
 #[test]
 fn duplicate_adapter_installation_is_rejected() {
-    let (mut scope, _) = installed_scope("falling_body");
+    let mut scope = installed_scope("falling_body");
     install_planned_workspace(&mut scope);
 
     let error = scope.install_runtime_play().unwrap_err();
@@ -354,7 +354,7 @@ fn declared_seed_without_a_consuming_adapter_fails() {
         ClockControl::Fixed(FixedTimestep::parse("1/60").unwrap()),
         RandomnessControl::Seed(7),
     );
-    let (mut scope, _) = installed_scope_with_metadata("falling_body", metadata);
+    let mut scope = installed_scope_with_metadata("falling_body", metadata);
     let workspace = FixtureWorkspace::copy_from_identity(scope.plan().fixture()).unwrap();
 
     let error = scope.install_fixture(workspace).unwrap_err();

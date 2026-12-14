@@ -8,22 +8,20 @@ use std::{
     sync::Mutex,
 };
 
-use acacia_validation::{OracleClass, OracleIndependence, RequirementCriticality, RequirementId};
-
 pub(super) use self::child::build_and_publish;
 pub(super) use self::output::{
     drain_worker_processes, path_entry_exists, read_bounded_regular_file, wait_for_worker_exit,
 };
 use super::super::executable_artifacts::{ExecutableLocations, ExecutableRole, acceptance_test_worker};
-use super::super::{metadata_with, test_evidence_authority};
+use super::super::metadata_with;
 use super::artifact::{PlatformBuildArtifact, PlatformBuildCase};
 use crate::{
     AcceptanceEnvironment, AutomationMode, CapabilityExecutionDecision, CapabilityPreflightOutcome,
     CapabilityPreflightReason, ClockControl, ExecutionTarget, FixtureIdentity, FixtureSourceKind, FixtureWorkspace,
-    GherkinScenarioId, PlatformTarget, RandomnessControl, ScenarioAdapter, ScenarioAdapterResources,
-    ScenarioCapability, ScenarioCompletionSink, ScenarioExecutionId, ScenarioMetadata, ScenarioPlan, ScenarioScope,
-    collect_host_capability_probes, contract::runner_capability, identify_fixture_source,
-    preflight_runner_capability_environment, validate_runner_capability_declaration_environment,
+    PlatformTarget, RandomnessControl, ScenarioAdapter, ScenarioAdapterResources, ScenarioCapability,
+    ScenarioExecutionId, ScenarioId, ScenarioMetadata, ScenarioPlan, ScenarioScope, collect_host_capability_probes,
+    host_probe::runner_capability, identify_fixture_source, preflight_runner_capability_environment,
+    validate_runner_capability_declaration_environment,
 };
 
 const FIXTURE_NAME: &str = "c11_platform_build";
@@ -77,24 +75,7 @@ impl PlatformBuildScenario {
         let working_root = workspace.working_root().to_owned();
         let scenario_root = workspace.scenario_root().to_owned();
         let metadata = platform_metadata(case)?;
-        let authority = test_evidence_authority(expected_execution.clone(), metadata.clone());
-        let sink_execution = expected_execution.clone();
-        let plan = ScenarioPlan::new(
-            expected_execution,
-            metadata,
-            authority,
-            Some(identity.clone()),
-            decision,
-            ScenarioCompletionSink::from_recorder(move |observed, _, _| {
-                if observed == &sink_execution {
-                    Ok(())
-                } else {
-                    Err(format!(
-                        "platform-build completion identity `{observed}` is not `{sink_execution}`"
-                    ))
-                }
-            }),
-        )?;
+        let plan = ScenarioPlan::new(expected_execution, metadata, Some(identity.clone()), decision)?;
         let mut scope = ScenarioScope::default();
         scope.cleanup_resources = ScenarioAdapterResources::with_executables(executables);
         scope.install(plan)?;
@@ -204,15 +185,7 @@ fn platform_metadata(case: PlatformBuildCase) -> Result<ScenarioMetadata, String
         ClockControl::None,
         RandomnessControl::None,
     );
-    metadata.source_path = PathBuf::from(file!());
-    metadata.feature = "Build and platform packaging".to_owned();
-    metadata.scenario = case.reviewed_scenario().to_owned();
     metadata.scenario_id = case.scenario_id()?;
-    metadata.requirement_id = RequirementId::parse(case.requirement_id())
-        .map_err(|error| format!("parse platform-build requirement: {error}"))?;
-    metadata.criticality = RequirementCriticality::Required;
-    metadata.oracle_class = OracleClass::StructuralInspection;
-    metadata.oracle_independence = OracleIndependence::IndependentlyDerived;
     metadata.automation = AutomationMode::Automated;
     metadata.environment = AcceptanceEnvironment::Platform;
     metadata.platform_target = Some(case.platform_target());
@@ -225,26 +198,12 @@ fn execution_id(case: PlatformBuildCase) -> Result<ScenarioExecutionId, String> 
 }
 
 impl PlatformBuildCase {
-    fn scenario_id(self) -> Result<GherkinScenarioId, String> {
-        GherkinScenarioId::parse(match self {
+    fn scenario_id(self) -> Result<ScenarioId, String> {
+        ScenarioId::parse(match self {
             Self::AndroidRelease => "build-android-staging-001",
             Self::WebRelease => "build-web-export-001",
         })
         .map_err(|error| error.to_string())
-    }
-
-    const fn reviewed_scenario(self) -> &'static str {
-        match self {
-            Self::AndroidRelease => "Android arm64 packaging stages the exact producer artifacts",
-            Self::WebRelease => "A Web release bundle exposes the real runtime entry and exact producer inventory",
-        }
-    }
-
-    const fn requirement_id(self) -> &'static str {
-        match self {
-            Self::AndroidRelease => "build.android.staging",
-            Self::WebRelease => "build.web.export",
-        }
     }
 
     const fn platform_target(self) -> PlatformTarget {
@@ -264,27 +223,20 @@ impl PlatformBuildCase {
 
 #[test]
 fn platform_case_metadata_matches_the_closed_feature_identity() {
-    for (case, scenario_id, scenario, requirement_id, target) in [
+    for (case, scenario_id, target) in [
         (
             PlatformBuildCase::AndroidRelease,
             "build-android-staging-001",
-            "Android arm64 packaging stages the exact producer artifacts",
-            "build.android.staging",
             PlatformTarget::AndroidArm64,
         ),
         (
             PlatformBuildCase::WebRelease,
             "build-web-export-001",
-            "A Web release bundle exposes the real runtime entry and exact producer inventory",
-            "build.web.export",
             PlatformTarget::WebWasm32,
         ),
     ] {
         let metadata = platform_metadata(case).unwrap();
-        assert_eq!(metadata.feature, "Build and platform packaging");
         assert_eq!(metadata.scenario_id.as_str(), scenario_id);
-        assert_eq!(metadata.scenario, scenario);
-        assert_eq!(metadata.requirement_id.as_str(), requirement_id);
         assert_eq!(metadata.platform_target, Some(target));
     }
 }

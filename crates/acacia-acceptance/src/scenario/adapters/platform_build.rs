@@ -14,7 +14,7 @@ use crate::executable_artifact::ExecutableFileIdentity;
 use crate::scenario::reviewed_platform_build::PlatformBuildWorkerOwnership;
 use crate::{
     CapabilityExecutionDecision, CapabilityProbeLease, ClockControl, PlatformTarget, ScenarioAdapter,
-    ScenarioCapability, contract::runner_capability, scenario::ScenarioScope,
+    ScenarioCapability, host_probe::runner_capability, scenario::ScenarioScope,
 };
 
 #[path = "platform_build/environment.rs"]
@@ -65,7 +65,7 @@ impl PlatformBuildState {
         match self.target {
             PlatformTarget::AndroidArm64 => functional.android_toolchain()?.validate_executables_unchanged(),
             PlatformTarget::WebWasm32 => functional.web_toolchain()?.validate_executables_unchanged(),
-            PlatformTarget::Windows | PlatformTarget::Ios | PlatformTarget::Android => {
+            PlatformTarget::Ios | PlatformTarget::Android => {
                 let InstalledClockControl::FixedSeconds { seconds_bits } = self.clock else {
                     return Err(format!(
                         "platform-build target `{}` has no retained fixed timestep",
@@ -219,7 +219,7 @@ impl PlatformBuildAdapter {
         let (functional, containment) = state.leases()?;
         containment.validate_complete_descendant_containment()?;
         let target_device = match self.target {
-            PlatformTarget::Windows | PlatformTarget::Ios | PlatformTarget::Android => {
+            PlatformTarget::Ios | PlatformTarget::Android => {
                 let configuration =
                     configuration_from_lease(self.target, functional, self.target_device_timestep_bits()?)?;
                 configuration.require_exact_runner(command)?;
@@ -273,7 +273,7 @@ impl PlatformBuildAdapter {
                     .ok_or_else(|| "retained Web Cargo executable has no parent directory".to_owned())?;
                 set_controlled_command_path(command, &[cargo_directory.to_path_buf()])?;
             }
-            PlatformTarget::Windows | PlatformTarget::Ios | PlatformTarget::Android => {
+            PlatformTarget::Ios | PlatformTarget::Android => {
                 target_device
                     .as_ref()
                     .expect("target-device configuration must be selected")
@@ -372,7 +372,7 @@ impl PlatformBuildAdapter {
         match self.target {
             PlatformTarget::AndroidArm64 => Ok(Some(functional.android_toolchain()?.sdk_root().to_path_buf())),
             PlatformTarget::WebWasm32 => Ok(None),
-            PlatformTarget::Windows | PlatformTarget::Ios | PlatformTarget::Android => Err(format!(
+            PlatformTarget::Ios | PlatformTarget::Android => Err(format!(
                 "platform-build toolchain adapter does not qualify target `{}`",
                 self.target
             )),
@@ -393,15 +393,12 @@ impl PlatformBuildAdapter {
 
 fn installed_clock_for_target(target: PlatformTarget, clock: ClockControl) -> Result<InstalledClockControl, String> {
     match (target, clock) {
-        (PlatformTarget::Windows | PlatformTarget::Ios | PlatformTarget::Android, ClockControl::Fixed(timestep)) => {
+        (PlatformTarget::Ios | PlatformTarget::Android, ClockControl::Fixed(timestep)) => {
             Ok(InstalledClockControl::FixedSeconds {
                 seconds_bits: fixed_timestep_seconds(timestep)?.to_bits(),
             })
         }
-        (
-            PlatformTarget::Windows | PlatformTarget::Ios | PlatformTarget::Android,
-            ClockControl::None | ClockControl::Wall,
-        ) => Err(format!(
+        (PlatformTarget::Ios | PlatformTarget::Android, ClockControl::None | ClockControl::Wall) => Err(format!(
             "platform-build target-device target `{target}` requires an exact fixed clock"
         )),
         (PlatformTarget::AndroidArm64 | PlatformTarget::WebWasm32, ClockControl::None) => {
@@ -465,7 +462,7 @@ const fn required_capability(target: PlatformTarget) -> ScenarioCapability {
     match target {
         PlatformTarget::AndroidArm64 => ScenarioCapability::AndroidToolchain,
         PlatformTarget::WebWasm32 => ScenarioCapability::WebToolchain,
-        PlatformTarget::Windows | PlatformTarget::Ios | PlatformTarget::Android => ScenarioCapability::TargetDevice,
+        PlatformTarget::Ios | PlatformTarget::Android => ScenarioCapability::TargetDevice,
     }
 }
 
@@ -477,7 +474,7 @@ fn validate_lease_for_target(
     match target {
         PlatformTarget::AndroidArm64 => lease.android_toolchain().map(|_| ()),
         PlatformTarget::WebWasm32 => lease.web_toolchain().map(|_| ()),
-        PlatformTarget::Windows | PlatformTarget::Ios | PlatformTarget::Android => {
+        PlatformTarget::Ios | PlatformTarget::Android => {
             let InstalledClockControl::FixedSeconds { seconds_bits } = clock else {
                 return Err(format!(
                     "platform-build target `{target}` has no retained fixed timestep"
@@ -492,7 +489,7 @@ fn toolchain_executable_identity_token(target: PlatformTarget, lease: &Capabilit
     match target {
         PlatformTarget::AndroidArm64 => lease.android_toolchain()?.executable_identity_token(),
         PlatformTarget::WebWasm32 => lease.web_toolchain()?.executable_identity_token(),
-        PlatformTarget::Windows | PlatformTarget::Ios | PlatformTarget::Android => Err(format!(
+        PlatformTarget::Ios | PlatformTarget::Android => Err(format!(
             "platform-build target `{target}` has no toolchain executable identity"
         )),
     }

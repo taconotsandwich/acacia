@@ -4,10 +4,8 @@ use std::{
     path::{Component, Path, PathBuf},
 };
 
-use acacia_validation::EvidenceDigest;
-
 use super::artifact::PlatformFileArtifact;
-use crate::bounded_file::read_bounded_nofollow_regular_file;
+use crate::{bounded_file::read_bounded_nofollow_regular_file, executable_artifact::ContentDigest};
 
 /// Reviewed C11 inventory bounds. The requested tree root is depth zero, so
 /// `max_depth_below_root` permits at most 64 nested directory levels beneath it.
@@ -151,7 +149,7 @@ pub(in crate::scenario) fn read_file(
 ) -> Result<Vec<u8>, String> {
     let path = workspace_root.join(strict_relative_path(&artifact.path)?);
     let bytes = read_bounded_artifact_file(&path, Some(artifact.byte_length))?;
-    let digest = EvidenceDigest::from_bytes(&bytes);
+    let digest = ContentDigest::from_bytes(&bytes);
     if digest != artifact.digest {
         return Err(format!(
             "platform artifact {} digest {digest} differs from recorded {}",
@@ -210,7 +208,7 @@ fn collect_files(
         files.push(PlatformFileArtifact {
             path: relative_to_workspace(workspace_root, &path)?,
             byte_length: bytes.len() as u64,
-            digest: EvidenceDigest::from_bytes(&bytes),
+            digest: ContentDigest::from_bytes(&bytes),
         });
     }
     Ok(())

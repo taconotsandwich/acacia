@@ -1,8 +1,8 @@
-use std::{collections::BTreeMap, fs, io::Read as _, path::Path};
+use std::{fs, io::Read as _, path::Path};
 
-use acacia_validation::EvidenceDigest;
+use crate::executable_artifact::{ArtifactDigest, hash_bytes};
 
-use super::{FixtureFileIdentity, FixtureIdentity, FixtureIsolationError, require_directory};
+use super::{FixtureFileIdentity, FixtureIsolationError, require_directory};
 
 pub(super) fn collect_fixture_identity(
     root: &Path,
@@ -79,14 +79,14 @@ pub(super) fn collect_fixture_identity(
             relative_path,
             permission_mode: observed_mode,
             byte_length: bytes.len() as u64,
-            content_digest: EvidenceDigest::from_bytes(&bytes),
+            content_digest: hash_bytes(&bytes),
             contents: bytes,
         });
     }
     Ok(())
 }
 
-pub(crate) fn fixture_content_digest(files: &[FixtureFileIdentity]) -> EvidenceDigest {
+pub(crate) fn fixture_content_digest(files: &[FixtureFileIdentity]) -> ArtifactDigest {
     let mut encoded = Vec::new();
     for file in files {
         append_identity_field(&mut encoded, file.relative_path.as_bytes());
@@ -94,26 +94,7 @@ pub(crate) fn fixture_content_digest(files: &[FixtureFileIdentity]) -> EvidenceD
         append_identity_field(&mut encoded, &file.contents);
     }
     append_identity_field(&mut encoded, &(files.len() as u64).to_be_bytes());
-    EvidenceDigest::from_bytes(&encoded)
-}
-
-pub fn fixture_inventory_digest(
-    fixtures: &BTreeMap<String, FixtureIdentity>,
-) -> Result<EvidenceDigest, FixtureIsolationError> {
-    let mut encoded = Vec::new();
-    for (scenario_id, fixture) in fixtures {
-        append_identity_field(&mut encoded, scenario_id.as_bytes());
-        append_identity_field(&mut encoded, fixture.source_kind.as_str().as_bytes());
-        append_identity_field(&mut encoded, fixture.name.as_bytes());
-        append_identity_field(&mut encoded, fixture.content_digest.as_str().as_bytes());
-        for file in &fixture.files {
-            append_identity_field(&mut encoded, file.relative_path.as_bytes());
-            append_identity_field(&mut encoded, &file.permission_mode.to_be_bytes());
-            append_identity_field(&mut encoded, &file.contents);
-        }
-    }
-    append_identity_field(&mut encoded, &(fixtures.len() as u64).to_be_bytes());
-    Ok(EvidenceDigest::from_bytes(&encoded))
+    hash_bytes(&encoded)
 }
 
 #[cfg(unix)]

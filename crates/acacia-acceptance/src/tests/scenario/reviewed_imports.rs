@@ -1,17 +1,13 @@
-use std::{cell::RefCell, collections::BTreeMap, rc::Rc};
-
 use super::*;
 use crate::{
     AcceptanceEnvironment, AcceptanceWorld, CapabilityPreflightOutcome, CapabilityProbeFacts, CapabilityProbeLease,
     ProcessContainmentGuarantee, ReviewedImportAssertion, ScenarioCaseId, ScenarioCaseMetadata,
-    contract::runner_capability,
+    host_probe::runner_capability,
 };
-
-type Drafts = Rc<RefCell<Vec<ScenarioCompletionDraft>>>;
 
 #[test]
 fn reviewed_supported_import_driver_projects_the_exact_hand_authored_scene() {
-    let (mut world, drafts) = reviewed_import_world("import-supported-gltf-001", None);
+    let mut world = reviewed_import_world("import-supported-gltf-001", None);
     world.prepare_reviewed_supported_import().unwrap();
     world.execute_reviewed_supported_import().unwrap();
     world
@@ -24,34 +20,6 @@ fn reviewed_supported_import_driver_projects_the_exact_hand_authored_scene() {
         .record_reviewed_import(ReviewedImportAssertion::SupportedRegistry)
         .unwrap();
     assert!(world.scope.complete().unwrap().is_success());
-
-    let observations = observations(&drafts);
-    assert_eq!(observations.len(), 5);
-    assert_text(
-        &observations,
-        "dependencies.source-paths-digests",
-        "exact hand-authored source dependency path and digest projection",
-    );
-    assert_text(
-        &observations,
-        "dependencies.staged-paths-digests",
-        "exact hand-authored staged dependency path and digest projection",
-    );
-    assert_text(
-        &observations,
-        "scene.projection",
-        "exact hand-authored hierarchy, mesh fields, material binding, and texture key",
-    );
-    assert_text(
-        &observations,
-        "registry.dependency-graph",
-        "exact hand-authored registry dependency graph",
-    );
-    assert_text(
-        &observations,
-        "objects.digests",
-        "every published object digest equals the hand-authored projection",
-    );
 }
 
 #[test]
@@ -79,7 +47,7 @@ fn reviewed_rejected_import_driver_executes_all_outline_rows() {
             "source key, asset ID, and gltf importer",
         ),
     ] {
-        let (mut world, drafts) = reviewed_import_world("import-rejected-input-001", Some(case));
+        let mut world = reviewed_import_world("import-rejected-input-001", Some(case));
         world.prepare_reviewed_rejected_import(input).unwrap();
         world.execute_reviewed_rejected_import().unwrap();
         world.record_reviewed_rejected_failure(phase, kind).unwrap();
@@ -88,39 +56,12 @@ fn reviewed_rejected_import_driver_executes_all_outline_rows() {
             .record_reviewed_import(ReviewedImportAssertion::RejectedPublication)
             .unwrap();
         assert!(world.scope.complete().unwrap().is_success());
-
-        let observations = observations(&drafts);
-        assert_eq!(observations.len(), 8);
-        assert_text(
-            &observations,
-            "failure.case-map",
-            "unsupported-extension=>Preparation/InvalidInput; \
-             malformed-gltf=>Analysis/ImporterRejected; \
-             missing-dependency=>Analysis/ImporterRejected",
-        );
-        assert_text(
-            &observations,
-            "source-context.case-map",
-            "unsupported-extension=>no source key, asset ID, importer; \
-             malformed-gltf=>malformed source key, asset ID, gltf importer; \
-             missing-dependency=>source key, asset ID, gltf importer",
-        );
-        for id in [
-            "publication.registry-count",
-            "publication.manifest-count",
-            "publication.object-count",
-            "publication.imported-source-count",
-            "publication.dependency-count",
-            "publication.staging-count",
-        ] {
-            assert_eq!(observations.get(id), Some(&ObservationValue::U64(0)));
-        }
     }
 }
 
 #[test]
 fn reviewed_changed_terrain_driver_records_semantic_republication() {
-    let (mut world, drafts) = reviewed_import_world("import-settings-reimport-001", None);
+    let mut world = reviewed_import_world("import-settings-reimport-001", None);
     world.prepare_reviewed_changed_terrain().unwrap();
     world.execute_reviewed_changed_terrain().unwrap();
     for assertion in [
@@ -132,34 +73,11 @@ fn reviewed_changed_terrain_driver_records_semantic_republication() {
         world.record_reviewed_import(assertion).unwrap();
     }
     assert!(world.scope.complete().unwrap().is_success());
-
-    let observations = observations(&drafts);
-    assert_eq!(observations.len(), 5);
-    assert_text(
-        &observations,
-        "source-asset.id",
-        "equals the recorded pre-reimport source asset ID",
-    );
-    assert_eq!(
-        observations.get("terrain.tile-world-size"),
-        Some(&ObservationValue::U64(8))
-    );
-    assert_text(
-        &observations,
-        "action.digest",
-        "differs from the recorded tile_world_size=1 action digest",
-    );
-    assert_text(
-        &observations,
-        "object.digest",
-        "differs from the recorded tile_world_size=1 object digest",
-    );
-    assert_eq!(observations.get("stale-asset.count"), Some(&ObservationValue::U64(0)));
 }
 
 #[test]
 fn reviewed_noop_terrain_driver_records_exact_publication_identity() {
-    let (mut world, drafts) = reviewed_import_world("import-noop-reimport-001", None);
+    let mut world = reviewed_import_world("import-noop-reimport-001", None);
     world.prepare_reviewed_noop_terrain().unwrap();
     world.execute_reviewed_noop_terrain().unwrap();
     for assertion in [
@@ -172,40 +90,15 @@ fn reviewed_noop_terrain_driver_records_exact_publication_identity() {
         world.record_reviewed_import(assertion).unwrap();
     }
     assert!(world.scope.complete().unwrap().is_success());
-
-    let observations = observations(&drafts);
-    assert_eq!(observations.len(), 6);
-    assert_text(&observations, "import.result", "Skipped");
-    assert_text(
-        &observations,
-        "generation.sha",
-        "equals the recorded pre-reimport generation SHA",
-    );
-    assert_text(
-        &observations,
-        "project-import-head.bytes",
-        "byte-identical to the recorded pre-reimport HEAD bytes",
-    );
-    assert_eq!(
-        observations.get("changed-asset-id.count"),
-        Some(&ObservationValue::U64(0))
-    );
-    assert_text(
-        &observations,
-        "artifact.projection",
-        "every artifact identity, dependency, and object digest equals the recorded \
-         pre-reimport projection",
-    );
-    assert_eq!(observations.get("stale-asset.count"), Some(&ObservationValue::U64(0)));
 }
 
-fn reviewed_import_world(scenario_id: &str, case_id: Option<&str>) -> (AcceptanceWorld, Drafts) {
+fn reviewed_import_world(scenario_id: &str, case_id: Option<&str>) -> AcceptanceWorld {
     let mut metadata = metadata_with(
         BTreeSet::from([ScenarioAdapter::ImportProcess]),
         ClockControl::None,
         RandomnessControl::None,
     );
-    metadata.scenario_id = GherkinScenarioId::parse(scenario_id).unwrap();
+    metadata.scenario_id = ScenarioId::parse(scenario_id).unwrap();
     metadata.environment = AcceptanceEnvironment::Editor;
     metadata.capabilities = BTreeSet::from([
         ScenarioCapability::UnixEditorHost,
@@ -215,9 +108,7 @@ fn reviewed_import_world(scenario_id: &str, case_id: Option<&str>) -> (Acceptanc
         ["unsupported-extension", "malformed-gltf", "missing-dependency"]
             .into_iter()
             .enumerate()
-            .map(|(index, case)| {
-                ScenarioCaseMetadata::reviewed(ScenarioCaseId::parse(case).unwrap(), index + 1).unwrap()
-            })
+            .map(|(index, case)| ScenarioCaseMetadata::new(ScenarioCaseId::parse(case).unwrap(), index + 1).unwrap())
             .collect()
     } else {
         Vec::new()
@@ -227,7 +118,6 @@ fn reviewed_import_world(scenario_id: &str, case_id: Option<&str>) -> (Acceptanc
         Some(case_id) => ScenarioExecutionId::outline(scenario_id, ScenarioCaseId::parse(case_id).unwrap()),
         None => ScenarioExecutionId::ordinary(scenario_id),
     };
-    let authority = test_evidence_authority(execution_id.clone(), metadata.clone());
     let fixture = crate::identify_fixture_directory_source(
         "c9_import_workflows",
         FixtureSourceKind::Local,
@@ -264,29 +154,9 @@ fn reviewed_import_world(scenario_id: &str, case_id: Option<&str>) -> (Acceptanc
             },
         ],
     );
-    let drafts = Rc::new(RefCell::new(Vec::new()));
-    let sink_drafts = Rc::clone(&drafts);
-    let sink = ScenarioCompletionSink::from_recorder(move |_, draft, _| {
-        sink_drafts.borrow_mut().push(draft);
-        Ok(())
-    });
-    let plan = ScenarioPlan::new(execution_id, metadata, authority, Some(fixture), decision, sink).unwrap();
+    let plan = ScenarioPlan::new(execution_id, metadata, Some(fixture), decision).unwrap();
     crate::initialize_editor_registry();
     let mut world = AcceptanceWorld::default();
     world.scope.install(plan).unwrap();
-    (world, drafts)
-}
-
-fn observations(drafts: &Drafts) -> BTreeMap<String, ObservationValue> {
-    let drafts = drafts.borrow();
-    assert_eq!(drafts.len(), 1);
-    drafts[0]
-        .observations
-        .iter()
-        .map(|observation| (observation.id().as_str().to_owned(), observation.value().clone()))
-        .collect()
-}
-
-fn assert_text(observations: &BTreeMap<String, ObservationValue>, id: &str, expected: &str) {
-    assert_eq!(observations.get(id), Some(&ObservationValue::Text(expected.to_owned())));
+    world
 }

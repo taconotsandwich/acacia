@@ -18,7 +18,6 @@ acacia-acceptance	integration	editor_tweening	all(+acacia-editor,+acacia-tweenin
 acacia-acceptance	integration	editor_ui_play_imports	all(+acacia-ui,+import-worker-fixtures,+world-view-tests)
 acacia-acceptance	integration	editor_ux_snapshots	all(+acacia-rendering3d,+import-worker-fixtures)
 acacia-acceptance	integration	editor_workflows	all(+acacia-rendering3d,+import-worker-fixtures)
-acacia-acceptance	integration	feature_contract	+harness
 acacia-acceptance	integration	graph_animation3d	+shell-panels
 acacia-acceptance	integration	graph_animation3d_import	all(+acacia-animation3d,+acacia-graph)
 acacia-acceptance	integration	graph_audio	all(+acacia-audio,+acacia-graph)
@@ -61,7 +60,6 @@ acacia-acceptance	integration	shader_library	+acacia-rendering
 acacia-acceptance	integration	shader_scenes	any(+acacia-rendering3d,+acacia-tilemap)
 acacia-acceptance	integration	shader_selection	+acacia-rendering
 acacia-acceptance	integration	shell_inspector	all(+acacia-rendering2d,+shell-overlays)
-acacia-acceptance	integration	steps	+harness
 acacia-acceptance	integration	terrain2d_physics2d	all(+acacia-physics2d,+acacia-terrain2d)
 acacia-acceptance	integration	terrain_point_overlay	+shell-overlays
 acacia-acceptance	integration	terrain_shape_tool	+shell-overlays

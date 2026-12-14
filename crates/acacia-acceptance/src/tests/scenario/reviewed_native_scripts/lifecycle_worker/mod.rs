@@ -4,7 +4,6 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use acacia_asset::hash_bytes;
 use acacia_node::parse_node_file;
 
 use super::{
@@ -18,7 +17,8 @@ use super::{
 };
 use crate::{
     ClockControl, FixedTimestep, RandomnessControl, RuntimePlayAdapter,
-    bounded_file::read_bounded_nofollow_regular_file, executable_artifact::capture::MAX_SHIPPED_EXECUTABLE_BYTES,
+    bounded_file::read_bounded_nofollow_regular_file,
+    executable_artifact::{capture::MAX_SHIPPED_EXECUTABLE_BYTES, hash_bytes},
     scenario::fixed_timestep_seconds,
 };
 

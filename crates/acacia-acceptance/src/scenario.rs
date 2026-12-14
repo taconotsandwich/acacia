@@ -1,6 +1,5 @@
 mod adapters;
 mod containment;
-mod evidence;
 mod native_worker_fixture;
 mod oracles;
 mod panic_support;
@@ -11,12 +10,10 @@ mod reviewed_assets;
 mod reviewed_cli;
 mod reviewed_editor;
 mod reviewed_gpu;
-mod reviewed_hierarchy;
 mod reviewed_imports;
 mod reviewed_input;
 mod reviewed_loopback;
 mod reviewed_managed;
-mod reviewed_managed_sdk;
 mod reviewed_native_scripts;
 mod reviewed_navigation;
 mod reviewed_nostd;
@@ -34,19 +31,14 @@ mod tests;
 
 use std::path::Path;
 
-use acacia_validation::{MutationOutcome, NegativeControlId};
-
 use crate::fixture::ConstructedWorkspace;
-use crate::{
-    FixtureIdentity, FixtureSourceKind, FixtureWorkspace, NegativeControlEvidence, ObservedObservation,
-    ScenarioAdapter, ScenarioArtifact, ScenarioArtifactSet, ScenarioFailure, ScenarioSkip,
-};
+use crate::{FixtureIdentity, FixtureSourceKind, FixtureWorkspace, ScenarioAdapter};
 #[cfg(test)]
-use crate::{GherkinScenarioId, ScenarioExecutionId, ScenarioMetadata};
+use crate::{ScenarioExecutionId, ScenarioMetadata};
 
 pub(crate) use adapters::fixed_timestep_seconds;
 pub use adapters::{
-    AssetServerAdapter, CargoProcessAdapter, CliProcessAdapter, EditorUiAdapter, GpuReadbackAdapter, HeadlessCanvas,
+    AssetServerAdapter, CargoProcessAdapter, CliProcessAdapter, GpuReadbackAdapter, HeadlessCanvas,
     ImportProcessAdapter, InputFrameAdapter, InstalledAdapterReport, InstalledClockControl, InstalledRandomnessControl,
     LoopbackAdapter, LoopbackCloseStep, LoopbackReplicationSession, LoopbackSetupTransition, ManagedCoreclrAdapter,
     NavigationQueryAdapter, PersistenceStoreAdapter, PlatformBuildAdapter, RuntimePlayAdapter,
@@ -57,8 +49,6 @@ pub(in crate::scenario) use adapters::{
 };
 #[cfg(unix)]
 pub use adapters::{EditorNdjsonProcessAdapter, EditorSessionAdapter};
-pub(crate) use evidence::ScenarioCompletionDraft;
-use evidence::ScenarioEvidenceDraft;
 pub use oracles::{
     AppliedComponentRemovalProjection, AppliedReplicationEntryProjection, AppliedReplicationMessageProjection,
     ExpectedOnePumpReplication, MalformedPacketCounterObservation, NetworkHealthProjection, NetworkOracleError,
@@ -69,7 +59,7 @@ pub use oracles::{
     qualify_quadrant_readback, qualify_resize_readback,
 };
 pub(crate) use panic_support::panic_payload;
-pub use plan::{ScenarioCompletionSink, ScenarioPlan};
+pub use plan::ScenarioPlan;
 pub(in crate::scenario) use process_observation::read_bounded_regular_file;
 pub use processes::{ScenarioProcessId, ScenarioProcessRegistry};
 pub use reviewed_assets::ReviewedAssetAssertion;
@@ -80,8 +70,6 @@ pub use reviewed_editor::ReviewedEditorAssertion;
 pub(crate) use reviewed_editor::ReviewedEditorDriver;
 pub use reviewed_gpu::ReviewedGpuAssertion;
 pub(crate) use reviewed_gpu::ReviewedGpuDriver;
-pub use reviewed_hierarchy::ReviewedHierarchyAssertion;
-pub(crate) use reviewed_hierarchy::ReviewedHierarchyDriver;
 pub use reviewed_imports::ReviewedImportAssertion;
 pub(crate) use reviewed_imports::ReviewedImportDriver;
 pub(crate) use reviewed_input::ReviewedInputDriver;
@@ -90,8 +78,6 @@ pub use reviewed_loopback::ReviewedLoopbackAssertion;
 pub(crate) use reviewed_loopback::ReviewedLoopbackDriver;
 pub use reviewed_managed::ReviewedManagedAssertion;
 pub(crate) use reviewed_managed::ReviewedManagedDriver;
-pub use reviewed_managed_sdk::ReviewedManagedSdkAssertion;
-pub(crate) use reviewed_managed_sdk::ReviewedManagedSdkDriver;
 pub use reviewed_native_scripts::ReviewedNativeScriptAssertion;
 pub(crate) use reviewed_native_scripts::ReviewedNativeScriptDriver;
 pub use reviewed_navigation::ReviewedNavigationAssertion;
@@ -131,7 +117,6 @@ impl ScenarioScope {
             return Err("scenario scope cannot be installed after teardown".to_owned());
         }
         self.plan = Some(plan);
-        self.evidence = Some(ScenarioEvidenceDraft::new());
         Ok(())
     }
 
@@ -203,9 +188,6 @@ impl ScenarioScope {
         }
         if self.plan().metadata().adapters.contains(&ScenarioAdapter::CliProcess) {
             self.install_cli_process()?;
-        }
-        if self.plan().metadata().adapters.contains(&ScenarioAdapter::EditorUi) {
-            self.install_editor_ui()?;
         }
         #[cfg(unix)]
         if self
@@ -360,89 +342,19 @@ impl ScenarioScope {
         &mut self.cleanup_resources
     }
 
-    pub fn record_observation(&mut self, observation: ObservedObservation) -> Result<(), String> {
-        self.evidence_mut()?.record_observation(observation);
-        Ok(())
-    }
-
-    pub fn record_artifact(&mut self, artifact: ScenarioArtifact) -> Result<(), String> {
-        self.evidence_mut()?.record_artifact(artifact)
-    }
-
-    pub fn record_negative_control(
-        &mut self,
-        control_id: &NegativeControlId,
-        outcome: MutationOutcome,
-        observations: Option<Vec<ObservedObservation>>,
-        artifacts: ScenarioArtifactSet,
-    ) -> Result<(), String> {
-        if self.completion_attempted || self.teardown_report.is_some() {
-            return Err("scenario evidence cannot be recorded after completion began".to_owned());
-        }
-        if self
-            .evidence
-            .as_ref()
-            .is_some_and(|draft| draft.contains_negative_control(control_id))
-        {
-            return Err(format!("negative control `{control_id}` was recorded more than once"));
-        }
-        let authority = self
-            .plan
-            .as_ref()
-            .ok_or_else(|| "negative-control evidence requires an installed scenario plan".to_owned())?
-            .evidence_authority();
-        let evidence =
-            NegativeControlEvidence::from_catalog_attempt(authority, control_id, outcome, observations, artifacts)
-                .map_err(|error| format!("record negative control `{control_id}`: {error}"))?;
-        self.evidence_mut()?.record_negative_control(evidence)
-    }
-
-    pub fn record_failure(&mut self, failure: ScenarioFailure) -> Result<(), String> {
-        self.evidence_mut()?.record_failure(failure);
-        Ok(())
-    }
-
-    pub fn record_skip(&mut self, skip: ScenarioSkip) -> Result<(), String> {
-        self.evidence_mut()?.record_skip(skip);
-        Ok(())
-    }
-
     pub fn complete(&mut self) -> Result<ScenarioTeardownReport, String> {
         if self.completion_attempted {
             return Err("scenario completion was attempted more than once".to_owned());
         }
         if self.teardown_report.is_some() {
-            return Err("scenario evidence cannot be completed after standalone teardown".to_owned());
+            return Err("scenario teardown was attempted more than once".to_owned());
         }
         self.completion_attempted = true;
-        let workspace_root = self
-            .workspace
-            .as_ref()
-            .map(|workspace| workspace.working_root().to_owned());
-        let installed_adapters = self.installed_adapter_reports();
-        let evidence = self
-            .evidence
-            .take()
-            .ok_or_else(|| "scenario completion has no evidence draft".to_owned())?;
-        let duration = evidence.elapsed();
         let report = self.teardown()?;
-        let plan = self
-            .plan
+        self.plan
             .take()
             .ok_or_else(|| "scenario completion has no installed scenario plan".to_owned())?;
-        let (execution_id, capability_decision, completion_sink) = plan.into_completion();
-        let draft = evidence.complete(workspace_root, installed_adapters, capability_decision, duration);
-        completion_sink.record(&execution_id, draft, report.clone())?;
         Ok(report)
-    }
-
-    fn evidence_mut(&mut self) -> Result<&mut ScenarioEvidenceDraft, String> {
-        if self.completion_attempted || self.teardown_report.is_some() {
-            return Err("scenario evidence cannot be recorded after completion began".to_owned());
-        }
-        self.evidence
-            .as_mut()
-            .ok_or_else(|| "scenario evidence requires an installed scenario plan".to_owned())
     }
 
     fn teardown(&mut self) -> Result<ScenarioTeardownReport, String> {

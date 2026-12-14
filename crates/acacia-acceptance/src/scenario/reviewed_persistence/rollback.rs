@@ -1,12 +1,12 @@
 use std::{fs, path::Path};
 
 use acacia_storage::{PersistenceError, PersistenceManager};
-use acacia_validation::EvidenceDigest;
 
 use super::{
     inspector::{ReviewedSaveError, inspect_reviewed_save},
     state::{FixtureLoadError, LivePersistenceState, apply_slot, live_projection_digest},
 };
+use crate::executable_artifact::{ArtifactDigest, hash_bytes};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(in crate::scenario) enum ReviewedRollbackInput {
@@ -26,7 +26,7 @@ pub(in crate::scenario) enum RollbackLoadOutcome {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(in crate::scenario) struct RecordedLiveProjection {
     state: LivePersistenceState,
-    digest: EvidenceDigest,
+    digest: ArtifactDigest,
 }
 
 impl RecordedLiveProjection {
@@ -42,7 +42,7 @@ impl RecordedLiveProjection {
         &self.state
     }
 
-    pub(in crate::scenario) const fn digest(&self) -> &EvidenceDigest {
+    pub(in crate::scenario) const fn digest(&self) -> &ArtifactDigest {
         &self.digest
     }
 
@@ -54,18 +54,18 @@ impl RecordedLiveProjection {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(in crate::scenario) struct RecordedSlotProjection {
     byte_length: usize,
-    digest: EvidenceDigest,
+    digest: ArtifactDigest,
 }
 
 impl RecordedSlotProjection {
     pub(in crate::scenario) fn capture(bytes: &[u8]) -> Self {
         Self {
             byte_length: bytes.len(),
-            digest: EvidenceDigest::from_bytes(bytes),
+            digest: hash_bytes(bytes),
         }
     }
 
-    pub(in crate::scenario) const fn digest(&self) -> &EvidenceDigest {
+    pub(in crate::scenario) const fn digest(&self) -> &ArtifactDigest {
         &self.digest
     }
 }

@@ -20,7 +20,7 @@ Package: none. Zone: dev.
 
 | Module | Responsibility |
 |---|---|
-| `fixtures` | `Fixture`, the `FIXTURES` table, `FIXTURE_TARGET`, `stage_fixture`, and the acceptance fixtures' published paths (`ACCEPTANCE_ACACIA_CLI`, `ACCEPTANCE_EDITOR_UI_DRIVER`, `ACCEPTANCE_TEST_WORKER`) |
+| `fixtures` | `Fixture`, the `FIXTURES` table, `FIXTURE_TARGET`, `stage_fixture`, and the acceptance fixtures' published paths (`ACCEPTANCE_ACACIA_CLI`, `ACCEPTANCE_TEST_WORKER`) |
 | `test_artifacts` | `CargoArtifactSelector`, `capture_cargo_artifacts` (reads cargo's JSON messages), `publish_executable`, `contained` |
 | `import_artifacts` | `IMPORT_FIXTURE_WORKER`; copies it beside the CoreCLR libtest hosts (`CORECLR_LIBTEST_HOSTS`) and the `acacia-build` library test host; `worker_sibling` names the copy beside a host, which `acacia-dev-check` links into a mutation build |
 | `wasm_bindgen_cli` | Installs the `wasm-bindgen` CLI that `Cargo.lock` pins into `target/acacia-dev/wasm-bindgen`, building in `WASM_BINDGEN_BUILD` |
@@ -77,8 +77,8 @@ Package: none. Zone: dev.
    `acacia_engine_packages::scoped_cargo_features`. `import-worker` keeps
    every package, because tests in many crates enable import packages
    outside their own profile through it; acceptance-only fixtures
-   (`controlled-play-child`, `editor-ui-driver`, `test-worker`,
-   `target-device-runner`) keep their baseline builds too.
+   (`test-worker`, `target-device-runner`) keep their baseline builds
+   too.
 
 ## Dependencies
 
@@ -113,8 +113,7 @@ Package: none. Zone: dev.
   `import.build-libtest-worker`, `coreclr.fixture-import-worker`,
   `editor.play-child-fixture`, `video.fixture-generator` and
   `web.fixture-wasm-bindgen`. No step
-  stages `controlled-play-child`, `acacia-cli`, `editor-ui-driver`,
-  `test-worker` or `target-device-runner`, or runs
+  stages `acacia-cli`, `test-worker` or `target-device-runner`, or runs
   `acceptance-target-runtime-probe`: they serve acacia-acceptance, which
   is outside the verifier.
 

@@ -2,10 +2,10 @@ use super::*;
 
 #[test]
 fn fixture_reachability_reads_the_canonical_build_and_preserves_required_features() {
-    let mut example = target(InventoryKind::Example);
-    example.name = "controlled-play-child".to_owned();
-    example.required_features = BTreeSet::from(["play-backend".to_owned()]);
-    let mut package = package(example.clone());
+    let mut binary = target(InventoryKind::Binary);
+    binary.name = "acacia-play-child".to_owned();
+    binary.required_features = BTreeSet::from(["play-backend".to_owned()]);
+    let mut package = package(binary.clone());
     package.features.insert("play-backend".to_owned(), Vec::new());
     package
         .features
@@ -22,12 +22,12 @@ fn fixture_reachability_reads_the_canonical_build_and_preserves_required_feature
             "build",
             "-p",
             "acacia-play-child",
-            "--example",
-            "controlled-play-child",
+            "--bin",
+            "acacia-play-child",
         ],
         &inventory,
         "acacia-play-child",
-        &example,
+        &binary,
     ));
     let command = [
         "cargo",
@@ -36,28 +36,23 @@ fn fixture_reachability_reads_the_canonical_build_and_preserves_required_feature
         "acacia-dev-fixtures",
         "--",
         "fixture",
-        "controlled-play-child",
+        "play-child",
     ];
-    assert!(step_reaches_target(&command, &inventory, "acacia-play-child", &example,));
+    assert!(step_reaches_target(&command, &inventory, "acacia-play-child", &binary,));
     let step = catalog_step("fixture.step", None, &command);
     assert!(!step_reach(&step, &inventory).unwrap().runs_tests());
     let features = &mut inventory.packages.get_mut("acacia-play-child").unwrap().features;
     features.remove("default");
     features.insert("test-support".to_owned(), Vec::new());
-    assert!(!step_reaches_target(
-        &command,
-        &inventory,
-        "acacia-play-child",
-        &example,
-    ));
+    assert!(!step_reaches_target(&command, &inventory, "acacia-play-child", &binary,));
 }
 
 #[test]
 fn fixture_reachability_rejects_unknown_extra_foreign_and_overridden_commands() {
-    let mut example = target(InventoryKind::Example);
-    example.name = "controlled-play-child".to_owned();
+    let mut binary = target(InventoryKind::Binary);
+    binary.name = "acacia-play-child".to_owned();
     let inventory = CargoInventory {
-        packages: BTreeMap::from([("acacia-play-child".to_owned(), package(example.clone()))]),
+        packages: BTreeMap::from([("acacia-play-child".to_owned(), package(binary.clone()))]),
     };
     for command in [
         &["cargo", "run", "-p", "acacia-dev-fixtures", "--", "fixture", "unknown"][..],
@@ -68,18 +63,10 @@ fn fixture_reachability_rejects_unknown_extra_foreign_and_overridden_commands() 
             "acacia-dev-fixtures",
             "--",
             "fixture",
-            "controlled-play-child",
+            "play-child",
             "extra",
         ],
-        &[
-            "cargo",
-            "run",
-            "-p",
-            "foreign",
-            "--",
-            "fixture",
-            "controlled-play-child",
-        ],
+        &["cargo", "run", "-p", "foreign", "--", "fixture", "play-child"],
         &[
             "cargo",
             "run",
@@ -89,7 +76,7 @@ fn fixture_reachability_rejects_unknown_extra_foreign_and_overridden_commands() 
             "foreign",
             "--",
             "fixture",
-            "controlled-play-child",
+            "play-child",
         ],
         &[
             "cargo",
@@ -100,7 +87,7 @@ fn fixture_reachability_rejects_unknown_extra_foreign_and_overridden_commands() 
             "other/Cargo.toml",
             "--",
             "fixture",
-            "controlled-play-child",
+            "play-child",
         ],
         &[
             "cargo",
@@ -111,7 +98,7 @@ fn fixture_reachability_rejects_unknown_extra_foreign_and_overridden_commands() 
             "build.jobs=1",
             "--",
             "fixture",
-            "controlled-play-child",
+            "play-child",
         ],
         &[
             "cargo",
@@ -121,7 +108,7 @@ fn fixture_reachability_rejects_unknown_extra_foreign_and_overridden_commands() 
             "--unknown",
             "--",
             "fixture",
-            "controlled-play-child",
+            "play-child",
         ],
         &[
             "cargo",
@@ -130,11 +117,11 @@ fn fixture_reachability_rejects_unknown_extra_foreign_and_overridden_commands() 
             "acacia-dev-fixtures",
             "--",
             "fixture",
-            "controlled-play-child",
+            "play-child",
         ],
     ] {
         assert!(
-            !step_reaches_target(command, &inventory, "acacia-play-child", &example,),
+            !step_reaches_target(command, &inventory, "acacia-play-child", &binary,),
             "{command:?}"
         );
     }

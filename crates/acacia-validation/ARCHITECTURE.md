@@ -29,7 +29,7 @@ Package: none. Zone: tooling.
 | `assessment` | `ValidationCatalog::assess`, `CatalogAssessment`, `RequirementAssessment` |
 | `completeness` | `CompletenessInventory`, `CompletenessRatchet::diagnose` (`src/completeness/diagnose.rs`), `CompletenessReport` and its findings |
 | `projection` | `CatalogProjection::build`: binds evidence definitions to verifier steps and actions, with `ProjectionCacheRecord`s |
-| `acceptance_summary`, `target_runtime` | `AcceptanceSummary` of the acceptance corpus; the target-device request and result protocol (`TargetRuntimeRequest`, `TargetRuntimeResult`, limits, probe ids) |
+| `target_runtime` | The target-device request and result protocol (`TargetRuntimeRequest`, `TargetRuntimeResult`, limits, probe ids) |
 | `src/bin/` | The `validation` CLI: `check-structure`, `run`, `merge` |
 
 ## Key types
@@ -86,9 +86,8 @@ is a pass or a report-only run, 1 a failed gate, 2 an input error.
 ## Testing
 
 - `src/tests/`: catalog policy, model, evidence and bundles, negative
-  controls, mutation, projection, completeness, domain shards,
-  acceptance summary and the CLI's argument parsing and catalog binding
-  (`src/tests/validation_cli/`).
+  controls, mutation, projection, completeness, domain shards and the CLI's
+  argument parsing and catalog binding (`src/tests/validation_cli/`).
 - `tests/integration/main.rs`: black-box execution of the `validation` binary entry point.
 - Steps: `breadth.acacia-validation`; `formal.structure-gate` runs
   `validation check-structure` on the catalog `acacia-dev-formal`
