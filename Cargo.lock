@@ -4542,6 +4542,7 @@ dependencies = [
  "glam 0.34.2",
  "image",
  "pollster 1.0.1",
+ "serde_json",
  "tempfile",
  "toml",
  "tracing",
