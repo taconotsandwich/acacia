@@ -128,17 +128,36 @@ cargo_blocked() {
         END { exit line !~ /^ *Blocking waiting for file lock / }'
 }
 
+# Whether cargo is building: the last of its status lines in the log's tail
+# starts a build rather than ending one. Compiler warnings between status lines
+# leave the build going; test output after `Running` is no build.
+cargo_building() {
+    tail -c 4096 "$log" | tr '\r' '\n' | awk '
+        { gsub(/\033\[[0-9;]*[A-Za-z]/, "") }
+        /^ *(Compiling|Checking|Documenting|Building|Downloading|Downloaded|Updating|Locking|Adding) / { building = 1 }
+        /^ *(Finished|Running|Doc-tests|Executable) / || /^error/ { building = 0 }
+        END { exit !building }'
+}
+
 # How many seconds the step has spent with cargo waiting for a file lock.
 lock_waits() {
     awk '{ s += $1 } END { print s + 0 }' "$waits"
 }
 
+# How many seconds the step has spent with cargo building.
+build_seconds() {
+    awk '{ s += $1 } END { print s + 0 }' "$builds"
+}
+
 # Once the job has used the given seconds, marks it as timed out and stops its
 # group. The seconds since the last look are not used when cargo waits for a
 # file lock: under --jobs another step's build holds it, and the step is not
-# doing its own work. Once it has fired the watchdog ignores TERM, so unwatch
-# waits until the group is stopped. A negative duration monitors lock waits
-# without a deadline; zero stops the group immediately after an interrupt.
+# doing its own work. Nor are they used while cargo builds: the timeout bounds
+# the step's checks and tests, and compile time depends on how warm the build
+# folder is and how loaded the host is. Once it has fired the watchdog ignores
+# TERM, so unwatch waits until the group is stopped. A negative duration
+# monitors lock waits and builds without a deadline; zero stops the group
+# immediately after an interrupt.
 # Until its subshell has dropped the worker's traps, a TERM the watchdog gets
 # runs the worker's handler and is lost, so it also stops at the file unwatch
 # leaves before each look at its deadline.
@@ -156,6 +175,10 @@ watch() {
             if cargo_blocked; then
                 : >"$blocked"
                 echo $((now - last)) >>"$waits"
+                end=$((end + now - last))
+            elif cargo_building; then
+                rm -f "$blocked"
+                echo $((now - last)) >>"$builds"
                 end=$((end + now - last))
             else
                 rm -f "$blocked"
@@ -197,7 +220,7 @@ reap() {
 # $ended: exited, timed-out or interrupted.
 run_group() {
     local remaining=-1
-    [ "$deadline" -eq 0 ] || remaining=$((deadline + $(lock_waits) - SECONDS))
+    [ "$deadline" -eq 0 ] || remaining=$((deadline + $(lock_waits) + $(build_seconds) - SECONDS))
     status=
     if [ -n "$interrupted" ]; then
         ended=interrupted
@@ -392,8 +415,10 @@ start() {
         marker=$tmp/timed-out-$1
         blocked=$tmp/blocked-$1
         waits=$tmp/lock-waits-$1
+        builds=$tmp/builds-$1
         unwatched=$tmp/unwatched-$1
         : >"$waits"
+        : >"$builds"
         # SECONDS counts whole seconds, and its next tick may come a moment
         # after the step starts, so the step's time counts from that tick: it
         # is never stopped before its timeout is up.
@@ -404,6 +429,9 @@ start() {
         waited=$(lock_waits)
         [ "$waited" = 0 ] || [ "$deadline" = 0 ] || printf 'run-steps: %ss waiting for a cargo file lock did not count toward the %ss timeout\n' \
             "$waited" "${timeouts[$1]}" >>"$log"
+        built=$(build_seconds)
+        [ "$built" = 0 ] || [ "$deadline" = 0 ] || printf 'run-steps: %ss of cargo building did not count toward the %ss timeout\n' \
+            "$built" "${timeouts[$1]}" >>"$log"
         # Under --profile: the step's wall seconds and the exact CPU seconds
         # of the processes it waited for. `times` runs in this shell, since a
         # subshell's counts start from zero.

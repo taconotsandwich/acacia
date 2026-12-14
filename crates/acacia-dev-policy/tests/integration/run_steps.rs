@@ -2,6 +2,7 @@ mod adapter;
 mod admission;
 mod android_ndk;
 mod catalog;
+mod compile;
 mod engine_profile;
 mod environment;
 mod filters;

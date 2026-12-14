@@ -4,9 +4,9 @@
 use super::*;
 
 const KNOWN_TIERS: &str = concat!(
-    "adapter, all, any, any-dev-only-host, basic, blocked, deps, empty, free, free-hang, ",
-    "gap, gap-optional, gates, groups, host, jobs, keep, linux, lock, macos, net, ",
-    "no-std, probes, rows, signal, slow, stubborn, unlimited, web"
+    "adapter, all, any, any-dev-only-host, basic, blocked, compile, deps, empty, free, ",
+    "free-hang, gap, gap-optional, gates, groups, host, jobs, keep, linux, lock, macos, ",
+    "net, no-std, probes, rows, signal, slow, stubborn, unlimited, web"
 );
 
 #[test]
@@ -16,10 +16,10 @@ fn tiers_counts_the_steps_of_each_tier() {
     assert_eq!(
         stdout(&output),
         concat!(
-            "adapter 4\nall 2\nany 58\nany-dev-only-host 1\nbasic 2\nblocked 1\ndeps 3\nempty 9\n",
-            "free 5\nfree-hang 1\ngap 1\ngap-optional 1\ngates 11\ngroups 5\nhost 1\njobs 3\n",
-            "keep 2\nlinux 1\nlock 4\nmacos 1\nnet 1\nno-std 1\nprobes 4\nrows 2\nsignal 2\n",
-            "slow 1\nstubborn 2\nunlimited 1\nweb 1\n"
+            "adapter 4\nall 2\nany 61\nany-dev-only-host 1\nbasic 2\nblocked 1\ncompile 3\ndeps 3\n",
+            "empty 9\nfree 5\nfree-hang 1\ngap 1\ngap-optional 1\ngates 11\ngroups 5\nhost 1\n",
+            "jobs 3\nkeep 2\nlinux 1\nlock 4\nmacos 1\nnet 1\nno-std 1\nprobes 4\nrows 2\n",
+            "signal 2\nslow 1\nstubborn 2\nunlimited 1\nweb 1\n"
         )
     );
 }
