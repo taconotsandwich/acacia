@@ -120,3 +120,43 @@ fn channel_target_clip_roundtrips_and_wire_decodes_world_scale_3d() {
     let decoded = wire::decode(&serde_json::to_vec(&fixture).unwrap()).unwrap();
     assert_eq!(decoded.duration(), 2.5);
 }
+
+#[test]
+fn vec2_channel_target_roundtrips_through_wire_codec() {
+    use acacia_tween::TweenAxis;
+    let source = TweenTarget::<glam::Vec2>::named("position2d").unwrap();
+    let clip = TweenClip::to(
+        TweenTarget::axis(source, TweenAxis::Y).unwrap(),
+        5.,
+        1.,
+        Default::default(),
+    )
+    .unwrap();
+    let bytes = clip.serialize().unwrap();
+    let roundtrip = TweenClip::deserialize(&bytes).unwrap();
+    assert_eq!(roundtrip.serialize().unwrap(), bytes);
+}
+
+#[test]
+fn wire_rejects_f32_overflow_float_and_dangling_channel_fields() {
+    use acacia_tween::wire;
+    let mut overflow: serde_json::Value = serde_json::from_slice(FIXTURE).unwrap();
+    overflow["nodes"][1]["target"] = serde_json::json!({"name": "scalar"});
+    overflow["nodes"][1]["to"] = serde_json::json!({"float": 1e39_f64});
+    assert_eq!(
+        TweenClip::deserialize(&serde_json::to_vec(&overflow).unwrap()).err(),
+        Some(TweenError::InvalidValue)
+    );
+
+    for target in [
+        serde_json::json!({"entity": 4294967297_u64, "transform": 1, "mask": 1}),
+        serde_json::json!({"entity": 4294967297_u64, "transform": 1, "source_shape": "vec3"}),
+    ] {
+        let mut malformed: serde_json::Value = serde_json::from_slice(FIXTURE).unwrap();
+        malformed["nodes"][1]["target"] = target;
+        assert_eq!(
+            wire::decode(&serde_json::to_vec(&malformed).unwrap()).err(),
+            Some(TweenError::InvalidValue)
+        );
+    }
+}

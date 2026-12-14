@@ -382,3 +382,35 @@ fn require_output_space_reserves_active_count_plus_preview_writers() {
     );
     preview.restore().unwrap();
 }
+
+#[test]
+fn shake_returns_exact_baseline_when_curve_hits_unit_progress_mid_clip() {
+    let mut world = World::new();
+    let (target, values) = scalar(0.);
+    let curve = Curve::try_normalized(
+        &[CurveKey::new(0., 0.), CurveKey::new(0.5, 1.), CurveKey::new(1., 0.25)],
+        CurveInterpolation::Linear,
+    )
+    .unwrap();
+    TweenEffects::shake(
+        target,
+        100.,
+        1.,
+        TweenShakeSettings {
+            frequency: 3.,
+            damping: 0.,
+            seed: 7,
+        },
+    )
+    .unwrap()
+    .with(TweenSettings {
+        curve: Some(curve),
+        ..Default::default()
+    })
+    .unwrap()
+    .play(&mut world)
+    .unwrap();
+    advance(&mut world, 0.5);
+    assert_eq!(TweenPlugin::drain_callbacks(&mut world).invoked, 1);
+    assert_eq!(values.lock().unwrap().as_slice(), &[0.]);
+}

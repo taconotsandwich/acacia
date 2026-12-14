@@ -2,8 +2,8 @@ use super::outcomes::reported_outcome;
 use acacia_core::ComponentTypeId;
 use acacia_ecs::World;
 use acacia_tween::{
-    Tween, TweenBinding, TweenClip, TweenClock, TweenError, TweenOutcome, TweenSettings, TweenTarget, TweenUpdatePhase,
-    runtime,
+    Tween, TweenAxis, TweenBinding, TweenBindings, TweenClip, TweenClock, TweenError, TweenOutcome, TweenSettings,
+    TweenTarget, TweenUpdatePhase, runtime,
 };
 use glam::{Quat, Vec2, Vec3, Vec4};
 use std::{alloc::Layout, mem::offset_of};
@@ -206,6 +206,57 @@ fn byte_field_metadata_validates_layout_and_rejects_redefinition() {
     assert_eq!(f32::from_ne_bytes(bytes[4..8].try_into().unwrap()), 1.);
     assert_eq!(f32::from_ne_bytes(bytes[8..12].try_into().unwrap()), 2.);
     assert_eq!(f32::from_ne_bytes(bytes[12..16].try_into().unwrap()), 3.);
+}
+
+#[test]
+fn bind_target_rejects_symbolic_channel_targets_and_accepts_concrete_ones() {
+    let mut bindings = TweenBindings::new();
+    let symbolic = TweenTarget::axis(TweenTarget::<Vec3>::named("pos").unwrap(), TweenAxis::X).unwrap();
+    assert_eq!(
+        bindings.bind_target("axis", symbolic).err(),
+        Some(TweenError::MissingBinding)
+    );
+
+    let concrete = TweenTarget::axis(TweenTarget::output(Vec3::ZERO, |_, _| {}).unwrap(), TweenAxis::X).unwrap();
+    assert!(bindings.bind_target("axis", concrete).is_ok());
+}
+
+#[test]
+fn overlapping_registered_field_offsets_enforce_conflict_policy() {
+    let mut world = World::new();
+    let id = ComponentTypeId::next_dynamic();
+    world
+        .component_registry_mut()
+        .register_by_id(id, Layout::from_size_align(16, 4).unwrap(), None, None, "VecBytes");
+    let vec_binding = TweenBinding::<Vec3>::register(&mut world, id, "vec", 0).unwrap();
+    let y_binding = TweenBinding::<f32>::register(&mut world, id, "vec.y", 4).unwrap();
+    let entity = world.spawn();
+    world.add_component_by_id(entity, id, &[0; 16]).unwrap();
+
+    let first = TweenClip::to(
+        TweenTarget::component(entity, vec_binding).unwrap(),
+        Vec3::ONE,
+        1.,
+        TweenSettings::default(),
+    )
+    .unwrap()
+    .play(&mut world)
+    .unwrap();
+    runtime::advance(&mut world, 0., TweenClock::GAME, TweenUpdatePhase::Update).unwrap();
+
+    let second = TweenClip::to(
+        TweenTarget::component(entity, y_binding).unwrap(),
+        5.,
+        1.,
+        TweenSettings::default(),
+    )
+    .unwrap()
+    .play(&mut world)
+    .unwrap();
+    runtime::advance(&mut world, 0., TweenClock::GAME, TweenUpdatePhase::Update).unwrap();
+
+    assert_eq!(reported_outcome(&mut world, &first), TweenOutcome::Replaced);
+    assert!(second.is_active(&world));
 }
 
 #[cfg(feature = "dimension-3d")]
