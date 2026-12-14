@@ -108,3 +108,33 @@ coreclr-editor-managed-play-input: coreclr-engine-build
 [env("ACACIA_VERIFY_STRICT_CORECLR", "1")]
 coreclr-editor-managed-play-runtime-api: coreclr-engine-build
     cargo test -p acacia-editor-integration --features acacia-editor,acacia-input,acacia-rendering3d,acacia-window --test integration managed_play::runtime_api_probe::runtime_window_input_and_asset_server_apis --locked -- --ignored --exact
+
+# Terrain 2D point overlay and shape tool managed extension tests
+[private, group("coreclr")]
+[metadata("id=coreclr.editor-terrain-extensions", "timeout=1200", "host=dev-only-host", "resource=dotnet-output", "kind=libtest", "needs=dotnet", "packages=every")]
+[env("ACACIA_VERIFY_STRICT_CORECLR", "1")]
+[env("ACACIA_EDITOR_SOURCE_GENERATOR_PATH", justfile_directory() / "target/acacia-dev/editor-declarations/bin/Acacia.SourceGenerator/debug/Acacia.SourceGenerator.dll")]
+[metadata("fixtures=import-worker,editor-dotnet")]
+coreclr-editor-terrain-extensions: import-fixture-worker editor-managed-declarations
+    cargo test --locked -p acacia-editor-integration --features editor-shell,acacia-terrain2d --test integration -- terrain_point_overlay:: terrain_shape_tool:: --test-threads=1
+
+# Tilemap 3D palette overlay scrolling and brush activation
+[private, group("coreclr")]
+[metadata("id=coreclr.editor-tilemap-palette", "timeout=1200", "host=dev-only-host", "resource=dotnet-output", "kind=libtest", "needs=dotnet", "packages=every")]
+[env("ACACIA_VERIFY_STRICT_CORECLR", "1")]
+[env("ACACIA_EDITOR_SOURCE_GENERATOR_PATH", justfile_directory() / "target/acacia-dev/editor-declarations/bin/Acacia.SourceGenerator/debug/Acacia.SourceGenerator.dll")]
+[metadata("fixtures=import-worker,editor-dotnet")]
+coreclr-editor-tilemap-palette: import-fixture-worker editor-managed-declarations
+    cargo test --locked -p acacia-editor-integration --features editor-shell,acacia-tilemap3d --test integration -- tilemap_palette:: --test-threads=1
+
+# Ignored CoreCLR and linked-GPU package window Play-child sessions
+[private, group("coreclr")]
+[metadata("id=coreclr.editor-package-windows-play", "timeout=1800", "host=dev-only-host", "probe=gpu-adapter-any", "resource=dotnet-output,gpu", "kind=libtest", "needs=dotnet", "packages=every")]
+[env("ACACIA_REQUIRE_GPU", "1")]
+[env("ACACIA_GPU_TEST_ADAPTER", "any")]
+[env("LP_NUM_THREADS", "0")]
+[env("ACACIA_VERIFY_STRICT_CORECLR", "1")]
+[env("ACACIA_EDITOR_SOURCE_GENERATOR_PATH", justfile_directory() / "target/acacia-dev/editor-declarations/bin/Acacia.SourceGenerator/debug/Acacia.SourceGenerator.dll")]
+[metadata("fixtures=import-worker,play-child,editor-dotnet")]
+coreclr-editor-package-windows-play: coreclr-engine-build import-fixture-worker editor-play-child-fixture editor-managed-declarations
+    cargo test --locked -p acacia-editor-integration --features import-worker-fixtures,acacia-graph,acacia-behavior,acacia-animation2d,acacia-animation3d,inspection-test-support --test integration -- package_windows:: --ignored --test-threads=1

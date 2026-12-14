@@ -142,3 +142,23 @@ gpu-integration-rendered-geometry:
 [env("LP_NUM_THREADS", "0")]
 gpu-integration-runtime-capture:
     cargo test --locked -p acacia-editor-integration --features project-tests,acacia-rendering3d --test integration -- runtime_capture::
+
+# Animation panel 3D clip pose and IK asset preview rendering
+[private, group("gpu")]
+[metadata("id=gpu.integration-animation3d-rendering3d", "timeout=1200", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest", "packages=every")]
+[env("ACACIA_REQUIRE_GPU", "1")]
+[env("ACACIA_GPU_TEST_ADAPTER", "any")]
+[env("LP_NUM_THREADS", "0")]
+[metadata("fixtures=import-worker")]
+gpu-integration-animation3d-rendering3d: import-fixture-worker
+    cargo test --locked -p acacia-editor-integration --features editor-shell,acacia-graph,acacia-animation2d,acacia-animation3d,acacia-rendering3d --test integration -- animation3d_rendering3d::
+
+# Animation inspector Play-child session over linked GPU
+[private, group("gpu")]
+[metadata("id=gpu.integration-package-windows-play", "timeout=1200", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest", "packages=every")]
+[env("ACACIA_REQUIRE_GPU", "1")]
+[env("ACACIA_GPU_TEST_ADAPTER", "any")]
+[env("LP_NUM_THREADS", "0")]
+[metadata("fixtures=import-worker,play-child")]
+gpu-integration-package-windows-play: import-fixture-worker editor-play-child-fixture
+    cargo test --locked -p acacia-editor-integration --features import-worker-fixtures,acacia-graph,acacia-animation2d,acacia-animation3d,inspection-test-support --test integration -- package_windows::animation_inspection::play:: --test-threads=1

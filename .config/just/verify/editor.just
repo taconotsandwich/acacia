@@ -128,3 +128,24 @@ editor-integration-ui-ux-snapshots: import-fixture-worker
 [metadata("fixtures=import-worker,play-child")]
 editor-integration-inspection: import-fixture-worker editor-play-child-fixture
     cargo test --locked -p acacia-editor-integration --features acacia-editor,acacia-behavior,acacia-graph,acacia-ui,import-worker-fixtures,acacia-animation2d,acacia-animation3d,inspection-test-support,acacia-physics2d,acacia-physics3d,acacia-audio,acacia-networking --test integration -- inspection::
+
+# Graph panel 3D animation authoring and Animation panel preview tests
+[private, group("editor")]
+[metadata("id=editor.integration-graph-animation3d", "timeout=1200", "host=dev-only-host", "kind=libtest", "packages=every")]
+[metadata("fixtures=import-worker")]
+editor-integration-graph-animation3d: import-fixture-worker
+    cargo test --locked -p acacia-editor-integration --features editor-shell,acacia-graph,acacia-animation2d,acacia-animation3d --test integration -- graph_animation3d::
+
+# Linked package editor windows, milestones, and inspection schemas
+[private, group("editor")]
+[metadata("id=editor.integration-package-windows", "timeout=1200", "host=dev-only-host", "kind=libtest", "packages=every")]
+[metadata("fixtures=import-worker")]
+editor-integration-package-windows: import-fixture-worker
+    cargo test --locked -p acacia-editor-integration --features import-worker-fixtures,acacia-graph,acacia-behavior,acacia-animation2d,acacia-animation3d,inspection-test-support --test integration -- package_windows:: --skip animation_inspection::play::
+
+# Timeline selection exclusion and scrub preview rules alongside 3D clips
+[private, group("editor")]
+[metadata("id=editor.integration-timeline-animation3d", "timeout=1200", "host=dev-only-host", "kind=libtest", "packages=every")]
+[metadata("fixtures=import-worker")]
+editor-integration-timeline-animation3d: import-fixture-worker
+    cargo test --locked -p acacia-editor-integration --features import-worker-fixtures,acacia-timeline,acacia-animation3d --test integration -- timeline_animation3d::
