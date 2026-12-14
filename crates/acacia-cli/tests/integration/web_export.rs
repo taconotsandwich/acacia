@@ -12,7 +12,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 
-use super::{export_support, product_support as support};
+use super::{export_support, support};
 
 const PUBLIC_SENTINEL_SOURCE: &str = "web/c11-public-sentinel.txt";
 const PUBLIC_SENTINEL_FILE: &str = "c11-public-sentinel.txt";
@@ -115,7 +115,7 @@ globalThis.__acaciaSamplePngPixels = async (dataUrl, points) => {
 fn web_export_matches_contract_and_renders_frame_in_browser() {
     let workspace = support::workspace_root();
     let cargo_lock = export_support::CargoLockSnapshot::capture(&workspace);
-    export_support::stage_cli_import_worker();
+    support::stage_import_worker_beside(Path::new(env!("CARGO_BIN_EXE_acacia")));
 
     let (staged, project) =
         export_support::stage_sample_2d("web-cli-export", &["acacia-window", "acacia-platform-web"]);

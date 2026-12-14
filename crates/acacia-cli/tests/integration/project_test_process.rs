@@ -1,13 +1,13 @@
 use std::{
     fs,
     os::unix::fs::PermissionsExt,
-    path::PathBuf,
+    path::{Path, PathBuf},
     process::{Child, Command, ExitStatus, Stdio},
     thread,
     time::{Duration, Instant},
 };
 
-use super::cli_support::stage_cli_import_worker;
+use super::support;
 
 /// How long the CLI may take to reach the compiler; its work before the
 /// compiler stretches on a loaded host.
@@ -105,7 +105,7 @@ impl Fixture {
     }
 
     fn start_with_stdin(action: &str, timeout: &str, stdin: Stdio) -> Self {
-        super::export_support::stage_cli_import_worker();
+        support::stage_import_worker_beside(Path::new(env!("CARGO_BIN_EXE_acacia")));
         let directory = tempfile::tempdir().unwrap();
         let project = directory.path().join("project");
         let scripts = project.join("scripts");

@@ -43,113 +43,91 @@ Package: none. Zone: tooling.
 
 ## Flow
 
-1. `main` (with `editor`) enables modifiable assemblies and installs
-   `EnvOverrides`, parses `Cli`, then calls `init_process_logging` (`warn`,
-   or `info` for `internal editor-host`; `editor` adds `console_tracing_layer`).
-2. `run_cli` dispatches. `build` and `run` read the target or fall back
-   to the host (`default_native_target` for `--server` and `run`), read
-   `acacia_build::EnvOverrides` from the environment, and call
-   `cmd_build_with_options`, `build_project_report_outcome`, `cmd_run` or
-   `cmd_run_server`. `build` and `import` pass `--import-cache-retry` on;
-   without it the project's `[assets] import_cache_retry` decides.
+1. `main` (`editor`) enables modifiable assemblies, installs `EnvOverrides`,
+   parses `Cli`, and calls `init_process_logging` (`warn`, or `info` for
+   `internal editor-host`; `editor` adds `console_tracing_layer`).
+2. `run_cli` dispatches. `build` and `run` read the target or host default
+   (`default_native_target` for `--server` and `run`), read
+   `acacia_build::EnvOverrides`, and call `cmd_build_with_options`,
+   `build_project_report_outcome`, `cmd_run`, or `cmd_run_server`. `build` and
+   `import` forward `--import-cache-retry`, falling back to
+   `[assets] import_cache_retry`.
 3. `pkg install` reads `packages.lock`, or resolves `[packages]` against
-   `DEFAULT_REGISTRY_URL` and writes it, then checks out each entry not
-   under a local override. `add`, `remove` and `update` edit `acacia.toml`
-   and the lockfile, then install.
-4. A `--watch` run re-executes the same command line without the flag as
-   a child in its own process group, stops it when an input changes, and
-   starts it again.
+   `DEFAULT_REGISTRY_URL` and writes it, then checks out non-override entries.
+   `add`, `remove`, and `update` edit `acacia.toml` and the lockfile, then
+   install.
+4. `--watch` re-executes the command without the flag as a child process
+   group, restarting it when inputs change.
 
 ## Invariants and decisions
 
-1. The CLI owns no build validation: the `build` feature is only
-   `dep:acacia-build`, and the manifest has no direct `acacia-core` or
-   `acacia-loader` dependency (`build_validation_is_owned_by_build_crate`).
-2. The command families are features: `default` holds `build`, `run`,
-   `test` and `lighting`, `full` adds `import` and `editor`. `run` and
-   `lighting` imply `build`. `doctor`, `new`, `check`, `pkg` and
-   `internal merge-driver` build with no features.
-3. `check` and `doctor` never modify the project. `check` reports every
-   failing input, including unlinked or undecodable component data.
-4. `--watch` counts only writes, waits for files to hold still for
-   `QUIET`, and ignores hidden entries and `bin`, `obj`, `target` and
-   `caches`, which a build writes itself.
-5. `pkg` keeps `acacia.toml` formatting through `toml_edit`. Path
-   dependencies and overrides are never written to `packages.lock`.
-   `remove` refuses a package another lockfile entry depends on.
-   `publish` commits, tags `v<version>` and pushes; only the push may fail
-   with a warning.
-6. `build.rs` exports the binary's `acacia_*` symbols on Linux, so
-   CoreCLR started in-process by the editor's headless play backend finds
-   its `acacia_ffi` P/Invoke entry points in the main program, and links
-   `$ORIGIN/../lib` as the binary's run path on Linux so a bundle finds
-   its shared libraries beside `bin/`.
+1. The CLI owns no build validation: `build` is only `dep:acacia-build`, with no
+   direct `acacia-core` or `acacia-loader` dependency
+   (`build_validation_is_owned_by_build_crate`).
+2. Command features: `default` (`build`, `run`, `test`, `lighting`), `full`
+   (adds `import`, `editor`). `run` and `lighting` imply `build`; `doctor`,
+   `new`, `check`, `pkg`, and `internal merge-driver` build feature-free.
+3. `check` and `doctor` never modify the project; `check` reports every failing
+   input, including unlinked or undecodable components.
+4. `--watch` counts writes after `QUIET`, ignoring hidden entries and `bin`,
+   `obj`, `target`, and `caches`.
+5. `pkg` preserves `acacia.toml` via `toml_edit`, omits path deps and
+   overrides from `packages.lock`, and blocks `remove` of locked dependents;
+   `publish` commits, tags `v<version>`, and allows only `git push` warnings.
+6. `build.rs` exports `acacia_*` symbols on Linux for in-process CoreCLR
+   `acacia_ffi` P/Invoke lookup and sets `$ORIGIN/../lib` RPATH beside `bin/`.
 
 ## Dependencies
 
-- Always: `acacia-project` (manifest, scaffold), `acacia-pkg`,
-  `acacia-node` (parse and merge), `acacia-asset`, `acacia-fs` (`watch`),
-  `acacia-process-supervisor` (tracing, captured runs, `ProcessContainment`),
-  `acacia-engine-identity` (`--version`).
+- Always: `acacia-project`, `acacia-pkg`, `acacia-node`, `acacia-asset`,
+  `acacia-fs` (`watch`), `acacia-process-supervisor`, `acacia-engine-identity`.
 - Behind features: `acacia-build`, `acacia-run`, `acacia-import-cli`,
   `acacia-editor-cli`, `acacia-lightbake`, `acacia-test`,
-  `acacia-test-runner`; `acacia-gpu-test-support` and `acacia-light3d`
-  for product tests.
-- No crate depends on the library. `acacia-dev-bundle` builds the binary
-  for the install bundle and `acacia-dev-fixtures` builds it as the
-  acceptance fixture; `acacia-editor-cli` spawns `internal editor-host`.
+  `acacia-test-runner`; `acacia-gpu-test-support` and `acacia-light3d` for
+  product tests.
+- No crate depends on the library; `acacia-dev-bundle` builds the install
+  bundle binary and `acacia-dev-fixtures` builds the acceptance fixture.
 
 ## Features
 
-- `build`, `run`, `test`, `lighting`, `import`, `editor`: the command
-  families above; `default` and `full` group them.
-- `import-worker-fixtures` turns on `editor` and the editor CLI's import
-  worker fixtures for tests.
-- The engine package features (`acacia-rendering`, `acacia-physics3d`,
-  ...) are generated by `just packages sync --write` from
-  `crates/acacia-engine-packages/catalog/packages.toml`. Each forwards
-  the package to `acacia-build`, `acacia-run`, `acacia-test-runner`,
-  `acacia-import-cli` and the editor CLI's `editor-package-*` feature,
-  and adds the package's `cli_feature_entries`.
+- `build`, `run`, `test`, `lighting`, `import`, `editor` (`default`, `full`),
+  plus `import-worker-fixtures` for editor CLI test fixtures.
+- Engine package features (`acacia-rendering`, ...) are generated by
+  `just packages sync --write` from `packages.toml`, forwarding to runtime,
+  build, test, import, and `editor-package-*` crates plus `cli_feature_entries`.
 
 ## Testing
 
-- `src/tests/` covers command parsing by feature (`main`), Cargo feature
-  families (`lib`), and lighting errors (`bake_lighting`). With
-  `acacia-rendering3d`, it checks that probe data is written beside a scene.
-- `tests/integration/` is one binary: `command_output` runs the built
-  binary (help, version, check, doctor, trace, watch), `editor_sessions`
-  (`editor`, Unix; `editor_sessions/reviewed.rs` drives
-  `tests/fixtures/editor_authoring`), `import_workflows` (`import` and
-  `acacia-import-gltf`, ignored), `persistence` (`build`,
-  `acacia-persistence` and `scripting-rs`, ignored, driving a server from
-  `tests/fixtures/persistence_state`) via `cli_support`,
-  `project_test_process` (`test` and `scripting-rs`, Unix),
-  `linux_editor_hierarchy` (Linux, `build`, `editor`, `acacia-ui` and
-  `scripting-rs`, ignored; the windowed editor's hierarchy panel under
-  virtual KWin Wayland over `tests/fixtures/c9_hierarchy_ui`),
-  `android_export` (`build`, ignored), `ios_export` (`build`, ignored),
-  `linux_export` (Linux, `build` and `acacia-rendering`, ignored) and
-  `web_export` (`build`, ignored) via `export_support`, `network_manifest`,
-  `net_impairment_readiness`, `pkg_install` (`pkg install` diamond and cycle
-  resolution), and the ignored `server_images` builds.
-- `tests/backend_conformance.rs` and `tests/net_impairment.rs` (Linux
-  x86_64, `acacia-rendering`, ignored) launch products from
-  `tests/fixtures/backend-conformance` via `tests/product_harness/`, whose
-  `display.rs` also holds the D-Bus, KWin and EIS pointer helpers
-  `linux_editor_hierarchy` uses.
-  `examples/network_workloads.rs` drives the network benchmark.
+- `src/tests/` covers feature command parsing (`main`), Cargo feature
+  families (`lib`), lighting errors (`bake_lighting`), and probe data sidecars
+  under `acacia-rendering3d`.
+- `tests/integration/` is one binary: `command_output`, `editor_sessions`
+  (`editor`, Unix; `reviewed.rs` over `tests/fixtures/editor_authoring`),
+  `import_workflows` (`import`, `acacia-import-gltf`, ignored), `persistence`
+  (`build`, `acacia-persistence`, `scripting-rs`, ignored, over
+  `tests/fixtures/persistence_state`) via `cli_support`, `project_test_process`
+  (`test`, `scripting-rs`, Unix), `linux_editor_hierarchy` (Linux, `build`,
+  `editor`, `acacia-ui`, `scripting-rs`, ignored, KWin Wayland over
+  `tests/fixtures/c9_hierarchy_ui`), `android_export`/`ios_export`/
+  `linux_export`/`web_export` (ignored) via `export_support`,
+  `network_manifest`, `net_impairment_readiness`, `pkg_install`, and ignored
+  `server_images` builds.
+- `tests/product_harness/support.rs` (mounted as `support` by `integration`,
+  `backend_conformance`, `net_impairment`, and `examples/network_workloads`)
+  holds `resolve_import_worker`, `stage_import_worker_beside`, and
+  `stage_import_worker_into`.
+- `tests/backend_conformance.rs` and `tests/net_impairment.rs` (Linux x86_64,
+  `acacia-rendering`, ignored) use `tests/product_harness/`, whose `display.rs`
+  also supports `linux_editor_hierarchy`. `examples/network_workloads.rs`
+  drives the network benchmark.
 - Steps: `breadth.acacia-cli`, `breadth.acacia-cli.editor-sessions`,
   `fast.cli-command-output`, `fast.cli-bake-lighting`,
   `fast.cli-import-workflows`, `fast.cli-persistence`,
   `fast.test-framework-cli`, `fast.test-framework-cli-process`,
-  `release.cli-minimal-build`, `release.cli-default-build`,
-  `release.cli-full-build`, `dogfood.backend-conformance`,
-  `android.cli-export`, `android.cli-export-device`, `ios.cli-export`,
-  `linux.cli-export`, `linux.editor-hierarchy`, `web.cli-export`,
-  `formal.reachability.benchmark-workloads`, `net.server-base-images`,
-  `net.image-publish`, `net.server-images`, `net.kubernetes`,
-  `net.impairment`, `acceptance.fixture-acacia-cli`.
+  `release.cli-{minimal,default,full}-build`, `dogfood.backend-conformance`,
+  `{android,ios,linux,web}.cli-export`, `linux.editor-hierarchy`,
+  `formal.reachability.benchmark-workloads`, `net.*`, and
+  `acceptance.fixture-acacia-cli`.
 
 ## Entry points
 

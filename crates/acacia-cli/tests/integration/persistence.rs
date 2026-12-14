@@ -13,9 +13,9 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 
 use super::{
-    cli_support::{CargoLockSnapshot, acacia_bin, decode_hex, sha256_hex, stage_cli_import_worker, wait_until},
+    cli_support::{CargoLockSnapshot, acacia_bin, decode_hex, sha256_hex, wait_until},
     process::ProcessGuard,
-    product_support as support,
+    support,
 };
 
 const SAVE_MAGIC: &[u8; 4] = b"ACSV";
@@ -94,7 +94,7 @@ struct PreparedServer {
 fn prepared_server() -> &'static PreparedServer {
     static PREPARED: OnceLock<PreparedServer> = OnceLock::new();
     PREPARED.get_or_init(|| {
-        stage_cli_import_worker();
+        support::stage_import_worker_beside(Path::new(acacia_bin()));
 
         let workspace = support::workspace_root();
         let lock = CargoLockSnapshot::capture(&workspace);

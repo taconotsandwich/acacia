@@ -18,7 +18,7 @@ use goblin::elf::{
 };
 use zip::ZipArchive;
 
-use super::{export_support, product_support as support};
+use super::{export_support, support};
 
 const APK_ASSEMBLY_TIMEOUT: Duration = Duration::from_secs(600);
 const DEVICE_RUN_TIMEOUT: Duration = Duration::from_secs(180);
@@ -114,7 +114,7 @@ struct ExportedAndroidApk {
 }
 
 fn export_and_assemble_apk(staging_name: &str) -> ExportedAndroidApk {
-    export_support::stage_cli_import_worker();
+    support::stage_import_worker_beside(Path::new(env!("CARGO_BIN_EXE_acacia")));
     let (staged, project) = export_support::stage_sample_2d(
         staging_name,
         &["acacia-window", "acacia-platform-build", "acacia-platform-android"],

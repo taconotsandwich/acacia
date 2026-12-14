@@ -11,8 +11,8 @@ use base64::{Engine as _, engine::general_purpose::STANDARD};
 use serde::Deserialize;
 
 use super::{
-    cli_support::{acacia_bin, decode_hex, stage_cli_import_worker},
-    product_support as support,
+    cli_support::{acacia_bin, decode_hex},
+    support,
 };
 
 const MODEL_KEY: &str = "project://assets/imported/reviewed-textured/reviewed-textured.gltf";
@@ -151,7 +151,7 @@ impl RejectedCase {
 #[test]
 #[ignore = "Requires the staged acacia-import-worker fixture via ACACIA_IMPORT_FIXTURE_WORKER_PATH"]
 fn textured_gltf_matches_hand_authored_import_projection() {
-    stage_cli_import_worker();
+    support::stage_import_worker_beside(Path::new(acacia_bin()));
 
     let tempdir = tempfile::tempdir().expect("create import project tempdir");
     let project = tempdir.path().join("project");
@@ -236,7 +236,7 @@ fn textured_gltf_matches_hand_authored_import_projection() {
 #[test]
 #[ignore = "Requires the staged acacia-import-worker fixture via ACACIA_IMPORT_FIXTURE_WORKER_PATH"]
 fn rejected_model_inputs_publish_no_import_state() {
-    stage_cli_import_worker();
+    support::stage_import_worker_beside(Path::new(acacia_bin()));
     let fixtures = support::fixture_root("import_workflows");
 
     for case in RejectedCase::ALL {
