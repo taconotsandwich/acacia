@@ -71,15 +71,19 @@ error recorded fails the whole build.
 
 ## Testing
 
+- `src/tests/external/mod.rs` checks `load_scene` handling of inline OBJ
+  `.mtl` buffers.
 - `src/tests/frontend/` (`mod.rs`, `diagnostics.rs`, `materials.rs`,
   `skeleton_and_animation.rs`, `uv_coordinates.rs`) builds documents
   from `tests/fixtures/`, `crates/acacia-fbx/tests/fixtures/` (`cube.fbx`,
   `default_morph.fbx`, `skinned.fbx`, `unskinned_animated.fbx`), and
-  in-memory ASCII FBX scenes: samplers, cameras, anisotropy, transmission,
-  UV transforms, alpha threshold, `double_sided` pipeline defaults,
-  specular source/sampler matching, embedded `Video` vs external textures,
-  morph targets, skinning toggle, bone ancestor promotion, animation
-  targets, per-mesh bind poses, rest pose, diagnostics, and the UV V flip.
+  in-memory ASCII FBX scenes: samplers, cameras, point lights, multi-material
+  mesh splits, anisotropy, transmission, UV transforms and divergence
+  diagnostics, alpha threshold, `double_sided` pipeline defaults, specular
+  source/sampler matching, embedded `Video` vs external textures, morph
+  targets and blend channel naming, skinning toggle, skin vertex
+  influences, bone ancestor promotion, animation targets, per-mesh bind
+  poses, rest pose, diagnostics, and the UV V flip.
 - Steps: `breadth.acacia-ufbx`.
 
 ## Entry points

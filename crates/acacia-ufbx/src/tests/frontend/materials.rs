@@ -415,3 +415,55 @@ Connections:  {{
         doc.diagnostics
     );
 }
+
+#[test]
+fn uv_transform_divergence_diagnostic_detects_offset_or_rotation_differences() {
+    let source = include_str!("../../../tests/fixtures/textured.fbx")
+        .replace(
+            "\n}\n\nConnections:  {",
+            r#"
+	Texture: 601, "Texture::Normal", "" {
+		Type: "TextureVideoClip"
+		Version: 202
+		TextureName: "Texture::Normal"
+		Properties70:  {
+			P: "UVSet", "KString", "", "", "map1"
+			P: "WrapModeU", "enum", "", "",1
+			P: "WrapModeV", "enum", "", "",0
+			P: "Translation", "Vector3D", "Vector", "",0.6,0.5,0
+			P: "Rotation", "Vector3D", "Vector", "",0,0,30
+			P: "Scaling", "Vector3D", "Vector", "",2,2,1
+		}
+		FileName: "textures/normal.png"
+		RelativeFilename: "textures/normal.png"
+	}
+}
+
+Connections:  {"#,
+        )
+        .replace(
+            "\tC: \"OP\",600,400, \"DiffuseColor\"\n",
+            "\tC: \"OP\",600,400, \"DiffuseColor\"\n\tC: \"OP\",601,400, \"NormalMap\"\n",
+        );
+
+    let scene = crate::load_scene(source.as_bytes(), 1.0, None, None, "fbx-test").unwrap();
+    let ctx = execute_request("uv-offset-divergence.fbx");
+    let settings = ResolvedModelImportSettings::resolve(&ModelImportSettings::default(), &ctx).unwrap();
+    let doc = build_document(&scene, &settings, "fbx-test", &external_textures_for_scene(&scene)).unwrap();
+
+    assert!(
+        doc.diagnostics.iter().any(|line| {
+            line.contains("CubeTextured")
+                && line.contains("normal texture differs from the selected base_color texture")
+        }),
+        "expected UV transform divergence diagnostic when rotation matches and offset differs, got: {:?}",
+        doc.diagnostics
+    );
+
+    let base = MaterialUvTransform {
+        tiling: [2.0, 2.0],
+        offset: [0.1, 0.2],
+        rotation: 0.5,
+    };
+    assert!(!base.approx_eq(MaterialUvTransform { rotation: 0.8, ..base }));
+}

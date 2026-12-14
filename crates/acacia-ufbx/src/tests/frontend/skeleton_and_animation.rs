@@ -364,3 +364,52 @@ Connections:  {"#,
     assert!(morph_anim_without_morphs.skeleton.is_none());
     assert!(morph_anim_without_morphs.animations.is_empty());
 }
+
+#[test]
+fn skin_influences_preserve_per_vertex_bone_weights() {
+    let doc = build_fbx_document(
+        include_bytes!("../../../../acacia-fbx/tests/fixtures/skinned.fbx"),
+        "skinned-influences.fbx",
+        ModelImportSettings::default(),
+        &ExternalTextures::new(),
+    )
+    .unwrap();
+
+    assert_eq!(doc.skins.len(), 1);
+    let influences = &doc.skins[0].influences;
+    assert_eq!(influences.len(), 4);
+    assert_eq!(influences[0].joints, vec![0]);
+    assert_eq!(influences[0].weights, vec![1.0]);
+    assert_eq!(influences[1].joints, vec![0]);
+    assert_eq!(influences[1].weights, vec![1.0]);
+    assert_eq!(influences[2].joints, vec![0, 1]);
+    assert_eq!(influences[2].weights, vec![0.3, 0.3]);
+    assert_eq!(influences[3].joints, vec![0, 1]);
+    assert_eq!(influences[3].weights, vec![0.3, 0.3]);
+}
+
+#[test]
+fn unnamed_blend_channel_falls_back_to_target_shape_then_default() {
+    let base_source = include_str!("../../../../acacia-fbx/tests/fixtures/default_morph.fbx");
+    let shape_fallback_source = base_source.replace("SubDeformer::borelo", "SubDeformer::");
+    let shape_fallback_doc = build_fbx_document(
+        shape_fallback_source.as_bytes(),
+        "shape-fallback.fbx",
+        ModelImportSettings::default(),
+        &ExternalTextures::new(),
+    )
+    .unwrap();
+    assert_eq!(shape_fallback_doc.morphs.len(), 1);
+    assert_eq!(shape_fallback_doc.morphs[0].name, "borelo");
+
+    let default_fallback_source = shape_fallback_source.replace("Geometry::borelo", "Geometry::");
+    let default_fallback_doc = build_fbx_document(
+        default_fallback_source.as_bytes(),
+        "default-morph-name.fbx",
+        ModelImportSettings::default(),
+        &ExternalTextures::new(),
+    )
+    .unwrap();
+    assert_eq!(default_fallback_doc.morphs.len(), 1);
+    assert_eq!(default_fallback_doc.morphs[0].name, "Morph");
+}
