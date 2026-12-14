@@ -9,9 +9,7 @@ use std::{
 };
 
 pub(super) use self::child::build_and_publish;
-pub(super) use self::output::{
-    drain_worker_processes, path_entry_exists, read_bounded_regular_file, wait_for_worker_exit,
-};
+pub(super) use self::output::{drain_worker_processes, path_entry_exists, wait_for_worker_exit};
 use super::super::executable_artifacts::{ExecutableLocations, ExecutableRole, acceptance_test_worker};
 use super::super::metadata_with;
 use super::artifact::{PlatformBuildArtifact, PlatformBuildCase};

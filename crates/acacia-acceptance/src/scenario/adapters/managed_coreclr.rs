@@ -1,30 +1,38 @@
 use std::{
     cell::RefCell,
-    fs::{File, OpenOptions},
     path::{Path, PathBuf},
-    process::{Command, ExitStatus, Stdio},
     rc::Rc,
+};
+#[cfg(test)]
+use std::{
+    fs::{File, OpenOptions},
+    process::{Command, ExitStatus, Stdio},
 };
 
 use super::{
     InstalledAdapterReport, InstalledClockControl, InstalledRandomnessControl, ScenarioAdapterResources,
-    fixed_timestep_seconds, prepare_command_environment, set_controlled_command_path,
+    fixed_timestep_seconds,
+};
+#[cfg(test)]
+use super::{prepare_command_environment, set_controlled_command_path};
+#[cfg(test)]
+use crate::bounded_file::read_bounded_nofollow_regular_file;
+#[cfg(test)]
+use crate::scenario::reviewed_managed::{
+    MANAGED_CLOCK_ENV, ManagedWorkerArtifact, WORKER_RESULT_ENV, WORKER_ROOT_ENV, worker_clr_environment,
 };
 use crate::{
     CapabilityExecutionDecision, CapabilityProbeFacts, CapabilityProbeLease, ClockControl, RandomnessControl,
     ScenarioAdapter, ScenarioCapability,
-    bounded_file::read_bounded_nofollow_regular_file,
     executable_artifact::{ExecutableRole, HostedExecutableArtifact, RequiredExecutableArtifact},
     scenario::{
         ScenarioScope,
-        reviewed_managed::{
-            MANAGED_CLOCK_ENV, ManagedClockArtifact, ManagedWorkerArtifact, ManagedWorkerCase, RESULT_FILE,
-            WORKER_RESULT_ENV, WORKER_ROOT_ENV, read_strict_result, worker_clr_environment,
-        },
+        reviewed_managed::{ManagedClockArtifact, ManagedWorkerCase, RESULT_FILE, read_strict_result},
     },
 };
 
 const RESOURCE_NAME: &str = "managed-coreclr";
+#[cfg(test)]
 const OUTPUT_LIMIT: u64 = 1024 * 1024;
 
 struct ManagedCoreclrState {
@@ -103,6 +111,7 @@ impl std::fmt::Debug for ManagedCoreclrAdapter {
     }
 }
 
+#[cfg(test)]
 pub(in crate::scenario) struct ManagedWorkerInvocation {
     pub(in crate::scenario) case: ManagedWorkerCase,
     pub(in crate::scenario) command: Command,
@@ -195,6 +204,7 @@ impl ManagedCoreclrAdapter {
         )
     }
 
+    #[cfg(test)]
     pub(in crate::scenario) fn worker_invocation(
         &self,
         case: ManagedWorkerCase,
@@ -273,6 +283,7 @@ impl ManagedCoreclrAdapter {
         })
     }
 
+    #[cfg(test)]
     pub(in crate::scenario) fn complete_worker(
         &self,
         invocation: &ManagedWorkerInvocation,
@@ -320,6 +331,7 @@ impl ManagedCoreclrAdapter {
     }
 }
 
+#[cfg(test)]
 impl ManagedWorkerCase {
     const fn reviewed_clock(self) -> ManagedClockArtifact {
         ManagedClockArtifact::reviewed_for(self)
@@ -339,6 +351,7 @@ fn installed_clock(clock: ClockControl) -> Result<ManagedClockArtifact, String> 
     }
 }
 
+#[cfg(test)]
 fn create_capture(path: &Path, stream: &str) -> Result<File, String> {
     let mut options = OpenOptions::new();
     options.write(true).create_new(true);
@@ -353,6 +366,7 @@ fn create_capture(path: &Path, stream: &str) -> Result<File, String> {
         .map_err(|error| format!("create managed worker {stream} capture: {error}"))
 }
 
+#[cfg(test)]
 fn read_output(path: &Path, label: &str) -> Result<Vec<u8>, String> {
     read_bounded_nofollow_regular_file(path, label, OUTPUT_LIMIT, None).map_err(|error| error.to_string())
 }

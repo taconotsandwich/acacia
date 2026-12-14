@@ -8,63 +8,22 @@ use std::{
 use crate::{AcceptanceWorld, FixtureSourceKind, FixtureWorkspace, ScenarioScope};
 
 mod invalid_build;
-mod package;
-pub(in crate::scenario) mod package_model;
 
 #[allow(dead_code)]
 #[path = "reviewed_cli/support/artifact.rs"]
 pub(in crate::scenario) mod artifact;
-#[allow(dead_code, unused_imports)]
-#[path = "reviewed_cli/support/git_process.rs"]
-pub(in crate::scenario) mod git_process;
 #[allow(dead_code)]
 #[path = "reviewed_cli/support/inventory.rs"]
 pub(in crate::scenario) mod inventory;
-#[allow(dead_code)]
-#[path = "reviewed_cli/support/local_registry.rs"]
-pub(in crate::scenario) mod local_registry;
-#[allow(dead_code)]
-#[path = "reviewed_cli/support/package_cache_oracle.rs"]
-pub(in crate::scenario) mod package_cache_oracle;
-#[allow(dead_code)]
-#[path = "reviewed_cli/support/package_checkout_oracle.rs"]
-pub(in crate::scenario) mod package_checkout_oracle;
-#[allow(dead_code)]
-#[path = "reviewed_cli/support/package_cli_checkout.rs"]
-pub(in crate::scenario) mod package_cli_checkout;
-#[allow(dead_code)]
-#[path = "reviewed_cli/support/package_cli_environment.rs"]
-pub(in crate::scenario) mod package_cli_environment;
-#[allow(dead_code)]
-#[path = "reviewed_cli/support/package_cli_registry.rs"]
-pub(in crate::scenario) mod package_cli_registry;
-#[allow(dead_code)]
-#[path = "reviewed_cli/support/package_oracle.rs"]
-pub(in crate::scenario) mod package_oracle;
-
-mod packages {
-    pub(super) use super::ResolvedProjection;
-}
 
 use super::process_observation::{drain_worker_processes, wait_for_worker_exit};
 
 const CLI_TIMEOUT: Duration = Duration::from_secs(60);
 
-#[derive(Clone, Debug, Eq, PartialEq, serde::Deserialize, serde::Serialize)]
-pub(in crate::scenario) struct ResolvedProjection {
-    pub(in crate::scenario) name: String,
-    pub(in crate::scenario) version: String,
-    pub(in crate::scenario) commit: String,
-    pub(in crate::scenario) source: String,
-    pub(in crate::scenario) dependencies: Vec<String>,
-}
-
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum ReviewedCliScenario {
     InvalidBuild,
     InvalidHostBuild,
-    PackageDiamond,
-    PackageCycle,
 }
 
 impl ReviewedCliScenario {
@@ -72,8 +31,6 @@ impl ReviewedCliScenario {
         match value {
             "build-invalid-request-001" => Ok(Self::InvalidBuild),
             "build-host-invalid-request-001" => Ok(Self::InvalidHostBuild),
-            "package-diamond-resolution-001" => Ok(Self::PackageDiamond),
-            "package-cycle-rejection-001" => Ok(Self::PackageCycle),
             other => Err(format!("reviewed CLI binding does not own scenario `{other}`")),
         }
     }
@@ -81,15 +38,6 @@ impl ReviewedCliScenario {
     const fn fixture_name(self) -> &'static str {
         match self {
             Self::InvalidBuild | Self::InvalidHostBuild => "c11_platform_build",
-            Self::PackageDiamond | Self::PackageCycle => "c11_package_registry",
-        }
-    }
-
-    const fn package_case(self) -> Option<package::PackageCase> {
-        match self {
-            Self::InvalidBuild | Self::InvalidHostBuild => None,
-            Self::PackageDiamond => Some(package::PackageCase::Diamond),
-            Self::PackageCycle => Some(package::PackageCase::Cycle),
         }
     }
 }
@@ -98,24 +46,16 @@ impl ReviewedCliScenario {
 pub enum ReviewedCliAssertion {
     InvalidInventories,
     InvalidPublication,
-    DiamondSharedRelease,
-    DiamondGraph,
-    DiamondStorage,
-    CycleError,
-    CyclePublication,
-    CycleInventories,
 }
 
 #[derive(Debug)]
 enum ReviewedCliObservation {
     InvalidBuild(invalid_build::InvalidBuildObservation),
-    Package(package::PackageObservation),
 }
 
 #[derive(Debug, Default)]
 pub(crate) struct ReviewedCliDriver {
     scenario: Option<ReviewedCliScenario>,
-    package_preparation: Option<package::PackagePreparation>,
     observation: Option<ReviewedCliObservation>,
     recorded: BTreeSet<String>,
 }
@@ -160,10 +100,6 @@ impl AcceptanceWorld {
         if scenario == ReviewedCliScenario::InvalidHostBuild {
             invalid_build::prepare_host_profiles(&self.scope)?;
         }
-        self.reviewed_cli.package_preparation = scenario
-            .package_case()
-            .map(|case| package::prepare(&self.scope, case))
-            .transpose()?;
         self.reviewed_cli.scenario = Some(scenario);
         Ok(())
     }
@@ -182,27 +118,6 @@ impl AcceptanceWorld {
         Ok(())
     }
 
-    pub fn execute_reviewed_package(&mut self) -> Result<(), String> {
-        let scenario = self
-            .reviewed_cli
-            .scenario
-            .ok_or_else(|| "reviewed package When ran before Given".to_owned())?;
-        let case = scenario
-            .package_case()
-            .ok_or_else(|| "reviewed package When was used for the invalid-build scenario".to_owned())?;
-        if self.reviewed_cli.observation.is_some() {
-            return Err("reviewed CLI When executed more than once".to_owned());
-        }
-        let preparation = self
-            .reviewed_cli
-            .package_preparation
-            .as_mut()
-            .ok_or_else(|| "reviewed package preparation is absent".to_owned())?;
-        let observation = package::execute(&mut self.scope, case, preparation)?;
-        self.reviewed_cli.observation = Some(ReviewedCliObservation::Package(observation));
-        Ok(())
-    }
-
     pub fn record_reviewed_build_rejection(
         &mut self,
         declared_class: &str,
@@ -211,9 +126,6 @@ impl AcceptanceWorld {
         self.mark_cli_recorded("build.error")?;
         let observation = match self.reviewed_cli.observation.as_ref() {
             Some(ReviewedCliObservation::InvalidBuild(observation)) => observation,
-            Some(ReviewedCliObservation::Package(_)) => {
-                return Err("invalid-build Then observed a package result".to_owned());
-            }
             None => return Err("invalid-build Then ran before When".to_owned()),
         };
         observation.verify_rejection(declared_class, declared_message)
@@ -223,9 +135,6 @@ impl AcceptanceWorld {
         self.mark_cli_recorded("build.error")?;
         let observation = match self.reviewed_cli.observation.as_ref() {
             Some(ReviewedCliObservation::InvalidBuild(observation)) => observation,
-            Some(ReviewedCliObservation::Package(_)) => {
-                return Err("invalid host-build Then observed a package result".to_owned());
-            }
             None => return Err("invalid host-build Then ran before When".to_owned()),
         };
         observation.verify_host_rejection(declared_message)
@@ -245,28 +154,7 @@ impl AcceptanceWorld {
             (Some(ReviewedCliObservation::InvalidBuild(observation)), ReviewedCliAssertion::InvalidPublication) => {
                 observation.verify_publication()
             }
-            (Some(ReviewedCliObservation::Package(observation)), ReviewedCliAssertion::DiamondSharedRelease) => {
-                observation.verify_diamond_shared_release()
-            }
-            (Some(ReviewedCliObservation::Package(observation)), ReviewedCliAssertion::DiamondGraph) => {
-                observation.verify_diamond_graph()
-            }
-            (Some(ReviewedCliObservation::Package(observation)), ReviewedCliAssertion::DiamondStorage) => {
-                observation.verify_diamond_storage()
-            }
-            (Some(ReviewedCliObservation::Package(observation)), ReviewedCliAssertion::CycleError) => {
-                observation.verify_cycle_error()
-            }
-            (Some(ReviewedCliObservation::Package(observation)), ReviewedCliAssertion::CyclePublication) => {
-                observation.verify_cycle_publication()
-            }
-            (Some(ReviewedCliObservation::Package(observation)), ReviewedCliAssertion::CycleInventories) => {
-                observation.verify_cycle_inventories()
-            }
             (None, _) => Err("reviewed CLI Then ran before When".to_owned()),
-            _ => Err(format!(
-                "reviewed CLI assertion {assertion:?} does not belong to the active result"
-            )),
         }
     }
 

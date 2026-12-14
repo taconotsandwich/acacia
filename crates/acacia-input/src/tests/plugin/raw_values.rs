@@ -122,8 +122,25 @@ fn poll_tick_rejects_wrong_schema_hash_custom_provider_payload() {
     });
     res.set_provider(Box::new(provider));
 
+    let expected_devices: Vec<_> = res
+        .providers
+        .devices()
+        .iter()
+        .map(|device| (device.id, device.name.clone(), device.layout.as_ref().to_owned()))
+        .collect();
+    let frame_before = res.frame;
+
     res.poll_tick(1.0 / 60.0)
         .expect("a malformed event is skipped, not a failed poll");
+    assert_eq!(res.frame, frame_before + 1);
+    let actual_devices: Vec<_> = res
+        .providers
+        .devices()
+        .iter()
+        .map(|device| (device.id, device.name.clone(), device.layout.as_ref().to_owned()))
+        .collect();
+    assert_eq!(actual_devices, expected_devices);
+    assert!(res.primary().pending_action_events.is_empty());
     assert_eq!(
         res.rejected_events,
         vec![InputPollError::CustomValueSchemaHashMismatch {

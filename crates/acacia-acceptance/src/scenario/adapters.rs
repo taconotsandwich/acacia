@@ -44,9 +44,7 @@ pub use loopback::{LoopbackAdapter, LoopbackCloseStep, LoopbackReplicationSessio
 pub use managed_coreclr::ManagedCoreclrAdapter;
 pub use navigation_query::NavigationQueryAdapter;
 pub use persistence_store::PersistenceStoreAdapter;
-pub(in crate::scenario) use platform_build::environment::{
-    prepare_command_environment, set_controlled_command_path, system_command_directories,
-};
+pub(in crate::scenario) use platform_build::environment::{prepare_command_environment, set_controlled_command_path};
 #[cfg(test)]
 pub(crate) use platform_build::{
     PLATFORM_ANDROID_NDK_BIN_ENV, PLATFORM_EXECUTABLE_IDENTITY_ENV, PLATFORM_TOOLCHAIN_PROBE_ENV,

@@ -310,3 +310,210 @@ fn sample_position_finds_nearest_poly_on_grid() {
     assert!((hit.position.x - 5.5).abs() < 1e-3);
     assert!((hit.position.z - 5.5).abs() < 1e-3);
 }
+
+#[test]
+fn find_path_with_all_sub_unit_area_costs_matches_independent_dijkstra() {
+    use std::cmp::Ordering;
+    use std::collections::BinaryHeap;
+
+    const WIDTH: usize = 9;
+    const DEPTH: usize = 5;
+    const BLOCKED_AREA: u8 = 1;
+    const DIRECT_AREA: u8 = 3;
+    const DETOUR_AREA: u8 = 4;
+    const TERMINAL_AREA: u8 = 5;
+    const DIRECT_COST: f32 = 0.2;
+    const DETOUR_COST: f32 = 0.01;
+    const TERMINAL_COST: f32 = 0.2;
+    const COST_TOLERANCE: f32 = 1.0e-6;
+    const START: Vec3 = Vec3::new(0.2, 0.0, 2.2);
+    const GOAL: Vec3 = Vec3::new(8.8, 0.0, 2.8);
+
+    #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+    enum Route {
+        Direct,
+        UpperDetour,
+    }
+
+    #[derive(Clone, Copy)]
+    enum RouteFilter {
+        All,
+        Only(Route),
+    }
+
+    #[derive(Clone, Copy)]
+    struct QueueEntry {
+        cost: f32,
+        polygon: u32,
+    }
+
+    impl PartialEq for QueueEntry {
+        fn eq(&self, other: &Self) -> bool {
+            self.cost.to_bits() == other.cost.to_bits() && self.polygon == other.polygon
+        }
+    }
+
+    impl Eq for QueueEntry {}
+
+    impl Ord for QueueEntry {
+        fn cmp(&self, other: &Self) -> Ordering {
+            other
+                .cost
+                .total_cmp(&self.cost)
+                .then_with(|| other.polygon.cmp(&self.polygon))
+        }
+    }
+
+    impl PartialOrd for QueueEntry {
+        fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
+            Some(self.cmp(other))
+        }
+    }
+
+    let area_cost = |area: u8| match area {
+        DIRECT_AREA => DIRECT_COST,
+        DETOUR_AREA => DETOUR_COST,
+        TERMINAL_AREA => TERMINAL_COST,
+        _ => 0.0,
+    };
+
+    let filter_allows = |filter: RouteFilter, area: u8| match filter {
+        RouteFilter::All => area_cost(area) > 0.0,
+        RouteFilter::Only(Route::Direct) => matches!(area, DIRECT_AREA | TERMINAL_AREA),
+        RouteFilter::Only(Route::UpperDetour) => matches!(area, DETOUR_AREA | TERMINAL_AREA),
+    };
+
+    let cross_xz = |a: Vec3, b: Vec3, p: Vec3| (b.x - a.x) * (p.z - a.z) - (b.z - a.z) * (p.x - a.x);
+    let contains_xz = |mesh: &NavMesh3D, poly: &NavMeshPolygon3D, point: Vec3| {
+        if poly.vertex_count != 3 {
+            return false;
+        }
+        let [a, b, c] = [
+            mesh.vertices()[poly.vertex_indices[0] as usize],
+            mesh.vertices()[poly.vertex_indices[1] as usize],
+            mesh.vertices()[poly.vertex_indices[2] as usize],
+        ];
+        let s1 = cross_xz(a, b, point);
+        let s2 = cross_xz(b, c, point);
+        let s3 = cross_xz(c, a, point);
+        !(s1 < 0.0 || s2 < 0.0 || s3 < 0.0) || !(s1 > 0.0 || s2 > 0.0 || s3 > 0.0)
+    };
+    let find_poly = |mesh: &NavMesh3D, point: Vec3| {
+        let mut found = mesh
+            .polygons()
+            .iter()
+            .enumerate()
+            .filter(|(_, poly)| contains_xz(mesh, poly, point))
+            .map(|(idx, _)| idx as u32)
+            .collect::<Vec<_>>();
+        assert_eq!(found.len(), 1, "expected unique polygon at {point:?}, got {found:?}");
+        found.pop().unwrap()
+    };
+
+    let mesh = Arc::new(flat_grid_navmesh_with_area_fn(WIDTH, DEPTH, |col, row| {
+        match (col, row) {
+            (0 | 8, 2) => TERMINAL_AREA,
+            (1..=7, 2) => DIRECT_AREA,
+            (0 | 8, 3) | (_, 4) => DETOUR_AREA,
+            _ => BLOCKED_AREA,
+        }
+    }));
+
+    let start_poly = find_poly(&mesh, START);
+    let goal_poly = find_poly(&mesh, GOAL);
+
+    let oracle_pos = |polygon: u32| -> Vec3 {
+        if polygon == start_poly {
+            return START;
+        }
+        if polygon == goal_poly {
+            return GOAL;
+        }
+        let poly = &mesh.polygons()[polygon as usize];
+        let sum: Vec3 = poly
+            .vertex_indices
+            .iter()
+            .take(poly.vertex_count as usize)
+            .map(|&v| mesh.vertices()[v as usize])
+            .sum();
+        sum / f32::from(poly.vertex_count)
+    };
+
+    let dijkstra = |filter: RouteFilter| -> (Vec<u32>, f32) {
+        let polys = mesh.polygons();
+        let mut dist = vec![f32::INFINITY; polys.len()];
+        let mut prev = vec![None; polys.len()];
+        let mut heap = BinaryHeap::new();
+        dist[start_poly as usize] = 0.0;
+        heap.push(QueueEntry {
+            cost: 0.0,
+            polygon: start_poly,
+        });
+        while let Some(cur) = heap.pop() {
+            let ci = cur.polygon as usize;
+            if cur.cost > dist[ci] {
+                continue;
+            }
+            if cur.polygon == goal_poly {
+                let mut corridor = vec![goal_poly];
+                let mut walk = goal_poly;
+                while walk != start_poly {
+                    walk = prev[walk as usize].unwrap();
+                    corridor.push(walk);
+                }
+                corridor.reverse();
+                return (corridor, cur.cost);
+            }
+            let cur_pos = oracle_pos(cur.polygon);
+            for &neighbor in polys[ci].neighbors.iter().filter(|&&n| n != NavMeshPolygon3D::SENTINEL) {
+                let Some(npoly) = polys.get(neighbor as usize) else {
+                    continue;
+                };
+                if !filter_allows(filter, npoly.area) {
+                    continue;
+                }
+                let next_cost = cur.cost + cur_pos.distance(oracle_pos(neighbor)) * area_cost(npoly.area);
+                if next_cost < dist[neighbor as usize] {
+                    dist[neighbor as usize] = next_cost;
+                    prev[neighbor as usize] = Some(cur.polygon);
+                    heap.push(QueueEntry {
+                        cost: next_cost,
+                        polygon: neighbor,
+                    });
+                }
+            }
+        }
+        panic!("no Dijkstra path found");
+    };
+
+    let (min_corridor, min_cost) = dijkstra(RouteFilter::All);
+    let (_, direct_cost) = dijkstra(RouteFilter::Only(Route::Direct));
+    let (_, detour_cost) = dijkstra(RouteFilter::Only(Route::UpperDetour));
+    assert!(
+        min_corridor
+            .iter()
+            .any(|&poly| mesh.polygons()[poly as usize].area == DETOUR_AREA)
+    );
+    assert!((min_cost - detour_cost).abs() <= COST_TOLERANCE);
+    assert!(detour_cost < direct_cost);
+
+    let mut query = NavMeshQuery3D::new(Arc::clone(&mesh));
+    query.set_area_cost(BLOCKED_AREA, 0.0);
+    query.set_area_cost(DIRECT_AREA, DIRECT_COST);
+    query.set_area_cost(DETOUR_AREA, DETOUR_COST);
+    query.set_area_cost(TERMINAL_AREA, TERMINAL_COST);
+
+    let path = query.find_path(START, GOAL);
+    assert!(path.is_complete(), "sub-unit query must produce a complete path");
+    let selected_route = if path.waypoints().iter().any(|w| w.z >= 3.0) {
+        Route::UpperDetour
+    } else {
+        Route::Direct
+    };
+    assert_eq!(selected_route, Route::UpperDetour);
+    let (_, selected_cost) = dijkstra(RouteFilter::Only(selected_route));
+    assert!(
+        (selected_cost - min_cost).abs() <= COST_TOLERANCE,
+        "selected cost {selected_cost} diverged from Dijkstra minimum {min_cost}"
+    );
+}

@@ -6,24 +6,18 @@ mod panic_support;
 mod plan;
 mod process_observation;
 mod processes;
-mod reviewed_assets;
 mod reviewed_cli;
 mod reviewed_editor;
 mod reviewed_gpu;
 mod reviewed_imports;
-mod reviewed_input;
-mod reviewed_loopback;
 mod reviewed_managed;
+mod reviewed_managed_sdk;
 mod reviewed_native_scripts;
-mod reviewed_navigation;
 mod reviewed_nostd;
 mod reviewed_persistence;
 mod reviewed_platform_build;
 mod reviewed_platform_runtime;
-mod reviewed_runtime;
 mod reviewed_rust_facade;
-mod reviewed_semantic_ui;
-mod reviewed_unroutable_script;
 mod state;
 #[cfg(test)]
 #[path = "tests/scenario/mod.rs"]
@@ -44,9 +38,7 @@ pub use adapters::{
     NavigationQueryAdapter, PersistenceStoreAdapter, PlatformBuildAdapter, RuntimePlayAdapter,
     ScenarioAdapterResources, SemanticUiAdapter, TargetDeviceConfiguration,
 };
-pub(in crate::scenario) use adapters::{
-    CargoProcessAction, prepare_command_environment, set_controlled_command_path, system_command_directories,
-};
+pub(in crate::scenario) use adapters::{CargoProcessAction, prepare_command_environment, set_controlled_command_path};
 #[cfg(unix)]
 pub use adapters::{EditorNdjsonProcessAdapter, EditorSessionAdapter};
 pub use oracles::{
@@ -62,26 +54,16 @@ pub(crate) use panic_support::panic_payload;
 pub use plan::ScenarioPlan;
 pub(in crate::scenario) use process_observation::read_bounded_regular_file;
 pub use processes::{ScenarioProcessId, ScenarioProcessRegistry};
-pub use reviewed_assets::ReviewedAssetAssertion;
-pub(crate) use reviewed_assets::ReviewedAssetDriver;
 pub use reviewed_cli::ReviewedCliAssertion;
 pub(crate) use reviewed_cli::ReviewedCliDriver;
 pub use reviewed_editor::ReviewedEditorAssertion;
 pub(crate) use reviewed_editor::ReviewedEditorDriver;
-pub use reviewed_gpu::ReviewedGpuAssertion;
-pub(crate) use reviewed_gpu::ReviewedGpuDriver;
 pub use reviewed_imports::ReviewedImportAssertion;
 pub(crate) use reviewed_imports::ReviewedImportDriver;
-pub(crate) use reviewed_input::ReviewedInputDriver;
-pub use reviewed_input::{ReviewedInputAction, ReviewedInputAssertion, ReviewedInputGiven};
-pub use reviewed_loopback::ReviewedLoopbackAssertion;
-pub(crate) use reviewed_loopback::ReviewedLoopbackDriver;
-pub use reviewed_managed::ReviewedManagedAssertion;
-pub(crate) use reviewed_managed::ReviewedManagedDriver;
+pub use reviewed_managed_sdk::ReviewedManagedSdkAssertion;
+pub(crate) use reviewed_managed_sdk::ReviewedManagedSdkDriver;
 pub use reviewed_native_scripts::ReviewedNativeScriptAssertion;
 pub(crate) use reviewed_native_scripts::ReviewedNativeScriptDriver;
-pub use reviewed_navigation::ReviewedNavigationAssertion;
-pub(crate) use reviewed_navigation::ReviewedNavigationDriver;
 pub use reviewed_nostd::ReviewedNostdAssertion;
 pub(crate) use reviewed_nostd::ReviewedNostdDriver;
 pub(crate) use reviewed_persistence::ReviewedPersistenceDriver;
@@ -92,16 +74,8 @@ pub(crate) use reviewed_platform_runtime::ReviewedPlatformRuntimeDriver;
 pub use reviewed_platform_runtime::{
     ReviewedPlatformRuntimeAssertion, TARGET_RUNTIME_EXECUTABLE_PATH_ENV, TARGET_RUNTIME_PACKAGE_PATH_ENV,
 };
-pub use reviewed_runtime::ReviewedRuntimeAssertion;
-pub(crate) use reviewed_runtime::ReviewedRuntimeDriver;
 pub(crate) use reviewed_rust_facade::ReviewedRustFacadeDriver;
 pub use reviewed_rust_facade::{ReviewedRustFacadeAssertion, ReviewedRustFacadeExecution, ReviewedRustFacadeProbe};
-pub(crate) use reviewed_semantic_ui::ReviewedSemanticUiDriver;
-pub use reviewed_semantic_ui::{
-    ReviewedSemanticUiDispatch, ReviewedSemanticUiExclusion, ReviewedSemanticUiInput, ReviewedSemanticUiSetup,
-};
-pub use reviewed_unroutable_script::ReviewedUnroutableAssertion;
-pub(crate) use reviewed_unroutable_script::ReviewedUnroutableDriver;
 use state::{ResourceCleanupFailure, ResourceCleanupObservation, ResourceCleanupReport, ScenarioWorkspace};
 pub use state::{
     ScenarioScope, ScenarioTeardownFailure, ScenarioTeardownObservation, ScenarioTeardownPhase,

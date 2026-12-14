@@ -72,3 +72,34 @@ mod teleport;
 #[cfg(all(feature = "acacia-audio", feature = "test-support"))]
 #[path = "script_lifecycle/audio_processors.rs"]
 mod audio_processors;
+
+#[test]
+fn missing_bootstrap_export_initialize_project_assembly_leaves_world_invariant() {
+    use acacia_script_cs::ffi::world_ptr::enter_world;
+    use acacia_script_cs::hosting::runtime::ScriptingError;
+
+    let (assembly_dll, _) = build_and_get_paths();
+    let engine_dll = assembly_dll.with_file_name("Acacia.Engine.dll");
+    let _serial = serial();
+
+    let mut world = World::new();
+    world.insert_resource(ManagedScriptStore::new());
+    world.insert_resource(ScriptTypeMap::new());
+    let entity = world.spawn();
+
+    let err = enter_world(&mut world, |_| shared_host().initialize_project_assembly(&engine_dll))
+        .expect("no world is bound")
+        .expect_err("Acacia.Engine.dll lacks GeneratedRuntimeBootstrap and must fail");
+
+    assert!(
+        matches!(
+            err,
+            ScriptingError::FunctionNotFound { .. } | ScriptingError::ManagedLoadFailed(_)
+        ),
+        "expected missing bootstrap export or managed load failure, got {err}"
+    );
+    assert_eq!(world.alive_count(), 1);
+    assert!(world.is_alive(entity));
+    assert_eq!(world.resource::<ManagedScriptStore>().len(), 0);
+    assert!(world.resource::<ScriptTypeMap>().registration_snapshot().is_empty());
+}

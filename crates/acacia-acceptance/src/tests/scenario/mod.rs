@@ -26,7 +26,6 @@ use crate::{
 };
 
 mod adapter_installation;
-mod asset;
 #[cfg(not(target_arch = "wasm32"))]
 mod build_package_platform;
 mod contained;
@@ -35,21 +34,11 @@ mod editor_import_input_ui;
 use crate::executable_artifact as executable_artifacts;
 #[cfg(not(target_arch = "wasm32"))]
 mod managed_runtime;
-mod navigation;
 mod plan_identity;
 mod reviewed_cli;
 #[cfg(unix)]
 mod reviewed_editor;
-#[cfg(not(target_arch = "wasm32"))]
-mod reviewed_gpu;
 mod reviewed_imports;
-#[cfg(not(target_arch = "wasm32"))]
-mod reviewed_managed;
-mod runtime_partition;
-mod runtime_play_lifecycle;
-mod runtime_reset;
-mod runtime_smoke;
-mod runtime_zero_gravity;
 mod scripting_persistence_network;
 
 const HELPER_ROLE_ENV: &str = "ACACIA_ACCEPTANCE_SCOPE_HELPER_ROLE";

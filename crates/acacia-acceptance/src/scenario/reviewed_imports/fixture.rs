@@ -53,16 +53,6 @@ pub(super) fn materialize_model_source(project: &Path) -> Result<ReviewedModelSo
     })
 }
 
-pub(super) fn materialize_terrain(project: &Path) -> Result<PathBuf, String> {
-    let destination = project.join("assets/reviewed-height.png");
-    fs::write(
-        &destination,
-        decode_base64(fixture_text("terrain-height-5x5.png.b64")?)?,
-    )
-    .map_err(|error| format!("write reviewed terrain heightmap {}: {error}", destination.display()))?;
-    Ok(destination)
-}
-
 pub(super) fn materialize_rejected_source(project: &Path, file_name: &str) -> Result<PathBuf, String> {
     let source = project.join(file_name);
     if !source.is_file() {
@@ -103,10 +93,6 @@ pub(in crate::scenario) fn fixture_text(name: &str) -> Result<&'static str, Stri
         "missing-dependency.gltf" => Ok(include_str!(concat!(
             env!("CARGO_MANIFEST_DIR"),
             "/tests/fixtures/c9_import_workflows/missing-dependency.gltf"
-        ))),
-        "terrain-height-5x5.png.b64" => Ok(include_str!(concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/tests/fixtures/c9_import_workflows/terrain-height-5x5.png.b64"
         ))),
         other => Err(format!(
             "unknown reviewed import fixture `{other}` below {FIXTURE_ROOT}"

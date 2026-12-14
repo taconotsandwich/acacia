@@ -224,20 +224,6 @@ impl CargoMetadata {
         self.require_dimension_closure(&BTreeSet::new(), forbidden)
     }
 
-    pub(super) fn require_prerequisites(&self, selected: &str, expected: &BTreeSet<String>) -> Result<(), String> {
-        let mut actual = self.active_facade_features()?;
-        if !actual.remove(selected) {
-            return Err(format!("selected facade feature `{selected}` was not activated"));
-        }
-        if &actual == expected {
-            Ok(())
-        } else {
-            Err(format!(
-                "activated reviewed prerequisites were {actual:?}, expected {expected:?}"
-            ))
-        }
-    }
-
     pub(super) fn require_feature_and_package_purity(&self, crates_root: &Path) -> Result<(), String> {
         let normal_features = self.normal_edge_features(crates_root)?;
         self.require_feature_and_package_purity_with(crates_root, &normal_features)

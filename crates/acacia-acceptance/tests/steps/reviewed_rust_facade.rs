@@ -70,11 +70,6 @@ fn build_dimension_probe(world: &mut AcceptanceWorld, dimension: String) {
     require_reviewed_step(world.execute_reviewed_rust_facade(ReviewedRustFacadeExecution::Dimension(dimension)));
 }
 
-#[when("retained Cargo resolves the facade probe")]
-fn resolve_facade_probe(world: &mut AcceptanceWorld) {
-    require_reviewed_step(world.execute_reviewed_rust_facade(ReviewedRustFacadeExecution::Resolve));
-}
-
 #[when("retained Cargo builds and runs the facade probe for 60 simulation updates")]
 fn run_dual_dimension_probe(world: &mut AcceptanceWorld) {
     require_reviewed_step(world.execute_reviewed_rust_facade(ReviewedRustFacadeExecution::SimulationUpdates(60)));
@@ -124,16 +119,6 @@ fn forbidden_dimension_closure(world: &mut AcceptanceWorld, forbidden: String) {
     require_reviewed_step(
         world.record_reviewed_rust_facade(ReviewedRustFacadeAssertion::DimensionForbidden(forbidden)),
     );
-}
-
-#[then(regex = r"^its activated facade prerequisite set is exactly (.+)$")]
-fn prerequisite_projection(world: &mut AcceptanceWorld, prerequisites: String) {
-    require_reviewed_step(world.record_reviewed_rust_facade(ReviewedRustFacadeAssertion::Prerequisites(prerequisites)));
-}
-
-#[then("no authoring, editor, internal runtime, or C# scripting feature is activated")]
-fn prerequisite_purity(world: &mut AcceptanceWorld) {
-    require_reviewed_step(world.record_reviewed_rust_facade(ReviewedRustFacadeAssertion::FeaturePurity));
 }
 
 #[then("every reviewed facade import compiles without a direct underlying engine dependency")]

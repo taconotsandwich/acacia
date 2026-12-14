@@ -1,30 +1,35 @@
 use std::{
     cell::RefCell,
-    fs::{File, OpenOptions},
     path::{Path, PathBuf},
-    process::{Command, ExitStatus, Stdio},
     rc::Rc,
 };
-
-use super::{
-    InstalledAdapterReport, InstalledClockControl, InstalledRandomnessControl, ScenarioAdapterResources,
-    prepare_command_environment, set_controlled_command_path,
+#[cfg(test)]
+use std::{
+    fs::{File, OpenOptions},
+    process::{Command, ExitStatus, Stdio},
 };
+
+use super::{InstalledAdapterReport, InstalledClockControl, InstalledRandomnessControl, ScenarioAdapterResources};
+#[cfg(test)]
+use super::{prepare_command_environment, set_controlled_command_path};
+#[cfg(test)]
+use crate::GPU_CAPABILITY_ENV;
+#[cfg(test)]
+use crate::bounded_file::read_bounded_nofollow_regular_file;
+#[cfg(test)]
+use crate::scenario::reviewed_gpu::{GPU_CAPABILITY_ENV_VALUE, GpuWorkerArtifact, WORKER_CASE_ENV, WORKER_RESULT_ENV};
 use crate::{
-    CapabilityExecutionDecision, CapabilityProbeLease, ClockControl, GPU_CAPABILITY_ENV, RandomnessControl,
-    ScenarioAdapter, ScenarioCapability,
-    bounded_file::read_bounded_nofollow_regular_file,
+    CapabilityExecutionDecision, CapabilityProbeLease, ClockControl, RandomnessControl, ScenarioAdapter,
+    ScenarioCapability,
     executable_artifact::{ExecutableRole, HostedExecutableArtifact, RequiredExecutableArtifact},
     scenario::{
         ScenarioScope,
-        reviewed_gpu::{
-            GPU_CAPABILITY_ENV_VALUE, GpuIdentityArtifact, GpuWorkerArtifact, GpuWorkerCase, RESULT_FILE,
-            WORKER_CASE_ENV, WORKER_RESULT_ENV, read_strict_result,
-        },
+        reviewed_gpu::{GpuIdentityArtifact, GpuWorkerCase, RESULT_FILE, read_strict_result},
     },
 };
 
 const RESOURCE_NAME: &str = "gpu-readback";
+#[cfg(test)]
 const OUTPUT_LIMIT: u64 = 1024 * 1024;
 
 struct GpuReadbackState {
@@ -98,6 +103,7 @@ impl std::fmt::Debug for GpuReadbackAdapter {
     }
 }
 
+#[cfg(test)]
 pub(in crate::scenario) struct GpuWorkerInvocation {
     pub(in crate::scenario) case: GpuWorkerCase,
     pub(in crate::scenario) command: Command,
@@ -169,6 +175,7 @@ impl GpuReadbackAdapter {
         )
     }
 
+    #[cfg(test)]
     pub(in crate::scenario) fn worker_invocation(&self, case: GpuWorkerCase) -> Result<GpuWorkerInvocation, String> {
         let (worker, result_path) = {
             let state = self
@@ -230,6 +237,7 @@ impl GpuReadbackAdapter {
         })
     }
 
+    #[cfg(test)]
     pub(in crate::scenario) fn complete_worker(
         &self,
         invocation: &GpuWorkerInvocation,
@@ -266,6 +274,7 @@ impl GpuReadbackAdapter {
     }
 }
 
+#[cfg(test)]
 fn create_capture(path: &Path, stream: &str) -> Result<File, String> {
     let mut options = OpenOptions::new();
     options.write(true).create_new(true);
@@ -280,6 +289,7 @@ fn create_capture(path: &Path, stream: &str) -> Result<File, String> {
         .map_err(|error| format!("create GPU worker {stream} capture: {error}"))
 }
 
+#[cfg(test)]
 fn read_output(path: &Path, label: &str) -> Result<Vec<u8>, String> {
     read_bounded_nofollow_regular_file(path, label, OUTPUT_LIMIT, None).map_err(|error| error.to_string())
 }

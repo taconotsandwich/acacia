@@ -26,7 +26,6 @@ pub enum ReviewedRustFacadeProbe {
 pub enum ReviewedRustFacadeExecution {
     Build,
     BuildAndRun,
-    Resolve,
     Dimension(String),
     SimulationUpdates(u64),
 }
@@ -41,8 +40,6 @@ pub enum ReviewedRustFacadeAssertion {
     FacadeOnlyImports,
     DimensionRequired(String),
     DimensionForbidden(String),
-    Prerequisites(String),
-    FeaturePurity,
     SurfaceImports,
     SurfaceDirectDependency,
     NoFacadeOwnedImplementation,
@@ -135,9 +132,6 @@ impl AcceptanceWorld {
                 ReviewedRustFacadeScenario::Default | ReviewedRustFacadeScenario::Surface,
                 ReviewedRustFacadeExecution::Build,
             ) => CargoAction::Build,
-            (ReviewedRustFacadeScenario::Prerequisite(_), ReviewedRustFacadeExecution::Resolve) => {
-                CargoAction::MetadataOnly
-            }
             (ReviewedRustFacadeScenario::Dimension(case), ReviewedRustFacadeExecution::Dimension(dimension))
                 if dimension == case.dimension() =>
             {
@@ -218,15 +212,6 @@ impl AcceptanceWorld {
                 let forbidden = require_declared_set(value, case.forbidden())?;
                 metadata.require_dimension_forbidden(&forbidden)?;
                 "dimension.forbidden-closure"
-            }
-            (ReviewedRustFacadeScenario::Prerequisite(case), ReviewedRustFacadeAssertion::Prerequisites(value)) => {
-                let expected = require_declared_set(value, case.prerequisites())?;
-                metadata.require_prerequisites(case.feature(), &expected)?;
-                "prerequisite.projection"
-            }
-            (ReviewedRustFacadeScenario::Prerequisite(_), ReviewedRustFacadeAssertion::FeaturePurity) => {
-                metadata.require_feature_and_package_purity(&crates_root)?;
-                "feature.purity"
             }
             (ReviewedRustFacadeScenario::Surface, ReviewedRustFacadeAssertion::SurfaceImports) => {
                 fixture::require_imports_only_acacia(probe_source)?;

@@ -11,7 +11,6 @@ path = "src/lib.rs"
 [features]
 dimension-2d = ["acacia-ecs/dimension-2d"]
 dimension-3d = ["acacia-ecs/dimension-3d"]
-dotnet-sdk-acceptance = ["acacia-scripting-build/dotnet-sdk-acceptance"]
 import-worker-fixtures = ["acacia-import/import-worker-fixtures"]
 # Lets tests count the panel snapshots a session builds and compare host
 # responses across machines and runs, and gives package editors a Play

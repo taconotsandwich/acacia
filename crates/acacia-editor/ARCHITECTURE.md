@@ -127,8 +127,7 @@ Package: `acacia-editor`. Zone: tooling.
 - `test-support`: panel snapshot counting, comparable responses and the
   Play fixture package editors test against.
 - `dimension-2d`, `dimension-3d`: forwarded to `acacia-ecs`.
-- `import-worker-fixtures`, `dotnet-sdk-acceptance`: forwarded to
-  `acacia-import` and `acacia-scripting-build`.
+- `import-worker-fixtures`: forwarded to `acacia-import`.
 
 ## Testing
 

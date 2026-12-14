@@ -124,9 +124,6 @@ measure the bundle. The import service shuts down after node packing.
   adds the shader library and `package_shaders`, the particle features
   the emitter check, `acacia-input` the input asset check. `acacia-cli`,
   `acacia-run` and `acacia-test-runner` forward their package features.
-- `dotnet-sdk-acceptance` forwards to `acacia-scripting-build` for
-  `ACACIA_ACCEPTANCE_DOTNET_SDK_SPEC` and `ACACIA_ACCEPTANCE_DOTNET_SDK_CACHE`
-  overrides; `acacia-cli` forwards it.
 
 ## Testing
 

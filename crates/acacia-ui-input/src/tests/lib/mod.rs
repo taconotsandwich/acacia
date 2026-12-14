@@ -90,3 +90,39 @@ use acacia_ui_layout::DirtyFlags;
 use acacia_ui_style::Display;
 
 use acacia_window::{PRIMARY_WINDOW_ID, WindowState};
+
+#[test]
+fn overlapping_buttons_hit_test_highest_z_index() {
+    use acacia_ui_mount::UiActionQueueExt;
+
+    let markup = r#"<html><head><style>
+html, body { margin: 0; padding: 0; width: 200px; height: 200px; position: relative; }
+#back { position: absolute; left: 10px; top: 10px; width: 80px; height: 40px; z-index: 1; }
+#front { position: absolute; left: 10px; top: 10px; width: 80px; height: 40px; z-index: 5; }
+</style></head><body>
+<button id="back" acacia-on="click">Back</button>
+<button id="front" acacia-on="click">Front</button>
+</body></html>"#;
+    let (mut world, entity) = input_canvas(markup, 200, 200);
+    let back = node_index(&world, entity, "#back");
+    let front = node_index(&world, entity, "#front");
+
+    for pressed in [true, false] {
+        world.resource_mut::<acacia_window::WindowInputFrames>().drive_pointer(
+            PRIMARY_WINDOW_ID,
+            [30.0, 25.0],
+            if pressed { &["LeftButton"] } else { &[] },
+        );
+    }
+    route_frame(&mut world);
+
+    let clicked_nodes: Vec<u32> = world
+        .resource::<acacia_events::EngineEventQueue>()
+        .current_frame_ui_actions()
+        .iter()
+        .filter(|record| record.event.event == UiEventId::Click)
+        .map(|record| record.node)
+        .collect();
+    assert_eq!(clicked_nodes, vec![front]);
+    assert!(!clicked_nodes.contains(&back));
+}

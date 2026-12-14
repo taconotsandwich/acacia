@@ -14,6 +14,7 @@ pub(in crate::scenario) enum GpuWorkerCase {
 }
 
 impl GpuWorkerCase {
+    #[cfg(test)]
     pub(in crate::scenario) const fn as_str(self) -> &'static str {
         match self {
             Self::QuadrantReadback => "quadrant-readback",
@@ -30,6 +31,7 @@ impl GpuWorkerCase {
         }
     }
 
+    #[cfg(test)]
     pub(in crate::scenario) const fn helper_name(self) -> &'static str {
         "scenario::tests::build_package_platform::gpu::worker::gpu_readback_worker"
     }
@@ -235,6 +237,7 @@ impl GpuWorkerArtifact {
         self.case
     }
 
+    #[cfg(test)]
     pub(in crate::scenario) const fn result(&self) -> &GpuWorkerResult {
         &self.result
     }

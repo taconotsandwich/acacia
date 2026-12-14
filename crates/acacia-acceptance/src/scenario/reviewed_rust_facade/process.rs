@@ -15,7 +15,6 @@ const CARGO_TIMEOUT: Duration = Duration::from_secs(3_600);
 pub(super) enum CargoAction {
     Build,
     Run,
-    MetadataOnly,
 }
 
 #[derive(Debug)]
@@ -81,7 +80,6 @@ pub(super) fn execute(
             "retained Cargo facade run",
             CargoProcessAction::RunReviewedProbe,
         )),
-        CargoAction::MetadataOnly => None,
     };
     let primary_stdout = match primary {
         Some(Ok(stdout)) => Some(stdout),

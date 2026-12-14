@@ -7,8 +7,6 @@ mod authoring;
 #[cfg(unix)]
 mod fixture;
 #[cfg(unix)]
-mod history;
-#[cfg(unix)]
 mod ndjson;
 #[cfg(unix)]
 mod projection;
@@ -68,7 +66,6 @@ impl EditorAction {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum EditorScenario {
     Authoring(EditorAction),
-    History,
     SaveReopen,
     Parity,
     MalformedRollback,
@@ -84,7 +81,6 @@ impl EditorScenario {
                     .ok_or_else(|| "reviewed editor authoring Outline has no case ID".to_owned())?;
                 Ok(Self::Authoring(EditorAction::from_case_id(case_id.as_str())?))
             }
-            "editor-history-undo-redo-001" if execution.case_id().is_none() => Ok(Self::History),
             "editor-save-reopen-001" if execution.case_id().is_none() => Ok(Self::SaveReopen),
             "editor-ndjson-parity-001" if execution.case_id().is_none() => Ok(Self::Parity),
             "editor-malformed-route-rollback-001" if execution.case_id().is_none() => Ok(Self::MalformedRollback),
@@ -98,8 +94,6 @@ impl EditorScenario {
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ReviewedEditorAssertion {
-    HistoryTrace,
-    HistoryIdentity,
     SavedBytes,
     ReopenedProjection,
     ReopenedClean,
@@ -114,8 +108,7 @@ pub enum ReviewedEditorAssertion {
 #[derive(Debug)]
 enum EditorState {
     Authoring(authoring::AuthoringState),
-    History(history::HistoryState),
-    Save(save::SaveState),
+    Save(Box<save::SaveState>),
     Parity(ndjson::ParityState),
     Malformed(ndjson::MalformedState),
 }
@@ -192,27 +185,6 @@ impl AcceptanceWorld {
         #[cfg(not(unix))]
         {
             let _ = projection;
-            Err(unix_execution_error())
-        }
-    }
-
-    pub fn prepare_reviewed_editor_history(&mut self) -> Result<(), String> {
-        self.prepare_expected_editor_scenario(EditorScenario::History)
-    }
-
-    pub fn execute_reviewed_editor_history(&mut self) -> Result<(), String> {
-        #[cfg(unix)]
-        {
-            match self.reviewed_editor.state.as_mut() {
-                Some(EditorState::History(state)) => state.execute(&self.scope),
-                Some(other) => Err(format!(
-                    "reviewed editor history action does not belong to state {other:?}"
-                )),
-                None => Err("reviewed editor history When ran before Given".to_owned()),
-            }
-        }
-        #[cfg(not(unix))]
-        {
             Err(unix_execution_error())
         }
     }
@@ -301,14 +273,6 @@ impl AcceptanceWorld {
         #[cfg(unix)]
         {
             match (assertion, self.reviewed_editor.state.as_ref()) {
-                (ReviewedEditorAssertion::HistoryTrace, Some(EditorState::History(state))) => {
-                    Self::mark_editor_recorded(&mut self.reviewed_editor.recorded, "history.transition-trace")?;
-                    state.qualify_trace()
-                }
-                (ReviewedEditorAssertion::HistoryIdentity, Some(EditorState::History(state))) => {
-                    Self::mark_editor_recorded(&mut self.reviewed_editor.recorded, "history.transaction-identity")?;
-                    state.qualify_identity()
-                }
                 (ReviewedEditorAssertion::SavedBytes, Some(EditorState::Save(state))) => {
                     Self::mark_editor_recorded(&mut self.reviewed_editor.recorded, "saved-world.bytes")?;
                     state.qualify_saved_bytes()
@@ -391,8 +355,7 @@ impl AcceptanceWorld {
             EditorScenario::Authoring(action) => {
                 EditorState::Authoring(authoring::AuthoringState::prepare(&self.scope, action)?)
             }
-            EditorScenario::History => EditorState::History(history::HistoryState::prepare(&self.scope)?),
-            EditorScenario::SaveReopen => EditorState::Save(save::SaveState::prepare(&self.scope)?),
+            EditorScenario::SaveReopen => EditorState::Save(Box::new(save::SaveState::prepare(&self.scope)?)),
             EditorScenario::Parity => EditorState::Parity(ndjson::ParityState::prepare(&mut self.scope)?),
             EditorScenario::MalformedRollback => {
                 EditorState::Malformed(ndjson::MalformedState::prepare(&mut self.scope)?)

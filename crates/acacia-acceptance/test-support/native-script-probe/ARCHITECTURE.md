@@ -48,9 +48,8 @@ Package: none. Zone: dev.
 - No tests of its own, and no verifier step: it is in acacia-dev-catalog's
   `EXCLUDED_PACKAGES` with `acacia-acceptance`, the only package that
   loads it.
-- The scenarios `runtime-native-script-lifecycle-001` and
-  `runtime-native-attachment-retry-001` of `acacia-acceptance` exercise
-  it.
+- The scenario `runtime-native-script-lifecycle-001` of `acacia-acceptance`
+  exercises it.
 
 ## Entry points
 

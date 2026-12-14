@@ -59,39 +59,6 @@ fn reviewed_rejected_import_driver_executes_all_outline_rows() {
     }
 }
 
-#[test]
-fn reviewed_changed_terrain_driver_records_semantic_republication() {
-    let mut world = reviewed_import_world("import-settings-reimport-001", None);
-    world.prepare_reviewed_changed_terrain().unwrap();
-    world.execute_reviewed_changed_terrain().unwrap();
-    for assertion in [
-        ReviewedImportAssertion::ChangedTerrainIdentity,
-        ReviewedImportAssertion::ChangedTerrainSetting,
-        ReviewedImportAssertion::ChangedTerrainDigests,
-        ReviewedImportAssertion::ChangedTerrainStaleSet,
-    ] {
-        world.record_reviewed_import(assertion).unwrap();
-    }
-    assert!(world.scope.complete().unwrap().is_success());
-}
-
-#[test]
-fn reviewed_noop_terrain_driver_records_exact_publication_identity() {
-    let mut world = reviewed_import_world("import-noop-reimport-001", None);
-    world.prepare_reviewed_noop_terrain().unwrap();
-    world.execute_reviewed_noop_terrain().unwrap();
-    for assertion in [
-        ReviewedImportAssertion::NoopResult,
-        ReviewedImportAssertion::NoopGeneration,
-        ReviewedImportAssertion::NoopChangedAssets,
-        ReviewedImportAssertion::NoopArtifacts,
-        ReviewedImportAssertion::NoopStaleSet,
-    ] {
-        world.record_reviewed_import(assertion).unwrap();
-    }
-    assert!(world.scope.complete().unwrap().is_success());
-}
-
 fn reviewed_import_world(scenario_id: &str, case_id: Option<&str>) -> AcceptanceWorld {
     let mut metadata = metadata_with(
         BTreeSet::from([ScenarioAdapter::ImportProcess]),

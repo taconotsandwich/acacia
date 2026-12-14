@@ -311,3 +311,112 @@ fn force_collision_event_pipeline() {
         "velocity-driven body_a should collide with static body_b (Enter event)"
     );
 }
+
+#[test]
+fn partitioning_equal_fixed_steps_preserves_bit_exact_transforms() {
+    fn spawn_falling_body(app: &mut App) -> Entity {
+        let entity = app.world.spawn();
+        app.world.insert(
+            entity,
+            Rigidbody3D {
+                gravity_scale: 1.0,
+                linear_damping: 0.0,
+                angular_damping: 0.05,
+                ..Rigidbody3D::default()
+            },
+        );
+        app.world.insert(entity, Collider3D::sphere(0.5));
+        insert_transform(&mut app.world, entity, Vec3::new(0.0, 10.0, 0.0));
+        entity
+    }
+
+    fn transform_bits(world: &World, entity: Entity) -> ([u32; 3], [u32; 4], [u32; 3]) {
+        let local = world.get::<LocalTransform3D>(entity).unwrap();
+        (
+            local.position.to_array().map(f32::to_bits),
+            local.rotation.to_array().map(f32::to_bits),
+            local.scale.to_array().map(f32::to_bits),
+        )
+    }
+
+    let mut contiguous = new_app();
+    let e_contiguous = spawn_falling_body(&mut contiguous);
+    let authored_bits = transform_bits(&contiguous.world, e_contiguous);
+    for _ in 0..60 {
+        contiguous.update();
+    }
+    let contiguous_bits = transform_bits(&contiguous.world, e_contiguous);
+
+    let mut partitioned = new_app();
+    let e_partitioned = spawn_falling_body(&mut partitioned);
+    for _ in 0..30 {
+        partitioned.update();
+    }
+    for _ in 0..30 {
+        partitioned.update();
+    }
+    let partitioned_bits = transform_bits(&partitioned.world, e_partitioned);
+
+    assert_ne!(
+        contiguous_bits.0, authored_bits.0,
+        "body must fall under gravity so comparison is non-vacuous"
+    );
+    assert_eq!(
+        contiguous_bits, partitioned_bits,
+        "60 contiguous frames and 30+30 partitioned frames must yield bit-identical transforms"
+    );
+}
+
+#[test]
+fn zero_gravity_free_body_preserves_authored_transform_bits() {
+    let mut app = new_app();
+    let entity = app.world.spawn();
+    app.world.insert(
+        entity,
+        Rigidbody3D {
+            body_type: BodyType::Dynamic,
+            gravity_scale: 0.0,
+            linear_damping: 0.0,
+            angular_damping: 0.0,
+            ..Rigidbody3D::default()
+        },
+    );
+    app.world.insert(entity, Collider3D::sphere(0.5));
+    let initial_pos = Vec3::new(2.0, 10.0, -3.0);
+    let initial_rot = Quat::from_xyzw(0.0, 1.0, 0.0, 0.0);
+    let initial_scale = Vec3::new(1.25, 0.75, 2.0);
+    app.world.insert(
+        entity,
+        LocalTransform3D {
+            position: initial_pos,
+            rotation: initial_rot,
+            scale: initial_scale,
+        },
+    );
+    app.world.insert(
+        entity,
+        GlobalTransform3D {
+            position: initial_pos,
+            rotation: initial_rot,
+            scale: initial_scale,
+        },
+    );
+
+    for _ in 0..60 {
+        app.update();
+    }
+
+    let local = app.world.get::<LocalTransform3D>(entity).unwrap();
+    assert_eq!(
+        local.position.to_array().map(f32::to_bits),
+        initial_pos.to_array().map(f32::to_bits)
+    );
+    assert_eq!(
+        local.rotation.to_array().map(f32::to_bits),
+        initial_rot.to_array().map(f32::to_bits)
+    );
+    assert_eq!(
+        local.scale.to_array().map(f32::to_bits),
+        initial_scale.to_array().map(f32::to_bits)
+    );
+}

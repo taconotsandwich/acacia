@@ -40,18 +40,7 @@ fn reviewed_authoring_outline_executes_all_five_independent_actions() {
 }
 
 #[test]
-fn reviewed_history_and_save_reopen_execute_through_the_owned_session() {
-    let mut history = reviewed_editor_world("editor-history-undo-redo-001", None, false);
-    history.prepare_reviewed_editor_history().unwrap();
-    history.execute_reviewed_editor_history().unwrap();
-    history
-        .record_reviewed_editor(ReviewedEditorAssertion::HistoryTrace)
-        .unwrap();
-    history
-        .record_reviewed_editor(ReviewedEditorAssertion::HistoryIdentity)
-        .unwrap();
-    assert!(history.scope.complete().unwrap().is_success());
-
+fn reviewed_save_reopen_executes_through_the_owned_session() {
     let mut save = reviewed_editor_world("editor-save-reopen-001", None, false);
     save.prepare_reviewed_editor_save().unwrap();
     save.execute_reviewed_editor_save().unwrap();

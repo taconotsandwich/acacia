@@ -8,8 +8,11 @@ use crate::bounded_file::read_bounded_nofollow_regular_file;
 
 pub(in crate::scenario) const RESULT_FILE: &str = "gpu-worker-result.json";
 const RESULT_LIMIT: u64 = 64 * 1024;
+#[cfg(test)]
 pub(in crate::scenario) const WORKER_CASE_ENV: &str = "ACACIA_ACCEPTANCE_GPU_WORKER_CASE";
+#[cfg(test)]
 pub(in crate::scenario) const WORKER_RESULT_ENV: &str = "ACACIA_ACCEPTANCE_GPU_WORKER_RESULT";
+#[cfg(test)]
 pub(in crate::scenario) const GPU_CAPABILITY_ENV_VALUE: &str = "1";
 
 pub(in crate::scenario) fn read_strict_result(

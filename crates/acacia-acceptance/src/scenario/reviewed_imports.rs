@@ -9,7 +9,6 @@ mod fixture;
 mod publication;
 mod rejected;
 mod supported;
-mod terrain;
 
 #[cfg(test)]
 pub(in crate::scenario) use fixture::fixture_text;
@@ -22,8 +21,6 @@ const FIXTURE_NAME: &str = "c9_import_workflows";
 enum ReviewedImportScenario {
     Supported,
     Rejected(rejected::RejectedImportCase),
-    ChangedTerrain,
-    NoopTerrain,
 }
 
 impl ReviewedImportScenario {
@@ -32,8 +29,6 @@ impl ReviewedImportScenario {
         match execution.scenario_id().as_str() {
             "import-supported-gltf-001" if execution.case_id().is_none() => Ok(Self::Supported),
             "import-rejected-input-001" => Ok(Self::Rejected(rejected::RejectedImportCase::from_execution(execution)?)),
-            "import-settings-reimport-001" if execution.case_id().is_none() => Ok(Self::ChangedTerrain),
-            "import-noop-reimport-001" if execution.case_id().is_none() => Ok(Self::NoopTerrain),
             other => Err(format!("reviewed import binding does not own execution `{other}`")),
         }
     }
@@ -43,15 +38,12 @@ impl ReviewedImportScenario {
 enum ImportPreparation {
     Supported(fixture::ReviewedModelSource),
     Rejected(rejected::RejectedImportPreparation),
-    Terrain(terrain::TerrainBaseline),
 }
 
 #[derive(Debug)]
 enum ImportObservation {
     Supported(supported::SupportedImportObservation),
     Rejected(rejected::RejectedImportObservation),
-    ChangedTerrain(terrain::ChangedTerrainObservation),
-    NoopTerrain(terrain::NoopTerrainObservation),
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -60,15 +52,6 @@ pub enum ReviewedImportAssertion {
     SupportedScene,
     SupportedRegistry,
     RejectedPublication,
-    ChangedTerrainIdentity,
-    ChangedTerrainSetting,
-    ChangedTerrainDigests,
-    ChangedTerrainStaleSet,
-    NoopResult,
-    NoopGeneration,
-    NoopChangedAssets,
-    NoopArtifacts,
-    NoopStaleSet,
 }
 
 #[derive(Debug, Default)]
@@ -115,14 +98,6 @@ impl AcceptanceWorld {
         Ok(())
     }
 
-    pub fn prepare_reviewed_changed_terrain(&mut self) -> Result<(), String> {
-        self.prepare_reviewed_terrain(ReviewedImportScenario::ChangedTerrain)
-    }
-
-    pub fn prepare_reviewed_noop_terrain(&mut self) -> Result<(), String> {
-        self.prepare_reviewed_terrain(ReviewedImportScenario::NoopTerrain)
-    }
-
     pub fn execute_reviewed_supported_import(&mut self) -> Result<(), String> {
         self.require_import_execution(ReviewedImportScenario::Supported)?;
         let preparation = self.take_import_preparation()?;
@@ -158,14 +133,6 @@ impl AcceptanceWorld {
         };
         self.reviewed_imports.observation = Some(ImportObservation::Rejected(observation));
         Ok(())
-    }
-
-    pub fn execute_reviewed_changed_terrain(&mut self) -> Result<(), String> {
-        self.execute_reviewed_terrain(ReviewedImportScenario::ChangedTerrain)
-    }
-
-    pub fn execute_reviewed_noop_terrain(&mut self) -> Result<(), String> {
-        self.execute_reviewed_terrain(ReviewedImportScenario::NoopTerrain)
     }
 
     pub fn record_reviewed_rejected_failure(&mut self, phase: &str, kind: &str) -> Result<(), String> {
@@ -208,77 +175,11 @@ impl AcceptanceWorld {
             (Some(ImportObservation::Rejected(observation)), ReviewedImportAssertion::RejectedPublication) => {
                 observation.verify_publication()
             }
-            (Some(ImportObservation::ChangedTerrain(observation)), ReviewedImportAssertion::ChangedTerrainIdentity) => {
-                observation.verify_identity()
-            }
-            (Some(ImportObservation::ChangedTerrain(observation)), ReviewedImportAssertion::ChangedTerrainSetting) => {
-                observation.verify_setting()
-            }
-            (Some(ImportObservation::ChangedTerrain(observation)), ReviewedImportAssertion::ChangedTerrainDigests) => {
-                observation.verify_digests()
-            }
-            (Some(ImportObservation::ChangedTerrain(observation)), ReviewedImportAssertion::ChangedTerrainStaleSet) => {
-                observation.verify_stale_set()
-            }
-            (Some(ImportObservation::NoopTerrain(observation)), ReviewedImportAssertion::NoopResult) => {
-                observation.verify_result()
-            }
-            (Some(ImportObservation::NoopTerrain(observation)), ReviewedImportAssertion::NoopGeneration) => {
-                observation.verify_generation()
-            }
-            (Some(ImportObservation::NoopTerrain(observation)), ReviewedImportAssertion::NoopChangedAssets) => {
-                observation.verify_changed_assets()
-            }
-            (Some(ImportObservation::NoopTerrain(observation)), ReviewedImportAssertion::NoopArtifacts) => {
-                observation.verify_artifacts()
-            }
-            (Some(ImportObservation::NoopTerrain(observation)), ReviewedImportAssertion::NoopStaleSet) => {
-                observation.verify_stale_set()
-            }
             (None, _) => Err("reviewed import Then ran before When".to_owned()),
             _ => Err(format!(
                 "reviewed import assertion {assertion:?} does not belong to the active result"
             )),
         }
-    }
-
-    fn prepare_reviewed_terrain(&mut self, scenario: ReviewedImportScenario) -> Result<(), String> {
-        self.require_unprepared_import(scenario)?;
-        let (project, source) = self
-            .install_import_project(&["acacia-rendering", "acacia-terrain3d"], |project, _| {
-                fixture::materialize_terrain(project)
-            })?;
-        self.open_import_service()?;
-        let baseline = {
-            let service = self.scope.import_process()?.service()?;
-            terrain::prepare_baseline(&project, source, &service)?
-        };
-        self.reviewed_imports.scenario = Some(scenario);
-        self.reviewed_imports.preparation = Some(ImportPreparation::Terrain(baseline));
-        Ok(())
-    }
-
-    fn execute_reviewed_terrain(&mut self, scenario: ReviewedImportScenario) -> Result<(), String> {
-        self.require_import_execution(scenario)?;
-        let preparation = self.take_import_preparation()?;
-        let ImportPreparation::Terrain(baseline) = preparation else {
-            return Err("terrain When observed non-terrain preparation".to_owned());
-        };
-        let project = self.import_project_root()?;
-        let observation = {
-            let service = self.scope.import_process()?.service()?;
-            match scenario {
-                ReviewedImportScenario::ChangedTerrain => {
-                    ImportObservation::ChangedTerrain(terrain::execute_changed(&project, &service, &baseline)?)
-                }
-                ReviewedImportScenario::NoopTerrain => {
-                    ImportObservation::NoopTerrain(terrain::execute_noop(&project, &service, &baseline)?)
-                }
-                _ => return Err(format!("terrain When does not own {scenario:?}")),
-            }
-        };
-        self.reviewed_imports.observation = Some(observation);
-        Ok(())
     }
 
     fn install_import_project<T>(

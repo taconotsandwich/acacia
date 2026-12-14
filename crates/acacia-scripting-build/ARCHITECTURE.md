@@ -124,10 +124,7 @@ and brotli directories on `LIBRARY_PATH` for the ILC link.
 
 ## Features
 
-- `dotnet-sdk-acceptance`: the manifest and cache come from
-  `ACACIA_ACCEPTANCE_DOTNET_SDK_SPEC` and `ACACIA_ACCEPTANCE_DOTNET_SDK_CACHE`
-  (both or neither), and loopback HTTP URLs are accepted. `acacia-build`
-  and `acacia-editor` forward it.
+- None.
 
 ## Testing
 

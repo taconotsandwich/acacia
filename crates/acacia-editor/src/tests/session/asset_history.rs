@@ -261,6 +261,47 @@ fn undo_and_redo_with_nothing_to_replay_do_not_report_success() {
 }
 
 #[test]
+fn world_rename_undo_and_redo_preserve_one_non_nil_transaction_id() {
+    let mut session = super::play::lamp_session();
+    assert!(session.clear_undo_history().is_success());
+    let id = session.snapshot().nodes[0].id.clone();
+    let initial_name = session.snapshot().nodes[0].name.clone();
+
+    let rename = session.rename_node(&id, "History Camera");
+    assert_eq!(rename.status, EditorCommandStatus::Succeeded, "{rename:?}");
+    assert_eq!(rename.source, "inspector");
+    assert_eq!(session.snapshot().nodes[0].name, "History Camera");
+    assert!(session.snapshot().can_undo);
+    assert!(!session.snapshot().can_redo);
+
+    let undone = session.undo();
+    assert_eq!(undone.status, EditorCommandStatus::Succeeded, "{undone:?}");
+    assert_eq!(undone.source, "history");
+    assert_eq!(session.snapshot().nodes[0].name, initial_name);
+    assert!(!session.snapshot().can_undo);
+    assert!(session.snapshot().can_redo);
+    let undo_tx = undone
+        .history_replay
+        .as_deref()
+        .expect("undo must carry history replay")
+        .transaction_id;
+    assert!(!undo_tx.as_uuid().is_nil(), "undo transaction id must not be nil");
+
+    let redone = session.redo();
+    assert_eq!(redone.status, EditorCommandStatus::Succeeded, "{redone:?}");
+    assert_eq!(redone.source, "history");
+    assert_eq!(session.snapshot().nodes[0].name, "History Camera");
+    assert!(session.snapshot().can_undo);
+    assert!(!session.snapshot().can_redo);
+    let redo_tx = redone
+        .history_replay
+        .as_deref()
+        .expect("redo must carry history replay")
+        .transaction_id;
+    assert_eq!(undo_tx, redo_tx, "undo and redo must preserve the transaction id");
+}
+
+#[test]
 fn a_delayed_background_completion_preserves_a_newer_asset_edit() {
     delayed_background_completion(false);
 }

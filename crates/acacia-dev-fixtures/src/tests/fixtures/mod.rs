@@ -143,7 +143,7 @@ fn scoped_fixtures_build_with_engine_profile_and_acceptance_only_keep_current_bu
     assert!(child_feats.split(',').any(|f| f == "test-support"));
     assert!(!child_feats.split(',').any(|f| f == "editor-package-acacia-rendering3d"));
 
-    // acacia-cli replaces `full` with the scoped Cli list + import + conditional editor + dotnet-sdk-acceptance.
+    // acacia-cli replaces `full` with the scoped Cli list + import + conditional editor.
     let cli_2d = ACACIA_CLI.build_args_for_profile(Some(&two_d));
     assert!(cli_2d.contains(&"--no-default-features".to_owned()));
     let cli_2d_feats = &cli_2d[cli_2d.iter().position(|a| a == "--features").unwrap() + 1];
@@ -157,7 +157,7 @@ fn scoped_fixtures_build_with_engine_profile_and_acceptance_only_keep_current_bu
             .split(',')
             .any(|f| f == "acacia-editor-cli/import-worker-fixtures")
     );
-    assert!(cli_2d_feats.split(',').any(|f| f == "dotnet-sdk-acceptance"));
+    assert!(!cli_2d_feats.split(',').any(|f| f == "dotnet-sdk-acceptance"));
 
     let cli_core = ACACIA_CLI.build_args_for_profile(Some(&core));
     let cli_core_feats = &cli_core[cli_core.iter().position(|a| a == "--features").unwrap() + 1];
@@ -168,7 +168,7 @@ fn scoped_fixtures_build_with_engine_profile_and_acceptance_only_keep_current_bu
             .any(|f| f == "acacia-editor-cli/import-worker-fixtures")
     );
     assert!(cli_core_feats.split(',').any(|f| f == "import"));
-    assert!(cli_core_feats.split(',').any(|f| f == "dotnet-sdk-acceptance"));
+    assert!(!cli_core_feats.split(',').any(|f| f == "dotnet-sdk-acceptance"));
 }
 
 #[test]

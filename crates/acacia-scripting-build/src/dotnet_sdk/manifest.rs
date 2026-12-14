@@ -1,15 +1,13 @@
 use std::collections::BTreeSet;
 use std::sync::OnceLock;
 
-#[cfg(feature = "dotnet-sdk-acceptance")]
-use std::path::{Path, PathBuf};
-#[cfg(any(test, feature = "dotnet-sdk-acceptance"))]
+#[cfg(test)]
 use std::str::FromStr;
 
 use acacia_download::archive::ArchiveFormat;
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
-#[cfg(any(test, feature = "dotnet-sdk-acceptance"))]
+#[cfg(test)]
 use ureq::http::Uri;
 
 use super::DotnetSdkError;
@@ -26,11 +24,6 @@ const SUPPORTED_HOSTS: [&str; 6] = [
     "win-arm64",
     "win-x64",
 ];
-
-#[cfg(feature = "dotnet-sdk-acceptance")]
-const ACCEPTANCE_SPEC_ENV: &str = "ACACIA_ACCEPTANCE_DOTNET_SDK_SPEC";
-#[cfg(feature = "dotnet-sdk-acceptance")]
-const ACCEPTANCE_CACHE_ENV: &str = "ACACIA_ACCEPTANCE_DOTNET_SDK_CACHE";
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct Host(String);
@@ -148,40 +141,11 @@ pub(crate) fn load_embedded(host: Host) -> Result<ResolvedManifest, DotnetSdkErr
     load_bytes(MANIFEST_BYTES, host, ManifestPolicy::Official)
 }
 
-#[cfg(feature = "dotnet-sdk-acceptance")]
-pub(crate) struct AcceptanceRequest {
-    pub(crate) spec_path: PathBuf,
-    pub(crate) cache_root: PathBuf,
-}
-
-#[cfg(feature = "dotnet-sdk-acceptance")]
-pub(crate) fn acceptance_request() -> Result<Option<AcceptanceRequest>, DotnetSdkError> {
-    let spec = std::env::var_os(ACCEPTANCE_SPEC_ENV);
-    let cache = std::env::var_os(ACCEPTANCE_CACHE_ENV);
-    match (spec, cache) {
-        (None, None) => Ok(None),
-        (Some(spec), Some(cache)) if !spec.is_empty() && !cache.is_empty() => Ok(Some(AcceptanceRequest {
-            spec_path: PathBuf::from(spec),
-            cache_root: PathBuf::from(cache),
-        })),
-        _ => Err(DotnetSdkError::Manifest(format!(
-            "{ACCEPTANCE_SPEC_ENV} and {ACCEPTANCE_CACHE_ENV} must be set together"
-        ))),
-    }
-}
-
-#[cfg(feature = "dotnet-sdk-acceptance")]
-pub(crate) fn load_acceptance(path: &Path) -> Result<ResolvedManifest, DotnetSdkError> {
-    let bytes =
-        std::fs::read(path).map_err(|source| DotnetSdkError::io("read acceptance SDK manifest", path, source))?;
-    load_bytes(&bytes, Host::detect()?, ManifestPolicy::AcceptanceLoopback)
-}
-
 #[derive(Clone, Copy)]
 enum ManifestPolicy {
     Official,
-    #[cfg(any(test, feature = "dotnet-sdk-acceptance"))]
-    AcceptanceLoopback,
+    #[cfg(test)]
+    TestLoopback,
 }
 
 fn load_bytes(bytes: &[u8], host: Host, policy: ManifestPolicy) -> Result<ResolvedManifest, DotnetSdkError> {
@@ -226,8 +190,8 @@ fn load_bytes(bytes: &[u8], host: Host, policy: ManifestPolicy) -> Result<Resolv
 fn policy_allows_loopback(policy: ManifestPolicy) -> bool {
     match policy {
         ManifestPolicy::Official => false,
-        #[cfg(any(test, feature = "dotnet-sdk-acceptance"))]
-        ManifestPolicy::AcceptanceLoopback => true,
+        #[cfg(test)]
+        ManifestPolicy::TestLoopback => true,
     }
 }
 
@@ -298,15 +262,15 @@ fn validate_archive(version: &str, archive: &ArchiveFile, policy: ManifestPolicy
                 )));
             }
         }
-        #[cfg(any(test, feature = "dotnet-sdk-acceptance"))]
-        ManifestPolicy::AcceptanceLoopback => validate_loopback_url(&archive.url)?,
+        #[cfg(test)]
+        ManifestPolicy::TestLoopback => validate_loopback_url(&archive.url)?,
     }
     Ok(())
 }
 
-#[cfg(any(test, feature = "dotnet-sdk-acceptance"))]
+#[cfg(test)]
 fn validate_loopback_url(url: &str) -> Result<(), DotnetSdkError> {
-    let uri = Uri::from_str(url).map_err(|_| DotnetSdkError::Manifest("acceptance URL is invalid".to_owned()))?;
+    let uri = Uri::from_str(url).map_err(|_| DotnetSdkError::Manifest("test fixture URL is invalid".to_owned()))?;
     let host = uri
         .host()
         .and_then(|value| {
@@ -327,7 +291,7 @@ fn validate_loopback_url(url: &str) -> Result<(), DotnetSdkError> {
         || uri.query().is_some()
     {
         return Err(DotnetSdkError::Manifest(
-            "acceptance URL must use literal loopback HTTP without a query".to_owned(),
+            "test fixture URL must use literal loopback HTTP without a query".to_owned(),
         ));
     }
     Ok(())
@@ -345,5 +309,5 @@ pub(super) fn encode_lower_hex(bytes: &[u8]) -> String {
 
 #[cfg(test)]
 pub(super) fn load_fixture(bytes: &[u8], host: Host) -> Result<ResolvedManifest, DotnetSdkError> {
-    load_bytes(bytes, host, ManifestPolicy::AcceptanceLoopback)
+    load_bytes(bytes, host, ManifestPolicy::TestLoopback)
 }

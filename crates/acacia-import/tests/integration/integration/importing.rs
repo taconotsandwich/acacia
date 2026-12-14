@@ -52,13 +52,20 @@ fn import_modify_reimport_only_changed() {
         Vec::new()
     );
 
-    // --- Second import with no changes ---
-    // stale_assets() should report nothing stale.
+    // Second import with no changes.
     let stale_before_modify = service.stale_assets().expect("stale_assets before modify");
     assert!(
         stale_before_modify.is_empty(),
         "no assets should be stale immediately after a fresh import"
     );
+
+    let project_root = asset_dir.parent().expect("project root");
+    let store_before = acacia_asset::ProjectImportStore::open(project_root).expect("open baseline store");
+    let generation_before = store_before
+        .generation_sha256()
+        .cloned()
+        .expect("baseline generation");
+    let head_bytes_before = fs::read(store_before.head_path()).expect("read baseline HEAD");
 
     // import_all still returns every source, while outcomes identify skipped imports.
     let second_outcomes = service.import_all().expect("second import_all");
@@ -68,6 +75,17 @@ fn import_modify_reimport_only_changed() {
         "second import should still enumerate both files"
     );
     assert!(second_outcomes.iter().all(|outcome| outcome.is_skipped()));
+    assert!(
+        second_outcomes
+            .iter()
+            .all(|outcome| outcome.changed_asset_ids().next().is_none())
+    );
+    let store_after = acacia_asset::ProjectImportStore::open(project_root).expect("open no-op store");
+    assert_eq!(store_after.generation_sha256(), Some(&generation_before));
+    assert_eq!(
+        fs::read(store_after.head_path()).expect("read no-op HEAD"),
+        head_bytes_before
+    );
 
     // Complete actions must be unchanged.
     let entry_a_second = import_record(&service, "assets/data_a.txt");
@@ -277,4 +295,120 @@ fn asset_id_stable_on_reimport_same_content() {
     );
 
     fs::remove_dir_all(&asset_dir).ok();
+}
+
+#[cfg(all(feature = "acacia-rendering", feature = "acacia-terrain3d"))]
+#[test]
+fn settings_reimport_republishes_same_asset_identity_with_changed_output() {
+    use acacia_asset::ImporterSettingValue;
+
+    let asset_dir = make_temp_dir("terrain-settings-reimport");
+    let project_root = asset_dir.parent().expect("project root");
+    let source = asset_dir.join("height.png");
+    let img: image::GrayImage =
+        image::ImageBuffer::from_fn(5, 5, |x, y| image::Luma([((x + y * 5) % 256) as u8]));
+    image::DynamicImage::ImageLuma8(img)
+        .save(&source)
+        .expect("write heightmap");
+
+    let target = ImportTarget::standard("linux", ImportRole::Client).unwrap();
+    let service = support::import_service(
+        project_root,
+        target.clone(),
+        &["acacia-rendering", "acacia-terrain3d"],
+    );
+
+    let settings_with_size = |tile_world_size: f64| -> acacia_asset::ImporterSettings {
+        let defaults = service
+            .catalog_snapshot()
+            .expect("worker catalog")
+            .default_binding_for_source(Path::new("height.png"))
+            .expect("image importer")
+            .settings()
+            .clone();
+        let mut root = defaults.values().clone();
+        root.insert(
+            "asset_kind".to_string(),
+            ImporterSettingValue::String("terrain".to_string()),
+        );
+        let terrain = root
+            .get_mut("terrain")
+            .and_then(ImporterSettingValue::as_table_mut)
+            .expect("terrain settings table");
+        terrain.insert("resolution".to_string(), ImporterSettingValue::Integer(5));
+        terrain.insert(
+            "tile_world_size".to_string(),
+            ImporterSettingValue::Float(tile_world_size),
+        );
+        terrain.insert(
+            "height_range".to_string(),
+            ImporterSettingValue::Array(vec![
+                ImporterSettingValue::Float(-10.0),
+                ImporterSettingValue::Float(90.0),
+            ]),
+        );
+        terrain.insert(
+            "format".to_string(),
+            ImporterSettingValue::String("r32_float".to_string()),
+        );
+        terrain.insert(
+            "r32_height_range".to_string(),
+            ImporterSettingValue::Array(vec![
+                ImporterSettingValue::Float(-10.0),
+                ImporterSettingValue::Float(90.0),
+            ]),
+        );
+        terrain.insert(
+            "tile_coordinates".to_string(),
+            ImporterSettingValue::Array(vec![ImporterSettingValue::Integer(2), ImporterSettingValue::Integer(3)]),
+        );
+        terrain.insert("splatmaps".to_string(), ImporterSettingValue::Array(Vec::new()));
+        terrain.insert("holes".to_string(), ImporterSettingValue::String(String::new()));
+        terrain.insert("detail_density".to_string(), ImporterSettingValue::String(String::new()));
+        terrain.insert("split".to_string(), ImporterSettingValue::Integer(1));
+        acacia_asset::ImporterSettings::new(root).expect("valid terrain settings")
+    };
+
+    let mut tx = service.begin().expect("begin baseline terrain import");
+    tx.configure_importer_settings(&source, settings_with_size(1.0))
+        .expect("configure baseline terrain settings");
+    let baseline = tx.import_file(&source).expect("import baseline terrain");
+    tx.commit().expect("commit baseline terrain");
+    assert!(baseline.executed);
+    assert!(service.stale_assets().expect("stale set").is_empty());
+
+    let baseline_record = import_record(&service, "assets/height.png");
+    let baseline_output = primary_output(&baseline_record, baseline.asset_id).clone();
+    let baseline_bytes = fs::read(resolved_output_path(&service, baseline.asset_id)).expect("read baseline tile");
+
+    let configured_id = service
+        .configure_importer_settings(&source, settings_with_size(8.0))
+        .expect("configure changed tile_world_size");
+    assert_eq!(configured_id, baseline.asset_id);
+    assert_eq!(service.stale_assets().expect("stale set"), vec![baseline.asset_id]);
+
+    let outcomes = service.import_all().expect("reimport with updated settings");
+    let [reimported] = outcomes.as_slice() else {
+        panic!("expected single terrain outcome, got {}", outcomes.len());
+    };
+    assert!(reimported.executed);
+    assert_eq!(reimported.asset_id, baseline.asset_id);
+    assert!(service.stale_assets().expect("post-reimport stale set").is_empty());
+
+    let updated_record = import_record(&service, "assets/height.png");
+    let updated_output = primary_output(&updated_record, baseline.asset_id).clone();
+    let updated_bytes = fs::read(resolved_output_path(&service, baseline.asset_id)).expect("read updated tile");
+    let updated_size = updated_record
+        .action
+        .settings()
+        .get("terrain")
+        .and_then(ImporterSettingValue::as_table)
+        .and_then(|terrain| terrain.get("tile_world_size"))
+        .and_then(ImporterSettingValue::as_float)
+        .expect("updated tile_world_size");
+
+    assert_eq!(updated_size.to_bits(), 8.0_f64.to_bits());
+    assert_ne!(updated_record.action.sha256(), baseline_record.action.sha256());
+    assert_ne!(updated_output.object_sha256, baseline_output.object_sha256);
+    assert_ne!(updated_bytes, baseline_bytes);
 }
