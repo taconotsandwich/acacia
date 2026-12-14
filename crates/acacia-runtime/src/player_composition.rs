@@ -62,13 +62,16 @@ impl PlayerComposition {
     /// Merge the project's camera renderers onto the pipelines the plugins
     /// built, as a packed player does once its settings are in and before its
     /// startup world loads.
+    #[cfg(feature = "acacia-rendering")]
     pub fn apply_renderers(&self, app: &mut App) -> Result<(), String> {
-        #[cfg(feature = "acacia-rendering")]
-        return crate::world_boot::apply_project_renderer_merge(&mut app.world, &self.config);
-        #[cfg(not(feature = "acacia-rendering"))]
-        {
-            let _ = app;
-            Ok(())
-        }
+        crate::world_boot::apply_project_renderer_merge(&mut app.world, &self.config)
+    }
+
+    /// Merge the project's camera renderers onto the pipelines the plugins
+    /// built, as a packed player does once its settings are in and before its
+    /// startup world loads.
+    #[cfg(not(feature = "acacia-rendering"))]
+    pub fn apply_renderers(&self, _app: &mut App) -> Result<(), String> {
+        Ok(())
     }
 }

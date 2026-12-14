@@ -97,6 +97,7 @@ mod pending_references;
 #[cfg(feature = "scripting")]
 mod pending_transactions;
 mod platform;
+mod player_composition;
 mod render_2d;
 #[cfg(feature = "acacia-rendering")]
 mod render_pipeline;

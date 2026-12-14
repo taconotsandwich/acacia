@@ -1,0 +1,46 @@
+use super::*;
+
+#[cfg(feature = "acacia-rendering")]
+#[test]
+fn apply_renderers_rejects_malformed_baked_renderer() {
+    let renderer_id = acacia_core::AssetId::from_stable_name("player-composition-malformed-renderer");
+    let composition = PlayerComposition::new(
+        Vec::new(),
+        acacia_loader::RendererManifest {
+            renderers: vec![acacia_loader::BakedRenderer {
+                id: renderer_id,
+                pipeline: vec![0xFF, 0x00, 0x13, 0x37],
+            }],
+            default_camera3d: Some(renderer_id),
+            default_camera2d: None,
+        },
+        PlayerOutput::Window,
+    );
+    let mut app = App::new();
+
+    let error = composition
+        .apply_renderers(&mut app)
+        .expect_err("a malformed baked renderer must fail PlayerComposition::apply_renderers");
+    assert!(error.contains("malformed"), "unexpected error: {error}");
+}
+
+#[cfg(not(feature = "acacia-rendering"))]
+#[test]
+fn apply_renderers_without_rendering_feature_is_a_noop() {
+    let renderer_id = acacia_core::AssetId::from_stable_name("player-composition-ignored-renderer");
+    let composition = PlayerComposition::new(
+        Vec::new(),
+        acacia_loader::RendererManifest {
+            renderers: vec![acacia_loader::BakedRenderer {
+                id: renderer_id,
+                pipeline: vec![0xFF, 0x00, 0x13, 0x37],
+            }],
+            default_camera3d: Some(renderer_id),
+            default_camera2d: None,
+        },
+        PlayerOutput::Window,
+    );
+    let mut app = App::new();
+
+    assert_eq!(composition.apply_renderers(&mut app), Ok(()));
+}
