@@ -164,6 +164,13 @@ fast-cli-import-workflows: import-fixture-worker
 fast-cli-persistence: import-fixture-worker
     cargo test --no-fail-fast --locked -p acacia-cli --no-default-features --features build,acacia-persistence,scripting-rs --test integration -- persistence:: --ignored --nocapture
 
+# CLI Rust-only managed-SDK absence-boundary test
+[private, group("fast")]
+[metadata("id=fast.cli-managed-sdk", "timeout=1200", "host=dev-only-host", "kind=libtest", "resource=acacia-cli-bin", "packages=acacia-script-rs")]
+[metadata("fixtures=import-worker")]
+fast-cli-managed-sdk: import-fixture-worker
+    cargo test --no-fail-fast --locked -p acacia-cli --no-default-features --features build,scripting-rs --test integration -- managed_sdk:: --ignored --nocapture
+
 # ECS ordinary tests
 [private, group("fast")]
 [metadata("id=fast.ecs-tests", "timeout=900", "host=any", "kind=libtest")]

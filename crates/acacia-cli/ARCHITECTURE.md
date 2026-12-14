@@ -118,11 +118,13 @@ Package: none. Zone: tooling.
   families (`lib`), lighting errors and probe data (`bake_lighting`).
 - `tests/integration/` is one binary: `command_output` (help, version, check,
   doctor, trace, watch), `editor_sessions` (`reviewed.rs` drives
-  `tests/fixtures/editor_authoring`), `project_test_process`, `network_manifest`,
+  `tests/fixtures/editor_authoring`), `managed_sdk` (C# package SDK pin
+  without download), `project_test_process`, `network_manifest`,
   `net_impairment_readiness` and `pkg_install` (diamond and cycle resolution).
   Ignored, each run by its step: `import_workflows` and `persistence` via
-  `cli_support`, `linux_editor_hierarchy` (the windowed editor under virtual KWin
-  Wayland with EIS pointer input), `android_export`, `ios_export`, `linux_export`
+  `cli_support`, `managed_sdk::rust_inert` (Rust-only build skips managed SDK),
+  `linux_editor_hierarchy` (the windowed editor under virtual KWin Wayland
+  with EIS pointer input), `android_export`, `ios_export`, `linux_export`
   and `web_export` via `export_support`, and `server_images`.
 - `tests/backend_conformance.rs` and `tests/net_impairment.rs` (Linux
   x86_64, `acacia-rendering`, ignored) launch products through
@@ -132,8 +134,8 @@ Package: none. Zone: tooling.
   the network benchmark.
 - Steps: `breadth.acacia-cli`, `breadth.acacia-cli.editor-sessions`,
   `fast.cli-command-output`, `fast.cli-bake-lighting`, `fast.cli-import-workflows`,
-  `fast.cli-persistence`, `fast.test-framework-cli`, `fast.test-framework-cli-process`,
-  `release.cli-minimal-build`, `release.cli-default-build`, `release.cli-full-build`,
+  `fast.cli-managed-sdk`, `fast.cli-persistence`, `fast.test-framework-cli`,
+  `fast.test-framework-cli-process`, `release.cli-minimal-build`, `release.cli-default-build`, `release.cli-full-build`,
   `dogfood.backend-conformance`, `android.cli-export`, `android.cli-export-device`,
   `ios.cli-export`, `linux.cli-export`, `linux.editor-hierarchy`, `web.cli-export`,
   `formal.reachability.benchmark-workloads`, `net.server-base-images`,
