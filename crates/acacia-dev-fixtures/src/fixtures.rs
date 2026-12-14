@@ -30,20 +30,11 @@ pub const ACCEPTANCE_ACACIA_CLI: &str = "target/acacia-dev/acceptance-cli/debug/
 pub const ACCEPTANCE_ACACIA_CLI: &str = "target/acacia-dev/acceptance-cli/debug/acacia";
 
 #[cfg(windows)]
-pub const ACCEPTANCE_EDITOR_UI_DRIVER: &str =
-    "target/acacia-dev/acceptance-editor-driver/debug/examples/hierarchy-driver.exe";
-#[cfg(not(windows))]
-pub const ACCEPTANCE_EDITOR_UI_DRIVER: &str =
-    "target/acacia-dev/acceptance-editor-driver/debug/examples/hierarchy-driver";
-
-#[cfg(windows)]
 pub const ACCEPTANCE_TEST_WORKER: &str = "target/acacia-dev/acceptance-test-worker/acacia-acceptance-test.exe";
 #[cfg(not(windows))]
 pub const ACCEPTANCE_TEST_WORKER: &str = "target/acacia-dev/acceptance-test-worker/acacia-acceptance-test";
 
 const PLAY_CHILD_FIXTURE: &str = "target/acacia-dev/play-child-fixture/debug/acacia-play-child";
-const CONTROLLED_PLAY_CHILD_FIXTURE: &str =
-    "target/acacia-dev/controlled-play-child-fixture/debug/examples/controlled-play-child";
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum ProfileScope {
@@ -87,26 +78,6 @@ pub const PLAY_CHILD: Fixture = Fixture {
     executable: binary("Play child fixture", &["acacia-play-child"]),
     published: PLAY_CHILD_FIXTURE,
 };
-pub const CONTROLLED_PLAY_CHILD: Fixture = Fixture {
-    name: "controlled-play-child",
-    args: &[
-        "build",
-        "-p",
-        "acacia-play-child",
-        "--example",
-        "controlled-play-child",
-        "--features",
-        "test-support",
-    ],
-    scope: ProfileScope::None,
-    executable: CargoArtifactSelector {
-        label: "controlled-clock Play child fixture",
-        target_names: &["controlled-play-child"],
-        target_kind: "example",
-        test_profile: false,
-    },
-    published: CONTROLLED_PLAY_CHILD_FIXTURE,
-};
 pub const ACACIA_CLI: Fixture = Fixture {
     name: "acacia-cli",
     args: &[
@@ -121,18 +92,6 @@ pub const ACACIA_CLI: Fixture = Fixture {
     scope: ProfileScope::AcaciaCli,
     executable: binary("acceptance Acacia CLI", &["acacia"]),
     published: ACCEPTANCE_ACACIA_CLI,
-};
-pub const EDITOR_UI_DRIVER: Fixture = Fixture {
-    name: "editor-ui-driver",
-    args: &["build", "-p", "acacia-editor-ui", "--example", "hierarchy-driver"],
-    scope: ProfileScope::None,
-    executable: CargoArtifactSelector {
-        label: "acceptance editor UI driver",
-        target_names: &["hierarchy-driver"],
-        target_kind: "example",
-        test_profile: false,
-    },
-    published: ACCEPTANCE_EDITOR_UI_DRIVER,
 };
 pub const TEST_WORKER: Fixture = Fixture {
     name: "test-worker",
@@ -168,12 +127,10 @@ const VIDEO_FIXTURE_GENERATOR: Fixture = Fixture {
     published: "target/acacia-dev/video-fixture-generator/debug/acacia-video-fixtures",
 };
 
-pub const FIXTURES: [&Fixture; 8] = [
+pub const FIXTURES: [&Fixture; 6] = [
     &IMPORT_WORKER,
     &PLAY_CHILD,
-    &CONTROLLED_PLAY_CHILD,
     &ACACIA_CLI,
-    &EDITOR_UI_DRIVER,
     &TEST_WORKER,
     &TARGET_DEVICE_RUNNER,
     &VIDEO_FIXTURE_GENERATOR,
