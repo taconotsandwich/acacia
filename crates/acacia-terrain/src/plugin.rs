@@ -53,7 +53,7 @@ use crate::physics::{TerrainCollider, sync_terrain_colliders_system};
 #[cfg(feature = "render-3d")]
 use crate::streaming::TerrainGpuReleaseQueue;
 use crate::streaming::{despawn_orphaned_terrain_tiles_system, terrain_streaming_system_with_sources};
-use crate::tile_loader::TileDataLoader;
+use crate::tile_loader::loader::TileDataLoader;
 
 /// Engine plugin registering the terrain runtime's components, asset
 /// loaders, and ECS systems.

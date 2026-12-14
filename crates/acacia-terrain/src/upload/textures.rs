@@ -25,7 +25,7 @@ pub fn upload_tile_normal_map(
     let res = textures.heightmap_resolution;
     let expected = (res as usize)
         .saturating_mul(res as usize)
-        .saturating_mul(crate::tile_loader::NORMAL_MAP_BYTES_PER_TEXEL);
+        .saturating_mul(crate::tile_loader::payload::NORMAL_MAP_BYTES_PER_TEXEL);
     if bytes.len() != expected {
         return Err(UploadError::ByteCountMismatch {
             label: "normal_map",
@@ -43,7 +43,7 @@ pub fn upload_tile_normal_map(
         bytes,
         acacia_rhi::BufferDataLayout {
             offset: 0,
-            bytes_per_row: Some(res * crate::tile_loader::NORMAL_MAP_BYTES_PER_TEXEL as u32),
+            bytes_per_row: Some(res * crate::tile_loader::payload::NORMAL_MAP_BYTES_PER_TEXEL as u32),
             rows_per_image: Some(res),
         },
         Extent3d {

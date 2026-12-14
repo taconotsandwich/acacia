@@ -318,7 +318,7 @@ pub fn upload_tile_heightmap_mip(
         });
     }
     let bpt = textures.heightmap_format.bytes_per_texel();
-    let mip_res = crate::tile_loader::mip_resolution(textures.heightmap_resolution, mip_level);
+    let mip_res = crate::tile_loader::mips::mip_resolution(textures.heightmap_resolution, mip_level);
     let expected = (mip_res as usize).saturating_mul(mip_res as usize).saturating_mul(bpt);
     if bytes.len() != expected {
         return Err(UploadError::ByteCountMismatch {

@@ -82,7 +82,7 @@ use glam::UVec2;
 
 use crate::components::{Terrain3D, TerrainTile, TileState};
 use crate::data::TerrainData;
-use crate::tile_loader::{encode_tile, rebuild_derived_tile_data};
+use crate::tile_loader::{derived::rebuild_derived_tile_data, payload::encode_tile};
 
 /// Tracks the most recently spawned background write per
 /// `(tile_entity, tile_coord)`. The persistence system installs and

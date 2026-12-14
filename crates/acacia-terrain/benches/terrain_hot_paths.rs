@@ -1,6 +1,6 @@
 use acacia_benchmark_support::criterion_case;
 use acacia_core::HeightmapFormat;
-use acacia_terrain::tile_loader::{decode_tile, encode_tile, rebuild_derived_tile_data};
+use acacia_terrain::tile_loader::{derived::rebuild_derived_tile_data, payload::decode_tile, payload::encode_tile};
 use acacia_terrain::{
     HoleMask, TileData, TileSampleData, compute_clipmap_state, sample_height_bilinear, try_sample_height_with_holes,
     try_sample_terrain_height_world_xz,

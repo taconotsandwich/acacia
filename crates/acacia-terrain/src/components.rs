@@ -156,7 +156,7 @@ pub struct StreamingConfig {
     /// When `true`, the
     /// [`crate::authoring::persistence::persist_tile_edits_system`]
     /// re-encodes a tile via
-    /// [`crate::tile_loader::encode_tile`] and writes the bytes to
+    /// [`crate::tile_loader::payload::encode_tile`] and writes the bytes to
     /// the path implied by the parent terrain's
     /// [`crate::data::TerrainData::tile_path_prefix`] whenever a
     /// stroke ends on that tile. The save is fire-and-forget on a

@@ -33,7 +33,7 @@ use acacia_core::HeightmapFormat;
 use acacia_import_support::terrain_settings::{
     TerrainImageSettings, TerrainImageSettingsError, validate_terrain_image_settings,
 };
-use acacia_terrain::tile_loader::{encode_tile, rebuild_derived_tile_data};
+use acacia_terrain::tile_loader::{derived::rebuild_derived_tile_data, payload::encode_tile};
 use acacia_terrain::{
     HoleMask, HoleMaskOutOfBounds, MAX_GRID_AXIS, MAX_RESOLUTION, TileBlobError, TileData,
     is_power_of_two_plus_one_resolution,

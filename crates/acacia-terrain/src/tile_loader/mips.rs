@@ -1,3 +1,5 @@
+use acacia_core::HeightmapFormat;
+
 /// Resolution of mip `level` for a `base_resolution`-edge heightmap.
 pub fn mip_resolution(base_resolution: u32, level: u32) -> u32 {
     base_resolution.checked_shr(level).unwrap_or(0).max(1)
@@ -12,12 +14,7 @@ pub fn mip_resolution(base_resolution: u32, level: u32) -> u32 {
 /// this to derive one on the fly before encoding a tile. The
 /// runtime upload system never calls this directly — it expects the
 /// asset to carry mips already.
-pub fn downsample_heightmap_mip(
-    base: &[u8],
-    base_resolution: u32,
-    level: u32,
-    format: HeightmapFormat,
-) -> Vec<u8> {
+pub fn downsample_heightmap_mip(base: &[u8], base_resolution: u32, level: u32, format: HeightmapFormat) -> Vec<u8> {
     if level == 0 {
         return base.to_vec();
     }
@@ -35,12 +32,7 @@ pub fn downsample_heightmap_mip(
     current
 }
 
-fn downsample_one_level(
-    src: &[u8],
-    src_res: u32,
-    dst_res: u32,
-    format: HeightmapFormat,
-) -> Vec<u8> {
+fn downsample_one_level(src: &[u8], src_res: u32, dst_res: u32, format: HeightmapFormat) -> Vec<u8> {
     let bpt = format.bytes_per_texel();
     let mut out = vec![0u8; (dst_res as usize) * (dst_res as usize) * bpt];
     for y in 0..dst_res {
@@ -53,20 +45,12 @@ fn downsample_one_level(
             let sy1 = (y * 2 + 1).min(src_res - 1);
             match format {
                 HeightmapFormat::R16Unorm => {
-                    let avg = average_r16(
-                        src,
-                        src_res,
-                        [(sx0, sy0), (sx1, sy0), (sx0, sy1), (sx1, sy1)],
-                    );
+                    let avg = average_r16(src, src_res, [(sx0, sy0), (sx1, sy0), (sx0, sy1), (sx1, sy1)]);
                     let dst_idx = ((y * dst_res + x) as usize) * 2;
                     out[dst_idx..dst_idx + 2].copy_from_slice(&avg.to_le_bytes());
                 }
                 HeightmapFormat::R32Float => {
-                    let avg = average_r32f(
-                        src,
-                        src_res,
-                        [(sx0, sy0), (sx1, sy0), (sx0, sy1), (sx1, sy1)],
-                    );
+                    let avg = average_r32f(src, src_res, [(sx0, sy0), (sx1, sy0), (sx0, sy1), (sx1, sy1)]);
                     let dst_idx = ((y * dst_res + x) as usize) * 4;
                     out[dst_idx..dst_idx + 4].copy_from_slice(&avg.to_le_bytes());
                 }
