@@ -346,3 +346,34 @@ fn startup_defers_enable_restores_in_place_and_respects_an_explicit_close() {
     assert!(snapshot(&closed)["open"].as_object().unwrap().is_empty());
     assert!(names(&calls).is_empty());
 }
+
+thread_local! {
+    static REPAINT_HANDLE: RefCell<Option<WindowHandle>> = const { RefCell::new(None) };
+}
+
+#[acacia_script_rs::editor::menu_item("Tests/Repaint Palette")]
+fn repaint_palette() {
+    let handle = EditorWindows::try_find::<Palette>().unwrap().unwrap();
+    handle.repaint().unwrap();
+    REPAINT_HANDLE.with(|kept| *kept.borrow_mut() = Some(handle));
+}
+
+#[acacia_script_rs::editor::menu_item("Tests/Verify Retired Repaint")]
+fn verify_retired_repaint() {
+    REPAINT_HANDLE.with(|kept| assert!(kept.borrow().as_ref().unwrap().repaint().is_err()));
+}
+
+#[test]
+fn window_repaint_increments_snapshot_count_and_rejects_retired_handles() {
+    let calls = Calls::default();
+    let session = session(&calls, &Rc::new(Cell::new(false)));
+    session.call("windowOpen", &json!("test.palette")).unwrap();
+    assert_eq!(snapshot(&session)["open"]["test.palette"]["repaints"], 0);
+    session.call("command", &json!("menu:Tests/Repaint Palette")).unwrap();
+    assert_eq!(snapshot(&session)["open"]["test.palette"]["repaints"], 1);
+    session.call("windowRetire", &json!("test.palette")).unwrap();
+    session
+        .call("command", &json!("menu:Tests/Verify Retired Repaint"))
+        .unwrap();
+    REPAINT_HANDLE.with(|kept| kept.borrow_mut().take());
+}

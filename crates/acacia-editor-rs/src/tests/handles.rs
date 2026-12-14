@@ -309,3 +309,58 @@ fn rotation_scale_and_radius_handles_check_draw_geometry_and_hot_states() {
         );
     }
 }
+
+#[test]
+fn position_and_scale_handles_track_hover_and_matching_id_state() {
+    let (vp, vs) = test_view();
+    let mut handles = EditorHandles::new();
+    let mut pos = [0.0, 0.0, 0.0];
+    let rot = [0.0, 0.0, 0.0, 1.0];
+    let mut scale_val = [1.0, 1.0, 1.0];
+
+    let initial_pos = handles.position_handle(11, &mut pos, rot, None, None);
+    assert!(!initial_pos.hot);
+    let hover_x = pointer_at(ToolPointerPhase::Move, vp, vs, Vec3::new(0.2, 0.0, 0.0));
+    let hovered_pos = handles.position_handle(11, &mut pos, rot, Some(&hover_x), None);
+    assert!(hovered_pos.hot);
+    assert!(!hovered_pos.active);
+    let miss_pos = pointer_at(ToolPointerPhase::Move, vp, vs, Vec3::new(0.0, 4.0, 4.0));
+    assert!(!handles.position_handle(11, &mut pos, rot, Some(&miss_pos), None).hot);
+
+    let initial_scale = handles.scale_handle(32, [0.0; 3], rot, &mut scale_val, None, None);
+    assert!(!initial_scale.hot);
+    assert!(!initial_scale.active);
+    let hovered_scale = handles.scale_handle(32, [0.0; 3], rot, &mut scale_val, Some(&hover_x), None);
+    assert!(hovered_scale.hot);
+    assert!(!hovered_scale.active);
+    assert!(!handles.scale_handle(99, [0.0; 3], rot, &mut scale_val, None, None).hot);
+    let miss_scale = pointer_at(ToolPointerPhase::Move, vp, vs, Vec3::new(0.0, 4.0, 4.0));
+    assert!(
+        !handles
+            .scale_handle(32, [0.0; 3], rot, &mut scale_val, Some(&miss_scale), None)
+            .hot
+    );
+}
+
+#[test]
+fn rotation_handle_hit_rings_requires_strictly_less_than_threshold() {
+    let (vp, vs) = test_view();
+    let mut handles = EditorHandles::new();
+    let mut rot_val = [0.0, 0.0, 0.0, 1.0];
+
+    let mut at_threshold = pointer_at(ToolPointerPhase::Move, vp, vs, Vec3::ZERO);
+    at_threshold.position = [410.0, 330.0];
+    assert!(
+        !handles
+            .rotation_handle(61, [0.0; 3], &mut rot_val, Some(&at_threshold), None)
+            .hot
+    );
+
+    let mut inside_threshold = at_threshold;
+    inside_threshold.position = [409.5, 330.0];
+    assert!(
+        handles
+            .rotation_handle(61, [0.0; 3], &mut rot_val, Some(&inside_threshold), None)
+            .hot
+    );
+}
