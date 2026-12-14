@@ -91,7 +91,7 @@ gpu-runtime-camera2d-jobs:
 
 # compiled Acacia CLI fixture for project frame capture comparisons
 [private, group("gpu")]
-[metadata("id=gpu.acacia-cli-fixture", "timeout=1800", "host=dev-only-host", "resource=acacia-dev-test-bin")]
+[metadata("id=gpu.acacia-cli-fixture", "timeout=1800", "host=dev-only-host")]
 gpu-acacia-cli-fixture:
     cargo run -p acacia-dev-fixtures --locked -- fixture acacia-cli
 

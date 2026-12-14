@@ -61,7 +61,7 @@ fast-dev-tests:
 
 # benchmark runner unit tests
 [private, group("fast")]
-[metadata("id=fast.dev-tests-bench", "timeout=3600", "host=dev-only-host", "resource=acacia-dev-test-bin", "kind=libtest")]
+[metadata("id=fast.dev-tests-bench", "timeout=3600", "host=dev-only-host", "kind=libtest")]
 [env("CARGO_TARGET_DIR", justfile_directory() / "target/acacia-dev/dev-tests")]
 fast-dev-tests-bench:
     cargo test -p acacia-bench --locked --no-fail-fast
