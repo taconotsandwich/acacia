@@ -498,3 +498,32 @@ fn canvas_uses_html_default_and_attribute_intrinsic_sizes_and_flows_inline() {
         default_idx
     ));
 }
+
+#[test]
+fn sticky_percentage_top_inset_resolves_against_scrollport_height() {
+    let html = r#"
+        <style>
+            html, body { margin: 0; padding: 0; }
+            #scroller { width: 200px; height: 200px; overflow: auto; }
+            #sticky { position: sticky; top: 25%; width: 40px; height: 20px; }
+            #tall { height: 500px; }
+        </style>
+        <body>
+            <div id="scroller">
+                <div style="height: 20px;"></div>
+                <div id="sticky"></div>
+                <div id="tall"></div>
+            </div>
+        </body>
+    "#;
+    let (mut world, entity) = input_canvas(html, 300, 300);
+    let scroller = node_index(&world, entity, "#scroller");
+    let sticky = node_index(&world, entity, "#sticky");
+    {
+        let store = world.resource_mut::<UiDocumentStore>();
+        let state = store.get_mut(entity).unwrap();
+        assert!(crate::systems::scroll::scroll_to(state, scroller, [0.0, 100.0]).is_some());
+    }
+    let rect = canvas(&world, entity).layout_rect(sticky).unwrap();
+    assert!((rect.y - 50.0).abs() < 0.5, "25% of 200px scrollport is 50px: {rect:?}");
+}

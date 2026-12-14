@@ -333,3 +333,26 @@ fn a_state_write_through_a_handle_is_refused_when_the_handle_names_nothing() {
         "the reserved identity names no state anywhere"
     );
 }
+
+#[test]
+fn mounted_dom_attributes_merges_authored_and_written_values() {
+    let document = Arc::new(crate::test_support::document(
+        r#"<html><body><div id="panel" data-a="one"></div></body></html>"#,
+    ));
+    let mut state = MountedUiInstance::new(document, None);
+    let panel = node(&state, "panel");
+    assert_eq!(
+        state.view().attributes(panel),
+        vec![("data-a".to_owned(), "one".to_owned())]
+    );
+
+    assert!(state.live_node_mut(panel).unwrap().set_value("data-a", "two"));
+    assert!(state.live_node_mut(panel).unwrap().set_value("data-b", "three"));
+    assert_eq!(
+        state.view().attributes(panel),
+        vec![
+            ("data-a".to_owned(), "two".to_owned()),
+            ("data-b".to_owned(), "three".to_owned()),
+        ]
+    );
+}

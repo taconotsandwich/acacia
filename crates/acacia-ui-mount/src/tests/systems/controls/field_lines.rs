@@ -263,3 +263,29 @@ fn a_field_draws_its_selection_inside_its_clip_and_its_caret_whole() {
     assert_eq!(caret[0].0[1], 36.0, "on the last line, unclipped");
     assert_eq!(caret[0].1[1], 24.0);
 }
+
+#[test]
+fn selection_only_field_edit_marks_paint_dirty_without_rewriting_text() {
+    let (mut world, entity, field) = holding(r#"<input id="f">"#, 0.0, "left", "abc");
+    let state = world
+        .resource_mut::<UiDocumentStore>()
+        .get_mut(entity)
+        .expect("the canvas is mounted");
+    state
+        .live_node_mut(field)
+        .expect("field is live")
+        .clear_dirty(acacia_ui_layout::DirtyFlags::all());
+
+    let change = crate::systems::controls::field_edit::apply_op(state, field, acacia_ui_text::TextFieldOp::SelectAll);
+    assert!(change.value.is_none());
+    assert!(change.selection_moved);
+    assert!(
+        state
+            .view()
+            .live_node(field)
+            .expect("field is live")
+            .state()
+            .dirty
+            .contains(acacia_ui_layout::DirtyFlags::PAINT_DIRTY)
+    );
+}

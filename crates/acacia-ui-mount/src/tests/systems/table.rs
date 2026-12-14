@@ -323,3 +323,77 @@ fn css21_17_2_1_cells_outside_a_table_lay_out_in_an_anonymous_table() {
     assert_eq!((b.x, b.y), (35.0, 5.0), "the new cell joins the anonymous row");
     assert_eq!(rect(&world, "host").height, 20.0);
 }
+
+#[test]
+fn collection_table_header_resolves_column_sorts_descendant_and_draws_indicator() {
+    let html = concat!(
+        r#"<html><head><style>"#,
+        r#"html, body { margin: 0; padding: 0; }"#,
+        r#"table { width: 240px; height: 120px; }"#,
+        r#"thead { height: 20px; }"#,
+        r#"</style><template name="row"><tr id="row" acacia-item-key="$key" style="height: 20px;">"#,
+        r#"<td id="label" acacia-bind-text="$item.label"></td></tr></template></head><body>"#,
+        r#"<table id="table" acacia-items="rows" acacia-item-template="row" acacia-overscan="1">"#,
+        r#"<thead><tr><th id="hdr" acacia-field="label" acacia-sortable style="width: 120px;">"#,
+        r#"<span id="hdr-text">Label</span></th></tr></thead></table></body></html>"#,
+    );
+    let (mut world, entity) = input_canvas(html, 300, 200);
+    let state = world.resource_mut::<UiDocumentStore>().get_mut(entity).unwrap();
+    let table_node = state.resolve(state.element_handle("table").unwrap()).unwrap();
+    let table_taffy = state.view().live_node(table_node).unwrap().state().taffy_node.unwrap();
+    assert_eq!(state.layout_tree.table_box(table_taffy), None);
+
+    let header_handle = state.element_handle("hdr").unwrap();
+    let header = state.resolve(header_handle).unwrap();
+    let header_text = state.resolve(state.element_handle("hdr-text").unwrap()).unwrap();
+    assert_eq!(state.table_column(header), Some((0, 0)));
+    assert_eq!(state.table_column(header_text), Some((0, 0)));
+    assert!(
+        state.derive_semantics().get(header_handle).unwrap().actions.invoke,
+        "sortable collection table header exposes invoke action"
+    );
+
+    assert_eq!(state.sort_table_column(header_text), Some((header, true)));
+    let rect = acacia_core::Rect {
+        x: 0.0,
+        y: 0.0,
+        width: 120.0,
+        height: 20.0,
+    };
+    let mut geo = crate::geometry_cache::NodeGeometry::default();
+    let paint_state = crate::systems::controls::TextInputPaintState {
+        shaped: None,
+        display_shaped: None,
+        text: "",
+        focused: false,
+        caret: 0,
+        caret_shown: false,
+        selection: 0..0,
+        composition_range: None,
+        clip: None,
+    };
+    crate::systems::controls::append_control_parts(&mut geo, state.view(), header, &rect, &rect, paint_state, 1.0);
+    assert_eq!(geo.control_rects.len(), 4);
+    assert_eq!(geo.control_rects[0].position[1], 8.0);
+    assert_eq!(geo.control_rects[3].position[1], 11.0);
+}
+
+#[test]
+fn collection_backed_table_leaves_table_styled_nodes_without_table_boxes() {
+    let html = concat!(
+        r#"<html><head><style>"#,
+        r#"html, body { margin: 0; padding: 0; }"#,
+        r#"table#table { display: table; border-spacing: 0; width: 240px; height: 120px; }"#,
+        r#"</style><template name="row"><tr id="row" acacia-item-key="$key" style="height: 20px;">"#,
+        r#"<td id="label" acacia-bind-text="$item.label"></td></tr></template></head><body>"#,
+        r#"<table id="table" acacia-items="rows" acacia-item-template="row">"#,
+        r#"<thead><tr><th id="hdr" acacia-field="label" style="width: 120px;">Label</th></tr></thead>"#,
+        r#"</table></body></html>"#,
+    );
+    let (world, entity) = input_canvas(html, 300, 200);
+    let docs = world.resource::<UiDocumentStore>();
+    let state = docs.get(entity).unwrap();
+    let table_node = state.resolve(state.element_handle("table").unwrap()).unwrap();
+    let table_taffy = state.view().live_node(table_node).unwrap().state().taffy_node.unwrap();
+    assert_eq!(state.layout_tree.table_box(table_taffy), None);
+}

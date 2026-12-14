@@ -180,3 +180,25 @@ fn only_a_restyle_its_lines_read_reaches_an_inline_context() {
         "an underline offset is placed with the lines, so they read it"
     );
 }
+
+#[test]
+fn atomic_inline_width_change_invalidates_its_inline_context() {
+    let html = r#"<style>
+        html, body { margin: 0; width: 400px; }
+        #para { width: 300px; font-size: 16px; line-height: 20px; }
+        #box { display: inline-block; width: 20px; height: 20px; }
+        #box.wide { width: 80px; }
+        </style><body><div id="para">Lead <span id="box"></span> tail</div></body>"#;
+    let (mut world, entity) = input_canvas(html, 400, 300);
+    let para = node_index(&world, entity, "#para");
+    let inline_box = node_index(&world, entity, "#box");
+    let before = canvas(&world, entity).inline_layout.contexts[&para].input_revision;
+
+    {
+        let state = world.resource_mut::<UiDocumentStore>().get_mut(entity).unwrap();
+        assert!(state.live_node_mut(inline_box).unwrap().write_class("wide", true));
+    }
+    ui_style_resolution_system(&mut world);
+    let after = canvas(&world, entity).inline_layout.contexts[&para].input_revision;
+    assert!(after > before, "changing atomic inline width must invalidate its context");
+}

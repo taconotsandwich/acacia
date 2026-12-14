@@ -148,3 +148,19 @@ fn the_declared_mode_decides_which_selection_facets_exist() {
         Err(UiCommandError::PropertyNotWritable)
     );
 }
+
+#[test]
+fn single_select_selection_accepts_valid_positions_and_rejects_past_end() {
+    let mut state = mounted(concat!(
+        r#"<html><body><select id="pick">"#,
+        r#"<option value="a">A</option><option value="b">B</option>"#,
+        r#"</select></body></html>"#,
+    ));
+    let pick = handle(&state, "pick");
+    assert_eq!(set_presentation_selected_index(&mut state, pick, Some(1)), Ok(true));
+    assert_eq!(presentation_selected_index(&state, pick), Ok(Some(1)));
+    assert_eq!(
+        set_presentation_selected_index(&mut state, pick, Some(2)),
+        Err(UiCommandError::WrongValueKind)
+    );
+}
