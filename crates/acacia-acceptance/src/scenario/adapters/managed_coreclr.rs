@@ -24,7 +24,7 @@ use crate::scenario::reviewed_managed::{
 use crate::{
     CapabilityExecutionDecision, CapabilityProbeFacts, CapabilityProbeLease, ClockControl, RandomnessControl,
     ScenarioAdapter, ScenarioCapability,
-    executable_artifact::{ExecutableRole, HostedExecutableArtifact, RequiredExecutableArtifact},
+    executable_artifact::{CurrentExecutableIdentity, ExecutableRole, RequiredExecutableArtifact},
     scenario::{
         ScenarioScope,
         reviewed_managed::{ManagedClockArtifact, ManagedWorkerCase, RESULT_FILE, read_strict_result},
@@ -36,8 +36,7 @@ const RESOURCE_NAME: &str = "managed-coreclr";
 const OUTPUT_LIMIT: u64 = 1024 * 1024;
 
 struct ManagedCoreclrState {
-    retained_worker: RequiredExecutableArtifact,
-    hosted_worker: HostedExecutableArtifact,
+    retained_worker: CurrentExecutableIdentity,
     dotnet_muxer: RequiredExecutableArtifact,
     dotnet_root: PathBuf,
     native_ffi: CapabilityProbeLease,
@@ -63,10 +62,7 @@ impl ManagedCoreclrState {
             .map_err(|error| format!("validate retained process-containment lease: {error}"))?;
         self.retained_worker
             .validate_unchanged()
-            .map_err(|error| format!("validate retained acceptance-test worker: {error}"))?;
-        self.hosted_worker
-            .validate_unchanged(&self.retained_worker)
-            .map_err(|error| format!("validate hosted acceptance-test worker: {error}"))?;
+            .map_err(|error| format!("validate retained managed worker executable: {error}"))?;
         self.dotnet_muxer
             .validate_unchanged()
             .map_err(|error| format!("validate retained dotnet muxer: {error}"))?;
@@ -97,7 +93,7 @@ impl std::fmt::Debug for ManagedCoreclrAdapter {
         let (open, worker, completed_case) = self.state.try_borrow().map_or((false, None, None), |state| {
             (
                 !state.closed,
-                Some(state.hosted_worker.canonical_path().to_owned()),
+                Some(state.retained_worker.canonical_path().to_owned()),
                 state.completed_case,
             )
         });
@@ -150,16 +146,10 @@ impl ManagedCoreclrAdapter {
             dotnet_root.join(ExecutableRole::Dotnet.file_name()),
         )
         .map_err(|error| format!("capture exact dotnet muxer: {error}"))?;
-        let retained_worker = resources
-            .executables()
-            .capture(ExecutableRole::AcceptanceTest)
-            .map_err(|error| format!("capture exact acceptance-test worker: {error}"))?;
-        let hosted_worker = retained_worker
-            .copy_into(scenario_root)
-            .map_err(|error| format!("host exact acceptance-test worker: {error}"))?;
+        let retained_worker = CurrentExecutableIdentity::current_exe()
+            .map_err(|error| format!("capture current managed worker executable: {error}"))?;
         let state = Rc::new(RefCell::new(ManagedCoreclrState {
             retained_worker,
-            hosted_worker,
             dotnet_muxer,
             dotnet_root,
             native_ffi: native_ffi.clone(),
@@ -230,7 +220,7 @@ impl ManagedCoreclrAdapter {
             }
             state.validate()?;
             (
-                state.hosted_worker.canonical_path().to_owned(),
+                state.retained_worker.canonical_path().to_owned(),
                 state.dotnet_root.clone(),
                 state.dotnet_muxer.canonical_path().to_owned(),
                 state.result_path.clone(),

@@ -43,11 +43,7 @@ impl Drop for TempExecutable {
 
 #[test]
 fn capture_binds_exact_canonical_executable_bytes() {
-    for role in [
-        ExecutableRole::AcaciaCli,
-        ExecutableRole::AcceptanceTest,
-        ExecutableRole::ImportWorker,
-    ] {
+    for role in [ExecutableRole::AcaciaCli, ExecutableRole::ImportWorker] {
         let fixture = TempExecutable::new(role, b"reviewed executable bytes");
         let artifact = RequiredExecutableArtifact::capture(role, fixture.path.clone()).unwrap();
         assert_eq!(artifact.canonical_path(), fixture.path);
@@ -84,12 +80,12 @@ fn capture_rejects_relative_wrong_name_directory_and_non_executable_inputs() {
     {
         use std::os::unix::fs::PermissionsExt as _;
 
-        let non_executable = TempExecutable::new(ExecutableRole::AcceptanceTest, b"binary");
+        let non_executable = TempExecutable::new(ExecutableRole::AcaciaCli, b"binary");
         let mut permissions = non_executable.path.metadata().unwrap().permissions();
         permissions.set_mode(0o644);
         fs::set_permissions(&non_executable.path, permissions).unwrap();
         assert!(matches!(
-            RequiredExecutableArtifact::capture(ExecutableRole::AcceptanceTest, non_executable.path.clone()),
+            RequiredExecutableArtifact::capture(ExecutableRole::AcaciaCli, non_executable.path.clone()),
             Err(ExecutableArtifactError::NotExecutable { .. })
         ));
     }
@@ -143,7 +139,7 @@ fn validation_detects_executable_permission_mutation() {
 
 #[test]
 fn capture_rejects_a_sparse_executable_over_the_hard_limit() {
-    let fixture = TempExecutable::new(ExecutableRole::AcceptanceTest, b"small");
+    let fixture = TempExecutable::new(ExecutableRole::ImportWorker, b"small");
     OpenOptions::new()
         .write(true)
         .open(&fixture.path)
@@ -153,7 +149,7 @@ fn capture_rejects_a_sparse_executable_over_the_hard_limit() {
 
     assert!(matches!(
         RequiredExecutableArtifact::capture(
-            ExecutableRole::AcceptanceTest,
+            ExecutableRole::ImportWorker,
             fixture.path.clone()
         ),
         Err(ExecutableArtifactError::TooLarge {

@@ -15,14 +15,14 @@ mod error;
 mod host_destination;
 mod locations;
 
-use capture::{CapturedExecutable, permission_identity, platform_file_identity, same_file_identity, stable_metadata};
+use capture::{
+    CapturedExecutable, CapturedExecutableIdentity, PermissionIdentity, PlatformFileIdentity,
+    capture_executable_identity, permission_identity, platform_file_identity, same_file_identity, stable_metadata,
+};
 use capture::{MAX_SHIPPED_EXECUTABLE_BYTES, MAX_TOOLCHAIN_EXECUTABLE_BYTES, capture_executable};
-use capture::{PermissionIdentity, PlatformFileIdentity};
 pub(crate) use error::ExecutableArtifactError;
 use host_destination::{ensure_host_subdirectory, prepare_host_destination, validate_hosted_path};
 pub(crate) use locations::ExecutableLocations;
-#[cfg(test)]
-pub(crate) use locations::acceptance_test_worker;
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct ArtifactDigest(String);
@@ -124,18 +124,16 @@ impl std::error::Error for ExecutableArtifactError {}
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum ExecutableRole {
     AcaciaCli,
-    AcceptanceTest,
     Dotnet,
     ImportWorker,
 }
 
 impl ExecutableRole {
-    pub(crate) const ALL: [Self; 4] = [Self::AcaciaCli, Self::AcceptanceTest, Self::Dotnet, Self::ImportWorker];
+    pub(crate) const ALL: [Self; 3] = [Self::AcaciaCli, Self::Dotnet, Self::ImportWorker];
 
     pub(crate) const fn environment_variable(self) -> &'static str {
         match self {
             Self::AcaciaCli => "ACACIA_ACCEPTANCE_ACACIA_PATH",
-            Self::AcceptanceTest => "ACACIA_ACCEPTANCE_TEST_PATH",
             Self::Dotnet => "DOTNET_HOST_PATH",
             Self::ImportWorker => "ACACIA_IMPORT_FIXTURE_WORKER_PATH",
         }
@@ -144,9 +142,6 @@ impl ExecutableRole {
     pub(crate) fn file_name(self) -> String {
         match self {
             Self::AcaciaCli => format!("acacia{}", std::env::consts::EXE_SUFFIX),
-            Self::AcceptanceTest => {
-                format!("acacia-acceptance-test{}", std::env::consts::EXE_SUFFIX)
-            }
             Self::Dotnet => format!("dotnet{}", std::env::consts::EXE_SUFFIX),
             Self::ImportWorker => {
                 format!("acacia-import-worker{}", std::env::consts::EXE_SUFFIX)
@@ -328,6 +323,72 @@ impl ExecutableFileIdentity {
     }
 }
 
+/// Retained canonical identity of the running test binary (`current_exe()`),
+/// verified via file metadata and platform identity without reading debuginfo
+/// under the shipped-executable byte cap.
+#[derive(Clone, Debug)]
+pub(crate) struct CurrentExecutableIdentity {
+    inner: CapturedExecutableIdentity,
+}
+
+impl CurrentExecutableIdentity {
+    pub(crate) fn current_exe() -> Result<Self, String> {
+        let current = std::env::current_exe().map_err(|error| format!("resolve current executable: {error}"))?;
+        let canonical = current
+            .canonicalize()
+            .map_err(|error| format!("canonicalize current executable `{}`: {error}", current.display()))?;
+        Self::capture(canonical)
+    }
+
+    pub(crate) fn capture(candidate: PathBuf) -> Result<Self, String> {
+        capture_executable_identity(candidate)
+            .map(|inner| Self { inner })
+            .map_err(|error| error.to_string())
+    }
+
+    pub(crate) fn validate_unchanged(&self) -> Result<(), String> {
+        let observed = Self::capture(self.inner.canonical_path.clone())?;
+        if observed.inner.byte_length == self.inner.byte_length
+            && observed.inner.platform_identity == self.inner.platform_identity
+            && observed.inner.permission_identity == self.inner.permission_identity
+            && stable_metadata(&self.inner.metadata, &observed.inner.metadata)
+        {
+            Ok(())
+        } else {
+            Err(format!(
+                "current executable `{}` changed: expected {} bytes, identity {:?}, permissions {:?}; \
+                 observed {} bytes, identity {:?}, permissions {:?}",
+                self.inner.canonical_path.display(),
+                self.inner.byte_length,
+                self.inner.platform_identity,
+                self.inner.permission_identity,
+                observed.inner.byte_length,
+                observed.inner.platform_identity,
+                observed.inner.permission_identity
+            ))
+        }
+    }
+
+    pub(crate) fn canonical_path(&self) -> &Path {
+        &self.inner.canonical_path
+    }
+
+    pub(crate) const fn byte_length(&self) -> u64 {
+        self.inner.byte_length
+    }
+
+    pub(crate) fn identity_token(&self) -> String {
+        format!(
+            "{}:{}:{}",
+            self.inner.byte_length,
+            self.inner
+                .platform_identity
+                .map_or_else(|| "unobserved".to_owned(), PlatformFileIdentity::token),
+            self.inner.permission_identity.token()
+        )
+    }
+}
+
 #[cfg(test)]
 pub(crate) fn executable_identity_token(executables: &[(&str, &ExecutableFileIdentity)]) -> Result<String, String> {
     let mut projection = Vec::new();
@@ -403,10 +464,12 @@ impl RequiredExecutableArtifact {
         &self.identity.canonical_path
     }
 
+    #[cfg(test)]
     pub(crate) const fn sha256(&self) -> &ArtifactDigest {
         &self.identity.sha256
     }
 
+    #[cfg(test)]
     pub(crate) const fn byte_length(&self) -> u64 {
         self.identity.byte_length
     }

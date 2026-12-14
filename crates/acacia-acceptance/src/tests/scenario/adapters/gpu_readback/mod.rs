@@ -1,12 +1,6 @@
-use std::{
-    ffi::OsString,
-    fs,
-    path::{Path, PathBuf},
-    time::Duration,
-};
+use std::{ffi::OsString, fs, time::Duration};
 
 use super::*;
-use crate::executable_artifact::{ExecutableLocations, acceptance_test_worker};
 use crate::{
     AcceptanceEnvironment, AutomationMode, CapabilityPreflightOutcome, ExecutionTarget, ProcessContainmentGuarantee,
     ScenarioExecutionId, ScenarioId, ScenarioProcessRegistry, collect_host_capability_probes,
@@ -19,8 +13,6 @@ const WORKER_TIMEOUT: Duration = Duration::from_secs(60);
 
 #[test]
 fn adapter_hosts_and_runs_both_exact_gpu_workers() {
-    let worker_root = tempfile::tempdir().unwrap();
-    let worker = exact_worker_copy(worker_root.path());
     let Some(gpu) = available_gpu_lease() else {
         return;
     };
@@ -29,7 +21,7 @@ fn adapter_hosts_and_runs_both_exact_gpu_workers() {
         ("gpu-quadrant-readback-001", GpuWorkerCase::QuadrantReadback),
         ("gpu-resize-integrity-001", GpuWorkerCase::ResizeIntegrity),
     ] {
-        run_owned_worker(scenario_id, case, &gpu, &worker);
+        run_owned_worker(scenario_id, case, &gpu);
     }
 }
 
@@ -78,14 +70,12 @@ fn adapter_rejects_unconsumed_controls_and_missing_leases() {
     assert!(error.contains("exactly one GPU"), "{error}");
 }
 
-fn run_owned_worker(scenario_id: &str, case: GpuWorkerCase, gpu: &CapabilityProbeLease, worker: &Path) {
+fn run_owned_worker(scenario_id: &str, case: GpuWorkerCase, gpu: &CapabilityProbeLease) {
     let scenario = tempfile::tempdir().unwrap();
     let scenario_root = scenario.path().canonicalize().unwrap();
     let filesystem_root = scenario_root.join("project");
     fs::create_dir(&filesystem_root).unwrap();
-    let mut resources = ScenarioAdapterResources::with_executables(
-        ExecutableLocations::default().with(ExecutableRole::AcceptanceTest, worker),
-    );
+    let mut resources = ScenarioAdapterResources::default();
     let adapter = GpuReadbackAdapter::install(
         ClockControl::None,
         RandomnessControl::None,
@@ -165,11 +155,4 @@ fn available_gpu_lease() -> Option<CapabilityProbeLease> {
             panic!("GPU capability probe failed: {reason:?}")
         }
     }
-}
-
-fn exact_worker_copy(parent: &Path) -> PathBuf {
-    let source = acceptance_test_worker();
-    let destination = parent.join(ExecutableRole::AcceptanceTest.file_name());
-    fs::copy(source, &destination).unwrap();
-    destination.canonicalize().unwrap()
 }

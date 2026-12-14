@@ -1,14 +1,8 @@
-use std::{
-    ffi::OsStr,
-    fs,
-    path::{Path, PathBuf},
-    time::Duration,
-};
+use std::{ffi::OsStr, path::Path, time::Duration};
 
 use acacia_script_cs::hosting::hostfxr::Hostfxr;
 
 use super::*;
-use crate::executable_artifact::{ExecutableLocations, acceptance_test_worker};
 use crate::{
     CapabilityPreflightOutcome, FixtureSourceKind, FixtureWorkspace, ProcessContainmentGuarantee, ScenarioExecutionId,
     ScenarioId, ScenarioProcessRegistry, dotnet_tooling::discover_tooling_hostfxr, host_probe::runner_capability,
@@ -31,13 +25,6 @@ fn fixture_workspace() -> FixtureWorkspace {
     )
     .unwrap();
     FixtureWorkspace::copy_from_identity(&identity).unwrap()
-}
-
-fn exact_worker_copy(parent: &Path) -> PathBuf {
-    let source = acceptance_test_worker();
-    let destination = parent.join(ExecutableRole::AcceptanceTest.file_name());
-    fs::copy(source, &destination).unwrap();
-    destination.canonicalize().unwrap()
 }
 
 fn capability_decision() -> CapabilityExecutionDecision {
@@ -98,11 +85,7 @@ fn adapter_hosts_and_runs_one_exact_managed_abi_session() {
     let workspace = fixture_workspace();
     let scenario_root = workspace.scenario_root().to_owned();
     let filesystem_root = workspace.working_root().to_owned();
-    let worker_source_root = tempfile::tempdir().unwrap();
-    let worker = exact_worker_copy(worker_source_root.path());
-    let mut resources = ScenarioAdapterResources::with_executables(
-        ExecutableLocations::default().with(ExecutableRole::AcceptanceTest, worker),
-    );
+    let mut resources = ScenarioAdapterResources::default();
     let adapter = ManagedCoreclrAdapter::install(
         ClockControl::None,
         RandomnessControl::None,

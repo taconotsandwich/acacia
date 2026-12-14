@@ -7,7 +7,7 @@ use crate::{
 };
 
 #[test]
-#[ignore = "requires the staged acceptance test worker and a qualified process containment probe"]
+#[ignore = "requires a qualified process containment probe"]
 fn linked_native_lifecycle_uses_the_qualified_worker_fixture() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../..")

@@ -16,9 +16,7 @@ use super::{
     lifecycle::{SCRIPTED_CHILD_ID, lifecycle_world},
 };
 use crate::{
-    ClockControl, FixedTimestep, RandomnessControl, RuntimePlayAdapter,
-    bounded_file::read_bounded_nofollow_regular_file,
-    executable_artifact::{capture::MAX_SHIPPED_EXECUTABLE_BYTES, hash_bytes},
+    ClockControl, FixedTimestep, RandomnessControl, RuntimePlayAdapter, executable_artifact::CurrentExecutableIdentity,
     scenario::fixed_timestep_seconds,
 };
 
@@ -39,10 +37,7 @@ pub(in crate::scenario) fn run_lifecycle_worker() -> Result<(), String> {
             project_root.join(RESULT_FILE).display()
         ));
     }
-    let worker = capture_code_artifact(
-        std::env::current_exe().map_err(|error| format!("resolve native worker executable: {error}"))?,
-        "native worker executable",
-    )?;
+    let worker = capture_current_code_artifact("native worker executable")?;
     fixture::reset();
 
     let timestep = FixedTimestep::parse("1/60").map_err(|error| error.to_string())?;
@@ -129,30 +124,18 @@ fn canonical_directory(path: PathBuf, label: &str) -> Result<PathBuf, String> {
     Ok(canonical)
 }
 
-fn canonical_file(path: PathBuf, label: &str) -> Result<PathBuf, String> {
-    let canonical = path
-        .canonicalize()
-        .map_err(|error| format!("canonicalize {label} {}: {error}", path.display()))?;
-    if !canonical.is_file() {
-        return Err(format!("{label} {} is not a file", canonical.display()));
-    }
-    Ok(canonical)
-}
-
-fn capture_code_artifact(path: PathBuf, label: &str) -> Result<NativeCodeArtifact, String> {
-    let path = canonical_file(path, label)?;
-    let bytes = read_bounded_nofollow_regular_file(&path, label, MAX_SHIPPED_EXECUTABLE_BYTES, None)
-        .map_err(|error| error.to_string())?;
-    if bytes.is_empty() {
-        return Err(format!("{label} {} is empty", path.display()));
-    }
-    let path_text = path
-        .to_str()
-        .ok_or_else(|| format!("{label} path is not exact UTF-8: {}", path.display()))?;
+fn capture_current_code_artifact(label: &str) -> Result<NativeCodeArtifact, String> {
+    let identity = CurrentExecutableIdentity::current_exe()?;
+    let path_text = identity.canonical_path().to_str().ok_or_else(|| {
+        format!(
+            "{label} path is not exact UTF-8: {}",
+            identity.canonical_path().display()
+        )
+    })?;
     Ok(NativeCodeArtifact {
         path: path_text.to_owned(),
-        byte_length: bytes.len() as u64,
-        sha256: hash_bytes(&bytes).to_string(),
+        byte_length: identity.byte_length(),
+        identity: identity.identity_token(),
     })
 }
 
