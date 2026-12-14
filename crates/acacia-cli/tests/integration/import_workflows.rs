@@ -288,7 +288,8 @@ fn rejected_model_inputs_publish_no_import_state() {
             case.id()
         );
 
-        // Also exercise real worker rejection via project-wide `acacia import` for glTF cases that discovery feeds to the importer.
+        // Project-wide `acacia import` also runs the real worker over the glTF
+        // cases, which discovery hands to the importer, and must reject them.
         if !matches!(case, RejectedCase::UnsupportedExtension) {
             let worker_project_dir = tempfile::tempdir().expect("create worker-rejection tempdir");
             let worker_project = worker_project_dir.path().join("project");

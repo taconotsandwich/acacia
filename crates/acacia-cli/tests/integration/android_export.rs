@@ -50,7 +50,7 @@ fn android_export_builds_valid_apk_bundle() {
 }
 
 #[test]
-#[ignore = "requires connected Android device/emulator (ACACIA_ACCEPTANCE_ANDROID_DEVICE_ID); runs in android.cli-export-device"]
+#[ignore = "needs the Android device in ACACIA_ACCEPTANCE_ANDROID_DEVICE_ID; android.cli-export-device runs it"]
 fn android_export_device_launches_and_renders() {
     let cargo_lock = export_support::CargoLockSnapshot::capture(&support::workspace_root());
     let exported = export_and_assemble_apk("android-cli-export-device");
