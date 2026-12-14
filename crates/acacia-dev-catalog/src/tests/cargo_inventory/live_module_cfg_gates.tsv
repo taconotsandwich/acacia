@@ -54,7 +54,6 @@ acacia-acceptance	integration	runtime_configuration	+package-parity
 acacia-acceptance	integration	runtime_editor_capture	+project-tests
 acacia-acceptance	integration	runtime_hydration	all(+acacia-rendering3d,+package-parity)
 acacia-acceptance	integration	runtime_present	+package-parity
-acacia-acceptance	integration	runtime_ui	+package-parity
 acacia-acceptance	integration	scripting_ffi_readback	all(+acacia-compute,+acacia-rendering)
 acacia-acceptance	integration	shader_library	+acacia-rendering
 acacia-acceptance	integration	shader_scenes	any(+acacia-rendering3d,+acacia-tilemap)
@@ -226,6 +225,7 @@ acacia-tween-ffi	integration	allocations	+dimension-3d
 acacia-tween-ffi	integration	audio	+audio
 acacia-tween-ffi	integration	ffi	+dimension-3d
 acacia-tween-ffi	integration	performance	+dimension-3d
+acacia-ui-editor	integration	runtime_ui	+runtime
 acacia-ui-paint	integration	shader_registry	+shader-authoring
 acacia-vfx-shader-aot	integration	vfx_depth_collision	+acacia-particles3d
 acacia-vfx-shader-aot	integration	vfx_fixture	+acacia-particles3d

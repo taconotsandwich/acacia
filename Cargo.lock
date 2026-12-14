@@ -6115,6 +6115,7 @@ dependencies = [
  "acacia-node",
  "acacia-project",
  "acacia-render",
+ "acacia-rendering-editor",
  "acacia-script-rs",
  "acacia-ui",
  "acacia-ui-api",
