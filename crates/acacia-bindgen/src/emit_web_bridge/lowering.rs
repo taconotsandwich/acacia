@@ -1,15 +1,31 @@
+use std::collections::HashSet;
+
+use crate::loader::ApiModel;
+use crate::schema::{FunctionDesc, ParamDesc, TypeKind, parse_fn_pointer};
+use crate::type_size::parse_fixed_array;
+
+use super::types::{
+    base_type, c_type, fixed_type_align, fixed_type_size, is_pointer, is_scalar_for_wasm, js_scalar_type,
+    single_field_struct_return, web_field_offsets,
+};
+
 #[derive(Debug)]
-struct LoweredParam {
-    c_ty: String,
-    c_name: String,
-    call_arg: String,
-    js: JsParamSpec,
+pub(super) struct LoweredParam {
+    pub(super) c_ty: String,
+    pub(super) c_name: String,
+    pub(super) call_arg: String,
+    pub(super) js: JsParamSpec,
 }
 
 #[derive(Debug)]
-enum JsParamSpec {
-    Scalar { ty: String },
-    ValuePtr { size: usize, align: usize },
+pub(super) enum JsParamSpec {
+    Scalar {
+        ty: String,
+    },
+    ValuePtr {
+        size: usize,
+        align: usize,
+    },
     Pointer(PointerSpec),
     /// A function pointer, which the bridge refuses: managed code and Rust
     /// keep separate function tables in the browser.
@@ -17,24 +33,24 @@ enum JsParamSpec {
 }
 
 #[derive(Debug)]
-struct PointerSpec {
-    inner: String,
-    element_size: usize,
-    align: usize,
-    mutable: bool,
-    pointer_depth: usize,
-    length_param: Option<usize>,
-    length_multiplier: Option<usize>,
-    borrows: Vec<BorrowSpec>,
-    fixed_bytes: Option<usize>,
-    c_string_array: bool,
-    string_out: bool,
-    buffer_release: Option<String>,
-    unsupported: bool,
+pub(super) struct PointerSpec {
+    pub(super) inner: String,
+    pub(super) element_size: usize,
+    pub(super) align: usize,
+    pub(super) mutable: bool,
+    pub(super) pointer_depth: usize,
+    pub(super) length_param: Option<usize>,
+    pub(super) length_multiplier: Option<usize>,
+    pub(super) borrows: Vec<BorrowSpec>,
+    pub(super) fixed_bytes: Option<usize>,
+    pub(super) c_string_array: bool,
+    pub(super) string_out: bool,
+    pub(super) buffer_release: Option<String>,
+    pub(super) unsupported: bool,
 }
 
 #[derive(Debug, Clone)]
-struct BorrowSpec {
+pub(super) struct BorrowSpec {
     pointer_offset: usize,
     length_offset: Option<usize>,
     size: usize,
@@ -42,7 +58,7 @@ struct BorrowSpec {
     borrows: Vec<BorrowSpec>,
 }
 
-fn contains_callback(model: &ApiModel, ty: &str, visited: &mut HashSet<String>) -> bool {
+pub(super) fn contains_callback(model: &ApiModel, ty: &str, visited: &mut HashSet<String>) -> bool {
     let base = base_type(ty);
     if let Some((inner, _)) = parse_fixed_array(base) {
         return contains_callback(model, inner, visited);
@@ -61,7 +77,7 @@ fn contains_callback(model: &ApiModel, ty: &str, visited: &mut HashSet<String>) 
         .any(|field| contains_callback(model, &field.ty, visited))
 }
 
-fn borrowed_fields_js(fields: &[BorrowSpec]) -> String {
+pub(super) fn borrowed_fields_js(fields: &[BorrowSpec]) -> String {
     let values = fields
         .iter()
         .map(|field| {
@@ -87,7 +103,7 @@ fn offset_borrow(mut borrow: BorrowSpec, offset: usize) -> BorrowSpec {
     borrow
 }
 
-fn borrowed_fields(model: &ApiModel, ty: &str) -> Vec<BorrowSpec> {
+pub(super) fn borrowed_fields(model: &ApiModel, ty: &str) -> Vec<BorrowSpec> {
     if let Some((inner, count)) = parse_fixed_array(ty) {
         let children = borrowed_fields(model, inner);
         if children.is_empty() {
@@ -127,18 +143,12 @@ fn borrowed_fields(model: &ApiModel, ty: &str) -> Vec<BorrowSpec> {
         .web_borrows
         .iter()
         .map(|borrow| {
-            let (field, pointer_offset) = fields
-                .iter()
-                .find(|(field, _)| field.name == borrow.pointer)
-                .unwrap();
+            let (field, pointer_offset) = fields.iter().find(|(field, _)| field.name == borrow.pointer).unwrap();
             let base = field.ty.strip_prefix("*const ").unwrap();
-            let length_offset = borrow.length.as_ref().map(|name| {
-                fields
-                    .iter()
-                    .find(|(field, _)| field.name == *name)
-                    .unwrap()
-                    .1
-            });
+            let length_offset = borrow
+                .length
+                .as_ref()
+                .map(|name| fields.iter().find(|(field, _)| field.name == *name).unwrap().1);
             BorrowSpec {
                 pointer_offset: *pointer_offset,
                 length_offset,
@@ -154,16 +164,12 @@ fn borrowed_fields(model: &ApiModel, ty: &str) -> Vec<BorrowSpec> {
             .find(|(candidate, _)| candidate.name == field.name)
             .unwrap()
             .1;
-        borrows.extend(
-            children
-                .into_iter()
-                .map(|borrow| offset_borrow(borrow, offset)),
-        );
+        borrows.extend(children.into_iter().map(|borrow| offset_borrow(borrow, offset)));
     }
     borrows
 }
 
-fn lowered_params(model: &ApiModel, func: &FunctionDesc) -> Vec<LoweredParam> {
+pub(super) fn lowered_params(model: &ApiModel, func: &FunctionDesc) -> Vec<LoweredParam> {
     let mut lowered = Vec::with_capacity(func.params.len());
     for (index, param) in func.params.iter().enumerate() {
         let js = lowered_js_param(model, func, index, param);
@@ -176,24 +182,15 @@ fn lowered_params(model: &ApiModel, func: &FunctionDesc) -> Vec<LoweredParam> {
                 format!("(uintptr_t){}", param.name),
             )
         } else if is_pointer(&param.ty) {
-            (
-                c_type(model, &param.ty),
-                param.name.clone(),
-                param.name.clone(),
-            )
-        } else if let Some((_, field_name, field_ty)) = single_field_struct_return(model, &param.ty)
-        {
+            (c_type(model, &param.ty), param.name.clone(), param.name.clone())
+        } else if let Some((_, field_name, field_ty)) = single_field_struct_return(model, &param.ty) {
             (
                 c_type(model, field_ty),
                 format!("{}_{}", param.name, field_name),
                 format!("{}.{}", param.name, field_name),
             )
         } else if is_scalar_for_wasm(model, &param.ty) {
-            (
-                c_type(model, &param.ty),
-                param.name.clone(),
-                param.name.clone(),
-            )
+            (c_type(model, &param.ty), param.name.clone(), param.name.clone())
         } else {
             (
                 format!("const {}*", c_type(model, &param.ty)),
@@ -211,12 +208,7 @@ fn lowered_params(model: &ApiModel, func: &FunctionDesc) -> Vec<LoweredParam> {
     lowered
 }
 
-fn lowered_js_param(
-    model: &ApiModel,
-    func: &FunctionDesc,
-    index: usize,
-    param: &ParamDesc,
-) -> JsParamSpec {
+pub(super) fn lowered_js_param(model: &ApiModel, func: &FunctionDesc, index: usize, param: &ParamDesc) -> JsParamSpec {
     // The address of a Rust allocation that managed code only holds and hands back: there is
     // nothing to copy, and it means nothing but unchanged.
     if parse_fn_pointer(&param.ty).is_some() {
@@ -245,7 +237,7 @@ fn lowered_js_param(
     JsParamSpec::ValuePtr { size, align }
 }
 
-fn pointer_spec(
+pub(super) fn pointer_spec(
     model: &ApiModel,
     func: &FunctionDesc,
     index: usize,
@@ -264,9 +256,7 @@ fn pointer_spec(
     let string_out = param.ty == "*mut *const u8"
         && matches!(
             func.name.as_str(),
-            "acacia_ui_element_get_text"
-                | "acacia_ui_element_get_attribute"
-                | "acacia_ui_element_get_style"
+            "acacia_ui_element_get_text" | "acacia_ui_element_get_attribute" | "acacia_ui_element_get_style"
         );
     let length_param = if param.web_single_value || param.web_fixed_elements.is_some() {
         None
@@ -290,8 +280,7 @@ fn pointer_spec(
             .position(|candidate| candidate.name == *name)
             .expect("validated web length multiplier")
     });
-    let unsupported =
-        pointer_depth > 1 && !c_string_array && !string_out && param.web_buffer_release.is_none();
+    let unsupported = pointer_depth > 1 && !c_string_array && !string_out && param.web_buffer_release.is_none();
     let borrows = borrowed_fields(model, base);
     let unsupported = unsupported || (mutable && !borrows.is_empty());
     Some(PointerSpec {
@@ -345,10 +334,7 @@ fn string_output_length_param_index(func: &FunctionDesc, index: usize) -> Option
 /// right after it. Without either the pointer addresses one value.
 fn length_param_index(func: &FunctionDesc, index: usize) -> Option<usize> {
     match &func.params[index].web_length {
-        Some(name) => func
-            .params
-            .iter()
-            .position(|candidate| candidate.name == *name),
+        Some(name) => func.params.iter().position(|candidate| candidate.name == *name),
         None => func
             .params
             .get(index + 1)
@@ -386,13 +372,14 @@ pub(crate) fn undeclared_web_length(func: &FunctionDesc, index: usize) -> Option
                 && length_param_index(func, owner) == Some(length)
         })
     };
-    func.params
+    let (before, after) = func.params.split_at(index);
+    before
         .iter()
         .enumerate()
-        .find(|(position, candidate)| {
-            is_length_param(candidate) && (*position > index || !claimed(*position))
-        })
-        .map(|(_, candidate)| candidate.name.as_str())
+        .find(|(position, candidate)| is_length_param(candidate) && !claimed(*position))
+        .map(|(_, candidate)| candidate)
+        .or_else(|| after.iter().find(|candidate| is_length_param(candidate)))
+        .map(|candidate| candidate.name.as_str())
 }
 
 fn fixed_bytes_for_pointer(param: &ParamDesc, inner: &str) -> Option<usize> {

@@ -1,4 +1,3 @@
-    use super::*;
     use crate::loader::ApiModel;
 
     #[test]

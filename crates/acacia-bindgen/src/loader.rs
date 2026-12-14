@@ -339,7 +339,7 @@ impl ApiModel {
                     }
                 }
                 if func.targets.includes_browser()
-                    && let Some(length) = crate::emit_web_bridge::undeclared_web_length(func, index)
+                    && let Some(length) = crate::emit_web_bridge::lowering::undeclared_web_length(func, index)
                 {
                     return Err(LoadError::UndeclaredWebPointerLength {
                         function: func.name.clone(),

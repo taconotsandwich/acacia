@@ -337,3 +337,88 @@ fn a_pointer_with_a_settled_shape_loads() {
         load_params(params).unwrap_or_else(|error| panic!("{params}: {error}"));
     }
 }
+
+#[test]
+fn undeclared_web_length_prefers_earlier_unclaimed_length_over_later_lengths() {
+    use crate::loader::LoadError::UndeclaredWebPointerLength;
+
+    let error = load_params(concat!(
+        r#"{ name = "cap", type = "i32" }, "#,
+        r#"{ name = "points", type = "*const u32" }, "#,
+        r#"{ name = "tag", type = "i32" }, "#,
+        r#"{ name = "len", type = "i32" }"#,
+    ))
+    .err()
+    .unwrap();
+    assert!(
+        matches!(error, UndeclaredWebPointerLength { ref length, .. } if length == "cap"),
+        "{error}"
+    );
+
+    let error = load_params(concat!(
+        r#"{ name = "first", type = "*const u32" }, "#,
+        r#"{ name = "first_len", type = "i32" }, "#,
+        r#"{ name = "points", type = "*const u32" }, "#,
+        r#"{ name = "tag", type = "i32" }, "#,
+        r#"{ name = "len", type = "i32" }"#,
+    ))
+    .err()
+    .unwrap();
+    assert!(
+        matches!(error, UndeclaredWebPointerLength { ref length, .. } if length == "len"),
+        "{error}"
+    );
+}
+
+#[test]
+fn nested_non_string_pointer_is_marked_unsupported_and_refused() {
+    let model = ApiModel::load_str(
+        r#"
+[[types]]
+name = "u32"
+kind = "primitive"
+
+[[functions]]
+name = "acacia_nested_pointer"
+returns = "void"
+params = [
+    { name = "out_ptr", type = "*mut *const u32" },
+]
+"#,
+    )
+    .unwrap();
+
+    let mut script = emit_web_bridge_js(&model);
+    let spec = js_function_spec(&script, "acacia_nested_pointer");
+    assert!(
+        spec.contains(
+            concat!(
+                r#"{ kind: "ptr", inner: "u32", size: 4, align: 4, "#,
+                r#"mutable: true, pointerDepth: 2, lengthParam: null, unsupported: true },"#,
+            )
+        ),
+        "{spec}"
+    );
+
+    script.push_str(
+        r#"
+let called = false;
+const rust = {
+  memory: { buffer: new ArrayBuffer(4096) },
+  acacia_web_bridge_alloc() { return 512; },
+  acacia_web_bridge_free() {},
+  acacia_nested_pointer() { called = true; },
+};
+const bridge = installAcaciaWebBridge(rust);
+let message = 'the call succeeded';
+try {
+  bridge.invoke('acacia_nested_pointer', () => new Uint8Array(4096), () => 0, () => {}, [64]);
+} catch (error) {
+  message = error.message;
+}
+if (!message.includes('does not support browser call acacia_nested_pointer')) throw new Error(message);
+if (called) throw new Error('the refused call reached Rust');
+"#,
+    );
+    run_js_module(&script);
+}

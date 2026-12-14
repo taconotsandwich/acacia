@@ -1,4 +1,10 @@
-fn c_helper_return_type(model: &ApiModel, ty: &str) -> String {
+use std::fmt::Write as _;
+
+use crate::loader::ApiModel;
+use crate::schema::{TypeKind, parse_asset_ref, parse_fn_pointer};
+use crate::type_size::{FieldSize, field_alignment, field_size, parse_fixed_array, primitive_size, to_snake_case};
+
+pub(super) fn c_helper_return_type(model: &ApiModel, ty: &str) -> String {
     if is_callback(model, ty) {
         return "uint32_t".into();
     }
@@ -26,10 +32,7 @@ fn c_helper_return_type(model: &ApiModel, ty: &str) -> String {
     c_type(model, ty)
 }
 
-fn single_field_struct_return<'a>(
-    model: &'a ApiModel,
-    ty: &'a str,
-) -> Option<(String, &'a str, &'a str)> {
+pub(super) fn single_field_struct_return<'a>(model: &'a ApiModel, ty: &'a str) -> Option<(String, &'a str, &'a str)> {
     let def = model.types.iter().find(|candidate| candidate.name == ty)?;
     if def.kind != TypeKind::Struct || def.fields.len() != 1 {
         return None;
@@ -41,7 +44,7 @@ fn single_field_struct_return<'a>(
     Some((c_named_type(ty), field.name.as_str(), field.ty.as_str()))
 }
 
-fn is_scalar_for_wasm(model: &ApiModel, ty: &str) -> bool {
+pub(super) fn is_scalar_for_wasm(model: &ApiModel, ty: &str) -> bool {
     if primitive_size(ty).is_some() || ty == "usize" || ty == "void" || is_callback(model, ty) {
         return true;
     }
@@ -51,7 +54,7 @@ fn is_scalar_for_wasm(model: &ApiModel, ty: &str) -> bool {
         .any(|candidate| candidate.name == ty && candidate.kind == TypeKind::Enum)
 }
 
-fn fixed_type_size(model: &ApiModel, ty: &str) -> Option<usize> {
+pub(super) fn fixed_type_size(model: &ApiModel, ty: &str) -> Option<usize> {
     if parse_asset_ref(ty).is_some() {
         return Some(16);
     }
@@ -61,11 +64,7 @@ fn fixed_type_size(model: &ApiModel, ty: &str) -> Option<usize> {
     match field_size(ty, &model.types) {
         FieldSize::Fixed(size) if size > 0 => Some(size),
         FieldSize::Fixed(_) if ty == "void" => Some(0),
-        FieldSize::PlatformDependent
-            if is_pointer(ty) || ty == "usize" || is_callback(model, ty) =>
-        {
-            Some(4)
-        }
+        FieldSize::PlatformDependent if is_pointer(ty) || ty == "usize" || is_callback(model, ty) => Some(4),
         FieldSize::PlatformDependent => {
             let fields = web_field_offsets(model, ty)?;
             let (last, offset) = fields.last()?;
@@ -76,7 +75,7 @@ fn fixed_type_size(model: &ApiModel, ty: &str) -> Option<usize> {
     }
 }
 
-fn fixed_type_align(model: &ApiModel, ty: &str) -> usize {
+pub(super) fn fixed_type_align(model: &ApiModel, ty: &str) -> usize {
     if ty == "usize" || is_pointer(ty) || is_callback(model, ty) {
         return 4;
     }
@@ -98,7 +97,7 @@ fn fixed_type_align(model: &ApiModel, ty: &str) -> usize {
     field_alignment(ty, &model.types).max(1)
 }
 
-fn web_field_offsets<'a>(
+pub(super) fn web_field_offsets<'a>(
     model: &'a ApiModel,
     ty: &str,
 ) -> Option<Vec<(&'a crate::schema::FieldDesc, usize)>> {
@@ -116,21 +115,13 @@ fn web_field_offsets<'a>(
     Some(fields)
 }
 
-fn c_type(model: &ApiModel, ty: &str) -> String {
+pub(super) fn c_type(model: &ApiModel, ty: &str) -> String {
     if parse_asset_ref(ty).is_some() {
         return "acacia_asset_ref_t".to_string();
     }
     if let Some(callback) = parse_fn_pointer(ty) {
-        let params: Vec<String> = callback
-            .params
-            .iter()
-            .map(|param| c_type(model, param))
-            .collect();
-        return format!(
-            "{} (*)({})",
-            c_type(model, callback.returns),
-            params.join(", ")
-        );
+        let params: Vec<String> = callback.params.iter().map(|param| c_type(model, param)).collect();
+        return format!("{} (*)({})", c_type(model, callback.returns), params.join(", "));
     }
     if let Some(inner) = ty.strip_prefix("*const *const ") {
         return format!("const {}* const*", c_type(model, inner));
@@ -160,7 +151,7 @@ fn c_type(model: &ApiModel, ty: &str) -> String {
     c_named_type(ty)
 }
 
-fn c_scalar_type(ty: &str) -> &'static str {
+pub(super) fn c_scalar_type(ty: &str) -> &'static str {
     c_scalar_type_opt(ty).unwrap_or("int32_t")
 }
 
@@ -181,11 +172,11 @@ fn c_scalar_type_opt(ty: &str) -> Option<&'static str> {
     }
 }
 
-fn c_named_type(ty: &str) -> String {
+pub(super) fn c_named_type(ty: &str) -> String {
     format!("acacia_{}_t", to_snake_case(ty))
 }
 
-fn js_scalar_type(model: &ApiModel, ty: &str) -> String {
+pub(super) fn js_scalar_type(model: &ApiModel, ty: &str) -> String {
     if let Some((_, _, field_ty)) = single_field_struct_return(model, ty) {
         return js_scalar_type(model, field_ty);
     }
@@ -204,7 +195,7 @@ fn js_scalar_type(model: &ApiModel, ty: &str) -> String {
     }
 }
 
-fn is_pointer(ty: &str) -> bool {
+pub(super) fn is_pointer(ty: &str) -> bool {
     ty.starts_with("*const ") || ty.starts_with("*mut ")
 }
 
@@ -215,7 +206,7 @@ fn is_callback(model: &ApiModel, ty: &str) -> bool {
         .any(|candidate| candidate.name == ty && candidate.kind == TypeKind::Callback)
 }
 
-fn base_type(ty: &str) -> &str {
+pub(super) fn base_type(ty: &str) -> &str {
     let mut base = ty;
     loop {
         if let Some(inner) = base.strip_prefix("*const ") {
@@ -228,7 +219,7 @@ fn base_type(ty: &str) -> &str {
     }
 }
 
-fn field_named_base(ty: &str) -> Option<&str> {
+pub(super) fn field_named_base(ty: &str) -> Option<&str> {
     let mut base = base_type(ty);
     if let Some((inner, _)) = parse_fixed_array(base) {
         base = inner;
@@ -240,7 +231,7 @@ fn field_named_base(ty: &str) -> Option<&str> {
     }
 }
 
-fn js_string(value: &str) -> String {
+pub(super) fn js_string(value: &str) -> String {
     let mut out = String::from("\"");
     for ch in value.chars() {
         match ch {

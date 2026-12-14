@@ -1,3 +1,6 @@
+use super::emitters::{emit_web_bridge_c, emit_web_bridge_js};
+use super::lowering::{JsParamSpec, PointerSpec, lowered_js_param, pointer_spec};
+
 include!("emission.rs");
 include!("runtime.rs");
 include!("web_manifest.rs");

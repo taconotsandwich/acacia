@@ -12,8 +12,14 @@ pub(super) fn write_web_bridge_artifacts(ctx: &BuildContext) -> Result<(PathBuf,
     let js_path = bridge_dir.join("acacia_web_bridge.js");
     let host_js_path = bridge_dir.join("acacia_web_host.js");
     let browser_exports_cs_path = bridge_dir.join("AcaciaBrowserExports.g.cs");
-    std::fs::write(&c_path, acacia_bindgen::emit_web_bridge::emit_web_bridge_c(&model))?;
-    std::fs::write(&js_path, acacia_bindgen::emit_web_bridge::emit_web_bridge_js(&model))?;
+    std::fs::write(
+        &c_path,
+        acacia_bindgen::emit_web_bridge::emitters::emit_web_bridge_c(&model),
+    )?;
+    std::fs::write(
+        &js_path,
+        acacia_bindgen::emit_web_bridge::emitters::emit_web_bridge_js(&model),
+    )?;
     std::fs::write(&host_js_path, "export {};\n")?;
     std::fs::write(
         &browser_exports_cs_path,
@@ -71,3 +77,7 @@ namespace Acacia.Engine
         },
     )
 }
+
+#[cfg(test)]
+#[path = "../tests/build/web_bridge.rs"]
+mod tests;
