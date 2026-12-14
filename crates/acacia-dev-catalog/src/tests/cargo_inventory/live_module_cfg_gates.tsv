@@ -74,7 +74,6 @@ acacia-acceptance	integration	ui_video_source	all(+acacia-ui,+acacia-video)
 acacia-acceptance	integration	uniform_sky	+acacia-rendering3d
 acacia-acceptance	integration	video_presentation	all(+acacia-editor,+acacia-video)
 acacia-acceptance	integration	water_physics3d	all(+acacia-physics3d,+acacia-water)
-acacia-acceptance	integration	world_view_editor_rendering3d	all(+acacia-editor,+acacia-rendering3d,+world-view-tests)
 acacia-acceptance	integration	world_view_rendering2d_environment3d	all(+acacia-environment3d,+acacia-rendering2d,+world-view-environment3d-tests,+world-view-rendering2d-tests)
 acacia-acceptance	integration	world_view_rendering2d_post	all(+acacia-post,+acacia-rendering2d,+world-view-post-tests,+world-view-rendering2d-tests)
 acacia-acceptance	integration	world_view_rendering2d_ui	all(+acacia-rendering2d,+acacia-ui,+world-view-rendering2d-tests)
@@ -106,6 +105,7 @@ acacia-cli	integration	editor_sessions	+editor
 acacia-cli	integration	project_test_process	all(+scripting-rs,+test)
 acacia-dylib	integration	native_importer_provenance	+native-importer
 acacia-ecs	integration	transform_2d	+dimension-2d
+acacia-editor	integration	authored_renderer	+import-worker-fixtures
 acacia-editor	integration	control_parity	+import-worker-fixtures
 acacia-fbx	integration	mesh_feature	+mesh
 acacia-fbx	integration	no_mesh_feature	-mesh

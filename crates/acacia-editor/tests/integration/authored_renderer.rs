@@ -1,7 +1,6 @@
 use acacia_binary::Table;
 use acacia_render::config::compile_authored_renderer;
 
-#[cfg(feature = "acacia-editor")]
 #[test]
 fn editor_default_3d_renderer_document_compiles() {
     crate::initialize_editor_registry();

@@ -419,13 +419,6 @@ mod world_view_rendering3d_animation3d;
 
 #[cfg(all(
     feature = "world-view-tests",
-    feature = "acacia-editor",
-    feature = "acacia-rendering3d"
-))]
-mod world_view_editor_rendering3d;
-
-#[cfg(all(
-    feature = "world-view-tests",
     feature = "acacia-tweening",
     feature = "acacia-rendering3d"
 ))]
