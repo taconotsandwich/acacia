@@ -1,4 +1,4 @@
-use std::f32::consts::PI;
+use std::f32::consts::{PI, TAU};
 
 use glam::Vec2;
 
@@ -167,4 +167,31 @@ fn tail_variance_integrates_the_omega_to_minus_five_tail() {
         (infinite_tail - expected_infinite).abs() < 1e-4 * expected_infinite,
         "{infinite_tail} against {expected_infinite}"
     );
+}
+
+#[test]
+fn spreading_wraps_angles_periodically_around_the_circle() {
+    let sea = open_sea();
+    let omega = 1.3 * sea.peak_frequency();
+    let beta = 2.28 * 1.3_f32.powf(-1.3);
+    let expected_at = |angle: f32| {
+        let sech = 1.0 / (beta * angle).cosh();
+        beta / (2.0 * (beta * PI).tanh()) * sech * sech
+    };
+    for (wrapped, base) in [
+        (0.4, 0.4),
+        (1.0, 1.0),
+        (1.5 * PI, -0.5 * PI),
+        (2.5 * PI, 0.5 * PI),
+        (-2.5 * PI, -0.5 * PI),
+        (1.0 + TAU, 1.0),
+        (1.0 - TAU, 1.0),
+    ] {
+        let actual = sea.spreading(omega, wrapped);
+        let expected = expected_at(base);
+        assert!(
+            (actual - expected).abs() < 1e-5,
+            "angle {wrapped} vs {base}: {actual} against {expected}"
+        );
+    }
 }
