@@ -152,3 +152,39 @@ fn raw_runtime_replacement_does_not_charge_the_new_instance_for_old_dispatch() {
         assert_eq!(TweenPlugin::get_statistics(&world), Default::default());
     }
 }
+
+#[test]
+fn scaled_child_sequence_callbacks_fire_once_across_advances() {
+    let mut world = World::new();
+    let calls = Arc::new(AtomicUsize::new(0));
+    let fired = calls.clone();
+    let child = TweenClip::delay(1.)
+        .unwrap()
+        .append(TweenClip::callback(move |_| {
+            fired.fetch_add(1, Ordering::Relaxed);
+        }))
+        .unwrap()
+        .append(TweenClip::delay(1.).unwrap())
+        .unwrap()
+        .with(TweenSettings {
+            time_scale: 2.,
+            ..Default::default()
+        })
+        .unwrap();
+    TweenClip::sequence()
+        .append(child)
+        .unwrap()
+        .with(TweenSettings {
+            clock: TweenClock::Manual,
+            ..Default::default()
+        })
+        .unwrap()
+        .play(&mut world)
+        .unwrap();
+    TweenPlugin::advance_manual(&mut world, 0.6).unwrap();
+    assert!(TweenPlugin::drain_callbacks(&mut world).failures.is_empty());
+    assert_eq!(calls.load(Ordering::Relaxed), 1);
+    TweenPlugin::advance_manual(&mut world, 0.2).unwrap();
+    assert!(TweenPlugin::drain_callbacks(&mut world).failures.is_empty());
+    assert_eq!(calls.load(Ordering::Relaxed), 1);
+}

@@ -76,3 +76,20 @@ fn recycled_storage_releases_captures_while_old_waits_stay_settled() {
     drop(world);
     assert_eq!(settled(&mut wait).outcome, TweenOutcome::Killed);
 }
+
+#[test]
+fn take_nodes_reduces_retained_bytes_by_node_capacity_bytes() {
+    let mut pool = StoragePool::new(4, 16);
+    let storage = Storage {
+        nodes: Vec::with_capacity(4),
+        times: Vec::with_capacity(2),
+        ..Default::default()
+    };
+    let expected_times_bytes = storage.times.capacity() * size_of::<Option<NodeTime>>();
+    pool.restore(storage);
+    let nodes = pool.take_nodes();
+    assert_eq!(nodes.capacity(), 4);
+    assert_eq!(pool.retained_bytes, expected_times_bytes);
+    let _ = pool.take_group();
+    assert_eq!(pool.retained_bytes, 0);
+}

@@ -90,6 +90,7 @@ pub(super) fn child_nodes(nodes: &[Node], parent: usize) -> impl Iterator<Item =
     })
 }
 
+#[cfg(feature = "material")]
 pub(super) fn prepare_targets(nodes: &mut [Node], world: &mut World) -> Result<(), TweenError> {
     for node in nodes {
         if let NodeContent::Leaf {
@@ -189,6 +190,7 @@ impl Playback {
             .filter(|node| matches!(&node.content, NodeContent::Leaf { target, .. } if target.output().is_some()))
             .count()
     }
+    #[cfg(feature = "material")]
     pub(super) fn prepare_targets(&mut self, world: &mut World) -> Result<(), TweenError> {
         prepare_targets(&mut self.nodes, world)
     }

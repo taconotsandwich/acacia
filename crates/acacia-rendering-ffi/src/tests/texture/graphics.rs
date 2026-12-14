@@ -33,6 +33,25 @@ fn build_blit_pixels_handles_dimensions_offsets_and_formats() {
 }
 
 #[test]
+fn build_blit_pixels_maps_source_columns_across_wider_textures() {
+    let src = [
+        10, 0, 0, 255, // x=0
+        0, 20, 0, 255, // x=1
+        0, 0, 30, 255, // x=2
+        40, 50, 60, 255, // x=3
+    ];
+    let (same, bpp) = build_blit_pixels(&src, 4, 1, RuntimeTextureFormat::RGBA8, 4, 1, TextureFormat::Rgba8Unorm)
+        .expect("4x1 Rgba8Unorm blit");
+    assert_eq!(bpp, 4);
+    assert_eq!(same, src);
+
+    let (downscaled, bpp) = build_blit_pixels(&src, 4, 1, RuntimeTextureFormat::RGBA8, 2, 1, TextureFormat::Rgba8Unorm)
+        .expect("4x1 to 2x1 Rgba8Unorm blit");
+    assert_eq!(bpp, 4);
+    assert_eq!(downscaled, [10, 0, 0, 255, 0, 0, 30, 255]);
+}
+
+#[test]
 fn read_runtime_texture_pixel_covers_rgb8_rg8_and_bounds() {
     let rgb = [10, 51, 200, 0];
     let p_rgb = read_runtime_texture_pixel(&rgb, 1, 1, RuntimeTextureFormat::RGB8, 0, 0).expect("1x1 RGB8");

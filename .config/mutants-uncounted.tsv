@@ -108,7 +108,9 @@ acacia-render3d	crates/acacia-render3d/src/indirect.rs:119:9: replace <impl Indi
 acacia-render3d	crates/acacia-render3d/src/skinned_mesh/feature.rs:49:9: replace <impl RenderFeature for SkinnedMeshDeformFeature>::build with ()	device	needs SkinnedMeshDeformerGpu, built from the baked deform shaders on a GpuDevice
 acacia-render3d	crates/acacia-render3d/src/skinned_mesh/gpu.rs:467:9: replace SkinnedMeshGpuStore::get_current -> Option<GpuBufferId> with None	device	GPU skinning buffers
 acacia-render3d	crates/acacia-render3d/src/skinned_mesh/static_morph.rs:356:5: replace build_static_entry -> Option<StaticMorphEntry> with None	device	takes a GpuDevice and the deformer pipelines built from baked shaders
+acacia-rendering-ffi	crates/acacia-rendering-ffi/src/graphics.rs:236:5: replace encode_snapshot -> Result<Vec<u8>, serde_json::Error> with Ok(vec![1])	device	encodes GraphicsRuntimeInfo, which acacia-gpu builds only from a live GpuDevice
 acacia-rendering-ffi	crates/acacia-rendering-ffi/src/texture/graphics.rs:240:23: replace | with ^ in f32_to_f16_le_bytes	equivalent	the left operand holds bits 15 and 14-10, the right only bit 9: disjoint bits
+acacia-rendering-ffi	crates/acacia-rendering-ffi/src/texture/image.rs:86:30: replace || with && in create	device	the texture size limit check runs only with a GpuDevice in the world
 acacia-rhi-ash	crates/acacia-rhi-ash/src/vulkan/adapter.rs:239:9: replace | with ^ in project_adapter_info	equivalent	GraphicsFeatures flags are disjoint bits, so | and ^ build the same mask
 acacia-rhi-ash	crates/acacia-rhi-ash/src/vulkan/barriers/mapping.rs:149:64: replace | with ^ in texture_mapping	equivalent	vk::AccessFlags flags are disjoint bits, so | and ^ build the same mask
 acacia-rhi-wgpu	crates/acacia-rhi-wgpu/src/surface.rs:118:16: delete ! in WgpuDevice::configure_surface_impl	device	needs a display-backed surface that reports its capabilities; the noop backend reports none

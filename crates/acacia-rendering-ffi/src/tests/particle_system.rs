@@ -9,8 +9,8 @@ use acacia_scripting_core::{
 };
 use acacia_vfx::unstable::component_kit::{EmitterCore, ParticleSystemComponent};
 use acacia_vfx::{
-    EmitParams, EmitterState, FinishedAction, ParameterOverrides, Particle, ParticleBackend, ParticleEffect, SeedMode,
-    StopBehavior,
+    EmitParams, EmitterState, FinishedAction, ParameterDecl, ParameterOverrides, Particle, ParticleBackend,
+    ParticleEffect, SeedMode, StopBehavior,
 };
 use glam::{Quat, Vec3};
 
@@ -156,6 +156,148 @@ fn particle_system_stop_clear_and_emit_with_flag_checks_work() {
         assert_eq!(status.state, 2);
         assert_eq!(status.pending_emit, 0);
         assert_eq!(status.particle_count, 0);
+    })
+    .expect("no world is bound");
+}
+
+#[test]
+fn particle_system_set_rejects_non_finite_and_negative_simulation_speeds() {
+    let mut world = World::new();
+    world.register_component::<TestCpuSystem>("TestCpuSystem");
+    world.register_component::<TestGpuSystem>("TestGpuSystem");
+    let m = meta();
+
+    enter_world(&mut world, |scope| {
+        let entity = acacia_entity_create();
+        scope.with_mut(|world| {
+            world.add_component(Entity::from(entity), TestCpuSystem::default());
+        });
+
+        let valid = FfiParticleSystem {
+            effect: [0; 16],
+            seed: 3,
+            max_particles: 8,
+            sorting_order: 1,
+            simulation_speed: 0.0,
+            seed_mode: 0,
+            auto_play: 1,
+            finished_action: 0,
+        };
+        assert_eq!(
+            particle_system_set::<TestCpuSystem, TestGpuSystem>(&m, entity, CPU, In::from(&valid)),
+            StatusCode::Ok
+        );
+
+        for bad in [-1.0_f32, f32::NAN, f32::INFINITY] {
+            let invalid = FfiParticleSystem {
+                simulation_speed: bad,
+                ..valid
+            };
+            assert_eq!(
+                particle_system_set::<TestCpuSystem, TestGpuSystem>(&m, entity, CPU, In::from(&invalid)),
+                StatusCode::InvalidArgument,
+                "simulation_speed={bad:?} must be rejected"
+            );
+        }
+
+        let mut after = FfiParticleSystem {
+            effect: [1; 16],
+            seed: 0,
+            max_particles: 0,
+            sorting_order: -1,
+            simulation_speed: -5.0,
+            seed_mode: 9,
+            auto_play: 9,
+            finished_action: 9,
+        };
+        assert_eq!(
+            particle_system_get::<TestCpuSystem, TestGpuSystem>(&m, entity, CPU, Out::from(&mut after)),
+            StatusCode::Ok
+        );
+        assert_eq!(after.simulation_speed, 0.0);
+    })
+    .expect("no world is bound");
+}
+
+#[test]
+fn particle_system_get_parameter_encodes_declared_float_values() {
+    let mut world = World::new();
+    world.register_component::<TestCpuSystem>("TestCpuSystem");
+    world.register_component::<TestGpuSystem>("TestGpuSystem");
+    let m = meta();
+
+    let mut effect = ParticleEffect::default();
+    effect
+        .parameters
+        .push(ParameterDecl::new("intensity", Value::from_f32(1.25)));
+
+    enter_world(&mut world, |scope| {
+        let entity = acacia_entity_create();
+        scope.with_mut(|world| {
+            let mut cpu = TestCpuSystem::default();
+            system::simulate_step(&mut cpu, &effect, 0.0, Vec3::ZERO, Quat::IDENTITY);
+            world.add_component(Entity::from(entity), cpu);
+        });
+
+        let name = "intensity";
+        let mut out = FfiParticleParameterValue {
+            x: 0.0,
+            y: 0.0,
+            z: 0.0,
+            w: 0.0,
+            int_value: 0,
+            kind: 0,
+        };
+        // SAFETY: `name` holds `name.len()` readable UTF-8 bytes.
+        let status = unsafe {
+            particle_system_get_parameter::<TestCpuSystem, TestGpuSystem>(
+                &m,
+                entity,
+                CPU,
+                name.as_ptr(),
+                name.len() as i32,
+                Out::from(&mut out),
+            )
+        };
+        assert_eq!(status, StatusCode::Ok);
+        assert_eq!(out.kind, SHAPE_FLOAT);
+        assert_eq!(out.x, 1.25);
+
+        let override_val = FfiParticleParameterValue {
+            x: 3.5,
+            y: 0.0,
+            z: 0.0,
+            w: 0.0,
+            int_value: 0,
+            kind: SHAPE_FLOAT,
+        };
+        // SAFETY: `name` holds `name.len()` readable UTF-8 bytes.
+        let status = unsafe {
+            particle_system_set_parameter::<TestCpuSystem, TestGpuSystem>(
+                &m,
+                entity,
+                CPU,
+                name.as_ptr(),
+                name.len() as i32,
+                In::from(&override_val),
+            )
+        };
+        assert_eq!(status, StatusCode::Ok);
+
+        // SAFETY: `name` holds `name.len()` readable UTF-8 bytes.
+        let status = unsafe {
+            particle_system_get_parameter::<TestCpuSystem, TestGpuSystem>(
+                &m,
+                entity,
+                CPU,
+                name.as_ptr(),
+                name.len() as i32,
+                Out::from(&mut out),
+            )
+        };
+        assert_eq!(status, StatusCode::Ok);
+        assert_eq!(out.kind, SHAPE_FLOAT);
+        assert_eq!(out.x, 3.5);
     })
     .expect("no world is bound");
 }

@@ -54,8 +54,9 @@ pub(crate) fn play(world: &mut World, clip: &TweenClip, bindings: &TweenBindings
     } else {
         Ok(())
     }
-    .and_then(|()| claim_capacity(world, counts))
-    .and_then(|reservation| {
+    .and_then(|()| claim_capacity(world, counts));
+    #[cfg(feature = "material")]
+    let claimed = claimed.and_then(|reservation| {
         // Admission reserves a root only. Targets are claimed when their leaf
         // activates; future children cannot replace existing writers.
         playback.prepare_targets(world)?;
@@ -90,7 +91,7 @@ pub(super) fn begin_sequence(world: &mut World) -> Result<Vec<Node>, TweenError>
 
 /// Plays a sequence whose nodes were resolved as they were added. The root takes
 /// over that list as it is, so nothing is compiled or copied per node here.
-pub(super) fn play_sequence(world: &mut World, mut nodes: Vec<Node>) -> Result<TweenHandle, TweenError> {
+pub(super) fn play_sequence(world: &mut World, nodes: Vec<Node>) -> Result<TweenHandle, TweenError> {
     let facts = TargetFacts::of_nodes(&nodes);
     let epoch = world.structural_epoch();
     let mut live = runtime(world);
@@ -108,16 +109,20 @@ pub(super) fn play_sequence(world: &mut World, mut nodes: Vec<Node>) -> Result<T
         markers: 0,
         outputs: facts.outputs,
     };
-    let mut live = if take_headroom(live, counts) {
+    let live = if take_headroom(live, counts) {
         live
     } else {
         claim_budget(world, counts)?
     };
     let reservation = reserve_root(live, counts)?;
-    if facts.needs_preparing {
+    #[cfg(feature = "material")]
+    let (nodes, live) = if facts.needs_preparing {
+        let mut nodes = nodes;
         playback::prepare_targets(&mut nodes, world)?;
-        live = runtime(world);
-    }
+        (nodes, runtime(world))
+    } else {
+        (nodes, live)
+    };
     let sequence = live.sequence;
     let storage = live.storage.take_group();
     let Some((id, slot)) = live.playbacks.emplace() else {
@@ -155,7 +160,7 @@ pub(crate) fn play_node(
             effect,
             ..
         } => {
-            let (mut target, mut restore_target, baseline) =
+            let (target, restore_target, baseline) =
                 playback::resolve_leaf(world, target, kind, from.as_ref(), &to, effect, false)?;
             let counts = RootCounts {
                 is_sequence: false,
@@ -166,9 +171,14 @@ pub(crate) fn play_node(
                 preview::check_target_conflicts(world, &target)?;
             }
             let reservation = claim_capacity(world, counts)?;
-            target.prepare(world)?;
-            if let Some(restore_target) = &mut restore_target {
-                restore_target.prepare(world)?;
+            #[cfg(feature = "material")]
+            let (mut target, mut restore_target) = (target, restore_target);
+            #[cfg(feature = "material")]
+            {
+                target.prepare(world)?;
+                if let Some(restore_target) = &mut restore_target {
+                    restore_target.prepare(world)?;
+                }
             }
             let epoch = world.structural_epoch();
             let live = runtime(world);

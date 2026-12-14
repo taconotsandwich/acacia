@@ -214,6 +214,7 @@ pub(in crate::runtime) struct TargetFacts {
     guarded: bool,
     sensitive: bool,
     warps: bool,
+    #[cfg(feature = "material")]
     pub(in crate::runtime) needs_preparing: bool,
     field_writers: usize,
     leaves: usize,
@@ -229,6 +230,7 @@ impl TargetFacts {
                 guarded: target.is_guarded_by_structure(),
                 sensitive: target.is_value_sensitive(),
                 warps: false,
+                #[cfg(feature = "material")]
                 needs_preparing: target.needs_preparing(),
                 field_writers: usize::from(target.writes_a_field()),
                 leaves: 1,
@@ -239,6 +241,7 @@ impl TargetFacts {
                 guarded: true,
                 sensitive: false,
                 warps: false,
+                #[cfg(feature = "material")]
                 needs_preparing: false,
                 field_writers: 0,
                 leaves: 0,
@@ -255,7 +258,10 @@ impl TargetFacts {
             all.guarded &= facts.guarded;
             all.sensitive |= facts.sensitive;
             all.warps |= node.warp.is_some();
-            all.needs_preparing |= facts.needs_preparing;
+            #[cfg(feature = "material")]
+            {
+                all.needs_preparing |= facts.needs_preparing;
+            }
             all.field_writers += facts.field_writers;
             all.leaves += facts.leaves;
             all.outputs += facts.outputs;

@@ -99,3 +99,36 @@ fn incremental_vec4_output_accumulates_cycle_displacement() {
     assert_eq!(TweenPlugin::drain_callbacks(&mut world).invoked, 1);
     assert_eq!(*value.lock().unwrap(), glam::Vec4::new(5., 10., 15., 20.));
 }
+
+#[test]
+fn incremental_vec4_output_subtracts_nonzero_origin_from_cycle_displacement() {
+    use acacia_tween::{TweenPlugin, TweenTarget};
+    use std::sync::{Arc, Mutex};
+    let mut world = World::new();
+    let value = Arc::new(Mutex::new(glam::Vec4::ZERO));
+    let capture = value.clone();
+    let target = TweenTarget::output(glam::Vec4::ZERO, move |_, v| *capture.lock().unwrap() = v).unwrap();
+    TweenClip::sequence()
+        .append(
+            TweenClip::from_to(
+                target,
+                glam::Vec4::new(1., 2., 3., 4.),
+                glam::Vec4::new(3., 6., 9., 12.),
+                1.,
+                Default::default(),
+            )
+            .unwrap(),
+        )
+        .unwrap()
+        .with(TweenSettings {
+            repeat: TweenRepeat::incremental(3).unwrap(),
+            clock: TweenClock::Manual,
+            ..Default::default()
+        })
+        .unwrap()
+        .play(&mut world)
+        .unwrap();
+    runtime::advance(&mut world, 1.5, TweenClock::Manual, TweenUpdatePhase::Update).unwrap();
+    assert_eq!(TweenPlugin::drain_callbacks(&mut world).invoked, 1);
+    assert_eq!(*value.lock().unwrap(), glam::Vec4::new(4., 8., 12., 16.));
+}

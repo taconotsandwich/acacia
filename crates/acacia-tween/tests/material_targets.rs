@@ -10,7 +10,7 @@ use acacia_material::{AuthoredMaterialOverrideStore, AuthoredMaterialStore, Mate
 use acacia_render::material::{MaterialPropertyKind as Kind, material_property_key};
 use acacia_render3d::MaterialId;
 use acacia_tween::{
-    TweenBindings, TweenClip, TweenClock, TweenError, TweenOutcome, TweenPlugin, TweenPreview, TweenSettings,
+    Tween, TweenBindings, TweenClip, TweenClock, TweenError, TweenOutcome, TweenPlugin, TweenPreview, TweenSettings,
     TweenTarget, TweenUpdatePhase, runtime,
 };
 use glam::Vec4;
@@ -499,4 +499,33 @@ fn unlit_lit_and_stylized_fields_work_and_alpha_mode_changes_invalidate_cutoff_t
             .alpha_mode,
         AlphaMode::Blend
     );
+}
+
+#[test]
+fn one_shot_sequence_prepares_authored_material_override_store() {
+    let mut world = World::new();
+    let (_, id) = scene::install(&mut world);
+    let handle = Tween::sequence(&mut world)
+        .unwrap()
+        .append(
+            TweenTarget::material_float(id, "roughness").unwrap(),
+            1.,
+            1.,
+            Default::default(),
+        )
+        .unwrap()
+        .play()
+        .unwrap();
+    assert!(
+        world
+            .get_resource::<AuthoredMaterialOverrideStore>()
+            .unwrap()
+            .get(id)
+            .is_none()
+    );
+    tick(&mut world, 0.5);
+    assert_eq!(roughness(&world, id, true), 0.625);
+    world.insert_resource(AuthoredMaterialOverrideStore::new());
+    tick(&mut world, 0.1);
+    assert_eq!(reported_outcome(&mut world, &handle), TweenOutcome::BindingInvalidated);
 }

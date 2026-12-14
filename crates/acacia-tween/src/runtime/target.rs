@@ -150,11 +150,13 @@ impl ResolvedTarget {
     }
 
     /// Whether `prepare` has anything to do.
+    #[cfg(feature = "material")]
     #[inline(always)]
     pub(super) fn needs_preparing(&self) -> bool {
         matches!(self.access, TargetAccess::Source(_) | TargetAccess::Adapter(_))
     }
 
+    #[cfg(feature = "material")]
     #[inline(always)]
     pub(super) fn prepare(&mut self, world: &mut World) -> Result<(), crate::TweenError> {
         match &mut self.access {
