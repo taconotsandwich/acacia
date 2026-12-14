@@ -75,3 +75,30 @@ fn only_active_cameras_drawing_into_a_render_texture_report_their_target() {
 
     assert_eq!(targets, HashMap::from([(drawing, 7)]));
 }
+
+#[test]
+fn with_render_texture_asset_registers_target_binding_with_its_type_name() {
+    let mut app = App::new();
+    register_render_texture_assets::<Lens>(&mut app);
+    app.world.register_component::<Lens>(Lens::name());
+    let base = NodeComponentDescriptor::new(
+        Lens::name(),
+        acacia_ecs::ComponentTypeId::of::<Lens>(),
+        Arc::new(|world, entity, _| {
+            world.add_component(entity, Lens { target: 0 });
+            Ok(())
+        }),
+        Vec::new(),
+    );
+    let wrapped = with_render_texture_asset::<Lens>(base, "targetTexture");
+    let entity = app.world.spawn();
+    (wrapped.deserialize_fn)(&mut app.world, entity, &Value::Table(Table::new())).unwrap();
+
+    let binding_info = app
+        .world
+        .component_registry()
+        .get(acacia_ecs::ComponentTypeId::of::<TargetBinding<Lens>>())
+        .expect("TargetBinding component registered during camera deserialization");
+    assert_eq!(binding_info.name, core::any::type_name::<TargetBinding<Lens>>());
+    assert!(render_texture_ready::<Lens>(&app.world, entity));
+}

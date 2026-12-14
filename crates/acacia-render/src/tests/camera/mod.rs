@@ -32,3 +32,23 @@ fn without_providers_no_viewport_is_collected() {
 
     assert!(viewports.is_empty());
 }
+
+#[test]
+fn pixel_rect_scales_normalized_origin_and_size_on_both_axes() {
+    let viewport = CameraViewport {
+        x: 0.25,
+        y: 0.5,
+        width: 0.5,
+        height: 0.25,
+    };
+    assert_eq!(
+        viewport.pixel_rect(200, 100),
+        CameraViewportPixels {
+            x: 50,
+            y: 50,
+            width: 100,
+            height: 25,
+        }
+    );
+    assert_eq!(viewport.aspect(200, 100), 4.0);
+}

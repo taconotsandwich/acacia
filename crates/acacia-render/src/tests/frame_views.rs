@@ -34,3 +34,12 @@ fn box_corners_are_the_eight_extremes_joined_by_axis_aligned_wire_edges() {
         assert_eq!(differing, 1, "edge {start}-{end} runs along one axis");
     }
 }
+
+#[test]
+fn hiz_mip_dims_halve_each_level_and_clamp_to_one() {
+    assert_eq!(hiz_mip_dims(16, 8, 0), (16, 8));
+    assert_eq!(hiz_mip_dims(16, 8, 1), (8, 4));
+    assert_eq!(hiz_mip_dims(16, 8, 2), (4, 2));
+    assert_eq!(hiz_mip_dims(16, 8, 4), (1, 1));
+    assert_eq!(hiz_mip_dims(0, 4, 0), (1, 4));
+}
