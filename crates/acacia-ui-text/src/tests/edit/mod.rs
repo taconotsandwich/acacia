@@ -147,6 +147,12 @@ fn a_click_below_the_first_line_reads_the_line_it_landed_on() {
 }
 
 #[test]
+fn a_click_on_the_boundary_between_lines_lands_on_the_lower_line() {
+    let shaped = wrapped_shape();
+    assert_eq!(shaped.hit_test("ab cd", [1.0, 20.0]).offset, 3);
+}
+
+#[test]
 fn a_click_past_a_wrapped_lines_end_stays_upstream_of_the_break() {
     let shaped = wrapped_shape();
     let upstream = shaped.hit_test("ab cd", [900.0, 5.0]);

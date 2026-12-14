@@ -477,26 +477,40 @@ fn color_and_subpixel_images_normalize_to_alpha_masks() {
     assert_eq!(subpixel.data, vec![9, 7]);
 }
 
+/// The ink `text` set at `font_size` and `weight` leaves in the atlas, the
+/// width of its bitmap, and the advance it shaped to.
+fn measure_ink(
+    font_system: &mut FontSystem,
+    atlas: &mut GlyphAtlas,
+    text: &str,
+    family: Option<&str>,
+    font_size: f32,
+    weight: u16,
+) -> (u32, u16, f32) {
+    let mut shaper = crate::shaper::TextShaper::new(font_system, font_size, font_size * 1.25);
+    let prepared = crate::prepared_text::PreparedText::verbatim(text);
+    let attributes = crate::shaper::TextAttributes {
+        family,
+        weight: Some(weight),
+        ..Default::default()
+    };
+    let shaped = shaper.shape(font_system, &prepared, attributes, 500.0);
+    let glyph = &shaped.lines[0].glyphs[0];
+    let (key, cache_key) = glyph.raster_keys(1.0);
+    let region = atlas
+        .get_or_insert(font_system, key, cache_key)
+        .expect("font rasterizes glyph");
+    let ink = read_region(atlas, region).iter().map(|&alpha| u32::from(alpha)).sum();
+    (ink, region.width, glyph.advance_width)
+}
+
 /// The ink an H set at `weight` leaves in the atlas, the width of its bitmap,
 /// and the advance it shaped to.
 #[cfg(feature = "embedded-font")]
 fn ink_at_weight(weight: u16) -> (u32, u16, f32) {
     let mut font_system = FontSystem::new();
     let mut atlas = GlyphAtlas::new();
-    let mut shaper = crate::shaper::TextShaper::new(&mut font_system, 16.0, 20.0);
-    let prepared = crate::prepared_text::PreparedText::verbatim("H");
-    let attributes = crate::shaper::TextAttributes {
-        weight: Some(weight),
-        ..Default::default()
-    };
-    let shaped = shaper.shape(&mut font_system, &prepared, attributes, 500.0);
-    let glyph = &shaped.lines[0].glyphs[0];
-    let (key, cache_key) = glyph.raster_keys(1.0);
-    let region = atlas
-        .get_or_insert(&mut font_system, key, cache_key)
-        .expect("embedded font rasterizes H");
-    let ink = read_region(&atlas, region).iter().map(|&alpha| u32::from(alpha)).sum();
-    (ink, region.width, glyph.advance_width)
+    measure_ink(&mut font_system, &mut atlas, "H", None, 16.0, weight)
 }
 
 /// The only face is a static regular, so bold is synthesized from it the way a
@@ -601,4 +615,55 @@ fn sdf_glyph_generates_single_channel_distance_field_and_shares_canonical_cache(
         .expect("embedded font builds full-block SDF glyph");
     let solid_max = *read_region(&atlas, solid_region).iter().max().unwrap();
     assert_eq!(solid_max, u8::MAX, "deep interior saturates cleanly to 255");
+}
+
+/// A copy of Noto Serif whose `'A'` (`gid = 4`) outline is replaced with a
+/// counter-clockwise rectangle so emboldening sees positive signed area.
+fn noto_serif_with_ccw_a() -> Vec<u8> {
+    let mut data = include_bytes!("../fixtures/font-face/NotoSerif-Regular.ttf").to_vec();
+    let table_offset = |tag: &[u8; 4]| {
+        let tables = u16::from_be_bytes([data[4], data[5]]) as usize;
+        (0..tables)
+            .map(|index| 12 + index * 16)
+            .find(|record| &data[*record..*record + 4] == tag)
+            .map(|record| u32::from_be_bytes(data[record + 8..record + 12].try_into().unwrap()) as usize)
+            .expect("table present in Noto Serif")
+    };
+    let loca = table_offset(b"loca");
+    let glyf = table_offset(b"glyf");
+    let gid = 4usize;
+    let start = usize::from(u16::from_be_bytes([data[loca + gid * 2], data[loca + gid * 2 + 1]])) * 2;
+    let end = usize::from(u16::from_be_bytes([
+        data[loca + (gid + 1) * 2],
+        data[loca + (gid + 1) * 2 + 1],
+    ])) * 2;
+    data[glyf + start..glyf + end].fill(0);
+
+    let mut glyph = Vec::with_capacity(34);
+    for value in [1i16, 200, 0, 600, 1400, 3, 0] {
+        glyph.extend_from_slice(&value.to_be_bytes());
+    }
+    glyph.extend_from_slice(&[0x01, 0x01, 0x01, 0x01]);
+    for delta in [200i16, 400, 0, -400, 0, 0, 1400, 0] {
+        glyph.extend_from_slice(&delta.to_be_bytes());
+    }
+    data[glyf + start..glyf + start + glyph.len()].copy_from_slice(&glyph);
+    data
+}
+
+#[test]
+fn bold_expands_counter_clockwise_outlines_too() {
+    let mut font_system = FontSystem::new();
+    assert!(font_system.register_font_face("CcwA", 400, acacia_ui_style::FontStyle::Normal, noto_serif_with_ccw_a()));
+    let mut atlas = GlyphAtlas::new();
+    let (regular_ink, regular_width, _) = measure_ink(&mut font_system, &mut atlas, "A", Some("CcwA"), 48.0, 400);
+    let (bold_ink, bold_width, _) = measure_ink(&mut font_system, &mut atlas, "A", Some("CcwA"), 48.0, 700);
+    assert!(
+        bold_ink > regular_ink,
+        "counter-clockwise outline must expand under bold: {bold_ink} against {regular_ink}"
+    );
+    assert!(
+        bold_width >= regular_width,
+        "counter-clockwise outline must not narrow: {bold_width} against {regular_width}"
+    );
 }

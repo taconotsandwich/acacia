@@ -351,3 +351,53 @@ fn clusters_on_later_hard_lines_stay_in_whole_source_offsets() {
         .collect();
     assert_eq!(second, [(3, 4), (4, 5)]);
 }
+
+#[cfg(feature = "embedded-font")]
+#[test]
+fn line_baselines_sit_inside_their_line_boxes() {
+    let mut fs = FontSystem::new();
+    let mut shaper = TextShaper::new(&mut fs, 16.0, 20.0);
+
+    let shaped = shaper.shape(&mut fs, &verbatim("ab\ncd"), TextAttributes::default(), 500.0);
+    assert_eq!(shaped.lines.len(), 2);
+    for line in &shaped.lines {
+        assert!(
+            line.y > line.top && line.y < line.top + line.line_height,
+            "baseline {} must fall inside [{}..{}]",
+            line.y,
+            line.top,
+            line.top + line.line_height
+        );
+        for glyph in &line.glyphs {
+            assert!(
+                glyph.y > line.top && glyph.y < line.top + line.line_height,
+                "glyph baseline {} must fall inside [{}..{}]",
+                glyph.y,
+                line.top,
+                line.top + line.line_height
+            );
+        }
+    }
+}
+
+#[cfg(feature = "embedded-font")]
+#[test]
+fn fallback_family_chain_keeps_the_trailing_run_after_a_switch() {
+    let mut fs = FontSystem::new();
+    assert!(fs.register_font_data(include_bytes!("../fixtures/font-face/NotoSerif-Regular.ttf").to_vec()));
+    let mut shaper = TextShaper::new(&mut fs, 16.0, 20.0);
+    let attrs = TextAttributes {
+        family: Some("\"Noto Serif\", \"JetBrains Mono\""),
+        ..TextAttributes::default()
+    };
+
+    let shaped = shaper.shape(&mut fs, &verbatim("A0"), attrs, 500.0);
+    let glyphs = &shaped.lines[0].glyphs;
+    assert_eq!(glyphs.len(), 2, "both the primary run and the fallback tail must shape");
+    assert_eq!((glyphs[0].source_start, glyphs[0].source_end), (0, 1));
+    assert_eq!((glyphs[1].source_start, glyphs[1].source_end), (1, 2));
+    assert_ne!(
+        glyphs[0].font_id, glyphs[1].font_id,
+        "`A` shapes in Noto Serif and `0` falls back to JetBrains Mono"
+    );
+}

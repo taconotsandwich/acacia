@@ -149,6 +149,17 @@ fn text_edit_uses_utf8_byte_caret_positions() {
 }
 
 #[test]
+fn text_edit_steps_right_across_a_multibyte_grapheme_after_ascii() {
+    let text = "xé";
+    assert_eq!(
+        apply_text_edit(text, caret(1), "", keys(&["right"]), TextFieldPolicy::default())
+            .1
+            .caret(),
+        text.len()
+    );
+}
+
+#[test]
 fn text_edit_clamps_invalid_caret_to_a_grapheme_boundary() {
     let text = "e\u{301}x";
     assert_eq!(clamp_grapheme_boundary(text, 2), 0);

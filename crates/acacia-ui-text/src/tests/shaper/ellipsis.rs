@@ -250,3 +250,51 @@ fn a_rich_line_is_cut_in_the_span_the_box_reaches() {
         "the ellipsis addresses its own span's source, not the concatenation"
     );
 }
+
+/// On a right-to-left line, the visual end is the left edge, so cutting past
+/// the left span picks the right span's ellipsis style.
+#[test]
+fn a_rich_rtl_line_is_cut_in_the_span_the_box_reaches() {
+    let mut fs = FontSystem::new();
+    let ellipsis = ellipsis_glyph_id(&mut fs);
+    let mut shaper = TextShaper::new(&mut fs, 16.0, 20.0);
+    let head = verbatim("אבגדהוזחטי");
+    let tail = verbatim("כל");
+    let span = |text, metadata| ShapingSpan {
+        text,
+        family: None,
+        font_size: 16.0,
+        line_height: 20.0,
+        weight: 400,
+        style: FontStyle::Normal,
+        letter_spacing: 0.0,
+        word_spacing: 0.0,
+        metadata,
+    };
+    let spans = [span(&head, 3), span(&tail, 5)];
+
+    let clipped = shaper.shape_rich(&mut fs, &spans, nowrap(), Direction::Rtl, LineOverflow::Clip, 500.0);
+    let (start, end) = line_extent(&clipped.lines[0]);
+    let tail_right = clipped.lines[0]
+        .glyphs
+        .iter()
+        .filter(|glyph| glyph.metadata == 5)
+        .map(|glyph| glyph.layout_x + glyph.advance_width)
+        .fold(start, f32::max);
+    let width = end - tail_right - 0.5;
+
+    let elided = shaper.shape_rich(
+        &mut fs,
+        &spans,
+        nowrap(),
+        Direction::Rtl,
+        LineOverflow::Ellipsis { width },
+        500.0,
+    );
+    let cut = *elided.lines[0].glyphs.first().expect("the line keeps glyphs");
+    assert_eq!(cut.glyph_id, ellipsis);
+    assert_eq!(
+        cut.metadata, 3,
+        "the box cuts past the second span into the first, so the ellipsis belongs to it"
+    );
+}

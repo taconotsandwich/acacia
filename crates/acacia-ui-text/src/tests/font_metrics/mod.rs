@@ -107,3 +107,36 @@ fn a_snapshot_is_the_same_until_a_face_is_added_and_keeps_its_fonts() {
         "a measurement asked for again answers the same"
     );
 }
+
+/// A copy of `NOTO_SERIF` whose `hhea` `lineGap` field is set to `line_gap`
+/// font units (`NOTO_SERIF` has `USE_TYPO_METRICS` clear, so `hhea` governs).
+fn noto_serif_with_line_gap(line_gap: i16) -> Vec<u8> {
+    const LINE_GAP_OFFSET: usize = 8;
+
+    let mut data = NOTO_SERIF.to_vec();
+    let tables = u16::from_be_bytes([data[4], data[5]]) as usize;
+    let table = (0..tables)
+        .map(|index| 12 + index * 16)
+        .find(|record| &data[*record..*record + 4] == b"hhea")
+        .map(|record| {
+            let offset: [u8; 4] = data[record + 8..record + 12]
+                .try_into()
+                .expect("a table record states a four-byte offset");
+            u32::from_be_bytes(offset) as usize
+        })
+        .expect("Noto Serif has an hhea table");
+    data[table + LINE_GAP_OFFSET..table + LINE_GAP_OFFSET + 2].copy_from_slice(&line_gap.to_be_bytes());
+    data
+}
+
+#[test]
+fn line_gap_is_measured_in_ems() {
+    let mut system = FontSystem::new();
+    let data = noto_serif_with_line_gap(512);
+    assert!(system.register_font_face("GappedSerif", 400, FontStyle::Normal, data));
+
+    let metrics = system
+        .metrics_source()
+        .unit_metrics("GappedSerif", 400, FontStyle::Normal);
+    assert_eq!(metrics.line_gap, Some(512.0 / 2048.0));
+}
