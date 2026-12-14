@@ -7,15 +7,9 @@
 fn read_group_asset(path: &std::path::Path, asset_id: AssetId) -> (Vec<AssetId>, Vec<u8>) {
     let bytes = std::fs::read(path).unwrap();
     let group = acacia_asset::AssetGroup::from_bytes(&bytes).unwrap();
-    let ids = group
-        .records()
-        .iter()
-        .map(|record| record.asset_id)
-        .collect();
+    let ids = group.records().iter().map(|record| record.asset_id).collect();
     let payload = acacia_loader::decompress(
-        group
-            .encoded_asset(asset_id)
-            .expect("asset must be present in group"),
+        group.encoded_asset(asset_id).expect("asset must be present in group"),
         group.compression(),
     )
     .unwrap();
@@ -94,26 +88,16 @@ compression = "none"
 
     // Write the node into the import cache exactly as the node importer does:
     // verbatim binary, keeping the `Camera2D` name-form component key.
-    let imported = acacia_node::binary::write_binary(&authored_camera_node(2.5)).unwrap();
-    write_node_import_output(
-        project_dir,
-        &test_target(),
-        id,
-        id,
-        "camera.bin",
-        &imported,
-    );
+    let imported = acacia_node::binary::write::write_binary(&authored_camera_node(2.5)).unwrap();
+    write_node_import_output(project_dir, &test_target(), id, id, "camera.bin", &imported);
 
-    write_project_registry(
-        project_dir,
-        &write_registry_toml(&[(id, "worlds/main.acacia")]),
-    );
+    write_project_registry(project_dir, &write_registry_toml(&[(id, "worlds/main.acacia")]));
 
     let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
     build_and_pack_content_groups(&ctx).unwrap();
 
     let (_, payload) = read_group_asset(&ctx.build_dir.join("data/groups/core.group"), id);
-    let staged = acacia_node::binary::read_binary(&payload).unwrap();
+    let staged = acacia_node::binary::read::read_binary(&payload).unwrap();
 
     let (key, value) = staged.nodes[0].components.iter().next().unwrap();
     let staged_id = key
@@ -128,9 +112,7 @@ compression = "none"
     );
 
     let decoded = acacia_node::file::try_decode_component_payload(key, value).unwrap();
-    let fields =
-        acacia_node::file::decode_component_fields(&camera.component_descriptor, &decoded.fields)
-            .unwrap();
+    let fields = acacia_node::file::decode_component_fields(&camera.component_descriptor, &decoded.fields).unwrap();
     assert_eq!(
         fields.get("Zoom").and_then(|v| v.as_float()),
         Some(2.5),
@@ -171,20 +153,10 @@ compression = "none"
     .unwrap();
     std::fs::create_dir_all(project_dir.join("assets")).unwrap();
 
-    let imported = acacia_node::binary::write_binary(&authored_camera_node(1.0)).unwrap();
-    write_node_import_output(
-        project_dir,
-        &test_target(),
-        id,
-        id,
-        "camera.bin",
-        &imported,
-    );
+    let imported = acacia_node::binary::write::write_binary(&authored_camera_node(1.0)).unwrap();
+    write_node_import_output(project_dir, &test_target(), id, id, "camera.bin", &imported);
 
-    write_project_registry(
-        project_dir,
-        &write_registry_toml(&[(id, "worlds/main.acacia")]),
-    );
+    write_project_registry(project_dir, &write_registry_toml(&[(id, "worlds/main.acacia")]));
 
     let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
     let err = build_and_pack_content_groups(&ctx)
@@ -193,10 +165,7 @@ compression = "none"
 
     assert!(err.contains("Camera2D"), "names the component: {err}");
     assert!(err.contains("acacia-rendering2d"), "names the package: {err}");
-    assert!(
-        err.contains("assets/worlds/main.acacia"),
-        "names the asset path: {err}"
-    );
+    assert!(err.contains("assets/worlds/main.acacia"), "names the asset path: {err}");
 }
 
 /// An already-canonical importer output stages unchanged: its single
@@ -229,33 +198,20 @@ enabled = ["acacia-rendering2d"]
     let authoring = super::authoring_registry::authoring_components();
     let (canonical, issues) =
         acacia_node::canonicalize_node_components(&authored_camera_node(3.0), &authoring.registry);
-    assert!(
-        issues.is_empty(),
-        "fixture canonicalizes cleanly: {issues:?}"
-    );
+    assert!(issues.is_empty(), "fixture canonicalizes cleanly: {issues:?}");
 
-    let imported = acacia_node::binary::write_binary(&canonical).unwrap();
-    write_node_import_output(
-        project_dir,
-        &test_target(),
-        id,
-        id,
-        "camera.bin",
-        &imported,
-    );
+    let imported = acacia_node::binary::write::write_binary(&canonical).unwrap();
+    write_node_import_output(project_dir, &test_target(), id, id, "camera.bin", &imported);
 
     // No content_groups config: the node falls into the default group, which
     // exercises the second (default-group) staging site.
-    write_project_registry(
-        project_dir,
-        &write_registry_toml(&[(id, "worlds/main.acacia")]),
-    );
+    write_project_registry(project_dir, &write_registry_toml(&[(id, "worlds/main.acacia")]));
 
     let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
     build_and_pack_content_groups(&ctx).unwrap();
 
     let (_, payload) = read_group_asset(&ctx.build_dir.join("data/groups/default.group"), id);
-    let staged = acacia_node::binary::read_binary(&payload).unwrap();
+    let staged = acacia_node::binary::read::read_binary(&payload).unwrap();
 
     let staged_node = &staged.nodes[0];
     let canonical_node = &canonical.nodes[0];
@@ -351,20 +307,10 @@ shadow_resolution = 1024
     ))
     .unwrap();
 
-    let imported = acacia_node::binary::write_binary(&broken_light).unwrap();
-    write_node_import_output(
-        project_dir,
-        &test_target(),
-        id,
-        id,
-        "light.bin",
-        &imported,
-    );
+    let imported = acacia_node::binary::write::write_binary(&broken_light).unwrap();
+    write_node_import_output(project_dir, &test_target(), id, id, "light.bin", &imported);
 
-    write_project_registry(
-        project_dir,
-        &write_registry_toml(&[(id, "worlds/main.acacia")]),
-    );
+    write_project_registry(project_dir, &write_registry_toml(&[(id, "worlds/main.acacia")]));
 
     let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
     let err = build_and_pack_content_groups(&ctx)

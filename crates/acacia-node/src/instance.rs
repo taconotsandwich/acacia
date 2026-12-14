@@ -54,7 +54,7 @@ impl acacia_loader::AssetLoader for NodeAssetLoader {
         bytes: &[u8],
         _ctx: &mut acacia_loader::LoadContext,
     ) -> Result<NodeAsset, acacia_loader::AssetError> {
-        let tree = crate::binary::read_binary(bytes)
+        let tree = crate::binary::read::read_binary(bytes)
             .map_err(|error| acacia_loader::AssetError::Deserialize(error.to_string()))?;
         Ok(NodeAsset(tree))
     }

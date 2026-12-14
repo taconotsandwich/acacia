@@ -2,9 +2,7 @@
 fn import_preserves_preassigned_asset_ids() {
     let dir = tempfile::tempdir().unwrap();
     let project_dir = dir.path();
-    let fixed_id = AssetId::from_uuid(uuid::Uuid::from_u128(
-        0x11111111_2222_3333_4444_555555555555,
-    ));
+    let fixed_id = AssetId::from_uuid(uuid::Uuid::from_u128(0x11111111_2222_3333_4444_555555555555));
 
     std::fs::create_dir_all(project_dir.join("assets/data")).unwrap();
     std::fs::write(project_dir.join("assets/data/payload.txt"), b"payload").unwrap();
@@ -69,20 +67,8 @@ fn import_output_index_reads_the_selected_target_manifest() {
     let web_target = acacia_asset::ImportTarget::standard("web", ImportRole::Client).unwrap();
     let linux_target = acacia_asset::ImportTarget::standard("linux", ImportRole::Client).unwrap();
 
-    let web_path = write_import_output(
-        dir.path(),
-        &web_target,
-        id,
-        "web-texture.ktx2",
-        b"web",
-    );
-    write_import_output(
-        dir.path(),
-        &linux_target,
-        id,
-        "linux-texture.dds",
-        b"linux",
-    );
+    let web_path = write_import_output(dir.path(), &web_target, id, "web-texture.ktx2", b"web");
+    write_import_output(dir.path(), &linux_target, id, "linux-texture.dds", b"linux");
 
     let index = ImportOutputIndex::load(dir.path(), &web_target).unwrap();
     assert_eq!(index.read(id).unwrap().as_deref(), Some(b"web".as_slice()));
@@ -175,9 +161,7 @@ fn generated_bus_ids_match_the_runtime_mixer() {
         assert_eq!(generated, expected);
 
         let table = toml::from_str::<acacia_binary::Table>(document).unwrap();
-        let config =
-            <acacia_audio::AudioConfig as acacia_app::SettingsProvider>::from_value_table(&table)
-                .unwrap();
+        let config = <acacia_audio::AudioConfig as acacia_app::SettingsProvider>::from_value_table(&table).unwrap();
         let mut app = acacia_app::App::new();
         app.world.insert_resource(config);
         app.add_plugin(acacia_loader::AssetLoaderPlugin);
@@ -192,13 +176,7 @@ fn generated_bus_ids_match_the_runtime_mixer() {
         }
     }
 
-    let defaults = [
-        ("Master", 0),
-        ("Music", 1),
-        ("SFX", 2),
-        ("Voice", 3),
-        ("UI", 4),
-    ];
+    let defaults = [("Master", 0), ("Music", 1), ("SFX", 2), ("Voice", 3), ("UI", 4)];
 
     // Auto ids around an explicit id, a child path, and a retired id neither
     // side may hand out.
@@ -225,13 +203,7 @@ name = "SFX/Foley"
 name = "UI"
 id = 7
 "#,
-        &[
-            ("Master", 0),
-            ("Music", 1),
-            ("SFX", 3),
-            ("SFX/Foley", 4),
-            ("UI", 7),
-        ],
+        &[("Master", 0), ("Music", 1), ("SFX", 3), ("SFX/Foley", 4), ("UI", 7)],
     );
 
     // Settings that never name a bus run on the runtime defaults.
@@ -252,10 +224,8 @@ id = 7
         },
     )
     .unwrap();
-    let scaffolded = std::fs::read_to_string(
-        project_dir.join(acacia_project::scaffold::PROJECT_AUDIO_MIXER_CONFIG),
-    )
-    .unwrap();
+    let scaffolded =
+        std::fs::read_to_string(project_dir.join(acacia_project::scaffold::PROJECT_AUDIO_MIXER_CONFIG)).unwrap();
     assert_agreement(&scaffolded, &defaults);
 }
 
@@ -346,7 +316,8 @@ enabled = ["acacia-rendering3d", "acacia-physics3d"]
     .unwrap();
 
     std::fs::create_dir_all(project_dir.join("assets/node-assets")).unwrap();
-    let node_asset_toml = &*format!(r#"[node_file]
+    let node_asset_toml = &*format!(
+        r#"[node_file]
 id = "00000000-0000-0000-0000-000000000101"
 name = "enemy-grunt"
 format_version = {NODE_FORMAT}
@@ -370,14 +341,16 @@ casts_shadows = true
 contact_shadows = false
 source_radius = 0.0
 shadow_resolution = 1024
-"#);
+"#
+    );
     std::fs::write(
         project_dir.join("assets/node-assets/enemy_grunt.acacia"),
         node_asset_toml,
     )
     .unwrap();
 
-    let tree_toml = &*format!(r#"[node_file]
+    let tree_toml = &*format!(
+        r#"[node_file]
 id = "00000000-0000-0000-0000-000000000001"
 name = "complex-tree"
 format_version = {NODE_FORMAT}
@@ -438,7 +411,8 @@ schema = {FIXTURE_REGISTRY_SCHEMA}
 
 [node.overrides.components.PointLight3D]
 intensity = 50.0
-"#);
+"#
+    );
     std::fs::write(project_dir.join("assets/worlds/complex.acacia"), tree_toml).unwrap();
 
     let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
@@ -448,7 +422,7 @@ intensity = 50.0
     assert!(bin_path.exists());
 
     let bin_data = std::fs::read(&bin_path).unwrap();
-    let roundtrip = acacia_node::binary::read_binary(&bin_data).unwrap();
+    let roundtrip = acacia_node::binary::read::read_binary(&bin_data).unwrap();
     assert_eq!(roundtrip.header.name, "complex-tree");
     assert_eq!(roundtrip.nodes.len(), 3);
 
@@ -477,12 +451,8 @@ intensity = 50.0
     let decoded = acacia_node::file::try_decode_component_payload(&light_key, light_payload)
         .expect("packed component payloads follow the stable fields schema");
     let fields =
-        acacia_node::file::decode_component_fields(&point_light.component_descriptor, &decoded.fields)
-            .unwrap();
-    assert_eq!(
-        fields.get("intensity"),
-        Some(&acacia_binary::Value::Float(50.0))
-    );
+        acacia_node::file::decode_component_fields(&point_light.component_descriptor, &decoded.fields).unwrap();
+    assert_eq!(fields.get("intensity"), Some(&acacia_binary::Value::Float(50.0)));
 }
 
 #[test]

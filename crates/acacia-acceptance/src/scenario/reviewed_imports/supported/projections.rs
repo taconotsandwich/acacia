@@ -275,8 +275,8 @@ pub(super) fn validate_hierarchy_projection(
         .read_output(target, node_output.asset_id)
         .map_err(|error| format!("read reviewed node: {error}"))?
         .ok_or_else(|| "reviewed node output is absent".to_owned())?;
-    let file =
-        acacia_node::binary::read_binary(&bytes).map_err(|error| format!("decode reviewed node binary: {error}"))?;
+    let file = acacia_node::binary::read::read_binary(&bytes)
+        .map_err(|error| format!("decode reviewed node binary: {error}"))?;
     let names = file
         .nodes
         .iter()

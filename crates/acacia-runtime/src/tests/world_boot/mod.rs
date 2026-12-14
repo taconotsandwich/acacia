@@ -32,7 +32,7 @@ scale = [1.0, 1.0]
 "#
     );
     let node_file = acacia_node::parse_node_file(&source).unwrap();
-    let bytes = acacia_node::binary::write_binary(&node_file).unwrap();
+    let bytes = acacia_node::binary::write::write_binary(&node_file).unwrap();
 
     load_startup_node_bytes(&mut app, "startup.bin", &bytes).unwrap();
     assert!(

@@ -1,4 +1,11 @@
-fn encode_component_fields(
+use alloc::format;
+use alloc::string::{String, ToString};
+use alloc::vec::Vec;
+
+use acacia_api_desc::{ComponentDescriptor, FieldDescriptor, FieldId, FieldType};
+use acacia_core::__private::collections::HashSet;
+
+pub(super) fn encode_component_fields(
     descriptor: &ComponentDescriptor,
     fields: &acacia_binary::Value,
 ) -> Result<acacia_binary::Table, String> {
@@ -10,13 +17,7 @@ fn encode_component_fields(
     };
 
     let mut encoded = acacia_binary::Table::new();
-    encode_field_table(
-        descriptor,
-        &descriptor.fields,
-        Vec::new(),
-        table,
-        &mut encoded,
-    )?;
+    encode_field_table(descriptor, &descriptor.fields, Vec::new(), table, &mut encoded)?;
     Ok(encoded)
 }
 
@@ -75,7 +76,7 @@ fn encode_field_table(
     Ok(())
 }
 
-fn field_path_by_id(descriptor: &ComponentDescriptor, field_id: FieldId) -> Option<Vec<String>> {
+pub(super) fn field_path_by_id(descriptor: &ComponentDescriptor, field_id: FieldId) -> Option<Vec<String>> {
     field_path_by_id_inner(&descriptor.key, &descriptor.fields, Vec::new(), field_id)
 }
 
@@ -104,7 +105,7 @@ fn field_path_by_id_inner(
     None
 }
 
-fn set_nested_value(
+pub(super) fn set_nested_value(
     table: &mut acacia_binary::Table,
     path: &[String],
     value: acacia_binary::Value,

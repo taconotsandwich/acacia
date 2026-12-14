@@ -33,7 +33,7 @@ fn ordinary_components_reject_authored_and_binary_enablement_metadata() {
             .contains_key(crate::COMPONENT_METADATA_TABLE)
     );
     let mut loaded = world_with_data();
-    crate::load::load_node_file(&mut loaded, &registry, &saved).unwrap();
+    crate::load::components::load_node_file(&mut loaded, &registry, &saved).unwrap();
     for authored in [false, true] {
         for enabled in [false, true] {
             let mut invalid = saved.clone();
@@ -64,11 +64,11 @@ fn ordinary_components_reject_authored_and_binary_enablement_metadata() {
             let mut loaded = world_with_data();
             let error = if authored {
                 let text = to_toml_string(&invalid).unwrap();
-                crate::load::load_node(&mut loaded, &registry, &text).unwrap_err()
+                crate::load::components::load_node(&mut loaded, &registry, &text).unwrap_err()
             } else {
-                let bytes = crate::binary::write_binary(&invalid).unwrap();
-                let decoded = crate::binary::read_binary(&bytes).unwrap();
-                crate::load::load_node_file(&mut loaded, &registry, &decoded).unwrap_err()
+                let bytes = crate::binary::write::write_binary(&invalid).unwrap();
+                let decoded = crate::binary::read::read_binary(&bytes).unwrap();
+                crate::load::components::load_node_file(&mut loaded, &registry, &decoded).unwrap_err()
             };
             assert!(
                 error.to_string().contains("does not support enablement metadata"),

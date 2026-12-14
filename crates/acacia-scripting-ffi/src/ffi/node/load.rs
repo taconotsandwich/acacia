@@ -51,7 +51,7 @@ pub unsafe extern "C" fn acacia_node_load(
 
     let node_file = match std::fs::read(path_str)
         .map_err(NodeError::from)
-        .and_then(|bytes| acacia_node::binary::read_binary(&bytes))
+        .and_then(|bytes| acacia_node::binary::read::read_binary(&bytes))
     {
         Ok(node_file) => node_file,
         Err(e) => {

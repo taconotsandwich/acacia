@@ -5,14 +5,14 @@ use uuid::Uuid;
 use crate::error::NodeError;
 
 #[cfg(feature = "dimension-2d")]
-use crate::file::TransformData2D;
+use crate::file::transforms::TransformData2D;
 #[cfg(feature = "dimension-2d")]
 use acacia_ecs::transform2d::LocalTransform2D;
 #[cfg(feature = "dimension-2d")]
 use glam::Vec2;
 
 #[cfg(feature = "dimension-3d")]
-use crate::file::TransformData3D;
+use crate::file::transforms::TransformData3D;
 #[cfg(feature = "dimension-3d")]
 use acacia_ecs::transform3d::LocalTransform3D;
 #[cfg(feature = "dimension-3d")]

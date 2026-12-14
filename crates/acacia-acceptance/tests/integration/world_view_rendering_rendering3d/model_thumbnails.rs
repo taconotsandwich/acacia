@@ -338,7 +338,8 @@ fn framed_fragment_instance_thumbnail_renders_non_blank() {
     // as the model import pipeline would.
     let source_id = AssetId::new();
     let subasset_id = AssetId::subasset(source_id, "node.acacia");
-    let fragment_bytes = acacia_node::binary::write_binary(&imported_mesh_subasset(mesh_id, material_id)).unwrap();
+    let fragment_bytes =
+        acacia_node::binary::write::write_binary(&imported_mesh_subasset(mesh_id, material_id)).unwrap();
     write_fragment_manifest(project.path(), source_id, subasset_id, &fragment_bytes);
     let fragment = "assets/hero.glb#node.acacia";
 

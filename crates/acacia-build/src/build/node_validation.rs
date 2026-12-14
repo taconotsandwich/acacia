@@ -117,7 +117,7 @@ pub(super) fn validate_canonical_components(
 
     let skeleton = strip_for_skeleton_load(node_file);
     let empty_registry = NodeComponentRegistry::new();
-    let load = match acacia_node::load::load_node_file(&mut app.world, &empty_registry, &skeleton) {
+    let load = match acacia_node::load::components::load_node_file(&mut app.world, &empty_registry, &skeleton) {
         Ok(load) => load,
         Err(error) => return vec![error.to_string()],
     };

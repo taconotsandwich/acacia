@@ -123,7 +123,7 @@ fn canonical_fragment_hydrates_and_refreshes_animation_subassets() {
     };
     let source_asset_id = AssetId::new();
     let fragment_asset_id = AssetId::subasset(source_asset_id, "node.acacia");
-    let fragment_bytes = acacia_node::binary::write_binary(&fragment).unwrap();
+    let fragment_bytes = acacia_node::binary::write::write_binary(&fragment).unwrap();
     let fragment_path = "assets/animated.glb#node.acacia";
     write_fragment_manifest(
         project.path(),

@@ -45,9 +45,12 @@ fn managed_reference_with_woven_collections_round_trips_through_its_tree_codec()
     app.add_plugin(acacia_script_cs::ScriptingPlugin);
     app.world.insert_resource(field_map);
     let registry = acacia_node::NodeComponentRegistry::new();
-    let load =
-        acacia_node::load::load_node_file(&mut app.world, &registry, &script_node_file(SCRIPT, "WovenCollections"))
-            .expect("load woven collection reference node");
+    let load = acacia_node::load::components::load_node_file(
+        &mut app.world,
+        &registry,
+        &script_node_file(SCRIPT, "WovenCollections"),
+    )
+    .expect("load woven collection reference node");
     let source = load.root_entities[0];
     assert!(crate::setup_managed_play(&mut app, scripts_dir.path(), &[]).expect("initialize managed play runtime"));
     let state = |world: &acacia_ecs::World, entity| {
@@ -69,8 +72,8 @@ fn managed_reference_with_woven_collections_round_trips_through_its_tree_codec()
         &[source],
     )
     .expect("save live woven collection reference node");
-    let packed = acacia_node::binary::write_binary(&saved).expect("pack woven collection node");
-    let packed = acacia_node::binary::read_binary(&packed).expect("read packed node");
+    let packed = acacia_node::binary::write::write_binary(&saved).expect("pack woven collection node");
+    let packed = acacia_node::binary::read::read_binary(&packed).expect("read packed node");
     let round_trip = acacia_node::instantiate_node_file(&mut app.world, &registry, &packed, None)
         .expect("instantiate saved woven collection reference node");
     let attach = attach_pending_managed_scripts_report(&mut app.world);

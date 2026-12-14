@@ -50,29 +50,36 @@ pub use acacia_derive::NodeComponent;
 #[cfg(any(feature = "authoring", all(test, feature = "std")))]
 pub use canonicalize::canonicalize_node_components;
 pub use error::NodeError;
+pub use file::metadata::{component_fields_without_metadata, component_table_enabled, set_component_table_enabled};
 #[cfg(feature = "dimension-2d")]
-pub use file::TransformData2D;
+pub use file::transforms::TransformData2D;
 #[cfg(feature = "dimension-3d")]
-pub use file::TransformData3D;
-pub use file::set_component_table_enabled;
+pub use file::transforms::TransformData3D;
 pub use file::{
     COMPONENT_ENABLED_FIELD, COMPONENT_METADATA_TABLE, MAX_SERIALIZED_REFERENCE_ID, NODE_FILE_FORMAT, NodeData,
-    NodeFile, NodeHeader, NodeSettings, SerializedReferenceEntry, SerializedReferenceTable,
-    component_fields_without_metadata, component_table_enabled, stable_component_payload, stable_node_uuid,
+    NodeFile, NodeHeader, NodeSettings, SerializedReferenceEntry, SerializedReferenceTable, stable_component_payload,
+    stable_node_uuid,
 };
 pub use instance::{NodeAsset, NodeAssetLoader, NodeInstanceSource};
 #[cfg(any(feature = "authoring", all(test, feature = "std")))]
 pub use lazy::{LazyNodeFile, NodeSkeleton};
-#[cfg(feature = "managed-scripting")]
-pub use load::materialize_node_reference_table;
-pub use load::{
-    NodeInstantiationOptions, NodeInstantiationResult, NodeLoadResult, NodeRootPlacement, instantiate_node_file,
-    instantiate_node_file_with_sources, node_file_root_dimension, require_node_format, validate_node_file,
-};
+pub use load::NodeRootPlacement;
 #[cfg(any(feature = "authoring", all(test, feature = "std")))]
-pub use load::{
-    instantiate_node_asset, instantiate_node_asset_with_sources, load_node, parse_node_file, peek_node_id,
-    read_node_file,
+pub use load::components::load_node;
+#[cfg(any(feature = "authoring", all(test, feature = "std")))]
+pub use load::format::parse_node_file;
+pub use load::format::{require_node_format, validate_node_file};
+#[cfg(any(feature = "authoring", all(test, feature = "std")))]
+pub use load::instantiate::{instantiate_node_asset, instantiate_node_asset_with_sources};
+pub use load::instantiate::{instantiate_node_file, instantiate_node_file_with_sources};
+#[cfg(any(feature = "authoring", all(test, feature = "std")))]
+pub use load::remap::read_node_file;
+#[cfg(feature = "managed-scripting")]
+pub use load::validation::materialize_node_reference_table;
+#[cfg(any(feature = "authoring", all(test, feature = "std")))]
+pub use load::validation::peek_node_id;
+pub use load::validation::{
+    NodeInstantiationOptions, NodeInstantiationResult, NodeLoadResult, node_file_root_dimension,
 };
 #[cfg(any(feature = "authoring", all(test, feature = "std")))]
 pub use merge::{MergeResult, three_way_merge};

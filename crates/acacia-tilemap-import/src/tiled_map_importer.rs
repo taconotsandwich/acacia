@@ -32,7 +32,7 @@ use acacia_asset::{
     AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportOutput, ImportResult,
     ImportStage, Importer, ImporterMetadata,
 };
-use acacia_node::file::{NodeData, NodeFile, NodeHeader, NodeSettings, TransformData2D};
+use acacia_node::file::{NodeData, NodeFile, NodeHeader, NodeSettings, transforms::TransformData2D};
 use acacia_node::{NodeDimension, stable_component_payload, stable_node_uuid};
 use acacia_tilemap::tilemap::Projection;
 
@@ -314,7 +314,7 @@ impl Importer for TiledMapImporter {
             },
             nodes,
         };
-        let node_bytes = acacia_node::binary::write_binary(&node_file)
+        let node_bytes = acacia_node::binary::write::write_binary(&node_file)
             .map_err(|err| AssetRegistryError::Import(format!("node file packing failed: {err}")))?;
         fs::write(&node_output_path, &node_bytes)?;
 

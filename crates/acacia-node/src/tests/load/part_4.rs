@@ -35,9 +35,7 @@ fn missing_reference_types_are_rejected_before_spawning() {
     let mut preview_world = setup_world();
     preview_world.insert_resource(missing_type_reference_field_map());
     let mut preview = source_file.clone();
-    let preview_error =
-        prepare_reference_tables(&preview_world, &setup_registry(), &mut preview.nodes)
-            .unwrap_err();
+    let preview_error = prepare_reference_tables(&preview_world, &setup_registry(), &mut preview.nodes).unwrap_err();
     assert!(matches!(
         preview_error,
         NodeError::ReferenceTable { ref message, .. }
@@ -54,8 +52,8 @@ fn missing_reference_types_are_rejected_before_spawning() {
 
     #[cfg(feature = "node-references")]
     {
-        let packed = crate::binary::write_binary(&source_file).unwrap();
-        let unpacked = crate::binary::read_binary(&packed).unwrap();
+        let packed = crate::binary::write::write_binary(&source_file).unwrap();
+        let unpacked = crate::binary::read::read_binary(&packed).unwrap();
         let mut packed_world = setup_world();
         packed_world.insert_resource(missing_type_reference_field_map());
         let packed_error = load_node_file(&mut packed_world, &setup_registry(), &unpacked).unwrap_err();
@@ -100,12 +98,8 @@ fn reference_validation_keeps_other_failures_transactional() {
     fixed_layout
         .insert(
             1,
-            crate::file::SerializedReferenceEntry::new(
-                SURVIVING_REFERENCE_TYPE,
-                Vec::new(),
-                valid.dynamic().clone(),
-            )
-            .unwrap(),
+            crate::file::SerializedReferenceEntry::new(SURVIVING_REFERENCE_TYPE, Vec::new(), valid.dynamic().clone())
+                .unwrap(),
         )
         .unwrap();
     invalid_files.push(file_with(fixed_layout, no_scripts.clone()));
@@ -127,9 +121,7 @@ fn reference_validation_keeps_other_failures_transactional() {
     invalid_files.push(file_with(malformed, no_scripts.clone()));
 
     let mut mismatch = crate::file::SerializedReferenceTable::new();
-    mismatch
-        .insert(1, empty_entry(SURVIVING_REFERENCE_TYPE, 2))
-        .unwrap();
+    mismatch.insert(1, empty_entry(SURVIVING_REFERENCE_TYPE, 2)).unwrap();
     mismatch
         .insert(
             2,
@@ -144,9 +136,7 @@ fn reference_validation_keeps_other_failures_transactional() {
     invalid_files.push(file_with(mismatch, no_scripts.clone()));
 
     let mut valid_refs = crate::file::SerializedReferenceTable::new();
-    valid_refs
-        .insert(1, empty_entry(SURVIVING_REFERENCE_TYPE, 0))
-        .unwrap();
+    valid_refs.insert(1, empty_entry(SURVIVING_REFERENCE_TYPE, 0)).unwrap();
     let mut invalid_script = acacia_binary::Table::new();
     let mut invalid_script_fields = acacia_binary::Table::new();
     invalid_script_fields.insert("Root".to_string(), acacia_binary::Value::Integer(99));
@@ -260,16 +250,11 @@ max_hp = 50
     );
 
     let mut resolver = StaticResolver(node_asset);
-    let result =
-        load_node_with_resolver(&mut world, &registry, &world_toml, &mut resolver).unwrap();
+    let result = load_node_with_resolver(&mut world, &registry, &world_toml, &mut resolver).unwrap();
     assert_eq!(result.all_entities.len(), 1);
 
-    let entity = world
-        .lookup_by_id(instance_id)
-        .expect("instance root spawned");
-    let health = world
-        .get_component::<Health>(entity)
-        .expect("Health merged");
+    let entity = world.lookup_by_id(instance_id).expect("instance root spawned");
+    let health = world.get_component::<Health>(entity).expect("Health merged");
     assert_eq!(health.max_hp, 50, "override applied");
     assert_eq!(health.hp, 10, "node_asset baseline preserved");
 
@@ -326,7 +311,8 @@ fn load_node_with_resolver_rejects_scripted_instances_without_field_map() {
             overrides: None,
         }],
     };
-    let world_toml = &*format!(r#"
+    let world_toml = &*format!(
+        r#"
 [node_file]
 id = "00000000-0000-0000-0000-000000000702"
 name = "world"
@@ -346,15 +332,11 @@ schema = {OVERRIDE_SCHEMA}
 
 [node.overrides.scripts."Game.Script"]
 NewValue = 2
-"#);
+"#
+    );
 
-    let error = load_node_with_resolver(
-        &mut world,
-        &registry,
-        world_toml,
-        &mut StaticResolver(source),
-    )
-    .expect_err("scripted instance expansion without selected host metadata must fail");
+    let error = load_node_with_resolver(&mut world, &registry, world_toml, &mut StaticResolver(source))
+        .expect_err("scripted instance expansion without selected host metadata must fail");
     assert!(matches!(
         error,
         NodeError::UnclaimedScriptFields { ref script, .. } if script == "Game.Script"

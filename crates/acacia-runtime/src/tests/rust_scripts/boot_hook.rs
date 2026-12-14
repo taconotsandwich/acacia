@@ -57,7 +57,7 @@ dimension = "3d"
     let node = acacia_node::parse_node_file(source).unwrap();
     std::fs::write(
         directory.path().join("startup.bin"),
-        acacia_node::binary::write_binary(&node).unwrap(),
+        acacia_node::binary::write::write_binary(&node).unwrap(),
     )
     .unwrap();
     std::fs::write(

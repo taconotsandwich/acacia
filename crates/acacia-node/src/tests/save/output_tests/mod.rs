@@ -225,7 +225,7 @@ fn save_general_node_round_trip() {
 
     let mut reload = World::new();
     crate::plugin::register_node_runtime_components(&mut reload);
-    crate::load::load_node(&mut reload, &registry, &toml_str).unwrap();
+    crate::load::components::load_node(&mut reload, &registry, &toml_str).unwrap();
     let reloaded = reload.lookup_by_id(entity_id).unwrap();
     assert_eq!(
         crate::plugin::node_dimension(&reload, reloaded),
@@ -260,7 +260,7 @@ fn save_dimensional_nodes_round_trip() {
 
     let mut reload_3d = World::new();
     crate::plugin::register_node_runtime_components(&mut reload_3d);
-    crate::load::load_node(&mut reload_3d, &registry, &toml3).unwrap();
+    crate::load::components::load_node(&mut reload_3d, &registry, &toml3).unwrap();
     let r3 = reload_3d.lookup_by_id(id3).unwrap();
     assert_eq!(crate::plugin::node_dimension(&reload_3d, r3), Some(NodeDimension::D3));
     assert!(reload_3d.get_component::<LocalTransform3D>(r3).is_some());
@@ -281,7 +281,7 @@ fn save_dimensional_nodes_round_trip() {
 
     let mut reload_2d = World::new();
     crate::plugin::register_node_runtime_components(&mut reload_2d);
-    crate::load::load_node(&mut reload_2d, &registry, &toml2).unwrap();
+    crate::load::components::load_node(&mut reload_2d, &registry, &toml2).unwrap();
     let r2 = reload_2d.lookup_by_id(id2).unwrap();
     assert_eq!(crate::plugin::node_dimension(&reload_2d, r2), Some(NodeDimension::D2));
     assert!(reload_2d.get_component::<LocalTransform2D>(r2).is_some());
@@ -316,7 +316,7 @@ scale = [1.0, 1.0, 1.0]
 
     let mut world = World::new();
     crate::plugin::register_node_runtime_components(&mut world);
-    crate::load::load_node(&mut world, &registry, toml).unwrap();
+    crate::load::components::load_node(&mut world, &registry, toml).unwrap();
     let node_id = Uuid::parse_str("00000000-0000-0000-0000-0000000000bb").unwrap();
     let entity = world.lookup_by_id(node_id).unwrap();
     assert_eq!(crate::plugin::node_dimension(&world, entity), Some(NodeDimension::D3));

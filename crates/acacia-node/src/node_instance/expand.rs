@@ -32,7 +32,7 @@ pub fn expand_all_instances(
     node_file: NodeFile,
     resolver: &mut dyn NodeInstanceResolver,
 ) -> Result<(NodeFile, Vec<InstanceRootMeta>), NodeError> {
-    crate::load::validate_node_file(&node_file)?;
+    crate::load::format::validate_node_file(&node_file)?;
     let mut out_nodes: Vec<NodeData> = Vec::with_capacity(node_file.nodes.len());
     let mut metas: Vec<InstanceRootMeta> = Vec::new();
 
@@ -42,7 +42,7 @@ pub fn expand_all_instances(
             continue;
         };
         let source = resolver.resolve(&path)?;
-        crate::load::validate_node_file(&source)?;
+        crate::load::format::validate_node_file(&source)?;
         let mut guard = HashSet::new();
         let sub = expand_instance_inner(node, &source, resolver, &mut guard)?;
         metas.push(InstanceRootMeta {
@@ -72,7 +72,7 @@ pub fn expand_instance(
     resolver: &mut dyn NodeInstanceResolver,
     cycle_guard: &mut HashSet<String>,
 ) -> Result<ExpandedSubtree, NodeError> {
-    crate::load::validate_node_file(source)?;
+    crate::load::format::validate_node_file(source)?;
     expand_instance_inner(instance_node, source, resolver, cycle_guard)
 }
 
@@ -170,7 +170,7 @@ fn expand_body(
     // general node, or a cross-dimension override, is a load error). This
     // also surfaces a malformed source (missing/disagreeing dimension key) at
     // expansion time. The returned map is keyed by the source-internal node id.
-    let source_dims = crate::load::resolve_typed_node_dimensions(source)?;
+    let source_dims = crate::load::validation::resolve_typed_node_dimensions(source)?;
 
     // A transform override must match the target node's kind: `transform_3d` only
     // on a 3D node, `transform_2d` only on a 2D node, and neither on a general
@@ -249,7 +249,7 @@ fn expand_body(
             // Nested source: recurse, then overlay the OUTER delta onto its root.
             let nested_path = node.instance.clone().unwrap_or_default();
             let nested_source = resolver.resolve(&nested_path)?;
-            crate::load::validate_node_file(&nested_source)?;
+            crate::load::format::validate_node_file(&nested_source)?;
             let placement = RootTransforms {
                 #[cfg(feature = "dimension-3d")]
                 transform_3d: if is_root {
@@ -393,7 +393,7 @@ fn expand_body(
                 let attaches_to_root = added.parent.is_none();
                 if attaches_to_root {
                     if let Some(parent_dim) = root_dim {
-                        crate::load::validate_dimension_edge(added.id, added_dim, root_id, parent_dim)?;
+                        crate::load::validation::validate_dimension_edge(added.id, added_dim, root_id, parent_dim)?;
                     }
                     added.parent = Some(root_id);
                 }

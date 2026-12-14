@@ -9,8 +9,8 @@ use uuid::Uuid;
 use crate::error::NodeError;
 use crate::file::NodeFile;
 #[cfg(any(feature = "authoring", all(test, feature = "std")))]
-use crate::load::load_node;
-use crate::load::{NodeInstantiationResult, NodeLoadResult, load_node_file};
+use crate::load::components::load_node;
+use crate::load::{components::load_node_file, validation::NodeInstantiationResult, validation::NodeLoadResult};
 use crate::plugin::runtime::{mark_node_entities, with_removed_node_component_registry};
 #[cfg(any(feature = "authoring", all(test, feature = "std")))]
 use crate::registry::NodeComponentRegistry;

@@ -38,7 +38,7 @@ pub(crate) fn load_startup_node(
 }
 
 pub(crate) fn load_startup_node_bytes(app: &mut App, path_display: &str, bytes: &[u8]) -> Result<(), RuntimeError> {
-    let node_file = acacia_node::binary::read_binary(bytes)?;
+    let node_file = acacia_node::binary::read::read_binary(bytes)?;
     #[cfg(feature = "server")]
     let mut node_file = node_file;
     #[cfg(feature = "server")]

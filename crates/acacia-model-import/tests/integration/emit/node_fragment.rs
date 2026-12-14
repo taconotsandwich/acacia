@@ -36,7 +36,7 @@ fn packed_node_decodes_with_hierarchy_and_component_refs() {
     // required dimension on every decoded node.
     let bytes = std::fs::read(&node_output.output_path).unwrap();
     let file = read_binary(&bytes).unwrap();
-    let dimensions = acacia_node::load::resolve_typed_node_dimensions(&file)
+    let dimensions = acacia_node::load::validation::resolve_typed_node_dimensions(&file)
         .expect("emitted node bytes must pass canonical dimension validation");
     assert!(
         file.nodes.iter().all(|node| dimensions[&node.id] == NodeDimension::D3),

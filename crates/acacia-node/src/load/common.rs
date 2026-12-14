@@ -1,16 +1,64 @@
+#[cfg(feature = "scripting")]
+use alloc::borrow::ToOwned;
+#[cfg(feature = "scripting")]
+use alloc::format;
+use alloc::string::{String, ToString};
+use alloc::vec::Vec;
+
+use acacia_core::__private::collections::{HashMap, HashSet};
+use acacia_core::Entity;
+use acacia_ecs::World;
+use acacia_ecs::tags::Name;
+#[cfg(feature = "dimension-2d")]
+use acacia_ecs::transform2d::LocalTransform2D;
+#[cfg(feature = "dimension-3d")]
+use acacia_ecs::transform3d::LocalTransform3D;
+#[cfg(feature = "scripting")]
+use acacia_script_fields::PendingScriptFields;
+#[cfg(feature = "managed-scripting")]
+use acacia_script_fields::ScriptReferenceTable;
+use uuid::Uuid;
+
+use crate::error::NodeError;
+#[cfg(feature = "scripting")]
+use crate::file::metadata::{component_fields_without_metadata, component_table_enabled};
+use crate::file::{NodeData, NodeFile};
+use crate::plugin::NodeDimension;
+use crate::registry::NodeComponentRegistry;
+
+use super::NodeRootPlacement;
+use super::components::deserialize_node_components;
+use super::node_name::validate_node_name;
+#[cfg(feature = "scripting")]
+use super::remap::remap_node_ref_fields;
+#[cfg(feature = "dimension-2d")]
+use super::transforms::{local_transform_2d_from_data, validate_root_transform_2d_override};
+#[cfg(feature = "dimension-3d")]
+use super::transforms::{local_transform_from_data, validate_root_transform_override};
+#[cfg(feature = "managed-scripting")]
+use super::validation::attach_reference_tables;
+#[cfg(feature = "managed-scripting")]
+use super::validation::prepare_reference_tables;
+#[cfg(not(feature = "managed-scripting"))]
+use super::validation::reject_reference_tables_without_scripting;
+use super::validation::{
+    NodeLoadResult, despawn_entities, resolve_node_dimensions, spawned_entity, validate_dimensional_hierarchy,
+    validate_parent_refs, validate_script_tables, validate_unique_node_ids,
+};
+
 #[cfg(feature = "managed-scripting")]
 type ReferenceTableMap = HashMap<Uuid, ScriptReferenceTable>;
 #[cfg(not(feature = "managed-scripting"))]
 type ReferenceTableMap = ();
 
-struct PreparedNodeFile {
-    node_file: NodeFile,
-    dims: HashMap<Uuid, NodeDimension>,
+pub(super) struct PreparedNodeFile {
+    pub(super) node_file: NodeFile,
+    pub(super) dims: HashMap<Uuid, NodeDimension>,
     #[cfg_attr(not(feature = "managed-scripting"), allow(dead_code))]
-    reference_tables: ReferenceTableMap,
+    pub(super) reference_tables: ReferenceTableMap,
 }
 
-fn prepare_and_validate_node_file(
+pub(super) fn prepare_and_validate_node_file(
     world: &mut World,
     registry: &NodeComponentRegistry,
     mut node_file: NodeFile,
@@ -151,7 +199,7 @@ fn attach_node_transform(
     Ok(())
 }
 
-fn populate_sorted_node_hierarchy(
+pub(super) fn populate_sorted_node_hierarchy(
     world: &mut World,
     sorted_nodes: &[&NodeData],
     dims: &HashMap<Uuid, NodeDimension>,
@@ -191,7 +239,7 @@ fn populate_sorted_node_hierarchy(
     Ok(root_entities)
 }
 
-fn deserialize_sorted_node_components(
+pub(super) fn deserialize_sorted_node_components(
     world: &mut World,
     registry: &NodeComponentRegistry,
     sorted_nodes: &[&NodeData],
@@ -237,7 +285,7 @@ fn encode_node_script_payload(
     })
 }
 
-fn attach_sorted_script_fields(
+pub(super) fn attach_sorted_script_fields(
     world: &mut World,
     sorted_nodes: &[&NodeData],
     uuid_to_entity: &HashMap<Uuid, Entity>,
@@ -304,7 +352,7 @@ fn attach_sorted_script_fields(
     Ok(())
 }
 
-fn finalize_loaded_node_tree(
+pub(super) fn finalize_loaded_node_tree(
     world: &mut World,
     node_file: NodeFile,
     root_entities: Vec<Entity>,

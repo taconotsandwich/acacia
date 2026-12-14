@@ -91,5 +91,5 @@ fn save_scripts_from_active_managed_script_store() {
         script.get("label").and_then(acacia_binary::Value::as_str),
         Some("brute")
     );
-    assert!(!acacia_node::file::component_table_enabled(script));
+    assert!(!acacia_node::file::metadata::component_table_enabled(script));
 }

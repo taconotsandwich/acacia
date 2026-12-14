@@ -1,3 +1,24 @@
+#[cfg(feature = "scripting")]
+use alloc::borrow::ToOwned;
+#[cfg(any(feature = "scripting", feature = "authoring", all(test, feature = "std")))]
+use alloc::string::String;
+#[cfg(feature = "scripting")]
+use alloc::string::ToString;
+use alloc::vec::Vec;
+#[cfg(any(feature = "authoring", all(test, feature = "std")))]
+use std::fs;
+#[cfg(any(feature = "authoring", all(test, feature = "std")))]
+use std::path::Path;
+
+use acacia_core::__private::collections::{HashMap, HashSet};
+#[cfg(feature = "scripting")]
+use acacia_ecs::World;
+use uuid::Uuid;
+
+#[cfg(any(feature = "scripting", feature = "authoring", all(test, feature = "std")))]
+use crate::error::NodeError;
+use crate::file::NodeData;
+
 /// Rewrite node/component-ref UUIDs in a single script's field table so refs
 /// that target nodes within this instantiated asset resolve to the freshly
 /// spawned nodes.
@@ -12,7 +33,7 @@
 /// new UUID. Refs to nodes outside this asset (absent from the map) and asset
 /// refs (whose AssetId is stable) are left untouched.
 #[cfg(feature = "scripting")]
-fn remap_node_ref_fields(
+pub(super) fn remap_node_ref_fields(
     world: &World,
     node: Uuid,
     script_name: &str,
@@ -105,5 +126,3 @@ pub(crate) fn bfs_index_order(nodes: &[NodeData]) -> Vec<usize> {
 
     result
 }
-#[cfg(feature = "scripting")]
-use alloc::borrow::ToOwned;

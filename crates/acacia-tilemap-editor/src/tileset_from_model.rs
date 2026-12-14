@@ -59,13 +59,12 @@ pub(crate) fn from_selected_model(session: &EditorSession, collision: &str) -> R
             .map_err(|error| NodeError::Io(error).to_string())?
         {
             ResolvedNodeInstanceSource::AuthoredToml(source) => acacia_node::parse_node_file(&source),
-            ResolvedNodeInstanceSource::ImportedPacked(bytes) => {
-                acacia_node::binary::read_binary(&bytes).inspect_err(|error| {
+            ResolvedNodeInstanceSource::ImportedPacked(bytes) => acacia_node::binary::read::read_binary(&bytes)
+                .inspect_err(|error| {
                     if let Some(failed) = resolver.failed_load(&instance_path, error.to_string()) {
                         session.editor_state().report_failed_load(failed);
                     }
-                })
-            }
+                }),
         }
         .map_err(|error| error.to_string())?;
         let mut failed_loads = Vec::new();

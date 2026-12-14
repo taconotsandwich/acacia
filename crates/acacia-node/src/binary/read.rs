@@ -1,3 +1,30 @@
+use alloc::string::ToString;
+use alloc::sync::Arc;
+use alloc::vec::Vec;
+
+use uuid::Uuid;
+
+use crate::error::NodeError;
+#[cfg(feature = "dimension-2d")]
+use crate::file::transforms::TransformData2D;
+#[cfg(feature = "dimension-3d")]
+use crate::file::transforms::TransformData3D;
+use crate::file::{NodeData, NodeFile, NodeHeader, SerializedReferenceTable};
+
+use super::entries::Entries;
+use super::layout::{
+    ABSENT_ENTRY, BinaryHeader, COMPONENT_BLOB_SIZE, ENTRY_SIZE, HEADER_SIZE, MAGIC, TRANSFORM_KIND_2D,
+    TRANSFORM_KIND_3D, TRANSFORM_KIND_NONE,
+};
+use super::read_fault::{ReadContext, ReadContextIssue, ReadFault};
+use super::read_layout::{
+    read_binary_header, read_component_blobs, read_node_record, read_parent_uuid, read_record_layout,
+};
+#[cfg(feature = "node-references")]
+use super::references::decode_reference_table;
+use super::scripts::read_scripts_blob;
+use super::value_intern::decode_packed_value;
+
 pub fn read_binary(data: &[u8]) -> Result<NodeFile, NodeError> {
     read_binary_inner(data).map_err(|fault| NodeError::BinaryDe(fault.to_string()))
 }
@@ -12,32 +39,22 @@ fn read_binary_inner(data: &[u8]) -> Result<NodeFile, ReadFault<'_>> {
 
 fn read_binary_body(data: &[u8], header: BinaryHeader) -> Result<NodeFile, ReadFault<'_>> {
     let layout = read_record_layout(&header)?;
-    let node_count = usize::try_from(header.node_count)
-        .map_err(|_| ReadFault::Static("node count is not addressable"))?;
+    let node_count =
+        usize::try_from(header.node_count).map_err(|_| ReadFault::Static("node count is not addressable"))?;
     let component_blob_count = usize::try_from(header.component_blob_count)
         .map_err(|_| ReadFault::Static("component count is not addressable"))?;
-    let entry_count = usize::try_from(header.entry_count)
-        .map_err(|_| ReadFault::Static("entry count is not addressable"))?;
-    let entry_table_offset = usize::try_from(header.entry_table_offset).map_err(|_| {
-        ReadFault::NotAddressable {
-            label: "entry_table_offset",
-        }
+    let entry_count =
+        usize::try_from(header.entry_count).map_err(|_| ReadFault::Static("entry count is not addressable"))?;
+    let entry_table_offset = usize::try_from(header.entry_table_offset).map_err(|_| ReadFault::NotAddressable {
+        label: "entry_table_offset",
     })?;
 
     let node_table_len = checked_read_mul(node_count, layout.stride, "node table")?;
     let component_table_offset = checked_read_add(HEADER_SIZE, node_table_len, "node table")?;
-    let component_table_len = checked_read_mul(
-        component_blob_count,
-        COMPONENT_BLOB_SIZE,
-        "component table",
-    )?;
+    let component_table_len = checked_read_mul(component_blob_count, COMPONENT_BLOB_SIZE, "component table")?;
     // Each section starts where the previous one ends, so only the entry table
     // needs a stored offset.
-    let reference_data_offset = checked_read_add(
-        component_table_offset,
-        component_table_len,
-        "component table",
-    )?;
+    let reference_data_offset = checked_read_add(component_table_offset, component_table_len, "component table")?;
     if reference_data_offset > entry_table_offset {
         return Err(ReadFault::ReferenceDataOffsetExceedsEntryTable {
             reference_data_offset,
@@ -70,19 +87,13 @@ fn read_binary_body(data: &[u8], header: BinaryHeader) -> Result<NodeFile, ReadF
     let reference_data = &data[reference_data_offset..entry_table_offset];
     let entry_table = &data[entry_table_offset..data_offset];
     let entries = Entries::parse(entry_table, &data[data_offset..], entry_count)?;
-    let node_header_value = decode_entry_value(
-        &entries,
-        header.node_header_entry,
-        ReadContext::Label("node header"),
-    )?;
-    let node_header: NodeHeader = acacia_binary::from_value(node_header_value)
-        .map_err(|error| ReadFault::Context {
-            context: ReadContext::Label("node header"),
-            issue: ReadContextIssue::Value(error),
-        })?;
+    let node_header_value = decode_entry_value(&entries, header.node_header_entry, ReadContext::Label("node header"))?;
+    let node_header: NodeHeader = acacia_binary::from_value(node_header_value).map_err(|error| ReadFault::Context {
+        context: ReadContext::Label("node header"),
+        issue: ReadContextIssue::Value(error),
+    })?;
 
-    let component_blobs =
-        read_component_blobs(data, component_table_offset, component_blob_count)?;
+    let component_blobs = read_component_blobs(data, component_table_offset, component_blob_count)?;
     let mut nodes = Vec::with_capacity(node_count);
     let mut next_component_start = 0usize;
     #[cfg(feature = "node-references")]
@@ -96,14 +107,7 @@ fn read_binary_body(data: &[u8], header: BinaryHeader) -> Result<NodeFile, ReadF
         )?;
         let record = read_node_record(data, record_offset, layout)?;
         let uuid = Uuid::from_bytes(record.uuid);
-        let parent = read_parent_uuid(
-            data,
-            HEADER_SIZE,
-            node_count,
-            layout,
-            uuid,
-            record.parent_index,
-        )?;
+        let parent = read_parent_uuid(data, HEADER_SIZE, node_count, layout, uuid, record.parent_index)?;
         let name = entries.resolve_shared(record.name_entry, ReadContext::NodeName(uuid))?;
 
         #[cfg(feature = "dimension-3d")]
@@ -114,10 +118,7 @@ fn read_binary_body(data: &[u8], header: BinaryHeader) -> Result<NodeFile, ReadF
             TRANSFORM_KIND_NONE => {
                 require_absent_entry(
                     record.transform_entry,
-                    ReadContext::NodeTransform {
-                        node: uuid,
-                        kind: None,
-                    },
+                    ReadContext::NodeTransform { node: uuid, kind: None },
                 )?;
             }
             TRANSFORM_KIND_3D => {
@@ -129,12 +130,11 @@ fn read_binary_body(data: &[u8], header: BinaryHeader) -> Result<NodeFile, ReadF
                 #[cfg(feature = "dimension-3d")]
                 {
                     let value = decode_entry_value(&entries, record.transform_entry, context)?;
-                    let transform: TransformData3D = acacia_binary::from_value(value).map_err(
-                        |error| ReadFault::Context {
+                    let transform: TransformData3D =
+                        acacia_binary::from_value(value).map_err(|error| ReadFault::Context {
                             context,
                             issue: ReadContextIssue::Value(error),
-                        },
-                    )?;
+                        })?;
                     transform_3d = Some(transform);
                 }
                 #[cfg(not(feature = "dimension-3d"))]
@@ -152,12 +152,11 @@ fn read_binary_body(data: &[u8], header: BinaryHeader) -> Result<NodeFile, ReadF
                 #[cfg(feature = "dimension-2d")]
                 {
                     let value = decode_entry_value(&entries, record.transform_entry, context)?;
-                    let transform: TransformData2D = acacia_binary::from_value(value).map_err(
-                        |error| ReadFault::Context {
+                    let transform: TransformData2D =
+                        acacia_binary::from_value(value).map_err(|error| ReadFault::Context {
                             context,
                             issue: ReadContextIssue::Value(error),
-                        },
-                    )?;
+                        })?;
                     transform_2d = Some(transform);
                 }
                 #[cfg(not(feature = "dimension-2d"))]
@@ -174,11 +173,7 @@ fn read_binary_body(data: &[u8], header: BinaryHeader) -> Result<NodeFile, ReadF
             }
         }
 
-        let dimension = read_optional_string(
-            &entries,
-            record.dimension_entry,
-            ReadContext::NodeDimension(uuid),
-        )?;
+        let dimension = read_optional_string(&entries, record.dimension_entry, ReadContext::NodeDimension(uuid))?;
         let scripts = if record.scripts_entry == ABSENT_ENTRY {
             acacia_binary::Table::new()
         } else {
@@ -186,11 +181,7 @@ fn read_binary_body(data: &[u8], header: BinaryHeader) -> Result<NodeFile, ReadF
             let bytes = resolve_entry(&entries, record.scripts_entry, context)?;
             read_scripts_blob(bytes, &entries, context)?
         };
-        let instance = read_optional_string(
-            &entries,
-            record.instance_entry,
-            ReadContext::NodeInstance(uuid),
-        )?;
+        let instance = read_optional_string(&entries, record.instance_entry, ReadContext::NodeInstance(uuid))?;
         let overrides = if record.overrides_entry == ABSENT_ENTRY {
             None
         } else {
@@ -225,10 +216,7 @@ fn read_binary_body(data: &[u8], header: BinaryHeader) -> Result<NodeFile, ReadF
         next_component_start = component_end;
 
         let mut components = acacia_binary::Table::new();
-        for (component_index, blob) in component_blobs[component_start..component_end]
-            .iter()
-            .enumerate()
-        {
+        for (component_index, blob) in component_blobs[component_start..component_end].iter().enumerate() {
             let descriptor_index = component_start + component_index;
             let type_name = resolve_entry_str(
                 &entries,
@@ -241,21 +229,15 @@ fn read_binary_body(data: &[u8], header: BinaryHeader) -> Result<NodeFile, ReadF
             let value = decode_entry_value(
                 &entries,
                 blob.data_entry,
-                ReadContext::NodeComponent {
-                    node: uuid,
-                    type_name,
-                },
+                ReadContext::NodeComponent { node: uuid, type_name },
             )?;
             if components.insert(type_name.to_string(), value).is_some() {
-                return Err(ReadFault::DuplicateComponent {
-                    node: uuid,
-                    type_name,
-                });
+                return Err(ReadFault::DuplicateComponent { node: uuid, type_name });
             }
         }
 
-        let refs_len = usize::try_from(record.refs_len)
-            .map_err(|_| ReadFault::ReferenceLengthNotAddressable { node: uuid })?;
+        let refs_len =
+            usize::try_from(record.refs_len).map_err(|_| ReadFault::ReferenceLengthNotAddressable { node: uuid })?;
         #[cfg(feature = "node-references")]
         let refs = if refs_len == 0 {
             SerializedReferenceTable::new()
@@ -270,8 +252,7 @@ fn read_binary_body(data: &[u8], header: BinaryHeader) -> Result<NodeFile, ReadF
                 .get(start..end)
                 .ok_or(ReadFault::ReferenceRangeExceedsSection { node: uuid })?;
             next_reference_offset = end;
-            decode_reference_table(bytes)
-                .map_err(|fault| fault.in_node_references(uuid))?
+            decode_reference_table(bytes).map_err(|fault| fault.in_node_references(uuid))?
         };
         // The section check above proved this file carries no reference bytes,
         // so a node that claims some is pointing past the end of an empty
@@ -309,15 +290,11 @@ fn read_binary_body(data: &[u8], header: BinaryHeader) -> Result<NodeFile, ReadF
     #[cfg(any(debug_assertions, feature = "authoring", all(test, feature = "std")))]
     {
         if next_component_start != component_blobs.len() {
-            return Err(ReadFault::Static(
-                "component table contains unreferenced descriptors",
-            ));
+            return Err(ReadFault::Static("component table contains unreferenced descriptors"));
         }
         #[cfg(feature = "node-references")]
         if next_reference_offset != reference_data.len() {
-            return Err(ReadFault::Static(
-                "reference-data section contains unreferenced bytes",
-            ));
+            return Err(ReadFault::Static("reference-data section contains unreferenced bytes"));
         }
     }
     entries.finish()?;
@@ -339,11 +316,7 @@ fn decode_entry_value<'a>(
     })
 }
 
-fn resolve_entry<'a>(
-    entries: &Entries<'a>,
-    index: u32,
-    context: ReadContext<'a>,
-) -> Result<&'a [u8], ReadFault<'a>> {
+fn resolve_entry<'a>(entries: &Entries<'a>, index: u32, context: ReadContext<'a>) -> Result<&'a [u8], ReadFault<'a>> {
     entries.resolve(index).map_err(|error| ReadFault::Context {
         context,
         issue: ReadContextIssue::Binary(error),
@@ -374,10 +347,7 @@ fn read_optional_string<'a>(
     }
 }
 
-fn require_absent_entry<'a>(
-    index: u32,
-    context: ReadContext<'a>,
-) -> Result<(), ReadFault<'a>> {
+fn require_absent_entry<'a>(index: u32, context: ReadContext<'a>) -> Result<(), ReadFault<'a>> {
     if index != ABSENT_ENTRY {
         return Err(ReadFault::Context {
             context,
@@ -387,10 +357,7 @@ fn require_absent_entry<'a>(
     Ok(())
 }
 
-fn require_present_entry<'a>(
-    index: u32,
-    context: ReadContext<'a>,
-) -> Result<(), ReadFault<'a>> {
+fn require_present_entry<'a>(index: u32, context: ReadContext<'a>) -> Result<(), ReadFault<'a>> {
     if index == ABSENT_ENTRY {
         return Err(ReadFault::Context {
             context,
@@ -400,21 +367,10 @@ fn require_present_entry<'a>(
     Ok(())
 }
 
-fn checked_read_add<'a>(
-    left: usize,
-    right: usize,
-    label: &'static str,
-) -> Result<usize, ReadFault<'a>> {
-    left.checked_add(right)
-        .ok_or(ReadFault::EndOverflow { label })
+fn checked_read_add<'a>(left: usize, right: usize, label: &'static str) -> Result<usize, ReadFault<'a>> {
+    left.checked_add(right).ok_or(ReadFault::EndOverflow { label })
 }
 
-fn checked_read_mul<'a>(
-    count: usize,
-    size: usize,
-    label: &'static str,
-) -> Result<usize, ReadFault<'a>> {
-    count
-        .checked_mul(size)
-        .ok_or(ReadFault::SizeOverflow { label })
+fn checked_read_mul<'a>(count: usize, size: usize, label: &'static str) -> Result<usize, ReadFault<'a>> {
+    count.checked_mul(size).ok_or(ReadFault::SizeOverflow { label })
 }

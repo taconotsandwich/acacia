@@ -184,7 +184,7 @@ fn canonicalize_expands_imported_model_fragment_instance() {
         project.path(),
         source_id,
         subasset_id,
-        &acacia_node::binary::write_binary(&single_root_node_file("Hero")).unwrap(),
+        &acacia_node::binary::write::write_binary(&single_root_node_file("Hero")).unwrap(),
     );
 
     let world = fragment_instance_world("PlacedHero", "assets/hero.glb#node.acacia");

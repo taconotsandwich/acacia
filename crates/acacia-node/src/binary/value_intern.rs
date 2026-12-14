@@ -1,32 +1,49 @@
+use alloc::format;
 #[cfg(any(feature = "authoring", all(test, feature = "std")))]
-const VALUE_TAG_STRING: u8 = 0;
+use alloc::string::{String, ToString};
+#[cfg(any(feature = "authoring", all(test, feature = "std")))]
+use alloc::vec::Vec;
+
+#[cfg(any(feature = "authoring", all(test, feature = "std")))]
+use crate::error::NodeError;
+
+use super::entries::Entries;
+#[cfg(any(feature = "authoring", all(test, feature = "std")))]
+use super::entries::EntryBuilder;
+#[cfg(any(feature = "authoring", all(test, feature = "std")))]
+use super::layout::ENTRY_SIZE;
+#[cfg(any(feature = "authoring", all(test, feature = "std")))]
+use super::layout::VALUE_REFERENCE_BIT;
+
+#[cfg(any(feature = "authoring", all(test, feature = "std")))]
+pub(super) const VALUE_TAG_STRING: u8 = 0;
 #[cfg(any(feature = "authoring", all(test, feature = "std")))]
 const VALUE_TAG_INTEGER: u8 = 1;
 #[cfg(any(feature = "authoring", all(test, feature = "std")))]
 const VALUE_TAG_FLOAT: u8 = 2;
 #[cfg(any(feature = "authoring", all(test, feature = "std")))]
-const VALUE_TAG_BOOLEAN: u8 = 3;
+pub(super) const VALUE_TAG_BOOLEAN: u8 = 3;
 #[cfg(any(feature = "authoring", all(test, feature = "std")))]
 const VALUE_TAG_DATETIME: u8 = 4;
 #[cfg(any(feature = "authoring", all(test, feature = "std")))]
 const VALUE_TAG_ARRAY: u8 = 5;
 #[cfg(any(feature = "authoring", all(test, feature = "std")))]
-const VALUE_TAG_TABLE: u8 = 6;
+pub(super) const VALUE_TAG_TABLE: u8 = 6;
 
 #[cfg(any(feature = "authoring", all(test, feature = "std")))]
-struct ValueStringCounts {
+pub(super) struct ValueStringCounts {
     counts: std::collections::HashMap<String, usize>,
 }
 
 #[cfg(any(feature = "authoring", all(test, feature = "std")))]
 impl ValueStringCounts {
-    fn new() -> Self {
+    pub(super) fn new() -> Self {
         Self {
             counts: std::collections::HashMap::new(),
         }
     }
 
-    fn count_value(&mut self, value: &acacia_binary::Value) {
+    pub(super) fn count_value(&mut self, value: &acacia_binary::Value) {
         match value {
             acacia_binary::Value::String(text) | acacia_binary::Value::Datetime(text) => {
                 self.count_text(text);
@@ -37,13 +54,11 @@ impl ValueStringCounts {
                 }
             }
             acacia_binary::Value::Table(table) => self.count_table(table),
-            acacia_binary::Value::Integer(_)
-            | acacia_binary::Value::Float(_)
-            | acacia_binary::Value::Boolean(_) => {}
+            acacia_binary::Value::Integer(_) | acacia_binary::Value::Float(_) | acacia_binary::Value::Boolean(_) => {}
         }
     }
 
-    fn count_table(&mut self, table: &acacia_binary::Table) {
+    pub(super) fn count_table(&mut self, table: &acacia_binary::Table) {
         for (key, value) in table {
             self.count_text(key);
             self.count_value(value);
@@ -69,7 +84,7 @@ impl ValueStringCounts {
 }
 
 #[cfg(any(feature = "authoring", all(test, feature = "std")))]
-fn encode_packed_value(
+pub(super) fn encode_packed_value(
     value: &acacia_binary::Value,
     counts: &ValueStringCounts,
     entries: &mut EntryBuilder,
@@ -128,8 +143,7 @@ fn write_packed_value(
 
 #[cfg(any(feature = "authoring", all(test, feature = "std")))]
 fn write_value_count(output: &mut Vec<u8>, len: usize, label: &str) -> Result<(), NodeError> {
-    let len = u32::try_from(len)
-        .map_err(|_| NodeError::BinarySer(format!("{label} has more than u32::MAX values")))?;
+    let len = u32::try_from(len).map_err(|_| NodeError::BinarySer(format!("{label} has more than u32::MAX values")))?;
     output.extend_from_slice(&len.to_le_bytes());
     Ok(())
 }
@@ -152,9 +166,8 @@ fn write_packed_text(
         return Ok(());
     }
 
-    let len = u32::try_from(text.len()).map_err(|_| {
-        NodeError::BinarySer("inline string length exceeds u32::MAX".to_string())
-    })?;
+    let len = u32::try_from(text.len())
+        .map_err(|_| NodeError::BinarySer("inline string length exceeds u32::MAX".to_string()))?;
     if len >= VALUE_REFERENCE_BIT {
         return Err(NodeError::BinarySer(
             "inline string length must be less than 2^31".to_string(),
@@ -165,15 +178,12 @@ fn write_packed_text(
     Ok(())
 }
 
-fn decode_packed_value(
+pub(super) fn decode_packed_value(
     bytes: &[u8],
     entries: &Entries<'_>,
 ) -> Result<acacia_binary::Value, acacia_binary::BinaryError> {
     let mut position = 0;
-    let value = acacia_binary::binary_value::ValueDecode {
-        entries: Some(entries),
-    }
-    .decode(bytes, &mut position)?;
+    let value = acacia_binary::binary_value::ValueDecode { entries: Some(entries) }.decode(bytes, &mut position)?;
     if position != bytes.len() {
         return Err(acacia_binary::BinaryError::Deserialize(format!(
             "byte {}: {} trailing byte(s) after complete value",

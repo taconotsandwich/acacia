@@ -57,8 +57,8 @@ fn tmj_embedded_tileset_emits_node_with_tilemap_per_layer() {
         .find(|o| o.type_name == "acacia.node.nodeasset")
         .unwrap();
     let node_bytes = fs::read(&node_output.output_path).expect("read node file");
-    let node_file = acacia_node::binary::read_binary(&node_bytes).expect("decode packed Node");
-    acacia_node::load::resolve_typed_node_dimensions(&node_file)
+    let node_file = acacia_node::binary::read::read_binary(&node_bytes).expect("decode packed Node");
+    acacia_node::load::validation::resolve_typed_node_dimensions(&node_file)
         .expect("emitted node file passes strict v1 dimension validation");
 
     // 1 root + 2 tile layer children = 3 nodes

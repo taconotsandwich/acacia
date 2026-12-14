@@ -52,8 +52,7 @@ enabled = []
     std::fs::write(project_dir.join("assets/worlds/main.acacia"), camera2d_world()).unwrap();
 
     let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
-    let error = step_pack_nodes(&ctx)
-        .expect_err("a component from a disabled engine package must fail packing");
+    let error = step_pack_nodes(&ctx).expect_err("a component from a disabled engine package must fail packing");
     let message = error.to_string();
     assert!(message.contains("Camera2D"), "names the component: {message}");
     assert!(message.contains("MainCamera"), "names the node: {message}");
@@ -91,17 +90,13 @@ enabled = ["acacia-rendering2d"]
     step_pack_nodes(&ctx).expect("enabling the owning package lets the component pack");
 
     let packed = std::fs::read(ctx.build_dir.join("data/worlds/main.bin")).unwrap();
-    let roundtrip = acacia_node::binary::read_binary(&packed).unwrap();
+    let roundtrip = acacia_node::binary::read::read_binary(&packed).unwrap();
     let camera = roundtrip
         .nodes
         .iter()
         .find(|node| node.name == "MainCamera".into())
         .expect("the camera node survives packing");
-    let (key, _) = camera
-        .components
-        .iter()
-        .next()
-        .expect("the camera keeps its component");
+    let (key, _) = camera.components.iter().next().expect("the camera keeps its component");
     assert!(
         key.parse::<acacia_api_desc::DescriptorId>().is_ok(),
         "the staged component key is a descriptor id, not the authored name: {key}"

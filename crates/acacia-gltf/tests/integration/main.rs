@@ -127,11 +127,11 @@ fn by_subasset<'a>(result: &'a ImportResult, label: &str) -> &'a ImportOutput {
 
 fn node_file(output: &ImportOutput) -> NodeFile {
     let bytes = fs::read(&output.output_path).unwrap();
-    let file = acacia_node::binary::read_binary(&bytes).unwrap();
+    let file = acacia_node::binary::read::read_binary(&bytes).unwrap();
     // The strict v1 validation node-instance expansion applies to every
     // resolved source; a lenient parse here once masked emitted nodes with no
     // `dimension` key.
-    acacia_node::load::resolve_typed_node_dimensions(&file).unwrap();
+    acacia_node::load::validation::resolve_typed_node_dimensions(&file).unwrap();
     file
 }
 

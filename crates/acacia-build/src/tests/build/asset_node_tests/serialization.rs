@@ -18,7 +18,8 @@ enabled = []
     )
     .unwrap();
 
-    let tree_toml = &*format!(r#"[node_file]
+    let tree_toml = &*format!(
+        r#"[node_file]
 id = "10000000-0000-0000-0000-000000000001"
 name = "two-d-tree"
 format_version = {NODE_FORMAT}
@@ -33,7 +34,8 @@ dimension = "2d"
 position = [10.0, 20.0]
 rotation = 0.25
 scale = [1.0, 1.0]
-"#);
+"#
+    );
     std::fs::write(project_dir.join("assets/worlds/main.acacia"), tree_toml).unwrap();
 
     let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
@@ -42,7 +44,7 @@ scale = [1.0, 1.0]
     let bin_path = ctx.build_dir.join("data/worlds/main.bin");
     let bin_data = std::fs::read(&bin_path).unwrap();
     assert_eq!(&bin_data[0..4], b"ACND");
-    let roundtrip = acacia_node::binary::read_binary(&bin_data).unwrap();
+    let roundtrip = acacia_node::binary::read::read_binary(&bin_data).unwrap();
     let transform_2d = roundtrip.nodes[0]
         .transform_2d
         .as_ref()
@@ -69,7 +71,8 @@ enabled = []
     .unwrap();
     std::fs::write(
         project_dir.join("assets/worlds/main.acacia"),
-        format!(r#"[node_file]
+        format!(
+            r#"[node_file]
 id = "10000000-0000-0000-0000-000000000001"
 name = "scripted"
 format_version = {NODE_FORMAT}
@@ -82,16 +85,15 @@ dimension = "general"
 
 [node.scripts."Game.Player"]
 Speed = 4.0
-"#),
+"#
+        ),
     )
     .unwrap();
 
     let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
     let error = step_pack_nodes(&ctx).expect_err("scripted worlds need selected host metadata");
     assert!(
-        error
-            .to_string()
-            .contains("no selected script host owns that script"),
+        error.to_string().contains("no selected script host owns that script"),
         "unexpected error: {error}"
     );
     assert!(
@@ -119,7 +121,8 @@ enabled = []
     // A native (`<crate>::<Type>`) script with no C# csproj / field_map.bin.
     std::fs::write(
         project_dir.join("assets/worlds/main.acacia"),
-        format!(r#"[node_file]
+        format!(
+            r#"[node_file]
 id = "10000000-0000-0000-0000-000000000001"
 name = "native"
 format_version = {NODE_FORMAT}
@@ -132,7 +135,8 @@ dimension = "general"
 
 [node.scripts."my_game::Enemy"]
 speed = 9.0
-"#),
+"#
+        ),
     )
     .unwrap();
 
@@ -143,10 +147,8 @@ speed = 9.0
     step_pack_nodes(&ctx).expect("selected native script metadata owns the authored fields");
 
     let packed = std::fs::read(ctx.build_dir.join("data/worlds/main.bin")).unwrap();
-    let roundtrip = acacia_node::binary::read_binary(&packed).unwrap();
-    let script = roundtrip.nodes[0].scripts["my_game::Enemy"]
-        .as_table()
-        .unwrap();
+    let roundtrip = acacia_node::binary::read::read_binary(&packed).unwrap();
+    let script = roundtrip.nodes[0].scripts["my_game::Enemy"].as_table().unwrap();
     assert_eq!(script["speed"].as_float(), Some(9.0));
 }
 
@@ -171,7 +173,8 @@ enabled = []
     let leaf_child = uuid::Uuid::parse_str("71000000-0000-0000-0000-000000000002").unwrap();
     std::fs::write(
         project_dir.join("assets/node-assets/leaf.acacia"),
-        format!(r#"[node_file]
+        format!(
+            r#"[node_file]
 id = "71000000-0000-0000-0000-000000000000"
 name = "leaf"
 format_version = {NODE_FORMAT}
@@ -192,12 +195,14 @@ name = "LeafChild"
 order = 0
 parent = "71000000-0000-0000-0000-000000000001"
 dimension = "general"
-"#),
+"#
+        ),
     )
     .unwrap();
     std::fs::write(
         project_dir.join("assets/node-assets/middle.acacia"),
-        format!(r#"[node_file]
+        format!(
+            r#"[node_file]
 id = "72000000-0000-0000-0000-000000000000"
 name = "middle"
 format_version = {NODE_FORMAT}
@@ -208,13 +213,15 @@ name = "NestedLeaf"
 order = 0
 dimension = "general"
 instance = "assets/node-assets/leaf.acacia"
-"#),
+"#
+        ),
     )
     .unwrap();
     let world_instance = uuid::Uuid::parse_str("73000000-0000-0000-0000-000000000001").unwrap();
     std::fs::write(
         project_dir.join("assets/worlds/main.acacia"),
-        format!(r#"[node_file]
+        format!(
+            r#"[node_file]
 id = "73000000-0000-0000-0000-000000000000"
 name = "world"
 format_version = {NODE_FORMAT}
@@ -225,7 +232,8 @@ name = "PlacedMiddle"
 order = 0
 dimension = "general"
 instance = "assets/node-assets/middle.acacia"
-"#),
+"#
+        ),
     )
     .unwrap();
 
@@ -233,21 +241,15 @@ instance = "assets/node-assets/middle.acacia"
     ctx.script_reference_fields
         .register_script(
             "my_game::Follower",
-            vec![acacia_script_fields::ScriptReferenceField::direct(
-                "target",
-            )],
+            vec![acacia_script_fields::ScriptReferenceField::direct("target")],
         )
         .unwrap();
 
     step_pack_nodes(&ctx).unwrap();
 
     let packed = std::fs::read(ctx.build_dir.join("data/worlds/main.bin")).unwrap();
-    let roundtrip = acacia_node::binary::read_binary(&packed).unwrap();
-    let root = roundtrip
-        .nodes
-        .iter()
-        .find(|node| node.id == world_instance)
-        .unwrap();
+    let roundtrip = acacia_node::binary::read::read_binary(&packed).unwrap();
+    let root = roundtrip.nodes.iter().find(|node| node.id == world_instance).unwrap();
     let fields = root.scripts["my_game::Follower"].as_table().unwrap();
     assert_eq!(
         fields["target"].as_str(),
@@ -280,7 +282,8 @@ enabled = []
     // still requires the compiled field map.
     std::fs::write(
         project_dir.join("assets/worlds/main.acacia"),
-        format!(r#"[node_file]
+        format!(
+            r#"[node_file]
 id = "10000000-0000-0000-0000-000000000001"
 name = "mixed"
 format_version = {NODE_FORMAT}
@@ -296,7 +299,8 @@ speed = 9.0
 
 [node.scripts."Game.Player"]
 Health = 100
-"#),
+"#
+        ),
     )
     .unwrap();
 
@@ -304,12 +308,9 @@ Health = 100
     ctx.script_reference_fields
         .register_script("my_game::Enemy", Vec::new())
         .unwrap();
-    let error =
-        step_pack_nodes(&ctx).expect_err("every mixed-language script needs selected metadata");
+    let error = step_pack_nodes(&ctx).expect_err("every mixed-language script needs selected metadata");
     assert!(
-        error
-            .to_string()
-            .contains("no selected script host owns that script"),
+        error.to_string().contains("no selected script host owns that script"),
         "unexpected error: {error}"
     );
     assert!(
@@ -335,11 +336,7 @@ enabled = []
 "#,
     )
     .unwrap();
-    std::fs::write(
-        project_dir.join("assets/scripts/csharp/Game.csproj"),
-        "<Project />",
-    )
-    .unwrap();
+    std::fs::write(project_dir.join("assets/scripts/csharp/Game.csproj"), "<Project />").unwrap();
 
     let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
     let output = ctx.build_dir.join("scripts-native");
@@ -360,9 +357,9 @@ enabled = []
 
     let error = step_pack_nodes(&ctx).expect_err("unsupported field maps must be rejected");
     assert!(
-        error.to_string().contains(&format!(
-            "unsupported field_map version: {UNSUPPORTED_VERSION}"
-        )),
+        error
+            .to_string()
+            .contains(&format!("unsupported field_map version: {UNSUPPORTED_VERSION}")),
         "unexpected error: {error}"
     );
 }
@@ -384,14 +381,11 @@ enabled = []
 "#,
     )
     .unwrap();
-    std::fs::write(
-        project_dir.join("assets/scripts/csharp/Game.csproj"),
-        "<Project />",
-    )
-    .unwrap();
+    std::fs::write(project_dir.join("assets/scripts/csharp/Game.csproj"), "<Project />").unwrap();
     std::fs::write(
         project_dir.join("assets/worlds/main.acacia"),
-        format!(r#"[node_file]
+        format!(
+            r#"[node_file]
 id = "50000000-0000-0000-0000-000000000001"
 name = "fieldless"
 format_version = {NODE_FORMAT}
@@ -403,7 +397,8 @@ order = 0
 dimension = "general"
 
 [node.scripts."Game.Marker"]
-"#),
+"#
+        ),
     )
     .unwrap();
 
@@ -452,7 +447,7 @@ dimension = "general"
 
     step_pack_nodes(&ctx).unwrap();
     let packed = std::fs::read(ctx.build_dir.join("data/worlds/main.bin")).unwrap();
-    let roundtrip = acacia_node::binary::read_binary(&packed).unwrap();
+    let roundtrip = acacia_node::binary::read::read_binary(&packed).unwrap();
     assert!(roundtrip.nodes[0].scripts.contains_key("Game.Marker"));
 }
 
@@ -476,7 +471,8 @@ enabled = []
     )
     .unwrap();
 
-    let tree_toml = &*format!(r#"[node_file]
+    let tree_toml = &*format!(
+        r#"[node_file]
 id = "30000000-0000-0000-0000-000000000001"
 name = "bad-tree"
 format_version = {NODE_FORMAT}
@@ -495,7 +491,8 @@ scale = [1.0, 1.0, 1.0]
 position = [0.0, 0.0]
 rotation = 0.0
 scale = [1.0, 1.0]
-"#);
+"#
+    );
     std::fs::write(project_dir.join("assets/worlds/main.acacia"), tree_toml).unwrap();
 
     let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();

@@ -117,7 +117,7 @@ fn save_mixed_script_stores_and_reload_native_fields() {
 
     let mut loaded = setup_world();
     loaded.register_component::<acacia_ecs::GlobalTransform3D>("GlobalTransform3D");
-    acacia_node::load::load_node(&mut loaded, &registry, &to_toml_string(&saved).unwrap()).unwrap();
+    acacia_node::load::components::load_node(&mut loaded, &registry, &to_toml_string(&saved).unwrap()).unwrap();
     let entity = loaded.lookup_by_id(id).unwrap();
     let (native_registry, component) = native_registry(&mut loaded);
     let entry = native_registry

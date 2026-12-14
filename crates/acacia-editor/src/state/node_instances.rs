@@ -139,7 +139,7 @@ impl NodeInstanceResolver for EditorResolver<'_> {
             let source = source_resolver.resolve(source_path).map_err(NodeError::Io)?;
             match source {
                 ResolvedNodeInstanceSource::AuthoredToml(source) => acacia_node::parse_node_file(&source)?,
-                ResolvedNodeInstanceSource::ImportedPacked(bytes) => acacia_node::binary::read_binary(&bytes)
+                ResolvedNodeInstanceSource::ImportedPacked(bytes) => acacia_node::binary::read::read_binary(&bytes)
                     .inspect_err(|error| {
                         if let Some(failed) = source_resolver.failed_load(source_path, error.to_string()) {
                             self.failed_loads.push(failed);

@@ -78,7 +78,7 @@ fn an_activated_async_load_is_a_registered_load() {
     let path = temp_node_path("async_registered");
     let node_file = minimal_node_file("Async Registered");
     let id = node_file.header.id;
-    std::fs::write(&path, crate::binary::write_binary(&node_file).unwrap()).unwrap();
+    std::fs::write(&path, crate::binary::write::write_binary(&node_file).unwrap()).unwrap();
     let path_text = path.to_str().unwrap();
 
     let op = activate(&mut app, path_text);

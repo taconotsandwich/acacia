@@ -376,7 +376,7 @@ fn pack_node_file(
     // Read after expansion and canonicalization: this tree is what write_binary
     // encodes, so what it needs is exactly what a player must decode.
     capabilities.observe(source_path, &tree_file);
-    let bin = acacia_node::binary::write_binary(&tree_file)
+    let bin = acacia_node::binary::write::write_binary(&tree_file)
         .map_err(|e| CliError::Other(format!("failed to pack {}: {e}", source_path.display())))?;
     std::fs::write(&out_path, &bin)?;
     Ok(out_path)
@@ -526,7 +526,7 @@ impl NodeInstanceResolver for ProjectRegistryResolver {
         let source = self.source_resolver.resolve(source_path).map_err(NodeError::Io)?;
         let node_file = match source {
             ResolvedNodeInstanceSource::AuthoredToml(source) => acacia_node::parse_node_file(&source)?,
-            ResolvedNodeInstanceSource::ImportedPacked(bytes) => acacia_node::binary::read_binary(&bytes)?,
+            ResolvedNodeInstanceSource::ImportedPacked(bytes) => acacia_node::binary::read::read_binary(&bytes)?,
         };
         self.cache.insert(source_path.to_string(), node_file.clone());
         Ok(node_file)

@@ -65,18 +65,9 @@ fn script_inspection_runs_on_the_target_only_when_it_is_this_host() {
 
 #[test]
 fn windows_runtime_reuses_only_a_matching_gnu_host_abi() {
-    assert!(runtime_target_abi_matches_host(
-        TargetPlatform::Windows,
-        "gnu"
-    ));
-    assert!(!runtime_target_abi_matches_host(
-        TargetPlatform::Windows,
-        "msvc"
-    ));
-    assert!(runtime_target_abi_matches_host(
-        TargetPlatform::Linux,
-        "gnu"
-    ));
+    assert!(runtime_target_abi_matches_host(TargetPlatform::Windows, "gnu"));
+    assert!(!runtime_target_abi_matches_host(TargetPlatform::Windows, "msvc"));
+    assert!(runtime_target_abi_matches_host(TargetPlatform::Linux, "gnu"));
 }
 
 #[test]
@@ -101,9 +92,11 @@ server = []
         .map(|arg| arg.to_string_lossy().into_owned())
         .collect::<Vec<_>>();
     assert_eq!(args, ["--no-default-features", "--features", "server"]);
-    assert!(command
-        .get_envs()
-        .any(|(key, value)| { key == "ACACIA_SERVER" && value.is_some_and(|value| value == "1") }));
+    assert!(
+        command
+            .get_envs()
+            .any(|(key, value)| { key == "ACACIA_SERVER" && value.is_some_and(|value| value == "1") })
+    );
 }
 
 #[test]
@@ -121,9 +114,11 @@ version = "0.1.0"
     configure_native_plugin_build(&mut command, &manifest, &Default::default(), false);
 
     assert_eq!(command.get_args().count(), 0);
-    assert!(command
-        .get_envs()
-        .any(|(key, value)| key == "ACACIA_SERVER" && value.is_none()));
+    assert!(
+        command
+            .get_envs()
+            .any(|(key, value)| key == "ACACIA_SERVER" && value.is_none())
+    );
 }
 
 #[test]
@@ -141,9 +136,11 @@ version = "0.1.0"
     configure_native_plugin_build(&mut command, &manifest, &Default::default(), true);
 
     assert_eq!(command.get_args().count(), 0);
-    assert!(command
-        .get_envs()
-        .any(|(key, value)| { key == "ACACIA_SERVER" && value.is_some_and(|value| value == "1") }));
+    assert!(
+        command
+            .get_envs()
+            .any(|(key, value)| { key == "ACACIA_SERVER" && value.is_some_and(|value| value == "1") })
+    );
 }
 
 #[test]
@@ -200,14 +197,8 @@ fn native_plugin_snapshots_isolate_client_and_server_artifacts() {
 #[test]
 fn native_plugin_build_lock_covers_shared_target_artifact() {
     let dir = tempfile::tempdir().unwrap();
-    let first = acquire_native_plugin_build_lock(
-        dir.path(),
-        "x86_64-unknown-linux-gnu",
-        "release",
-        None,
-        &|| false,
-    )
-    .unwrap();
+    let first =
+        acquire_native_plugin_build_lock(dir.path(), "x86_64-unknown-linux-gnu", "release", None, &|| false).unwrap();
     let second = std::fs::OpenOptions::new()
         .create(true)
         .truncate(false)
@@ -258,8 +249,8 @@ enabled = ["acacia-import-gltf"]
     )
     .unwrap();
     let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
-    let catalog =
-        acacia_asset::ImporterCatalog::new(vec![acacia_asset::ImporterCatalogEntry::new(
+    let catalog = acacia_asset::ImporterCatalog::new(vec![
+        acacia_asset::ImporterCatalogEntry::new(
             acacia_asset::ImporterDeclaration::new(
                 acacia_asset::ImporterMetadata::new(
                     "gltf",
@@ -274,8 +265,9 @@ enabled = ["acacia-import-gltf"]
             acacia_asset::ImporterImplementation::BuiltIn,
             "0.1.0",
         )
-        .unwrap()])
-        .unwrap();
+        .unwrap(),
+    ])
+    .unwrap();
     let mut asset_registry = acacia_asset::AssetRegistry::new();
     let source_id = catalog
         .register_imported_source(&mut asset_registry, "assets/hero.glb", "acacia.asset.model")
@@ -288,7 +280,8 @@ enabled = ["acacia-import-gltf"]
     std::fs::create_dir_all(project_dir.join("assets/worlds")).unwrap();
     std::fs::write(
         project_dir.join("assets/worlds/main.acacia"),
-        format!(r#"[node_file]
+        format!(
+            r#"[node_file]
 id = "00000000-0000-0000-0000-000000000001"
 name = "World"
 format_version = {NODE_FORMAT}
@@ -304,12 +297,13 @@ instance = "assets/hero.glb#node.acacia"
 position = [0.0, 0.0, 0.0]
 rotation = [0.0, 0.0, 0.0, 1.0]
 scale = [1.0, 1.0, 1.0]
-"#),
+"#
+        ),
     )
     .unwrap();
 
-    let imported_node = acacia_node::parse_node_file(
-        &format!(r#"[node_file]
+    let imported_node = acacia_node::parse_node_file(&format!(
+        r#"[node_file]
 id = "00000000-0000-0000-0000-0000000000a1"
 name = "Hero"
 format_version = {NODE_FORMAT}
@@ -324,10 +318,10 @@ dimension = "3d"
 position = [0.0, 0.0, 0.0]
 rotation = [0.0, 0.0, 0.0, 1.0]
 scale = [1.0, 1.0, 1.0]
-"#),
-    )
+"#
+    ))
     .unwrap();
-    let imported_bytes = acacia_node::binary::write_binary(&imported_node).unwrap();
+    let imported_bytes = acacia_node::binary::write::write_binary(&imported_node).unwrap();
     write_node_import_output(
         project_dir,
         &test_target(),
@@ -342,7 +336,7 @@ scale = [1.0, 1.0, 1.0]
 
     let packed = ctx.build_dir.join("data").join("worlds").join("main.bin");
     let bytes = std::fs::read(&packed).expect("the world should be packed");
-    let node_file = acacia_node::binary::read_binary(&bytes).expect("packed node file decodes");
+    let node_file = acacia_node::binary::read::read_binary(&bytes).expect("packed node file decodes");
     assert!(
         node_file
             .nodes
@@ -396,20 +390,14 @@ fn a_plugin_anchored_to_another_checkout_names_both_checkouts() {
     plugin_manifest_with_dependencies(
         &plugin,
         &[
-            (
-                "acacia-dylib",
-                &workspace_root().join("crates/acacia-dylib"),
-            ),
+            ("acacia-dylib", &workspace_root().join("crates/acacia-dylib")),
             ("acacia-script-rs", &other.join("crates/acacia-script-rs")),
         ],
     );
 
-    let raw =
-        "failed to resolve native plugin 'game-scripts' dependency graph with cargo metadata:\n\
+    let raw = "failed to resolve native plugin 'game-scripts' dependency graph with cargo metadata:\n\
                error: package collision in the lockfile";
-    let explained =
-        native_plugins::explain_engine_checkout(&plugin, CliError::Other(raw.to_string()))
-            .to_string();
+    let explained = native_plugins::explain_engine_checkout(&plugin, CliError::Other(raw.to_string())).to_string();
 
     // Cargo's own text is kept - it is what a user searches for - and the cause
     // is added under it, naming both checkouts.
@@ -419,12 +407,7 @@ fn a_plugin_anchored_to_another_checkout_names_both_checkouts() {
         "{explained}"
     );
     assert!(
-        explained.contains(
-            &std::fs::canonicalize(workspace_root())
-                .unwrap()
-                .display()
-                .to_string()
-        ),
+        explained.contains(&std::fs::canonicalize(workspace_root()).unwrap().display().to_string()),
         "{explained}"
     );
 }
@@ -439,10 +422,7 @@ fn a_path_dependency_that_is_not_an_engine_crate_is_ignored() {
     plugin_manifest_with_dependencies(
         &plugin,
         &[
-            (
-                "acacia-script-rs",
-                &workspace_root().join("crates/acacia-script-rs"),
-            ),
+            ("acacia-script-rs", &workspace_root().join("crates/acacia-script-rs")),
             ("quest-pathfinding", &vendored),
         ],
     );

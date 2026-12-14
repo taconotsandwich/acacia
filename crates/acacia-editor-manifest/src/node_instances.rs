@@ -41,12 +41,11 @@ impl NodeInstanceResolver for ProjectRegistryResolver {
         let source = self.source_resolver.resolve(source_path).map_err(NodeError::Io)?;
         let node_file = match source {
             ResolvedNodeInstanceSource::AuthoredToml(source) => acacia_node::parse_node_file(&source)?,
-            ResolvedNodeInstanceSource::ImportedPacked(bytes) => {
-                acacia_node::binary::read_binary(&bytes).inspect_err(|error| {
+            ResolvedNodeInstanceSource::ImportedPacked(bytes) => acacia_node::binary::read::read_binary(&bytes)
+                .inspect_err(|error| {
                     self.failed_loads
                         .extend(self.source_resolver.failed_load(source_path, error.to_string()));
-                })?
-            }
+                })?,
         };
         self.cache.insert(source_path.to_string(), node_file.clone());
         Ok(node_file)

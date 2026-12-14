@@ -1,3 +1,24 @@
+use alloc::string::{String, ToString};
+
+#[cfg(any(feature = "authoring", all(test, feature = "std")))]
+use acacia_api_desc::DescriptorKey;
+use acacia_core::__private::collections::HashSet;
+use acacia_core::Entity;
+use acacia_ecs::World;
+#[cfg(feature = "dimension-3d")]
+use uuid::Uuid;
+
+use crate::error::NodeError;
+use crate::file::{DecodedComponentPayload, NodeData, NodeFile, decode_component_fields, try_decode_component_payload};
+use crate::registry::{NodeComponentDescriptor, NodeComponentRegistry};
+
+#[cfg(any(feature = "authoring", all(test, feature = "std")))]
+use super::format::parse_node_file;
+use super::tree::load_parsed;
+use super::validation::NodeLoadResult;
+#[cfg(any(feature = "authoring", all(test, feature = "std")))]
+use super::validation::{detect_transform_conflicts, explicit_transform_3d_ids};
+
 fn validate_component_enablement(
     world: &World,
     descriptor: &NodeComponentDescriptor,
@@ -39,7 +60,7 @@ fn resolve_component_for_payload<'a>(
     Err(NodeError::UnknownComponent(component_identity(component_name, payload)))
 }
 
-fn deserialize_node_components(
+pub(super) fn deserialize_node_components(
     world: &mut World,
     registry: &NodeComponentRegistry,
     entity: Entity,
@@ -114,16 +135,16 @@ fn deserialize_authored_component(
     let table = value
         .as_table()
         .ok_or_else(|| error("component payload must be a table"))?;
-    crate::file::validate_component_table_metadata(table).map_err(error)?;
+    crate::file::metadata::validate_component_table_metadata(table).map_err(error)?;
     validate_component_enablement(world, descriptor, value)?;
-    let fields = crate::file::component_fields_without_metadata(table);
+    let fields = crate::file::metadata::component_fields_without_metadata(table);
     (descriptor.deserialize_fn)(world, entity, &acacia_binary::Value::Table(fields))?;
     if world.component_is_enableable(descriptor.type_id) {
         world.set_instance_enabled_by_id(
             entity,
             descriptor.type_id,
             0,
-            crate::file::component_table_enabled(table),
+            crate::file::metadata::component_table_enabled(table),
         );
     }
     Ok(())

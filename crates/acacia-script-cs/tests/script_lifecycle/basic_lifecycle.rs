@@ -27,9 +27,8 @@ fn assets_load_data_ref_loads_baked_acaciadata_from_runtime_catalog() {
 
     // SAFETY: `ProxyDataLoad` is an `[UnmanagedCallersOnly]` method with
     // exactly this signature and the shared runtime stays loaded.
-    let data_load_fn: DataLoadFn =
-        unsafe { runtime.get_function_pointer(&assembly_dll, helper_type, "ProxyDataLoad") }
-            .expect("ProxyDataLoad must be resolvable");
+    let data_load_fn: DataLoadFn = unsafe { runtime.get_function_pointer(&assembly_dll, helper_type, "ProxyDataLoad") }
+        .expect("ProxyDataLoad must be resolvable");
 
     // SAFETY: `LoadTestStatsAsset` is an `[UnmanagedCallersOnly]` method with
     // exactly this signature and the shared runtime stays loaded.
@@ -48,10 +47,7 @@ fn assets_load_data_ref_loads_baked_acaciadata_from_runtime_catalog() {
         [
             ("Damage".to_string(), acacia_binary::Value::Float(25.5)),
             ("Level".to_string(), acacia_binary::Value::Integer(7)),
-            (
-                "Name".to_string(),
-                acacia_binary::Value::String("Sword".to_string()),
-            ),
+            ("Name".to_string(), acacia_binary::Value::String("Sword".to_string())),
             (
                 "type".to_string(),
                 acacia_binary::Value::String("TestStats".to_string()),
@@ -108,21 +104,15 @@ fn serialized_asset_ref_nodeasset_loads_and_instantiates() {
     let helper_type = "ScriptTestAssembly.TestHelper, ScriptTestAssembly";
     // SAFETY: `LoadSerializedNodeAssetAndSpawn` is an `[UnmanagedCallersOnly]`
     // method with exactly this signature and the shared runtime stays loaded.
-    let load_asset_fn: unsafe extern "C" fn(u64, *const u8) -> i32 = unsafe {
-        runtime.get_function_pointer(
-            &assembly_dll,
-            helper_type,
-            "LoadSerializedNodeAssetAndSpawn",
-        )
-    }
-    .expect("LoadSerializedNodeAssetAndSpawn must be resolvable");
+    let load_asset_fn: unsafe extern "C" fn(u64, *const u8) -> i32 =
+        unsafe { runtime.get_function_pointer(&assembly_dll, helper_type, "LoadSerializedNodeAssetAndSpawn") }
+            .expect("LoadSerializedNodeAssetAndSpawn must be resolvable");
     // SAFETY: `CreateSerializedNodeSpawner` is an `[UnmanagedCallersOnly]`
     // method with exactly this signature, takes only plain values, and the
     // shared runtime stays loaded.
-    let create: extern "C" fn() -> u64 = unsafe {
-        runtime.get_function_pointer(&assembly_dll, helper_type, "CreateSerializedNodeSpawner")
-    }
-    .expect("CreateSerializedNodeSpawner must be resolvable");
+    let create: extern "C" fn() -> u64 =
+        unsafe { runtime.get_function_pointer(&assembly_dll, helper_type, "CreateSerializedNodeSpawner") }
+            .expect("CreateSerializedNodeSpawner must be resolvable");
 
     let asset_id = acacia_core::AssetId::new();
     let tree_id = uuid::Uuid::new_v4();
@@ -143,15 +133,12 @@ dimension = "general"
     let mut world = World::new();
     insert_dispatcher(&mut world, proxy_dispatcher(runtime, &assembly_dll));
     world.insert_resource(ScriptTypeMap::new());
-    world.insert_resource(FieldMapResource::from_entries(woven_field_map_entries(
-        &assembly_dll,
-    )));
+    world.insert_resource(FieldMapResource::from_entries(woven_field_map_entries(&assembly_dll)));
     acacia_node::register_node_runtime_components(&mut world);
     world.insert_resource(acacia_node::NodeComponentRegistry::default());
 
-    let node_file = acacia_node::parse_node_file(&toml)
-        .expect("authored node fixture must satisfy the source schema");
-    let packed = acacia_node::binary::write_binary(&node_file)
+    let node_file = acacia_node::parse_node_file(&toml).expect("authored node fixture must satisfy the source schema");
+    let packed = acacia_node::binary::write::write_binary(&node_file)
         .expect("authored node fixture must bake into the runtime format");
     let mut server = AssetServer::new();
     server.register_loader(acacia_node::NodeAssetLoader);
@@ -256,15 +243,7 @@ fn start_called_once_across_frames() {
     let entity = world.spawn();
     let tid = ScriptTypeId(1);
     register_script_type(&mut world, tid, "Test", CallbackMask::ALL);
-    add_script_slot(
-        &mut world,
-        entity,
-        tid,
-        handle,
-        CallbackMask::ALL,
-        false,
-        true,
-    );
+    add_script_slot(&mut world, entity, tid, handle, CallbackMask::ALL, false, true);
 
     script_update(&mut world, 0.016);
     script_update(&mut world, 0.016);
@@ -302,24 +281,8 @@ fn multiple_scripts_per_entity_all_started() {
     let tid2 = ScriptTypeId(4);
     register_script_type(&mut world, tid1, "TestA", CallbackMask::ALL);
     register_script_type(&mut world, tid2, "TestB", CallbackMask::ALL);
-    add_script_slot(
-        &mut world,
-        entity,
-        tid1,
-        handle1,
-        CallbackMask::ALL,
-        false,
-        true,
-    );
-    add_script_slot(
-        &mut world,
-        entity,
-        tid2,
-        handle2,
-        CallbackMask::ALL,
-        false,
-        true,
-    );
+    add_script_slot(&mut world, entity, tid1, handle1, CallbackMask::ALL, false, true);
+    add_script_slot(&mut world, entity, tid2, handle2, CallbackMask::ALL, false, true);
 
     script_update(&mut world, 0.016);
 
@@ -445,15 +408,8 @@ fn end_to_end_start_counter_with_real_gc_handle() {
     assert_eq!(get_count_fn(), 0, "start count must be 0 after reset");
 
     let gc_handle_value = create_fn();
-    assert_ne!(
-        gc_handle_value, 0,
-        "CreateStartCounter must return a non-zero GCHandle"
-    );
-    assert_eq!(
-        get_count_fn(),
-        0,
-        "create does not call Start; count must still be 0"
-    );
+    assert_ne!(gc_handle_value, 0, "CreateStartCounter must return a non-zero GCHandle");
+    assert_eq!(get_count_fn(), 0, "create does not call Start; count must still be 0");
 
     // SAFETY: `on_start` is `TestHelper.ProxyOnStart`, resolved above with its exact native
     // signature from the static shared runtime. Both arguments are plain values (the non-zero
@@ -486,19 +442,11 @@ fn end_to_end_start_counter_with_real_gc_handle() {
         true,
     );
 
-    assert_eq!(
-        get_count_fn(),
-        0,
-        "start count must be 0 before any script_update"
-    );
+    assert_eq!(get_count_fn(), 0, "start count must be 0 before any script_update");
 
     script_update(&mut world, 0.016);
 
-    assert_eq!(
-        get_count_fn(),
-        1,
-        "start count must be 1 after first script_update"
-    );
+    assert_eq!(get_count_fn(), 1, "start count must be 1 after first script_update");
 
     script_update(&mut world, 0.016);
 

@@ -266,6 +266,7 @@ fn emitted_node(result: &ImportResult) -> NodeFile {
         .find(|output| output.type_name == "acacia.node.nodeasset")
         .expect("Node output");
     let node = read_packed_node(Path::new(&output.output_path));
-    acacia_node::load::resolve_typed_node_dimensions(&node).expect("Node output passes strict dimension validation");
+    acacia_node::load::validation::resolve_typed_node_dimensions(&node)
+        .expect("Node output passes strict dimension validation");
     node
 }

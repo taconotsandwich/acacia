@@ -35,7 +35,7 @@ fn authored_node_toml(root_name: &str) -> String {
 }
 
 fn packed_node_bytes(root_name: &str) -> Vec<u8> {
-    acacia_node::binary::write_binary(&test_node_file(root_name)).expect("pack node file")
+    acacia_node::binary::write::write_binary(&test_node_file(root_name)).expect("pack node file")
 }
 
 #[test]

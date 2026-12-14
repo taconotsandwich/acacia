@@ -110,8 +110,8 @@ fn assert_close(actual: &[f32], expected: &[f32]) {
 
 fn node_file(output: &ImportOutput) -> NodeFile {
     let bytes = fs::read(&output.output_path).unwrap();
-    let file = acacia_node::binary::read_binary(&bytes).unwrap();
-    acacia_node::load::resolve_typed_node_dimensions(&file).unwrap();
+    let file = acacia_node::binary::read::read_binary(&bytes).unwrap();
+    acacia_node::load::validation::resolve_typed_node_dimensions(&file).unwrap();
     file
 }
 

@@ -16,7 +16,7 @@ use uuid::Uuid;
 
 use crate::error::NodeError;
 use crate::file::{COMPONENT_FIELDS_FIELD, NodeFile, try_decode_component_payload};
-use crate::load::NodeLoadResult;
+use crate::load::validation::NodeLoadResult;
 use crate::operation::NodeLoadOpState;
 #[cfg(feature = "std")]
 use crate::operation::NodeLoadOperation;
@@ -183,7 +183,7 @@ fn process_queued_operations(world: &mut World) {
         let node_path = op.node_path().to_string();
         let result = std::fs::read(&node_path)
             .map_err(NodeError::from)
-            .and_then(|bytes| crate::binary::read_binary(&bytes))
+            .and_then(|bytes| crate::binary::read::read_binary(&bytes))
             .and_then(|node_file| load_registered_node_file(world, &node_path, &node_file));
         match result {
             Ok(load) => {
@@ -458,7 +458,7 @@ fn node_dependency_group(
     node_path: &str,
 ) -> Result<(GroupHandle, super::readiness::SceneAssets), NodeError> {
     let bytes = std::fs::read(node_path)?;
-    let mut node_file = crate::binary::read_binary(&bytes)?;
+    let mut node_file = crate::binary::read::read_binary(&bytes)?;
     crate::policy::apply_node_load_policy(world, &mut node_file);
     let (asset_refs, assets) = {
         let registry = world.resource::<NodeComponentRegistry>();

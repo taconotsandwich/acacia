@@ -1,3 +1,12 @@
+use crate::error::NodeError;
+use crate::file::{NODE_FILE_FORMAT, NodeFile};
+
+#[cfg(any(feature = "authoring", all(test, feature = "std")))]
+use super::validation::detect_transform_conflicts;
+use super::validation::{
+    resolve_typed_node_dimensions, validate_dimensional_hierarchy, validate_parent_refs, validate_unique_node_ids,
+};
+
 /// Parse an authored node document and apply the same validation used by the
 /// binary packer and runtime reader.
 #[cfg(any(feature = "authoring", all(test, feature = "std")))]

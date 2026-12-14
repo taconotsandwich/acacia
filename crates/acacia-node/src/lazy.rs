@@ -128,7 +128,7 @@ impl LazyNodeFile {
 
         let header: NodeHeader = acacia_binary::from_value(node_file_table.clone())
             .map_err(|error| NodeError::ValueDeserialize(error.to_string()))?;
-        crate::load::require_node_format(header.format_version)?;
+        crate::load::format::require_node_format(header.format_version)?;
 
         // Build byte-offset index and skeleton data by scanning for [[node]] markers.
         let (skeletons, byte_index) = build_skeleton_index(&source)?;

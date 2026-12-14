@@ -304,7 +304,7 @@ fn staged_node_data(
     if type_name != NODE_TYPE_NAME {
         return Ok(data);
     }
-    let node_file = acacia_node::binary::read_binary(&data)
+    let node_file = acacia_node::binary::read::read_binary(&data)
         .map_err(|e| CliError::Other(format!("failed to read imported node {asset_path}: {e}")))?;
     let (canonical, issues) = acacia_node::canonicalize_node_components(&node_file, &components.registry);
     if !issues.is_empty() {
@@ -329,7 +329,7 @@ fn staged_node_data(
             decode_issues.join("; ")
         )));
     }
-    acacia_node::binary::write_binary(&canonical)
+    acacia_node::binary::write::write_binary(&canonical)
         .map_err(|e| CliError::Other(format!("failed to pack imported node {asset_path}: {e}")))
 }
 

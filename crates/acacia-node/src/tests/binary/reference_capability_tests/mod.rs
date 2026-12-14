@@ -1,4 +1,15 @@
-use super::*;
+use alloc::string::ToString;
+use alloc::vec;
+use alloc::vec::Vec;
+
+use uuid::Uuid;
+
+use super::layout::{
+    ABSENT_ENTRY, BinaryHeader, BinaryNodeRecord, FIELD_REFS, HEADER_SIZE, MAGIC, NO_PARENT, TRANSFORM_KIND_NONE,
+    node_record_stride,
+};
+use super::read::read_binary;
+use super::write::{write_header, write_node_record};
 
 /// One node whose record claims a serialized reference table, assembled
 /// from the format's own constants rather than from the writer: a build

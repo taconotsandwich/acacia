@@ -61,7 +61,7 @@ pub fn node_bytes(script: Option<(&str, Table)>) -> Vec<u8> {
             overrides: None,
         }],
     };
-    acacia_node::binary::write_binary(&file).expect("fixture node should encode")
+    acacia_node::binary::write::write_binary(&file).expect("fixture node should encode")
 }
 
 pub fn content_image(manifest: RuntimeManifest, settings: &[(&str, Table)], node: Option<(&str, Vec<u8>)>) -> Vec<u8> {

@@ -69,14 +69,7 @@ fn node_load_null_ptr_returns_invalid_argument() {
     let mut root = FfiEntity(0);
     let mut out = [0_u8; 16];
     // SAFETY: null with length 0 is an empty buffer.
-    let status = unsafe {
-        acacia_node_load(
-            std::ptr::null(),
-            0,
-            Out::from(&mut root),
-            Out::from(&mut out),
-        )
-    };
+    let status = unsafe { acacia_node_load(std::ptr::null(), 0, Out::from(&mut root), Out::from(&mut out)) };
     assert_eq!(status, StatusCode::InvalidArgument);
 }
 
@@ -86,8 +79,7 @@ fn node_load_negative_len_returns_invalid_argument() {
     let mut root = FfiEntity(0);
     let mut out = [0_u8; 16];
     // SAFETY: the export rejects the negative length before reading `path`.
-    let status =
-        unsafe { acacia_node_load(path.as_ptr(), -1, Out::from(&mut root), Out::from(&mut out)) };
+    let status = unsafe { acacia_node_load(path.as_ptr(), -1, Out::from(&mut root), Out::from(&mut out)) };
     assert_eq!(status, StatusCode::InvalidArgument);
 }
 
@@ -112,8 +104,7 @@ fn node_load_blank_path_returns_invalid_argument() {
 fn node_load_null_out_returns_invalid_argument() {
     let path = "test.acacia";
     // SAFETY: `path` is a live str of `path.len()` readable bytes.
-    let status =
-        unsafe { acacia_node_load(path.as_ptr(), path.len() as i32, Out::null(), Out::null()) };
+    let status = unsafe { acacia_node_load(path.as_ptr(), path.len() as i32, Out::null(), Out::null()) };
     assert_eq!(status, StatusCode::InvalidArgument);
 }
 
@@ -178,7 +169,7 @@ fn node_load_registers_an_owned_file_that_unloads() {
     let directory = tempfile::tempdir().unwrap();
     let file = two_node_file();
     let path = directory.path().join("scripted.acacia");
-    std::fs::write(&path, acacia_node::binary::write_binary(&file).unwrap()).unwrap();
+    std::fs::write(&path, acacia_node::binary::write::write_binary(&file).unwrap()).unwrap();
     let path = path.to_str().unwrap();
     let mut app = acacia_app::App::new();
     app.add_plugin(acacia_node::NodePlugin);
@@ -225,7 +216,11 @@ fn node_load_registers_an_owned_file_that_unloads() {
 fn node_load_without_a_loaded_node_registry_reports_it() {
     let directory = tempfile::tempdir().unwrap();
     let path = directory.path().join("unregistered.acacia");
-    std::fs::write(&path, acacia_node::binary::write_binary(&two_node_file()).unwrap()).unwrap();
+    std::fs::write(
+        &path,
+        acacia_node::binary::write::write_binary(&two_node_file()).unwrap(),
+    )
+    .unwrap();
     let path = path.to_str().unwrap();
     let mut world = World::new();
     acacia_node::ensure_node_runtime(&mut world);

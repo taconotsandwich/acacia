@@ -22,7 +22,7 @@ struct SceneFile(std::path::PathBuf);
 impl SceneFile {
     fn write(stem: &str, file: &NodeFile) -> Self {
         let path = std::env::temp_dir().join(format!("{stem}-{}.acacia", file.header.id));
-        std::fs::write(&path, crate::binary::write_binary(file).unwrap()).unwrap();
+        std::fs::write(&path, crate::binary::write::write_binary(file).unwrap()).unwrap();
         Self(path)
     }
 

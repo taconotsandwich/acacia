@@ -65,7 +65,7 @@ fn normalizing_nested_fields_preserves_disabled_script_metadata() {
     let field_map = canonical_field_map();
     let mut root = node(1, "root", None);
     let mut script = nested_script(7).as_table().unwrap().clone();
-    crate::file::set_component_table_enabled(&mut script, false);
+    crate::file::metadata::set_component_table_enabled(&mut script, false);
     root.scripts
         .insert("Game.Script".into(), acacia_binary::Value::Table(script));
     let mut file = NodeFile {
@@ -78,7 +78,7 @@ fn normalizing_nested_fields_preserves_disabled_script_metadata() {
     let script = file.nodes[0].scripts["Game.Script"].as_table().unwrap();
     assert_eq!(script["Settings.Value"].as_integer(), Some(7));
     assert!(!script.contains_key("Settings"));
-    assert!(!crate::file::component_table_enabled(script));
+    assert!(!crate::file::metadata::component_table_enabled(script));
     assert_eq!(
         script[crate::file::COMPONENT_METADATA_TABLE][crate::file::COMPONENT_ENABLED_FIELD].as_bool(),
         Some(false)
@@ -438,8 +438,8 @@ fn merged_native_script_round_trips_through_binary() {
         nodes: result.nodes,
     };
 
-    let bytes = crate::binary::write_binary(&expanded).unwrap();
-    let restored = crate::binary::read_binary(&bytes).unwrap();
+    let bytes = crate::binary::write::write_binary(&expanded).unwrap();
+    let restored = crate::binary::read::read_binary(&bytes).unwrap();
     let script = restored.nodes[0].scripts["game::Enemy"].as_table().unwrap();
     assert_eq!(script["speed"].as_integer(), Some(9));
     assert_eq!(script["health"].as_integer(), Some(100));
