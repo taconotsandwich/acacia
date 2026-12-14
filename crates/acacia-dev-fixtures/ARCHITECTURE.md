@@ -20,7 +20,7 @@ Package: none. Zone: dev.
 
 | Module | Responsibility |
 |---|---|
-| `fixtures` | `Fixture`, the `FIXTURES` table, `FIXTURE_TARGET`, `stage_fixture`, and the acceptance CLI fixture's published path (`ACCEPTANCE_ACACIA_CLI`) |
+| `fixtures` | `Fixture`, the `FIXTURES` table, `FIXTURE_TARGET`, `stage_fixture`, and the staged CLI fixture's published path (`ACCEPTANCE_ACACIA_CLI`) |
 | `test_artifacts` | `CargoArtifactSelector`, `capture_cargo_artifacts` (reads cargo's JSON messages), `publish_executable`, `contained` |
 | `import_artifacts` | `IMPORT_FIXTURE_WORKER`; copies it beside the CoreCLR libtest hosts (`CORECLR_LIBTEST_HOSTS`) and the `acacia-build` library test host; `worker_sibling` names the copy beside a host, which `acacia-dev-check` links into a mutation build |
 | `wasm_bindgen_cli` | Installs the `wasm-bindgen` CLI that `Cargo.lock` pins into `target/acacia-dev/wasm-bindgen`, building in `WASM_BINDGEN_BUILD` |
@@ -56,7 +56,7 @@ Package: none. Zone: dev.
 1. Every fixture builds into the one `FIXTURE_TARGET` folder; each names
    its own executable, so no fixture's build replaces another's.
 2. Fixture builds turn off debug info and strip symbols (`build_env`),
-   so the acceptance size cap measures a shipped-shaped binary.
+   so the staged CLI binary measures a shipped-shaped binary.
 3. The import worker is found only as a sibling of its host executable,
    so each CoreCLR libtest host gets its own copy, and each package's
    hosts build in their own cargo call to keep the features its verify
@@ -103,9 +103,8 @@ Package: none. Zone: dev.
 - Producer steps that run the binary: `import.fixture-worker`,
   `import.build-libtest-worker`, `coreclr.fixture-import-worker`,
   `editor.play-child-fixture`, `export.fixture-target-device-runner`,
-  `video.fixture-generator` and `web.fixture-wasm-bindgen`. No step
-  stages `acacia-cli`: it serves `acacia-acceptance`, which is outside
-  the verifier.
+  `video.fixture-generator`, `web.fixture-wasm-bindgen` and
+  `gpu.acacia-cli-fixture` (`acacia-cli`).
 
 ## Entry points
 

@@ -116,7 +116,7 @@ the same report from authored nodes and on-disk profiles in a scratch
   `acacia-environment`, `acacia-gizmos`, `acacia-material`,
   `acacia-post` or `acacia-render`.
 - Dependents: `acacia-editor-app`, `acacia-editor-cli`, `acacia-play-child`
-  (`runtime` alone), `acacia-acceptance` and four audio editors;
+  (`runtime` alone) and four audio editors;
   `acacia-audio-monitor-editor` opens the debugger through `open_for_query`.
 
 ## Features

@@ -37,7 +37,7 @@ Package: `acacia-terrain2d`. Zone: tooling.
 - `acacia-terrain` (`shader-authoring`, `terrain2d`),
   `acacia-shader-groups`; `acacia-light2d` and `acacia-render2d` with
   `acacia-lighting2d`.
-- Dependents: `acacia-build`, `acacia-editor-shaders`, `acacia-acceptance`.
+- Dependents: `acacia-build`, `acacia-editor-shaders`.
 
 ## Features
 

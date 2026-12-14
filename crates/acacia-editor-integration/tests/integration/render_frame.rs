@@ -4,7 +4,7 @@
 //! `ACACIA_REQUIRE_GPU=1` makes the adapter mandatory:
 //!
 //! ```text
-//! cargo test -p acacia-acceptance --features package-parity --test integration -- render_frame::
+//! cargo test -p acacia-editor-integration --features package-parity --test integration -- render_frame::
 //! ```
 
 use acacia_asset::REGISTRY_SCHEMA as FIXTURE_REGISTRY_SCHEMA;

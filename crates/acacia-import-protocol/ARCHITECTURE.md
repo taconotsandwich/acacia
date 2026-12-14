@@ -90,7 +90,7 @@ worker that cannot go on.
   for `ProcessRunError` inside failures.
 - Dependents: `acacia-import` (coordinator and worker),
   `acacia-dylib` (the importer payload codecs for native importers);
-  `acacia-editor` and `acacia-acceptance` in tests.
+  `acacia-editor` in tests.
 
 ## Testing
 

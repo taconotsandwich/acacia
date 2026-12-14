@@ -103,8 +103,8 @@ Package: `acacia-core`. Zone: runtime.
   `acacia-editor-app` from reaching it through `acacia-editor-runtime`.
 - Dependents: `acacia-runtime`, `acacia-boot`, `acacia-boot-linkcheck`,
   `acacia-net`, `acacia-build`, `acacia-play-child`, `acacia-editor-rs`,
-  `acacia-editor-runtime`, `acacia-test`, `acacia-test-host`,
-  `acacia-acceptance`, and the editor crates whose UI is a Rust script.
+  `acacia-editor-runtime`, `acacia-test`, `acacia-test-host` and the
+  editor crates whose UI is a Rust script.
 
 ## Features
 

@@ -89,14 +89,14 @@ Package: `acacia-navigation2d`. Zone: runtime.
   `physics-2d`.
 - Dependents: `acacia-navigation2d-ffi`, `acacia-navigation2d-editor`,
   `acacia-tilemap`, `acacia-runtime`, `acacia`, `acacia-build`,
-  `acacia-editor-manifest`, `acacia-acceptance`.
+  `acacia-editor-manifest`.
 
 ## Features
 
 - `physics-2d`: bakes static, non-trigger `Collider2D` shapes in as
   obstacles, filtered by `obstacle_layers`. Turned on by the
-  `acacia-physics2d` features of `acacia-runtime`, `acacia` and
-  `acacia-acceptance`, and by `physics-2d` of `acacia-navigation2d-ffi`.
+  `acacia-physics2d` features of `acacia-runtime` and `acacia`,
+  and by `physics-2d` of `acacia-navigation2d-ffi`.
 - `authoring`: forwards `authoring` to `acacia-navigation`, `acacia-app`,
   `acacia-binary`, `acacia-node` and `acacia-api-desc`, adds range
   attributes to the descriptors and implements

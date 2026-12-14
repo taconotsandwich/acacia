@@ -86,8 +86,7 @@ Package: `acacia-graph`. Zone: tooling.
   `acacia-ui-*` crates, `acacia-window`.
 - Dependents: `acacia-editor-app` (`host`, `shell`), `acacia-editor-cli`
   (`host`, no default features), `acacia-animation3d-editor`,
-  `acacia-audio-media-editor`, `acacia-audio-workspace-editor`,
-  `acacia-acceptance`.
+  `acacia-audio-media-editor` and `acacia-audio-workspace-editor`.
 
 ## Features
 
@@ -119,9 +118,8 @@ Package: `acacia-graph`. Zone: tooling.
 
 ## Entry points
 
-- `register`, called from `crates/acacia-editor-app/src/package_editors.rs`,
-  `crates/acacia-editor-cli/src/package_editors.rs` and
-  `crates/acacia-acceptance/src/linked_packages.rs`.
+- `register`, called from `crates/acacia-editor-app/src/package_editors.rs`
+  and `crates/acacia-editor-cli/src/package_editors.rs`.
 - `GraphEditing`, used by `acacia-animation3d-editor` and
   `acacia-audio-workspace-editor`.
 - `open_animation_inspector` and `open_behavior_inspector`, the Window

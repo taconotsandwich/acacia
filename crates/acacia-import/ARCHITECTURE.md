@@ -120,7 +120,7 @@ savepoint, folds changes into `ImportOutcome`s and emits root
   adds `acacia-rendering-shader-aot`, `acacia-shader`, `acacia-shader-aot`.
 - Dependents: `acacia-editor`, `acacia-editor-host`, `acacia-editor-app`,
   `acacia-editor-cli`, `acacia-build`, `acacia-import-cli`,
-  `acacia-test-runner`, `acacia-dev-fixtures`, domain editors, `acacia-acceptance`.
+  `acacia-test-runner`, `acacia-dev-fixtures`, domain editors.
 
 ## Features
 

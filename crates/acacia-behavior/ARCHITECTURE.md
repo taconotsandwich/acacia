@@ -103,19 +103,18 @@ Package: `acacia-behavior`. Zone: runtime.
   `base64`, `serde` and `serde_json`; `inspection` adds
   `acacia-inspection`, `acacia-binary` typed payloads and `uuid`.
 - Dependents: `acacia-behavior-ffi`, `acacia-behavior-editor`,
-  `acacia-graph-import`, `acacia-graph-editor`, `acacia-runtime`, `acacia`
-  (which re-exports it as `behavior`), `acacia-acceptance`.
+  `acacia-graph-import`, `acacia-graph-editor`, `acacia-runtime` and
+  `acacia` (which re-exports it as `behavior`).
 
 ## Features
 
 - `graph-authoring`: the `authoring` module (schema, task catalog,
   compiler); a tooling feature, so `edge-feature-purity` keeps it out of
-  game builds. Turned on by `acacia-graph-import`, `acacia-graph-editor`
-  and `acacia-acceptance`.
+  game builds. Turned on by `acacia-graph-import` and
+  `acacia-graph-editor`.
 - `inspection`: the `inspection` module and its provider, which
   `BehaviorPlugin` registers. Turned on by the `editor-host` feature of
-  `acacia-runtime`, by `acacia-behavior-editor`, `acacia-graph-editor`
-  and `acacia-acceptance`.
+  `acacia-runtime`, by `acacia-behavior-editor` and `acacia-graph-editor`.
 
 ## Testing
 
@@ -133,10 +132,8 @@ Package: `acacia-behavior`. Zone: runtime.
   `ecs::tests` by exact name.
 - Steps that exercise it from other crates:
   `behavior.scheduling.script-lifecycle` and `behavior.native-managed.*`
-  (`acacia-script-cs`, `acacia-behavior-ffi`),
-  `behavior.identity.inspection-revision` (`acacia-graph-editor`),
-  `behavior.identity.graph-revision` and
-  `behavior.editor.authored-graph-runs` (`acacia-acceptance`).
+  (`acacia-script-cs`, `acacia-behavior-ffi`) and
+  `behavior.identity.inspection-revision` (`acacia-graph-editor`).
 
 ## Entry points
 

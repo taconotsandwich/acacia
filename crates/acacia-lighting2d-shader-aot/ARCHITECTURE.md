@@ -38,8 +38,7 @@ Package: `acacia-lighting2d`. Zone: tooling.
 
 - `acacia-light2d` (`shader-authoring`), `acacia-shader-groups`.
 - Dependents: `acacia-build`, `acacia-editor-shaders`,
-  `acacia-rendering3d-shader-aot` (its scene fixture),
-  `acacia-acceptance`.
+  `acacia-rendering3d-shader-aot` (its scene fixture).
 
 ## Testing
 

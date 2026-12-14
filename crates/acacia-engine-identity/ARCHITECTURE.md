@@ -82,8 +82,7 @@ Package: `acacia-core`. Zone: runtime.
   Tooling: `acacia-cli`, `acacia-editor`, `acacia-editor-runtime`,
   `acacia-launcher` and `acacia-launcher-ui`; with
   `capture`, `acacia-build`, `acacia-project`, `acacia-dev-bundle`,
-  `acacia-dev-packages` and `acacia-dev-check`. Tests:
-  `acacia-acceptance`.
+  `acacia-dev-packages` and `acacia-dev-check`.
 
 ## Features
 

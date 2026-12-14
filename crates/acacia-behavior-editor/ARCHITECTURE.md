@@ -40,7 +40,7 @@ Package: `acacia-behavior`. Zone: tooling.
 - `acacia-editor-protocol`, `acacia-behavior` (`inspection`, no default
   features); `runtime` adds `acacia-editor-runtime`.
 - Dependents: `acacia-editor-app` (its `editor-package-acacia-behavior`
-  feature), `acacia-acceptance` (with `runtime`).
+  feature).
 
 ## Features
 
@@ -55,5 +55,4 @@ Package: `acacia-behavior`. Zone: tooling.
 
 ## Entry points
 
-- `register`, called from `crates/acacia-editor-app/src/package_editors.rs`
-  and `crates/acacia-acceptance/src/linked_packages.rs`.
+- `register`, called from `crates/acacia-editor-app/src/package_editors.rs`.

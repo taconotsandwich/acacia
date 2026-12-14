@@ -13,12 +13,6 @@ bindings/output/ffi_acacia_audio_plugin_api.rs	-	1
 bindings/output/managed_component_enablement.rs	-	1
 bindings/output/pbr_parameters.rs	-	10
 bindings/output/pbr_slots.rs	-	1
-crates/acacia-acceptance/src/scenario/adapters/cargo_process/outer_owner.rs	-	5
-crates/acacia-acceptance/src/scenario/reviewed_cli/invalid_build.rs	-	3
-crates/acacia-acceptance/src/tests/scenario/build_package_platform/invalid_build.rs	-	1
-crates/acacia-acceptance/src/tests/scenario/reviewed_rust_facade/fixture/mod.rs	-	1
-crates/acacia-acceptance/src/tests/scenario/reviewed_rust_facade/model/mod.rs	-	2
-crates/acacia-acceptance/tests/steps/reviewed_rust_facade.rs	-	1
 crates/acacia-acl/src/tests/mod.rs	-	1
 crates/acacia-animation2d-ffi/src/tests/catalog.rs	-	1
 crates/acacia-animation3d-editor/src/presentation/motion_database.rs	-	1
@@ -454,7 +448,6 @@ crates/acacia-engine-packages/src/feature_sync/contracts/default_leaks.rs	-	2
 crates/acacia-engine-packages/src/feature_sync/contracts/edge_feature_purity.rs	-	3
 crates/acacia-engine-packages/src/feature_sync/contracts/server_headless.rs	-	2
 crates/acacia-engine-packages/src/managed_sources.rs	-	2
-crates/acacia-engine-packages/src/tests/catalog/mod.rs	-	8
 crates/acacia-engine-packages/src/tests/feature_sync/tests_edge_purity.rs	-	5
 crates/acacia-engine-packages/src/tests/feature_sync/tests_ownership.rs	-	1
 crates/acacia-engine-packages/src/tests/tests_manifest_features.rs	-	2

@@ -69,31 +69,26 @@ Package: `acacia-navigation2d`, `acacia-navigation3d`. Zone: tooling.
   `acacia-ecs`, `acacia-core` (`world-view`); `acacia-navigation` with
   `authoring` (`runtime`, `world-view`).
 - Dependents: `acacia-editor-app`, `acacia-editor-cli`,
-  `acacia-play-child`, `acacia-acceptance`.
+  `acacia-play-child`.
 
 ## Features
 
-- `routes`: the route spec, for the registry. Turned on by the
-  `acacia-navigation2d` and `acacia-navigation3d` features of
-  `acacia-acceptance`.
+- `routes`: the route spec, for the registry.
 - `host`: `routes` plus the handlers; turned on by the navigation package
   features of `acacia-editor-cli` and `acacia-editor-app`.
 - `runtime`: the play-child baker; turned on by
   `editor-package-acacia-navigation3d` in `acacia-play-child`.
-- `world-view`: the debug overlay; turned on by `acacia-editor-app` and
-  by `world-view-navigation3d-tests` in `acacia-acceptance`.
+- `world-view`: the debug overlay; turned on by `acacia-editor-app`.
 
 ## Testing
 
 - `src/tests/`: `routes`, `host` (a fake `LiveRouteServices`), `bake`
   and `world_view` (primitives into `Gizmos3D`).
 - Steps: `breadth.acacia-navigation-core-editor` with `runtime`, `host`
-  and `world-view`. `gpu.host-viewport-model` runs the acceptance World
-  View tests with `world-view-navigation3d-tests`, which links the
-  overlay.
+  and `world-view`. `gpu.world-view` runs `acacia-world-view-integration`'s
+  navigation overlay tests.
 
 ## Entry points
 
 - `register`, called from the package editor lists of
-  `acacia-editor-app`, `acacia-editor-cli`, `acacia-play-child` and
-  `acacia-acceptance`.
+  `acacia-editor-app`, `acacia-editor-cli` and `acacia-play-child`.

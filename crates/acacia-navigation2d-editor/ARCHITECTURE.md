@@ -36,8 +36,8 @@ None.
 
 - `acacia-editor-protocol` always; `acacia-app`, `acacia-editor-host` and
   `acacia-navigation2d` with `authoring` under `world-view`.
-- Dependents: `acacia-editor-app` and `acacia-acceptance`, through their
-  navigation 2D package features.
+- Dependents: `acacia-editor-app`, through its
+  `editor-package-acacia-navigation2d` feature.
 
 ## Features
 
@@ -51,5 +51,4 @@ None.
 
 ## Entry points
 
-- `register`, called from `crates/acacia-editor-app/src/package_editors.rs`
-  and `crates/acacia-acceptance/src/linked_packages.rs`.
+- `register`, called from `crates/acacia-editor-app/src/package_editors.rs`.

@@ -96,8 +96,8 @@ Package: none. Zone: tooling.
   `acacia-test-runner`; `acacia-gpu-test-support` and `acacia-light3d`
   for product tests.
 - No crate depends on the library. `acacia-dev-bundle` builds the binary
-  for the install bundle and `acacia-dev-fixtures` builds it as the
-  acceptance fixture; `acacia-editor-cli` spawns `internal editor-host`.
+  for the install bundle and `acacia-dev-fixtures` builds it as the GPU
+  test CLI fixture; `acacia-editor-cli` spawns `internal editor-host`.
 
 ## Features
 
@@ -138,7 +138,7 @@ Package: none. Zone: tooling.
   `android.cli-export-device`, `ios.cli-export`, `linux.cli-export`,
   `linux.editor-hierarchy`, `web.cli-export`, `formal.reachability.benchmark-workloads`,
   `net.server-base-images`, `net.image-publish`, `net.server-images`, `net.kubernetes`,
-  `net.impairment`, `acceptance.fixture-acacia-cli`.
+  `net.impairment`, `gpu.acacia-cli-fixture`.
 
 ## Entry points
 

@@ -119,8 +119,8 @@ Package: `acacia-editor`. Zone: tooling.
   `acacia-render`, `acacia-ui-controls`, `acacia-pkg`, `acacia-fs`,
   `acacia-paths`, `toml_edit`, `image`.
 - Dependents: `acacia-editor-host`, `acacia-editor-app`,
-  `acacia-editor-cli`, `acacia-editor-runtime`, `acacia-editor-cdylib`,
-  the package editor crates and `acacia-acceptance`.
+  `acacia-editor-cli`, `acacia-editor-runtime`, `acacia-editor-cdylib`
+  and the package editor crates.
 
 ## Features
 

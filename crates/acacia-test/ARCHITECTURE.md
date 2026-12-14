@@ -88,9 +88,8 @@ active case is thread-local: one native test per engine thread.
   `acacia-script-rs`, `acacia-ecs` and `linkme`.
 - Dependents: `acacia-test-runner`, `acacia-test-host`,
   `acacia-target-device-runner`, `acacia-cli`, `acacia-editor-runtime`,
-  `acacia-input-editor`, `acacia-rendering3d-editor`,
-  `acacia-acceptance`; generated test players through `acacia-build`'s
-  embedded host.
+  `acacia-input-editor`, `acacia-rendering3d-editor`, and generated
+  test players through `acacia-build`'s embedded host.
 
 ## Features
 

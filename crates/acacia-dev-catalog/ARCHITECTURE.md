@@ -111,9 +111,9 @@ features and active engine profile of the packages it names.
     `just` and reads cargo metadata and formal and the tests read it often.
 13. Under a narrow engine profile, default-features commands for the
     scoped hosts `scoped_host_context` maps are rewritten to
-    `--no-default-features --features` for the profile's packages;
-    `acacia-acceptance` stays excluded. A row naming the features its
-    tests need is left out of a profile without them.
+    `--no-default-features --features` for the profile's packages. A row
+    naming the features its tests need is left out of a profile without
+    them.
 14. A C# path no member owns derives the packages its managed source
     group requires and those its `ACACIA_ENGINE_PACKAGE_<ID>` guards name,
     plus `acacia-editor` for an editor test file; an engine or editor

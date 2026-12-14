@@ -93,8 +93,7 @@ Package: `acacia-navigation`. Zone: runtime.
   `acacia-navigation-ffi`, `acacia-navigation2d-ffi`,
   `acacia-navigation3d-ffi`, `acacia-navigation-core-editor`,
   `acacia-navigation3d-editor`, `acacia-rendering-editor`,
-  `acacia-tilemap`, `acacia`, `acacia-build`, `acacia-editor-manifest`,
-  `acacia-acceptance`.
+  `acacia-tilemap`, `acacia`, `acacia-build` and `acacia-editor-manifest`.
 
 ## Features
 

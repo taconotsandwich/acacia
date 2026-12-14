@@ -123,7 +123,7 @@ Package: `acacia-editor`. Zone: tooling.
 - Dependents: `acacia-editor-app`, the package editor crates that add
   shell panels (`acacia-graph-editor`, `acacia-ui-editor`,
   `acacia-timeline-editor`, `acacia-animation3d-editor`,
-  `acacia-audio-workspace-editor`) and `acacia-acceptance`.
+  `acacia-audio-workspace-editor`).
 
 ## Testing
 

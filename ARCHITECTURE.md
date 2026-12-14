@@ -91,10 +91,10 @@ generates what they say about packages from the two catalogs:
 
 | Generated | Where |
 |---|---|
-| Package feature sections | `acacia-runtime`, `acacia-import`, `acacia-script-cs`, `acacia-editor-manifest`, `acacia-editor-cli`, `acacia-play-child`, `acacia-import-cli`, `acacia-build`, `acacia-run`, `acacia-test-runner`, `acacia-cli`, `acacia-editor-shaders`, `acacia-editor-app`, `acacia`, `acacia-acceptance` |
+| Package feature sections | `acacia-runtime`, `acacia-import`, `acacia-script-cs`, `acacia-editor-manifest`, `acacia-editor-cli`, `acacia-play-child`, `acacia-import-cli`, `acacia-build`, `acacia-run`, `acacia-test-runner`, `acacia-cli`, `acacia-editor-shaders`, `acacia-editor-app`, `acacia` |
 | Registration of each package's editor crates | `src/package_editors.rs` in `acacia-editor-app`, `acacia-editor-cli` and `acacia-play-child` |
 | Registration of each package's `-ffi` crate | `crates/acacia-script-cs/src/package_ffi.rs` |
-| Linked packages and their shaders | `crates/acacia-acceptance/src/linked_packages.rs`, `crates/acacia-render-integration/tests/integration/package_shaders.rs` |
+| Linked packages and their shaders | `crates/acacia-render-integration/tests/integration/package_shaders.rs` |
 | The C# sources of each package | `dotnet/Acacia/{Engine,Editor}/Acacia.{Engine,Editor}.PackageSources.props`, and a `.PackageSources.props` beside each C# test project |
 
 The editor engine profiles (`core`, `editor-core`, `2d`, `3d`, `headless`,
@@ -296,8 +296,6 @@ editor's at build time.
   "host=<gate>")]`. `acacia-dev-catalog` holds the step catalog and checks
   it against the Cargo inventory; `just check` and `just plan` run and
   list the steps.
-- `acacia-acceptance` holds the Cucumber acceptance suite and sits outside
-  the verifier until the user decides its redesign.
 - `acacia-dev-policy` holds the policy tests: source ratchets, dependency
   contracts, warning settings and the step runner.
 - `acacia-dev-formal` lists the Kani harnesses and Miri packages;
@@ -305,8 +303,8 @@ editor's at build time.
 - `benchmarks.toml` registers every benchmark; `acacia-bench` runs them.
 
 The skills under `.agents/skills/` say how to run each: acacia-check,
-acacia-acceptance, acacia-packages, acacia-prove, acacia-coverage and
-acacia-bench, with acacia-verify for which checks a change needs.
+acacia-packages, acacia-prove, acacia-coverage and acacia-bench, with
+acacia-verify for which checks a change needs.
 
 ## Crate docs
 

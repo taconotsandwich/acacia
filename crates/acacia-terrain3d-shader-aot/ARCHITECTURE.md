@@ -39,7 +39,7 @@ Package: `acacia-terrain3d`. Zone: tooling.
 
 - `acacia-terrain` (`shader-authoring`, `render-3d`),
   `acacia-shader-groups`.
-- Dependents: `acacia-build`, `acacia-editor-shaders`, `acacia-acceptance`.
+- Dependents: `acacia-build`, `acacia-editor-shaders`.
 
 ## Testing
 

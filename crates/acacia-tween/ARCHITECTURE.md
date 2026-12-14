@@ -104,8 +104,7 @@ Package: `acacia-tweening`. Zone: runtime.
   `crates/acacia-runtime/src/plugins/base/domain.rs`), `acacia`
   (re-exports it as `tweening`), `acacia-tween-ffi`,
   `acacia-tweening-editor`, `acacia-rendering2d-editor`,
-  `acacia-rendering3d-editor`, `acacia-audio-session-editor`,
-  `acacia-acceptance`.
+  `acacia-rendering3d-editor` and `acacia-audio-session-editor`.
 
 ## Features
 

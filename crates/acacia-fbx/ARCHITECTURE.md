@@ -57,7 +57,7 @@ bytes to declare external texture inputs, without reading them.
   `acacia-import-core` (`model-textures`), `acacia-asset`;
   `acacia-animation3d` with `animation`.
 - Dependents: `acacia-import` (its `acacia-import-fbx` feature),
-  `acacia-import-cli`, `acacia-acceptance`.
+  `acacia-import-cli`.
 
 ## Features
 

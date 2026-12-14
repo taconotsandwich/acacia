@@ -117,39 +117,6 @@ fn scoped_targets_default_to_own_required_packages_and_expand_local_features() {
         ["build", "run", "test", "acacia-core", "acacia-rendering"]
     );
 
-    let pass_costs = &registry.targets["render-pass-costs"];
-    let pass_costs_profile = resolve_target(pass_costs, None).unwrap().unwrap();
-    assert_eq!(pass_costs_profile.context, CargoFeatureContext::Acceptance);
-    assert_eq!(
-        pass_costs_profile.packages.enabled(),
-        [
-            "acacia-core",
-            "acacia-particles3d",
-            "acacia-post",
-            "acacia-rendering",
-            "acacia-rendering2d",
-            "acacia-rendering3d",
-            "acacia-tilemap",
-        ]
-    );
-    let pass_costs_args = cargo_feature_args(pass_costs, Some(&pass_costs_profile));
-    assert!(pass_costs_args.no_default_features);
-    assert_eq!(
-        pass_costs_args.features,
-        [
-            "harness",
-            "facade",
-            "acacia-core",
-            "acacia-particles3d",
-            "acacia-post",
-            "acacia-rendering",
-            "acacia-rendering2d",
-            "acacia-rendering3d",
-            "acacia-tilemap",
-            "gpu-timings",
-        ]
-    );
-
     let video = &registry.targets["video-packaged-player"];
     let video_profile = resolve_target(video, None).unwrap().unwrap();
     assert_eq!(video_profile.context, CargoFeatureContext::TestRunner);
@@ -230,7 +197,7 @@ fn selected_profile_must_cover_every_package_required_by_a_scoped_target() {
     assert!(!error.contains("acacia-rendering"), "{error}");
 
     let full = resolve_requested(&root, Some("full")).unwrap().unwrap();
-    let scoped = resolve_target(pass_costs, Some(&full)).unwrap().unwrap();
+    let scoped = resolve_target(video, Some(&full)).unwrap().unwrap();
     assert_eq!(scoped.packages, full.packages);
 
     let play = &registry.targets["play-pacing"];

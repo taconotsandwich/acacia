@@ -4,7 +4,6 @@
 # mutant .config/mutants-uncounted.tsv does not leave uncounted.
 # package<TAB>shards, sorted by package. A row for a package the workspace
 # does not have fails the run.
-acacia-acceptance	209
 acacia-animation3d	112
 acacia-animation3d-editor	64
 acacia-animation3d-ffi	3

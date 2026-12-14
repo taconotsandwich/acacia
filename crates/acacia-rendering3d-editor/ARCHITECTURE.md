@@ -116,8 +116,7 @@ Package: `acacia-rendering3d`. Zone: tooling.
   `acacia-rendering-editor`, `acacia-post` (`post3d`), `acacia-render`,
   `acacia-line`, `acacia-tween` and `acacia-tweening-editor`.
 - Dependents: `acacia-editor-app`, `acacia-editor-cli`,
-  `acacia-play-child`, `acacia-acceptance`; `acacia-environment3d-editor`
-  in its tests.
+  `acacia-play-child`; `acacia-environment3d-editor` in its tests.
 
 ## Features
 
@@ -145,5 +144,4 @@ Package: `acacia-rendering3d`. Zone: tooling.
 ## Entry points
 
 - `register`, called from the `package_editors` module of
-  `acacia-editor-app`, `acacia-editor-cli` and `acacia-play-child`, and
-  by `acacia-acceptance`.
+  `acacia-editor-app`, `acacia-editor-cli` and `acacia-play-child`.

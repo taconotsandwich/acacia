@@ -37,8 +37,8 @@ Package: `acacia-ui`. Zone: tooling.
 - `acacia-shader-groups`, `acacia-ui-paint` (with `shader-authoring`,
   for its variant sets).
 - Dependents: `acacia-build`
-  (`crates/acacia-build/src/package_shaders.rs`),
-  `acacia-editor-shaders` (its build script), `acacia-acceptance`, each
+  (`crates/acacia-build/src/package_shaders.rs`) and
+  `acacia-editor-shaders` (its build script), each
   behind an `acacia-ui` feature.
 
 ## Testing

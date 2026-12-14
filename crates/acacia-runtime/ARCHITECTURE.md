@@ -94,8 +94,8 @@ an app that recorded a `StartupFailure` and returns the error.
   `acacia-script-rs`, `acacia-dylib`; `acacia-window` and `acacia-winit`
   under `internal-window`.
 - Dependents: `acacia-runtime-cdylib`, `acacia-play-child`, `acacia-test-host`,
-  `acacia-editor-runtime`, `acacia-editor-host`, `acacia-editor-app`,
-  `acacia-launcher-app`, `acacia-acceptance`; editor crates, most in tests.
+  `acacia-editor-runtime`, `acacia-editor-host`, `acacia-editor-app` and
+  `acacia-launcher-app`; editor crates, most in tests.
 
 ## Features
 

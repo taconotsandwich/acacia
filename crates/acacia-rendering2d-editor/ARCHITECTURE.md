@@ -66,7 +66,7 @@ Package: `acacia-rendering2d`. Zone: tooling.
   `acacia-editor-runtime`; with `tweening` `acacia-tween` and
   `acacia-tweening-editor`; with `animation2d` `acacia-animation2d`.
 - Dependents: `acacia-editor-app`, `acacia-editor-cli`,
-  `acacia-play-child`, `acacia-acceptance`.
+  `acacia-play-child`.
 
 ## Features
 
@@ -83,4 +83,4 @@ Package: `acacia-rendering2d`. Zone: tooling.
 ## Entry points
 
 - `register`, called by the editor app, the editor CLI and the play
-  child through their `package_editors.rs`, and by `acacia-acceptance`.
+  child through their `package_editors.rs`.

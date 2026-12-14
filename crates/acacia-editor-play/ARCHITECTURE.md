@@ -89,8 +89,7 @@ Package: `acacia-editor`. Zone: tooling.
   GPU memory handles. Dev-dependencies include `acacia-asset` (`authoring`)
   for scratch import stores in backend equivalence tests.
 - Dependents: `acacia-editor`, `acacia-editor-runtime`,
-  `acacia-editor-cli`, `acacia-play-child`, the package editor crates and
-  `acacia-acceptance`.
+  `acacia-editor-cli`, `acacia-play-child` and the package editor crates.
 
 ## Features
 

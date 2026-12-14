@@ -38,7 +38,7 @@ Package: `acacia-rendering`. Zone: tooling.
    `absent_from_shipped_runtime_graph` in `acacia-shader-aot` checks
    that it is unreachable from `acacia-runtime` and
    `acacia-engine-packages` over normal edges.
-3. In the build, editor-shaders and acceptance feature contexts, a
+3. In the `build` and `editor-shaders` feature contexts, a
    package that lists this crate gets `dep:acacia-shader-groups` in its
    feature entries (`shader_provider_feature_entries` in
    `acacia-engine-packages`).
@@ -47,8 +47,7 @@ Package: `acacia-rendering`. Zone: tooling.
 
 - `acacia-shader` with `authoring`, for `ShaderVariantSet`.
 - Dependents: `acacia-shader-aot`, every package's `-shader-aot` crate,
-  `acacia-shader-test-support`, `acacia-build`, `acacia-editor-shaders`
-  and `acacia-acceptance`.
+  `acacia-shader-test-support`, `acacia-build` and `acacia-editor-shaders`.
 
 ## Testing
 

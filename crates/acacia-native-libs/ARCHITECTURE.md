@@ -50,8 +50,7 @@ Package: none. Zone: dev.
   dynamic dependency inspection; `tempfile` in tests.
 - Listed in `UTILITIES` of `acacia-dev-policy`'s
   `ci_tools_do_not_link_engine_crates`.
-- Dependents: `acacia-dev-bundle`, `acacia-dev-fixtures`,
-  `acacia-acceptance`.
+- Dependents: `acacia-dev-bundle`, `acacia-dev-fixtures`.
 
 ## Testing
 

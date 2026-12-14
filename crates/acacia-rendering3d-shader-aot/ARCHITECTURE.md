@@ -46,7 +46,7 @@ Package: `acacia-rendering3d`. Zone: tooling.
   `runtime-render`: the morph sync and cloth output systems that drive
   the deformation kernels.
 - Dependents: `acacia-build` and `acacia-editor-shaders` (their
-  `acacia-rendering3d` feature), `acacia-acceptance`,
+  `acacia-rendering3d` feature),
   `acacia-vfx-shader-aot`; `acacia-water-shader-aot` in its tests.
 
 ## Features
@@ -69,4 +69,5 @@ Package: `acacia-rendering3d`. Zone: tooling.
 ## Entry points
 
 - `register`, called by `acacia-build` and `acacia-editor-shaders`;
-  `subsurface`, used by an `acacia-acceptance` subsurface test.
+  `subsurface`, used by `acacia-render-integration` (`shader_scenes`) and
+  `benches/subsurface_oracle.rs`.

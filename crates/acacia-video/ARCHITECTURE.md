@@ -111,8 +111,8 @@ only tests call `install_backends`, so playback decodes with rav1d.
   `ffmpeg-next` from what a game ships. No other `acacia-video-*` crate
   (a cycle).
 - Dependents: `acacia-runtime` (adds `VideoPlugin`, not with `server`),
-  `acacia` (re-exports it as `video`), the other `acacia-video-*` crates,
-  `acacia-dev-docs`, `acacia-acceptance`.
+  `acacia` (re-exports it as `video`), the other `acacia-video-*` crates
+  and `acacia-dev-docs`.
 
 ## Features
 

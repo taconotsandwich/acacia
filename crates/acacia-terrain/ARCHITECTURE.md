@@ -112,8 +112,8 @@ Package: `acacia-terrain2d`, `acacia-terrain3d`. Zone: runtime.
   colliders; `acacia-paths` for persistence; `acacia-wgsl-minify` to build.
 - Dependents: `acacia-runtime` and `acacia` (as `acacia-terrain-runtime`,
   re-exported as `terrain3d` and `terrain2d`), `acacia-editor-manifest`,
-  `acacia-build`, `acacia-import`, the terrain satellite crates,
-  `acacia-rendering-editor`, `acacia-acceptance`.
+  `acacia-build`, `acacia-import`, the terrain satellite crates and
+  `acacia-rendering-editor`.
 
 ## Features
 

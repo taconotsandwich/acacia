@@ -69,7 +69,7 @@ Package: `acacia-core`. Zone: tooling.
 - Dependents: `acacia-import`, `acacia-gltf`, `acacia-fbx`, `acacia-obj`
   and the package importer crates (`acacia-rendering-import`,
   `acacia-audio-import`, `acacia-ui-import` and the other `-import`
-  crates), `acacia-acceptance`.
+  crates).
 
 ## Features
 

@@ -29,7 +29,7 @@ Package: none. Zone: tooling.
 |---|---|
 | `acacia_sdk` | `ACACIA_SDK_PACKAGE_ID`, `ACACIA_SDK_SOURCE_ENV`, `acacia_sdk_nupkg_name`, `resolve_acacia_sdk_source`, `ensure_acacia_sdk_source`, `pack_workspace_acacia_sdk`, content-addressed private NuGet config for `Acacia.Sdk` |
 | `src/dotnet_sdk.rs` | `DotnetSdk`, `DotnetSdkError`, `ensure_pinned_dotnet_sdk`, `pinned_dotnet_version`, `pinned_global_json`; the child environment; atomic metadata writes |
-| `src/dotnet_sdk/manifest.rs` | Parses and checks `dotnet-sdk.toml` against `global.json`; host detection; acceptance manifests |
+| `src/dotnet_sdk/manifest.rs` | Parses and checks `dotnet-sdk.toml` against `global.json`; host detection |
 | `src/dotnet_sdk/install.rs` | Cache identity, install lock, completion marker, hostfxr lookup, version probe |
 | `src/dotnet_sdk/control.rs`, `src/dotnet_sdk/workload.rs` | `DotnetSdkControl`; the `wasm-tools` workload install |
 | `dotnet_output` | `EngineBuildSettings`, `WHOLE_ENGINE`, `lock_engine_output_root`, `msbuild_property_arg` |
@@ -119,8 +119,8 @@ and brotli directories on `LIBRARY_PATH` for the ILC link.
   `serde_json`, `clap`, `dunce`, `thiserror`.
 - Dependents: `acacia-build`, `acacia-dev-bundle`, `acacia-dev-fixtures`,
   `acacia-editor` and `acacia-editor-host`; the tests of `acacia-script-cs`,
-  `acacia-runtime`, `acacia-cli`, `acacia-acceptance`, `acacia-import`
-  and `acacia-test-runner`.
+  `acacia-runtime`, `acacia-cli`, `acacia-import` and
+  `acacia-test-runner`.
 
 ## Features
 

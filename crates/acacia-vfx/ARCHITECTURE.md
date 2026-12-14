@@ -117,7 +117,7 @@ Package: `acacia-rendering`. Zone: runtime.
 - Dependents: the particle crates and their `-ffi` crates,
   `acacia-rendering-ffi`, `acacia-rendering-import`,
   `acacia-vfx-shader-aot`, `acacia-build`, `acacia-runtime`, `acacia`
-  (which re-exports the root), `acacia-dev-docs`, `acacia-acceptance`.
+  (which re-exports the root) and `acacia-dev-docs`.
 
 ## Testing
 

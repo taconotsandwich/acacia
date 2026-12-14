@@ -104,7 +104,7 @@ fn fixture_profiles_omit_debug_info_and_symbols() {
 }
 
 #[test]
-fn scoped_fixtures_build_with_engine_profile_and_acceptance_only_keep_current_build() {
+fn scoped_fixtures_build_with_engine_profile() {
     let two_d = acacia_engine_packages::resolve_bundled_editor_build_profile("2d")
         .unwrap()
         .packages;
@@ -157,7 +157,6 @@ fn scoped_fixtures_build_with_engine_profile_and_acceptance_only_keep_current_bu
             .split(',')
             .any(|f| f == "acacia-editor-cli/import-worker-fixtures")
     );
-    assert!(!cli_2d_feats.split(',').any(|f| f == "dotnet-sdk-acceptance"));
 
     let cli_core = ACACIA_CLI.build_args_for_profile(Some(&core));
     let cli_core_feats = &cli_core[cli_core.iter().position(|a| a == "--features").unwrap() + 1];
@@ -168,7 +167,6 @@ fn scoped_fixtures_build_with_engine_profile_and_acceptance_only_keep_current_bu
             .any(|f| f == "acacia-editor-cli/import-worker-fixtures")
     );
     assert!(cli_core_feats.split(',').any(|f| f == "import"));
-    assert!(!cli_core_feats.split(',').any(|f| f == "dotnet-sdk-acceptance"));
 }
 
 #[test]

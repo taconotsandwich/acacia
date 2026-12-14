@@ -69,8 +69,7 @@ Package: `acacia-physics2d`. Zone: runtime.
   with `2d` (the shared core), `acacia-physics-core`, `acacia-core`,
   `acacia-ecs`, `acacia-app`, `acacia-node`, `rapier2d`.
 - Dependents: `acacia-physics2d-ffi`, `acacia-physics2d-editor`,
-  `acacia-runtime`, `acacia`, `acacia-editor-manifest`,
-  `acacia-acceptance`.
+  `acacia-runtime`, `acacia`, `acacia-editor-manifest`.
 
 ## Testing
 

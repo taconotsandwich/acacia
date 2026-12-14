@@ -94,7 +94,7 @@ Package: `acacia-animation3d`. Zone: tooling.
   the `acacia-ui-script`, `acacia-ui-mount`, `acacia-ui-api`,
   `acacia-ui-controls` crates.
 - Dependents: `acacia-editor-app`, `acacia-editor-cli`,
-  `acacia-play-child`, `acacia-acceptance`, each calling `register` from
+  `acacia-play-child`, each calling `register` from
   its package editor list.
 
 ## Features
@@ -124,6 +124,5 @@ Package: `acacia-animation3d`. Zone: tooling.
 ## Entry points
 
 - `register`, called by the package editor lists of `acacia-editor-app`,
-  `acacia-editor-cli`, `acacia-play-child` and `acacia-acceptance`.
-- The session traits re-exported from `session`, used by the shell and by
-  acceptance tests.
+  `acacia-editor-cli` and `acacia-play-child`.
+- The session traits re-exported from `session`, used by the shell.

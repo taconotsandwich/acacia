@@ -1,8 +1,8 @@
 //! The editor app, editor CLI and play child link their packages' editor crates
 //! through generated modules of feature-gated registration calls, kept in step
-//! with the catalog by `just packages sync --write`. The roots that build a play
-//! backend, the play child and the acceptance harness, also get a generated
-//! table of the packages they link, for the backend's preflight.
+//! with the catalog by `just packages sync --write`. The play child also gets
+//! a generated table of the packages it links, for the play backend's
+//! preflight.
 
 use std::{collections::BTreeMap, path::Path};
 
@@ -15,8 +15,6 @@ use crate::{
 pub const EDITOR_CRATE_LINKS_PATH: &str = "crates/acacia-editor-app/src/package_editors.rs";
 pub const EDITOR_CLI_CRATE_LINKS_PATH: &str = "crates/acacia-editor-cli/src/package_editors.rs";
 pub const PLAY_CHILD_CRATE_LINKS_PATH: &str = "crates/acacia-play-child/src/package_editors.rs";
-/// The generated table of the packages the acceptance harness links.
-const ACCEPTANCE_LINKED_PACKAGES_PATH: &str = "crates/acacia-acceptance/src/linked_packages.rs";
 const RENDER_INTEGRATION_PACKAGE_SHADERS_PATH: &str =
     "crates/acacia-render-integration/tests/integration/package_shaders.rs";
 
@@ -28,15 +26,6 @@ pub fn editor_crate_links_source(context: CargoFeatureContext) -> String {
         source.push_str(&linked_packages_for(catalog(), context));
     }
     source
-}
-
-/// The generated module of the packages the acceptance harness links.
-fn acceptance_linked_packages_source() -> String {
-    format!(
-        "{}\n{}",
-        editor_crate_links_for(catalog(), CargoFeatureContext::Acceptance),
-        linked_packages_for(catalog(), CargoFeatureContext::Acceptance)
-    )
 }
 
 fn render_integration_package_shaders_source() -> String {
@@ -76,8 +65,7 @@ pub(crate) fn linked_packages_for(specs: &[EnginePackageSpec], context: CargoFea
     for spec in specs {
         let features = match context {
             CargoFeatureContext::PlayChild => spec.editor_runtime_features,
-            CargoFeatureContext::Acceptance => std::slice::from_ref(&spec.id),
-            _ => panic!("linked package tables require a play child or acceptance context"),
+            _ => panic!("linked package tables require the play child context"),
         };
         let conditions = features
             .iter()
@@ -127,17 +115,6 @@ pub(crate) fn editor_crate_links_for(specs: &[EnginePackageSpec], context: Cargo
                 spec.editor_runtime_crates.to_vec(),
                 owner_for_features.editor_runtime_features,
             ),
-            CargoFeatureContext::Acceptance => (
-                spec.editor_crates
-                    .iter()
-                    .copied()
-                    .filter(|editor_crate| {
-                        spec.acceptance_feature_entries
-                            .contains(&format!("dep:{editor_crate}").as_str())
-                    })
-                    .collect(),
-                std::slice::from_ref(&owner_for_features.id),
-            ),
             _ => {
                 panic!("editor crate links require an editor app, editor CLI or play child context")
             }
@@ -169,12 +146,8 @@ pub(crate) fn editor_crate_links_for(specs: &[EnginePackageSpec], context: Cargo
             "// Each engine package's editor runtime crates link into the play child with\n\
             // the package's play child feature, so their inspection providers reach its registry.\n"
         }
-        CargoFeatureContext::Acceptance => "// Register the package editors linked by the acceptance features.\n",
         _ => panic!("editor crate links require an editor app, editor CLI or play child context"),
     });
-    if context == CargoFeatureContext::Acceptance {
-        source.push_str("#[cfg(not(test))]\n");
-    }
     source.push_str("pub(crate) fn register(_registry: &mut acacia_editor_protocol::EditorRegistry) {\n");
     for (name, conditions) in links {
         let attribute = match conditions.as_slice() {
@@ -204,9 +177,6 @@ pub(crate) fn editor_crate_links_for(specs: &[EnginePackageSpec], context: Cargo
                 name = name,
             ));
         } else {
-            if context == CargoFeatureContext::Acceptance {
-                source.push_str("    #[cfg(unix)]\n");
-            }
             source.push_str(&format!("{attribute}\n    {name}::register(_registry);\n"));
         }
     }
@@ -234,13 +204,6 @@ pub(crate) fn sync_reports(root: &Path, write: bool) -> Result<Vec<EnginePackage
     ]
     .into_iter()
     .map(|(context, path, name)| sync_report(root, write, editor_crate_links_source(context), path, name))
-    .chain(std::iter::once(sync_report(
-        root,
-        write,
-        acceptance_linked_packages_source(),
-        ACCEPTANCE_LINKED_PACKAGES_PATH,
-        "acceptance-linked-packages",
-    )))
     .chain(std::iter::once(sync_report(
         root,
         write,

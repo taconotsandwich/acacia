@@ -82,7 +82,7 @@ name. `emit_model` writes the assets.
   `AtexModelImporter` and source confinement; `acacia-asset`,
   `acacia-core`, `acacia-curve`; `acacia-animation3d` with `animation`.
 - Dependents: `acacia-import` (its `acacia-import-gltf` feature),
-  `acacia-import-cli`, `acacia-acceptance`.
+  `acacia-import-cli`.
 
 ## Features
 

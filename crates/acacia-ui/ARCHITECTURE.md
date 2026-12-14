@@ -89,7 +89,7 @@ Package: `acacia-ui`. Zone: runtime.
   `dependency_contract`).
 - Dependents: `acacia-runtime` and `acacia` (optional),
   `acacia-ui-ffi`, `acacia-ui-editor`, `acacia-build`,
-  `acacia-acceptance`, `acacia-tween`, `acacia-editor-host`,
+  `acacia-tween`, `acacia-editor-host`,
   `acacia-editor-app`, `acacia-editor-manifest` and several editor
   crates.
 
@@ -102,11 +102,10 @@ Package: `acacia-ui`. Zone: runtime.
   navigation and rendering features of `acacia`.
 - `authoring`: encodes `UICanvas` and `TextRenderer` components and
   turns on `authoring` in `acacia-ui-mount` and `acacia-ui-paint`.
-  Turned on by `acacia-build`, `acacia-runtime`'s `editor-host`,
-  `acacia-editor-manifest`'s `editor-package-acacia-ui` and
-  `acacia-acceptance`'s `facade`.
+  Turned on by `acacia-build`, `acacia-runtime`'s `editor-host` and
+  `acacia-editor-manifest`'s `editor-package-acacia-ui`.
 - `test-support`: turns on `test-support` in `acacia-ui-style` and
-  `acacia-ui-mount`; turned on by `acacia-acceptance`, `acacia-tween`'s
+  `acacia-ui-mount`; turned on by `acacia-tween`'s
   `test-fixtures` and editor dev-dependencies.
 
 ## Testing

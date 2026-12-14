@@ -14,7 +14,7 @@ use super::*;
 
 /// Host-bound `Query` routes in the registry this crate links, and host-bound
 /// routes that mutate. This crate links no package editor crate, so the routes
-/// those register are not counted; acacia-acceptance's `route_registry` pins
+/// those register are not counted; `acacia-editor-cli`'s `route_registry` pins
 /// the counts with every package's routes. Both literals are repeated in the
 /// snapshot-query tests; repeating them again here means a route that changes
 /// kind fails with a routing message rather than a silent gap in the round trip

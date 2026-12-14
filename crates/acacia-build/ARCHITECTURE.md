@@ -114,7 +114,7 @@ measure the bundle. The import service shuts down after node packing.
   `acacia-script-fields`, `acacia-script-rs`, `acacia-bindgen`.
 - `acacia-editor-protocol` for `BuildReport` and stage timings.
 - Dependents: `acacia-cli`, `acacia-run`, `acacia-test-runner`,
-  `acacia-dev-bundle`, `acacia-dev-fixtures`, `acacia-acceptance`.
+  `acacia-dev-bundle`, `acacia-dev-fixtures`.
 
 ## Features
 

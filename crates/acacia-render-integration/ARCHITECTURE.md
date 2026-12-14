@@ -3,7 +3,7 @@
 Package: none. Zone: dev.
 
 Hosts cross-package rendering, post-processing, UI overlay, particle dimension,
-and shader scene integration suites outside `acacia-acceptance`.
+and shader scene integration suites.
 
 ## Responsibilities
 

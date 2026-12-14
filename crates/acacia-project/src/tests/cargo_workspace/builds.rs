@@ -33,7 +33,7 @@ fn new_project_sample_fixture_and_plugin_build_with_owned_profiles() {
         ("sample", engine.join("samples/sample-core/Cargo.toml")),
         (
             "fixture",
-            engine.join("crates/acacia-acceptance/tests/fixtures/managed_runtime/Cargo.toml"),
+            engine.join("crates/acacia-project/tests/fixtures/managed_runtime/Cargo.toml"),
         ),
         ("plugin", engine.join("samples/sample-rust-minimal/Cargo.toml")),
     ] {

@@ -93,7 +93,7 @@ Package: `acacia-post`. Zone: runtime.
   `acacia-zone-editor`.
 - Dependents: `acacia-material` and `acacia-rendering3d-editor` (with
   `post3d`), `acacia-runtime`, `acacia`, `acacia-build`,
-  `acacia-editor-manifest`, `acacia-acceptance`, and the post, tilemap
+  `acacia-editor-manifest`, and the post, tilemap
   and vfx `-shader-aot` crates.
 
 ## Features

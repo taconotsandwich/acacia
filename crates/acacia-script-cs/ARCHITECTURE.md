@@ -101,7 +101,7 @@ pointers with `re_resolve_callbacks`, and restores the state.
 - `edge-feature-purity` follows the optional edges the package features
   switch on: none may turn on an authoring or editor feature below.
 - Dependents: `acacia-runtime`, `acacia-editor-host`,
-  `acacia-editor-runtime`, `acacia-import`, `acacia-acceptance`.
+  `acacia-editor-runtime` and `acacia-import`.
 
 ## Features
 

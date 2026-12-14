@@ -88,15 +88,15 @@ Package: `acacia-physics3d`. Zone: runtime.
   `acacia-animation3d`, `acacia-animation3d-ffi`, `acacia-particles3d`,
   `acacia-tilemap`, `acacia-terrain`, `acacia-water`,
   `acacia-audio-event`, `acacia-runtime`, `acacia`, `acacia-build`,
-  `acacia-editor-manifest`, `acacia-acceptance`.
+  `acacia-editor-manifest`.
 
 ## Features
 
 - `authoring`: forwards `authoring` to `acacia-api-desc`, `acacia-app`,
   `acacia-binary`, `acacia-node` and `acacia-physics-core`, and
   implements `AuthoringSettingsProvider` for `PhysicsConfig3D`. Turned
-  on by the `editor-host` feature of `acacia-runtime`, by
-  `acacia-editor-manifest` and by `acacia-acceptance`.
+  on by the `editor-host` feature of `acacia-runtime` and by
+  `acacia-editor-manifest`.
 
 ## Testing
 

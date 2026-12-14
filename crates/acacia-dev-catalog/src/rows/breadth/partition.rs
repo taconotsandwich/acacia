@@ -47,16 +47,7 @@ pub const NAMED_STEP_PACKAGES: &[&str] = &[
 ];
 
 /// Packages that claim no test coverage at all, each with a reasoned rationale.
-pub const EXCLUDED_PACKAGES: &[(&str, &str)] = &[
-    (
-        "acacia-acceptance",
-        "acacia-acceptance is excluded from the verifier until its redesign is decided.",
-    ),
-    (
-        "acacia-acceptance-native-script-probe",
-        "acacia-acceptance-native-script-probe is excluded with acacia-acceptance, the only package that loads it.",
-    ),
-];
+pub const EXCLUDED_PACKAGES: &[(&str, &str)] = &[];
 
 pub fn breadth_packages(inventory: &CargoInventory) -> Result<BTreeSet<String>, String> {
     coverage_partition(inventory, NAMED_STEP_PACKAGES, EXCLUDED_PACKAGES).map(|(breadth, _)| breadth)

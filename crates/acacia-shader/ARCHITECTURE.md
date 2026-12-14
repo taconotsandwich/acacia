@@ -120,8 +120,8 @@ Package: `acacia-rendering`. Zone: runtime.
 
 - `authoring`: naga, the preprocessor, variant composition and the
   encoders. On in `acacia-shader-aot`, every `-shader-aot` crate,
-  `acacia-shader-groups`, `acacia-shader-test-support` and
-  `acacia-acceptance`; renderer crates forward it as their own
+  `acacia-shader-groups` and `acacia-shader-test-support`; renderer crates
+  forward it as their own
   `shader-authoring`, which their `-shader-aot` crate turns on.
 - `compute`: compute metadata on `Shader` (`acacia-gpu/compute`). On in
   `acacia-shader-aot`, `acacia-compute-ffi` and the `acacia-compute`

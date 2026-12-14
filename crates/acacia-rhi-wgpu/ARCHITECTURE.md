@@ -92,8 +92,7 @@ Package: none. Zone: runtime.
 - Dependents: `acacia-gpu` (optional on macOS, Linux and Windows,
   required elsewhere), `acacia-shader` and `acacia-shader-aot` with
   `authoring`, and the tests of `acacia-material`,
-  `acacia-shader-test-support`, `acacia-rendering3d-shader-aot` and
-  `acacia-acceptance`.
+  `acacia-shader-test-support` and `acacia-rendering3d-shader-aot`.
 
 ## Features
 

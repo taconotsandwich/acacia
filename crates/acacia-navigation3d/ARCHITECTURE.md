@@ -115,7 +115,7 @@ Package: `acacia-navigation3d`. Zone: runtime.
 - Dependents: `acacia-navigation3d-ffi`, `acacia-navigation3d-editor`,
   `acacia-navigation-core-editor`, `acacia-rendering-editor`,
   `acacia-tilemap`, `acacia-runtime`, `acacia`, `acacia-build`,
-  `acacia-editor-manifest`, `acacia-acceptance`.
+  `acacia-editor-manifest`.
 
 ## Features
 

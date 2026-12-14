@@ -122,8 +122,8 @@ Package: `acacia-ui`. Zone: runtime.
 - Must not depend on `acacia-editor`, `acacia-editor-host` or
   `acacia-editor-app` (`runtime_facing_crates_exclude_the_editor` in
   `dependency_contract`).
-- Dependents: `acacia-ui`; `acacia-tween` (`test-fixtures`) and
-  `acacia-acceptance` optionally; `acacia-input-editor` and
+- Dependents: `acacia-ui`; `acacia-tween` (`test-fixtures`)
+  optionally; `acacia-input-editor` and
   `acacia-test-host` in tests.
 
 ## Features

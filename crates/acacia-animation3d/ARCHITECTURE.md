@@ -113,7 +113,7 @@ Package: `acacia-animation3d`. Zone: runtime.
   `acacia-animation3d-editor`, `acacia-animation3d-import`,
   `acacia-model-import`, `acacia-gltf`, `acacia-fbx`, `acacia-cloth`,
   `acacia-build`, `acacia-graph-import`, `acacia-graph-editor`,
-  `acacia-timeline-editor`, `acacia-editor-manifest`, `acacia-acceptance`.
+  `acacia-timeline-editor`, `acacia-editor-manifest`.
 
 ## Features
 

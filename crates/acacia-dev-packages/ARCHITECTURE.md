@@ -46,9 +46,7 @@ Package: none. Zone: dev.
    rewrites, the generated Cargo features, managed source rules, editor
    crate links and package FFI links.
 3. `plan`: resolves an engine profile into enabled packages, the Cargo
-   features of each build context and the managed defines. The
-   acceptance feature list contains the enabled package ids in both
-   shell and JSON output.
+   features of each build context and the managed defines.
 4. `managed`: refuses an inconsistent managed source catalog, builds the
    contract tool, runs its `--self-test`, then the contract over every
    dependency-valid package selection, and requires `REPORT`.
@@ -79,7 +77,7 @@ Package: none. Zone: dev.
   `managed_contract`, which checks the contract input and that a `fast`
   step runs `managed`. `tests/integration/command_help.rs` checks every
   help spelling through `assert_command_help`.
-  `tests/integration/plan.rs` checks the acceptance package features in
+  `tests/integration/plan.rs` checks the runtime package features in
   both output formats through the binary.
 - Steps: `breadth.acacia-dev-packages`, `fast.engine-package-sync`,
   `fast.managed-package-contract`.

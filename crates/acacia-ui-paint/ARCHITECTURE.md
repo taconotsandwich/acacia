@@ -112,7 +112,7 @@ Package: `acacia-ui`. Zone: runtime.
   `acacia-ui-input`, `acacia-ui-ffi`, `acacia-ui-editor`,
   `acacia-ui-shader-aot`, `acacia-render2d`, `acacia-runtime`,
   `acacia-editor-app`, `acacia-rendering-editor`, `acacia-tween`,
-  `acacia-vfx`, `acacia-video`, `acacia-acceptance`.
+  `acacia-vfx` and `acacia-video`.
 
 ## Features
 

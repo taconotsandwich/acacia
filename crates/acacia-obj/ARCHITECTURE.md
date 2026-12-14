@@ -69,7 +69,7 @@ image. `build_document` runs under the `obj-import` diagnostics name and
   (`model-textures`) for `AtexModelImporter` and source confinement,
   `acacia-asset` for the importer contract.
 - Dependents: `acacia-import` (its `acacia-import-obj` feature),
-  `acacia-import-cli`, `acacia-acceptance`.
+  `acacia-import-cli`.
 
 ## Features
 

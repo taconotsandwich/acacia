@@ -50,12 +50,12 @@ fn live_doctest_subjects_match_doctest_enabled_cargo_libraries() {
 #[test]
 fn live_inventory_contains_exact_custom_and_standard_harness_classes() {
     let targets = CargoInventory::workspace(&acacia_dev_support::workspace_root().unwrap()).unwrap();
-    let acceptance = targets.packages["acacia-acceptance"]
+    let custom_harness = targets.packages["acacia-winit"]
         .targets
         .iter()
-        .find(|target| target.name == "acceptance")
+        .find(|target| target.name == "native_lifecycle")
         .unwrap();
-    assert_eq!(acceptance.kind, InventoryKind::CustomHarness);
+    assert_eq!(custom_harness.kind, InventoryKind::CustomHarness);
 
     let ordinary = targets.packages["acacia-import-cli"]
         .targets

@@ -96,7 +96,7 @@ Package: `acacia-graph`. Zone: runtime.
   `acacia-editor-rs`, `acacia-animation3d`, `acacia-animation3d-editor`,
   `acacia-behavior`, `acacia-shader`, `acacia-audio-source-graph`,
   `acacia-audio-device`, `acacia-audio-workspace-editor`,
-  `acacia-audio-media-editor`, `acacia-import`, `acacia-acceptance`.
+  `acacia-audio-media-editor` and `acacia-import`.
 
 ## Testing
 

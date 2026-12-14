@@ -42,7 +42,7 @@ Package: `acacia-rendering`. Zone: tooling.
 
 - `acacia-shader-groups`, `acacia-vfx` (`shader-authoring`); the features
   add the particle crate and, for 3D, the renderer crates of the fixture.
-- Dependents: `acacia-build`, `acacia-editor-shaders`, `acacia-acceptance`.
+- Dependents: `acacia-build`, `acacia-editor-shaders`.
 
 ## Features
 

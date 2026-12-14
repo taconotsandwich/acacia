@@ -121,9 +121,9 @@ Package: `acacia-ui`. Zone: runtime.
   `unicode-segmentation`, `unicode-linebreak`, `hashbrown`.
 - Dependents: `acacia-ui`, which adds `FontSystem` and `GlyphAtlas` as
   resources and registers `FontLoader`; `acacia-ui-paint`,
-  `acacia-ui-mount`, `acacia-ui-draw`, `acacia-ui-input`,
-  `acacia-ui-import` (validates fonts with `Font::from_bytes`),
-  `acacia-acceptance`; tests of `acacia-ui-shader-aot`.
+  `acacia-ui-mount`, `acacia-ui-draw`, `acacia-ui-input` and
+  `acacia-ui-import` (validates fonts with `Font::from_bytes`);
+  tests of `acacia-ui-shader-aot`.
 
 ## Features
 

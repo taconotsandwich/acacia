@@ -51,7 +51,7 @@ points `include_bytes!` at it.
   and the shader AOT crates.
 - Dependents: `acacia-editor-app`, `acacia-editor-host`,
   `acacia-editor-runtime`, `acacia-play-child`,
-  `acacia-rendering-editor`, `acacia-acceptance`; all take it with
+  `acacia-rendering-editor`; all take it with
   `default-features = false` and forward their package features.
 
 ## Features

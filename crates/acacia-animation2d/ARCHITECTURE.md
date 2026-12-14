@@ -86,7 +86,7 @@ Package: `acacia-animation2d`, `acacia-tilemap`. Zone: runtime.
   `acacia-animation2d-ffi`, `acacia-animation2d-import`,
   `acacia-animation2d-editor`, `acacia-animation3d-editor`,
   `acacia-animation3d-ffi`, `acacia-rendering2d-editor`, `acacia-build`,
-  `acacia-editor-manifest`, `acacia-acceptance`.
+  `acacia-editor-manifest`.
 
 ## Features
 

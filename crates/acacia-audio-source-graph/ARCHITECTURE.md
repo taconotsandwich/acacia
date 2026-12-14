@@ -96,8 +96,7 @@ the sample the write names.
 - Dependents: `acacia-audio-mixer`, `acacia-audio-mixer-control`,
   `acacia-audio-capture`, `acacia-audio-bank`, `acacia-audio-device`,
   `acacia-audio-event`, `acacia-audio-ffi`, `acacia-audio`,
-  `acacia-graph-import`, `acacia-audio-media-editor`,
-  `acacia-acceptance`.
+  `acacia-graph-import`, `acacia-audio-media-editor`.
 
 ## Features
 

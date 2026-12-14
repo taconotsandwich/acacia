@@ -112,7 +112,7 @@ With `runtime-render`, in `PreRender`:
 - Dependents: `acacia` (re-exported as `environment`), `acacia-runtime`,
   `acacia-editor-manifest`, `acacia-build`, `acacia-environment3d-ffi`,
   `acacia-environment3d-editor`, `acacia-environment3d-shader-aot`,
-  `acacia-rendering-editor`, `acacia-acceptance`.
+  `acacia-rendering-editor`.
 
 ## Features
 

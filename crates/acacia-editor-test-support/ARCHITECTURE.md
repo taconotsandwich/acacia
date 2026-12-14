@@ -31,7 +31,7 @@ Package: none. Zone: tooling.
 
 Test-side support: `tests/support/editor_registry.rs` registers enabled
 package editors into `EditorRegistry` for consumers that include it via
-`#[path]` (`acacia-acceptance` and `acacia-editor-integration`).
+`#[path]` (`acacia-editor-integration`).
 
 ## Key types
 
@@ -55,8 +55,8 @@ package editors into `EditorRegistry` for consumers that include it via
   `acacia-ui-mount`, `acacia-ui-compiler`.
 - Dependents: `acacia-editor`, `acacia-editor-host`, `acacia-editor-app`,
   `acacia-editor-mcp`, `acacia-rendering-editor`, `acacia-ui-editor`,
-  `acacia-lighting2d-editor`, `acacia-editor-integration` and
-  `acacia-acceptance`; `acacia-editor`'s `control_parity` test runs the
+  `acacia-lighting2d-editor` and `acacia-editor-integration`;
+  `acacia-editor`'s `control_parity` test runs the
   scenario directly and over NDJSON.
 
 ## Features
