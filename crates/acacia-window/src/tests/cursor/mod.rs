@@ -176,3 +176,29 @@ fn the_input_api_learns_the_cursor_each_window_holds() {
     assert_eq!(icon(PRIMARY_WINDOW_ID.0), Some(CursorIcon::Text));
     assert_eq!(icon(tool.0), Some(CursorIcon::Pointer));
 }
+
+#[test]
+fn window_without_state_emits_command_immediately_when_dirty_and_skips_when_clean() {
+    let mut world = World::new();
+    world.insert_resource(WindowCommands::default());
+    let mut cursor = CursorState::new();
+    cursor.set_window_appearance(
+        5,
+        Some(&acacia_input_core::cursor::CursorRequest::Icon(CursorIcon::Text)),
+        false,
+    );
+    world.insert_resource(cursor);
+
+    sync_input_cursor_commands(&mut world);
+    assert_eq!(
+        world.resource::<WindowCommands>().queue,
+        vec![WindowCommand::SetCursorIcon {
+            id: crate::WindowId(5),
+            icon: CursorIcon::Text,
+        }]
+    );
+
+    world.resource_mut::<WindowCommands>().queue.clear();
+    sync_input_cursor_commands(&mut world);
+    assert!(world.resource::<WindowCommands>().queue.is_empty());
+}

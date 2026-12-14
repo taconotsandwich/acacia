@@ -548,3 +548,112 @@ fn every_named_button_is_found_again_by_its_control_name() {
     assert_eq!(PointerButton::Other.control_name(), None);
     assert_eq!(PointerButton::from_control_name("Button6"), None);
 }
+
+#[test]
+fn drive_pointer_moves_mouse_and_diffs_held_buttons_across_frames() {
+    let mut frames = WindowInputFrames::default();
+    frames.begin_frame();
+    frames.drive_pointer(PRIMARY_WINDOW_ID, [42.0, 84.0], &["LeftButton", "RightButton"]);
+
+    let frame = frames.get(PRIMARY_WINDOW_ID).expect("primary frame");
+    assert_eq!(frame.cursor_position(), Some([42.0, 84.0]));
+    let mouse = frame.pointer(PointerId::MOUSE).expect("mouse");
+    assert!(mouse.moved());
+    assert!(mouse.is_held(PointerButton::Left));
+    assert!(mouse.is_held(PointerButton::Right));
+    assert!(mouse.pressed_this_frame(PointerButton::Left));
+    assert!(!mouse.released_this_frame(PointerButton::Left));
+
+    frames.begin_frame();
+    frames.drive_pointer(PRIMARY_WINDOW_ID, [50.0, 84.0], &["RightButton"]);
+    let frame = frames.get(PRIMARY_WINDOW_ID).expect("primary frame");
+    let mouse = frame.pointer(PointerId::MOUSE).expect("mouse");
+    assert_eq!(mouse.delta(), [8.0, 0.0]);
+    assert!(!mouse.is_held(PointerButton::Left));
+    assert!(mouse.released_this_frame(PointerButton::Left));
+    assert!(mouse.is_held(PointerButton::Right));
+    assert!(!mouse.pressed_this_frame(PointerButton::Right));
+    assert!(!mouse.released_this_frame(PointerButton::Right));
+}
+
+#[test]
+fn report_ray_position_updates_ray_coordinates_and_pressure() {
+    let ray_id = PointerId(12);
+    let mut frames = WindowInputFrames::default();
+    frames.begin_frame();
+    frames.drive_ray_pointer(
+        PRIMARY_WINDOW_ID,
+        ray_id,
+        [1.0, 2.0, 3.0],
+        [0.0, 0.0, -1.0],
+        [120.0, 240.0],
+        &["LeftButton"],
+    );
+
+    let pointer = frames
+        .get(PRIMARY_WINDOW_ID)
+        .expect("primary frame")
+        .pointer(ray_id)
+        .expect("ray pointer");
+    assert_eq!(pointer.position(), [120.0, 240.0]);
+    assert_eq!(
+        pointer.ray(),
+        Some(WindowPointerRay {
+            origin: [1.0, 2.0, 3.0],
+            direction: [0.0, 0.0, -1.0],
+        })
+    );
+    assert!(pointer.moved());
+    assert!(!pointer.is_outside());
+    assert!(pointer.is_held(PointerButton::Left));
+
+    frames.begin_frame();
+    frames.ingest(&WindowEvent {
+        id: PRIMARY_WINDOW_ID,
+        kind: WindowEventKind::PointerRayMoved {
+            pointer: ray_id,
+            kind: PointerKind::Ray,
+            origin: [4.0, 5.0, 6.0],
+            direction: [0.0, 1.0, 0.0],
+            x: 150.0,
+            y: 260.0,
+            pressure: Some(0.6),
+        },
+    });
+    let pointer = frames
+        .get(PRIMARY_WINDOW_ID)
+        .expect("primary frame")
+        .pointer(ray_id)
+        .expect("ray pointer");
+    assert_eq!(pointer.position(), [150.0, 260.0]);
+    assert_eq!(pointer.pressure(), 0.6);
+    assert_eq!(
+        pointer.ray(),
+        Some(WindowPointerRay {
+            origin: [4.0, 5.0, 6.0],
+            direction: [0.0, 1.0, 0.0],
+        })
+    );
+}
+
+#[test]
+fn released_this_frame_is_false_on_press_frame_and_true_on_release_frame() {
+    let mut frames = frames_with(&[button(PRIMARY_WINDOW_ID, PointerButton::Left, true)]);
+    let pointer = frames
+        .get(PRIMARY_WINDOW_ID)
+        .expect("primary frame")
+        .pointer(PointerId::MOUSE)
+        .expect("mouse");
+    assert!(pointer.pressed_this_frame(PointerButton::Left));
+    assert!(!pointer.released_this_frame(PointerButton::Left));
+
+    frames.begin_frame();
+    frames.ingest(&button(PRIMARY_WINDOW_ID, PointerButton::Left, false));
+    let pointer = frames
+        .get(PRIMARY_WINDOW_ID)
+        .expect("primary frame")
+        .pointer(PointerId::MOUSE)
+        .expect("mouse");
+    assert!(!pointer.pressed_this_frame(PointerButton::Left));
+    assert!(pointer.released_this_frame(PointerButton::Left));
+}
