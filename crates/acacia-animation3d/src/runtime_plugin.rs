@@ -26,9 +26,11 @@ use crate::skeleton::SkeletonLoader;
 use crate::skinning::{SkinLoader, SkinningData};
 use crate::socket::SocketAttachmentCache;
 use crate::systems::{
-    AnimationControllerOutputCache, AnimationEvaluationCache, AnimationEvaluationCadence, AnimationFrameDemandCache,
-    AnimationGraphSkeletonMismatchReports, animation_evaluate, animation_transform_propagate,
-    count_clip_segment_evictions, request_animation_frames, root_motion_apply,
+    cadence::AnimationEvaluationCadence, clip_evictions::count_clip_segment_evictions,
+    evaluation::AnimationControllerOutputCache, evaluation::AnimationGraphSkeletonMismatchReports,
+    evaluation_cache::AnimationEvaluationCache, frame_demand::AnimationFrameDemandCache,
+    frame_demand::request_animation_frames, root_motion::animation_transform_propagate, root_motion::root_motion_apply,
+    simulation::animation_evaluate,
 };
 use crate::tags::AnimationTagEvent;
 
@@ -165,7 +167,7 @@ fn install_view_lod(app: &mut App) {
 
 #[cfg(feature = "physics")]
 fn install_physics_coupling(app: &mut App) {
-    add_default_resource::<crate::systems::AnimationPhysicsCache>(app);
+    add_default_resource::<crate::systems::physics_coupling::AnimationPhysicsCache>(app);
     app.schedule.upsert_exclusive_system(
         Phase::FixedUpdate,
         animation_key(7),
@@ -177,14 +179,14 @@ fn install_physics_coupling(app: &mut App) {
         animation_key(5),
         "AnimationPhysicsDrive",
         ExecutionPlacement::AnyWorker,
-        crate::systems::animation_drive_physics,
+        crate::systems::physics_coupling::animation_drive_physics,
     );
     app.schedule.upsert_system(
         Phase::FixedUpdate,
         animation_key(6),
         "AnimationPhysicsBlend",
         ExecutionPlacement::AnyWorker,
-        crate::systems::animation_blend_physics,
+        crate::systems::physics_coupling::animation_blend_physics,
     );
     for (before, after) in [
         ("AnimationRagdollPrepare", "AnimEvaluate"),

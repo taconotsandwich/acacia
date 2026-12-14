@@ -1,3 +1,6 @@
+use acacia_ecs::system::param::{EventReader, Res, ResMut};
+use acacia_loader::{AssetEvent, AssetServer};
+
 // ---------------------------------------------------------------------------
 // Clip segment evictions
 // ---------------------------------------------------------------------------
@@ -6,7 +9,7 @@
 /// [`ClipStreamingStats::evicted_segments`](crate::clip_source::ClipStreamingStats).
 /// An unload carries no asset type; the catalog, which keeps an evicted
 /// asset's entry, names it.
-pub fn count_clip_segment_evictions(
+pub(crate) fn count_clip_segment_evictions(
     events: EventReader<'_, AssetEvent>,
     server: Res<'_, AssetServer>,
     mut stats: ResMut<'_, crate::clip_source::ClipStreamingStats>,

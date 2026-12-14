@@ -7,7 +7,7 @@ pub(crate) mod reference;
 
 use std::sync::Arc;
 
-use acacia_animation3d::systems::{SkinnedMorphSyncCache, sync_morph_targets_to_render};
+use acacia_animation3d::systems::{evaluation::SkinnedMorphSyncCache, render_sync::sync_morph_targets_to_render};
 use acacia_animation3d::{MorphTarget, MorphTargetData, MorphTargetRef, MorphWeights};
 use acacia_core::{Aabb3D, Entity, SkinInfluence};
 use acacia_ecs::{Phase, Schedule, World};

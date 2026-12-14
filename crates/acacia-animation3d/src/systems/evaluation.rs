@@ -1,3 +1,50 @@
+#[cfg(any(test, feature = "runtime-render"))]
+use std::collections::HashMap;
+use std::collections::HashSet;
+use std::sync::Arc;
+#[cfg(feature = "runtime-render")]
+use std::sync::Weak;
+
+use acacia_core::{AssetId, AssetState, Entity};
+use acacia_ecs::hierarchy::Parent;
+use acacia_ecs::system::param::EventWriter;
+#[cfg(feature = "runtime-render")]
+use acacia_ecs::system::param::{Res, ResMut};
+use acacia_ecs::transform3d::{GlobalTransform3D, LocalTransform3D};
+#[cfg(feature = "runtime-render")]
+use acacia_gpu::{BufferStore, FrameUploadBatch, GpuDevice};
+use acacia_loader::AssetServer;
+#[cfg(feature = "runtime-render")]
+use acacia_render3d::{
+    MeshFilter3D, MeshVertexOverrideStore, MorphTargetSet, MorphWeight, SkinnedMeshGpuStore, SkinnedMeshRenderer3D,
+};
+use glam::Mat4;
+
+#[cfg(feature = "runtime-render")]
+use crate::components::SkinRef;
+#[cfg(any(test, feature = "runtime-render"))]
+use crate::components::TransformAnimationTarget3D;
+use crate::components::{Animator3D, PoseOutput, SkeletonRef, SocketAttachment};
+use crate::debug::AnimatorDebug3D;
+use crate::graph::eval::{EvalContext, PhysicsWorld3D, evaluate_recorded_with_instance};
+use crate::graph::node::AnimationGraph;
+#[cfg(feature = "runtime-render")]
+use crate::morph::MorphTargetRef;
+use crate::morph::MorphWeights;
+#[cfg(feature = "runtime-render")]
+use crate::morph::ScriptedMorphWeights;
+use crate::motion_matching::async_query::MotionMatchAsyncQueries;
+use crate::motion_matching::lod::MotionMatchLodConfig;
+use crate::root_motion::RootMotionDelta;
+#[cfg(any(test, feature = "runtime-render"))]
+use crate::skeleton::BoneTransform;
+use crate::skeleton::Skeleton;
+use crate::skinning::{SkinningData, compute_skinning_matrices_into};
+use crate::tags::AnimationTagEvent;
+
+use super::evaluation_cache::AnimationEntityEvaluationScratch;
+use super::evaluation_samples::{apply_sampled_clip_morph_tracks, emit_sampled_clip_tag_events, montage_asset_state};
+
 /// Default number of pose arena slots when the graph does not specify one.
 const DEFAULT_ARENA_SLOTS: u8 = 8;
 
@@ -14,25 +61,22 @@ pub struct AnimationEvalTargets<'a> {
     pub morph_weights: Option<&'a mut MorphWeights>,
 }
 
-struct AnimationRuntimeInputs<'a, 'w> {
-    skeleton_id: AssetId,
-    physics_world: Option<&'a PhysicsWorld3D>,
-    entity_global: Option<Mat4>,
-    tag_events: Option<&'a mut EventWriter<'w, AnimationTagEvent>>,
-    engine_events: Option<&'a mut acacia_events::EngineEventQueue>,
-    motion_match_lod_level: u8,
-    motion_match_lod_config: Option<&'a MotionMatchLodConfig>,
-    motion_match_async_queries: Option<&'a MotionMatchAsyncQueries>,
-    scratch: &'a mut AnimationEntityEvaluationScratch,
+pub(super) struct AnimationRuntimeInputs<'a, 'w> {
+    pub(super) skeleton_id: AssetId,
+    pub(super) physics_world: Option<&'a PhysicsWorld3D>,
+    pub(super) entity_global: Option<Mat4>,
+    pub(super) tag_events: Option<&'a mut EventWriter<'w, AnimationTagEvent>>,
+    pub(super) engine_events: Option<&'a mut acacia_events::EngineEventQueue>,
+    pub(super) motion_match_lod_level: u8,
+    pub(super) motion_match_lod_config: Option<&'a MotionMatchLodConfig>,
+    pub(super) motion_match_async_queries: Option<&'a MotionMatchAsyncQueries>,
+    pub(super) scratch: &'a mut AnimationEntityEvaluationScratch,
     /// The evaluation pass's prefetches and the shared graph being evaluated.
-    prefetch: Option<(
-        &'a mut crate::clip_source::ClipPrefetch,
-        &'a Arc<AnimationGraph>,
-    )>,
-    debug: Option<&'a mut AnimatorDebug3D>,
+    pub(super) prefetch: Option<(&'a mut crate::clip_source::ClipPrefetch, &'a Arc<AnimationGraph>)>,
+    pub(super) debug: Option<&'a mut AnimatorDebug3D>,
 }
 
-type AnimationEvaluateItem<'a> = (
+pub(super) type AnimationEvaluateItem<'a> = (
     Entity,
     &'a mut SkeletonRef,
     &'a mut Animator3D,
@@ -45,7 +89,8 @@ type AnimationEvaluateItem<'a> = (
     Option<&'a mut AnimatorDebug3D>,
 );
 
-type AnimationControllerItem<'a> = (
+#[cfg(any(test, feature = "runtime-render"))]
+pub(super) type AnimationControllerItem<'a> = (
     Entity,
     &'a SkeletonRef,
     &'a Animator3D,
@@ -53,27 +98,38 @@ type AnimationControllerItem<'a> = (
     Option<&'a MorphWeights>,
     Option<&'a SkinningData>,
 );
-type MorphAnimationConsumerItem<'a> = (Entity, &'a mut MorphWeights, &'a MorphTargetRef);
-type SkinningAnimationConsumerItem<'a> = (Entity, &'a mut SkinningData, &'a SkinRef);
-type AnimationParentItem<'a> = (Entity, &'a Parent);
-type AnimationTargetLookupItem<'a> = (Entity, &'a TransformAnimationTarget3D);
-type AnimationLocalTransformLookupItem<'a> = (Entity, &'a LocalTransform3D);
-type TransformAnimationTargetApplyItem<'a> = (
-    Entity,
-    &'a TransformAnimationTarget3D,
-    &'a mut LocalTransform3D,
-);
+#[cfg(feature = "runtime-render")]
+pub(super) type MorphAnimationConsumerItem<'a> = (Entity, &'a mut MorphWeights, &'a MorphTargetRef);
+#[cfg(feature = "runtime-render")]
+pub(super) type SkinningAnimationConsumerItem<'a> = (Entity, &'a mut SkinningData, &'a SkinRef);
+#[cfg(any(test, feature = "runtime-render"))]
+pub(super) type AnimationParentItem<'a> = (Entity, &'a Parent);
+#[cfg(any(test, feature = "runtime-render"))]
+pub(super) type AnimationTargetLookupItem<'a> = (Entity, &'a TransformAnimationTarget3D);
+#[cfg(any(test, feature = "runtime-render"))]
+pub(super) type AnimationLocalTransformLookupItem<'a> = (Entity, &'a LocalTransform3D);
+#[cfg(feature = "runtime-render")]
+pub(super) type TransformAnimationTargetApplyItem<'a> =
+    (Entity, &'a TransformAnimationTarget3D, &'a mut LocalTransform3D);
 
 #[derive(Default)]
 pub struct AnimationControllerOutputCache {
-    controllers: HashMap<Entity, AnimationControllerSnapshot>,
-    seen_controllers: HashSet<Entity>,
-    controller_import_scales: Vec<(Entity, f32)>,
-    controller_boundaries: HashSet<Entity>,
-    unready_controller_boundaries: HashSet<Entity>,
-    parents: HashMap<Entity, Entity>,
-    targets: HashMap<Entity, TransformAnimationTarget3D>,
-    local_transforms: HashMap<Entity, LocalTransform3D>,
+    #[cfg(any(test, feature = "runtime-render"))]
+    pub(super) controllers: HashMap<Entity, AnimationControllerSnapshot>,
+    #[cfg(any(test, feature = "runtime-render"))]
+    pub(super) seen_controllers: HashSet<Entity>,
+    #[cfg(any(test, feature = "runtime-render"))]
+    pub(super) controller_import_scales: Vec<(Entity, f32)>,
+    #[cfg(any(test, feature = "runtime-render"))]
+    pub(super) controller_boundaries: HashSet<Entity>,
+    #[cfg(any(test, feature = "runtime-render"))]
+    pub(super) unready_controller_boundaries: HashSet<Entity>,
+    #[cfg(any(test, feature = "runtime-render"))]
+    pub(super) parents: HashMap<Entity, Entity>,
+    #[cfg(any(test, feature = "runtime-render"))]
+    pub(super) targets: HashMap<Entity, TransformAnimationTarget3D>,
+    #[cfg(any(test, feature = "runtime-render"))]
+    pub(super) local_transforms: HashMap<Entity, LocalTransform3D>,
 }
 
 impl acacia_core::Resource for AnimationControllerOutputCache {}
@@ -81,31 +137,31 @@ impl acacia_core::Resource for AnimationControllerOutputCache {}
 #[cfg(feature = "runtime-render")]
 #[derive(Default)]
 pub struct SkinnedMorphSyncCache {
-    entries: HashMap<Entity, SkinnedMorphSyncState>,
+    pub(super) entries: HashMap<Entity, SkinnedMorphSyncState>,
     /// Each morph asset's target set by the asset's address. A live set holds
     /// its asset, so the address cannot name another asset meanwhile.
-    sets: HashMap<usize, Weak<MorphTargetSet>>,
-    seen: HashSet<Entity>,
+    pub(super) sets: HashMap<usize, Weak<MorphTargetSet>>,
+    pub(super) seen: HashSet<Entity>,
     /// Entities whose static morph output was published this frame.
-    static_seen: HashSet<Entity>,
+    pub(super) static_seen: HashSet<Entity>,
 }
 
 #[cfg(feature = "runtime-render")]
 impl acacia_core::Resource for SkinnedMorphSyncCache {}
 
 #[cfg(feature = "runtime-render")]
-struct SkinnedMorphSyncState {
-    morph_identity: usize,
-    weights: Vec<(String, f32)>,
-    scripted_weights: Vec<(String, f32)>,
-    targets: Arc<MorphTargetSet>,
+pub(super) struct SkinnedMorphSyncState {
+    pub(super) morph_identity: usize,
+    pub(super) weights: Vec<(String, f32)>,
+    pub(super) scripted_weights: Vec<(String, f32)>,
+    pub(super) targets: Arc<MorphTargetSet>,
     /// The targets that render, in target order; empty draws the base mesh.
-    active: Vec<MorphWeight>,
-    output_revision: u64,
+    pub(super) active: Vec<MorphWeight>,
+    pub(super) output_revision: u64,
 }
 
 #[cfg(feature = "runtime-render")]
-type MorphRenderResources<'a> = (
+pub(super) type MorphRenderResources<'a> = (
     Option<Res<'a, GpuDevice>>,
     Option<ResMut<'a, BufferStore>>,
     Option<ResMut<'a, FrameUploadBatch>>,
@@ -126,7 +182,7 @@ impl AnimationGraphSkeletonMismatchReports {
 
 impl acacia_core::Resource for AnimationGraphSkeletonMismatchReports {}
 
-type RootMotionApplyItem<'a> = (
+pub(super) type RootMotionApplyItem<'a> = (
     Entity,
     &'a Animator3D,
     &'a mut RootMotionDelta,
@@ -135,16 +191,12 @@ type RootMotionApplyItem<'a> = (
     Option<&'a crate::ragdoll::RagdollControl>,
 );
 
-type SocketSourceItem<'a> = (Entity, &'a SkeletonRef, &'a PoseOutput);
 #[cfg(feature = "runtime-render")]
-type SkinnedMeshSyncItem<'a> = (
-    Entity,
-    &'a mut SkinRef,
-    &'a SkinningData,
-    &'a mut SkinnedMeshRenderer3D,
-);
+pub(super) type SocketSourceItem<'a> = (Entity, &'a SkeletonRef, &'a PoseOutput);
 #[cfg(feature = "runtime-render")]
-type MorphTargetSyncItem<'a> = (
+pub(super) type SkinnedMeshSyncItem<'a> = (Entity, &'a mut SkinRef, &'a SkinningData, &'a mut SkinnedMeshRenderer3D);
+#[cfg(feature = "runtime-render")]
+pub(super) type MorphTargetSyncItem<'a> = (
     Entity,
     &'a mut MorphTargetRef,
     &'a MorphWeights,
@@ -152,15 +204,17 @@ type MorphTargetSyncItem<'a> = (
     &'a mut MeshFilter3D,
     Option<&'a mut SkinnedMeshRenderer3D>,
 );
-type SocketTransformItem<'a> = (
+#[cfg(feature = "runtime-render")]
+pub(super) type SocketTransformItem<'a> = (
     Entity,
     Option<&'a LocalTransform3D>,
     Option<&'a GlobalTransform3D>,
     Option<&'a Parent>,
     Option<&'a SocketAttachment>,
 );
-type SocketUpdateItem<'a> = (Entity, &'a SocketAttachment, &'a mut GlobalTransform3D);
-type TransformPropagateItem<'a> = (
+#[cfg(feature = "runtime-render")]
+pub(super) type SocketUpdateItem<'a> = (Entity, &'a SocketAttachment, &'a mut GlobalTransform3D);
+pub(super) type TransformPropagateItem<'a> = (
     Entity,
     Option<&'a LocalTransform3D>,
     Option<&'a mut GlobalTransform3D>,
@@ -169,34 +223,37 @@ type TransformPropagateItem<'a> = (
 );
 
 #[derive(Clone, Copy)]
-struct TransformSnapshot {
-    local: Option<LocalTransform3D>,
-    global: Option<GlobalTransform3D>,
-    parent: Option<Entity>,
-    global_override: bool,
+pub(super) struct TransformSnapshot {
+    pub(super) local: Option<LocalTransform3D>,
+    pub(super) global: Option<GlobalTransform3D>,
+    pub(super) parent: Option<Entity>,
+    pub(super) global_override: bool,
 }
 
+#[cfg(feature = "runtime-render")]
 #[derive(Clone)]
-struct SocketSourceSnapshot {
-    skeleton: Arc<Skeleton>,
-    pose: Vec<BoneTransform>,
+pub(super) struct SocketSourceSnapshot {
+    pub(super) skeleton: Arc<Skeleton>,
+    pub(super) pose: Vec<BoneTransform>,
 }
 
+#[cfg(feature = "runtime-render")]
 #[derive(Clone)]
-struct SocketSourceTransformSnapshot {
-    local: Option<LocalTransform3D>,
-    global: Option<GlobalTransform3D>,
-    parent: Option<Entity>,
-    socket: Option<SocketAttachment>,
+pub(super) struct SocketSourceTransformSnapshot {
+    pub(super) local: Option<LocalTransform3D>,
+    pub(super) global: Option<GlobalTransform3D>,
+    pub(super) parent: Option<Entity>,
+    pub(super) socket: Option<SocketAttachment>,
 }
 
+#[cfg(any(test, feature = "runtime-render"))]
 #[derive(Clone)]
-struct AnimationControllerSnapshot {
-    pose: Vec<BoneTransform>,
-    morph_weights: Option<MorphWeights>,
-    skinning_matrices: Option<Vec<Mat4>>,
-    import_scale: f32,
-    model_space: Vec<Mat4>,
+pub(super) struct AnimationControllerSnapshot {
+    pub(super) pose: Vec<BoneTransform>,
+    pub(super) morph_weights: Option<MorphWeights>,
+    pub(super) skinning_matrices: Option<Vec<Mat4>>,
+    pub(super) import_scale: f32,
+    pub(super) model_space: Vec<Mat4>,
 }
 
 // ---------------------------------------------------------------------------
@@ -306,7 +363,7 @@ pub fn evaluate_single_entity_recorded(
     );
 }
 
-fn evaluate_single_entity_with_runtime(
+pub(super) fn evaluate_single_entity_with_runtime(
     shared_skeleton: &Arc<Skeleton>,
     graph: &AnimationGraph,
     animator: &mut Animator3D,
@@ -355,9 +412,7 @@ fn evaluate_single_entity_with_runtime(
         DEFAULT_ARENA_SLOTS
     };
 
-    scratch
-        .arena
-        .ensure_capacity_and_reset(max_slots, bone_count);
+    scratch.arena.ensure_capacity_and_reset(max_slots, bone_count);
 
     let effective_dt = options.dt * animator.speed;
     for samples in scratch.active_montages.values_mut() {
@@ -386,13 +441,10 @@ fn evaluate_single_entity_with_runtime(
     }
 
     let ctx = EvalContext {
-        sampling: crate::clip_source::ClipSamplingContext::new(
-            skeleton_id,
-            std::mem::take(&mut scratch.clip_sampling),
-        )
-        .with_skeleton(Arc::clone(shared_skeleton))
-        .with_lod(lod.clone())
-        .with_travel(travel_scale),
+        sampling: crate::clip_source::ClipSamplingContext::new(skeleton_id, std::mem::take(&mut scratch.clip_sampling))
+            .with_skeleton(Arc::clone(shared_skeleton))
+            .with_lod(lod.clone())
+            .with_travel(travel_scale),
         delta_time: effective_dt,
         skeleton: evaluation_skeleton,
         asset_server: options.asset_server,
@@ -430,10 +482,7 @@ fn evaluate_single_entity_with_runtime(
         let message = diagnostic.to_string();
         if !scratch.reported_sampling_errors.contains(&message) {
             let graph = animator.graph_instance.graph_id();
-            if matches!(
-                diagnostic.error,
-                crate::ClipSampleError::SegmentPending { .. }
-            ) {
+            if matches!(diagnostic.error, crate::ClipSampleError::SegmentPending { .. }) {
                 tracing::debug!(?entity, %graph, "animation pose waits for streaming: {message}");
             } else {
                 tracing::error!(?entity, %graph, "animation sampling failed: {message}");
@@ -485,21 +534,14 @@ fn evaluate_single_entity_with_runtime(
         changed
     } else {
         // No output node in the graph -- fall back to the skeleton rest pose.
-        let len = targets
-            .pose_output
-            .local_transforms
-            .len()
-            .min(skeleton.rest_pose.len());
+        let len = targets.pose_output.local_transforms.len().min(skeleton.rest_pose.len());
         let changed = targets.pose_output.local_transforms[..len] != skeleton.rest_pose[..len];
         targets.pose_output.local_transforms[..len].copy_from_slice(&skeleton.rest_pose[..len]);
         changed
     };
 
     // Compute skinning matrices from the resulting local-space poses.
-    if pose_changed
-        || !scratch.has_evaluated
-        || targets.skinning.matrices.len() != skeleton.bone_count as usize
-    {
+    if pose_changed || !scratch.has_evaluated || targets.skinning.matrices.len() != skeleton.bone_count as usize {
         if let (Some(lod), Some(slot)) = (&lod, eval_result.output_slot) {
             lod.skinning_matrices_into(
                 &scratch.arena.slot(slot).transforms,
@@ -528,16 +570,13 @@ fn evaluate_single_entity_with_runtime(
     scratch.finish_evaluation(skeleton, graph, animator, pose_changed);
 }
 
-fn write_rest_pose(
+pub(super) fn write_rest_pose(
     skeleton: &Skeleton,
     pose_output: &mut PoseOutput,
     skinning: &mut SkinningData,
     scratch: &mut AnimationEntityEvaluationScratch,
 ) -> bool {
-    let len = pose_output
-        .local_transforms
-        .len()
-        .min(skeleton.rest_pose.len());
+    let len = pose_output.local_transforms.len().min(skeleton.rest_pose.len());
     let pose_changed = pose_output.local_transforms[..len] != skeleton.rest_pose[..len];
     if pose_changed {
         pose_output.local_transforms[..len].copy_from_slice(&skeleton.rest_pose[..len]);
@@ -553,16 +592,13 @@ fn write_rest_pose(
     pose_changed
 }
 
-fn clear_root_motion(root_motion: &mut Option<&mut RootMotionDelta>) {
+pub(super) fn clear_root_motion(root_motion: &mut Option<&mut RootMotionDelta>) {
     if let Some(delta) = root_motion {
         **delta = RootMotionDelta::default();
     }
 }
 
-fn resolve_graph_asset(
-    server: &AssetServer,
-    animator: &mut Animator3D,
-) -> Option<Arc<AnimationGraph>> {
+pub(super) fn resolve_graph_asset(server: &AssetServer, animator: &mut Animator3D) -> Option<Arc<AnimationGraph>> {
     let graph_id = animator.graph_instance.graph_id();
     if graph_id == AssetId::NIL {
         return None;
@@ -573,13 +609,16 @@ fn resolve_graph_asset(
         return Some(graph);
     }
 
-    match server.get_handle::<AnimationGraph>(graph_id) { Some(handle) => {
-        animator.set_graph_handle(handle);
-    } _ => if animator.graph_instance.graph.state() == AssetState::NotLoaded
-        && server.has_catalog_entry(graph_id)
-    {
-        animator.set_graph_handle(server.load::<AnimationGraph>(graph_id));
-    }}
+    match server.get_handle::<AnimationGraph>(graph_id) {
+        Some(handle) => {
+            animator.set_graph_handle(handle);
+        }
+        _ => {
+            if animator.graph_instance.graph.state() == AssetState::NotLoaded && server.has_catalog_entry(graph_id) {
+                animator.set_graph_handle(server.load::<AnimationGraph>(graph_id));
+            }
+        }
+    }
 
     let graph = animator.graph_instance.graph.get()?;
     animator.sync_to_graph(&graph);

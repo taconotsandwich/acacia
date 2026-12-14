@@ -1,29 +1,49 @@
-struct AnimationEntityEvaluationScratch {
-    binding: Option<Arc<Result<AnimationPoseBinding, crate::skeleton::BoneLodError>>>,
-    lod_binding_key: Option<AnimationBindingKey>,
-    expanded_pose: Vec<BoneTransform>,
-    clip_sampling: crate::clip_source::ClipSamplingScratch,
-    reported_sampling_errors: HashSet<String>,
-    arena: PoseArena,
-    model_space: Vec<Mat4>,
-    active_montages: HashMap<String, Vec<ActiveMontageSample>>,
-    ended_montages: Vec<(String, PlaybackResult)>,
-    sampled_assets: Vec<(Arc<AnimationClip3D>, f32, f32)>,
-    sampled_sections: Vec<SampledSection>,
-    combined_morph_weights: HashMap<String, f32>,
-    last_seen_frame: u64,
-    graph_identity: usize,
-    skeleton_identity: usize,
-    parameter_revision: u64,
-    restore_revision: u64,
-    playback_revision: u64,
-    speed_bits: u32,
-    lod_level: u8,
-    has_evaluated: bool,
-    settled: bool,
-    graph_is_continuous: bool,
-    pose_history: AnimationPoseHistory,
-    cadence: AnimationCadence,
+use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
+
+use acacia_core::Entity;
+use acacia_core::playback::PlaybackResult;
+use acacia_loader::AssetServer;
+use glam::Mat4;
+
+use crate::clip::AnimationClip3D;
+use crate::components::Animator3D;
+use crate::graph::eval::ActiveMontageSample;
+use crate::graph::node::AnimationGraph;
+use crate::pose::PoseArena;
+use crate::skeleton::{BoneTransform, Skeleton};
+
+use super::cadence::AnimationCadence;
+use super::evaluation_samples::SampledSection;
+use super::lod::{AnimationBindingCache, AnimationBindingKey, AnimationPoseBinding};
+use super::presentation::AnimationPoseHistory;
+
+pub(super) struct AnimationEntityEvaluationScratch {
+    pub(super) binding: Option<Arc<Result<AnimationPoseBinding, crate::skeleton::BoneLodError>>>,
+    pub(super) lod_binding_key: Option<AnimationBindingKey>,
+    pub(super) expanded_pose: Vec<BoneTransform>,
+    pub(super) clip_sampling: crate::clip_source::ClipSamplingScratch,
+    pub(super) reported_sampling_errors: HashSet<String>,
+    pub(super) arena: PoseArena,
+    pub(super) model_space: Vec<Mat4>,
+    pub(super) active_montages: HashMap<String, Vec<ActiveMontageSample>>,
+    pub(super) ended_montages: Vec<(String, PlaybackResult)>,
+    pub(super) sampled_assets: Vec<(Arc<AnimationClip3D>, f32, f32)>,
+    pub(super) sampled_sections: Vec<SampledSection>,
+    pub(super) combined_morph_weights: HashMap<String, f32>,
+    pub(super) last_seen_frame: u64,
+    pub(super) graph_identity: usize,
+    pub(super) skeleton_identity: usize,
+    pub(super) parameter_revision: u64,
+    pub(super) restore_revision: u64,
+    pub(super) playback_revision: u64,
+    pub(super) speed_bits: u32,
+    pub(super) lod_level: u8,
+    pub(super) has_evaluated: bool,
+    pub(super) settled: bool,
+    pub(super) graph_is_continuous: bool,
+    pub(super) pose_history: AnimationPoseHistory,
+    pub(super) cadence: AnimationCadence,
 }
 
 impl Default for AnimationEntityEvaluationScratch {
@@ -59,12 +79,7 @@ impl Default for AnimationEntityEvaluationScratch {
 }
 
 impl AnimationEntityEvaluationScratch {
-    fn needs_evaluation(
-        &self,
-        skeleton: &Skeleton,
-        graph: &AnimationGraph,
-        animator: &Animator3D,
-    ) -> bool {
+    pub(super) fn needs_evaluation(&self, skeleton: &Skeleton, graph: &AnimationGraph, animator: &Animator3D) -> bool {
         let graph_identity = std::ptr::from_ref(graph).addr();
         let graph_is_continuous = if graph_identity == self.graph_identity {
             self.graph_is_continuous
@@ -85,7 +100,7 @@ impl AnimationEntityEvaluationScratch {
             || animator.lod_level != self.lod_level
     }
 
-    fn finish_evaluation(
+    pub(super) fn finish_evaluation(
         &mut self,
         skeleton: &Skeleton,
         graph: &AnimationGraph,
@@ -108,7 +123,7 @@ impl AnimationEntityEvaluationScratch {
         self.settled = !pose_changed;
     }
 
-    fn finish_without_evaluation(
+    pub(super) fn finish_without_evaluation(
         &mut self,
         skeleton: &Skeleton,
         graph: Option<&AnimationGraph>,
@@ -130,7 +145,7 @@ impl AnimationEntityEvaluationScratch {
     }
 }
 
-fn graph_requires_continuous_evaluation(graph: &AnimationGraph) -> bool {
+pub(super) fn graph_requires_continuous_evaluation(graph: &AnimationGraph) -> bool {
     graph.nodes.iter().any(|node| {
         matches!(
             node,
@@ -145,28 +160,28 @@ fn graph_requires_continuous_evaluation(graph: &AnimationGraph) -> bool {
 }
 
 #[derive(Default)]
-pub struct AnimationEvaluationCache {
-    entries: HashMap<Entity, AnimationEntityEvaluationScratch>,
-    bindings: AnimationBindingCache,
+pub(crate) struct AnimationEvaluationCache {
+    pub(super) entries: HashMap<Entity, AnimationEntityEvaluationScratch>,
+    pub(super) bindings: AnimationBindingCache,
     frame: u64,
     /// The frame clock's prefetches, then the fixed clock's.
-    prefetch: [crate::clip_source::ClipPrefetch; 2],
+    pub(super) prefetch: [crate::clip_source::ClipPrefetch; 2],
 }
 
 impl AnimationEvaluationCache {
-    fn begin_frame(&mut self) -> u64 {
+    pub(super) fn begin_frame(&mut self) -> u64 {
         self.frame = self.frame.wrapping_add(1).max(1);
         self.frame
     }
 
-    fn get(&mut self, entity: Entity, frame: u64) -> &mut AnimationEntityEvaluationScratch {
+    pub(super) fn get(&mut self, entity: Entity, frame: u64) -> &mut AnimationEntityEvaluationScratch {
         let scratch = self.entries.entry(entity).or_default();
         scratch.last_seen_frame = frame;
         scratch
     }
 
     /// Drop the scratches of the entities this pass did not yield; returns them.
-    fn finish_frame(&mut self, frame: u64) -> Vec<Entity> {
+    pub(super) fn finish_frame(&mut self, frame: u64) -> Vec<Entity> {
         let mut removed = Vec::new();
         self.entries.retain(|&entity, scratch| {
             let seen = scratch.last_seen_frame == frame;
@@ -180,7 +195,7 @@ impl AnimationEvaluationCache {
 
     /// Start the current pass's prefetches for one clock. The budget left is
     /// what the other clock's latest pass did not admit.
-    fn begin_prefetch(
+    pub(super) fn begin_prefetch(
         &mut self,
         fixed: bool,
         budget: &crate::clip_source::ClipStreamingBudget,
@@ -193,7 +208,7 @@ impl AnimationEvaluationCache {
 
     /// Admit the pass's start segments, release the prefetches no clock's
     /// latest pass admitted, and count what remains held.
-    fn finish_prefetch(
+    pub(super) fn finish_prefetch(
         &mut self,
         fixed: bool,
         mut prefetch: crate::clip_source::ClipPrefetch,
@@ -206,10 +221,7 @@ impl AnimationEvaluationCache {
         for scratch in self.entries.values_mut() {
             scratch.clip_sampling.streams.release_prefetch(live);
         }
-        let caches = self
-            .entries
-            .values()
-            .map(|scratch| &scratch.clip_sampling.streams);
+        let caches = self.entries.values().map(|scratch| &scratch.clip_sampling.streams);
         *stats = crate::clip_source::ClipStreamingStats {
             evicted_segments: stats.evicted_segments,
             ..prefetch.census(other, caches)

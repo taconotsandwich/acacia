@@ -1,9 +1,24 @@
-use super::*;
-use crate::clip::{BoneTrack, LoopMode};
-use crate::graph::node::GraphNode;
-use crate::graph::parameter::ParameterLayout;
-use crate::skeleton::{BoneLodLevel, SkeletonLod};
+use std::collections::HashMap;
+use std::sync::Arc;
+
+use acacia_app::Time;
+use acacia_core::AssetId;
+use acacia_core::Entity;
 use acacia_curve::{Curve, CurveInterpolation, CurveKey};
+#[cfg(feature = "runtime-render")]
+use acacia_ecs::hierarchy::Parent;
+use acacia_loader::AssetServer;
+use glam::{Mat4, Vec3};
+
+use crate::clip::{AnimationClip3D, BoneTrack, LoopMode};
+use crate::components::{Animator3D, PoseOutput, SkeletonRef, SocketAttachment};
+use crate::graph::node::{AnimationGraph, GraphNode};
+use crate::graph::parameter::ParameterLayout;
+#[cfg(feature = "runtime-render")]
+use crate::lod_mode::AnimationLodMode;
+use crate::motion_matching::lod::MotionMatchLodConfig;
+use crate::skeleton::{BoneLodLevel, BoneTransform, Skeleton, SkeletonLod};
+use crate::skinning::SkinningData;
 
 #[path = "constraints.rs"]
 mod constraints;
@@ -106,6 +121,18 @@ fn animated_clip(id: AssetId, bones: u16, offset: f32) -> AnimationClip3D {
     clip
 }
 
+use super::cadence::AnimationEvaluationCadence;
+use super::evaluation::AnimationEvalOptions;
+use super::evaluation::AnimationEvalTargets;
+use super::evaluation::AnimationRuntimeInputs;
+use super::evaluation::evaluate_single_entity_with_runtime;
+use super::evaluation_cache::AnimationEntityEvaluationScratch;
+use super::evaluation_cache::AnimationEvaluationCache;
+use super::lod::AnimationBindingCache;
+use super::lod::AnimationBindingSource;
+use super::lod::AnimationPoseBinding;
+use super::lod::SharedAnimationBinding;
+use super::simulation::animation_evaluate;
 use crate::systems::benchmarks::lod::{graph, server};
 
 fn evaluate(
@@ -272,4 +299,20 @@ fn empty_lod_and_missing_segments_do_not_restore_full_pose_work() {
         f32::from_le_bytes(animator.graph_instance.state[..4].try_into().unwrap()),
         0.0
     );
+}
+
+#[test]
+fn lod_level_above_authored_levels_clamps_to_last_level() {
+    let skeleton = Arc::new(skeleton());
+    let id = AssetId::new();
+    let mut server = server(&skeleton, id);
+    let clip = crate::test_assets::load(&mut server, AssetId::new(), &clip(id, 0.0));
+    let graph = graph(id, clip.id());
+    let mut animator = Animator3D::new(AssetId::new(), graph.state_size, &graph.parameter_layout);
+    animator.lod_level = 3;
+    let mut scratch = AnimationEntityEvaluationScratch::default();
+    let (pose, _) = evaluate(&skeleton, &graph, &mut animator, &mut scratch, Some(&server));
+    assert_eq!(bound_bones(&scratch), [0, 2, 4]);
+    assert_eq!(pose.local_transforms[4].translation.x, 4.125);
+    assert_eq!(pose.local_transforms[3], skeleton.rest_pose[3]);
 }

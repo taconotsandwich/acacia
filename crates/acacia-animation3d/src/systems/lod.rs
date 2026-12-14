@@ -1,11 +1,21 @@
-use crate::graph::lod::{LodAsset, LodDependency, derive_lod_bones, lod_dependencies};
-use crate::skeleton::{BoneLodError, SkeletonLod};
+use std::collections::HashMap;
+use std::sync::Arc;
 
-type SharedAnimationBinding = Arc<Result<AnimationPoseBinding, BoneLodError>>;
+use acacia_core::{AssetId, Entity};
+use acacia_loader::AssetServer;
+
+use crate::components::{Animator3D, SocketAttachment};
+use crate::graph::lod::{LodAsset, LodDependency, derive_lod_bones, lod_dependencies};
+use crate::graph::node::AnimationGraph;
+use crate::skeleton::{BoneLodError, Skeleton, SkeletonLod};
+
+use super::evaluation_cache::{AnimationEntityEvaluationScratch, graph_requires_continuous_evaluation};
+
+pub(super) type SharedAnimationBinding = Arc<Result<AnimationPoseBinding, BoneLodError>>;
 
 /// Everything a pose binding derives from, with assets identified by address.
 #[derive(Clone, Default, PartialEq, Eq, Hash)]
-struct AnimationBindingKey {
+pub(super) struct AnimationBindingKey {
     skeleton: usize,
     graph: usize,
     lod: u8,
@@ -18,18 +28,18 @@ struct AnimationBindingKey {
 
 /// Where a shared binding finds its graph's assets and its entity's bones.
 #[derive(Clone, Copy)]
-struct AnimationBindingSource<'a> {
-    server: Option<&'a AssetServer>,
+pub(super) struct AnimationBindingSource<'a> {
+    pub(super) server: Option<&'a AssetServer>,
     /// The entity's skeleton asset, which bound retarget maps target.
-    skeleton_id: AssetId,
-    entity: Option<Entity>,
-    ragdoll: Option<&'a crate::ragdoll::RagdollMapping>,
+    pub(super) skeleton_id: AssetId,
+    pub(super) entity: Option<Entity>,
+    pub(super) ragdoll: Option<&'a crate::ragdoll::RagdollMapping>,
 }
 
-struct AnimationPoseBinding {
-    lod: Option<Arc<SkeletonLod>>,
-    bones: Vec<u16>,
-    continuous: bool,
+pub(super) struct AnimationPoseBinding {
+    pub(super) lod: Option<Arc<SkeletonLod>>,
+    pub(super) bones: Vec<u16>,
+    pub(super) continuous: bool,
 }
 
 /// Whether bone LOD `lod` evaluates a subset of `skeleton`.
@@ -38,7 +48,7 @@ fn uses_bone_lod(skeleton: &Skeleton, lod: u8) -> bool {
 }
 
 impl AnimationPoseBinding {
-    fn compile(
+    pub(super) fn compile(
         skeleton_id: AssetId,
         skeleton: &Skeleton,
         graph: &AnimationGraph,
@@ -48,29 +58,18 @@ impl AnimationPoseBinding {
     ) -> Result<Self, BoneLodError> {
         let lod = if uses_bone_lod(skeleton, lod_level) {
             let level = (lod_level as usize - 1).min(skeleton.bone_lods.len() - 1);
-            let derived = derive_lod_bones(
-                skeleton_id,
-                skeleton,
-                graph,
-                lod_level,
-                assets,
-                entity_bones,
-            );
+            let derived = derive_lod_bones(skeleton_id, skeleton, graph, lod_level, assets, entity_bones);
             // An authored bone outside the skeleton fails its level; the
             // derivation ignores such bones.
             let authored = skeleton.bone_lods[level].required_bones.iter().copied();
-            Some(Arc::new(SkeletonLod::compile(
-                skeleton,
-                authored.chain(derived),
-            )?))
+            Some(Arc::new(SkeletonLod::compile(skeleton, authored.chain(derived))?))
         } else {
             skeleton.validate()?;
             None
         };
-        let bones = lod.as_ref().map_or_else(
-            || (0..skeleton.bone_count).collect(),
-            |lod| lod.bones().to_vec(),
-        );
+        let bones = lod
+            .as_ref()
+            .map_or_else(|| (0..skeleton.bone_count).collect(), |lod| lod.bones().to_vec());
         Ok(Self {
             lod,
             bones,
@@ -97,7 +96,7 @@ fn resolve_lod_assets(
 }
 
 /// A graph's LOD dependencies and those loaded at its latest lookup.
-struct GraphLodAssets {
+pub(super) struct GraphLodAssets {
     // The graph's address keys this record.
     _graph: Arc<AnimationGraph>,
     dependencies: Vec<LodDependency>,
@@ -106,7 +105,7 @@ struct GraphLodAssets {
     pass: Option<u64>,
 }
 
-struct AnimationBindingEntry {
+pub(super) struct AnimationBindingEntry {
     // Keep every asset the key names alive: their addresses cannot be reused
     // while a compatible group still retains this binding after a reload.
     _skeleton: Arc<Skeleton>,
@@ -116,10 +115,10 @@ struct AnimationBindingEntry {
 }
 
 #[derive(Default)]
-struct AnimationBindingCache {
-    entries: HashMap<AnimationBindingKey, AnimationBindingEntry>,
+pub(super) struct AnimationBindingCache {
+    pub(super) entries: HashMap<AnimationBindingKey, AnimationBindingEntry>,
     /// By graph address.
-    graphs: HashMap<usize, GraphLodAssets>,
+    pub(super) graphs: HashMap<usize, GraphLodAssets>,
     /// The skeleton entity and bone of every socket attachment, sorted.
     sockets: Vec<(Entity, u16)>,
     /// The latest key looked up; its buffers are reused.
@@ -130,7 +129,7 @@ struct AnimationBindingCache {
 impl AnimationBindingCache {
     /// Start an evaluation pass over the current `sockets`. Each graph's
     /// dependencies are looked up again on its first bind in the pass.
-    fn begin_pass<'a>(&mut self, sockets: impl IntoIterator<Item = &'a SocketAttachment>) {
+    pub(super) fn begin_pass<'a>(&mut self, sockets: impl IntoIterator<Item = &'a SocketAttachment>) {
         self.pass = self.pass.wrapping_add(1);
         self.sockets.clear();
         self.sockets.extend(
@@ -141,7 +140,7 @@ impl AnimationBindingCache {
         self.sockets.sort_unstable();
     }
 
-    fn bind(
+    pub(super) fn bind(
         &mut self,
         source: AnimationBindingSource<'_>,
         skeleton: &Arc<Skeleton>,
@@ -156,7 +155,7 @@ impl AnimationBindingCache {
         }
     }
 
-    fn resolve(
+    pub(super) fn resolve(
         &mut self,
         source: AnimationBindingSource<'_>,
         skeleton: &Arc<Skeleton>,
@@ -207,16 +206,13 @@ impl AnimationBindingCache {
         if !uses_bone_lod(skeleton, lod) {
             return;
         }
-        let record = self
-            .graphs
-            .entry(key.graph)
-            .or_insert_with(|| GraphLodAssets {
-                _graph: graph.clone(),
-                dependencies: lod_dependencies(graph),
-                identities: Vec::new(),
-                assets: Vec::new(),
-                pass: None,
-            });
+        let record = self.graphs.entry(key.graph).or_insert_with(|| GraphLodAssets {
+            _graph: graph.clone(),
+            dependencies: lod_dependencies(graph),
+            identities: Vec::new(),
+            assets: Vec::new(),
+            pass: None,
+        });
         if record.pass != Some(self.pass) {
             record.pass = Some(self.pass);
             resolve_lod_assets(
@@ -245,9 +241,8 @@ impl AnimationBindingCache {
         key.entity_bones.dedup();
     }
 
-    fn release_unused(&mut self) {
-        self.entries
-            .retain(|_, entry| Arc::strong_count(&entry.binding) > 1);
+    pub(super) fn release_unused(&mut self) {
+        self.entries.retain(|_, entry| Arc::strong_count(&entry.binding) > 1);
         let entries = &self.entries;
         self.graphs
             .retain(|graph, _| entries.keys().any(|key| key.graph == *graph));
@@ -278,7 +273,7 @@ impl AnimationEntityEvaluationScratch {
     /// Bind the layout derived from `graph` and the assets `server` holds, for
     /// no entity bones, unless a binding for this skeleton, graph and level is
     /// installed, as [`AnimationBindingCache::bind`] installs one first.
-    fn bind_unshared(
+    pub(super) fn bind_unshared(
         &mut self,
         server: Option<&AssetServer>,
         skeleton_id: AssetId,
@@ -293,26 +288,19 @@ impl AnimationEntityEvaluationScratch {
             ..AnimationBindingKey::default()
         };
         if self.lod_binding_key.as_ref().is_some_and(|installed| {
-            (installed.skeleton, installed.graph, installed.lod)
-                == (key.skeleton, key.graph, key.lod)
+            (installed.skeleton, installed.graph, installed.lod) == (key.skeleton, key.graph, key.lod)
         }) {
             return;
         }
         let mut assets = Vec::new();
         if uses_bone_lod(skeleton, key.lod) {
-            resolve_lod_assets(
-                &lod_dependencies(graph),
-                server,
-                &mut key.dependencies,
-                &mut assets,
-            );
+            resolve_lod_assets(&lod_dependencies(graph), server, &mut key.dependencies, &mut assets);
         }
-        let binding =
-            AnimationPoseBinding::compile(skeleton_id, skeleton, graph, key.lod, &assets, &[]);
+        let binding = AnimationPoseBinding::compile(skeleton_id, skeleton, graph, key.lod, &assets, &[]);
         self.bind_pose_layout(key, skeleton, animator, Arc::new(binding));
     }
 
-    fn prepare_lod(
+    pub(super) fn prepare_lod(
         &mut self,
         skeleton: &Skeleton,
         graph: &AnimationGraph,

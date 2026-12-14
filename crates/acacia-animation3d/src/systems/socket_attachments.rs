@@ -1,3 +1,29 @@
+use std::collections::HashMap;
+#[cfg(feature = "runtime-render")]
+use std::collections::HashSet;
+
+use acacia_core::Entity;
+#[cfg(feature = "runtime-render")]
+use acacia_ecs::Active;
+#[cfg(feature = "runtime-render")]
+use acacia_ecs::system::param::{Query, Res, ResMut};
+use acacia_ecs::transform3d::{GlobalTransform3D, LocalTransform3D};
+use glam::Mat4;
+
+#[cfg(feature = "runtime-render")]
+use crate::components::SocketAttachment;
+#[cfg(feature = "runtime-render")]
+use crate::skinning::compute_model_space_bone;
+#[cfg(feature = "runtime-render")]
+use crate::socket::{SocketAttachmentCache, SocketAttachmentSource};
+
+use super::evaluation::TransformSnapshot;
+#[cfg(feature = "runtime-render")]
+use super::evaluation::{
+    AnimationControllerOutputCache, SocketSourceItem, SocketSourceSnapshot, SocketSourceTransformSnapshot,
+    SocketTransformItem, SocketUpdateItem,
+};
+
 // ---------------------------------------------------------------------------
 // update_socket_attachments system
 // ---------------------------------------------------------------------------
@@ -11,7 +37,8 @@
 /// Scheduled in `Phase::PreRender` after root motion. The source pass snapshots
 /// skeleton poses and current transforms, then the update pass writes socket
 /// `GlobalTransform3D`s before culling and draw-list collection.
-pub fn collect_socket_attachment_sources(
+#[cfg(feature = "runtime-render")]
+pub(crate) fn collect_socket_attachment_sources(
     transforms: Query<SocketTransformItem<'_>, Active>,
     skeletons: Query<SocketSourceItem<'_>, Active>,
     mut cache: ResMut<SocketAttachmentCache>,
@@ -42,10 +69,7 @@ pub fn collect_socket_attachment_sources(
                 pose: controllers
                     .as_deref()
                     .and_then(|controllers| controllers.controllers.get(&entity))
-                    .map_or_else(
-                        || pose.local_transforms.clone(),
-                        |controller| controller.pose.clone(),
-                    ),
+                    .map_or_else(|| pose.local_transforms.clone(), |controller| controller.pose.clone()),
             },
         );
     }
@@ -74,7 +98,8 @@ pub fn collect_socket_attachment_sources(
     }
 }
 
-pub fn update_socket_attachments(
+#[cfg(feature = "runtime-render")]
+pub(crate) fn update_socket_attachments(
     mut sockets: Query<SocketUpdateItem<'_>, Active>,
     cache: Res<SocketAttachmentCache>,
 ) {
@@ -89,6 +114,7 @@ pub fn update_socket_attachments(
     }
 }
 
+#[cfg(feature = "runtime-render")]
 fn entity_global_transform_for_socket_sources(
     entity: Entity,
     snapshots: &HashMap<Entity, SocketSourceTransformSnapshot>,
@@ -110,9 +136,8 @@ fn entity_global_transform_for_socket_sources(
         } else if let Some(local) = snapshot.local {
             let local_matrix = local_transform_to_mat4(local);
             if let Some(parent) = snapshot.parent {
-                let parent_global = entity_global_transform_for_socket_sources(
-                    parent, snapshots, sources, computed, visiting,
-                )?;
+                let parent_global =
+                    entity_global_transform_for_socket_sources(parent, snapshots, sources, computed, visiting)?;
                 Some(global_transform_from_mat4(
                     global_transform_to_mat4(parent_global) * local_matrix,
                 ))
@@ -131,6 +156,7 @@ fn entity_global_transform_for_socket_sources(
     result
 }
 
+#[cfg(feature = "runtime-render")]
 fn compute_socket_global_from_snapshots(
     socket: &SocketAttachment,
     snapshots: &HashMap<Entity, SocketSourceTransformSnapshot>,
@@ -143,13 +169,8 @@ fn compute_socket_global_from_snapshots(
         return None;
     }
 
-    let skeleton_global = entity_global_transform_for_socket_sources(
-        socket.skeleton_entity,
-        snapshots,
-        sources,
-        computed,
-        visiting,
-    )?;
+    let skeleton_global =
+        entity_global_transform_for_socket_sources(socket.skeleton_entity, snapshots, sources, computed, visiting)?;
     let bone_model = compute_model_space_bone(&source.skeleton, &source.pose, socket.bone_index);
     let offset_model = bone_model * socket.local_offset.to_mat4();
     Some(global_transform_from_mat4(
@@ -157,6 +178,7 @@ fn compute_socket_global_from_snapshots(
     ))
 }
 
+#[cfg(feature = "runtime-render")]
 fn compute_socket_global_transform(
     source: &SocketAttachmentSource,
     socket: &SocketAttachment,
@@ -172,7 +194,7 @@ fn compute_socket_global_transform(
     ))
 }
 
-fn entity_global_transform_from_snapshots(
+pub(super) fn entity_global_transform_from_snapshots(
     entity: Entity,
     snapshots: &HashMap<Entity, TransformSnapshot>,
     computed: &mut HashMap<Entity, GlobalTransform3D>,
@@ -191,8 +213,7 @@ fn entity_global_transform_from_snapshots(
     } else if let Some(local) = snapshot.local {
         let local_matrix = local_transform_to_mat4(local);
         if let Some(parent) = snapshot.parent {
-            let parent_global =
-                entity_global_transform_from_snapshots(parent, snapshots, computed, depth + 1)?;
+            let parent_global = entity_global_transform_from_snapshots(parent, snapshots, computed, depth + 1)?;
             Some(global_transform_from_mat4(
                 global_transform_to_mat4(parent_global) * local_matrix,
             ))
@@ -209,11 +230,11 @@ fn entity_global_transform_from_snapshots(
     result
 }
 
-fn local_transform_to_mat4(transform: LocalTransform3D) -> Mat4 {
+pub(super) fn local_transform_to_mat4(transform: LocalTransform3D) -> Mat4 {
     Mat4::from_scale_rotation_translation(transform.scale, transform.rotation, transform.position)
 }
 
-fn global_transform_to_mat4(transform: GlobalTransform3D) -> Mat4 {
+pub(super) fn global_transform_to_mat4(transform: GlobalTransform3D) -> Mat4 {
     Mat4::from_scale_rotation_translation(transform.scale, transform.rotation, transform.position)
 }
 

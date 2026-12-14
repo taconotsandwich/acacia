@@ -5,9 +5,10 @@ use acacia_ecs::Active;
 use acacia_ecs::system::param::{Query, Res, ResMut};
 use acacia_render3d::{LodIndex, VisibilityBitset3D};
 
-use super::AnimationControllerOutputCache;
 use crate::components::Animator3D;
 use crate::lod_mode::AnimationLodMode;
+
+use super::evaluation::AnimationControllerOutputCache;
 
 /// The lowest render LOD each animation controller's visible meshes drew at.
 #[derive(Default)]

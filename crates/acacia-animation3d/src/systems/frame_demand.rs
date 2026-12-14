@@ -1,3 +1,16 @@
+use std::collections::{HashMap, HashSet};
+
+use acacia_app::FrameDemand;
+use acacia_core::{AssetId, Entity};
+use acacia_ecs::Active;
+use acacia_ecs::system::param::{Query, Res, ResMut};
+
+use crate::components::{Animator3D, SkeletonRef};
+use crate::root_motion::RootMotionMode;
+use crate::update_mode::AnimationUpdateMode;
+
+use super::evaluation_cache::AnimationEvaluationCache;
+
 type AnimationFrameDemandItem<'a> = (Entity, &'a SkeletonRef, &'a Animator3D);
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -28,7 +41,7 @@ impl AnimationFrameDemandSnapshot {
 }
 
 #[derive(Default)]
-pub struct AnimationFrameDemandCache {
+pub(crate) struct AnimationFrameDemandCache {
     entries: HashMap<Entity, AnimationFrameDemandSnapshot>,
     seen: HashSet<Entity>,
 }
@@ -39,7 +52,7 @@ impl acacia_core::Resource for AnimationFrameDemandCache {}
 ///
 /// This inexpensive pass lets an on-demand renderer sleep once every animator
 /// settles; simulation advancement is independent of the rendering decision.
-pub fn request_animation_frames(
+pub(crate) fn request_animation_frames(
     query: Query<AnimationFrameDemandItem<'_>, Active>,
     evaluation_cache: Res<AnimationEvaluationCache>,
     mut demand_cache: ResMut<AnimationFrameDemandCache>,
@@ -55,13 +68,8 @@ pub fn request_animation_frames(
             .entries
             .insert(entity, snapshot)
             .is_none_or(|previous| previous != snapshot);
-        frame_required |= state_changed
-            || animation_requires_another_frame(
-                entity,
-                skeleton_ref,
-                animator,
-                &evaluation_cache,
-            );
+        frame_required |=
+            state_changed || animation_requires_another_frame(entity, skeleton_ref, animator, &evaluation_cache);
     }
 
     let seen = std::mem::take(&mut demand_cache.seen);
@@ -85,7 +93,8 @@ fn animation_requires_another_frame(
     let Some(graph) = animator.graph_instance.graph.get() else {
         return false;
     };
-    evaluation_cache.entries.get(&entity).is_none_or(|scratch| {
-        scratch.needs_evaluation(&skeleton, &graph, animator) || scratch.cadence_drawing_behind()
-    })
+    evaluation_cache
+        .entries
+        .get(&entity)
+        .is_none_or(|scratch| scratch.needs_evaluation(&skeleton, &graph, animator) || scratch.cadence_drawing_behind())
 }

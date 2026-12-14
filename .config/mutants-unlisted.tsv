@@ -10,20 +10,6 @@
 #   included   hand-written: a module declaration in place of the
 #              `include!` removes the entry
 #   generated  written by a generator
-acacia-animation3d	crates/acacia-animation3d/src/systems/cadence.rs	included
-acacia-animation3d	crates/acacia-animation3d/src/systems/clip_evictions.rs	included
-acacia-animation3d	crates/acacia-animation3d/src/systems/controller_outputs.rs	included
-acacia-animation3d	crates/acacia-animation3d/src/systems/evaluation.rs	included
-acacia-animation3d	crates/acacia-animation3d/src/systems/evaluation_cache.rs	included
-acacia-animation3d	crates/acacia-animation3d/src/systems/evaluation_samples.rs	included
-acacia-animation3d	crates/acacia-animation3d/src/systems/frame_demand.rs	included
-acacia-animation3d	crates/acacia-animation3d/src/systems/lod.rs	included
-acacia-animation3d	crates/acacia-animation3d/src/systems/physics_coupling.rs	included
-acacia-animation3d	crates/acacia-animation3d/src/systems/presentation.rs	included
-acacia-animation3d	crates/acacia-animation3d/src/systems/render_sync.rs	included
-acacia-animation3d	crates/acacia-animation3d/src/systems/root_motion.rs	included
-acacia-animation3d	crates/acacia-animation3d/src/systems/simulation.rs	included
-acacia-animation3d	crates/acacia-animation3d/src/systems/socket_attachments.rs	included
 acacia-animation3d-ffi	crates/acacia-animation3d-ffi/src/ffi_types_animation3d.rs	generated
 acacia-audio-ffi	crates/acacia-audio-ffi/src/ffi_types_audio.rs	generated
 acacia-audio-ffi	crates/acacia-audio-ffi/src/ffi_types_audio/part_0.rs	generated

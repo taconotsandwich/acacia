@@ -240,3 +240,83 @@ fn the_drawn_pose_continues_from_where_it_was_when_an_evaluation_lands() {
         assert_eq!(drawn(&app, entity), expected, "level change {level_change}");
     }
 }
+
+#[test]
+fn hold_drawn_at_full_alpha_replaces_history_without_blending_from_stale_pose() {
+    let ids = SceneIds::new();
+    let (mut app, entity) = cadenced(ids, 2);
+    let clip = app
+        .world
+        .resource::<AssetServer>()
+        .get_handle::<AnimationClip3D>(ids.clip)
+        .unwrap();
+    let mut jumped = clip.get().unwrap().as_ref().clone();
+    jumped.tracks.resident_mut().unwrap().bones[0].translations = Curve::new(
+        vec![
+            CurveKey::new(0.0, Vec3::X * 10_000_000.0),
+            CurveKey::new(0.05, Vec3::X * 10_000_000.0),
+            CurveKey::new(0.25, Vec3::X * 0.1),
+            CurveKey::new(0.45, Vec3::X * 0.3),
+            CurveKey::new(1.0, Vec3::X * 0.3),
+        ],
+        CurveInterpolation::Linear,
+    );
+    // Blending from an antipodal prior rotation flips `slerp` sign even at alpha 1.
+    jumped.tracks.resident_mut().unwrap().bones[0].rotations = Curve::new(
+        vec![
+            CurveKey::new(0.0, Quat::from_rotation_y(1.8)),
+            CurveKey::new(0.06, Quat::from_rotation_y(1.8)),
+            CurveKey::new(0.24, Quat::from_rotation_y(-1.8)),
+            CurveKey::new(0.26, Quat::from_rotation_y(-1.8)),
+            CurveKey::new(0.44, Quat::from_rotation_y(-1.2)),
+            CurveKey::new(1.0, Quat::from_rotation_y(-1.2)),
+        ],
+        CurveInterpolation::Linear,
+    );
+    assert!(clip.reload_with(jumped));
+    align(&mut app, entity, 4);
+
+    for frame in 0..9 {
+        let execution = if frame % 4 == 0 {
+            FrameExecution::UpdateAndRender
+        } else {
+            FrameExecution::UpdateOnly
+        };
+        tick(&mut app, 0.05, execution);
+    }
+    tick(&mut app, 0.05, FrameExecution::UpdateAndRender);
+    let pose = drawn(&app, entity);
+    let expected = Quat::from_rotation_y(-1.5);
+    close(pose[0].translation.x, 0.2);
+    close(pose[0].rotation.w, expected.w);
+    close(pose[0].rotation.y, expected.y);
+}
+
+#[test]
+fn hold_drawn_during_partial_alpha_drops_stale_history_after_external_pose_edit() {
+    let ids = SceneIds::new();
+    let (mut app, entity) = cadenced(ids, 2);
+    set_intervals(&mut app, &[1, 3, 6]);
+    align(&mut app, entity, 6);
+
+    for frame in 0..9 {
+        let execution = if frame == 0 || frame == 6 {
+            FrameExecution::UpdateAndRender
+        } else {
+            FrameExecution::UpdateOnly
+        };
+        tick(&mut app, 0.05, execution);
+    }
+
+    app.world
+        .get_component_mut::<PoseOutput>(entity)
+        .unwrap()
+        .local_transforms[0]
+        .translation
+        .x = 5.0;
+    app.world.get_component_mut::<Animator3D>(entity).unwrap().lod_level = 1;
+
+    tick(&mut app, 0.05, FrameExecution::UpdateAndRender);
+    tick(&mut app, 0.05, FrameExecution::UpdateAndRender);
+    close(drawn(&app, entity)[0].translation.x, 2.0);
+}

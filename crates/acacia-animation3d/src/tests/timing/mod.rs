@@ -1,10 +1,44 @@
-use acacia_loader::catalog::TOML_CATALOG_SCHEMA as FIXTURE_CATALOG_SCHEMA;
+use std::collections::HashMap;
+use std::sync::Arc;
 
-use super::*;
+use acacia_app::{FrameDemand, Time};
+use acacia_core::{AssetId, AssetState, Entity};
 use acacia_curve::{Curve, CurveInterpolation, CurveKey};
+use acacia_ecs::FixedTimestep;
+#[cfg(feature = "runtime-render")]
+use acacia_ecs::hierarchy::Parent;
+use acacia_ecs::transform3d::{GlobalTransform3D, LocalTransform3D};
+use acacia_loader::catalog::TOML_CATALOG_SCHEMA as FIXTURE_CATALOG_SCHEMA;
+use acacia_loader::{AssetEvent, AssetServer};
+#[cfg(feature = "runtime-render")]
+use acacia_render3d::{MeshFilter3D, SkinnedMeshRenderer3D};
+use glam::{Mat4, Vec3};
+
+use crate::clip::{AnimationClip3D, LoopMode};
+#[cfg(feature = "runtime-render")]
+use crate::components::SkinRef;
+use crate::components::{Animator3D, PoseOutput, SkeletonRef};
+use crate::graph::eval::SampledClipRange;
+use crate::graph::node::AnimationGraph;
+use crate::lod_mode::AnimationLodMode;
+use crate::morph::MorphWeights;
+#[cfg(feature = "runtime-render")]
+use crate::morph::{MorphTargetData, MorphTargetRef};
+use crate::motion_matching::async_query::MotionMatchAsyncQueries;
+use crate::motion_matching::lod::MotionMatchLodConfig;
+use crate::root_motion::{RootMotionDelta, RootMotionMode};
+use crate::skeleton::{BoneTransform, Skeleton};
+#[cfg(feature = "runtime-render")]
+use crate::skinning::Skin;
+use crate::skinning::SkinningData;
+use crate::tags::AnimationTagEvent;
+use crate::update_mode::AnimationUpdateMode;
+
+use super::AnimationSnapshot;
 
 mod cadence;
 mod debug;
+mod evaluation;
 mod montage_events;
 mod motion_replay;
 mod motion_slots;
@@ -14,6 +48,7 @@ mod rollback;
 mod rollback_assets;
 mod state_playback;
 mod streaming;
+mod tag_events;
 #[cfg(feature = "authoring")]
 mod workflows;
 
@@ -21,8 +56,16 @@ mod workflows;
 mod render;
 #[cfg(feature = "runtime-render")]
 mod view_lod;
+use super::cadence::AnimationEvaluationCadence;
+use super::cadence::cadence_due;
+use super::controller_outputs::collect_animation_controller_outputs;
+use super::evaluation::AnimationControllerOutputCache;
+use super::evaluation_cache::AnimationEvaluationCache;
+use super::presentation::AnimationPoseHistory;
+use super::presentation::blend_bone;
+use super::socket_attachments::global_transform_to_mat4;
 use crate::clip::streaming::{BakedClipSegment, ClipSegment};
-use crate::clip::{BoneTrack, LoopMode, RootMotionTrack};
+use crate::clip::{BoneTrack, RootMotionTrack};
 use crate::graph::eval::{FollowOnOptions, PlayRestart, PlayStateOptions, StateTarget};
 use crate::graph::node::GraphNode;
 use crate::graph::parameter::ParameterLayout;

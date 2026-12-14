@@ -1,3 +1,12 @@
+use acacia_core::Entity;
+
+use crate::components::Animator3D;
+use crate::graph::node::AnimationGraph;
+use crate::root_motion::RootMotionMode;
+use crate::skeleton::Skeleton;
+
+use super::evaluation_cache::AnimationEntityEvaluationScratch;
+
 // ---------------------------------------------------------------------------
 // Evaluation cadence
 // ---------------------------------------------------------------------------
@@ -34,7 +43,7 @@ impl AnimationEvaluationCadence {
     /// The interval of an animator whose simulation stays inside its pose: a
     /// frame-clock animator without ragdoll or root motion. `None` for the
     /// others, which evaluate every tick.
-    fn animator_interval(&self, fixed: bool, animator: &Animator3D, ragdoll: bool) -> Option<u8> {
+    pub(super) fn animator_interval(&self, fixed: bool, animator: &Animator3D, ragdoll: bool) -> Option<u8> {
         (!fixed && !ragdoll && animator.root_motion_mode == RootMotionMode::None)
             .then(|| self.interval(animator.lod_level))
     }
@@ -43,13 +52,13 @@ impl AnimationEvaluationCadence {
 /// Frame-clock cadence bookkeeping of one animator. Rollback snapshots do not
 /// capture it: a restore evaluates at once and starts it over.
 #[derive(Debug, Clone, Copy)]
-struct AnimationCadence {
+pub(super) struct AnimationCadence {
     /// Update frames since the latest evaluation.
-    frames_since: u16,
+    pub(super) frames_since: u16,
     /// The `dt` of the frames skipped since the latest evaluation.
-    skipped_dt: f32,
+    pub(super) skipped_dt: f32,
     /// The interval the latest evaluation ran at.
-    interval: u8,
+    pub(super) interval: u8,
 }
 
 impl Default for AnimationCadence {
@@ -64,12 +73,12 @@ impl Default for AnimationCadence {
 
 impl AnimationCadence {
     /// The update frames the next evaluation covers.
-    fn frames_elapsed(&self) -> u16 {
+    pub(super) fn frames_elapsed(&self) -> u16 {
         self.frames_since.saturating_add(1)
     }
 
     /// The `dt` the next evaluation covers: every skipped frame's and `dt`.
-    fn evaluation_dt(&self, dt: f32) -> f32 {
+    pub(super) fn evaluation_dt(&self, dt: f32) -> f32 {
         if self.frames_since == 0 {
             dt
         } else {
@@ -77,7 +86,7 @@ impl AnimationCadence {
         }
     }
 
-    fn count_frame(&mut self) {
+    pub(super) fn count_frame(&mut self) {
         self.frames_since = self.frames_since.saturating_add(1);
     }
 }
@@ -85,14 +94,14 @@ impl AnimationCadence {
 /// Whether an animator at `interval` evaluates on update frame `frame`. The
 /// entity index offsets the phase, so a crowd spreads its evaluations evenly
 /// and a level change keeps the schedule.
-fn cadence_due(frame: u64, entity: Entity, interval: u8) -> bool {
+pub(super) fn cadence_due(frame: u64, entity: Entity, interval: u8) -> bool {
     frame.wrapping_add(u64::from(entity.index())) % u64::from(interval) == 0
 }
 
 impl AnimationEntityEvaluationScratch {
     /// How far the drawn pose is from the pose drawn before the latest
     /// evaluation toward the evaluated one, while that evaluation was cadenced.
-    fn cadence_alpha(&self) -> Option<f32> {
+    pub(super) fn cadence_alpha(&self) -> Option<f32> {
         (self.cadence.interval > 1 && self.pose_history.initialized).then(|| {
             let frames = f32::from(self.cadence.frames_since) + 1.0;
             (frames / f32::from(self.cadence.interval)).min(1.0)
@@ -100,12 +109,12 @@ impl AnimationEntityEvaluationScratch {
     }
 
     /// Whether the drawn pose has yet to reach the latest evaluated pose.
-    fn cadence_drawing_behind(&self) -> bool {
+    pub(super) fn cadence_drawing_behind(&self) -> bool {
         self.cadence_alpha().is_some_and(|alpha| alpha < 1.0)
     }
 
     /// Changes a cadenced animator evaluates at once, whatever its phase.
-    fn cadence_structural_change(
+    pub(super) fn cadence_structural_change(
         &self,
         skeleton: &Skeleton,
         graph: &AnimationGraph,

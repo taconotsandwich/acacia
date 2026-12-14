@@ -1,4 +1,28 @@
-pub fn collect_animation_controller_outputs(
+use acacia_core::Entity;
+use acacia_ecs::system::param::{Query, Res, ResMut};
+use acacia_ecs::{Active, FixedTimestep};
+#[cfg(feature = "runtime-render")]
+use glam::{Mat4, Vec3};
+
+use crate::components::{Animator3D, PoseOutput, SkeletonRef};
+use crate::morph::MorphWeights;
+#[cfg(feature = "runtime-render")]
+use crate::morph::{MorphTargetData, parse_scoped_morph_target_name};
+use crate::skinning::{SkinningData, compute_skinning_matrices_into};
+use crate::update_mode::AnimationUpdateMode;
+
+use super::evaluation::{
+    AnimationControllerItem, AnimationControllerOutputCache, AnimationControllerSnapshot,
+    AnimationLocalTransformLookupItem, AnimationParentItem, AnimationTargetLookupItem,
+};
+#[cfg(feature = "runtime-render")]
+use super::evaluation::{MorphAnimationConsumerItem, SkinningAnimationConsumerItem, TransformAnimationTargetApplyItem};
+use super::evaluation_cache::{AnimationEntityEvaluationScratch, AnimationEvaluationCache};
+use super::presentation::interpolation_alpha;
+#[cfg(feature = "runtime-render")]
+use super::socket_attachments::local_transform_to_mat4;
+
+pub(crate) fn collect_animation_controller_outputs(
     (controllers, boundaries): (
         Query<AnimationControllerItem<'_>, Active>,
         Query<Entity, acacia_ecs::IncludeInactive, acacia_ecs::With<Animator3D>>,
@@ -12,7 +36,9 @@ pub fn collect_animation_controller_outputs(
 ) {
     cache.seen_controllers.clear();
     cache.controller_boundaries.clear();
-    cache.controller_boundaries.extend(boundaries.iter().map(|(_, entity)| entity));
+    cache
+        .controller_boundaries
+        .extend(boundaries.iter().map(|(_, entity)| entity));
     cache.unready_controller_boundaries.clear();
     cache.parents.clear();
     cache.targets.clear();
@@ -33,63 +59,44 @@ pub fn collect_animation_controller_outputs(
             continue;
         }
         cache.seen_controllers.insert(entity);
-        let snapshot =
-            cache
-                .controllers
-                .entry(entity)
-                .or_insert_with(|| AnimationControllerSnapshot {
-                    pose: Vec::new(),
-                    morph_weights: None,
-                    skinning_matrices: None,
-                    import_scale: 1.0,
-                    model_space: Vec::new(),
-                });
+        let snapshot = cache
+            .controllers
+            .entry(entity)
+            .or_insert_with(|| AnimationControllerSnapshot {
+                pose: Vec::new(),
+                morph_weights: None,
+                skinning_matrices: None,
+                import_scale: 1.0,
+                model_space: Vec::new(),
+            });
         update_controller_snapshot(snapshot, pose, morph_weights, skinning);
         if animator.update_mode == AnimationUpdateMode::Fixed {
-            let scratch = evaluation_cache
-                .as_deref()
-                .and_then(|cache| cache.entries.get(&entity));
+            let scratch = evaluation_cache.as_deref().and_then(|cache| cache.entries.get(&entity));
             if let Some(skeleton) = skeleton_ref.skeleton.get() {
                 let alpha = interpolation_alpha(fixed.as_deref());
                 // A restore leaves a history to draw before its first tick.
-                if let Some(scratch) = scratch
-                    .filter(|scratch| scratch.has_evaluated || scratch.pose_history.initialized)
+                if let Some(scratch) =
+                    scratch.filter(|scratch| scratch.has_evaluated || scratch.pose_history.initialized)
                 {
-                    scratch
-                        .pose_history
-                        .present(pose, alpha, &mut snapshot.pose);
-                    if let (Some(morphs), Some(output)) =
-                        (morph_weights, snapshot.morph_weights.as_mut())
-                    {
-                        scratch
-                            .pose_history
-                            .present_morphs(morphs, alpha, &mut output.weights);
+                    scratch.pose_history.present(pose, alpha, &mut snapshot.pose);
+                    if let (Some(morphs), Some(output)) = (morph_weights, snapshot.morph_weights.as_mut()) {
+                        scratch.pose_history.present_morphs(morphs, alpha, &mut output.weights);
                     }
                 } else if evaluation_cache.is_some() {
                     // A fixed animator may be drawn before its first simulation tick.
                     snapshot.pose.clone_from(&skeleton.rest_pose);
                 }
                 if let Some(matrices) = snapshot.skinning_matrices.as_mut() {
-                    compute_skinning_matrices_into(
-                        &skeleton,
-                        &snapshot.pose,
-                        &mut snapshot.model_space,
-                        matrices,
-                    );
+                    compute_skinning_matrices_into(&skeleton, &snapshot.pose, &mut snapshot.model_space, matrices);
                 }
             }
-        } else if let Some(scratch) = evaluation_cache
-            .as_deref()
-            .and_then(|cache| cache.entries.get(&entity))
-        {
+        } else if let Some(scratch) = evaluation_cache.as_deref().and_then(|cache| cache.entries.get(&entity)) {
             present_cadenced(snapshot, scratch, skeleton_ref, pose, morph_weights);
         }
     }
 
     let seen_controllers = std::mem::take(&mut cache.seen_controllers);
-    cache
-        .controllers
-        .retain(|entity, _| seen_controllers.contains(entity));
+    cache.controllers.retain(|entity, _| seen_controllers.contains(entity));
     cache.seen_controllers = seen_controllers;
     for snapshot in cache.controllers.values_mut() {
         snapshot.import_scale = 1.0;
@@ -103,8 +110,7 @@ pub fn collect_animation_controller_outputs(
             .iter()
             .filter(|(_, target)| (target.import_scale - 1.0).abs() > f32::EPSILON)
             .filter_map(|(&entity, target)| {
-                nearest_animation_controller_entity(entity, &cache)
-                    .map(|controller| (controller, target.import_scale))
+                nearest_animation_controller_entity(entity, &cache).map(|controller| (controller, target.import_scale))
             }),
     );
     for &(controller, import_scale) in &controller_import_scales {
@@ -132,21 +138,12 @@ fn present_cadenced(
     let Some(skeleton) = skeleton_ref.skeleton.get() else {
         return;
     };
-    scratch
-        .pose_history
-        .present(pose, alpha, &mut snapshot.pose);
+    scratch.pose_history.present(pose, alpha, &mut snapshot.pose);
     if let (Some(morphs), Some(output)) = (morph_weights, snapshot.morph_weights.as_mut()) {
-        scratch
-            .pose_history
-            .present_morphs(morphs, alpha, &mut output.weights);
+        scratch.pose_history.present_morphs(morphs, alpha, &mut output.weights);
     }
     if let Some(matrices) = snapshot.skinning_matrices.as_mut() {
-        compute_skinning_matrices_into(
-            &skeleton,
-            &snapshot.pose,
-            &mut snapshot.model_space,
-            matrices,
-        );
+        compute_skinning_matrices_into(&skeleton, &snapshot.pose, &mut snapshot.model_space, matrices);
     }
 }
 
@@ -189,7 +186,8 @@ fn update_optional_vec<T: Clone + PartialEq>(current: &mut Option<Vec<T>>, sourc
     }
 }
 
-pub fn apply_transform_animation_targets(
+#[cfg(feature = "runtime-render")]
+pub(crate) fn apply_transform_animation_targets(
     mut transforms: Query<TransformAnimationTargetApplyItem<'_>, Active>,
     mut morph_consumers: Query<MorphAnimationConsumerItem<'_>, Active>,
     mut skinning_consumers: Query<SkinningAnimationConsumerItem<'_>, Active>,
@@ -204,8 +202,7 @@ pub fn apply_transform_animation_targets(
         };
         let position = transform.translation * target.import_scale;
         let scale = transform.scale * target.import_scale;
-        if local.position != position || local.rotation != transform.rotation || local.scale != scale
-        {
+        if local.position != position || local.rotation != transform.rotation || local.scale != scale {
             local.position = position;
             local.rotation = transform.rotation;
             local.scale = scale;
@@ -225,17 +222,14 @@ pub fn apply_transform_animation_targets(
         };
         let target_bone = nearest_animation_target_bone(entity, &cache);
         let morphs = morph_ref.morphs.get();
-        let resolved =
-            resolve_morph_weights(morphs.as_deref(), &controller_weights.weights, target_bone);
+        let resolved = resolve_morph_weights(morphs.as_deref(), &controller_weights.weights, target_bone);
         if weights.weights != resolved {
             weights.weights = resolved;
         }
     }
 
     for (entity, data, _skin_ref) in skinning_consumers.iter_mut() {
-        let Some((controller_entity, controller)) =
-            nearest_animation_controller_entry(entity, &cache)
-        else {
+        let Some((controller_entity, controller)) = nearest_animation_controller_entry(entity, &cache) else {
             if has_unready_animation_controller_boundary(entity, &cache) {
                 data.matrices.clear();
             }
@@ -245,9 +239,7 @@ pub fn apply_transform_animation_targets(
             data.matrices.clear();
             continue;
         };
-        let Some(mesh_model) =
-            controller_relative_model_matrix(entity, controller_entity, controller, &cache)
-        else {
+        let Some(mesh_model) = controller_relative_model_matrix(entity, controller_entity, controller, &cache) else {
             clone_matrices_if_changed(&mut data.matrices, controller_matrices);
             continue;
         };
@@ -266,15 +258,13 @@ pub fn apply_transform_animation_targets(
                 .any(|(current, matrix)| *current != mesh_rebase * *matrix)
         {
             data.matrices.clear();
-            data.matrices.extend(
-                controller_matrices
-                    .iter()
-                    .map(|matrix| mesh_rebase * *matrix),
-            );
+            data.matrices
+                .extend(controller_matrices.iter().map(|matrix| mesh_rebase * *matrix));
         }
     }
 }
 
+#[cfg(feature = "runtime-render")]
 fn clone_matrices_if_changed(current: &mut Vec<Mat4>, source: &[Mat4]) {
     if current.as_slice() != source {
         current.clear();
@@ -282,6 +272,7 @@ fn clone_matrices_if_changed(current: &mut Vec<Mat4>, source: &[Mat4]) {
     }
 }
 
+#[cfg(feature = "runtime-render")]
 fn controller_relative_model_matrix(
     entity: Entity,
     controller_entity: Entity,
@@ -317,25 +308,23 @@ fn controller_relative_model_matrix(
     Some(model)
 }
 
-fn morph_weights_for_target(
+#[cfg(feature = "runtime-render")]
+pub(super) fn morph_weights_for_target(
     controller_weights: &[(String, f32)],
     target_bone: Option<u16>,
 ) -> Vec<(String, f32)> {
     controller_weights
         .iter()
-        .filter_map(
-            |(name, weight)| match parse_scoped_morph_target_name(name) {
-                Some((bone, name)) if Some(bone) == target_bone => {
-                    Some((name.to_string(), *weight))
-                }
-                Some(_) => None,
-                None => Some((name.clone(), *weight)),
-            },
-        )
+        .filter_map(|(name, weight)| match parse_scoped_morph_target_name(name) {
+            Some((bone, name)) if Some(bone) == target_bone => Some((name.to_string(), *weight)),
+            Some(_) => None,
+            None => Some((name.clone(), *weight)),
+        })
         .collect()
 }
 
-fn resolve_morph_weights(
+#[cfg(feature = "runtime-render")]
+pub(super) fn resolve_morph_weights(
     morphs: Option<&MorphTargetData>,
     controller_weights: &[(String, f32)],
     target_bone: Option<u16>,
@@ -343,9 +332,7 @@ fn resolve_morph_weights(
     let mut resolved: Vec<(String, f32)> = morphs
         .into_iter()
         .flat_map(|morphs| morphs.targets.iter())
-        .filter(|target| {
-            target.default_weight.is_finite() && target.default_weight.abs() > f32::EPSILON
-        })
+        .filter(|target| target.default_weight.is_finite() && target.default_weight.abs() > f32::EPSILON)
         .map(|target| (target.name.clone(), target.default_weight))
         .collect();
 
@@ -355,10 +342,7 @@ fn resolve_morph_weights(
         }
         if weight.abs() <= f32::EPSILON {
             resolved.retain(|(existing, _)| existing != &name);
-        } else if let Some((_, existing)) = resolved
-            .iter_mut()
-            .find(|(existing, _)| existing == &name)
-        {
+        } else if let Some((_, existing)) = resolved.iter_mut().find(|(existing, _)| existing == &name) {
             *existing = weight;
         } else {
             resolved.push((name, weight));
@@ -368,10 +352,8 @@ fn resolve_morph_weights(
     resolved
 }
 
-fn nearest_animation_target_bone(
-    entity: Entity,
-    cache: &AnimationControllerOutputCache,
-) -> Option<u16> {
+#[cfg(feature = "runtime-render")]
+fn nearest_animation_target_bone(entity: Entity, cache: &AnimationControllerOutputCache) -> Option<u16> {
     let mut current = Some(entity);
     let mut depth = 0usize;
     while let Some(candidate) = current {
@@ -390,6 +372,7 @@ fn nearest_animation_target_bone(
     None
 }
 
+#[cfg(feature = "runtime-render")]
 fn nearest_animation_controller(
     entity: Entity,
     cache: &AnimationControllerOutputCache,
@@ -397,10 +380,7 @@ fn nearest_animation_controller(
     nearest_animation_controller_entry(entity, cache).map(|(_, controller)| controller)
 }
 
-fn nearest_animation_controller_entity(
-    entity: Entity,
-    cache: &AnimationControllerOutputCache,
-) -> Option<Entity> {
+fn nearest_animation_controller_entity(entity: Entity, cache: &AnimationControllerOutputCache) -> Option<Entity> {
     nearest_animation_controller_entry(entity, cache).map(|(entity, _)| entity)
 }
 
@@ -426,10 +406,8 @@ fn nearest_animation_controller_entry(
     None
 }
 
-fn has_unready_animation_controller_boundary(
-    entity: Entity,
-    cache: &AnimationControllerOutputCache,
-) -> bool {
+#[cfg(feature = "runtime-render")]
+fn has_unready_animation_controller_boundary(entity: Entity, cache: &AnimationControllerOutputCache) -> bool {
     let mut current = cache.parents.get(&entity).copied();
     let mut depth = 0usize;
     while let Some(ancestor) = current {
