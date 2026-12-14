@@ -310,14 +310,14 @@ fn generated_package_features_match_committed_cargo_manifests() {
 #[test]
 fn editor_hosts_forward_catalog_shader_features_to_editor_shaders() {
     let hosts = [
-        ("acacia-editor-app", CargoFeatureContext::EditorApp, ACACIA_EDITOR_APP_CARGO_TOML, ""),
-        ("acacia-editor-cli", CargoFeatureContext::EditorCli, ACACIA_EDITOR_CLI_CARGO_TOML, ""),
-        ("acacia-play-child", CargoFeatureContext::PlayChild, ACACIA_PLAY_CHILD_CARGO_TOML, "?"),
+        ("acacia-editor-app", CargoFeatureContext::EditorApp, ""),
+        ("acacia-editor-cli", CargoFeatureContext::EditorCli, ""),
+        ("acacia-play-child", CargoFeatureContext::PlayChild, "?"),
     ];
-    for (crate_name, context, manifest, marker) in hosts {
+    for (crate_name, context, marker) in hosts {
         for spec in catalog() {
+            let entries = crate::generated_cargo_feature_entries_for_package(context, spec.id);
             for host_feature in crate::cargo_features_for_package(context, spec.id) {
-                let entries = cargo_feature_entries(manifest, host_feature);
                 for shader_feature in crate::cargo_features_for_package(CargoFeatureContext::EditorShaders, spec.id) {
                     let expected = format!("acacia-editor-shaders{marker}/{shader_feature}");
                     assert!(
