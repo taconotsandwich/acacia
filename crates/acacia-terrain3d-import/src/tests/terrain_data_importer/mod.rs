@@ -79,3 +79,38 @@ fn terrain_tile_files_are_typed_for_runtime_loader() {
     let result = TerrainTileImporter.execute(&ctx, &mut ()).expect("import");
     assert_eq!(result.outputs[0].type_name, "acacia.terrain.tiledata");
 }
+
+#[test]
+fn changing_tile_world_size_rebuilds_decoded_normal_map() {
+    let asset_dir = tempfile::tempdir().unwrap();
+    let cache_dir = tempfile::tempdir().unwrap();
+    let source = asset_dir.path().join("height.png");
+    write_heightmap_png(&source);
+
+    let defaults = acacia_rendering_import::ImageImporter::default()
+        .settings_schema()
+        .defaults();
+    let mut one = settings(HeightmapFormat::R32Float, 1);
+    one.tile_world_size = 1.0;
+    let first_ctx = make_ctx(cache_dir.path(), &source, defaults.clone());
+    let first_out = import_terrain_source_image(&first_ctx, &one).expect("import size 1");
+    let first_tile = acacia_terrain::tile_loader::payload::decode_tile(
+        &fs::read(&first_out.outputs[0].output_path).expect("read first tile"),
+    )
+    .expect("decode first tile");
+
+    let mut eight = settings(HeightmapFormat::R32Float, 1);
+    eight.tile_world_size = 8.0;
+    let second_ctx = make_ctx(cache_dir.path(), &source, defaults);
+    let second_out = import_terrain_source_image(&second_ctx, &eight).expect("import size 8");
+    let second_tile = acacia_terrain::tile_loader::payload::decode_tile(
+        &fs::read(&second_out.outputs[0].output_path).expect("read second tile"),
+    )
+    .expect("decode second tile");
+
+    assert_eq!(first_tile.heightmap, second_tile.heightmap);
+    assert_ne!(
+        first_tile.normal_map, second_tile.normal_map,
+        "tile_world_size change must recompute normal map slopes"
+    );
+}
