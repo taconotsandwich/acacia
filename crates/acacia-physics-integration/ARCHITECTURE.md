@@ -16,6 +16,13 @@ Package: none. Zone: dev.
 |---|---|
 | `src/lib.rs` | Empty library target keeping Cargo library checks active |
 | `tests/integration/main.rs` | Integration harness gating each suite by package features |
+| `tests/integration/animation_physics3d` | Ragdoll activation, transitions, and 3D animation-physics coupling (root, `activity`, `transitions`) |
+| `tests/integration/navigation2d_physics2d.rs` | 2D tilemap colliders blocking a static-parent XY navmesh |
+| `tests/integration/navigation_dimensions.rs` | Coexistence and isolated agent cleanup across 2D and 3D navigation |
+| `tests/integration/terrain2d_physics2d.rs` | 2D terrain collider generation and child-terrain edit sync |
+| `tests/integration/tilemap3d_physics3d.rs` | 3D tilemap chunk trimesh colliders and runtime cell erasure |
+| `tests/integration/tilemap_physics2d.rs` | 2D tilemap greedy collider merging, edits, and compound bodies |
+| `tests/integration/water_physics3d.rs` | Archimedes buoyancy equilibrium, sinking, first-step damping, and righting torque |
 
 ## Key types
 
@@ -64,7 +71,10 @@ None.
 
 ## Testing
 
-- One integration test target, `tests/integration/main.rs`.
+- One integration test target, `tests/integration/main.rs`, hosting seven
+  feature-gated suites: `animation_physics3d`, `navigation2d_physics2d`,
+  `navigation_dimensions`, `terrain2d_physics2d`, `tilemap3d_physics3d`,
+  `tilemap_physics2d`, and `water_physics3d`.
 - `src/lib.rs` sets `test = false` and `doctest = false`.
 
 ## Entry points

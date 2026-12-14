@@ -341,6 +341,15 @@ _lint-runtime *args:
         --features acacia-node/dimension-2d \
         --features acacia-node/scripting \
         --features acacia-node/std \
+        --features acacia-physics-integration/acacia-animation3d \
+        --features acacia-physics-integration/acacia-navigation2d \
+        --features acacia-physics-integration/acacia-navigation3d \
+        --features acacia-physics-integration/acacia-physics2d \
+        --features acacia-physics-integration/acacia-physics3d \
+        --features acacia-physics-integration/acacia-terrain2d \
+        --features acacia-physics-integration/acacia-tilemap \
+        --features acacia-physics-integration/acacia-tilemap3d \
+        --features acacia-physics-integration/acacia-water \
         --features acacia-post/post3d \
         --features acacia-post/shader-authoring \
         --features acacia-render/shader-authoring \

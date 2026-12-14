@@ -147,8 +147,6 @@ mod animation2d_audio;
 // the asset preview.
 #[cfg(all(unix, feature = "shell-panels", feature = "acacia-rendering3d"))]
 mod animation3d_rendering3d;
-#[cfg(all(feature = "acacia-animation3d", feature = "acacia-physics3d"))]
-mod animation_physics3d;
 #[cfg(all(feature = "acacia-graph", feature = "acacia-animation3d"))]
 mod graph_animation3d_import;
 #[cfg(all(feature = "acacia-graph", feature = "acacia-audio"))]
@@ -201,16 +199,6 @@ mod audio_play;
 // live editor host, with the Animation panel that previews them.
 #[cfg(all(unix, feature = "shell-panels"))]
 mod graph_animation3d;
-#[cfg(all(
-    feature = "acacia-navigation2d",
-    feature = "acacia-physics2d",
-    feature = "acacia-tilemap"
-))]
-mod navigation2d_physics2d;
-#[cfg(all(feature = "acacia-navigation2d", feature = "acacia-navigation3d"))]
-mod navigation_dimensions;
-#[cfg(all(feature = "acacia-terrain2d", feature = "acacia-physics2d"))]
-mod terrain2d_physics2d;
 // The package editors' overlays in the editor shell, through a live editor host
 // and the managed editor, and the editor driver the shell's own tests use. The
 // overlay tests share it, and with it their turn at the one managed editor
@@ -232,14 +220,10 @@ mod shell_inspector;
 mod terrain_point_overlay;
 #[cfg(all(unix, feature = "shell-overlays"))]
 mod terrain_shape_tool;
-#[cfg(all(feature = "acacia-tilemap3d", feature = "acacia-physics3d"))]
-mod tilemap3d_physics3d;
 #[cfg(all(feature = "acacia-tilemap", feature = "acacia-navigation2d"))]
 mod tilemap_navigation;
 #[cfg(all(unix, feature = "shell-overlays"))]
 mod tilemap_palette;
-#[cfg(all(feature = "acacia-tilemap", feature = "acacia-physics2d"))]
-mod tilemap_physics2d;
 // The timeline editor beside 3D clips and montages, and beside materials.
 #[cfg(all(
     unix,
@@ -255,8 +239,6 @@ mod timeline_animation3d;
     feature = "acacia-rendering"
 ))]
 mod timeline_rendering;
-#[cfg(all(feature = "acacia-water", feature = "acacia-physics3d"))]
-mod water_physics3d;
 
 #[cfg(all(feature = "acacia-editor", feature = "acacia-physics3d"))]
 mod editor_physics3d;
