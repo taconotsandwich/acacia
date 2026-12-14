@@ -122,3 +122,9 @@ fn has_rendering_detects_single_render_package() {
     let config = runtime_config_with_packages(&["acacia-rendering3d"]);
     assert!(config.has_rendering());
 }
+
+#[test]
+fn runtime_config_default_sets_ten_save_slots() {
+    let config = RuntimeConfig::default();
+    assert_eq!(config.max_save_slots, 10);
+}

@@ -52,7 +52,7 @@ extern "C" fn generation_test_exit() -> i32 {
 
 extern "C" fn generation_test_free(_ptr: *mut u8) {}
 
-fn reset_generation_test_callbacks() {
+pub(super) fn reset_generation_test_callbacks() {
     GENERATION_BEGIN_CALLS.with(|calls| calls.set(0));
     GENERATION_BEGIN_STATUS.with(|status| status.set(0));
     GENERATION_BEGIN_EXIT_CALLS.with(|calls| calls.set(0));
@@ -84,13 +84,13 @@ fn activate_prepared_test_generation(world: &mut acacia_ecs::World) -> Result<()
     acacia_script_cs::ffi::world_ptr::enter_world(world, activate_managed_play_generation).expect("no world is bound")
 }
 
-fn start_test_generation(world: &mut acacia_ecs::World) -> u64 {
+pub(super) fn start_test_generation(world: &mut acacia_ecs::World) -> u64 {
     let owner = prepare_test_generation(world);
     activate_prepared_test_generation(world).expect("activate managed play test generation");
     owner
 }
 
-fn register_generation_test_script(world: &mut acacia_ecs::World, script_type_id: ScriptTypeId) {
+pub(super) fn register_generation_test_script(world: &mut acacia_ecs::World, script_type_id: ScriptTypeId) {
     let mut script_types = ScriptTypeMap::new();
     script_types.register(
         script_type_id,
@@ -101,7 +101,7 @@ fn register_generation_test_script(world: &mut acacia_ecs::World, script_type_id
     world.insert_resource(script_types);
 }
 
-fn attach_generation_test_script(
+pub(super) fn attach_generation_test_script(
     world: &mut acacia_ecs::World,
     entity: acacia_core::Entity,
     script_type_id: ScriptTypeId,

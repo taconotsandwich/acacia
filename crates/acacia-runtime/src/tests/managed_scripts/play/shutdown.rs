@@ -235,6 +235,56 @@ fn shutdown_recovery_preserves_the_original_teardown_panic() {
     assert_eq!(state.steps, ["initial-stop", "teardown", "recover", "post-stop"]);
 }
 
+#[test]
+fn poisoned_managed_play_teardown_discards_live_scripts_and_clears_poison() {
+    let _managed_play_guard = crate::managed_scripts::test_support::enter_managed_play_test();
+    super::session::reset_generation_test_callbacks();
+    acacia_scripting_core::script_fatal::clear();
+
+    let mut world = acacia_ecs::World::new();
+    super::session::start_test_generation(&mut world);
+    let entity = world.spawn();
+    let script_type_id = acacia_scripting_core::ScriptTypeId(31);
+    super::session::register_generation_test_script(&mut world, script_type_id);
+    super::session::attach_generation_test_script(&mut world, entity, script_type_id, 404);
+
+    world.insert_resource(acacia_scripting_core::ScriptDispatchScope::new(
+        acacia_script_cs::systems::run_script_dispatch_scope_dyn,
+    ));
+    let fatal = catch_unwind(AssertUnwindSafe(|| {
+        crate::managed_scripts::run_registered_script_dispatch_scope(&mut world, |_| {
+            acacia_scripting_core::script_fatal::report(acacia_scripting_core::script_fatal::EngineAccessFatal {
+                violation: acacia_scripting_core::script_fatal::EngineAccessViolation::NoActiveWorld,
+                entity_bits: super::entity_bits(entity),
+                script_type_id: script_type_id.0,
+                message: "poisoned shutdown test fatal".to_string(),
+            });
+        })
+    }));
+    assert!(fatal.is_err());
+    assert!(acacia_scripting_core::managed_dispatch::is_managed_dispatch_poisoned(
+        &world
+    ));
+
+    let discarded =
+        crate::managed_scripts::teardown_managed_play(&mut world).expect("poisoned managed play teardown must succeed");
+    assert_eq!(discarded, 1);
+    assert!(!acacia_scripting_core::managed_dispatch::is_managed_dispatch_poisoned(
+        &world
+    ));
+    assert!(world.resource::<acacia_scripting_core::ManagedScriptStore>().is_empty());
+    assert!(
+        world
+            .get_resource::<crate::managed_scripts::play::ManagedPlaySessionOwner>()
+            .is_none()
+    );
+    assert!(
+        world
+            .get_resource::<crate::managed_scripts::play::ManagedWebRuntimeResource>()
+            .is_none()
+    );
+}
+
 #[cfg(feature = "acacia-http-server")]
 mod http {
     use std::cell::Cell;
