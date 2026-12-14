@@ -32,10 +32,18 @@ fn selecting_opens_the_clip_and_plays_nothing() {
 }
 
 #[test]
-fn asking_of_no_clip_does_nothing() {
+fn asking_of_no_clip_explains_why() {
     let preview = Preview::new();
     preview.play();
+    preview.barrier();
+    let status = preview.status();
+    assert!(status.clip.is_none(), "{status:?}");
+    assert_eq!(status.transport, Transport::Stopped);
+    assert_eq!(status.message, crate::preview::NO_CLIP);
     preview.ask(Audition::Seek(1.0));
+    preview.barrier();
+    assert_eq!(preview.status().message, crate::preview::NO_CLIP);
+    preview.ask(Audition::Stop);
     preview.barrier();
     assert_eq!(preview.status(), AuditionStatus::default());
     assert_eq!(preview.counters().auditions, 0);
@@ -435,4 +443,25 @@ fn a_preview_past_the_end_finishes_after_the_decoder_has_already_ended() {
     let output = engine.render(BLOCK);
     assert!(output.iter().all(|sample| *sample == 0.0));
     assert_eq!(engine.transport(), Transport::Stopped);
+}
+
+#[test]
+fn loop_before_play_keeps_a_one_second_clip_playing() {
+    let project = tempfile::tempdir().unwrap();
+    let file = project.path().join("one_second.wav");
+    std::fs::write(&file, wav(48_000)).unwrap();
+    let clip = Engine::describe(1, &file, "one_second.wav", PreviewOutput::Manual).unwrap();
+    let mut selected = Selected::new(clip, PreviewOutput::Manual);
+    selected.change(Audition::Loop(Some(0.25..0.75)), None).unwrap();
+    assert_eq!(selected.settings.start, 0.25);
+
+    let mut engine = match Engine::start(&selected).unwrap() {
+        Started::Playing(engine) => *engine,
+        Started::Silent { reason } => panic!("{reason}"),
+    };
+    for _ in 0..300 {
+        let _ = engine.render(BLOCK);
+    }
+    assert_eq!(engine.transport(), Transport::Playing);
+    assert!((0.25..0.75).contains(&engine.position()), "{}", engine.position());
 }
