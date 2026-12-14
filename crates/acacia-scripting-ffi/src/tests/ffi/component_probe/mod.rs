@@ -101,3 +101,44 @@ fn a_zone_is_a_managed_component() {
 
 #[cfg(feature = "dimension-3d")]
 mod enable;
+
+#[test]
+fn managed_component_kind_in_category_classifies_every_category() {
+    use super::managed_component_kind_in_category;
+
+    for (kind, category, expected) in [
+        (0, 0, true),
+        (59, 0, true),
+        (60, 0, false),
+        (61, 0, true),
+        (82, 0, true),
+        (83, 0, false),
+        (84, 0, true),
+        (85, 0, true),
+        (86, 0, false),
+        (43, 1, true),
+        (42, 1, false),
+        (3, 2, true),
+        (9, 2, true),
+        (10, 2, false),
+        (48, 3, true),
+        (21, 4, true),
+        (16, 5, true),
+        (32, 5, true),
+        (32, 6, true),
+        (31, 6, false),
+        (30, 7, true),
+        (32, 7, false),
+        (59, 8, true),
+        (67, 8, true),
+        (31, 9, true),
+        (66, 9, true),
+        (0, 10, false),
+    ] {
+        assert_eq!(
+            managed_component_kind_in_category(kind, category),
+            expected,
+            "kind={kind}, category={category}"
+        );
+    }
+}

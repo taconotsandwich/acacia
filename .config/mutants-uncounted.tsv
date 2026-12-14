@@ -34,6 +34,8 @@ acacia-events	crates/acacia-events/src/queue.rs:303:24: replace < with == in Eng
 acacia-events	crates/acacia-events/src/queue.rs:521:50: replace < with <= in EngineEventQueue::read_batch_into	equivalent	a tie re-stores the same value
 acacia-ffi-abi	crates/acacia-ffi-abi/src/handle.rs:101:33: replace | with ^ in pack	equivalent	shifted generation and zero-extended index share no bit
 acacia-gpu	crates/acacia-gpu/src/readback.rs:68:36: replace | with ^ in TextureCopy::submit	equivalent	disjoint usage bits
+acacia-gpu	crates/acacia-gpu/src/runtime_texture.rs:431:49: replace | with ^ in f16_from_bytes	equivalent	the sign, exponent and mantissa fields of a normal f16 land on disjoint bits
+acacia-gpu	crates/acacia-gpu/src/texture_store.rs:63:81: replace | with ^ in TextureStore::insert_texture	equivalent	TEXTURE_BINDING, STORAGE_BINDING and RENDER_ATTACHMENT are disjoint single-bit flags
 acacia-gpu-test-support	crates/acacia-gpu-test-support/src/lib.rs:176:5: replace report_gpu_facts with ()	device	prints the GPU evidence line to stderr; reaching it needs a real GpuDevice
 acacia-import-core	crates/acacia-import-core/src/typed_data.rs:52:9: replace TypedDataImporter::references -> Result<Vec<FieldReference>, AssetRegistryError> with Ok(vec![])	equivalent	the default body already returns Ok(Vec::new())
 acacia-inspection	crates/acacia-inspection/src/provider.rs:47:9: replace InspectionProvider::prepare with ()	equivalent	the default body is `let _ = app;`
@@ -117,8 +119,11 @@ acacia-rhi-ash	crates/acacia-rhi-ash/src/vulkan/barriers/mapping.rs:149:64: repl
 acacia-rhi-wgpu	crates/acacia-rhi-wgpu/src/surface.rs:118:16: delete ! in WgpuDevice::configure_surface_impl	device	needs a display-backed surface that reports its capabilities; the noop backend reports none
 acacia-script-fields	crates/acacia-script-fields/src/replication_policy.rs:24:63: replace | with ^ in ReplicationPolicy::wire_bits	equivalent	the left operand holds bits 0-1, the right is 0 or 4: disjoint bits
 acacia-script-rs	crates/acacia-script-rs/src/behavior/install.rs:59:47: replace + with - in install_behavior_systems	equivalent	Keys belong to separate per-phase executors; for phase values p in 0..=2, both 3+p and 3-p differ from the preparation key p, so installation and replacement are unchanged.
+acacia-scripting-ffi	crates/acacia-scripting-ffi/src/ffi/script/packet/decode.rs:102:19: replace > with >= in ResponseEncoder::append_bytes	equivalent	differs only when offset equals the length, where resize(offset, 0) changes nothing
 acacia-scripting-ffi	crates/acacia-scripting-ffi/src/ffi/script/packet/decode.rs:154:19: replace > with == in ResponseEncoder::reserve_records	equivalent	the later resize(end, 0) with end >= offset zero-fills the same bytes; differs only on an error the only caller propagates and drops
+acacia-scripting-ffi	crates/acacia-scripting-ffi/src/lifecycle_graph/schedule.rs:233:60: replace ^ with | in install_type_nodes	equivalent	the stage codes keep every type node key distinct and in the same order within its phase, and keys are private
 acacia-scripting-ffi	crates/acacia-scripting-ffi/src/script_spawn/placement.rs:131:34: replace * with + in root_placement	equivalent	inside a #[cfg(feature = "dimension-2d")] arm the gate's build drops; the per-function probe cannot see a statement-level cfg
+acacia-scripting-ffi	crates/acacia-scripting-ffi/src/script_spawn/placement.rs:164:16: delete ! in root_placement	equivalent	inside a #[cfg(feature = "dimension-3d")] arm the gate's build drops; the per-function probe cannot see a statement-level cfg
 acacia-shader-aot	crates/acacia-shader-aot/src/emit/backends.rs:231:13: replace | with ^ in emit_spirv	equivalent	The writer flags contain distinct bits, so combining them with OR or XOR produces the same SPIR-V options and output.
 acacia-terrain	crates/acacia-terrain/src/gpu_storage.rs:321:53: replace * with / in TerrainGpuStorage::rebuild_slot_map	device	the size goes only to gpu.create_buffer
 acacia-terrain	crates/acacia-terrain/src/layer_upload.rs:241:41: replace * with + in apply_plan	device	bytes_per_row goes only to gpu.write_texture

@@ -113,3 +113,28 @@ fn timestamp_backend_errors_are_errors_not_pending_results() {
     assert!(!fixture.gpu.is_device_lost());
     fixture.assert_no_blocking_calls();
 }
+
+#[test]
+fn read_completed_query_limit_is_twice_pool_capacity() {
+    let fixture = Fixture::new();
+    let small_pool = TimestampQueryPool::new(&fixture.gpu, 1).unwrap();
+    let small_submission = fixture.submit(&small_pool, 2);
+    assert!(matches!(
+        small_pool.read_completed(&fixture.gpu, 3, small_submission),
+        Err(GpuError::Command(_))
+    ));
+    assert!(fixture.raw.state().reads.is_empty());
+
+    let odd_pool = TimestampQueryPool::new(&fixture.gpu, 3).unwrap();
+    let odd_submission = fixture.submit(&odd_pool, 6);
+    let expected = TimestampResults {
+        values: vec![10, 20, 30, 40, 50, 60],
+        valid_bits: Some(64),
+    };
+    fixture.raw.respond(odd_submission, Ok(Some(expected.clone())));
+    assert_eq!(
+        odd_pool.read_completed(&fixture.gpu, 6, odd_submission).unwrap(),
+        Some(expected)
+    );
+    fixture.assert_no_blocking_calls();
+}

@@ -65,7 +65,18 @@ impl Fixture {
     }
 
     pub fn with_capabilities(features: GraphicsFeatures, period: Fact<u64>) -> Self {
-        Self::build(features, period, false, Vec::new())
+        Self::build(features, period, false, Vec::new(), GraphicsLimits::default())
+    }
+
+    /// A device whose adapter reports `limits`.
+    pub fn with_limits(limits: GraphicsLimits) -> Self {
+        Self::build(
+            GraphicsFeatures::empty(),
+            Fact::unavailable(),
+            false,
+            Vec::new(),
+            limits,
+        )
     }
 
     /// A device that also makes buffers, textures, views, shaders and bind
@@ -78,7 +89,13 @@ impl Fixture {
     /// [`Self::with_resources`], with an adapter that reports `formats` and
     /// no other texture format.
     pub fn with_formats(formats: Vec<TextureFormatCapabilities>) -> Self {
-        Self::build(GraphicsFeatures::empty(), Fact::unavailable(), true, formats)
+        Self::build(
+            GraphicsFeatures::empty(),
+            Fact::unavailable(),
+            true,
+            formats,
+            GraphicsLimits::default(),
+        )
     }
 
     fn build(
@@ -86,6 +103,7 @@ impl Fixture {
         period: Fact<u64>,
         resources: bool,
         formats: Vec<TextureFormatCapabilities>,
+        limits: GraphicsLimits,
     ) -> Self {
         let raw = Arc::new(TestDevice {
             resources,
@@ -106,7 +124,7 @@ impl Fixture {
                 memory_heaps: Vec::new(),
                 capabilities: GraphicsCapabilities {
                     features,
-                    limits: GraphicsLimits::default(),
+                    limits,
                     formats,
                     timestamp_period_picoseconds: period,
                 },

@@ -132,8 +132,9 @@ Package: `acacia-rendering`. Zone: runtime.
 
 - `src/tests/`, a module per source module; `src/tests/support/backend.rs`
   opens a `GpuDevice` on a mock backend (`Fixture`, `Fixture::with_resources`,
-  `Fixture::with_formats` for an adapter reporting given texture formats).
-  `acacia-render` includes the same file for its device-free tests.
+  `Fixture::with_limits`, `Fixture::with_formats` for an adapter reporting
+  given texture formats). `acacia-render` includes the same file for its
+  device-free tests.
 - `tests/integration/main.rs` is the one integration binary, counting
   allocations with `ThreadCountingAllocator`; `benches/gpu_hot_paths.rs`.
 - Steps: `breadth.acacia-gpu` (needs a GPU adapter) skips the tests of each
