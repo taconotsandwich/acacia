@@ -117,7 +117,7 @@ gpu-integration-project-frames: gpu-acacia-cli-fixture import-fixture-worker edi
 
 # Offscreen Game View, camera effects, sky, water, readiness, and parity frames
 [private, group("gpu")]
-[metadata("id=gpu.integration-render-frame", "timeout=1800", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest", "packages=every")]
+[metadata("id=gpu.integration-render-frame", "timeout=1800", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest", "packages=every", "profile=full")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
