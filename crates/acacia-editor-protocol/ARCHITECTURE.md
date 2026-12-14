@@ -103,7 +103,7 @@ Package: none. Zone: tooling.
 ## Testing
 
 - `src/tests/`: registry, envelope helpers, asset, build, callback,
-  event, field path and agentic session types; `src/tests/launcher/`
+  event, field path, viewport and agentic session types; `src/tests/launcher/`
   covers the launcher lock and control socket; `src/tests/startup/`
   covers the files and lock, snapshot updates and durations, and when the
   report writes.

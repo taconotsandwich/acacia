@@ -295,3 +295,39 @@ fn relative_symlinks_cannot_escape_or_dangle() {
             .contains("resolve prepared symlink")
     );
 }
+
+#[test]
+fn invalid_artifact_identities_are_rejected() {
+    let temporary = tempfile::tempdir().unwrap();
+    let home = &crate::test_support::namespace(temporary.path());
+    let valid = artifact(home, "valid-artifact");
+    let manifest = home.join("prepared/workload.json");
+
+    for bad_id in ["", "bad/id", "bad.id"] {
+        let mut invalid = valid.clone();
+        invalid.id = bad_id.into();
+        assert!(
+            store(home, &manifest, "configuration".into(), &invalid)
+                .unwrap_err()
+                .contains("invalid prepared artifact identity"),
+            "store {bad_id:?}"
+        );
+        assert!(
+            verify_artifact(home, &invalid)
+                .unwrap_err()
+                .contains("invalid retained artifact identity"),
+            "verify {bad_id:?}"
+        );
+    }
+
+    store(home, &manifest, "configuration".into(), &valid).unwrap();
+    for bad_id in ["", "bad/id"] {
+        let mut stored: Prepared = storage::read(&manifest).unwrap();
+        stored.artifact.id = bad_id.into();
+        storage::write(&manifest, &stored).unwrap();
+        assert!(
+            read(home, &manifest, "configuration").unwrap().is_none(),
+            "read {bad_id:?}"
+        );
+    }
+}

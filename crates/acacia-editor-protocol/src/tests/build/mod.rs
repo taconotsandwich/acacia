@@ -118,3 +118,37 @@ fn each_build_configuration_names_its_cargo_profile() {
     assert_eq!(BuildConfiguration::Debug.profile(), "dev");
     assert_eq!(BuildConfiguration::Release.profile(), "release");
 }
+
+#[test]
+fn build_target_tokens_round_trip() {
+    for (target, token) in [
+        (BuildTarget::Windows, "windows"),
+        (BuildTarget::MacOS, "macos"),
+        (BuildTarget::Linux, "linux"),
+        (BuildTarget::SteamOS, "steamos"),
+        (BuildTarget::Fedora, "fedora"),
+        (BuildTarget::Ubuntu, "ubuntu"),
+        (BuildTarget::Web, "web"),
+        (BuildTarget::Ios, "ios"),
+        (BuildTarget::Android, "android"),
+        (BuildTarget::IosSimulator, "ios-sim"),
+        (BuildTarget::Bare, "bare"),
+    ] {
+        assert_eq!(target.token(), token);
+        assert_eq!(BuildTarget::from_token(token), Some(target));
+    }
+    assert_eq!(BuildTarget::from_token("unknown"), None);
+}
+
+#[test]
+fn build_result_kind_wire_names_round_trip() {
+    for (kind, wire) in [
+        (BuildResultKind::Succeeded, "succeeded"),
+        (BuildResultKind::Failed, "failed"),
+        (BuildResultKind::Cancelled, "cancelled"),
+    ] {
+        assert_eq!(kind.as_str(), wire);
+        assert_eq!(BuildResultKind::from_wire(wire), Some(kind));
+    }
+    assert_eq!(BuildResultKind::from_wire("unknown"), None);
+}

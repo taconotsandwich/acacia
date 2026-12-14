@@ -522,6 +522,33 @@ fn baseline_history_keeps_only_the_ten_most_recent_prior_reasons() {
     assert_eq!(updated.reason, "Twelfth");
 }
 
+#[test]
+fn compare_without_baseline_still_fails_on_absolute_limit_breach_and_workload_failure() {
+    let directory = tempfile::tempdir().unwrap();
+    let home = &crate::test_support::namespace(directory.path());
+
+    let mut breached = measurement();
+    breached.absolute_limit = Some(999.0);
+    store_run(home, vec![breached]);
+    assert!(
+        compare_all(home, "core", "source-inputs", "missing-baseline", None)
+            .unwrap_err()
+            .contains("absolute limit breached")
+    );
+
+    let mut failed = measurement();
+    failed.failed = Some("broken".into());
+    store_run(home, vec![failed]);
+    assert!(
+        compare_all(home, "core", "source-inputs", "missing-baseline", None)
+            .unwrap_err()
+            .contains("workload failed")
+    );
+
+    store_run(home, vec![measurement()]);
+    assert!(compare_all(home, "core", "source-inputs", "missing-baseline", None).unwrap());
+}
+
 #[path = "storage/persistence.rs"]
 mod persistence;
 

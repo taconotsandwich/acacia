@@ -362,3 +362,7 @@ pub struct GizmoIconComponent {
     pub component: &'static str,
     pub kind: GizmoKind,
 }
+
+#[cfg(test)]
+#[path = "tests/viewport.rs"]
+mod tests;

@@ -248,3 +248,7 @@ pub fn validate_id(kind: &str, value: &str) -> Result<(), String> {
     }
     Ok(())
 }
+
+#[cfg(test)]
+#[path = "../tests/registry/validation.rs"]
+mod tests;

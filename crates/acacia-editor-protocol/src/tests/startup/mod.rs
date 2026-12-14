@@ -70,3 +70,14 @@ fn a_missing_snapshot_is_none_and_one_that_is_not_a_snapshot_is_an_error() {
     fs::create_dir(files.last()).unwrap();
     assert!(matches!(files.read_last(), Err(SnapshotError::Io(_))));
 }
+
+#[test]
+fn unix_now_ms_returns_current_epoch_milliseconds() {
+    let expected = u64::try_from(SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_millis()).unwrap();
+    let actual = unix_now_ms();
+    assert!(actual > 0, "unix_now_ms must be positive");
+    assert!(
+        actual.abs_diff(expected) < 60_000,
+        "actual={actual}, expected={expected}"
+    );
+}
