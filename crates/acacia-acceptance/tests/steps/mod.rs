@@ -4,7 +4,6 @@ fn require_reviewed_step(result: Result<(), String>) {
 
 mod reviewed_cli;
 mod reviewed_editor;
-mod reviewed_hierarchy;
 mod reviewed_imports;
 mod reviewed_managed_sdk;
 mod reviewed_native_scripts;

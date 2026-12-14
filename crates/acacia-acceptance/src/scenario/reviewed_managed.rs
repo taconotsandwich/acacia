@@ -1,4 +1,5 @@
 #[cfg(test)]
+#[path = "../tests/scenario/reviewed_managed/abi.rs"]
 mod abi;
 mod artifact;
 mod protocol;

@@ -17,17 +17,16 @@ mod steps;
 use std::{cell::RefCell, collections::BTreeMap, path::PathBuf, rc::Rc};
 
 use acacia_acceptance::{
-    AcceptanceWorld, ScenarioExecutionId, ScenarioPlan, collect_host_capability_probes, default_features_path,
-    default_local_fixtures_path, default_shared_samples_path, load_features, parse_feature_metadata,
-    plan_runner_capability_environment, required_runner_capabilities, resolve_scenario_fixtures,
-    runtime_scenario_execution_id,
+    AcceptanceWorld, ScenarioPlan, collect_host_capability_probes, default_features_path, default_local_fixtures_path,
+    default_shared_samples_path, load_features, parse_feature_metadata, plan_runner_capability_environment,
+    required_runner_capabilities, resolve_scenario_fixtures, runtime_scenario_execution_id,
 };
 use cucumber::{
     World,
     feature::Ext as _,
     gherkin::Feature,
     parser,
-    writer::{Basic, Stats as _},
+    writer::{Basic, Ext as _, Stats as _},
 };
 use futures::FutureExt as _;
 use runner_support::execution_target;
@@ -40,10 +39,7 @@ impl parser::Parser<Vec<Feature>> for SnapshotParser {
     type Output = futures::stream::Iter<std::vec::IntoIter<parser::Result<Feature>>>;
 
     fn parse(self, input: Vec<Feature>, _cli: Self::Cli) -> Self::Output {
-        let parsed = input
-            .into_iter()
-            .map(|feature| Ok::<Feature, parser::Error>(feature))
-            .collect::<Vec<_>>();
+        let parsed = input.into_iter().map(Ok::<Feature, parser::Error>).collect::<Vec<_>>();
         futures::stream::iter(parsed)
     }
 }
@@ -126,7 +122,7 @@ fn main() {
         });
     let teardown_failed = Rc::new(RefCell::new(false));
     let after_teardown_failed = Rc::clone(&teardown_failed);
-    let writer = Basic::stdout::<AcceptanceWorld>().fail_on_skipped();
+    let writer = Basic::stdout::<AcceptanceWorld>().summarized().fail_on_skipped();
     let writer = futures::executor::block_on(
         AcceptanceWorld::cucumber::<PathBuf>()
             .with_parser::<SnapshotParser, Vec<Feature>>(SnapshotParser)
