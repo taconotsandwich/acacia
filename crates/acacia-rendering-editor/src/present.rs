@@ -194,7 +194,7 @@ impl PlayPresenter for GpuPresenter {
         Ok(PlayerGraphics::Device {
             device: gpu::create_offscreen_gpu(&graphics)
                 .map_err(|error| PlayError::backend(format!("no GPU adapter: {error}")))?,
-            shaders: acacia_editor_shaders::editor_shader_library(),
+            shaders: crate::project_shaders::base_editor_shader_library(),
         })
     }
 

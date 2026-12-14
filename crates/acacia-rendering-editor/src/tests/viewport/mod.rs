@@ -133,6 +133,16 @@ pub(super) fn install_test_view_3d(
     mesh_bounds: Option<(Vec3, Vec3)>,
     removed_meshes: usize,
 ) -> std::rc::Rc<std::cell::RefCell<Vec<Entity>>> {
+    install_test_view_3d_with_hydrated_materials(renderer, mesh_bounds, removed_meshes, 0)
+}
+
+#[cfg(test)]
+pub(super) fn install_test_view_3d_with_hydrated_materials(
+    renderer: &mut ViewportRenderer,
+    mesh_bounds: Option<(Vec3, Vec3)>,
+    removed_meshes: usize,
+    hydrated_materials: usize,
+) -> std::rc::Rc<std::cell::RefCell<Vec<Entity>>> {
     use acacia_editor_host::world_view::extensions::{WorldViewGuidePainter, WorldViewImportStore};
     use acacia_editor_host::world_view::view_3d::{EditorFrame3d, ViewPose, WorldView3d};
     use glam::Mat4;
@@ -143,6 +153,7 @@ pub(super) fn install_test_view_3d(
     struct TestView3d {
         mesh_bounds: Option<(Vec3, Vec3)>,
         removed_meshes: usize,
+        hydrated_materials: usize,
         guided: Rc<RefCell<Vec<Entity>>>,
     }
 
@@ -243,7 +254,7 @@ pub(super) fn install_test_view_3d(
             _removed: &HashSet<AssetId>,
             _error: &RefCell<Option<String>>,
         ) -> usize {
-            0
+            self.hydrated_materials
         }
         fn mesh_lod_ids(&self, _world: &acacia_ecs::World, _meshes: &HashSet<AssetId>) -> HashSet<AssetId> {
             HashSet::new()
@@ -287,6 +298,7 @@ pub(super) fn install_test_view_3d(
     renderer.view_3d = Some(Box::new(TestView3d {
         mesh_bounds,
         removed_meshes,
+        hydrated_materials,
         guided: Rc::clone(&guided),
     }));
     guided

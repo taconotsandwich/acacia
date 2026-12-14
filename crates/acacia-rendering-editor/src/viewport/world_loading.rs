@@ -6,7 +6,6 @@ use std::sync::Arc;
 use acacia_asset::ImportTarget;
 use acacia_ecs::GlobalTransform3D;
 use acacia_editor::play::PlayUiCanvasSnapshot;
-use acacia_loader::AssetServer;
 use acacia_node::{
     NodeComponentRegistry, NodeData, NodeFile, load_node_file_into_world_with_sources,
 };
@@ -29,17 +28,7 @@ impl ViewportRenderer {
         target: ImportTarget,
     ) -> Result<(), acacia_asset::AssetRegistryError> {
         let store = Arc::new(acacia_asset::ProjectImportStore::open(&project_root)?);
-        crate::project_shaders::sync_world_shaders(&mut self.app.world, &store, &target)?;
-        let server = self
-            .app
-            .world
-            .get_resource_mut::<AssetServer>()
-            .ok_or_else(|| {
-                acacia_asset::AssetRegistryError::Import(
-                    "viewport asset server is not registered".into(),
-                )
-            })?;
-        acacia_loader::development::mount_project_imports(server, store.clone(), target.clone())?;
+        crate::project_shaders::mount_world_project_imports(&mut self.app.world, &store, &target)?;
         self.import_store = Some(WorldViewImportStore::new(project_root, store, target));
         self.tool_meshes.clear();
         Ok(())
@@ -129,7 +118,9 @@ impl ViewportRenderer {
         }
         // Track the spawned entities so the next reload can clear exactly them.
         self.world_entities.extend(result.load.all_entities);
-        self.hydrate_loaded_world_assets()?;
+        let hydrated_materials = self.hydrate_loaded_world_assets()?;
+        crate::project_shaders::prepare_world_after_hydration(&mut self.app.world, hydrated_materials)
+            .map_err(|err| format!("world preparation failed: {err}"))?;
         if camera_mode == WorldCameraMode::Editor && !self.view_mode_locked {
             self.view_mode = if self.has_2d_editor_surface() && !self.has_3d_editor_surface() {
                 ViewportViewMode::D2
