@@ -57,6 +57,10 @@ const DOMAINS: &[DomainDefinition] = &[
         subject: "required GPU contracts",
     },
     DomainDefinition {
+        id: "import",
+        subject: "asset import worker contracts",
+    },
+    DomainDefinition {
         id: "ios",
         subject: "iOS game export contracts",
     },
