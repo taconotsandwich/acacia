@@ -49,6 +49,14 @@ fn the_outline_rings_the_selected_cube_and_the_hovered_one_only() {
     crate::initialize_editor_registry();
     let mut r = ViewportRenderer::new(SIZE, SIZE);
     assert!(r.gpu_ready(), "the outline is drawn on the GPU");
+    // The ring is the difference between separate frames of a static scene,
+    // and temporal anti-aliasing keeps jittering each frame's projection.
+    assert!(
+        r.app
+            .world
+            .resource_mut::<acacia_render::RenderPipeline>()
+            .remove_feature("acacia::temporal_aa")
+    );
     r.set_gizmo_visible(false);
     let (left, right) = (Vec3::new(-0.4, 0.0, 0.0), Vec3::new(0.4, 0.0, 0.0));
     spawn_cube_node(&mut r, "left", left, 0.3);
