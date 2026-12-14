@@ -433,7 +433,7 @@ lock-waiter:
     echo "   Compiling waiter v0.1.0"
     echo "    Finished \`test\` profile [unoptimized + debuginfo] target(s) in 14.02s"
 
-# Waits for cargo's lock, then works longer than its timeout
+# Waits for cargo's lock, then its tests run longer than its timeout
 [private]
 [group("lock")]
 [metadata("id=lock.worker", "timeout=10", "host=any")]
@@ -443,6 +443,8 @@ lock-worker:
     touch "$RUN_STEPS_STATE/blocked"
     until [ -e "$RUN_STEPS_STATE/released" ]; do sleep 0.1; done
     echo "   Compiling worker v0.1.0"
+    echo "    Finished \`test\` profile [unoptimized + debuginfo] target(s) in 0.01s"
+    echo "     Running unittests src/lib.rs (target/debug/deps/worker-0123456789abcdef)"
     sleep 60
 
 # Fails after its probe waited for cargo's lock longer than its timeout
@@ -451,6 +453,41 @@ lock-worker:
 [metadata("id=lock.probed", "timeout=10", "host=any", "probe=cargo")]
 lock-probed:
     @exit 3
+
+# Stands for a cold build that outlasts its timeout before its tests run
+[private]
+[group("compile")]
+[metadata("id=compile.cold", "timeout=10", "host=any")]
+compile-cold:
+    #!/bin/sh
+    echo "   Compiling cold v0.1.0"
+    sleep 14
+    echo "    Finished \`test\` profile [unoptimized + debuginfo] target(s) in 14.02s"
+    echo "     Running unittests src/lib.rs (target/debug/deps/cold-0123456789abcdef)"
+
+# Builds past its timeout with compiler warnings after its last status line
+[private]
+[group("compile")]
+[metadata("id=compile.warned", "timeout=10", "host=any")]
+compile-warned:
+    #!/bin/sh
+    echo "   Compiling warned v0.1.0"
+    echo "warning: unused variable: \`x\`"
+    echo " --> src/lib.rs:1:5"
+    echo "  |"
+    sleep 14
+    echo "    Finished \`test\` profile [unoptimized + debuginfo] target(s) in 14.02s"
+
+# Builds quickly, then its tests run longer than its timeout
+[private]
+[group("compile")]
+[metadata("id=compile.tests", "timeout=10", "host=any")]
+compile-tests:
+    #!/bin/sh
+    echo "   Compiling tests v0.1.0"
+    echo "    Finished \`test\` profile [unoptimized + debuginfo] target(s) in 0.01s"
+    echo "     Running unittests src/lib.rs (target/debug/deps/tests-0123456789abcdef)"
+    sleep 60
 
 # Fails on the fake GPU adapter
 [private]
