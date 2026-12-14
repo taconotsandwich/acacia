@@ -446,3 +446,26 @@ fn style_bindings_reject_every_invalid_form() {
             .any(|e| matches!(e.kind, UiCompileErrorKind::ConflictingItemFieldKind { .. }))
     );
 }
+
+#[test]
+fn style_bindings_distinguish_undeclared_and_duplicate_custom_properties() {
+    let missing = body(r#"<div style="height: 20px" acacia-bind-style="--depth: depth"></div>"#)
+        .expect_err("undeclared custom property must fail");
+    assert_eq!(
+        kinds(&missing),
+        [UiCompileErrorKind::InvalidStyleBinding {
+            value: "--depth: depth".to_owned(),
+            reason: "'--depth' is not declared in this element's style attribute".to_owned(),
+        }]
+    );
+
+    let duplicate = body(r#"<div style="--depth: 0; --depth: 1" acacia-bind-style="--depth: a"></div>"#)
+        .expect_err("duplicate custom property must fail");
+    assert_eq!(
+        kinds(&duplicate),
+        [UiCompileErrorKind::InvalidStyleBinding {
+            value: "--depth: a".to_owned(),
+            reason: "'--depth' is declared more than once in this element's style attribute".to_owned(),
+        }]
+    );
+}
