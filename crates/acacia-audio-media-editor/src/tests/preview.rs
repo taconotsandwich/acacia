@@ -585,3 +585,31 @@ fn play_just_as_a_finished_engine_awaits_cleanup_starts_a_new_voice() {
     assert_eq!(counters.read().auditions, 2);
     assert_eq!(auditions.status().transport, Transport::Playing);
 }
+
+#[test]
+fn releasing_only_clears_a_matching_unopened_reason() {
+    let mut preview = Preview::new();
+    preview.write("assets/broken.wav", b"not a sound file");
+
+    let first = preview.clip("assets/long.wav");
+    preview.ready();
+    let failed = preview.clip("assets/broken.wav");
+    preview.failure();
+
+    assert!(preview.worker().send(Command::Release(first)));
+    preview.play();
+    preview.barrier();
+    let kept = preview.status();
+    assert!(kept.clip.is_none(), "{kept:?}");
+    assert!(
+        kept.message.contains("broken.wav"),
+        "releasing another request keeps the failure reason: {kept:?}"
+    );
+
+    assert!(preview.worker().send(Command::Release(failed)));
+    preview.play();
+    preview.barrier();
+    let cleared = preview.status();
+    assert!(cleared.clip.is_none(), "{cleared:?}");
+    assert_eq!(cleared.message, crate::preview::NO_CLIP);
+}
