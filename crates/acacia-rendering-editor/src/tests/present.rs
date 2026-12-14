@@ -20,6 +20,22 @@ fn gpu_presenter_present_propagates_missing_frame_target_error() {
 }
 
 #[test]
+fn gpu_presenter_device_propagates_manifest_graphics_error() {
+    let temp = tempfile::tempdir().unwrap();
+    std::fs::write(temp.path().join("acacia.toml"), "not = [valid").unwrap();
+    let result = GPU_PRESENTER.device(temp.path(), PlayAdapter::Project);
+    let Err(error) = result else {
+        panic!("malformed project manifest must fail presenter device creation");
+    };
+    assert!(
+        error
+            .to_string()
+            .contains("failed to load project manifest for graphics"),
+        "{error}"
+    );
+}
+
+#[test]
 fn gpu_slots_import_rejects_mismatched_shared_memory_count() {
     let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
         return;

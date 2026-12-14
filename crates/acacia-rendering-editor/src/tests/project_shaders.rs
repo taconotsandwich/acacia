@@ -2,12 +2,18 @@ use std::collections::BTreeSet;
 use std::path::Path;
 use std::sync::Arc;
 
-use acacia_asset::{CompiledShaderLibrary, ImportTarget, ProjectImportStore};
+use acacia_asset::{
+    AssetKey, CompiledShaderLibrary, ImportActionIdentity, ImportAssetDependency, ImportPrimaryInput, ImportRecord,
+    ImportTarget, ImporterActionIdentity, ImporterImplementation, ImporterSettings, ManifestOutput, ProjectImportStore,
+    hash_bytes,
+};
+use acacia_core::{Asset, AssetId, AssetState};
 use acacia_ecs::{Resource, World};
 use acacia_gpu::{ShaderArtifactPackage, ShaderEntryPoint, ShaderModuleStore};
+use acacia_loader::{AssetServer, Bytes, BytesLoader, Handle};
 use acacia_node::ScenePreparers;
 use acacia_rhi::{ArtifactFormatId, BackendId, ShaderArtifact, ShaderDescriptor, ShaderEntryPointId, ShaderStage};
-use acacia_shader::{EMPTY_SHADER_LIBRARY, ShaderLibrary, ShaderVariantCache, VariantKey};
+use acacia_shader::{EMPTY_SHADER_LIBRARY, Shader, ShaderLibrary, ShaderLoader, ShaderVariantCache, VariantKey};
 
 use super::sync_world_shaders;
 
@@ -311,4 +317,235 @@ fn sync_world_shaders_propagates_scene_preparer_error() {
             && error.to_string().contains("preparer failed"),
         "{error}"
     );
+}
+
+#[test]
+fn sync_world_shaders_preserves_merged_library_arc_when_bytes_are_unchanged() {
+    let project = tempfile::tempdir().unwrap();
+    let target = ImportTarget::editor();
+    let key = VariantKey::new("project://unit-test-shader", BTreeSet::new());
+
+    let mut world = World::new();
+    world.insert_resource(ShaderVariantCache::new(acacia_editor_shaders::editor_shader_library()));
+    world.insert_resource(ShaderModuleStore::new());
+    world.insert_resource(PrepareCounter::default());
+    ScenePreparers::register(&mut world, count_prepare);
+
+    let encoded = encode_single_variant_acsl(&key, &synthetic_package(0x33));
+    write_shader_library_bytes(project.path(), &target, Some(&encoded));
+    let store = ProjectImportStore::open(project.path()).unwrap();
+    sync_world_shaders(&mut world, &store, &target).unwrap();
+    assert_eq!(world.resource::<PrepareCounter>().0, 1);
+    let installed_arc = Arc::clone(world.resource::<ShaderVariantCache>().library());
+
+    // Re-syncing identical non-empty project shader bytes builds a fresh merged
+    // Arc during decoding, so equality must keep the already-installed Arc.
+    let store = ProjectImportStore::open(project.path()).unwrap();
+    sync_world_shaders(&mut world, &store, &target).unwrap();
+    assert_eq!(world.resource::<PrepareCounter>().0, 1);
+    assert!(
+        Arc::ptr_eq(world.resource::<ShaderVariantCache>().library(), &installed_arc),
+        "re-syncing identical project shader bytes must keep the existing library Arc"
+    );
+}
+
+fn publish_test_records(
+    project_root: &Path,
+    target: &ImportTarget,
+    records: &[(&str, &str, &[u8], &[AssetId])],
+) -> Vec<AssetId> {
+    let mut write = ProjectImportStore::begin_write(project_root).unwrap();
+    let savepoint = write.begin_savepoint().unwrap();
+    let mut staged_paths = Vec::with_capacity(records.len());
+    let mut ids = Vec::with_capacity(records.len());
+    for (index, (path, type_name, bytes, _)) in records.iter().enumerate() {
+        let id = write.registry_mut().register_authored_source(path, *type_name).unwrap();
+        let staged = savepoint.output_dir().join(format!("item-{index}.bin"));
+        std::fs::write(&staged, bytes).unwrap();
+        staged_paths.push(staged);
+        ids.push(id);
+    }
+    let prepared = savepoint.prepare(&staged_paths).unwrap();
+    let digests: Vec<_> = prepared
+        .outputs()
+        .map(|output| output.object_sha256().clone())
+        .collect();
+    for ((id, digest), (path, type_name, bytes, deps)) in ids.iter().copied().zip(digests).zip(records.iter()) {
+        let asset_dependencies: Vec<_> = deps
+            .iter()
+            .copied()
+            .map(|dep| ImportAssetDependency::new(dep, None, Vec::new()).unwrap())
+            .collect();
+        write
+            .manifest_mut(target)
+            .upsert(ImportRecord {
+                action: ImportActionIdentity::new(
+                    ImportPrimaryInput::new(id, AssetKey::project(*path).unwrap(), hash_bytes(bytes)).unwrap(),
+                    vec![],
+                    asset_dependencies,
+                    ImporterSettings::empty(),
+                    target.clone(),
+                    ImporterActionIdentity::new(
+                        "test",
+                        "1",
+                        "data",
+                        "acacia-rendering-editor",
+                        "test-engine",
+                        ImporterImplementation::BuiltIn,
+                    )
+                    .unwrap(),
+                )
+                .unwrap(),
+                outputs: vec![ManifestOutput {
+                    asset_id: id,
+                    subasset: None,
+                    type_name: (*type_name).into(),
+                    object_sha256: digest,
+                    dependencies: deps.to_vec(),
+                }],
+            })
+            .unwrap();
+    }
+    write.publish_savepoint(prepared).unwrap();
+    write.commit().unwrap();
+    ids
+}
+
+struct TrackedBytes(Handle<Bytes>);
+impl Resource for TrackedBytes {}
+
+fn verify_refreshed_bytes_before_prepare(world: &mut World) -> Result<(), String> {
+    if world.resource::<AssetServer>().has_pending_import_refreshes() {
+        return Err("pending import refreshes were not settled before scene preparation".into());
+    }
+    let loaded = world
+        .resource::<TrackedBytes>()
+        .0
+        .get()
+        .ok_or_else(|| "tracked asset was not loaded before scene preparation".to_string())?;
+    if loaded.bytes != b"v2" {
+        return Err(format!(
+            "tracked asset kept stale bytes {:?} instead of v2",
+            loaded.bytes
+        ));
+    }
+    world.resource_mut::<PrepareCounter>().0 += 1;
+    Ok(())
+}
+
+#[test]
+fn sync_world_shaders_settles_multi_step_pending_import_refreshes_before_preparing() {
+    let project = tempfile::tempdir().unwrap();
+    let target = ImportTarget::editor();
+    let initial_ids = publish_test_records(
+        project.path(),
+        &target,
+        &[("assets/root.bin", Bytes::TYPE_NAME, b"v1", &[])],
+    );
+    let root_id = initial_ids[0];
+    let store = Arc::new(ProjectImportStore::open(project.path()).unwrap());
+
+    let mut server = AssetServer::new();
+    server.register_loader(BytesLoader);
+    acacia_loader::development::mount_project_imports(&mut server, Arc::clone(&store), target.clone()).unwrap();
+    let root_handle = server.load::<Bytes>(root_id);
+    while root_handle.state() == AssetState::Loading {
+        server.process_dependencies();
+        std::thread::yield_now();
+    }
+    assert_eq!(root_handle.get().unwrap().bytes, b"v1");
+
+    let mut world = World::new();
+    world.insert_resource(ShaderVariantCache::new(acacia_editor_shaders::editor_shader_library()));
+    world.insert_resource(ShaderModuleStore::new());
+    world.insert_resource(server);
+    world.insert_resource(TrackedBytes(root_handle.clone()));
+    world.insert_resource(PrepareCounter::default());
+    ScenePreparers::register(&mut world, verify_refreshed_bytes_before_prepare);
+
+    // Publish a reload of `root.bin` that depends on `mid.bin`, which in turn
+    // depends on `leaf.bin`, so one `process_dependencies()` call parks the
+    // reload in `pending_completions` and settling must loop more than once.
+    let updated_ids = publish_test_records(
+        project.path(),
+        &target,
+        &[("assets/leaf.bin", Bytes::TYPE_NAME, b"leaf", &[])],
+    );
+    let leaf_id = updated_ids[0];
+    let mid_ids = publish_test_records(
+        project.path(),
+        &target,
+        &[("assets/mid.bin", Bytes::TYPE_NAME, b"mid", &[leaf_id])],
+    );
+    let mid_id = mid_ids[0];
+    publish_test_records(
+        project.path(),
+        &target,
+        &[("assets/root.bin", Bytes::TYPE_NAME, b"v2", &[mid_id])],
+    );
+
+    let key = VariantKey::new("project://refresh-settle-shader", BTreeSet::new());
+    let encoded = encode_single_variant_acsl(&key, &synthetic_package(0x66));
+    write_shader_library_bytes(project.path(), &target, Some(&encoded));
+    let store = Arc::new(ProjectImportStore::open(project.path()).unwrap());
+    acacia_loader::development::mount_project_imports(
+        world.resource_mut::<AssetServer>(),
+        Arc::clone(&store),
+        target.clone(),
+    )
+    .unwrap();
+    assert!(world.resource::<AssetServer>().has_pending_import_refreshes());
+
+    sync_world_shaders(&mut world, &store, &target).unwrap();
+    assert_eq!(world.resource::<PrepareCounter>().0, 1);
+    assert!(!world.resource::<AssetServer>().has_pending_import_refreshes());
+    assert_eq!(root_handle.get().unwrap().bytes, b"v2");
+}
+
+#[cfg(feature = "host")]
+#[test]
+fn prepare_world_after_hydration_prepares_for_hydrated_materials_or_loading_authored_shaders() {
+    let project = tempfile::tempdir().unwrap();
+    let target = ImportTarget::editor();
+    let mut world = World::new();
+    let mut server = AssetServer::new();
+    server.register_loader(BytesLoader);
+    server.register_loader(ShaderLoader);
+    world.insert_resource(server);
+    world.insert_resource(PrepareCounter::default());
+    ScenePreparers::register(&mut world, count_prepare);
+
+    // No loading authored shaders and zero hydrated materials skips preparation.
+    super::prepare_world_after_hydration(&mut world, 0).unwrap();
+    assert_eq!(world.resource::<PrepareCounter>().0, 0);
+
+    // Nonzero hydrated materials triggers scene preparation without loading shaders.
+    super::prepare_world_after_hydration(&mut world, 2).unwrap();
+    assert_eq!(world.resource::<PrepareCounter>().0, 1);
+
+    // A loading authored shader with zero hydrated materials settles the shader
+    // and triggers scene preparation.
+    let dep_ids = publish_test_records(
+        project.path(),
+        &target,
+        &[("assets/shader_dep.bin", Bytes::TYPE_NAME, b"dep", &[])],
+    );
+    let dep_id = dep_ids[0];
+    let shader_bytes = Shader::new(VariantKey::new("project://hydration-shader", BTreeSet::new()))
+        .encode()
+        .unwrap();
+    let shader_ids = publish_test_records(
+        project.path(),
+        &target,
+        &[("assets/hydration.wgsl", Shader::TYPE_NAME, &shader_bytes, &[dep_id])],
+    );
+    let shader_id = shader_ids[0];
+    let store = Arc::new(ProjectImportStore::open(project.path()).unwrap());
+    acacia_loader::development::mount_project_imports(world.resource_mut::<AssetServer>(), store, target).unwrap();
+    let shader_handle = world.resource::<AssetServer>().load::<Shader>(shader_id);
+    assert_eq!(shader_handle.state(), AssetState::Loading);
+
+    super::prepare_world_after_hydration(&mut world, 0).unwrap();
+    assert_eq!(shader_handle.state(), AssetState::Loaded);
+    assert_eq!(world.resource::<PrepareCounter>().0, 2);
 }
