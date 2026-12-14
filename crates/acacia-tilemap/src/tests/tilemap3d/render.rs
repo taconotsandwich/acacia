@@ -182,3 +182,42 @@ fn tilemap_render_plugin_installs_cache_once_and_runs_batch_system() {
     app.world.insert_resource(StaticInstanceBatches::new());
     app.update();
 }
+
+#[test]
+fn chunk_instances_carry_world_bounds_center_and_radius() {
+    let (mesh, material) = (AssetId::new(), AssetId::new());
+    let mut world = World::new();
+    world.register_component::<Tilemap3D>("Tilemap3D");
+    world.insert_resource(StaticInstanceBatches::new());
+    world.insert_resource(mesh_server(&[mesh]));
+
+    let tileset = Handle::new(AssetId::new());
+    tileset.set_loading();
+    tileset.set_loaded(Tileset3D::new(vec![tile(0, mesh, material)]).unwrap());
+    let mut tilemap = Tilemap3D::new();
+    tilemap.set_tileset(tileset);
+    tilemap
+        .set_tile(IVec3::new(1, 0, 0), TileCell3D::new(0, CellOrientation::IDENTITY))
+        .unwrap();
+    let entity = world.spawn();
+    world.add_component(entity, tilemap);
+
+    build_tilemap3d_batches_system(&mut world);
+
+    let mut table = acacia_render3d::InstanceTable::new();
+    world.resource_mut::<StaticInstanceBatches>().upload(&mut table, |_| 1);
+    assert_eq!(table.records().len(), 1);
+    let record = table.record(0);
+    let expected_center = Vec3::new(1.5, 0.5, 0.5);
+    let expected_radius = Vec3::splat(0.5).length();
+    assert!(
+        Vec3::from_array(record.bounds_center).abs_diff_eq(expected_center, 1e-5),
+        "center={:?}",
+        record.bounds_center
+    );
+    assert!(
+        (record.bounds_radius - expected_radius).abs() < 1e-5,
+        "radius={}",
+        record.bounds_radius
+    );
+}

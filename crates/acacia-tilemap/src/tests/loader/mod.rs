@@ -178,3 +178,56 @@ fn loader_rejects_binary_payload_missing_required_fields() {
         .expect_err("missing required fields must fail");
     assert!(matches!(err, AssetError::Deserialize(_)));
 }
+
+#[test]
+fn loader_rejects_non_positive_or_non_finite_animation_frame_durations() {
+    use crate::tileset::TileAnimationFrame;
+
+    let make_bytes = |duration_secs: f64| {
+        let mut value = acacia_binary::to_value(&StoredTileset {
+            atlas: AssetId::new(),
+            tile_size: [16, 16],
+            tiles: vec![StoredTileDef {
+                sprite_rect: Aabb2D::new(Vec2::ZERO, Vec2::splat(16.0)),
+                anchor: None,
+                collision: None,
+                navigation: None,
+                properties: HashMap::new(),
+                animation: vec![TileAnimationFrame {
+                    tile_id: 0,
+                    duration_secs: 1.0,
+                }],
+            }],
+        })
+        .expect("serialize");
+        let acacia_binary::Value::Table(root) = &mut value else {
+            panic!("expected root table");
+        };
+        let acacia_binary::Value::Array(tiles) = root.get_mut("tiles").expect("tiles") else {
+            panic!("expected tiles array");
+        };
+        let acacia_binary::Value::Table(tile) = &mut tiles[0] else {
+            panic!("expected tile table");
+        };
+        let acacia_binary::Value::Array(animation) = tile.get_mut("animation").expect("animation") else {
+            panic!("expected animation array");
+        };
+        let acacia_binary::Value::Table(frame) = &mut animation[0] else {
+            panic!("expected frame table");
+        };
+        frame.insert("duration_secs".into(), acacia_binary::Value::Float(duration_secs));
+        acacia_binary::binary_value::encode(&value).unwrap()
+    };
+
+    let mut ctx = LoadContext::new(AssetId::new());
+    TilesetLoader
+        .load(&make_bytes(0.25), &mut ctx)
+        .expect("positive finite duration should load");
+
+    for bad_duration in [0.0, -0.5, 1e40] {
+        let err = TilesetLoader
+            .load(&make_bytes(bad_duration), &mut ctx)
+            .expect_err("invalid animation duration must fail");
+        assert!(matches!(err, AssetError::Deserialize(_)), "duration={bad_duration}");
+    }
+}
