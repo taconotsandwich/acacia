@@ -1,26 +1,41 @@
+use std::collections::HashMap;
+
+use acacia_core::{AssetId, Entity, Resource};
+use acacia_gpu::GpuDevice;
+use acacia_shader::{ShaderError, ShaderLibrary};
+
+use crate::events::ParticleDimension;
+
+use super::draw_ring::DrawUniformRing;
+use super::gpu_draw::{GpuDrawEntry, GpuPipelinesState};
+use super::targets::{
+    UNIT_QUAD_INDICES, UNIT_QUAD_VERTICES, draw_bind_group_layout, texture_bind_group_layout, view_bind_group_layout,
+};
+use super::view::create_default_white_texture;
+
 // ---------------------------------------------------------------------------
 // Cached GPU resources
 // ---------------------------------------------------------------------------
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash, PartialOrd, Ord)]
-struct EmitterKey {
-    entity: Entity,
-    view: std::cmp::Reverse<ParticleDimension>,
+pub(super) struct EmitterKey {
+    pub(super) entity: Entity,
+    pub(super) view: std::cmp::Reverse<ParticleDimension>,
     /// Whether the key names the node's GPU system of this dimension rather
     /// than its CPU one: a node may carry both.
-    gpu: bool,
+    pub(super) gpu: bool,
     /// Which of the emitter's particle buffers this key names: `None` for the
     /// emitter's own particles, `Some(i)` for its `i`-th sub-emitter.
-    sub: Option<u32>,
+    pub(super) sub: Option<u32>,
 }
 
 impl EmitterKey {
     /// The same buffer of the node's GPU system.
-    fn on_gpu(self) -> Self {
+    pub(super) fn on_gpu(self) -> Self {
         Self { gpu: true, ..self }
     }
 
-    fn new(entity: Entity, dimension: ParticleDimension) -> Self {
+    pub(super) fn new(entity: Entity, dimension: ParticleDimension) -> Self {
         Self {
             entity,
             view: std::cmp::Reverse(dimension),
@@ -29,7 +44,7 @@ impl EmitterKey {
         }
     }
 
-    fn with_sub(self, index: u32) -> Self {
+    pub(super) fn with_sub(self, index: u32) -> Self {
         Self {
             sub: Some(index),
             ..self
@@ -46,9 +61,9 @@ pub struct VfxRenderResources {
     /// pipeline (`draw_gpu.wgsl`).
     pub texture_bgl: acacia_gpu::api::BindGroupLayout,
     /// Group-2 (per-emitter draw uniform, dynamic offset) layout.
-    draw_bgl: acacia_gpu::api::BindGroupLayout,
+    pub(super) draw_bgl: acacia_gpu::api::BindGroupLayout,
     /// This frame's per-emitter draw uniforms.
-    draw_ring: DrawUniformRing,
+    pub(super) draw_ring: DrawUniformRing,
     /// Unit quad vertex buffer (slot 0).
     pub quad_vertex_buffer: acacia_gpu::api::Buffer,
     /// Unit quad index buffer (6 u16).
@@ -67,15 +82,15 @@ pub struct VfxRenderResources {
     /// The draw pipelines (`draw_gpu.wgsl`), built the first frame a pool draws.
     pub(crate) gpu_pipelines: GpuPipelinesState,
     /// This frame's staged emitter pool draws.
-    gpu_draws: HashMap<EmitterKey, GpuDrawEntry>,
+    pub(super) gpu_draws: HashMap<EmitterKey, GpuDrawEntry>,
     /// The keys drawn this frame, in draw order (see [`compare_draws`]).
-    draw_order: Vec<EmitterKey>,
+    pub(super) draw_order: Vec<EmitterKey>,
     /// Color format the pipeline was built against.
-    color_format: acacia_rhi::TextureFormat,
+    pub(super) color_format: acacia_rhi::TextureFormat,
     /// Depth format the pipeline was built against.
-    depth_format: acacia_rhi::TextureFormat,
+    pub(super) depth_format: acacia_rhi::TextureFormat,
     /// MSAA sample count the pipeline was built against.
-    sample_count: u32,
+    pub(super) sample_count: u32,
 }
 
 impl Resource for VfxRenderResources {}
@@ -94,12 +109,11 @@ impl VfxRenderResources {
         let draw_bgl = draw_bind_group_layout(gpu)?;
         let draw_ring = DrawUniformRing::new(gpu);
 
-        let quad_vertex_buffer =
-            gpu.create_buffer_init(&acacia_gpu::api::BufferInitDescriptor {
-                label: Some("acacia.particles.unit_quad_vb"),
-                contents: bytemuck::cast_slice(&UNIT_QUAD_VERTICES),
-                usage: acacia_rhi::BufferUsages::VERTEX,
-            })?;
+        let quad_vertex_buffer = gpu.create_buffer_init(&acacia_gpu::api::BufferInitDescriptor {
+            label: Some("acacia.particles.unit_quad_vb"),
+            contents: bytemuck::cast_slice(&UNIT_QUAD_VERTICES),
+            usage: acacia_rhi::BufferUsages::VERTEX,
+        })?;
         let quad_index_buffer = gpu.create_buffer_init(&acacia_gpu::api::BufferInitDescriptor {
             label: Some("acacia.particles.unit_quad_ib"),
             contents: bytemuck::cast_slice(&UNIT_QUAD_INDICES),
@@ -145,9 +159,7 @@ impl VfxRenderResources {
         depth_format: acacia_rhi::TextureFormat,
         sample_count: u32,
     ) -> bool {
-        self.color_format == color_format
-            && self.depth_format == depth_format
-            && self.sample_count == sample_count
+        self.color_format == color_format && self.depth_format == depth_format && self.sample_count == sample_count
     }
 
     /// The `@group(1)` bind group an emitter's draw must bind, given the
@@ -157,25 +169,18 @@ impl VfxRenderResources {
     /// An effect whose texture is still loading keeps drawing (white) rather
     /// than dropping out of the frame. Shared with the GPU indirect path, whose
     /// pipeline reuses this crate's texture bind-group layout.
-    pub(crate) fn texture_bind_group(
-        &self,
-        texture: Option<AssetId>,
-    ) -> &acacia_gpu::api::BindGroup {
-        select_texture_bind_group(
-            texture,
-            &self.texture_bind_groups,
-            &self.default_texture_bind_group,
-        )
+    pub(crate) fn texture_bind_group(&self, texture: Option<AssetId>) -> &acacia_gpu::api::BindGroup {
+        select_texture_bind_group(texture, &self.texture_bind_groups, &self.default_texture_bind_group)
     }
 
     /// True iff a bind group over `texture` has already been built against this
     /// build's layout + sampler.
-    fn has_texture_bind_group(&self, texture: AssetId) -> bool {
+    pub(super) fn has_texture_bind_group(&self, texture: AssetId) -> bool {
         self.texture_bind_groups.contains_key(&texture)
     }
 
     /// Drop the cached bind group over an evicted particle texture.
-    fn remove_texture_bind_group(&mut self, texture: AssetId) {
+    pub(super) fn remove_texture_bind_group(&mut self, texture: AssetId) {
         self.texture_bind_groups.remove(&texture);
     }
 
@@ -183,7 +188,7 @@ impl VfxRenderResources {
     /// texture `view`, so emitters authoring `texture` sample it from the next
     /// draw on. A failure leaves the id uncached, so the emitter keeps the
     /// default white and the build is retried next frame.
-    fn insert_texture_bind_group(
+    pub(super) fn insert_texture_bind_group(
         &mut self,
         gpu: &GpuDevice,
         texture: AssetId,
@@ -210,7 +215,6 @@ impl VfxRenderResources {
             Err(error) => tracing::warn!(%error, "failed to bind a particle texture"),
         }
     }
-
 }
 
 /// The cached texture binding a draw selects for an emitter: the entry built for
@@ -220,12 +224,10 @@ impl VfxRenderResources {
 ///
 /// Generic over the binding type and free of any GPU handle, so the selection
 /// both draw loops depend on is unit-testable without a device.
-fn select_texture_bind_group<'a, T>(
+pub(super) fn select_texture_bind_group<'a, T>(
     authored: Option<AssetId>,
     built: &'a HashMap<AssetId, T>,
     default: &'a T,
 ) -> &'a T {
-    authored
-        .and_then(|texture| built.get(&texture))
-        .unwrap_or(default)
+    authored.and_then(|texture| built.get(&texture)).unwrap_or(default)
 }

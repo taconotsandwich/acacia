@@ -1,3 +1,24 @@
+#[cfg(not(target_arch = "wasm32"))]
+use acacia_core::Entity;
+#[cfg(not(target_arch = "wasm32"))]
+use acacia_ecs::world::World;
+#[cfg(not(target_arch = "wasm32"))]
+use acacia_gpu::GpuDevice;
+#[cfg(not(target_arch = "wasm32"))]
+use glam::Vec3;
+
+#[cfg(not(target_arch = "wasm32"))]
+use crate::buffer::ParticleVec;
+#[cfg(not(target_arch = "wasm32"))]
+use crate::emitter::runtime::ParticleSystemComponent;
+#[cfg(not(target_arch = "wasm32"))]
+use crate::space::SimVec;
+
+#[cfg(not(target_arch = "wasm32"))]
+use super::compute::GpuEmitterId;
+#[cfg(not(target_arch = "wasm32"))]
+use super::state::GpuParticleState;
+
 // ---------------------------------------------------------------------------
 // Blocking particle readback, for the CPU/GPU parity tests
 // ---------------------------------------------------------------------------
@@ -40,10 +61,7 @@ pub fn read_gpu_pool<C: ParticleSystemComponent>(
     let alive = words(&read_back(&gpu, &pool.alive, u64::from(count.max(1)) * 4)?);
     let bytes = read_back(&gpu, &pool.particles, u64::from(capacity) * PARTICLE_STRIDE)?;
     let (chunks, _) = bytes.as_chunks::<{ PARTICLE_STRIDE as usize }>();
-    let particles: Vec<GpuParticle> = chunks
-        .iter()
-        .map(|chunk| bytemuck::pod_read_unaligned(chunk))
-        .collect();
+    let particles: Vec<GpuParticle> = chunks.iter().map(|chunk| bytemuck::pod_read_unaligned(chunk)).collect();
     let stored = |value: [f32; 3]| C::Vec::from_vec3(Vec3::from(value));
     let mut out = Vec::with_capacity(count as usize);
     for &slot in alive.iter().take(count as usize) {

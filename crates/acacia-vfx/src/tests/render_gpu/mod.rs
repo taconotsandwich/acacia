@@ -1,3 +1,34 @@
+use std::collections::HashSet;
+use std::sync::Arc;
+
+use acacia_core::{AssetId, Entity};
+use acacia_ecs::world::World;
+use acacia_loader::AssetServer;
+use acacia_render::graph::RenderGraph;
+use glam::{Quat, Vec3};
+
+use crate::buffer::TRAIL_SAMPLES;
+use crate::compiled::{CompiledEffect, CompiledEffectCache};
+use crate::effect::{RenderMode, SubEmitterEventDesc};
+use crate::emitter::runtime::{ParticleSystemComponent, ParticleSystemExt};
+use crate::emitter::{EmitterState, ParticleBackend};
+use crate::events::ParticleDimension;
+#[cfg(not(target_arch = "wasm32"))]
+use crate::gpu::AliveSample;
+use crate::gpu::program::{EVENT_BASE, EVENT_KINDS, EVENT_WORDS, STEP_CAPTURE};
+use crate::gpu::{GpuFramePlan, GpuParticle};
+use crate::mesh_source::VfxMeshSource;
+use crate::space::SimVec;
+
+use super::compute::GpuEmitterId;
+use super::cpu::CpuStaging;
+use super::encode::{WORKGROUP_SIZE, workgroups};
+use super::readback::{AliveReadback, READBACK_INTERVAL, ReadbackEntry, samples};
+use super::registry::GpuExecutorRegistry;
+use super::resize::{SlotFit, SlotShape, event_region};
+use super::schedule::{child_step, main_step};
+use super::slot::{child_layout, events_bytes, events_capacity, pool_layout, storage_cost};
+use super::state::{GpuDrawItem, GpuDrawList, GpuDrawShape, GpuParticleState, TRAIL_INDEX_COUNT, trail_indices};
 use super::*;
 
 use crate::effect::{ParticleEffect, SubEmitterDesc};
@@ -225,7 +256,7 @@ fn collect_cpu_dimension_skips_stopped_and_inactive_draw_data() {
     world.register_component::<TestCpuSystem>("TestCpuSystem");
     crate::test_support::components::register_gpu_executor(&mut world);
     let effect = compiled(&crate::test_support::rate_effect(0.0, 10.0));
-    let inputs = crate::simulate::StepInputs::standalone(crate::space::EmitterTransform::default(), 1, 100);
+    let inputs = crate::simulate::core::StepInputs::standalone(crate::space::EmitterTransform::default(), 1, 100);
     let mut playing = TestCpuSystem::default();
     playing.emit(1);
     playing.simulate_compiled(&effect, 0.1, inputs);
@@ -382,4 +413,51 @@ fn event_regions_tile_the_events_buffer() {
             "capacity {capacity}"
         );
     }
+}
+
+#[test]
+fn set_gpu_particle_readback_toggles_readback_off_resource() {
+    use super::readback::GpuReadbackOff;
+    let mut world = World::new();
+    assert!(world.get_resource::<GpuReadbackOff>().is_none());
+    crate::unstable::set_gpu_particle_readback(&mut world, false);
+    assert!(world.get_resource::<GpuReadbackOff>().is_some());
+    crate::unstable::set_gpu_particle_readback(&mut world, true);
+    assert!(world.get_resource::<GpuReadbackOff>().is_none());
+}
+
+#[test]
+fn read_gpu_pool_returns_none_without_device() {
+    use crate::test_support::components::TestGpuSystem;
+    let mut world = World::new();
+    world.register_component::<TestGpuSystem>("TestGpuSystem");
+    let entity = world.spawn();
+    world.add_component(entity, TestGpuSystem::default());
+    assert!(crate::unstable::component_kit::read_gpu_pool::<TestGpuSystem>(&world, entity).is_none());
+}
+
+#[test]
+fn compiled_sheet_grid_reads_first_sheet_and_clamps_dimensions() {
+    use super::compute::compiled_sheet_grid;
+    use crate::effect::{ModifierDesc, TextureSheetModifier};
+    use glam::UVec2;
+
+    assert_eq!(compiled_sheet_grid(&compiled(&ParticleEffect::default())), None);
+
+    let with_grid = ParticleEffect {
+        modifiers: vec![
+            ModifierDesc::TextureSheetAnimation(TextureSheetModifier::new(UVec2::new(3, 5))),
+            ModifierDesc::TextureSheetAnimation(TextureSheetModifier::new(UVec2::new(2, 2))),
+        ],
+        ..ParticleEffect::default()
+    };
+    assert_eq!(compiled_sheet_grid(&compiled(&with_grid)), Some((3, 5)));
+
+    let clamped = ParticleEffect {
+        modifiers: vec![ModifierDesc::TextureSheetAnimation(TextureSheetModifier::new(
+            UVec2::new(0, 4),
+        ))],
+        ..ParticleEffect::default()
+    };
+    assert_eq!(compiled_sheet_grid(&compiled(&clamped)), Some((1, 4)));
 }

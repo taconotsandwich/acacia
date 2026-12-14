@@ -1,3 +1,17 @@
+use acacia_core::{AssetId, Entity, Resource};
+use acacia_ecs::world::World;
+use glam::Vec3;
+
+use crate::emitter::ParticleBackend;
+use crate::emitter::runtime::ParticleSystemComponent;
+use crate::events::ParticleDimension;
+use crate::space::SimVec;
+
+use super::gpu_draw::{GpuStageView, stage_gpu_draws};
+use super::scratch::VfxInstancePrepScratch;
+use super::targets::VfxViewUniform;
+use super::textures::collect_system_texture_ids;
+
 #[derive(Clone, Copy)]
 pub struct VfxViewCamera {
     pub position: Vec3,
@@ -10,23 +24,23 @@ pub struct VfxViewCamera {
 pub struct VfxViewDescriptor {
     pub camera: fn(&World) -> VfxViewCamera,
     pub uniform: fn(&World) -> Option<VfxViewUniform>,
-    pub output_rect: fn(&World, acacia_render::CameraViewportPixels, u32, u32)
-        -> Option<acacia_render::CameraViewportPixels>,
+    pub output_rect:
+        fn(&World, acacia_render::CameraViewportPixels, u32, u32) -> Option<acacia_render::CameraViewportPixels>,
     pub emitter_position: fn(&World, Entity) -> Vec3,
     pub prepare_draw_order: fn(&mut World),
 }
 
 #[derive(Clone, Copy)]
-struct RegisteredVfxView {
-    dimension: ParticleDimension,
-    descriptor: VfxViewDescriptor,
-    stage: fn(&World, &mut VfxInstancePrepScratch, &RegisteredVfxView),
-    textures: fn(&World, &mut Vec<AssetId>),
+pub(super) struct RegisteredVfxView {
+    pub(super) dimension: ParticleDimension,
+    pub(super) descriptor: VfxViewDescriptor,
+    pub(super) stage: fn(&World, &mut VfxInstancePrepScratch, &RegisteredVfxView),
+    pub(super) textures: fn(&World, &mut Vec<AssetId>),
 }
 
 #[derive(Clone, Default)]
 pub struct VfxViewRegistry {
-    entries: Vec<RegisteredVfxView>,
+    pub(super) entries: Vec<RegisteredVfxView>,
 }
 
 impl Resource for VfxViewRegistry {}
@@ -56,11 +70,7 @@ pub fn register_vfx_view<C: ParticleSystemComponent, G: ParticleSystemComponent<
     }
 }
 
-fn stage_view(
-    world: &World,
-    scratch: &mut VfxInstancePrepScratch,
-    view: &RegisteredVfxView,
-) {
+fn stage_view(world: &World, scratch: &mut VfxInstancePrepScratch, view: &RegisteredVfxView) {
     let camera = (view.descriptor.camera)(world);
     stage_gpu_draws(
         world,
@@ -82,7 +92,11 @@ fn collect_view_texture_ids<C: ParticleSystemComponent, G: ParticleSystemCompone
 }
 
 pub(crate) fn vfx_view_camera(world: &World, dimension: ParticleDimension) -> Option<VfxViewCamera> {
-    let descriptor = world.get_resource::<VfxViewRegistry>()?.entries.iter()
-        .find(|entry| entry.dimension == dimension)?.descriptor;
+    let descriptor = world
+        .get_resource::<VfxViewRegistry>()?
+        .entries
+        .iter()
+        .find(|entry| entry.dimension == dimension)?
+        .descriptor;
     Some((descriptor.camera)(world))
 }

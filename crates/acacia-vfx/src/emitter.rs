@@ -35,28 +35,14 @@
 //! `Handle<ParticleEffect>` and records its id; the asset system resolves the
 //! id back into a live handle when simulation needs the effect data.
 
-use std::sync::Arc;
-
-use acacia_core::AssetRef;
-use glam::Vec4;
 use serde::{Deserialize, Serialize};
 
-use crate::buffer::{MAX_PARTICLE_CAPACITY, ParticleBuffer, ParticleInit, TrailTick};
-use crate::compiled::{CompiledBurst, CompiledEffect, EvalContext};
-use crate::effect::ParticleEffect;
-use crate::events::kit::ParticleEvents;
-#[cfg(not(target_arch = "wasm32"))]
-use crate::gpu::AliveSample;
-use crate::gpu::{GpuChildStep, GpuFramePlan, GpuRunner, GpuTracking};
-use crate::parameters::{ParameterDecl, ParameterOverrides, resolve_parameters};
-use crate::random::{ParticleRandom, channel, event_seed, fold_seed, particle_seed};
-use crate::simulate::{StepInputs, drive_emitter, sanitize_dt, simulate_emitter};
-use crate::space::{EmitterTransform, SimVec};
-use crate::sub_emitter::{
-    SubEmitterState, TriggerPoint, TriggerSources, advance, release, sub_emitter_seed, sync_states,
-};
-
+pub(super) mod access;
 mod components;
+pub(super) mod control;
+pub(super) mod core;
+pub(super) mod playback;
+pub(super) mod runtime;
 pub mod system;
 
 // ---------------------------------------------------------------------------
@@ -114,12 +100,6 @@ pub enum ParticleBackend {
     /// GPU.
     Gpu,
 }
-
-include!("emitter/control.rs");
-include!("emitter/playback.rs");
-include!("emitter/core.rs");
-include!("emitter/access.rs");
-include!("emitter/runtime.rs");
 
 #[cfg(test)]
 #[path = "tests/emitter/mod.rs"]

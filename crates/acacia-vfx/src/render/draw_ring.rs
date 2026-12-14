@@ -1,3 +1,7 @@
+use acacia_gpu::{GpuDevice, GpuError};
+
+use super::targets::VfxDrawUniform;
+
 // ---------------------------------------------------------------------------
 // Per-emitter draw uniforms
 // ---------------------------------------------------------------------------
@@ -16,15 +20,15 @@ pub(crate) fn draw_slot_stride(size: u32, alignment: u32) -> u32 {
 /// `@group(2)` with each emitter's dynamic offset.
 ///
 /// Each idle copy retains its bind group and uploaded contents.
-struct DrawUniformRing {
+pub(super) struct DrawUniformRing {
     buffer: acacia_gpu::StreamedBuffer,
-    bind_group: Option<acacia_gpu::api::BindGroup>,
+    pub(super) bind_group: Option<acacia_gpu::api::BindGroup>,
     stride: u32,
     staging: Vec<u8>,
 }
 
 impl DrawUniformRing {
-    fn new(gpu: &GpuDevice) -> Self {
+    pub(super) fn new(gpu: &GpuDevice) -> Self {
         let size = std::mem::size_of::<VfxDrawUniform>() as u32;
         Self {
             buffer: acacia_gpu::StreamedBuffer::new(
@@ -37,11 +41,11 @@ impl DrawUniformRing {
         }
     }
 
-    fn offset(&self, slot: u32) -> u32 {
+    pub(super) fn offset(&self, slot: u32) -> u32 {
         slot * self.stride
     }
 
-    fn write(
+    pub(super) fn write(
         &mut self,
         gpu: &GpuDevice,
         layout: &acacia_gpu::api::BindGroupLayout,
@@ -64,16 +68,11 @@ impl DrawUniformRing {
                 layout,
                 entries: &[acacia_gpu::api::BindGroupEntry {
                     binding: 0,
-                    resource: acacia_gpu::api::BindingResource::Buffer(
-                        acacia_gpu::api::BufferBinding {
-                            buffer,
-                            offset: 0,
-                            size: {
-                                let size = std::mem::size_of::<VfxDrawUniform>() as u64;
-                                (size > 0).then_some(size)
-                            },
-                        },
-                    ),
+                    resource: acacia_gpu::api::BindingResource::Buffer(acacia_gpu::api::BufferBinding {
+                        buffer,
+                        offset: 0,
+                        size: Some(std::mem::size_of::<VfxDrawUniform>() as u64),
+                    }),
                 }],
             })
         })?);

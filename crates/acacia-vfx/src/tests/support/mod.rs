@@ -7,10 +7,10 @@ pub(crate) mod systems;
 use crate::budget::VfxBudget;
 use crate::compiled::CompiledEffect;
 use crate::effect::{EmitterShapeDesc, ParticleEffect};
-use crate::emitter::ParticleSystemExt;
+use crate::emitter::runtime::ParticleSystemExt;
 use crate::events::CollisionProvider;
 use crate::mesh_source::SurfaceSamples;
-use crate::simulate::StepInputs;
+use crate::simulate::core::StepInputs;
 use crate::space::{EmitterTransform, SimVec};
 use crate::value::ParticleValue;
 

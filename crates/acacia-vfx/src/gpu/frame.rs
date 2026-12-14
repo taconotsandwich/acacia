@@ -1,7 +1,7 @@
 //! GPU frame plans: the CPU timeline's steps, recorded for the GPU executor.
 //!
 //! A GPU emitter runs the same lifecycle as a CPU one: the simulate system
-//! drives it through [`drive_emitter`](crate::simulate::drive_emitter) with a
+//! drives it through [`drive_emitter`](crate::simulate::core::drive_emitter) with a
 //! [`GpuRunner`], which plans each step's spawns exactly as the CPU step does
 //! and records the step instead of running it. The GPU executor
 //! (`render_gpu`) replays the recorded steps on the device in the same frame:
@@ -17,9 +17,11 @@ use crate::budget::VfxBudget;
 use crate::buffer::{ParticleVec, TrailTick};
 use crate::compiled::CompiledEffect;
 use crate::effect::SubEmitterEventDesc;
-use crate::emitter::{EmitParams, EmitterCore, PlanInputs};
+use crate::emitter::control::EmitParams;
+use crate::emitter::core::EmitterCore;
+use crate::emitter::playback::PlanInputs;
 use crate::events::kit::ParticleEvents;
-use crate::simulate::{StepContext, StepRunner};
+use crate::simulate::core::{StepContext, StepRunner};
 use crate::space::SimVec;
 
 use super::program::{

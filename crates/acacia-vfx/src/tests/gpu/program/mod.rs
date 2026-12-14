@@ -4,7 +4,8 @@ use crate::effect::{
     SubEmitterEventDesc,
 };
 use crate::parameters::ParameterDecl;
-use crate::value::{ParticleColor, ParticleValue, RandomMode};
+use crate::value::color::ParticleColor;
+use crate::value::{ParticleValue, RandomMode};
 use acacia_core::{AssetId, AssetRef};
 use acacia_curve::{Curve, CurveKey};
 use acacia_value::Value;

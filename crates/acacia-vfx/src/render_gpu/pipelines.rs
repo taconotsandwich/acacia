@@ -1,3 +1,16 @@
+use std::collections::BTreeSet;
+
+use acacia_core::Resource;
+use acacia_gpu::{GpuDevice, GpuError};
+use acacia_render::keyed_sort::KeyedSort;
+use acacia_shader::{ShaderError, ShaderLibrary, VariantKey};
+
+use crate::gpu::GpuProgram;
+use crate::render::gpu_draw::{PipelineBatch, gpu_emitter_bind_group_layout};
+
+use super::collision::GpuCollisionStep;
+use super::slot::{SORT_BINDING_SIZE, STEP_BINDING_SIZE};
+
 // ---------------------------------------------------------------------------
 // Compute pipelines and bind-group layouts
 // ---------------------------------------------------------------------------
@@ -128,10 +141,7 @@ impl GpuLayouts {
                     layout_entry(
                         0,
                         compute,
-                        uniform_binding(
-                            false,
-                            Some(std::mem::size_of::<GpuCollisionStep>() as u64),
-                        ),
+                        uniform_binding(false, Some(std::mem::size_of::<GpuCollisionStep>() as u64)),
                     ),
                     layout_entry(1, compute, storage_binding(false)),
                     layout_entry(2, compute, storage_binding(true)),
@@ -179,19 +189,13 @@ impl VfxGpuPipelines {
         let sort = module("vfx_particle_sort", "vfx/particle_sort.wgsl")?;
         let collision = module("vfx_particle_collision", "vfx/particle_collision.wgsl")?;
         let mut batch = PipelineBatch::new();
-        let mut take_compute = |label: &str,
-                                layout: &acacia_gpu::api::BindGroupLayout,
-                                module: &acacia_gpu::api::ShaderModule,
-                                entry: &str| {
-            batch.take(create_compute_pipeline(gpu, label, layout, module, entry))
-        };
+        let mut take_compute =
+            |label: &str,
+             layout: &acacia_gpu::api::BindGroupLayout,
+             module: &acacia_gpu::api::ShaderModule,
+             entry: &str| { batch.take(create_compute_pipeline(gpu, label, layout, module, entry)) };
         let spawn_p = take_compute("acacia.particles.gpu.spawn", &layouts.spawn, &spawn, "cs_main");
-        let spawn_commit = take_compute(
-            "acacia.particles.gpu.spawn_commit",
-            &layouts.spawn,
-            &spawn,
-            "cs_commit",
-        );
+        let spawn_commit = take_compute("acacia.particles.gpu.spawn_commit", &layouts.spawn, &spawn, "cs_commit");
         let sim_p = take_compute("acacia.particles.gpu.sim", &layouts.sim, &sim, "cs_main");
         let compact_reset = take_compute(
             "acacia.particles.gpu.compact_reset",
@@ -199,24 +203,14 @@ impl VfxGpuPipelines {
             &compact,
             "cs_reset",
         );
-        let compact_p = take_compute(
-            "acacia.particles.gpu.compact",
-            &layouts.compact,
-            &compact,
-            "cs_main",
-        );
+        let compact_p = take_compute("acacia.particles.gpu.compact", &layouts.compact, &compact, "cs_main");
         let compact_clear = take_compute(
             "acacia.particles.gpu.compact_clear",
             &layouts.compact,
             &compact,
             "cs_clear",
         );
-        let release = take_compute(
-            "acacia.particles.gpu.release",
-            &layouts.release,
-            &events,
-            "cs_release",
-        );
+        let release = take_compute("acacia.particles.gpu.release", &layouts.release, &events, "cs_release");
         let release_commit = take_compute(
             "acacia.particles.gpu.release_commit",
             &layouts.release,
@@ -262,12 +256,10 @@ fn compile_kernel(
     let package = shaders
         .package(&VariantKey::new(package_name, BTreeSet::new()))?
         .clone();
-    Ok(
-        gpu.create_shader_module(&acacia_gpu::api::ShaderModuleDescriptor {
-            label: Some(label),
-            package: &package,
-        })?,
-    )
+    Ok(gpu.create_shader_module(&acacia_gpu::api::ShaderModuleDescriptor {
+        label: Some(label),
+        package: &package,
+    })?)
 }
 
 fn create_compute_pipeline(
@@ -277,12 +269,11 @@ fn create_compute_pipeline(
     module: &acacia_gpu::api::ShaderModule,
     entry_point: &str,
 ) -> Result<acacia_gpu::api::ComputePipeline, GpuError> {
-    let pipeline_layout =
-        gpu.create_pipeline_layout(&acacia_gpu::api::PipelineLayoutDescriptor {
-            label: Some(label),
-            bind_group_layouts: &[Some(layout)],
-            immediate_size: 0,
-        })?;
+    let pipeline_layout = gpu.create_pipeline_layout(&acacia_gpu::api::PipelineLayoutDescriptor {
+        label: Some(label),
+        bind_group_layouts: &[Some(layout)],
+        immediate_size: 0,
+    })?;
     gpu.create_compute_pipeline(&acacia_gpu::api::ComputePipelineDescriptor {
         label: Some(label),
         layout: Some(&pipeline_layout),

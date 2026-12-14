@@ -1,18 +1,25 @@
-use super::*;
-use crate::effect::{Burst, EmitterShapeDesc};
-use crate::effect::{GravityModifier, ModifierDesc, RenderMode};
-use crate::events::CollisionMode;
+use std::sync::Arc;
+
+use acacia_app::Time;
+use acacia_core::{AssetId, AssetState, Entity};
+use acacia_ecs::GlobalTransform3D;
+use acacia_loader::{AssetServer, Handle};
+use glam::{Quat, Vec2, Vec3};
+
+use crate::buffer::ParticleBuffer;
+use crate::compiled::{CompiledEffect, CompiledEffectCache};
+use crate::effect::{Burst, EmitterShapeDesc, GravityModifier, ModifierDesc, ParticleEffect, RenderMode};
+use crate::emitter::core::EmitterCore;
+use crate::emitter::runtime::{ParticleSystemComponent, ParticleSystemExt};
+use crate::events::{CollisionConfig, CollisionHit, CollisionMode, CollisionProvider};
+use crate::space::EmitterTransform;
 use crate::test_support::components::{TestCpuSystem, TestCpuSystem2D, TestGpuSystem, TestGpuSystem2D};
 use crate::test_support::systems::simulate_fixture;
-use crate::test_support::{Env, step_env};
-use crate::test_support::{step_colliding, step_with};
+use crate::test_support::{Env, step_colliding, step_env, step_with};
 use crate::value::ParticleValue;
-use acacia_app::Time;
-use acacia_core::{AssetId, Entity};
-use acacia_ecs::GlobalTransform3D;
-use acacia_loader::Handle;
-use glam::Quat;
-use glam::Vec2;
+
+use super::core::{MAX_DELTA_SECS, MAX_FIXED_STEPS, PREWARM_STEP, fixed_steps};
+use super::culling::emitter_bounding_radius;
 
 /// Step the helper directly via the emitter's `simulate_step` (no World).
 fn step_3d(emitter: &mut TestCpuSystem, effect: &ParticleEffect, dt: f32, pos: Vec3) {

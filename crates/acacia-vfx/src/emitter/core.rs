@@ -1,3 +1,18 @@
+use std::sync::Arc;
+
+use glam::Vec4;
+
+use crate::buffer::ParticleBuffer;
+use crate::compiled::CompiledEffect;
+use crate::events::kit::ParticleEvents;
+use crate::gpu::GpuTracking;
+use crate::parameters::{ParameterDecl, ParameterOverrides, resolve_parameters};
+use crate::space::{EmitterTransform, SimVec};
+use crate::sub_emitter::{SubEmitterState, TriggerPoint};
+
+use super::control::{EmitParams, EmitRequest, StopBehavior};
+use super::playback::{Playback, RunState, SpawnBatch};
+
 // ---------------------------------------------------------------------------
 // Emitter runtime state shared by both dimensions
 // ---------------------------------------------------------------------------
@@ -196,19 +211,13 @@ impl<V: SimVec, E: ParticleEvents> EmitterCore<V, E> {
     pub(crate) fn queued_emits(&self) -> u32 {
         self.emit_requests
             .iter()
-            .fold(self.pending_emit, |sum, request| {
-                sum.saturating_add(request.count)
-            })
+            .fold(self.pending_emit, |sum, request| sum.saturating_add(request.count))
     }
 
     /// Queue `seconds` of simulation for the next step, which runs them in
     /// fixed sub-steps and leaves the emitter paused. Repeated calls add up.
     pub(crate) fn seek(&mut self, seconds: f32) {
-        let seconds = if seconds.is_finite() {
-            seconds.max(0.0)
-        } else {
-            0.0
-        };
+        let seconds = if seconds.is_finite() { seconds.max(0.0) } else { 0.0 };
         self.seek = Some(self.seek.unwrap_or(0.0) + seconds);
     }
 
@@ -229,12 +238,9 @@ impl<V: SimVec, E: ParticleEvents> EmitterCore<V, E> {
     }
 
     pub(crate) fn budget_count(&self) -> u32 {
-        let count = self
-            .sub_emitters
-            .iter()
-            .fold(self.particles.count(), |sum, sub| {
-                sum.saturating_add(sub.particles().count())
-            });
+        let count = self.sub_emitters.iter().fold(self.particles.count(), |sum, sub| {
+            sum.saturating_add(sub.particles().count())
+        });
         count
             .saturating_add(self.gpu.main_admissions.count())
             .saturating_add(self.gpu.child_admissions.count())
@@ -242,11 +248,7 @@ impl<V: SimVec, E: ParticleEvents> EmitterCore<V, E> {
 
     /// Whether any particle, the emitter's own or a sub-emitter's, is alive.
     pub(crate) fn has_live_particles(&self) -> bool {
-        !self.particles.is_empty()
-            || self
-                .sub_emitters
-                .iter()
-                .any(|sub| !sub.particles().is_empty())
+        !self.particles.is_empty() || self.sub_emitters.iter().any(|sub| !sub.particles().is_empty())
     }
 
     /// Whether the emitter will release nothing more: its emission ended

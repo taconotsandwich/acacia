@@ -117,3 +117,85 @@ fn bounding_radius_is_the_distance_to_the_farthest_particle() {
         0.0
     );
 }
+
+#[test]
+fn gpu_effect_bound_radius_sums_shape_speed_and_gravity() {
+    let mut effect = ParticleEffect {
+        shape: EmitterShapeDesc::Sphere { radius: 3.0 },
+        modifiers: vec![ModifierDesc::Gravity(GravityModifier::new(Vec3::new(
+            0.0, -6.0, 0.0,
+        )))],
+        ..Default::default()
+    };
+    effect.initial.speed = ParticleValue::constant(4.0);
+    effect.initial.lifetime = ParticleValue::constant(2.0);
+    let compiled = CompiledEffect::compile(&effect);
+    // 3.0 + 4.0 * 2.0 + 0.5 * 6.0 * 2.0 * 2.0 = 23.0.
+    assert_eq!(super::culling::gpu_effect_bound_radius(&compiled), 23.0);
+}
+
+#[test]
+fn gpu_effect_bound_radius_is_infinite_for_unbounded_effects() {
+    use crate::effect::{
+        ForceModifier, InheritModeDesc, InheritVelocityModifier, NoiseModifier, VelocityModifier,
+    };
+
+    let mesh_effect = ParticleEffect {
+        shape: EmitterShapeDesc::MeshSurface {
+            mesh: crate::effect::MeshRef::new(AssetId::new()),
+        },
+        ..Default::default()
+    };
+    assert_eq!(
+        super::culling::gpu_effect_bound_radius(&CompiledEffect::compile(&mesh_effect)),
+        f32::INFINITY
+    );
+
+    let variable_gravity = ParticleEffect {
+        modifiers: vec![ModifierDesc::Gravity(GravityModifier::new(
+            ParticleValue::range(Vec3::ZERO, Vec3::NEG_Y),
+        ))],
+        ..Default::default()
+    };
+    assert_eq!(
+        super::culling::gpu_effect_bound_radius(&CompiledEffect::compile(&variable_gravity)),
+        f32::INFINITY
+    );
+
+    let unbounded_modifiers = [
+        ModifierDesc::ForceOverLifetime(ForceModifier::new(Vec3::X)),
+        ModifierDesc::VelocityOverLifetime(VelocityModifier::new(Vec3::X)),
+        ModifierDesc::Noise(NoiseModifier::default()),
+        ModifierDesc::InheritVelocity(InheritVelocityModifier {
+            mode: InheritModeDesc::Initial,
+            ..Default::default()
+        }),
+        ModifierDesc::InheritVelocity(InheritVelocityModifier {
+            mode: InheritModeDesc::Current,
+            ..Default::default()
+        }),
+    ];
+    for modifier in unbounded_modifiers {
+        let effect = ParticleEffect {
+            modifiers: vec![modifier],
+            ..Default::default()
+        };
+        assert_eq!(
+            super::culling::gpu_effect_bound_radius(&CompiledEffect::compile(&effect)),
+            f32::INFINITY
+        );
+    }
+
+    let mut bound_speed = ParticleEffect {
+        parameters: vec![crate::parameters::ParameterDecl::new(
+            "s",
+            acacia_value::Value::from_f32(1.0),
+        )],
+        ..Default::default()
+    };
+    bound_speed.initial.speed = ParticleValue::binding("s");
+    assert_eq!(
+        super::culling::gpu_effect_bound_radius(&CompiledEffect::compile(&bound_speed)),
+        f32::INFINITY
+    );
+}

@@ -1,3 +1,27 @@
+use std::sync::Arc;
+
+use acacia_core::AssetRef;
+
+#[cfg(test)]
+use crate::buffer::ParticleBuffer;
+use crate::buffer::{MAX_PARTICLE_CAPACITY, TrailTick};
+use crate::compiled::CompiledEffect;
+use crate::effect::ParticleEffect;
+use crate::events::kit::ParticleEvents;
+#[cfg(not(target_arch = "wasm32"))]
+use crate::gpu::AliveSample;
+use crate::gpu::{GpuChildStep, GpuFramePlan, GpuRunner};
+use crate::parameters::ParameterOverrides;
+use crate::random::fold_seed;
+use crate::simulate::core::{StepInputs, drive_emitter, sanitize_dt, simulate_emitter};
+use crate::space::{EmitterTransform, SimVec};
+use crate::sub_emitter::{SubEmitterState, TriggerSources, advance, release, sub_emitter_seed, sync_states};
+
+use super::ParticleBackend;
+use super::control::{FinishedAction, SeedMode, draw_random_seed};
+use super::core::EmitterCore;
+use super::playback::RunState;
+
 // ---------------------------------------------------------------------------
 // The particle system component contract and its engine-side runtime
 // ---------------------------------------------------------------------------
@@ -60,9 +84,7 @@ pub struct ParticleSystemAuthored {
 /// fields and the runtime state it stores. `define_particle_system!`
 /// implements it; the engine's systems and the component's own methods run
 /// on it, so a component crate holds no simulation logic.
-pub trait ParticleSystemComponent:
-    acacia_ecs::Component + acacia_ecs::EnableableComponent + 'static
-{
+pub trait ParticleSystemComponent: acacia_ecs::Component + acacia_ecs::EnableableComponent + 'static {
     /// The particle vector type: `Vec3` in 3D, `Vec2` in 2D.
     type Vec: SimVec;
     type Events: ParticleEvents;
@@ -97,12 +119,7 @@ pub trait ParticleSystemComponent:
     fn parameters_mut(&mut self) -> &mut ParameterOverrides;
     fn core(&self) -> &EmitterCore<Self::Vec, Self::Events>;
     /// The parameter overrides and the runtime state, borrowed together.
-    fn parts_mut(
-        &mut self,
-    ) -> (
-        &ParameterOverrides,
-        &mut EmitterCore<Self::Vec, Self::Events>,
-    );
+    fn parts_mut(&mut self) -> (&ParameterOverrides, &mut EmitterCore<Self::Vec, Self::Events>);
 
     fn core_mut(&mut self) -> &mut EmitterCore<Self::Vec, Self::Events> {
         self.parts_mut().1
@@ -174,12 +191,7 @@ pub(crate) trait ParticleSystemExt: ParticleSystemComponent {
     /// Advance this emitter by `dt` seconds of frame time against a
     /// compiled effect. Runs with this play's seed, whatever seed `inputs`
     /// carries.
-    fn simulate_compiled(
-        &mut self,
-        effect: &CompiledEffect,
-        dt: f32,
-        mut inputs: StepInputs<'_, Self::Vec>,
-    ) {
+    fn simulate_compiled(&mut self, effect: &CompiledEffect, dt: f32, mut inputs: StepInputs<'_, Self::Vec>) {
         let dt = self.scaled_dt(dt);
         inputs.seed = self.active_seed();
         match Self::BACKEND {
@@ -198,11 +210,7 @@ pub(crate) trait ParticleSystemExt: ParticleSystemComponent {
     /// simulation space become current, and `transform`, when the node has
     /// one, is tracked so that moving while not simulated is not read as
     /// emitter velocity on the next step.
-    fn sync_unsimulated(
-        &mut self,
-        effect: &CompiledEffect,
-        transform: Option<EmitterTransform<Self::Vec>>,
-    ) {
+    fn sync_unsimulated(&mut self, effect: &CompiledEffect, transform: Option<EmitterTransform<Self::Vec>>) {
         let id = self.effect_ref().id();
         let (parameters, core) = self.parts_mut();
         core.sync_effect(effect, parameters);
@@ -214,15 +222,11 @@ pub(crate) trait ParticleSystemExt: ParticleSystemComponent {
         }
     }
 
-    fn drain_death_events(
-        &mut self,
-    ) -> std::vec::Drain<'_, <Self::Events as ParticleEvents>::Death> {
+    fn drain_death_events(&mut self) -> std::vec::Drain<'_, <Self::Events as ParticleEvents>::Death> {
         self.core_mut().death_events.drain(..)
     }
 
-    fn drain_collision_events(
-        &mut self,
-    ) -> std::vec::Drain<'_, <Self::Events as ParticleEvents>::Collision> {
+    fn drain_collision_events(&mut self) -> std::vec::Drain<'_, <Self::Events as ParticleEvents>::Collision> {
         self.core_mut().collision_events.drain(..)
     }
 
@@ -297,10 +301,7 @@ pub(crate) trait ParticleSystemExt: ParticleSystemComponent {
             return;
         }
         let gpu = &mut core.gpu;
-        if gpu
-            .sample
-            .is_none_or(|current| current.frame <= sample.frame)
-        {
+        if gpu.sample.is_none_or(|current| current.frame <= sample.frame) {
             gpu.main_admissions
                 .reconcile(sample.frame, sample.alive, gpu.lifetime_bound);
             gpu.child_admissions
@@ -464,9 +465,7 @@ fn plan_gpu_children<V: SimVec, E: ParticleEvents>(
             .saturating_mul(desc.count)
             .min(child.lifecycle.max_particles)
             .min(MAX_PARTICLE_CAPACITY);
-        let spawn = budget
-            .as_deref_mut()
-            .map_or(wanted, |budget| budget.reserve(wanted));
+        let spawn = budget.as_deref_mut().map_or(wanted, |budget| budget.reserve(wanted));
         let longest = child
             .initial
             .lifetime
@@ -474,11 +473,7 @@ fn plan_gpu_children<V: SimVec, E: ParticleEvents>(
         core.gpu.child_admissions.admit(
             core.gpu.planned,
             spawn,
-            if longest.is_finite() {
-                longest.max(0.0)
-            } else {
-                0.0
-            },
+            if longest.is_finite() { longest.max(0.0) } else { 0.0 },
         );
         core.gpu.plan.children.push(GpuChildStep {
             index,

@@ -1,21 +1,31 @@
+use acacia_gpu::{GpuDevice, GpuError};
+
+use crate::compiled::CompiledEffect;
+use crate::gpu::program::{EVENT_BASE, EVENT_CAPACITY, EVENT_KINDS, EVENT_WORDS};
+use crate::gpu::{BufferPool, ParticlePool, PoolLayout};
+
+use super::compute::{EmitterFrame, clear_step, grant};
+use super::slot::{GpuEmitterSlot, events_bytes, events_capacity, pool_layout, storage_cost};
+use super::state::GpuParticleState;
+
 // ---------------------------------------------------------------------------
 // Live resizing: keep a slot, grow its pool in place, or rebuild it
 // ---------------------------------------------------------------------------
 
 /// What a slot holds, for deciding whether it still serves a request.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-struct SlotShape {
+pub(super) struct SlotShape {
     /// The emitter's own pool.
-    layout: PoolLayout,
+    pub(super) layout: PoolLayout,
     /// Trigger events each kind holds.
-    events_capacity: u32,
+    pub(super) events_capacity: u32,
     /// The particle cap last asked for.
-    requested: u32,
+    pub(super) requested: u32,
 }
 
 /// What an emitter's slot does about this frame's request.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum SlotFit {
+pub(super) enum SlotFit {
     /// The pool holds the request. Below the pool's capacity the spawn limit
     /// drains the particles down to it; none is killed.
     Keep,
@@ -30,10 +40,10 @@ impl SlotShape {
     /// How a slot of this shape serves `requested` particles of `effect`.
     /// `cleared` when the emitter dropped its particles since the slot last
     /// ran, so nothing is lost by starting over.
-    fn fit(&self, effect: &CompiledEffect, requested: u32, cleared: bool) -> SlotFit {
+    pub(super) fn fit(&self, effect: &CompiledEffect, requested: u32, cleared: bool) -> SlotFit {
         let capacity = self.layout.capacity;
-        let same_shape = self.layout == pool_layout(effect, capacity)
-            && self.events_capacity == events_capacity(capacity, effect);
+        let same_shape =
+            self.layout == pool_layout(effect, capacity) && self.events_capacity == events_capacity(capacity, effect);
         if !same_shape {
             return SlotFit::Rebuild;
         }
@@ -52,7 +62,7 @@ impl SlotShape {
 }
 
 impl GpuEmitterSlot {
-    fn shape(&self) -> SlotShape {
+    pub(super) fn shape(&self) -> SlotShape {
         SlotShape {
             layout: self.main.layout(),
             events_capacity: self.events_capacity,
@@ -63,7 +73,7 @@ impl GpuEmitterSlot {
 
 /// A slot's trigger events for `capacity` events per kind, the header naming
 /// the capacity. `COPY_SRC` lets a grown slot carry its pending events over.
-fn events_buffer(gpu: &GpuDevice, capacity: u32) -> Result<acacia_gpu::api::Buffer, GpuError> {
+pub(super) fn events_buffer(gpu: &GpuDevice, capacity: u32) -> Result<acacia_gpu::api::Buffer, GpuError> {
     let mut header = vec![0u32; EVENT_BASE as usize];
     header[EVENT_CAPACITY as usize] = capacity;
     let events_desc = acacia_rhi::BufferDescriptor::labeled(
@@ -78,20 +88,20 @@ fn events_buffer(gpu: &GpuDevice, capacity: u32) -> Result<acacia_gpu::api::Buff
 
 /// The byte offset of event kind `kind`'s region in a buffer of `capacity`
 /// events per kind.
-fn event_region(kind: u64, capacity: u32) -> u64 {
+pub(super) fn event_region(kind: u64, capacity: u32) -> u64 {
     (EVENT_BASE + kind * u64::from(capacity) * EVENT_WORDS) * 4
 }
 
 /// A pool grown this frame. The old pool's particles move into the new one
 /// before the frame's kernels run, and the old pool is released once the
 /// frame is submitted.
-struct GrowCopy {
+pub(super) struct GrowCopy {
     old: ParticlePool,
     /// The replaced trigger events and their capacity per kind, when the
     /// grown pool records more events per kind.
     events: Option<(acacia_gpu::api::Buffer, u32)>,
     /// Dynamic offset of the uniform the grown pool compacts with.
-    compact: u32,
+    pub(super) compact: u32,
 }
 
 impl GrowCopy {
@@ -99,15 +109,11 @@ impl GrowCopy {
     /// trail history, the spawn counter (the next spawn's seed index) and the
     /// pending events. Slots past the old capacity start dead; the compaction
     /// that runs before the frame's steps rebuilds the alive and free lists.
-    fn encode(&self, encoder: &mut acacia_gpu::api::CommandEncoder, slot: &GpuEmitterSlot) {
+    pub(super) fn encode(&self, encoder: &mut acacia_gpu::api::CommandEncoder, slot: &GpuEmitterSlot) {
         let (old, new) = (&self.old, &slot.main.pool);
         let kept = old.layout.particle_bytes();
         encoder.copy_buffer_to_buffer(&old.particles, 0, &new.particles, 0, kept);
-        encoder.clear_buffer(
-            &new.particles,
-            kept,
-            Some(new.layout.particle_bytes() - kept),
-        );
+        encoder.clear_buffer(&new.particles, kept, Some(new.layout.particle_bytes() - kept));
         if let (Some(old_dead), Some(new_dead)) = (&old.dead, &new.dead) {
             encoder.copy_buffer_to_buffer(old_dead, 4, new_dead, 4, 4);
         }
@@ -132,7 +138,7 @@ impl GrowCopy {
 
     /// Return the old pool to `pool` once the frame that copied it is
     /// submitted.
-    fn release(self, pool: &mut BufferPool) {
+    pub(super) fn release(self, pool: &mut BufferPool) {
         self.old.release(pool);
     }
 }
@@ -141,7 +147,7 @@ impl GrowCopy {
 /// far as the memory budget allows; the slot's own bytes count as free.
 /// `None` when the budget grants no more than the pool holds: the slot keeps
 /// its pool and does not ask again for this request.
-fn grow_slot(
+pub(super) fn grow_slot(
     gpu: &GpuDevice,
     state: &mut GpuParticleState,
     frame: &EmitterFrame,

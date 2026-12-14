@@ -1,12 +1,14 @@
+use acacia_gpu::{GpuDevice, GpuError};
+
 /// A streamed upload and the copy selected for this frame's bindings.
-struct FrameUpload {
+pub(super) struct FrameUpload {
     stream: acacia_gpu::StreamedBuffer,
-    buffer: acacia_gpu::api::Buffer,
-    copy: (usize, u64),
+    pub(super) buffer: acacia_gpu::api::Buffer,
+    pub(super) copy: (usize, u64),
 }
 
 impl FrameUpload {
-    fn new(
+    pub(super) fn new(
         gpu: &GpuDevice,
         label: &'static str,
         usage: acacia_rhi::BufferUsages,
@@ -21,7 +23,7 @@ impl FrameUpload {
         })
     }
 
-    fn upload(&mut self, gpu: &GpuDevice, bytes: &[u8]) -> Result<(), GpuError> {
+    pub(super) fn upload(&mut self, gpu: &GpuDevice, bytes: &[u8]) -> Result<(), GpuError> {
         let (buffer, index, generation) = self.stream.upload_indexed(gpu, bytes)?;
         self.buffer = buffer;
         self.copy = (index, generation);

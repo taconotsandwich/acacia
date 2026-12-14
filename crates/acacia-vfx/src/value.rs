@@ -6,13 +6,13 @@
 use std::fmt;
 use std::marker::PhantomData;
 
+use acacia_curve::{Curve, CurveValue};
 use glam::{Vec2, Vec3, Vec4};
 use serde::de::value::{MapAccessDeserializer, SeqAccessDeserializer};
 use serde::de::{DeserializeOwned, IntoDeserializer, MapAccess, SeqAccess, Visitor};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
-use acacia_curve::{Curve, CurveValue};
-
+pub(super) mod color;
 mod sealed {
     pub trait Sealed {}
     impl Sealed for f32 {}
@@ -483,8 +483,6 @@ impl<'de, T: ValueType> Deserialize<'de> for ParticleValue<T> {
         ))
     }
 }
-
-include!("value/color.rs");
 
 #[cfg(test)]
 #[path = "tests/value/mod.rs"]

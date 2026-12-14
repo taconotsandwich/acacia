@@ -3,6 +3,9 @@ use acacia_loader::catalog::TOML_CATALOG_SCHEMA as FIXTURE_CATALOG_SCHEMA;
 use super::*;
 use crate::budget::VfxBudget;
 use crate::effect::{SubEmitterDesc, SubEmitterEventDesc};
+use crate::emitter::runtime::ParticleSystemComponent;
+use crate::simulate::core::StepInputs;
+use crate::simulate::systems::{vfx_budget_account, vfx_budget_begin_frame};
 
 fn begin_budget(world: &mut World) {
     let mut system = vfx_budget_begin_frame.into_system();

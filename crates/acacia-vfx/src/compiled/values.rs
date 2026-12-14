@@ -1,3 +1,12 @@
+use glam::Vec4;
+
+use crate::parameters::ParameterDecl;
+use crate::random::ParticleRandom;
+use crate::value::color::ParticleColor;
+use crate::value::{ParticleValue, RandomMode, ValueType};
+
+use super::lut::LutAtlas;
+
 // ---------------------------------------------------------------------------
 // Compiled values
 // ---------------------------------------------------------------------------
@@ -96,29 +105,22 @@ impl<T: ValueType> CompiledValue<T> {
                 multiplier: *multiplier,
                 per_component: *random == RandomMode::PerComponent,
             },
-            ParticleValue::Binding {
-                parameter,
-                multiplier,
-            } => match parameter_slot(params, parameter, T::COMPONENTS) {
-                Some(slot) => Self::Parameter {
-                    slot,
-                    multiplier: *multiplier,
-                },
-                None => Self::Constant(fallback),
-            },
+            ParticleValue::Binding { parameter, multiplier } => {
+                match parameter_slot(params, parameter, T::COMPONENTS) {
+                    Some(slot) => Self::Parameter {
+                        slot,
+                        multiplier: *multiplier,
+                    },
+                    None => Self::Constant(fallback),
+                }
+            }
             _ => Self::Constant(fallback),
         }
     }
 
     /// Evaluate at `x` for the particle (or decision) drawing from `random`
     /// on `channel`.
-    pub(crate) fn eval(
-        &self,
-        x: f32,
-        random: ParticleRandom,
-        channel: u32,
-        ctx: EvalContext<'_>,
-    ) -> T {
+    pub(crate) fn eval(&self, x: f32, random: ParticleRandom, channel: u32, ctx: EvalContext<'_>) -> T {
         let n = T::COMPONENTS;
         match *self {
             Self::Constant(value) => value,
@@ -134,9 +136,7 @@ impl<T: ValueType> CompiledValue<T> {
                 random,
                 channel,
             )),
-            Self::Curve { row, multiplier } => {
-                T::from_array(scaled(ctx.luts.sample(row, x).to_array(), multiplier))
-            }
+            Self::Curve { row, multiplier } => T::from_array(scaled(ctx.luts.sample(row, x).to_array(), multiplier)),
             Self::RangeCurve {
                 min_row,
                 max_row,
@@ -151,11 +151,7 @@ impl<T: ValueType> CompiledValue<T> {
                 ))
             }
             Self::Parameter { slot, multiplier } => {
-                let value = ctx
-                    .parameters
-                    .get(slot as usize)
-                    .copied()
-                    .unwrap_or(Vec4::ZERO);
+                let value = ctx.parameters.get(slot as usize).copied().unwrap_or(Vec4::ZERO);
                 T::from_array(scaled(value.to_array(), multiplier))
             }
         }
@@ -221,25 +217,11 @@ fn parameter_slot(params: &[ParameterDecl], name: &str, components: usize) -> Op
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) enum CompiledColor {
     Constant(Vec4),
-    Range {
-        min: Vec4,
-        max: Vec4,
-        per_component: bool,
-    },
-    Gradient {
-        row: u32,
-    },
-    TwoGradients {
-        min_row: u32,
-        max_row: u32,
-    },
-    RandomColor {
-        row: u32,
-    },
-    Parameter {
-        slot: u32,
-        intensity: f32,
-    },
+    Range { min: Vec4, max: Vec4, per_component: bool },
+    Gradient { row: u32 },
+    TwoGradients { min_row: u32, max_row: u32 },
+    RandomColor { row: u32 },
+    Parameter { slot: u32, intensity: f32 },
 }
 
 impl CompiledColor {
@@ -268,10 +250,7 @@ impl CompiledColor {
             ParticleColor::RandomColor { gradient } => Self::RandomColor {
                 row: luts.add_gradient(gradient),
             },
-            ParticleColor::Binding {
-                parameter,
-                intensity,
-            } => match parameter_slot(params, parameter, 4) {
+            ParticleColor::Binding { parameter, intensity } => match parameter_slot(params, parameter, 4) {
                 Some(slot) => Self::Parameter {
                     slot,
                     intensity: *intensity,
@@ -283,13 +262,7 @@ impl CompiledColor {
     }
 
     /// Evaluate at `x` for the particle drawing from `random` on `channel`.
-    pub(crate) fn eval(
-        &self,
-        x: f32,
-        random: ParticleRandom,
-        channel: u32,
-        ctx: EvalContext<'_>,
-    ) -> Vec4 {
+    pub(crate) fn eval(&self, x: f32, random: ParticleRandom, channel: u32, ctx: EvalContext<'_>) -> Vec4 {
         match *self {
             Self::Constant(color) => color,
             Self::Range {
@@ -311,11 +284,7 @@ impl CompiledColor {
                 .lerp(ctx.luts.sample(max_row, x), random.unit(channel)),
             Self::RandomColor { row } => ctx.luts.sample(row, random.unit(channel)),
             Self::Parameter { slot, intensity } => {
-                let color = ctx
-                    .parameters
-                    .get(slot as usize)
-                    .copied()
-                    .unwrap_or(Vec4::ONE);
+                let color = ctx.parameters.get(slot as usize).copied().unwrap_or(Vec4::ONE);
                 (color.truncate() * intensity).extend(color.w)
             }
         }

@@ -1,27 +1,40 @@
+use acacia_core::{Entity, Resource};
+use acacia_ecs::world::World;
+use glam::{Quat, Vec3};
+
+use crate::compiled::CompiledEffectCache;
+use crate::emitter::ParticleBackend;
+use crate::emitter::runtime::{ParticleSystemComponent, ParticleSystemExt};
+use crate::events::ParticleDimension;
+#[cfg(not(target_arch = "wasm32"))]
+use crate::gpu::AliveSample;
+use crate::gpu::GpuFramePlan;
+use crate::space::SimVec;
+
+use super::compute::{EmitterFrame, GpuEmitterId, GpuPlanExchange, collect_dimension};
+use super::cpu::{CpuStaging, collect_cpu_dimension};
+
 type PlanExchange = fn(&mut World, GpuEmitterId) -> Option<&mut dyn GpuPlanExchange>;
 type NodePose = fn(&World, Entity) -> (Vec3, Quat);
 
 #[derive(Clone, Copy)]
-struct GpuExecutor {
-    dimension: ParticleDimension,
-    collect: fn(&World, &mut CompiledEffectCache, &GpuExecutor, &mut Vec<EmitterFrame>),
-    collect_cpu: fn(&World, &mut CompiledEffectCache, &GpuExecutor, &mut CpuStaging),
+pub(super) struct GpuExecutor {
+    pub(super) dimension: ParticleDimension,
+    pub(super) collect: fn(&World, &mut CompiledEffectCache, &GpuExecutor, &mut Vec<EmitterFrame>),
+    pub(super) collect_cpu: fn(&World, &mut CompiledEffectCache, &GpuExecutor, &mut CpuStaging),
     exchange: PlanExchange,
-    node_pose: NodePose,
-    camera_mask: fn(&World) -> u32,
+    pub(super) node_pose: NodePose,
+    pub(super) camera_mask: fn(&World) -> u32,
 }
 
 #[derive(Default)]
-struct GpuExecutorRegistry {
-    entries: Vec<GpuExecutor>,
+pub(super) struct GpuExecutorRegistry {
+    pub(super) entries: Vec<GpuExecutor>,
 }
 
 impl Resource for GpuExecutorRegistry {}
 
-pub fn register_gpu_particle_system<
-    Cpu: ParticleSystemComponent,
-    Gpu: ParticleSystemComponent<Vec = Cpu::Vec>,
->(
+pub fn register_gpu_particle_system<Cpu: ParticleSystemComponent, Gpu: ParticleSystemComponent<Vec = Cpu::Vec>>(
     world: &mut World,
     node_pose: NodePose,
     camera_mask: fn(&World) -> u32,
@@ -50,27 +63,20 @@ pub fn register_gpu_particle_system<
 
 /// Whether [`register_gpu_particle_system`] has registered `Cpu`/`Gpu` in
 /// `world`.
-pub fn is_gpu_particle_system_registered<
-    Cpu: ParticleSystemComponent,
-    Gpu: ParticleSystemComponent<Vec = Cpu::Vec>,
->(
+pub fn is_gpu_particle_system_registered<Cpu: ParticleSystemComponent, Gpu: ParticleSystemComponent<Vec = Cpu::Vec>>(
     world: &World,
 ) -> bool {
-    world
-        .get_resource::<GpuExecutorRegistry>()
-        .is_some_and(|registry| {
-            registry
-                .entries
-                .iter()
-                .any(|entry| entry.dimension == Gpu::Vec::DIMENSION)
-        })
+    world.get_resource::<GpuExecutorRegistry>().is_some_and(|registry| {
+        registry
+            .entries
+            .iter()
+            .any(|entry| entry.dimension == Gpu::Vec::DIMENSION)
+    })
 }
 
-fn exchange_plan<C: ParticleSystemComponent>(
-    world: &mut World,
-    id: GpuEmitterId,
-) -> Option<&mut dyn GpuPlanExchange> {
-    world.get_component_mut::<C>(id.entity)
+fn exchange_plan<C: ParticleSystemComponent>(world: &mut World, id: GpuEmitterId) -> Option<&mut dyn GpuPlanExchange> {
+    world
+        .get_component_mut::<C>(id.entity)
         .filter(|emitter| emitter.core().gpu.instance == id.instance)
         .map(|emitter| emitter as &mut dyn GpuPlanExchange)
 }
@@ -94,8 +100,12 @@ impl<C: ParticleSystemComponent> GpuPlanExchange for C {
     }
 }
 
-fn emitter_mut(world: &mut World, id: GpuEmitterId) -> Option<&mut dyn GpuPlanExchange> {
-    let exchange = world.get_resource::<GpuExecutorRegistry>()?.entries.iter()
-        .find(|entry| entry.dimension == id.dimension)?.exchange;
+pub(super) fn emitter_mut(world: &mut World, id: GpuEmitterId) -> Option<&mut dyn GpuPlanExchange> {
+    let exchange = world
+        .get_resource::<GpuExecutorRegistry>()?
+        .entries
+        .iter()
+        .find(|entry| entry.dimension == id.dimension)?
+        .exchange;
     exchange(world, id)
 }

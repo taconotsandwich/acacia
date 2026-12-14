@@ -6,7 +6,8 @@ use glam::{UVec2, Vec3};
 use serde::{Deserialize, Serialize};
 
 use super::lifecycle::SimulationSpace;
-use crate::value::{ParticleColor, ParticleValue};
+use crate::value::ParticleValue;
+use crate::value::color::ParticleColor;
 use acacia_curve::Curve;
 
 /// One modifier: what happens to particles while they live.

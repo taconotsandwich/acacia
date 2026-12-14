@@ -1,11 +1,33 @@
+use std::sync::Arc;
+
+use acacia_core::AssetId;
+use acacia_gpu::{GpuDevice, GpuError};
+use acacia_render::keyed_sort::KeyedSort;
+use bytemuck::{Pod, Zeroable};
+
+use crate::buffer::MAX_PARTICLE_CAPACITY;
+use crate::compiled::CompiledEffect;
+use crate::compiled::lut::LUT_WIDTH;
+use crate::gpu::program::{EVENT_BASE, EVENT_KINDS, EVENT_WORDS};
+use crate::gpu::{
+    BufferPool, GpuDrawEmitter, GpuProgram, GpuSortKeys, GpuStep, ParticlePool, PoolLayout, SpawnRecord, StorageCost,
+    lut_texels, sort_mode,
+};
+use crate::render::draw_ring::draw_slot_stride;
+
+use super::collision::CollisionSlot;
+use super::pipelines::GpuLayouts;
+use super::resize::events_buffer;
+use super::upload::FrameUpload;
+
 // ---------------------------------------------------------------------------
 // Per-emitter device state
 // ---------------------------------------------------------------------------
 
 /// Bytes of the step uniform each kernel sees through its dynamic offset.
-const STEP_BINDING_SIZE: u64 = std::mem::size_of::<GpuStep>() as u64;
+pub(super) const STEP_BINDING_SIZE: u64 = std::mem::size_of::<GpuStep>() as u64;
 /// Bytes of the sort uniform the sort keys and write-back kernels see.
-const SORT_BINDING_SIZE: u64 = std::mem::size_of::<GpuSortKeys>() as u64;
+pub(super) const SORT_BINDING_SIZE: u64 = std::mem::size_of::<GpuSortKeys>() as u64;
 /// Events one capture step can record per kind, at most.
 const MAX_EVENTS_PER_KIND: u32 = 1 << 16;
 
@@ -14,7 +36,7 @@ const MAX_EVENTS_PER_KIND: u32 = 1 << 16;
 ///
 /// Each idle copy keeps its identity so pools retain bindings per copy.
 pub(crate) struct UniformRing {
-    upload: FrameUpload,
+    pub(super) upload: FrameUpload,
     stride: u32,
     staging: Vec<u8>,
 }
@@ -35,21 +57,20 @@ impl UniformRing {
     }
 
     /// Forget last frame's entries.
-    fn begin(&mut self) {
+    pub(super) fn begin(&mut self) {
         self.staging.clear();
     }
 
     /// Append one entry, returning its dynamic offset.
-    fn push<T: Pod>(&mut self, value: &T) -> u32 {
+    pub(super) fn push<T: Pod>(&mut self, value: &T) -> u32 {
         let offset = self.staging.len() as u32;
         let bytes = bytemuck::bytes_of(value);
         self.staging.extend_from_slice(bytes);
-        self.staging
-            .resize(offset as usize + self.stride as usize, 0);
+        self.staging.resize(offset as usize + self.stride as usize, 0);
         offset
     }
 
-    fn upload(&mut self, gpu: &GpuDevice) -> Result<(), GpuError> {
+    pub(super) fn upload(&mut self, gpu: &GpuDevice) -> Result<(), GpuError> {
         if self.staging.is_empty() {
             return Ok(());
         }
@@ -66,7 +87,7 @@ impl UniformRing {
 }
 
 /// One pool's program uniform and curve texture.
-struct ProgramBinding {
+pub(super) struct ProgramBinding {
     buffer: acacia_gpu::api::Buffer,
     /// The program last uploaded, so an unchanged one is not re-sent.
     uploaded: Option<Box<GpuProgram>>,
@@ -122,7 +143,7 @@ impl ProgramBinding {
     }
 
     /// Upload `program` and `effect`'s curve rows where they changed.
-    fn update(
+    pub(super) fn update(
         &mut self,
         gpu: &GpuDevice,
         program: &GpuProgram,
@@ -177,51 +198,51 @@ impl ProgramBinding {
 
 /// What a pool's bind groups were built over; any change rebuilds them.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-struct BindKey {
-    ring: (usize, u64),
-    luts: u32,
-    records: (usize, u64),
-    mesh: Option<AssetId>,
+pub(super) struct BindKey {
+    pub(super) ring: (usize, u64),
+    pub(super) luts: u32,
+    pub(super) records: (usize, u64),
+    pub(super) mesh: Option<AssetId>,
 }
 
 /// The bind groups of one pool's kernels and draw.
-struct PoolBindGroups {
+pub(super) struct PoolBindGroups {
     /// Spawn (an emitter's own pool only).
-    spawn: Option<acacia_gpu::api::BindGroup>,
-    sim: Option<acacia_gpu::api::BindGroup>,
-    compact: Option<acacia_gpu::api::BindGroup>,
+    pub(super) spawn: Option<acacia_gpu::api::BindGroup>,
+    pub(super) sim: Option<acacia_gpu::api::BindGroup>,
+    pub(super) compact: Option<acacia_gpu::api::BindGroup>,
     /// Release from the parent's events (sub-emitter pools only).
-    release: Option<acacia_gpu::api::BindGroup>,
+    pub(super) release: Option<acacia_gpu::api::BindGroup>,
     /// Draw-order sort (sorted pools only).
-    sort: Option<SortBindGroups>,
+    pub(super) sort: Option<SortBindGroups>,
     /// The draw's `@group(3)`.
-    draw: acacia_gpu::api::BindGroup,
+    pub(super) draw: acacia_gpu::api::BindGroup,
 }
 
 /// A sorted pool's keys and write-back kernels' bind group, and the keyed
 /// sort's over its keys.
-struct SortBindGroups {
-    keys: acacia_gpu::api::BindGroup,
-    passes: acacia_gpu::api::BindGroup,
+pub(super) struct SortBindGroups {
+    pub(super) keys: acacia_gpu::api::BindGroup,
+    pub(super) passes: acacia_gpu::api::BindGroup,
 }
 
 /// One particle pool with its program and bind groups.
 pub(crate) struct PoolSlot {
     pub(crate) pool: ParticlePool,
-    program: ProgramBinding,
+    pub(super) program: ProgramBinding,
     /// The draw's [`GpuDrawEmitter`].
     draw: acacia_gpu::api::Buffer,
-    draw_uploaded: Option<GpuDrawEmitter>,
+    pub(super) draw_uploaded: Option<GpuDrawEmitter>,
     /// Entries sorted on the next sort pass (capacity for GPU pools, live count
     /// for CPU pools).
-    sort_count: u32,
+    pub(super) sort_count: u32,
     /// The pool's contents are stale (fresh, recycled or cleared) and must
     /// be emptied before its next step.
-    needs_clear: bool,
-    groups: Vec<(BindKey, PoolBindGroups)>,
+    pub(super) needs_clear: bool,
+    pub(super) groups: Vec<(BindKey, PoolBindGroups)>,
     group_copy: usize,
     /// The effect the pool last ran.
-    effect: Arc<CompiledEffect>,
+    pub(super) effect: Arc<CompiledEffect>,
 }
 
 /// Build the simulate and compact bind groups shared by main and child GPU pools.
@@ -269,7 +290,7 @@ fn build_sim_compact_groups(
 }
 
 impl PoolSlot {
-    fn new(
+    pub(super) fn new(
         gpu: &GpuDevice,
         pool: &mut BufferPool,
         layout: PoolLayout,
@@ -284,12 +305,7 @@ impl PoolSlot {
         layout: PoolLayout,
         effect: Arc<CompiledEffect>,
     ) -> Result<Self, GpuError> {
-        Self::new_with(
-            gpu,
-            ParticlePool::acquire_draw(gpu, pool, layout)?,
-            layout,
-            effect,
-        )
+        Self::new_with(gpu, ParticlePool::acquire_draw(gpu, pool, layout)?, layout, effect)
     }
 
     fn new_with(
@@ -317,19 +333,19 @@ impl PoolSlot {
         })
     }
 
-    fn groups(&self) -> Option<&PoolBindGroups> {
+    pub(super) fn groups(&self) -> Option<&PoolBindGroups> {
         self.groups.get(self.group_copy).map(|(_, groups)| groups)
     }
 
-    fn layout(&self) -> PoolLayout {
+    pub(super) fn layout(&self) -> PoolLayout {
         self.pool.layout
     }
 
-    fn capacity(&self) -> u32 {
+    pub(super) fn capacity(&self) -> u32 {
         self.pool.layout.capacity
     }
 
-    fn update_draw(&mut self, gpu: &GpuDevice, draw: GpuDrawEmitter) -> Result<(), GpuError> {
+    pub(super) fn update_draw(&mut self, gpu: &GpuDevice, draw: GpuDrawEmitter) -> Result<(), GpuError> {
         if self.draw_uploaded != Some(draw) {
             gpu.write_buffer(&self.draw, 0, bytemuck::bytes_of(&draw))?;
             self.draw_uploaded = Some(draw);
@@ -349,27 +365,21 @@ pub(crate) struct SlotBindings<'a> {
     pub no_mesh: &'a acacia_gpu::api::Buffer,
 }
 
-fn buffer_entry(
-    binding: u32,
-    buffer: &acacia_gpu::api::Buffer,
-) -> acacia_gpu::api::BindGroupEntry<'_> {
+pub(super) fn buffer_entry(binding: u32, buffer: &acacia_gpu::api::Buffer) -> acacia_gpu::api::BindGroupEntry<'_> {
     acacia_gpu::api::BindGroupEntry {
         binding,
         resource: buffer.as_entire_binding(),
     }
 }
 
-fn view_entry(
-    binding: u32,
-    view: &acacia_gpu::api::TextureView,
-) -> acacia_gpu::api::BindGroupEntry<'_> {
+pub(super) fn view_entry(binding: u32, view: &acacia_gpu::api::TextureView) -> acacia_gpu::api::BindGroupEntry<'_> {
     acacia_gpu::api::BindGroupEntry {
         binding,
         resource: acacia_gpu::api::BindingResource::TextureView(view),
     }
 }
 
-fn bind_group(
+pub(super) fn bind_group(
     gpu: &GpuDevice,
     label: &str,
     layout: &acacia_gpu::api::BindGroupLayout,
@@ -383,7 +393,7 @@ fn bind_group(
 }
 
 /// A pool's sources for its spawn or release kernel.
-enum PoolRole<'a> {
+pub(super) enum PoolRole<'a> {
     /// An emitter's own pool: spawns from `records`, samples `mesh`, records
     /// trigger events into `events`.
     Main {
@@ -400,7 +410,7 @@ enum PoolRole<'a> {
 
 impl PoolSlot {
     /// (Re)build the pool's bind groups when what they reference changed.
-    fn ensure_bind_groups(
+    pub(super) fn ensure_bind_groups(
         &mut self,
         gpu: &GpuDevice,
         shared: &SlotBindings<'_>,
@@ -424,11 +434,7 @@ impl PoolSlot {
             .iter()
             .position(|(bound, _)| bound.ring.0 == key.ring.0 && bound.records.0 == key.records.0)
             .unwrap_or(self.groups.len());
-        if self
-            .groups
-            .get(self.group_copy)
-            .is_some_and(|(bound, _)| *bound == key)
-        {
+        if self.groups.get(self.group_copy).is_some_and(|(bound, _)| *bound == key) {
             return Ok(());
         }
         let layouts = shared.layouts;
@@ -439,11 +445,7 @@ impl PoolSlot {
             resource: shared.ring.binding(STEP_BINDING_SIZE),
         };
         let (spawn, release, sim, compact) = match role {
-            PoolRole::Main {
-                records,
-                events,
-                mesh,
-            } => {
+            PoolRole::Main { records, events, mesh } => {
                 let dead = pool.dead.as_ref().expect("GPU main pool owns a dead list");
                 let spawn = bind_group(
                     gpu,
@@ -478,8 +480,7 @@ impl PoolSlot {
                         buffer_entry(6, shared.no_mesh),
                     ],
                 )?;
-                let (sim, compact) =
-                    build_sim_compact_groups(gpu, shared, pool, program, dead, shared.no_events)?;
+                let (sim, compact) = build_sim_compact_groups(gpu, shared, pool, program, dead, shared.no_events)?;
                 (None, Some(release), Some(sim), Some(compact))
             }
             PoolRole::Cpu => (None, None, None, None),
@@ -501,9 +502,7 @@ impl PoolSlot {
                         buffer_entry(4, &pool.indirect),
                     ],
                 )?,
-                passes: shared
-                    .keyed_sort
-                    .bind_group(gpu, &shared.ring.upload.buffer, keys)?,
+                passes: shared.keyed_sort.bind_group(gpu, &shared.ring.upload.buffer, keys)?,
             }),
             None => None,
         };
@@ -542,7 +541,7 @@ impl PoolSlot {
 
 /// A sub-emitter's pool, released at its parent's events.
 pub(crate) struct ChildSlot {
-    slot: PoolSlot,
+    pub(super) slot: PoolSlot,
 }
 
 /// Everything one GPU emitter holds on the device: its own pool, its spawn
@@ -550,31 +549,31 @@ pub(crate) struct ChildSlot {
 pub(crate) struct GpuEmitterSlot {
     /// The cap the emitter last asked for. The pool may hold fewer under the
     /// memory budget, or more once the cap was lowered (it drains instead).
-    requested: u32,
-    main: PoolSlot,
-    records: FrameUpload,
+    pub(super) requested: u32,
+    pub(super) main: PoolSlot,
+    pub(super) records: FrameUpload,
     /// Trigger events for the sub-emitters: `[birth, death, collision,
     /// capacity]`, then `capacity` events per kind.
-    events: acacia_gpu::api::Buffer,
+    pub(super) events: acacia_gpu::api::Buffer,
     /// Events each kind holds (`0` without sub-emitters).
-    events_capacity: u32,
-    children: Vec<Option<ChildSlot>>,
+    pub(super) events_capacity: u32,
+    pub(super) children: Vec<Option<ChildSlot>>,
     /// The emitter clear generation the pools last matched.
-    clear_generation: u32,
+    pub(super) clear_generation: u32,
     /// The plan frame last executed ([`GpuFramePlan::frame`]).
-    last_frame: u64,
+    pub(super) last_frame: u64,
     /// The mesh the spawn kernel samples (`MeshSurface`), if any.
-    mesh: Option<AssetId>,
+    pub(super) mesh: Option<AssetId>,
     /// Device bytes the slot accounts against the budget.
-    bytes: u64,
+    pub(super) bytes: u64,
     /// Depth collision state, for an effect that collides with the depth
     /// buffer.
-    collision: Option<CollisionSlot>,
+    pub(super) collision: Option<CollisionSlot>,
 }
 
 /// Events capacity per kind for an emitter of `capacity` particles that
 /// releases sub-emitters (`0` when it releases none).
-fn events_capacity(capacity: u32, effect: &CompiledEffect) -> u32 {
+pub(super) fn events_capacity(capacity: u32, effect: &CompiledEffect) -> u32 {
     if effect.sub_emitters.is_empty() {
         0
     } else {
@@ -582,7 +581,7 @@ fn events_capacity(capacity: u32, effect: &CompiledEffect) -> u32 {
     }
 }
 
-fn events_bytes(capacity: u32) -> u64 {
+pub(super) fn events_bytes(capacity: u32) -> u64 {
     (EVENT_BASE + EVENT_KINDS * u64::from(capacity) * EVENT_WORDS) * 4
 }
 
@@ -602,10 +601,7 @@ pub(crate) fn child_layout(child: &CompiledEffect) -> PoolLayout {
 
 /// What an emitter of `effect` costs at a given capacity of its own pool,
 /// sub-emitter pools included.
-pub(crate) fn storage_cost(
-    effect: &CompiledEffect,
-    children: &[Option<Arc<CompiledEffect>>],
-) -> StorageCost {
+pub(crate) fn storage_cost(effect: &CompiledEffect, children: &[Option<Arc<CompiledEffect>>]) -> StorageCost {
     let layout = pool_layout(effect, 1);
     let events = if effect.sub_emitters.is_empty() {
         0

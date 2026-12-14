@@ -1,18 +1,37 @@
+use std::collections::HashSet;
+
+use acacia_ecs::world::World;
+use acacia_gpu::{GpuDevice, GpuError};
+use acacia_render::keyed_sort::KeyedSortLayout;
+
+use crate::emitter::ParticleBackend;
+use crate::mesh_source::MeshSampleDataCache;
+
+use super::compute::{EmitterFrame, FrameCameras, GpuEmitterId};
+use super::cpu::{CpuDeviceState, CpuSortScript, CpuStaging, prepare_cpu_frames};
+use super::pipelines::VfxGpuPipelines;
+#[cfg(not(target_arch = "wasm32"))]
+use super::readback::submit_with_readback;
+use super::registry::emitter_mut;
+use super::schedule::{SlotInputs, SlotScript, prepare_slot};
+use super::slot::{BindKey, GpuEmitterSlot, PoolBindGroups, PoolRole, PoolSlot, SlotBindings};
+use super::state::{GpuDrawList, GpuParticleState};
+
 // ---------------------------------------------------------------------------
 // The per-frame executor: one encoder, one submission
 // ---------------------------------------------------------------------------
 
 /// Threads per workgroup of every particle kernel.
-const WORKGROUP_SIZE: u32 = 64;
+pub(super) const WORKGROUP_SIZE: u32 = 64;
 
-fn workgroups(threads: u32) -> u32 {
+pub(super) fn workgroups(threads: u32) -> u32 {
     threads.div_ceil(WORKGROUP_SIZE)
 }
 
 /// Run every collected emitter's frame on the device: reconcile the slots,
 /// record each slot's work, upload the ring, bind, encode, submit, and
 /// publish the draws.
-fn run_frames(
+pub(super) fn run_frames(
     world: &mut World,
     gpu: &GpuDevice,
     state: &mut GpuParticleState,
@@ -21,12 +40,7 @@ fn run_frames(
     draws: &mut GpuDrawList,
 ) {
     let live: HashSet<GpuEmitterId> = frames.iter().map(|frame| frame.id).collect();
-    let gone: Vec<GpuEmitterId> = state
-        .slots
-        .keys()
-        .copied()
-        .filter(|id| !live.contains(id))
-        .collect();
+    let gone: Vec<GpuEmitterId> = state.slots.keys().copied().filter(|id| !live.contains(id)).collect();
     for id in gone {
         state.release(id);
     }
@@ -58,9 +72,7 @@ fn run_frames(
             budget.gpu_budget_bytes
         });
     let cameras = FrameCameras::of(world);
-    let mut mesh_cache = world
-        .remove_resource::<MeshSampleDataCache>()
-        .unwrap_or_default();
+    let mut mesh_cache = world.remove_resource::<MeshSampleDataCache>().unwrap_or_default();
     state.ring.begin();
     let mut scripts = Vec::with_capacity(frames.len());
     {
@@ -90,7 +102,15 @@ fn run_frames(
             cpu: &mut state.cpu,
             meshes: &mut state.draw_meshes,
         };
-        prepare_cpu_frames(world, gpu, &mut cpu_state, &staging.jobs, cameras, draws, &mut cpu_sorts);
+        prepare_cpu_frames(
+            world,
+            gpu,
+            &mut cpu_state,
+            &staging.jobs,
+            cameras,
+            draws,
+            &mut cpu_sorts,
+        );
     }
 
     if scripts.is_empty() && staging.jobs.is_empty() {
@@ -101,13 +121,11 @@ fn run_frames(
         .iter()
         .filter(|job| job.main.is_some() || !job.children.is_empty())
         .map(|job| job.id);
-    if let Err(error) = state.ring.upload(gpu).and_then(|()| {
-        bind_slots(
-            gpu,
-            state,
-            scripts.iter().map(|script| script.id).chain(cpu_ids),
-        )
-    }) {
+    if let Err(error) = state
+        .ring
+        .upload(gpu)
+        .and_then(|()| bind_slots(gpu, state, scripts.iter().map(|script| script.id).chain(cpu_ids)))
+    {
         tracing::warn!(%error, "failed to bind the GPU particle frame");
         return;
     }
@@ -128,7 +146,7 @@ fn run_frames(
 }
 
 /// (Re)build the bind groups of every slot that runs or draws this frame.
-fn bind_slots(
+pub(super) fn bind_slots(
     gpu: &GpuDevice,
     state: &mut GpuParticleState,
     ids: impl IntoIterator<Item = GpuEmitterId>,
@@ -162,12 +180,8 @@ fn bind_slots(
                 };
                 slot.main.ensure_bind_groups(gpu, &shared, role, key)?;
                 for child in slot.children.iter_mut().flatten() {
-                    let role = PoolRole::Child {
-                        events: &slot.events,
-                    };
-                    child
-                        .slot
-                        .ensure_bind_groups(gpu, &shared, role, BindKey::default())?;
+                    let role = PoolRole::Child { events: &slot.events };
+                    child.slot.ensure_bind_groups(gpu, &shared, role, BindKey::default())?;
                 }
             }
             ParticleBackend::Cpu => {
@@ -233,29 +247,11 @@ fn encode_slot(
     let capacity = slot.capacity();
     if let Some(grow) = &script.grow {
         // The moved particles' alive and free lists, before anything spawns.
-        dispatch(
-            pass,
-            &pipelines.compact_reset,
-            compact,
-            grow.compact,
-            1,
-        );
-        dispatch(
-            pass,
-            &pipelines.compact,
-            compact,
-            grow.compact,
-            capacity,
-        );
+        dispatch(pass, &pipelines.compact_reset, compact, grow.compact, 1);
+        dispatch(pass, &pipelines.compact, compact, grow.compact, capacity);
     }
     if let Some(offset) = script.clear {
-        dispatch(
-            pass,
-            &pipelines.compact_clear,
-            compact,
-            offset,
-            capacity,
-        );
+        dispatch(pass, &pipelines.compact_clear, compact, offset, capacity);
     }
     for &(offset, spawn) in &script.steps {
         if let Some(spawn_group) = groups.spawn.as_ref().filter(|_| spawn > 0) {
@@ -276,13 +272,7 @@ fn encode_slot(
         };
         let capacity = pool.slot.capacity();
         if let Some(offset) = child.clear {
-            dispatch(
-                pass,
-                &pipelines.compact_clear,
-                child_compact,
-                offset,
-                capacity,
-            );
+            dispatch(pass, &pipelines.compact_clear, child_compact, offset, capacity);
         }
         let Some((offset, threads)) = child.step else {
             continue;
@@ -314,7 +304,7 @@ fn encode_sorts(
     }
 }
 
-fn encode_pool_sort(
+pub(super) fn encode_pool_sort(
     pass: &mut acacia_gpu::api::ComputePass<'_>,
     pipelines: &VfxGpuPipelines,
     pool: &PoolSlot,

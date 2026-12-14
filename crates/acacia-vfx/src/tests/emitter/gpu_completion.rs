@@ -1,4 +1,5 @@
 use super::*;
+use crate::emitter::runtime::{ParticleSystemComponent, ParticleSystemExt};
 
 pub(super) fn submit(emitter: &mut GpuEmitter, plan: GpuFramePlan) {
     let steps: Vec<f32> = plan.steps.iter().map(|step| step.dt).collect();

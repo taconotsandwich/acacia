@@ -275,3 +275,90 @@ fn shape_draws_are_a_pure_function_of_the_particle_seed() {
     let arc = with_options(EmitterShapeDesc::Circle { radius: 1.0 }, &options);
     assert!(arc.is_plain(), "a full arc is the plain shape");
 }
+
+#[test]
+fn rotation_only_and_scale_only_options_mark_shape_as_placed() {
+    let rotated = with_options(
+        EmitterShapeDesc::Edge { length: 1.0 },
+        &ShapeOptions {
+            rotation: Vec3::new(0.0, 0.0, FRAC_PI_2),
+            ..Default::default()
+        },
+    );
+    assert!(!rotated.is_plain());
+    let (_, direction) = rotated.sample_2d(ParticleRandom::new(1));
+    assert!((direction - Vec2::NEG_X).length() < 1e-5, "{direction}");
+
+    let scaled = with_options(
+        EmitterShapeDesc::Sphere { radius: 1.0 },
+        &ShapeOptions {
+            emit_from: EmitFrom::Shell,
+            scale: Vec3::splat(2.0),
+            ..Default::default()
+        },
+    );
+    assert!(!scaled.is_plain());
+    let (position, _) = scaled.sample_3d(ParticleRandom::new(1), None);
+    assert!((position.length() - 2.0).abs() < 1e-4, "{position}");
+}
+
+#[test]
+fn zero_randomize_direction_preserves_degenerate_mesh_direction() {
+    #[derive(Debug)]
+    struct DegenerateMesh;
+    impl crate::mesh_source::SurfaceSamples for DegenerateMesh {
+        fn sample(&self, _: [f32; 3]) -> (Vec3, Vec3) {
+            (Vec3::ZERO, Vec3::ZERO)
+        }
+        fn gpu_triangles(&self) -> Vec<crate::mesh_source::MeshTriangleGpu> {
+            Vec::new()
+        }
+    }
+
+    let shape = with_options(
+        EmitterShapeDesc::MeshSurface {
+            mesh: crate::effect::MeshRef::new(AssetId::new()),
+        },
+        &ShapeOptions {
+            offset: Vec3::X,
+            randomize_direction: 0.0,
+            ..Default::default()
+        },
+    );
+    let (position, direction) = shape.sample_3d(ParticleRandom::new(7), Some(&DegenerateMesh));
+    assert_eq!(position, Vec3::X);
+    assert_eq!(direction, Vec3::ZERO);
+}
+
+#[test]
+fn randomized_point_direction_matches_randomize_channel() {
+    let shape = with_options(
+        EmitterShapeDesc::Point,
+        &ShapeOptions {
+            randomize_direction: 0.5,
+            ..Default::default()
+        },
+    );
+    let random = ParticleRandom::new(particle_seed(0x5eed, 0));
+    let base = random.unit_sphere(0x41, 0x42);
+    let other = random.unit_sphere(channel::RANDOMIZE_DIRECTION, channel::RANDOMIZE_DIRECTION + 1);
+    let expected = base.lerp(other, 0.5).normalize_or(other);
+    let (position, direction) = shape.sample_3d(random, None);
+    assert_eq!(position, Vec3::ZERO);
+    assert_eq!(direction, expected);
+}
+
+#[test]
+fn rectangle_samples_both_positive_and_negative_coordinates() {
+    let shape = plain(EmitterShapeDesc::Rectangle {
+        half_extents: Vec2::new(3.0, 5.0),
+    });
+    let mut neg_x = false;
+    let mut neg_y = false;
+    for random in draws(200) {
+        let (position, _) = shape.sample_2d(random);
+        neg_x |= position.x < 0.0;
+        neg_y |= position.y < 0.0;
+    }
+    assert!(neg_x && neg_y, "neg_x={neg_x} neg_y={neg_y}");
+}

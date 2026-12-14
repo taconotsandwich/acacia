@@ -1,3 +1,10 @@
+use crate::compiled::CompiledEffect;
+use crate::effect::ParticleEffect;
+use crate::emitter::ParticleBackend;
+use crate::events::{CollisionMode, ParticleDimension};
+
+use super::{Checker, Diagnostic, EffectReport, validate_effect};
+
 // ---------------------------------------------------------------------------
 // Backend capabilities
 // ---------------------------------------------------------------------------
@@ -124,12 +131,9 @@ fn uses_collision_events(effect: &ParticleEffect) -> bool {
 /// one about the target as a whole names `backend`.
 pub fn validate_effect_for(effect: &ParticleEffect, target: ValidationTarget) -> EffectReport {
     let mut report = validate_effect(effect);
-    let compiled = (target.backend == ParticleBackend::Gpu)
-        .then(|| crate::compiled::CompiledEffect::compile(effect));
+    let compiled = (target.backend == ParticleBackend::Gpu).then(|| crate::compiled::CompiledEffect::compile(effect));
     let compiled = compiled.as_ref();
-    report
-        .diagnostics
-        .extend(capability_errors(effect, compiled, target));
+    report.diagnostics.extend(capability_errors(effect, compiled, target));
     report
 }
 
@@ -163,11 +167,7 @@ pub(crate) fn capability_errors(
 }
 
 /// Whether the effect fits the GPU kernels' fixed-size program.
-fn program_limits(
-    checker: &mut Checker<'_>,
-    compiled: Option<&CompiledEffect>,
-    dimension: ParticleDimension,
-) {
+fn program_limits(checker: &mut Checker<'_>, compiled: Option<&CompiledEffect>, dimension: ParticleDimension) {
     use crate::gpu::{GpuProgram, ProgramOverflow, ProgramRole};
     let Some(compiled) = compiled else {
         return;

@@ -1,5 +1,5 @@
 use super::*;
-use crate::simulate::StepInputs;
+use crate::simulate::core::StepInputs;
 
 type CpuEmitter = crate::test_support::components::TestCpuSystem;
 type GpuEmitter = crate::test_support::components::TestGpuSystem;

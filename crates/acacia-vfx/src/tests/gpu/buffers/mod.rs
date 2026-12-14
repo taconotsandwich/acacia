@@ -189,12 +189,13 @@ fn pool_key_distinguishes_size_and_usage() {
 mod cpu_draw {
     use super::*;
     use crate::effect::{RenderMode, SortMode};
+    use crate::render_gpu::compute::{FrameCamera, FrameCameras};
     use crate::render_gpu::cpu as render_cpu;
     use crate::render_gpu::cpu::{CpuDeviceState, CpuEmitterSlot};
+    use crate::render_gpu::inspect::{read_back, words};
+    use crate::render_gpu::slot::{PoolSlot, UniformRing};
+    use crate::render_gpu::state::{CpuRenderState, DrawMeshCache, GpuDrawList};
     use crate::render_gpu::tests::cpu_tests::{buffer_spec, compiled_with, emitter_id, gpu_particle};
-    use crate::render_gpu::{
-        CpuRenderState, DrawMeshCache, FrameCamera, FrameCameras, GpuDrawList, PoolSlot, UniformRing, read_back, words,
-    };
     use acacia_ecs::world::World;
     use glam::{Mat4, Vec3};
 
@@ -504,8 +505,10 @@ mod async_pipelines {
     use acacia_render::target_settings::RenderTargetSettings;
     use acacia_shader::{ShaderLibrary, ShaderVariantCache};
 
-    use crate::render::{GpuPipelinesState, VfxRenderResources, gpu_emitter_bind_group_layout};
-    use crate::render_gpu::{GpuParticlesUnavailable, take_gpu_state};
+    use crate::render::gpu_draw::{GpuPipelinesState, gpu_emitter_bind_group_layout};
+    use crate::render::resources::VfxRenderResources;
+    use crate::render_gpu::compute::take_gpu_state;
+    use crate::render_gpu::state::GpuParticlesUnavailable;
 
     fn gpu_shader_library(gpu: &acacia_gpu::GpuDevice) -> ShaderLibrary {
         let backend = match gpu.backend().id {

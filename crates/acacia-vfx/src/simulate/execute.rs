@@ -1,3 +1,18 @@
+use glam::Vec3;
+
+use crate::buffer::ParticleBuffer;
+use crate::compiled::CompiledEffect;
+use crate::compiled::ops::{Op, sheet_frame};
+use crate::compiled::values::EvalContext;
+use crate::emitter::core::StepScratch;
+use crate::events::kit::ParticleEvents;
+use crate::events::{CollisionConfig, CollisionProvider};
+use crate::random::ParticleRandom;
+use crate::space::{SimFrame, SimVec};
+
+use super::collision::bounce;
+use super::core::finite;
+
 // ---------------------------------------------------------------------------
 // Op execution, integration and retirement
 // ---------------------------------------------------------------------------
@@ -175,11 +190,7 @@ pub(crate) fn run_ops<V: SimVec>(
                     }
                 }
             }
-            Op::TextureSheet {
-                grid,
-                frame,
-                cycles,
-            } => {
+            Op::TextureSheet { grid, frame, cycles } => {
                 if let Some(custom) = lanes.custom_data.as_deref_mut() {
                     let frames = grid.x.saturating_mul(grid.y).max(1);
                     for i in 0..count {
@@ -222,11 +233,7 @@ pub(crate) fn integrate<V: SimVec, E: ParticleEvents>(
             continue;
         };
         if config.response {
-            let (position, velocity) = bounce(
-                &hit,
-                frame.vector_to_world(lanes.velocity[i]).to_vec3(),
-                config,
-            );
+            let (position, velocity) = bounce(&hit, frame.vector_to_world(lanes.velocity[i]).to_vec3(), config);
             lanes.position[i] = frame.point_from_world(V::from_vec3(position));
             lanes.velocity[i] = frame.vector_from_world(V::from_vec3(velocity));
             let lifetime_loss = config.lifetime_loss.clamp(0.0, 1.0);

@@ -1,3 +1,12 @@
+use glam::Vec4;
+
+use crate::buffer::{MAX_PARTICLE_CAPACITY, ParticleInit};
+use crate::events::kit::ParticleEvents;
+use crate::random::particle_seed;
+use crate::space::SimVec;
+
+use super::core::EmitterCore;
+
 // ---------------------------------------------------------------------------
 // Per-particle read and write (CPU backend)
 // ---------------------------------------------------------------------------
@@ -75,9 +84,7 @@ impl<V: SimVec, E: ParticleEvents> EmitterCore<V, E> {
         I::IntoIter: ExactSizeIterator,
     {
         let particles = particles.into_iter();
-        let wanted = particles
-            .len()
-            .min(capacity.min(MAX_PARTICLE_CAPACITY) as usize);
+        let wanted = particles.len().min(capacity.min(MAX_PARTICLE_CAPACITY) as usize);
         self.particles.reserve_total(wanted as u32);
         let alive = self.particles.count() as usize;
         self.particles.clear();

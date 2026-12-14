@@ -6,7 +6,8 @@ use glam::{UVec2, Vec3, Vec4};
 
 use crate::events::CollisionMode;
 use crate::sub_emitter::SubEmitterEvent;
-use crate::value::{ParticleColor, ParticleValue, RandomMode};
+use crate::value::color::ParticleColor;
+use crate::value::{ParticleValue, RandomMode};
 use acacia_curve::Curve;
 
 fn decode(text: &str) -> Result<ParticleEffect, EffectDecodeError> {

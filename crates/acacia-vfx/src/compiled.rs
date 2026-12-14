@@ -11,29 +11,22 @@ use std::collections::HashMap;
 use std::sync::{Arc, Weak};
 
 use acacia_core::{AssetId, Resource};
-use glam::{EulerRot, Quat, UVec2, Vec2, Vec3, Vec4};
+use glam::Vec4;
 
 use crate::budget::CullingConfig;
 use crate::buffer::TRAIL_SAMPLES;
-use crate::effect::{
-    EmitFrom, EmitterShapeDesc, InheritModeDesc, ModifierDesc, ParticleEffect, RenderConfig, RenderMode, ShapeOptions,
-    SimulationSpace, SubEmitterDesc,
-};
-use crate::events::{CollisionConfig, CollisionMode, EventConfig, ParticleDimension};
+use crate::effect::{ParticleEffect, RenderConfig, RenderMode, SimulationSpace, SubEmitterDesc};
+use crate::events::{CollisionConfig, CollisionMode, EventConfig};
 use crate::lod::LodConfig;
-use crate::mesh_source::SurfaceSamples;
 use crate::parameters::{ParameterDecl, value_to_vec4};
-use crate::random::{ParticleRandom, channel};
-use crate::space::SimVec;
 use crate::sub_emitter::{AuthoredEvents, authored_events};
-use crate::validate::{EffectReport, ValidationTarget, capability_errors, validate_effect};
-use crate::value::{ParticleColor, ParticleValue, RandomMode, ValueType};
-use acacia_curve::Curve;
+use crate::validate::capability::{ValidationTarget, capability_errors};
+use crate::validate::{EffectReport, validate_effect};
 
-include!("compiled/lut.rs");
-include!("compiled/values.rs");
-include!("compiled/shape.rs");
-include!("compiled/ops.rs");
+use self::lut::LutAtlas;
+use self::ops::{CompiledOps, Op};
+use self::shape::CompiledShape;
+use self::values::{CompiledColor, CompiledValue};
 
 /// When and how much an effect emits.
 #[derive(Debug, Clone, PartialEq)]
@@ -285,6 +278,10 @@ impl CompiledEffectCache {
     }
 }
 
+pub(super) mod lut;
+pub(super) mod ops;
+pub(super) mod shape;
 #[cfg(test)]
 #[path = "tests/compiled/mod.rs"]
 mod tests;
+pub(super) mod values;

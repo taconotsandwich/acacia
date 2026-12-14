@@ -21,7 +21,7 @@
 use acacia_api_desc as desc;
 use acacia_node::NodeComponentRegistry;
 
-use crate::emitter::ParticleSystemComponent;
+use crate::emitter::runtime::ParticleSystemComponent;
 
 macro_rules! enum_field {
     ($name:expr, $display_name:expr, $variants:expr $(,)?) => {

@@ -1,13 +1,37 @@
+use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
+
+use acacia_core::{AssetId, Resource};
+use acacia_ecs::world::World;
+use acacia_gpu::GpuDevice;
+use acacia_shader::{ShaderError, ShaderLibrary};
+use glam::Vec3;
+
+use crate::compiled::CompiledEffect;
+use crate::effect::RenderMode;
+use crate::emitter::ParticleBackend;
+use crate::geometry::VfxGeometryVertex;
+use crate::gpu::program::{EVENT_BASE, EVENT_CAPACITY};
+use crate::gpu::{BudgetState, BufferPool};
+use crate::mesh_source::{SurfaceSamples, VfxMeshSource, resolve_mesh_geometry};
+
+use super::compute::GpuEmitterId;
+use super::cpu::CpuEmitterSlot;
+use super::pipelines::VfxGpuPipelines;
+#[cfg(not(target_arch = "wasm32"))]
+use super::readback::AliveReadback;
+use super::slot::{GpuEmitterSlot, PoolSlot, UniformRing};
+
 // ---------------------------------------------------------------------------
 // Device state kept across frames
 // ---------------------------------------------------------------------------
 
 /// Indices of one trail ribbon: `TRAIL_SAMPLES - 1` segments of two
 /// triangles over the ribbon's `2 * TRAIL_SAMPLES` vertices (`vs_trail`).
-const TRAIL_INDEX_COUNT: u32 = (crate::buffer::TRAIL_SAMPLES as u32 - 1) * 6;
+pub(super) const TRAIL_INDEX_COUNT: u32 = (crate::buffer::TRAIL_SAMPLES as u32 - 1) * 6;
 
 /// The trail ribbon's index list: segment `j` joins samples `j` and `j + 1`.
-fn trail_indices() -> Vec<u16> {
+pub(super) fn trail_indices() -> Vec<u16> {
     (0..crate::buffer::TRAIL_SAMPLES as u16 - 1)
         .flat_map(|j| {
             let inner = 2 * j;
@@ -17,9 +41,9 @@ fn trail_indices() -> Vec<u16> {
 }
 
 /// A `MeshSurface` shape's triangles, uploaded once per mesh.
-struct SpawnMesh {
-    buffer: acacia_gpu::api::Buffer,
-    triangles: u32,
+pub(super) struct SpawnMesh {
+    pub(super) buffer: acacia_gpu::api::Buffer,
+    pub(super) triangles: u32,
 }
 
 /// A `Mesh` render mode's geometry, uploaded once per mesh.
@@ -45,9 +69,7 @@ impl GpuDrawShape {
     pub(crate) fn of(effect: &CompiledEffect, mesh_source: bool) -> Self {
         match effect.render.mode {
             RenderMode::Trail => Self::Trail,
-            RenderMode::Mesh if mesh_source && !effect.render.mesh.is_nil() => {
-                Self::Mesh(effect.render.mesh.id())
-            }
+            RenderMode::Mesh if mesh_source && !effect.render.mesh.is_nil() => Self::Mesh(effect.render.mesh.id()),
             _ => Self::Billboard,
         }
     }
@@ -87,7 +109,7 @@ pub(crate) struct GpuDrawBinding<'a> {
 
 /// CPU-simulated emitters' device state and scratch buffers.
 #[derive(Default)]
-pub(super) struct CpuRenderState {
+pub(crate) struct CpuRenderState {
     pub slots: HashMap<GpuEmitterId, CpuEmitterSlot>,
     pub alive_scratch: Vec<u32>,
     pub warned_meshless: HashSet<AssetId>,
@@ -95,7 +117,7 @@ pub(super) struct CpuRenderState {
 
 /// Uploaded geometry of `Mesh` particle draws, cached per mesh asset.
 #[derive(Default)]
-pub(super) struct DrawMeshCache {
+pub(crate) struct DrawMeshCache {
     meshes: HashMap<AssetId, DrawMesh>,
 }
 
@@ -144,13 +166,11 @@ impl DrawMeshCache {
         self.meshes.get(&mesh)
     }
 
-    pub(super) fn index_count(&mut self, gpu: &GpuDevice, world: &World, effect: &CompiledEffect) -> u32 {
+    pub(crate) fn index_count(&mut self, gpu: &GpuDevice, world: &World, effect: &CompiledEffect) -> u32 {
         match GpuDrawShape::of(effect, world.get_resource::<VfxMeshSource>().is_some()) {
             GpuDrawShape::Billboard => 6,
             GpuDrawShape::Trail => TRAIL_INDEX_COUNT,
-            GpuDrawShape::Mesh(mesh) => self
-                .draw_mesh(gpu, world, mesh)
-                .map_or(0, |mesh| mesh.index_count),
+            GpuDrawShape::Mesh(mesh) => self.draw_mesh(gpu, world, mesh).map_or(0, |mesh| mesh.index_count),
         }
     }
 
@@ -162,22 +182,22 @@ impl DrawMeshCache {
 /// Every GPU emitter's device state, the kernels that run it, and the shared
 /// buffers they bind. Created once a device and the baked kernels exist.
 pub(crate) struct GpuParticleState {
-    pipelines: VfxGpuPipelines,
-    slots: HashMap<GpuEmitterId, GpuEmitterSlot>,
-    cpu: CpuRenderState,
-    pool: BufferPool,
-    ring: UniformRing,
+    pub(super) pipelines: VfxGpuPipelines,
+    pub(super) slots: HashMap<GpuEmitterId, GpuEmitterSlot>,
+    pub(super) cpu: CpuRenderState,
+    pub(super) pool: BufferPool,
+    pub(super) ring: UniformRing,
     /// Bound as the events of a pool that records none.
-    no_events: acacia_gpu::api::Buffer,
+    pub(super) no_events: acacia_gpu::api::Buffer,
     /// Bound as the mesh of a pool that samples none.
-    no_mesh: acacia_gpu::api::Buffer,
-    spawn_meshes: HashMap<AssetId, SpawnMesh>,
-    draw_meshes: DrawMeshCache,
+    pub(super) no_mesh: acacia_gpu::api::Buffer,
+    pub(super) spawn_meshes: HashMap<AssetId, SpawnMesh>,
+    pub(super) draw_meshes: DrawMeshCache,
     trail_indices: acacia_gpu::api::Buffer,
     #[cfg(not(target_arch = "wasm32"))]
-    readback: AliveReadback,
+    pub(super) readback: AliveReadback,
     /// Emitters already warned about not fitting the memory budget.
-    rejected: HashSet<GpuEmitterId>,
+    pub(super) rejected: HashSet<GpuEmitterId>,
 }
 
 impl Resource for GpuParticleState {}
@@ -189,7 +209,7 @@ pub(crate) struct GpuParticlesUnavailable;
 impl Resource for GpuParticlesUnavailable {}
 
 impl GpuParticleState {
-    fn new(gpu: &GpuDevice, shaders: &ShaderLibrary) -> Result<Self, ShaderError> {
+    pub(super) fn new(gpu: &GpuDevice, shaders: &ShaderLibrary) -> Result<Self, ShaderError> {
         let pipelines = VfxGpuPipelines::new(gpu, shaders)?;
         let mut header = [0u32; EVENT_BASE as usize];
         header[EVENT_CAPACITY as usize] = 0;
@@ -231,7 +251,7 @@ impl GpuParticleState {
         self.slots.values().map(GpuEmitterSlot::bytes).sum()
     }
 
-    fn budget_state(&self, budget_bytes: u64) -> BudgetState {
+    pub(super) fn budget_state(&self, budget_bytes: u64) -> BudgetState {
         BudgetState {
             budget_bytes,
             used_bytes: self.used_bytes(),
@@ -240,14 +260,14 @@ impl GpuParticleState {
     }
 
     /// Return `id`'s pools to the warm pool.
-    fn release(&mut self, id: GpuEmitterId) {
+    pub(super) fn release(&mut self, id: GpuEmitterId) {
         if let Some(slot) = self.slots.remove(&id) {
             slot.release(&mut self.pool);
         }
     }
 
     /// The `MeshSurface` triangles of `mesh`, uploaded on first use.
-    fn spawn_mesh(
+    pub(super) fn spawn_mesh(
         &mut self,
         gpu: &GpuDevice,
         mesh: AssetId,
@@ -276,7 +296,7 @@ impl GpuParticleState {
 
     /// Indices one particle of `effect` draws (`indirect_args[0]`); `0`
     /// while a `Mesh` draw's mesh loads.
-    fn index_count(&mut self, gpu: &GpuDevice, world: &World, effect: &CompiledEffect) -> u32 {
+    pub(super) fn index_count(&mut self, gpu: &GpuDevice, world: &World, effect: &CompiledEffect) -> u32 {
         self.draw_meshes.index_count(gpu, world, effect)
     }
 
@@ -287,7 +307,7 @@ impl GpuParticleState {
     }
 
     /// Lookup one pool (GPU or CPU) for drawing or camera sorting.
-    fn pool_slot(&self, id: GpuEmitterId, sub: Option<u32>) -> Option<&PoolSlot> {
+    pub(super) fn pool_slot(&self, id: GpuEmitterId, sub: Option<u32>) -> Option<&PoolSlot> {
         let index = sub.map(|sub| sub as usize);
         match id.backend {
             ParticleBackend::Gpu => {
@@ -309,11 +329,7 @@ impl GpuParticleState {
 
     /// What the render pass binds to draw `id`'s pool (`sub`: one of its
     /// sub-emitters').
-    pub(crate) fn draw_binding(
-        &self,
-        id: GpuEmitterId,
-        sub: Option<u32>,
-    ) -> Option<GpuDrawBinding<'_>> {
+    pub(crate) fn draw_binding(&self, id: GpuEmitterId, sub: Option<u32>) -> Option<GpuDrawBinding<'_>> {
         let pool = self.pool_slot(id, sub)?;
         Some(GpuDrawBinding {
             bind_group: &pool.groups()?.draw,

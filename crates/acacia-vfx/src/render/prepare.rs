@@ -1,3 +1,18 @@
+use std::sync::Arc;
+
+use acacia_ecs::world::World;
+use acacia_gpu::GpuDevice;
+use acacia_shader::ShaderVariantCache;
+use bytemuck::Zeroable;
+
+use crate::render_gpu::state::GpuParticleState;
+
+use super::registry::VfxViewRegistry;
+use super::resources::VfxRenderResources;
+use super::scratch::VfxInstancePrepScratch;
+use super::targets::VfxViewUniform;
+use super::view::{VfxViewBuffer, VfxViewEntry, target_formats, upload_view};
+
 /// Build [`VfxRenderResources`] lazily or when the output format changes.
 /// Silent no-op without a `GpuDevice`.
 pub fn prepare_vfx_render_resources_system(world: &mut World) {
@@ -41,13 +56,16 @@ pub fn prepare_vfx_view_uniform_system(world: &mut World) {
         .unwrap_or_else(|| VfxViewBuffer::new(&layout));
     if let Some(registry) = world.get_resource::<VfxViewRegistry>() {
         for registered in &registry.entries {
-            let entry = view.entries.entry(registered.dimension).or_insert_with(|| VfxViewEntry {
-                buffer: acacia_gpu::StreamedBuffer::new(
-                    "acacia.particles.view_uniform",
-                    acacia_rhi::BufferUsages::UNIFORM,
-                ),
-                bind_group: None,
-            });
+            let entry = view
+                .entries
+                .entry(registered.dimension)
+                .or_insert_with(|| VfxViewEntry {
+                    buffer: acacia_gpu::StreamedBuffer::new(
+                        "acacia.particles.view_uniform",
+                        acacia_rhi::BufferUsages::UNIFORM,
+                    ),
+                    bind_group: None,
+                });
             let uniform = (registered.descriptor.uniform)(world)
                 .or_else(|| entry.bind_group.is_none().then(VfxViewUniform::zeroed));
             if let Some(uniform) = uniform {
@@ -71,9 +89,7 @@ pub fn prepare_vfx_instances_system(world: &mut World) {
         return;
     };
 
-    let mut scratch = world
-        .remove_resource::<VfxInstancePrepScratch>()
-        .unwrap_or_default();
+    let mut scratch = world.remove_resource::<VfxInstancePrepScratch>().unwrap_or_default();
     scratch.begin_frame();
     if let Some(registry) = world.get_resource::<VfxViewRegistry>() {
         for view in &registry.entries {

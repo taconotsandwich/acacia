@@ -13,7 +13,11 @@
 use bytemuck::{Pod, Zeroable};
 use glam::{Quat, Vec3, Vec4};
 
-use crate::compiled::{CompiledColor, CompiledEffect, CompiledShape, CompiledValue, LUT_WIDTH, Op, ShapeForm};
+use crate::compiled::CompiledEffect;
+use crate::compiled::lut::LUT_WIDTH;
+use crate::compiled::ops::Op;
+use crate::compiled::shape::{CompiledShape, ShapeForm};
+use crate::compiled::values::{CompiledColor, CompiledValue};
 use crate::effect::{EmitFrom, SortMode};
 use crate::value::ValueType;
 

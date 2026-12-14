@@ -1,4 +1,6 @@
 use super::*;
+use crate::emitter::control::StopBehavior;
+use crate::emitter::runtime::ParticleSystemExt;
 
 fn effect_with_cap(max_particles: u32) -> ParticleEffect {
     let mut effect = crate::test_support::rate_effect(0.0, 100.0);

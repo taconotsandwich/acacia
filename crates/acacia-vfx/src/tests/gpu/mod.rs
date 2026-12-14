@@ -54,7 +54,7 @@ fn wgsl_structs_match_their_rust_layouts() {
         ("SortKeys", std::mem::size_of::<GpuSortKeys>()),
         (
             "CollisionStep",
-            std::mem::size_of::<crate::render_gpu::GpuCollisionStep>(),
+            std::mem::size_of::<crate::render_gpu::collision::GpuCollisionStep>(),
         ),
     ];
     let mut seen = std::collections::BTreeSet::<String>::new();

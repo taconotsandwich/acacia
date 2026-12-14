@@ -1,3 +1,18 @@
+use std::collections::HashMap;
+use std::sync::Arc;
+
+use acacia_core::{AssetId, AssetRef, Entity, Resource};
+use acacia_ecs::world::World;
+use acacia_gpu::{GpuDevice, GpuError};
+use acacia_loader::AssetServer;
+use acacia_render::target_settings::RenderTargetSettings;
+use glam::Vec3;
+
+use crate::effect::{ParticleEffect, SortMode};
+use crate::events::ParticleDimension;
+
+use super::targets::{VFX_COLOR_TARGET, VfxBillboardTarget, VfxViewUniform, billboard_color_format};
+
 /// Create a 1x1 white texture + a bind group for it (the default particle
 /// texture). Returns `(view, bind_group)`. The view is kept alive by being
 /// owned in [`VfxRenderResources`]; the bind group references it.
@@ -5,7 +20,7 @@
 /// `Rgba8UnormSrgb` so the sampled value decodes to linear `1.0` white — the
 /// shader multiplies it by the (linear) instance color, so colored billboards
 /// come out at their authored color.
-fn create_default_white_texture(
+pub(super) fn create_default_white_texture(
     gpu: &GpuDevice,
     texture_bgl: &acacia_gpu::api::BindGroupLayout,
     sampler: &acacia_gpu::api::Sampler,
@@ -67,28 +82,31 @@ fn create_default_white_texture(
 /// view-projection and basis, streamed through idle copies for each output
 /// and recreated when their layout changes.
 pub struct VfxViewBuffer {
-    layout: acacia_gpu::api::BindGroupLayout,
-    entries: HashMap<ParticleDimension, VfxViewEntry>,
+    pub(super) layout: acacia_gpu::api::BindGroupLayout,
+    pub(super) entries: HashMap<ParticleDimension, VfxViewEntry>,
 }
 
-struct VfxViewEntry {
-    buffer: acacia_gpu::StreamedBuffer,
-    bind_group: Option<acacia_gpu::api::BindGroup>,
+pub(super) struct VfxViewEntry {
+    pub(super) buffer: acacia_gpu::StreamedBuffer,
+    pub(super) bind_group: Option<acacia_gpu::api::BindGroup>,
 }
 
 impl Resource for VfxViewBuffer {}
 
 impl VfxViewBuffer {
-    fn new(layout: &acacia_gpu::api::BindGroupLayout) -> Self {
-        Self { layout: layout.clone(), entries: HashMap::new() }
+    pub(super) fn new(layout: &acacia_gpu::api::BindGroupLayout) -> Self {
+        Self {
+            layout: layout.clone(),
+            entries: HashMap::new(),
+        }
     }
 
-    fn bind_group(&self, dimension: ParticleDimension) -> Option<&acacia_gpu::api::BindGroup> {
+    pub(super) fn bind_group(&self, dimension: ParticleDimension) -> Option<&acacia_gpu::api::BindGroup> {
         self.entries.get(&dimension)?.bind_group.as_ref()
     }
 }
 
-fn upload_view(
+pub(super) fn upload_view(
     gpu: &GpuDevice,
     buffer: &acacia_gpu::StreamedBuffer,
     layout: &acacia_gpu::api::BindGroupLayout,
@@ -123,7 +141,7 @@ pub(crate) fn emitter_on_camera_layers(world: &World, entity: Entity, mask: u32)
 
 /// The squared camera distance an emitter sorts by against other emitters, or
 /// `None` when its effect sorts nothing.
-fn emitter_sort_depth(sorting: SortMode, emitter_pos: Vec3, camera_pos: Vec3) -> Option<f32> {
+pub(super) fn emitter_sort_depth(sorting: SortMode, emitter_pos: Vec3, camera_pos: Vec3) -> Option<f32> {
     match sorting {
         SortMode::None => None,
         SortMode::ByDistance | SortMode::OldestFirst | SortMode::YoungestFirst => {
@@ -137,7 +155,7 @@ fn emitter_sort_depth(sorting: SortMode, emitter_pos: Vec3, camera_pos: Vec3) ->
 // ---------------------------------------------------------------------------
 
 /// Pull the particle texture an effect authored, if any.
-fn effect_texture(effect: &ParticleEffect) -> Option<AssetId> {
+pub(super) fn effect_texture(effect: &ParticleEffect) -> Option<AssetId> {
     let texture = effect.render.texture;
     (!texture.is_nil()).then(|| texture.id())
 }
@@ -165,10 +183,7 @@ pub(crate) fn try_resolve_effect_ref(
 /// yet, or it authored no texture — all of which mean "draw the default white".
 /// Used by the texture upload prep and by the GPU indirect draw, which has no
 /// per-emitter CPU prep to piggyback on.
-pub(crate) fn resolve_effect_texture(
-    world: &World,
-    effect_ref: AssetRef<ParticleEffect>,
-) -> Option<AssetId> {
+pub(crate) fn resolve_effect_texture(world: &World, effect_ref: AssetRef<ParticleEffect>) -> Option<AssetId> {
     if effect_ref.is_nil() {
         return None;
     }
@@ -190,13 +205,7 @@ pub(crate) fn resolve_effect_texture(
 /// graph output) via [`billboard_color_format`], so the cached pipeline matches
 /// whatever attachment the pass writes. Depth format follows the settings;
 /// intermediate targets retain scene MSAA while the frame is single-sampled.
-fn target_formats(
-    world: &World,
-) -> (
-    acacia_rhi::TextureFormat,
-    acacia_rhi::TextureFormat,
-    u32,
-) {
+pub(super) fn target_formats(world: &World) -> (acacia_rhi::TextureFormat, acacia_rhi::TextureFormat, u32) {
     let settings = world
         .get_resource::<RenderTargetSettings>()
         .map(|settings| *settings)
@@ -208,6 +217,10 @@ fn target_formats(
     (
         billboard_color_format(world, &target),
         settings.depth_format,
-        if target == acacia_render::FRAME_TARGET_GRAPH_OUTPUT { 1 } else { settings.sample_count() },
+        if target == acacia_render::FRAME_TARGET_GRAPH_OUTPUT {
+            1
+        } else {
+            settings.sample_count()
+        },
     )
 }
