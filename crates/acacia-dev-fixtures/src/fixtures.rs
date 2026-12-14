@@ -10,7 +10,6 @@ use acacia_engine_packages::{
 };
 
 use crate::import_artifacts::{IMPORT_FIXTURE_WORKER, IMPORT_FIXTURE_WORKER_BUILD_ARGS};
-use crate::target_device_artifacts::ACCEPTANCE_TARGET_DEVICE_RUNNER;
 use crate::test_artifacts::{CargoArtifactSelector, capture_cargo_artifacts, contained, publish_executable};
 use acacia_dev_support::workspace_artifacts::{ArtifactKind, require_produced};
 
@@ -33,6 +32,13 @@ pub const ACCEPTANCE_ACACIA_CLI: &str = "target/acacia-dev/acceptance-cli/debug/
 pub const ACCEPTANCE_TEST_WORKER: &str = "target/acacia-dev/acceptance-test-worker/acacia-acceptance-test.exe";
 #[cfg(not(windows))]
 pub const ACCEPTANCE_TEST_WORKER: &str = "target/acacia-dev/acceptance-test-worker/acacia-acceptance-test";
+
+#[cfg(windows)]
+const ACCEPTANCE_TARGET_DEVICE_RUNNER: &str =
+    "target/acacia-dev/acceptance-target-device-runner/acacia-target-device-runner.exe";
+#[cfg(not(windows))]
+const ACCEPTANCE_TARGET_DEVICE_RUNNER: &str =
+    "target/acacia-dev/acceptance-target-device-runner/acacia-target-device-runner";
 
 const PLAY_CHILD_FIXTURE: &str = "target/acacia-dev/play-child-fixture/debug/acacia-play-child";
 

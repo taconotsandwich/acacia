@@ -2,8 +2,8 @@
 
 Builds and stages the executables and artifacts that verifier steps and
 tests read: fixture binaries, the import worker beside its test hosts,
-the target-runtime probe packages and the pinned `wasm-bindgen`. It also
-holds the benchmark workload examples.
+and the pinned `wasm-bindgen`. It also holds the benchmark workload
+examples.
 
 Package: none. Zone: dev.
 
@@ -24,7 +24,6 @@ Package: none. Zone: dev.
 | `test_artifacts` | `CargoArtifactSelector`, `capture_cargo_artifacts` (reads cargo's JSON messages), `publish_executable`, `contained` |
 | `import_artifacts` | `IMPORT_FIXTURE_WORKER`; copies it beside the CoreCLR libtest hosts (`CORECLR_LIBTEST_HOSTS`) and the `acacia-build` library test host; `worker_sibling` names the copy beside a host, which `acacia-dev-check` links into a mutation build |
 | `wasm_bindgen_cli` | Installs the `wasm-bindgen` CLI that `Cargo.lock` pins into `target/acacia-dev/wasm-bindgen`, building in `WASM_BINDGEN_BUILD` |
-| `target_device_artifacts` | `TargetRuntimeProbe`: packages `crates/acacia-acceptance/tests/fixtures/target_runtime_probe` for Android or the iOS simulator with the staged CLI |
 | `bench_project` | Clean copies of `samples/sample-core` for the benchmark examples |
 | `examples/` | `bundle-size`, `ci-backends`, `import-project`, `cli-workloads`, `build-stages` (feature `benchmarks`) |
 
@@ -36,8 +35,6 @@ Package: none. Zone: dev.
   `build_env` give the exact build its step runs.
 - `CargoArtifactSelector`: picks executables out of cargo's artifact
   messages by target name and kind, test profile or not.
-- `TargetRuntimeProbe`: `Android` or `Ios`, with the package and the
-  executable path the target-device runner launches.
 
 ## Flow
 
@@ -53,10 +50,6 @@ Package: none. Zone: dev.
 4. `coreclr-import-fixture` and `build-import-fixture` take the staged
    worker path, locate the test hosts with a `--no-run` cargo call per
    package, and copy the worker beside each.
-5. `acceptance-target-runtime-probe` copies the probe fixture into the
-   target folder, rewrites its path dependencies, stages the CLI and import
-   worker together, runs `acacia test build` and publishes the package
-   and executable.
 
 ## Invariants and decisions
 
@@ -85,9 +78,8 @@ Package: none. Zone: dev.
 - `acacia-dev-support` (workspace root, exit, `require_produced`),
   `acacia-engine-packages` (`scoped_cargo_features` and engine package
   resolution), `acacia-native-libs` (ELF/Mach-O native library collection
-  and staging in `cli-workloads`), `acacia-validation` (`PROBE_BUNDLE_ID`),
-  `serde_json`, `sha2`, `tempfile`, `toml`. Feature `benchmarks` adds the
-  engine crates the examples use, among them `acacia-build`,
+  and staging in `cli-workloads`), `serde_json`, `sha2`, `tempfile`,
+  `toml`. Feature `benchmarks` adds the engine crates the examples use, among them `acacia-build`,
   `acacia-import`, `acacia-paths`, `acacia-shader`, `acacia-project` and
   `acacia-benchmark-support`.
 - Dependents: `acacia-dev-catalog` (fixture paths and build folders),
@@ -111,16 +103,14 @@ Package: none. Zone: dev.
   `NAMED_STEP_PACKAGES`, so it has no breadth step.
 - Producer steps that run the binary: `import.fixture-worker`,
   `import.build-libtest-worker`, `coreclr.fixture-import-worker`,
-  `editor.play-child-fixture`, `video.fixture-generator` and
-  `web.fixture-wasm-bindgen`. No step
-  stages `acacia-cli`, `test-worker` or `target-device-runner`, or runs
-  `acceptance-target-runtime-probe`: they serve acacia-acceptance, which
-  is outside the verifier.
+  `editor.play-child-fixture`, `export.fixture-target-device-runner`,
+  `video.fixture-generator` and `web.fixture-wasm-bindgen`. No step
+  stages `acacia-cli` or `test-worker`: they serve `acacia-acceptance`,
+  which is outside the verifier.
 
 ## Entry points
 
 - The `acacia-dev-fixtures` binary: `fixture <name>`,
-  `build-import-fixture`, `coreclr-import-fixture`,
-  `wasm-bindgen`, `acceptance-target-runtime-probe`.
+  `build-import-fixture`, `coreclr-import-fixture`, `wasm-bindgen`.
 - The library modules above, for the dev crates that consume them.
 - The five examples, run by `just bench` through `benchmarks.toml`.

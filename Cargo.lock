@@ -1928,7 +1928,6 @@ dependencies = [
  "acacia-rhi",
  "acacia-scripting-build",
  "acacia-shader",
- "acacia-validation",
  "serde",
  "serde_json",
  "sha2",
