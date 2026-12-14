@@ -65,6 +65,7 @@ acacia-events	14
 acacia-ffi-abi	2
 acacia-file-lock	1
 acacia-gizmos	62
+acacia-gltf	19
 acacia-gpu	36
 acacia-gpu-test-support	1
 acacia-graph	18
@@ -87,7 +88,9 @@ acacia-navigation3d	92
 acacia-net	130
 acacia-node	34
 acacia-paths	6
+acacia-physics2d-rapier	6
 acacia-physics3d-ffi	6
+acacia-physics3d-rapier	7
 acacia-post	31
 acacia-process-supervisor	9
 acacia-project	23
@@ -116,6 +119,7 @@ acacia-tilemap-import	21
 acacia-timeline-editor	28
 acacia-tree	19
 acacia-tween	84
+acacia-ufbx	9
 acacia-ui	2
 acacia-ui-api	19
 acacia-ui-authoring	1
