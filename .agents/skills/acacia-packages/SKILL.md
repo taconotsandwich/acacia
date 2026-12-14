@@ -64,9 +64,8 @@ just packages plan [--engine-profile <selector>] [--format json|shell] [--manife
   `build,run,test,import`, plus `lighting` if `acacia-rendering3d` is
   enabled and `editor` if `acacia-editor` is enabled),
   `import_cargo_features` (`acacia-import --bin acacia-import-worker`,
-  combined with `import-worker`), `runtime_cargo_features`
-  (`acacia-runtime`), and `acceptance_cargo_features` (`acacia-acceptance`,
-  which sits outside the verifier).
+  combined with `import-worker`), and `runtime_cargo_features`
+  (`acacia-runtime`).
 
 Use `--format shell` to drive fast bare-metal checks on one profile:
 
@@ -87,9 +86,6 @@ AcaciaEditor=true AcaciaEnginePackageDefines="$managed_defines" dotnet build dot
 
 Each crate with a feature list above builds with `--no-default-features`
 and that list, for `check`, `clippy`, `test`, `bench` and `run` alike.
-`crates/acacia-acceptance` sits outside the verifier, so no check or lint
-builds or runs it, although `just packages` syncs its generated package
-feature files.
 
 `just check` and `just plan` take `--engine-profile <selector>` (defaulting
 to the minimum profile derived from the change, or `full` with no change;

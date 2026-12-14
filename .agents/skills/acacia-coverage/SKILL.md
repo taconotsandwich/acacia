@@ -82,9 +82,8 @@ gate use `rust`.
   directory (`coverage-ignore` in `.config/just/coverage.just`).
 - **Other hosts and the cross tiers.** Code only their steps test is
   uncovered on this machine.
-- **Excluded packages.** Packages outside the verifier, such as
-  `crates/acacia-acceptance`, have no test step and are not built or
-  measured.
+- **Excluded packages.** Any package excluded from the verifier has no test
+  step and is not built or measured.
 
 ## Where it lands
 

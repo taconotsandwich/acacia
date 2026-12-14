@@ -184,8 +184,7 @@ cargo clippy -p <crate> --all-targets --locked -- -D warnings
 A composition root whose `default` turns on every engine package is linted
 at the change's engine profile instead, with `--no-default-features` and
 the profile's feature list (`.agents/skills/acacia-packages/SKILL.md`,
-section 2). `crates/acacia-acceptance` sits outside the verifier and lint
-scopes.
+section 2).
 
 ## Repo checks
 
