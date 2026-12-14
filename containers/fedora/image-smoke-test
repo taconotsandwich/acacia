@@ -308,10 +308,9 @@ check chrome "Google Chrome for Testing $ACACIA_IMAGE_CHROME_FOR_TESTING" "$ACAC
 # can never run costs a failed driver load every time: see the Containerfile.
 check vulkan-icds "" bash -c '! ls /usr/share/vulkan/icd.d 2>/dev/null | grep -E "^(asahi|broadcom|freedreno|panfrost|powervr_mesa)_icd"'
 soft vulkan bash -c 'vulkaninfo --summary 2>/dev/null | grep -E "deviceName" | head -n 1'
-# llvmpipe's output moves with Mesa and LLVM, which dnf updates with the rest of
-# the packages. gpu.video-presentation's SOFTWARE_TOLERANCE was
-# measured on the pinned versions, so others fail here until it is measured
-# again and the pins follow.
+# llvmpipe's output moves with Mesa and LLVM, which the image installs at their
+# pinned versions. gpu.video-presentation's SOFTWARE_TOLERANCE was
+# measured on those versions, so a pin change measures it again.
 check llvmpipe "Mesa $ACACIA_IMAGE_LLVMPIPE_MESA (LLVM $ACACIA_IMAGE_LLVMPIPE_LLVM)" llvmpipe_versions
 
 if [[ "$failures" -eq 0 ]]; then
