@@ -1,8 +1,8 @@
 use super::*;
 use crate::cargo_inventory::{FeaturePredicate, InventoryKind, InventoryPackage, ModuleTest};
-use crate::step_catalog::live_catalog_steps;
 use crate::step_catalog::omissions::{target_omissions, validate_deferred_target_ledger_text};
 use crate::step_catalog::tests::{catalog_step, fixture_inventory, fixture_target, fixture_test, gated_module};
+use crate::step_catalog::{full_catalog_steps, live_catalog_steps};
 use crate::test_support::no_fail_fast;
 
 fn live_inventory() -> CargoInventory {
@@ -35,8 +35,11 @@ fn one_target_packages(packages: &[&str], target_kind: &str, kind: InventoryKind
 
 #[test]
 fn verifier_cargo_targets_match_workspace_metadata() {
+    // The guard judges the whole verifier, so it reads every step as its
+    // recipe writes it, whatever engine profile this process runs under.
     let inventory = live_inventory();
-    let steps = live_catalog_steps();
+    let root = acacia_dev_support::workspace_root().expect("workspace root");
+    let steps = full_catalog_steps(&root).expect("the full step catalog");
     let tests = cargo_tests(&inventory, &steps).expect("the live cargo test steps");
     let omissions = target_omissions(&inventory, &covered_targets(&inventory, &tests));
     assert!(
