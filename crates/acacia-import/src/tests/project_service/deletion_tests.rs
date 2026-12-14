@@ -223,3 +223,30 @@ type_name = "ConfigAsset"
         "non-assets project entry must not be pruned as a deleted asset source"
     );
 }
+
+#[test]
+fn full_import_preserves_builtin_registry_entries_under_an_assets_path() {
+    let fixture = ActivationFixture::new();
+    assert!(!fixture.project_root.join("assets/fallback.bin").exists());
+    let mut seed = ProjectImportStore::begin_write(&fixture.project_root).unwrap();
+    *seed.registry_mut() = AssetRegistry::from_toml(&format!(
+        r#"schema = {FIXTURE_REGISTRY_SCHEMA}
+
+[[assets]]
+id = "33333333-4444-4555-8666-777777777777"
+path = "builtin://assets/fallback.bin"
+key = "builtin://assets/fallback.bin"
+type_name = "FallbackAsset"
+"#
+    ))
+    .unwrap();
+    seed.commit().unwrap();
+
+    fixture.service.import_all().unwrap();
+    let after = ProjectImportStore::open(&fixture.project_root).unwrap();
+    let key = acacia_asset::AssetKey::builtin("assets/fallback.bin").unwrap();
+    assert!(
+        after.registry().lookup_by_key(&key).is_some(),
+        "a builtin entry must not be pruned when the project has no file at its path"
+    );
+}
