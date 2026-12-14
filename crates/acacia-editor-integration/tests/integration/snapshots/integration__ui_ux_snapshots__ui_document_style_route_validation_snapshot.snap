@@ -166,7 +166,7 @@ expression: value
     }
   ],
   "successfulEdits": {
-    "cssAfterEdits": "#panel-root {\n  padding: 20px;\n  color: #fff;\n}\n",
+    "cssAfterEdits": "#panel-root {\n  padding: 10px;\n  color: #fff;\n}\n",
     "styleProperty": {
       "error": null,
       "message": "Set UI style panel-root.padding.",
@@ -193,7 +193,7 @@ expression: value
     }
   },
   "undoRedo": {
-    "cssAfterRedo": "#panel-root {\n  padding: 20px;\n  color: #fff;\n}\n",
+    "cssAfterRedo": "#panel-root {\n  padding: 10px;\n  color: #fff;\n}\n",
     "cssAfterUndo": "#panel-root {\n  padding: 10px;\n  color: #fff;\n}\n",
     "nextUndoLabel": {
       "error": null,
