@@ -7,6 +7,8 @@ use std::{
     time::{Duration, Instant},
 };
 
+use super::cli_support::stage_cli_import_worker;
+
 /// How long the CLI may take to reach the compiler; its work before the
 /// compiler stretches on a loaded host.
 const COMPILER_ENTRY: Duration = Duration::from_secs(20);
@@ -252,36 +254,6 @@ game = { path = "scripts", importers = false }
             fs::read_to_string(&self.stdout).unwrap(),
             fs::read_to_string(&self.stderr).unwrap()
         )
-    }
-}
-
-/// Stage the fixture import worker beside the `acacia` binary under test so
-/// `acacia test` finds it through its normal install layout.
-fn stage_cli_import_worker() {
-    let source = PathBuf::from(
-        std::env::var_os("ACACIA_IMPORT_FIXTURE_WORKER_PATH")
-            .expect("ACACIA_IMPORT_FIXTURE_WORKER_PATH must name the fixture import worker"),
-    );
-    let destination = PathBuf::from(env!("CARGO_BIN_EXE_acacia"))
-        .with_file_name(format!("acacia-import-worker{}", std::env::consts::EXE_SUFFIX));
-    if destination.exists()
-        && let (Ok(source_canonical), Ok(destination_canonical)) =
-            (fs::canonicalize(&source), fs::canonicalize(&destination))
-        && source_canonical == destination_canonical
-    {
-        return;
-    }
-    let parent = destination.parent().expect("CLI binary has a parent directory");
-    static NONCE: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
-    let nonce = NONCE.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    let staging = parent.join(format!(".acacia-import-worker-{}-{nonce}.tmp", std::process::id(),));
-    if let Err(error) = fs::copy(&source, &staging) {
-        let _ = fs::remove_file(&staging);
-        panic!("stage import worker {}: {error}", source.display());
-    }
-    if let Err(error) = fs::rename(&staging, &destination) {
-        let _ = fs::remove_file(&staging);
-        panic!("stage import worker {}: {error}", source.display());
     }
 }
 

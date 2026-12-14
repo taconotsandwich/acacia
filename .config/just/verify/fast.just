@@ -150,6 +150,20 @@ fast-cli-command-output:
 fast-cli-bake-lighting:
     cargo nextest run --no-fail-fast --locked -p acacia-cli --no-default-features --features lighting,acacia-rendering3d --lib --bin acacia -- bake_lighting
 
+# CLI glTF import publication and rejected-input outside-in tests
+[private, group("fast")]
+[metadata("id=fast.cli-import-workflows", "timeout=1200", "host=dev-only-host", "kind=libtest", "resource=acacia-cli-bin", "packages=acacia-import-gltf")]
+[metadata("fixtures=import-worker")]
+fast-cli-import-workflows: import-fixture-worker
+    cargo test --no-fail-fast --locked -p acacia-cli --no-default-features --features import,acacia-import-gltf --test integration -- import_workflows:: --ignored --nocapture
+
+# CLI persistence save, load, corrupt and unsupported-schema rollback outside-in tests
+[private, group("fast")]
+[metadata("id=fast.cli-persistence", "timeout=1200", "host=dev-only-host", "kind=libtest", "resource=acacia-cli-bin", "packages=acacia-persistence,acacia-script-rs")]
+[metadata("fixtures=import-worker")]
+fast-cli-persistence: import-fixture-worker
+    cargo test --no-fail-fast --locked -p acacia-cli --no-default-features --features build,acacia-persistence,scripting-rs --test integration -- persistence:: --ignored --nocapture
+
 # ECS ordinary tests
 [private, group("fast")]
 [metadata("id=fast.ecs-tests", "timeout=900", "host=any", "kind=libtest")]

@@ -1,0 +1,15 @@
+[project]
+name = "persistence-state"
+version = "0.1.0"
+
+[engine]
+version = "0.1.0"
+
+[engine.packages]
+enabled = ["acacia-persistence", "acacia-script-rs"]
+
+[build]
+startup_world = "assets/worlds/main.acacia"
+
+[native_plugins]
+persistence-game = { path = "assets/scripts/rust", importers = false }
