@@ -47,17 +47,6 @@ mod package_windows;
 #[path = "../../../acacia-animation3d-editor/src/tests/project/retarget/transaction/fixture.rs"]
 mod rig;
 
-// The route registry with the package routes the editor app links.
-#[cfg(all(
-    unix,
-    feature = "acacia-graph",
-    feature = "acacia-animation3d",
-    feature = "acacia-terrain2d",
-    feature = "acacia-tilemap3d",
-    any(feature = "acacia-navigation2d", feature = "acacia-navigation3d")
-))]
-mod route_registry;
-
 // The checked-in Gherkin corpus against the scenario harness.
 #[cfg(feature = "harness")]
 mod feature_contract;

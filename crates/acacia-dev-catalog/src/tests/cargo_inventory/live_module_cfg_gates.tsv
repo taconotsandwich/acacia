@@ -48,7 +48,6 @@ acacia-acceptance	integration	project_frames	+package-parity
 acacia-acceptance	integration	render_frame	+package-parity
 acacia-acceptance	integration	rendered_geometry	all(+acacia-rendering3d,+package-parity)
 acacia-acceptance	integration	rig	all(+acacia-animation3d,+import-worker-fixtures,any(+acacia-graph,+acacia-timeline))
-acacia-acceptance	integration	route_registry	all(+acacia-animation3d,+acacia-graph,+acacia-terrain2d,+acacia-tilemap3d,any(+acacia-navigation2d,+acacia-navigation3d))
 acacia-acceptance	integration	runtime_capture	+project-tests
 acacia-acceptance	integration	runtime_configuration	+package-parity
 acacia-acceptance	integration	runtime_editor_capture	+project-tests

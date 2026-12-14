@@ -52,9 +52,12 @@ thiserror.workspace = true
 tracing.workspace = true
 
 [dev-dependencies]
+# Tests normalize host responses with `acacia_editor::protocol::snapshot`.
+acacia-editor = { path = "../acacia-editor", default-features = false, features = ["test-support"] }
 # The route sample table the threading differential walks lives in the host, so
 # both differentials over it (session thread, NDJSON wire) read one table.
 acacia-editor-host = { path = "../acacia-editor-host", default-features = false, features = ["route-samples"] }
+insta = { workspace = true }
 tempfile.workspace = true
 
 [features]
