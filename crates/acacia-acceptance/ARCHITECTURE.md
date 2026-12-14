@@ -71,13 +71,13 @@ Test-side files: `tests/acceptance.rs` with `tests/acceptance/` and
 
 ## Dependencies
 
-- `acacia-validation` (`target_runtime` protocol and digests),
-  `acacia-process-supervisor` (containment), `acacia-editor-protocol` and
-  the package editors, `acacia-script-rs`, `acacia-script-cs`,
-  `acacia-acceptance-native-script-probe`; with `harness`, `acacia-build`
-  and `acacia-import-cli`; with `facade`, `acacia`; the engine package
-  crates behind their package features; `cucumber`, `futures`, `wasmparser`,
-  `acacia-native-libs`, `goblin` in tests.
+- `acacia-process-supervisor` (containment), `acacia-editor-protocol` and
+  the package editors, `acacia-runtime`, `acacia-script-cs`,
+  `acacia-acceptance-native-script-probe`; with `harness`, `acacia-build`;
+  with `facade`, `acacia`; the engine package crates behind their package
+  features; `cucumber`, `flate2`, `futures`, `wasmparser`,
+  `acacia-native-libs`, and the shader/test support crates behind
+  integration test features.
 - Dependents: none.
 
 ## Features
