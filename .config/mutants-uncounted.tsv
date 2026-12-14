@@ -102,6 +102,7 @@ acacia-render2d	crates/acacia-render2d/src/render_resources/pipelines.rs:319:9: 
 acacia-render3d	crates/acacia-render3d/src/indirect.rs:119:9: replace <impl IndirectDispatcher for RenderPassDispatcher<'_, '_>>::draw_indexed_indirect with ()	device	records a GPU draw
 acacia-render3d	crates/acacia-render3d/src/skinned_mesh/gpu.rs:467:9: replace SkinnedMeshGpuStore::get_current -> Option<GpuBufferId> with None	device	GPU skinning buffers
 acacia-rendering-ffi	crates/acacia-rendering-ffi/src/texture/graphics.rs:240:23: replace | with ^ in f32_to_f16_le_bytes	equivalent	the left operand holds bits 15 and 14-10, the right only bit 9: disjoint bits
+acacia-rendering3d-ffi	crates/acacia-rendering3d-ffi/src/render_pipeline.rs:64:5: replace rebuild_material_pipeline_resources with ()	device	past the early return only a GpuDevice rebuilds the material pipelines
 acacia-rhi-ash	crates/acacia-rhi-ash/src/vulkan/adapter.rs:239:9: replace | with ^ in project_adapter_info	equivalent	GraphicsFeatures flags are disjoint bits, so | and ^ build the same mask
 acacia-rhi-ash	crates/acacia-rhi-ash/src/vulkan/barriers/mapping.rs:149:64: replace | with ^ in texture_mapping	equivalent	vk::AccessFlags flags are disjoint bits, so | and ^ build the same mask
 acacia-rhi-wgpu	crates/acacia-rhi-wgpu/src/surface.rs:118:16: delete ! in WgpuDevice::configure_surface_impl	device	needs a display-backed surface that reports its capabilities; the noop backend reports none
