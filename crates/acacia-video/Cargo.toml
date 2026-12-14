@@ -79,6 +79,7 @@ acacia-ui-authoring = { path = "../acacia-ui-authoring" }
 acacia-ui-text = { path = "../acacia-ui-text" }
 acacia-audio = { path = "../acacia-audio", features = ["test-support"] }
 acacia-loader = { path = "../acacia-loader", features = ["authoring"] }
+acacia-ui-editor = { path = "../acacia-ui-editor", default-features = false }
 crossbeam-channel.workspace = true
 dunce = "=1.0.5"
 tempfile.workspace = true

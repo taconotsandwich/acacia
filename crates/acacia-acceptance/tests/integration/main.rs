@@ -284,9 +284,6 @@ mod runtime_present;
 #[cfg(all(unix, feature = "acacia-editor", feature = "acacia-video"))]
 mod video_presentation;
 
-#[cfg(all(feature = "acacia-ui", feature = "acacia-video"))]
-mod ui_video_source;
-
 #[cfg(all(
     feature = "import-worker-fixtures",
     feature = "acacia-ui",
