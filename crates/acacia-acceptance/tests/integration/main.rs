@@ -149,10 +149,6 @@ mod animation2d_audio;
 mod animation3d_rendering3d;
 #[cfg(all(feature = "acacia-animation3d", feature = "acacia-physics3d"))]
 mod animation_physics3d;
-#[cfg(all(feature = "acacia-graph", feature = "acacia-animation3d"))]
-mod graph_animation3d_import;
-#[cfg(all(feature = "acacia-graph", feature = "acacia-audio"))]
-mod graph_audio;
 #[cfg(all(feature = "harness", feature = "acacia-rendering3d"))]
 mod import_baked_lighting;
 #[cfg(all(feature = "harness", feature = "acacia-graph", feature = "acacia-rendering"))]

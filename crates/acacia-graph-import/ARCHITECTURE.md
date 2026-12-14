@@ -73,6 +73,8 @@ Package: `acacia-graph`. Zone: tooling.
   compiler.
 - `import-worker-fixtures`: the fixture domains, turned on by
   `acacia-import`'s `import-worker-fixtures`.
+- `test-audio`: integration-test-only feature enabling `audio`,
+  `acacia-audio`, and `acacia-audio-device` for runtime loading checks.
 
 ## Testing
 
@@ -81,6 +83,10 @@ Package: `acacia-graph`. Zone: tooling.
   preservation, the refused `Graph` output type and a wrong schema.
 - `src/tests/compiler_registration.rs`: each domain compiler registers
   only when its package is enabled.
+- `tests/integration/graph_animation3d_import.rs` (`animation3d` feature)
+  and `tests/integration/graph_audio.rs` (`test-audio` feature): end-to-end
+  graph compilation, `GraphView` subasset emission, `AnimationGraphLoader`
+  and `SourceGraphLoader` runtime round-trips, and invalid graph refusal.
 - Steps: `breadth.acacia-graph-import`.
 
 ## Entry points

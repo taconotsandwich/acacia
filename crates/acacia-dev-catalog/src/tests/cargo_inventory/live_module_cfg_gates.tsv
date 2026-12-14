@@ -20,8 +20,6 @@ acacia-acceptance	integration	editor_ux_snapshots	all(+acacia-rendering3d,+impor
 acacia-acceptance	integration	editor_workflows	all(+acacia-rendering3d,+import-worker-fixtures)
 acacia-acceptance	integration	feature_contract	+harness
 acacia-acceptance	integration	graph_animation3d	+shell-panels
-acacia-acceptance	integration	graph_animation3d_import	all(+acacia-animation3d,+acacia-graph)
-acacia-acceptance	integration	graph_audio	all(+acacia-audio,+acacia-graph)
 acacia-acceptance	integration	import_baked_lighting	all(+acacia-rendering3d,+harness)
 acacia-acceptance	integration	import_graph_pipeline	all(+acacia-graph,+acacia-rendering,+harness)
 acacia-acceptance	integration	import_image_algorithm	all(+acacia-rendering,+harness)
@@ -114,6 +112,8 @@ acacia-fbx	integration	mesh_feature	+mesh
 acacia-fbx	integration	no_mesh_feature	-mesh
 acacia-graph-editor	integration	host	+host
 acacia-graph-editor	integration	shell	+shell
+acacia-graph-import	integration	graph_animation3d_import	+animation3d
+acacia-graph-import	integration	graph_audio	+test-audio
 acacia-import	integration	integration	+import-worker-fixtures
 acacia-import	integration	native_importer_workflow	+import-worker-fixtures
 acacia-import	integration	strict_contract	+import-worker-fixtures

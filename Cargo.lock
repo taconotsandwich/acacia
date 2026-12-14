@@ -2973,6 +2973,8 @@ version = "0.1.0"
 dependencies = [
  "acacia-animation3d",
  "acacia-asset",
+ "acacia-audio",
+ "acacia-audio-device",
  "acacia-audio-source-graph",
  "acacia-behavior",
  "acacia-core",
@@ -2981,6 +2983,7 @@ dependencies = [
  "acacia-graph-view-build",
  "acacia-import-core",
  "acacia-import-test-support",
+ "acacia-loader",
  "acacia-shader",
  "tempfile",
  "toml",
