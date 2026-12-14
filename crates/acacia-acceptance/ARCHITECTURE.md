@@ -13,7 +13,7 @@ Package: none. Zone: dev.
 - Runs `ExecutionTarget` scenarios through adapters (runtime, CLI, cargo,
   import, editor, GPU, loopback, .NET, platform builds) and oracles, writes
   per-partition evidence, and qualifies partitions, catalogs, and summaries.
-- Hosts cross-package integration tests, GPU frame and sprite benchmarks.
+- Hosts cross-package integration tests and GPU particle and frame benchmarks.
 
 ## Layout
 
@@ -132,8 +132,8 @@ and `benches/`.
 - No verifier step builds or runs the crate or
   `acacia-acceptance-native-script-probe`: both are in acacia-dev-catalog's
   `EXCLUDED_PACKAGES` until the suite's redesign is decided.
-- `just bench` builds the `render_pass_costs`, `particle_draw_prep` and
-  `sprite_prep` benchmarks that `benchmarks.toml` names. The explicit
+- `just bench` builds the `render_pass_costs` and `particle_draw_prep`
+  benchmarks that `benchmarks.toml` names. The explicit
   `render_pass_costs` target path lets dependency scanning see the scene
   helpers, including the `acacia-cloth` deformation fixture.
 

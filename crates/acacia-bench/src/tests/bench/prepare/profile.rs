@@ -54,9 +54,12 @@ fn non_scoped_and_non_default_scoped_crates_do_not_get_engine_profiles() {
     let root = workspace_root();
     let registry = BenchmarkRegistry::load(&root).unwrap();
     let ecs = &registry.targets["ecs-core"];
-    assert_eq!(resolve_target(ecs, None).unwrap(), None);
     let selected = resolve_requested(&root, Some("core")).unwrap();
-    assert_eq!(resolve_target(ecs, selected.as_ref()).unwrap(), None);
+    for id in ["ecs-core", "render2d-sprite-prep"] {
+        let target = &registry.targets[id];
+        assert_eq!(resolve_target(target, None).unwrap(), None, "{id}");
+        assert_eq!(resolve_target(target, selected.as_ref()).unwrap(), None, "{id}");
+    }
 
     for crate_name in ["acacia-runtime", "acacia-script-cs", "acacia"] {
         let mut target = ecs.clone();
@@ -107,24 +110,36 @@ fn scoped_targets_default_to_own_required_packages_and_expand_local_features() {
         ["build", "run", "test", "acacia-core", "acacia-rendering"]
     );
 
-    let sprite = &registry.targets["render2d-sprite-prep"];
-    let sprite_profile = resolve_target(sprite, None).unwrap().unwrap();
-    assert_eq!(sprite_profile.context, CargoFeatureContext::Acceptance);
+    let pass_costs = &registry.targets["render-pass-costs"];
+    let pass_costs_profile = resolve_target(pass_costs, None).unwrap().unwrap();
+    assert_eq!(pass_costs_profile.context, CargoFeatureContext::Acceptance);
     assert_eq!(
-        sprite_profile.packages.enabled(),
-        ["acacia-core", "acacia-rendering", "acacia-rendering2d"]
+        pass_costs_profile.packages.enabled(),
+        [
+            "acacia-core",
+            "acacia-particles3d",
+            "acacia-post",
+            "acacia-rendering",
+            "acacia-rendering2d",
+            "acacia-rendering3d",
+            "acacia-tilemap",
+        ]
     );
-    let sprite_args = cargo_feature_args(sprite, Some(&sprite_profile));
-    assert!(sprite_args.no_default_features);
+    let pass_costs_args = cargo_feature_args(pass_costs, Some(&pass_costs_profile));
+    assert!(pass_costs_args.no_default_features);
     assert_eq!(
-        sprite_args.features,
+        pass_costs_args.features,
         [
             "harness",
             "facade",
             "acacia-core",
+            "acacia-particles3d",
+            "acacia-post",
             "acacia-rendering",
             "acacia-rendering2d",
-            "acacia-benchmark-support/callgrind"
+            "acacia-rendering3d",
+            "acacia-tilemap",
+            "gpu-timings",
         ]
     );
 
@@ -207,9 +222,9 @@ fn selected_profile_must_cover_every_package_required_by_a_scoped_target() {
     assert!(error.contains("acacia-rendering3d"), "{error}");
     assert!(!error.contains("acacia-rendering2d"), "{error}");
 
-    let sprite = &registry.targets["render2d-sprite-prep"];
-    let scoped = resolve_target(sprite, Some(&two_d)).unwrap().unwrap();
-    assert_eq!(scoped.packages, two_d.packages);
+    let full = resolve_requested(&root, Some("full")).unwrap().unwrap();
+    let scoped = resolve_target(pass_costs, Some(&full)).unwrap().unwrap();
+    assert_eq!(scoped.packages, full.packages);
 
     let play = &registry.targets["play-pacing"];
     let scoped_play = resolve_target(play, Some(&two_d)).unwrap().unwrap();
