@@ -90,8 +90,7 @@ The shader is `shaders/line/line.wgsl`, which imports the expansion in
   `bytemuck`.
 - Dependents: `acacia-runtime` (with `acacia-rendering3d`),
   `acacia-rendering3d-ffi`, `acacia-rendering3d-editor`, the rendering3d,
-  environment3d and vfx `-shader-aot` crates, `acacia`,
-  `acacia-acceptance`.
+  environment3d and vfx `-shader-aot` crates, and `acacia`.
 
 ## Features
 

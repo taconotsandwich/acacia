@@ -39,8 +39,8 @@ Package: `acacia-water`. Zone: tooling.
 ## Dependencies
 
 - `acacia-water` (`shader-authoring`), `acacia-shader-groups`.
-- Dependents: `acacia-build`, `acacia-editor-shaders`,
-  `acacia-rendering3d-shader-aot` and `acacia-acceptance`, through their
+- Dependents: `acacia-build`, `acacia-editor-shaders` and
+  `acacia-rendering3d-shader-aot`, through their
   `acacia-water` features.
 
 ## Testing

@@ -72,7 +72,7 @@ Package: `acacia-physics3d`. Zone: runtime.
   with `3d` (the shared core), `acacia-physics-core`, `acacia-core`,
   `acacia-ecs`, `acacia-app`, `acacia-node`, `rapier3d`.
 - Dependents: `acacia-physics3d-ffi`, `acacia-runtime`, `acacia`,
-  `acacia-editor-manifest`, `acacia-acceptance`.
+  `acacia-editor-manifest`.
 
 ## Features
 

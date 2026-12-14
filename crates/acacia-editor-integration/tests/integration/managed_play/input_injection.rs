@@ -12,7 +12,7 @@
 //!
 //! ```text
 //! ACACIA_ENGINE_DIR=$PWD/target/dotnet/bin/Acacia.Engine/Debug/net10.0 \
-//!   cargo test -p acacia-acceptance --no-default-features \
+//!   cargo test -p acacia-editor-integration --no-default-features \
 //!     --features acacia-editor,acacia-input,acacia-rendering3d,acacia-window \
 //!     --test integration managed_play::input_injection -- --ignored --test-threads=1
 //! ```

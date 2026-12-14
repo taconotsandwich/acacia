@@ -104,8 +104,8 @@ Package: `acacia-ui`. Zone: tooling.
   `acacia-editor-runtime`, `acacia-import`, `acacia-inspection`,
   `acacia-project`, `acacia-ui`, `acacia-ui-mount`, `acacia-ui-core`,
   `acacia-ui-paint`, `acacia-ui-script`, `acacia-render` and others.
-- Dependents: `acacia-editor-app`, `acacia-editor-cli`,
-  `acacia-play-child` and `acacia-acceptance`, all optional.
+- Dependents: `acacia-editor-app`, `acacia-editor-cli` and
+  `acacia-play-child`, all optional.
 
 ## Features
 
@@ -121,8 +121,8 @@ Package: `acacia-ui`. Zone: tooling.
 - Turned on by the `editor-package-acacia-ui` features of
   `acacia-editor-app` (`host`, `shell`, `world-view`),
   `acacia-editor-cli` (`host`, `world-view`) and `acacia-play-child`
-  (`runtime`); by the `editor-package-acacia-rendering2d` features of
-  the app and CLI (`rendering2d`); and by `acacia-acceptance`.
+  (`runtime`); and by the `editor-package-acacia-rendering2d` features
+  of the app and CLI (`rendering2d`).
 
 ## Testing
 
@@ -140,7 +140,6 @@ Package: `acacia-ui`. Zone: tooling.
 ## Entry points
 
 - `register`, called from the `package_editors.rs` of
-  `acacia-editor-app`, `acacia-editor-cli` and `acacia-play-child`, and
-  from `crates/acacia-acceptance/src/linked_packages.rs`.
+  `acacia-editor-app`, `acacia-editor-cli` and `acacia-play-child`.
 - The shell panel and designer hook, linked into the shell's
   `SHELL_PANELS`, `ASSET_CREATE_ITEMS` and `SHELL_WORLD_HOOKS` slices.

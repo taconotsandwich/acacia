@@ -71,8 +71,8 @@ Package: `acacia-editor`. Zone: tooling.
   domain crate is optional behind its `editor-package-*` feature.
 - Dependents: `acacia-editor-host`, `acacia-editor-runtime`,
   `acacia-editor-cli`, `acacia-editor-app`, `acacia-editor-ui`,
-  `acacia-play-child`, some package editor crates and
-  `acacia-acceptance`; `acacia-editor` only in tests.
+  `acacia-play-child` and some package editor crates; `acacia-editor`
+  only in tests.
 
 ## Features
 

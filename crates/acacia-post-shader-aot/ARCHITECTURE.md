@@ -41,7 +41,7 @@ Package: `acacia-post`. Zone: tooling.
 
 - `acacia-post` (`shader-authoring`), `acacia-shader-groups`.
 - Dependents: `acacia-build` and `acacia-editor-shaders` behind their
-  `acacia-post` feature, `acacia-acceptance`, and the rendering3d and vfx
+  `acacia-post` feature, and the rendering3d and vfx
   `-shader-aot` crates, which register these groups in their fixtures.
 
 ## Testing

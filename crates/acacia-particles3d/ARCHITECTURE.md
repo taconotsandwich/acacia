@@ -81,7 +81,7 @@ Package: `acacia-particles3d`. Zone: runtime.
 - `physics-3d` adds `acacia-physics3d`.
 - Dependents: `acacia-particles3d-ffi`, `acacia` (re-exports the root),
   `acacia-runtime`, `acacia-build` (`particle_validation`, descriptors),
-  `acacia-editor-manifest`, `acacia-vfx-shader-aot`, `acacia-acceptance`.
+  `acacia-editor-manifest`, `acacia-vfx-shader-aot`.
 
 ## Features
 
@@ -103,9 +103,8 @@ Package: `acacia-particles3d`. Zone: runtime.
   (`particle-draw-prep` in `benchmarks.toml`).
 - Steps: `breadth.acacia-particles3d`. GPU parity runs in
   `acacia-vfx-shader-aot` (`gpu.particle-parity`,
-  `gpu.vfx-depth-collision`), the storage-buffer limit in
-  `acacia-acceptance` (`gpu.downlevel-storage-buffer-contract`,
-  `gpu-software.downlevel-storage-buffer-contract`).
+  `gpu.vfx-depth-collision`), and the storage-buffer contract runs in
+  `acacia-render-integration` (`gpu.render-integration`).
 
 ## Entry points
 

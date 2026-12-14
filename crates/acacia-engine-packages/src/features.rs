@@ -37,9 +37,6 @@ pub enum CargoFeatureContext {
     /// The `acacia` facade crate: the Rust-library distribution surface for
     /// games. Transposes the runtime projection without the C# scripting host.
     Facade,
-    /// acacia-acceptance: one feature per package, named by its id, so each
-    /// test target builds only the packages it names in `required-features`.
-    Acceptance,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -81,7 +78,6 @@ pub fn cargo_feature_context_for_crate(crate_name: &str) -> Option<CargoFeatureC
         "acacia-editor-shaders" => Some(CargoFeatureContext::EditorShaders),
         "acacia-editor-app" => Some(CargoFeatureContext::EditorApp),
         "acacia" => Some(CargoFeatureContext::Facade),
-        "acacia-acceptance" => Some(CargoFeatureContext::Acceptance),
         _ => None,
     }
 }
@@ -103,7 +99,6 @@ pub(crate) fn features_of(context: CargoFeatureContext, spec: &'static EnginePac
         | CargoFeatureContext::EditorShaders => spec.import_features,
         CargoFeatureContext::EditorApp => spec.editor_app_features,
         CargoFeatureContext::Facade => spec.facade_features,
-        CargoFeatureContext::Acceptance => std::slice::from_ref(&spec.id),
     }
 }
 
@@ -128,7 +123,6 @@ fn feature_entries_of(context: CargoFeatureContext, spec: &EnginePackageSpec) ->
         CargoFeatureContext::Cli => spec.cli_feature_entries,
         CargoFeatureContext::EditorApp => spec.editor_app_feature_entries,
         CargoFeatureContext::Facade => spec.facade_feature_entries,
-        CargoFeatureContext::Acceptance => spec.acceptance_feature_entries,
     }
 }
 
@@ -157,8 +151,7 @@ pub fn generated_default_cargo_features_for_context(context: CargoFeatureContext
         | CargoFeatureContext::TestRunner
         | CargoFeatureContext::Cli
         | CargoFeatureContext::EditorShaders
-        | CargoFeatureContext::EditorApp
-        | CargoFeatureContext::Acceptance => Some(
+        | CargoFeatureContext::EditorApp => Some(
             base_members_of(context)
                 .iter()
                 .map(|member| member.name.to_string())
@@ -234,16 +227,6 @@ fn base_members_of(context: CargoFeatureContext) -> &'static [BaseMember] {
             BaseMember {
                 name: "lighting",
                 required_packages: &["acacia-rendering3d"],
-            },
-        ],
-        CargoFeatureContext::Acceptance => &[
-            BaseMember {
-                name: "harness",
-                required_packages: &[],
-            },
-            BaseMember {
-                name: "facade",
-                required_packages: &[],
             },
         ],
         _ => &[],
@@ -365,33 +348,6 @@ pub(crate) fn forwards_of(context: CargoFeatureContext) -> &'static [Forward] {
             optional: false,
         }],
         CargoFeatureContext::EditorShaders => &[],
-        CargoFeatureContext::Acceptance => &[
-            Forward {
-                krate: "acacia-runtime",
-                context: CargoFeatureContext::Runtime,
-                optional: false,
-            },
-            Forward {
-                krate: "acacia-editor-manifest",
-                context: CargoFeatureContext::EditorManifest,
-                optional: true,
-            },
-            Forward {
-                krate: "acacia-import",
-                context: CargoFeatureContext::Import,
-                optional: true,
-            },
-            Forward {
-                krate: "acacia",
-                context: CargoFeatureContext::Facade,
-                optional: true,
-            },
-            Forward {
-                krate: "acacia-editor-shaders",
-                context: CargoFeatureContext::EditorShaders,
-                optional: true,
-            },
-        ],
         _ => &[],
     }
 }
@@ -427,17 +383,12 @@ pub(crate) fn generated_cargo_feature_entries_for_spec_in(
                 .map(|feature| format!("{}{marker}/{feature}", forward.krate)),
         );
     }
-    if !(spec.kind == EnginePackageKind::Required && context == CargoFeatureContext::Acceptance) {
-        entries.extend(
-            feature_entries_of(context, spec)
-                .iter()
-                .map(|entry| (*entry).to_string()),
-        );
-    }
-    if matches!(
-        context,
-        CargoFeatureContext::Build | CargoFeatureContext::EditorShaders | CargoFeatureContext::Acceptance
-    ) {
+    entries.extend(
+        feature_entries_of(context, spec)
+            .iter()
+            .map(|entry| (*entry).to_string()),
+    );
+    if matches!(context, CargoFeatureContext::Build | CargoFeatureContext::EditorShaders) {
         entries.extend(shader_provider_feature_entries(spec));
     }
     if context == CargoFeatureContext::EditorShaders && spec.crates.contains(&"acacia-shader") {
@@ -500,14 +451,6 @@ fn append_required_package_editor_entries(
             entries.extend(
                 required
                     .editor_runtime_feature_entries
-                    .iter()
-                    .map(|entry| (*entry).to_string()),
-            );
-        }
-        CargoFeatureContext::Acceptance => {
-            entries.extend(
-                required
-                    .acceptance_feature_entries
                     .iter()
                     .map(|entry| (*entry).to_string()),
             );

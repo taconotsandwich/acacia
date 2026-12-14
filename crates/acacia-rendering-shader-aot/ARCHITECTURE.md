@@ -101,8 +101,8 @@ Package: `acacia-rendering`. Zone: tooling.
   `acacia-core`; `naga`, `serde_json`, `sha2`.
 - Dependents: `acacia-import` (behind its `shader-compiler` feature),
   `acacia-build` and `acacia-editor-shaders` (through their
-  `package_shaders.rs`), the other `-shader-aot` crates, which register
-  this group in their tests, and `acacia-acceptance`.
+  `package_shaders.rs`), and the other `-shader-aot` crates, which
+  register this group in their tests.
 
 ## Testing
 

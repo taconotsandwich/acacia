@@ -74,7 +74,7 @@ Package: `acacia-persistence`. Zone: runtime.
 - Dependents, each through its `acacia-persistence` feature unless
   noted: `acacia-runtime`, the `acacia` facade (re-exported as
   `persistence`), `acacia-build` (parses the protection names a build
-  bakes in), `acacia-acceptance`; `acacia-persistence-ffi`;
+  bakes in); `acacia-persistence-ffi`;
   `acacia-script-rs` (`persistence`); `acacia-persistence-editor` in
   tests.
 

@@ -38,7 +38,7 @@ Package: `acacia-tilemap`. Zone: tooling.
 
 - `acacia-tilemap` (`shader-authoring`, default features off),
   `acacia-shader-groups`.
-- Dependents: `acacia-build`, `acacia-editor-shaders`, `acacia-acceptance`.
+- Dependents: `acacia-build` and `acacia-editor-shaders`.
 
 ## Features
 
@@ -56,5 +56,5 @@ Package: `acacia-tilemap`. Zone: tooling.
 ## Entry points
 
 - `register`, called by `crates/acacia-build/src/package_shaders.rs`,
-  `crates/acacia-editor-shaders/package_shaders.rs` and the acceptance
-  `package_shaders` test.
+  `crates/acacia-editor-shaders/package_shaders.rs` and
+  `crates/acacia-render-integration/tests/integration/package_shaders.rs`.

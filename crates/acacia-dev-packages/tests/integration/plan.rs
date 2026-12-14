@@ -28,16 +28,16 @@ fn plan_output(format: &str) -> String {
 }
 
 #[test]
-fn shell_plan_includes_acceptance_package_features() {
+fn shell_plan_includes_runtime_package_features() {
     let output = plan_output("shell");
-    let expected = format!("acceptance_cargo_features={}", UI_PACKAGES.join(","));
+    let expected = format!("runtime_cargo_features={}", UI_PACKAGES.join(","));
 
     assert!(output.lines().any(|line| line == expected));
 }
 
 #[test]
-fn json_plan_includes_acceptance_package_features() {
+fn json_plan_includes_runtime_package_features() {
     let plan: Value = serde_json::from_str(&plan_output("json")).unwrap();
 
-    assert_eq!(plan["acceptanceCargoFeatures"], json!(UI_PACKAGES));
+    assert_eq!(plan["runtimeCargoFeatures"], json!(UI_PACKAGES));
 }

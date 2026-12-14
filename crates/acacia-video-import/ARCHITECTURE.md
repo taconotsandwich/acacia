@@ -103,8 +103,7 @@ deadline between each and reporting each as progress:
   which this crate reaches through `acacia-video-ffmpeg`, from the graphs
   of `acacia`, `acacia-runtime` and `acacia-runtime-cdylib`, so none of
   them may depend on this crate.
-- Dependents: `acacia-import` (its `acacia-video` feature) and
-  `acacia-acceptance`.
+- Dependents: `acacia-import` (its `acacia-video` feature).
 
 ## Features
 
@@ -112,7 +111,7 @@ deadline between each and reporting each as progress:
   named in the source's sibling file with the `block-stage` extension,
   after writing its process id to an `entered` sibling. The feature of
   the same name in `acacia-import` turns it on for supervisor tests such
-  as `crates/acacia-acceptance/tests/integration/import_video_supervisor.rs`.
+  as `crates/acacia-import/tests/integration/import_video_supervisor.rs`.
 
 ## Testing
 

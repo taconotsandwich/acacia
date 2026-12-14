@@ -59,7 +59,6 @@ pub struct EngineProfilePlan {
 }
 
 /// Maps a verifier-scoped host crate to its engine-package feature context.
-/// `acacia-acceptance` is excluded here and stays untouched.
 pub fn scoped_host_context(package: &str) -> Option<CargoFeatureContext> {
     match package {
         "acacia-editor-app" => Some(CargoFeatureContext::EditorApp),

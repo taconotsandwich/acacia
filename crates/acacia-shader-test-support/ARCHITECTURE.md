@@ -1,7 +1,7 @@
 # acacia-shader-test-support
 
-Shared test helpers for `acacia-shader-aot`, the packages' `-shader-aot`
-crates and `acacia-acceptance`: corpus bake and emission assertions,
+Shared test helpers for `acacia-shader-aot` and the packages' `-shader-aot`
+crates: corpus bake and emission assertions,
 cached shader libraries, a portable GPU and render fixtures.
 
 Package: `acacia-rendering`. Zone: dev.
@@ -39,8 +39,8 @@ Package: `acacia-rendering`. Zone: dev.
    the expansion names the caller's own dependency.
 3. `src/fixtures/*.rs` are included with `#[path]` by the integration
    tests of `acacia-rendering3d-shader-aot`,
-   `acacia-environment3d-shader-aot`, `acacia-post-shader-aot` and
-   `acacia-acceptance`, which supply the crates the fixtures use.
+   `acacia-environment3d-shader-aot` and `acacia-post-shader-aot`, which
+   supply the crates the fixtures use.
 4. `absent_from_shipped_runtime_graph` in `acacia-shader-aot` checks that
    the crate is unreachable from `acacia-runtime` and
    `acacia-engine-packages` over normal edges.
@@ -51,8 +51,8 @@ Package: `acacia-rendering`. Zone: dev.
   `acacia-shader` (`authoring`), `acacia-gpu` (`editor-backend`),
   `acacia-gpu-test-support`, `acacia-rhi-wgpu`, `acacia-rhi-ash`,
   `acacia-render`, `acacia-loader` and `acacia-ecs` for GPU fixtures.
-- Dependents (dev only): `acacia-shader-aot`, every package's
-  `-shader-aot` crate and `acacia-acceptance`.
+- Dependents (dev only): `acacia-shader-aot` and every package's
+  `-shader-aot` crate.
 
 ## Testing
 

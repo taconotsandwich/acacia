@@ -62,8 +62,7 @@ Package: `acacia-terrain2d`. Zone: tooling.
   `acacia-ecs`, `acacia-render`, `acacia-core` (`world-view`); `acacia-terrain` (`terrain2d`, plus
   `render-2d` for `world-view`); `acacia-editor-build` to build.
 - Dependents: `acacia-editor-app` (`host`, `world-view`),
-  `acacia-editor-cli` and `acacia-editor-cdylib` (`host`),
-  `acacia-acceptance`.
+  `acacia-editor-cli` and `acacia-editor-cdylib` (`host`).
 
 ## Features
 
@@ -75,11 +74,13 @@ Package: `acacia-terrain2d`. Zone: tooling.
 
 - `src/tests/host.rs`, `src/tests/outline.rs`, `src/tests/shape_tool.rs`:
   invariants 1 and 2 and the facade against a fake host.
-- `crates/acacia-acceptance/tests/integration/` holds
-  `terrain_shape_tool`, `terrain_point_overlay` and
+- `crates/acacia-editor-integration/tests/integration/` holds
+  `terrain_shape_tool` and `terrain_point_overlay`;
+  `crates/acacia-world-view-integration/tests/integration/` holds
   `world_view_rendering_terrain2d`.
 - Steps: `breadth.acacia-terrain-editor` (`host`, `world-view`),
-  `gpu.terrain2d-viewport`, `replay.route-inventory-snapshot`.
+  `coreclr.editor-terrain-extensions`, `gpu.world-view`,
+  `replay.route-inventory-snapshot`.
 
 ## Entry points
 

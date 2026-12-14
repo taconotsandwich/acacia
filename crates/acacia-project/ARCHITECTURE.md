@@ -135,7 +135,7 @@ uses `play/tests` (`project-tests`) and `ProjectTestImage::Editor` uses
 - `src/tests/` mirrors the modules. Tests that build real plugins,
   images or C# projects are `#[ignore]` and run by named steps;
   `src/tests/toolchain_support.rs` checks which Rust toolchain a build
-  command selects. `src/proofs/classification.rs` holds Kani proofs of
+  command selects; `tests/fixtures/` holds workspace test fixtures. `src/proofs/classification.rs` holds Kani proofs of
   tag membership renames.
 - Steps: `breadth.acacia-project`,
   `breadth.acacia-project.managed-output-exclusions`

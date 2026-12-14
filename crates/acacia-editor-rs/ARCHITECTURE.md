@@ -89,8 +89,8 @@ Package: none. Zone: tooling.
   `schemars`; optional `acacia-script-rs`, `acacia-dylib` and
   `acacia-graph`.
 - Dependents: `acacia-editor-host` (feature `host`), `acacia-editor-app`,
-  `acacia-editor-ui`, the package editor crates,
-  `acacia-package-editor-fixture` and `acacia-acceptance`.
+  `acacia-editor-ui`, the package editor crates and
+  `acacia-package-editor-fixture`.
 
 ## Features
 

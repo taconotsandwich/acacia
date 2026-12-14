@@ -82,7 +82,7 @@ Package: `acacia-core`. Zone: runtime.
 - `authoring`: presentation fields, full descriptor serde (with unknown
   fields rejected), enum variants and values, `former_names`, and
   presentation checks. Turned on by `acacia-api-manifest` and the
-  editor, import and acceptance crates.
+  editor and import crates.
 
 ## Testing
 

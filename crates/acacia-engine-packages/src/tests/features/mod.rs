@@ -98,22 +98,6 @@ fn scoped_play_child_and_test_runner_features_start_with_their_base_members() {
 }
 
 #[test]
-fn scoped_acceptance_features_start_with_harness_and_facade() {
-    let packages = resolve_engine_packages(["acacia-rendering2d"]).unwrap();
-
-    assert_eq!(
-        scoped_cargo_features(CargoFeatureContext::Acceptance, &packages),
-        [
-            "harness",
-            "facade",
-            "acacia-core",
-            "acacia-rendering",
-            "acacia-rendering2d"
-        ]
-    );
-}
-
-#[test]
 fn scoped_import_features_equal_its_package_features() {
     let packages = resolve_engine_packages(["acacia-rendering2d"]).unwrap();
 
@@ -140,7 +124,6 @@ fn crate_names_map_to_their_cargo_feature_context() {
         ("acacia-editor-shaders", CargoFeatureContext::EditorShaders),
         ("acacia-editor-app", CargoFeatureContext::EditorApp),
         ("acacia", CargoFeatureContext::Facade),
-        ("acacia-acceptance", CargoFeatureContext::Acceptance),
     ] {
         assert_eq!(
             cargo_feature_context_for_crate(crate_name),

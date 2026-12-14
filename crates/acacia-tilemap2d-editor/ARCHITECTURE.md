@@ -55,7 +55,7 @@ Package: `acacia-tilemap`. Zone: tooling.
   `acacia-app`, `acacia-core`, `acacia-ecs`, `acacia-gpu`,
   `acacia-loader`, `acacia-render2d` and `glam` with
   `world-view`.
-- Dependents: `acacia-editor-app` (`world-view`), `acacia-acceptance`.
+- Dependents: `acacia-editor-app` (`world-view`).
 
 ## Features
 
@@ -70,12 +70,11 @@ Package: `acacia-tilemap`. Zone: tooling.
 - `src/tests/world_view/stats.rs`: the output counters count each
   prepared tilemap's visible cells and the occupied cells of its range,
   and no occupied cells for an entity without a `Tilemap2D`.
-- The acceptance modules `world_view_rendering_tilemap` and
-  `world_view_tilemap_rendering3d`, under `world-view-tilemap-tests`.
+- `acacia-world-view-integration` holds `world_view_rendering_tilemap`
+  and `world_view_tilemap_rendering3d`.
 - Steps: `breadth.acacia-tilemap2d-editor` (`world-view`),
-  `gpu.host-viewport-model`.
+  `gpu.world-view`.
 
 ## Entry points
 
-- `register`, called from `crates/acacia-editor-app/src/package_editors.rs`
-  and, in acceptance, `crates/acacia-acceptance/src/linked_packages.rs`.
+- `register`, called from `crates/acacia-editor-app/src/package_editors.rs`.

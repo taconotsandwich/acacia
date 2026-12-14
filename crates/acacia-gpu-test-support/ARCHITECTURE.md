@@ -55,7 +55,7 @@ Package: `acacia-rendering`. Zone: tooling.
 - Dependents: dev-dependency of rendering and `-shader-aot` crates;
   optional dependency of `acacia-cli` and `acacia-test-runner` (their
   `acacia-rendering` feature), of `acacia-editor-host` and
-  `acacia-rendering-editor` (`test-support`) and of `acacia-acceptance`;
+  `acacia-rendering-editor` (`test-support`);
   a normal dependency of `acacia-shader-test-support`.
 
 ## Testing

@@ -60,7 +60,7 @@ Package: `acacia-graph`. Zone: runtime.
   (held by `runtime_view_manifest_excludes_authoring_and_encoder_crates`).
 - Dependents: `acacia-graph-view-ui`, `acacia-graph-view-build`,
   `acacia-graph-editor` (geometry), `acacia-import` (with its
-  `acacia-graph` feature), `acacia-acceptance`; `acacia-graph-import` in
+  `acacia-graph` feature); `acacia-graph-import` in
   its tests.
 
 ## Testing

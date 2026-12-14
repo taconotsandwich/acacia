@@ -112,8 +112,7 @@ Package: `acacia-ui`. Zone: runtime.
   `acacia-ui-ffi` (direct execution and the bound proxy),
   `acacia-editor-app`, `acacia-editor-ui`, `acacia-launcher-ui`, the
   editor shells of `acacia-graph-editor`, `acacia-timeline-editor` and
-  `acacia-animation3d-editor`, `acacia-ui-editor`, `acacia-runtime`,
-  `acacia-acceptance`.
+  `acacia-animation3d-editor`, `acacia-ui-editor` and `acacia-runtime`.
 
 ## Features
 

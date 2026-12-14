@@ -112,8 +112,8 @@ Package: `acacia-core`. Zone: runtime.
   `acacia-script-cs`, `acacia-node` or a domain `-ffi` crate (cycles).
 - Dependents: `acacia-scripting-ffi`, every domain `-ffi` crate,
   `acacia-script-rs`, `acacia-script-cs`, `acacia-net`, `acacia-runtime`,
-  `acacia-boot`, `acacia-build`, the editor crates, `acacia-zone`,
-  `acacia-test-host`, `acacia-acceptance`.
+  `acacia-boot`, `acacia-build`, the editor crates, `acacia-zone` and
+  `acacia-test-host`.
 
 ## Features
 

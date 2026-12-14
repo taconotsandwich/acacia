@@ -102,9 +102,8 @@ Package: none. Zone: tooling.
 - Dependents: `acacia-cli` (`acacia pkg`), `acacia-build`
   (`crates/acacia-build/src/build/packages.rs`,
   `crates/acacia-build/src/build/assets.rs`,
-  `crates/acacia-build/src/build/managed_packages.rs`), `acacia-editor`
-  (`crates/acacia-editor/src/project/build/managed.rs`),
-  `acacia-acceptance`.
+  `crates/acacia-build/src/build/managed_packages.rs`) and `acacia-editor`
+  (`crates/acacia-editor/src/project/build/managed.rs`).
 
 ## Testing
 

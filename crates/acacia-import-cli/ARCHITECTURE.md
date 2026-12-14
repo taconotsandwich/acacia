@@ -79,7 +79,7 @@ force-imports the model and commits.
   types; `serde`, `thiserror`, `tracing`.
 - `acacia-fbx`, `acacia-gltf` and `acacia-obj` (each with `mesh`) and
   `acacia-model-import`, behind the format features.
-- Dependents: `acacia-cli` (its `import` feature), `acacia-acceptance`.
+- Dependents: `acacia-cli` (its `import` feature).
 
 ## Features
 
@@ -115,4 +115,4 @@ force-imports the model and commits.
 - `cmd_import`, `cmd_import_report` and `cmd_import_source`, called by
   the `Import` command in `crates/acacia-cli/src/main.rs`.
 - `stage_external_model` and `cmd_import_model_with_service`, used by
-  acceptance scenarios.
+  `tests/integration/main.rs`.

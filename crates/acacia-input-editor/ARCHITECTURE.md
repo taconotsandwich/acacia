@@ -67,12 +67,11 @@ Key-produced text reaches the window feed beside its owning press.
 - `host`: `acacia-editor`, `acacia-editor-host`, `acacia-core`,
   `toml_edit`, `tracing`.
 - Dependents: `acacia-editor-app`, `acacia-editor-cli`,
-  `acacia-play-child`, `acacia-acceptance`.
+  `acacia-play-child`.
 
 ## Features
 
-- `runtime`: the play session extension; `acacia-play-child` and
-  `acacia-acceptance` turn it on.
+- `runtime`: the play session extension; `acacia-play-child` turns it on.
 - `input-maps` adds actions, users and trace data to the debugger and
   enables managed action exports through the runtime.
 - `gamepad` enables polling and accepts forwarded gamepad input in Play.
@@ -92,7 +91,7 @@ Key-produced text reaches the window feed beside its owning press.
 
 ## Entry points
 
-- `register`, called by the editor app, editor CLI, play child and
-  acceptance registries.
+- `register`, called by the editor app, editor CLI and play child
+  registries.
 - `PlayGamepads::system`, from `crates/acacia-editor-app/src/services.rs`.
 - `play_key_labels::install`, from `crates/acacia-editor-app/src/lib.rs`.

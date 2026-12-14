@@ -94,15 +94,14 @@ Package: `acacia-water`. Zone: runtime.
   `acacia-shader`, `bytemuck`, `tracing`. Build: `acacia-wgsl-minify`.
 - Dependents: `acacia` (re-exported as `water`), `acacia-runtime`,
   `acacia-editor-manifest`, `acacia-build`, `acacia-water-ffi`,
-  `acacia-water-shader-aot`, `acacia-rendering3d-shader-aot`,
-  `acacia-acceptance`.
+  `acacia-water-shader-aot`, `acacia-rendering3d-shader-aot`.
 
 ## Features
 
 - `runtime`: components, surfaces, queries and plugin; used by
   `acacia-build` and `acacia-water-ffi`.
 - `physics-3d`: buoyancy; turned on by the `acacia-physics3d` feature of
-  `acacia`, `acacia-runtime` and `acacia-acceptance` and by
+  `acacia` and `acacia-runtime` and by
   `editor-package-acacia-physics3d` of `acacia-editor-manifest`, so the
   water package alone links no physics.
 - `runtime-render`: the GPU cascades and the water pass; turned on by

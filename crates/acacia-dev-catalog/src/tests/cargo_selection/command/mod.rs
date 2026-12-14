@@ -278,9 +278,9 @@ fn custom_harness_dialect_rejects_libtest_arguments() {
             custom_harness_command_selection(&[
                 "test",
                 "-p",
-                "acacia-acceptance",
+                "acacia-winit",
                 "--test",
-                "acceptance",
+                "native_lifecycle",
                 "--",
                 argument,
             ])

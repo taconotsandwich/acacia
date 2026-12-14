@@ -77,8 +77,7 @@ Package: `acacia-tilemap3d`. Zone: tooling.
   (`tilemap3d`, plus `tilemap3d-authoring` for `host` and `render-3d` for
   `world-view`); `acacia-editor-build` to build.
 - Dependents: `acacia-editor-app` (`plugin`, `host`, `world-view`),
-  `acacia-editor-cli` and `acacia-editor-cdylib` (`host`),
-  `acacia-acceptance`.
+  `acacia-editor-cli` and `acacia-editor-cdylib` (`host`).
 
 ## Features
 
@@ -96,10 +95,12 @@ Package: `acacia-tilemap3d`. Zone: tooling.
   and the managed paint tool: strokes, box fill and erase, undo, the
   creation menu, the tileset from a model, and the package's surfaces
   reloading when the enabled packages change.
-- The acceptance modules `tilemap_palette`, `world_view_rendering_tilemap3d`
-  and `route_registry`.
+- `acacia-editor-integration` runs `tilemap_palette`,
+  `acacia-world-view-integration` runs `world_view_rendering_tilemap3d`,
+  and `acacia-editor-cli` runs `route_registry`.
 - Steps: `breadth.acacia-tilemap-editor` (`host`, `world-view`),
-  `gpu.host-viewport-model`, `replay.route-inventory-snapshot`.
+  `coreclr.editor-tilemap-palette`, `gpu.world-view`,
+  `replay.route-inventory-snapshot`.
 
 ## Entry points
 

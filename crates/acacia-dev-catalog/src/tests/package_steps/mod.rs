@@ -200,12 +200,10 @@ fn tilemap3d_feature_forwarding_keeps_the_2d_package_off() {
     selection
         .features
         .extend(["acacia-tilemap3d", "acacia-physics3d"].map(str::to_owned));
-    let compiled = workspace
-        .compiled_crates(&["acacia-acceptance"], &selection, true)
-        .unwrap();
+    let compiled = workspace.compiled_crates(&["acacia"], &selection, true).unwrap();
     assert!(compiled["acacia-tilemap"].contains("tilemap3d"));
     assert!(compiled["acacia-tilemap"].contains("physics-3d"));
-    assert!(!compiled["acacia-acceptance"].contains("acacia-tilemap"));
+    assert!(!compiled["acacia"].contains("acacia-tilemap"));
     assert!(!compiled.contains_key("acacia-animation2d"));
     assert!(!compiled.contains_key("acacia-render2d"));
     assert!(!compiled.contains_key("acacia-tween"));

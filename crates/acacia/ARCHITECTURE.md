@@ -78,7 +78,7 @@ Package: none. Zone: runtime.
   `acacia-profiler` under `profiler`.
 - `edge-feature-purity` checks `acacia` as one of the two
   `GAME_LINKABLE_ROOTS`, with `acacia-runtime`.
-- Dependent: `acacia-acceptance`, optionally, with `std` only.
+- Dependents: none.
 
 ## Features
 

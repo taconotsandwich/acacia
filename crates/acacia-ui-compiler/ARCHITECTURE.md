@@ -96,8 +96,8 @@ Package: `acacia-ui`. Zone: runtime.
 - Dependents: `acacia-ui-authoring`, `acacia-ui-import`,
   `acacia-ui-editor`, `acacia-ui-ffi` and `acacia-ui-mount` (optional),
   `acacia-editor-build`, `acacia-build`, `acacia-editor-app`,
-  `acacia-runtime` (with its `acacia-ui` feature), `acacia-tween`,
-  `acacia-video`, `acacia-acceptance`; `acacia-ui-input` and
+  `acacia-runtime` (with its `acacia-ui` feature), `acacia-tween` and
+  `acacia-video`; `acacia-ui-input` and
   `acacia-graph-view-ui` at build time.
 
 ## Features

@@ -67,7 +67,7 @@ Package: none. Zone: runtime.
   `serde_json`, `tempfile`; `cc` at build time with `callgrind`.
 - Dependents: many engine crates as a dev-dependency for benches and tests
   (`acacia-ecs`, `acacia-net`, the audio crates, `acacia-script-cs`,
-  `acacia-test-runner`, `acacia-acceptance`, ...), and optionally through
+  `acacia-test-runner`, ...), and optionally through
   the `benchmarks` features of `acacia-video`, `acacia-rendering3d-editor`,
   `acacia-audio-media-editor`, `acacia-audio-session-editor` and
   `acacia-dev-fixtures`.

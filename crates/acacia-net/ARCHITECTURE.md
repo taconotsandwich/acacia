@@ -112,7 +112,7 @@ Package: `acacia-networking`. Zone: runtime.
   `NetPlugin`, `InterestPlugin` and `EcsIrReplicationPlugin` in
   `crates/acacia-runtime/src/plugins/base/domain.rs`; `acacia-script-cs`
   (`script-bridge`); `acacia`, which re-exports it as `networking`;
-  `acacia-acceptance`; `acacia-net-cdylib`.
+  `acacia-net-cdylib`.
 
 ## Features
 

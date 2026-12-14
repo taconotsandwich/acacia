@@ -111,8 +111,7 @@ Package: `acacia-tweening`. Zone: tooling.
   `acacia-value`; `host` adds `acacia-editor-host` and `acacia-app`.
 - Dependents: `acacia-editor-app` (with `host`), `acacia-editor-cli`,
   `acacia-timeline-editor` (with `host`), `acacia-rendering2d-editor`,
-  `acacia-rendering3d-editor`, `acacia-audio-session-editor`,
-  `acacia-acceptance`.
+  `acacia-rendering3d-editor` and `acacia-audio-session-editor`.
 
 ## Features
 
@@ -138,9 +137,8 @@ Package: `acacia-tweening`. Zone: tooling.
 
 - `register`, which also adds the `ViewportGestureProvider` and, with
   `host`, the motion paths' `WorldViewExtensionProvider`; called from
-  `crates/acacia-editor-app/src/package_editors.rs`,
-  `crates/acacia-editor-cli/src/package_editors.rs` and
-  `crates/acacia-acceptance/src/linked_packages.rs`.
+  `crates/acacia-editor-app/src/package_editors.rs` and
+  `crates/acacia-editor-cli/src/package_editors.rs`.
 - `TweenControls`, `TweenPreviewing` and `tween_preview::frame::preview`,
   used by `crates/acacia-timeline-editor/src/shell/tween.rs`.
 - `TweenPreviewAdapter`, registered from

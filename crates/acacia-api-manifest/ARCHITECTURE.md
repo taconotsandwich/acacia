@@ -53,7 +53,7 @@ Package: none. Zone: tooling.
 - Dependents: `acacia-editor`, `acacia-editor-cli`, `acacia-editor-host`
   and `acacia-editor-manifest`, which writes the native manifests
   (`crates/acacia-editor-manifest/src/native_manifest.rs`). Several
-  editor and acceptance crates use it in tests.
+  editor crates use it in tests.
 
 ## Testing
 

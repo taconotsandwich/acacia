@@ -38,8 +38,7 @@ Package: `acacia-animation2d`. Zone: tooling.
 - `acacia-animation2d` (`render`), `acacia-editor-protocol`; `world-view`
   adds `acacia-editor-host`, `acacia-app`, `acacia-ecs`, `acacia-core`,
   `acacia-loader`; `runtime` adds `acacia-editor-runtime`.
-- Dependents: `acacia-editor-app` (with `world-view`) and
-  `acacia-acceptance` (with `runtime`), each calling `register`.
+- Dependents: `acacia-editor-app` (with `world-view`), calling `register`.
 
 ## Features
 
@@ -57,5 +56,4 @@ Package: `acacia-animation2d`. Zone: tooling.
 
 ## Entry points
 
-- `register`, called from `crates/acacia-editor-app/src/package_editors.rs`
-  and `crates/acacia-acceptance/src/linked_packages.rs`.
+- `register`, called from `crates/acacia-editor-app/src/package_editors.rs`.

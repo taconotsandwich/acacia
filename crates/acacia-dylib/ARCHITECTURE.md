@@ -101,8 +101,7 @@ and only then unloads the old image.
 - Dependents: `acacia-app`, `acacia-runtime`, `acacia-script-rs`,
   `acacia-editor-rs`, `acacia-script-cs`, `acacia-import`,
   `acacia-project`, `acacia-editor-host`, `acacia-editor`,
-  `acacia-editor-runtime`, `acacia-audio-event`, `acacia-audio-mixer`,
-  `acacia-acceptance`.
+  `acacia-editor-runtime`, `acacia-audio-event`, `acacia-audio-mixer`.
 
 ## Features
 

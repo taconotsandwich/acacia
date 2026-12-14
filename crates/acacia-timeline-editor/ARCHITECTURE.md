@@ -81,8 +81,8 @@ Package: `acacia-timeline`. Zone: tooling.
   `acacia-ui-api`, `acacia-window`, and turns on
   `acacia-tweening-editor/host`.
 - Dependents: `acacia-editor-app` (with `shell`), `acacia-editor-cli`,
-  `acacia-audio-media-editor` (registers its audio track),
-  `acacia-audio-workspace-editor`, `acacia-acceptance`.
+  `acacia-audio-media-editor` (registers its audio track) and
+  `acacia-audio-workspace-editor`.
 
 ## Features
 
@@ -110,9 +110,8 @@ Package: `acacia-timeline`. Zone: tooling.
 
 ## Entry points
 
-- `register`, called from `crates/acacia-editor-app/src/package_editors.rs`,
-  `crates/acacia-editor-cli/src/package_editors.rs` and
-  `crates/acacia-acceptance/src/linked_packages.rs`.
+- `register`, called from `crates/acacia-editor-app/src/package_editors.rs`
+  and `crates/acacia-editor-cli/src/package_editors.rs`.
 - `register_timeline_track`, called from
   `crates/acacia-audio-media-editor/src/timeline/mod.rs`.
 - The `Timeline` shell panel, linked into `SHELL_PANELS`.

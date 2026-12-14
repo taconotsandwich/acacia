@@ -11,9 +11,8 @@ Package: none. Zone: dev.
 - Builds execute requests with project asset keys, content hashes and
   a full `ImportActionIdentity`, so importers run on a valid request in
   unit tests.
-- Is used only as a dev-dependency by importer crates and
-  `acacia-acceptance`; it ships in no product. The crate forbids
-  `unsafe`.
+- Is used only as a dev-dependency by importer crates;
+  it ships in no product. The crate forbids `unsafe`.
 
 ## Layout
 
@@ -46,7 +45,7 @@ None; the crate holds only functions over `acacia-asset` types.
   `acacia-core` for `AssetId`.
 - Dependents (all dev-only): `acacia-import`, `acacia-import-core`,
   the format importers (`acacia-gltf`, `acacia-fbx`, `acacia-obj`) and
-  the domain import crates, and `acacia-acceptance`.
+  the domain import crates.
 
 ## Testing
 

@@ -114,11 +114,6 @@ pub const ENGINE_PACKAGE_FEATURE_CONTEXTS: &[EnginePackageFeatureContext] = &[
         context: CargoFeatureContext::Facade,
         manifest: "crates/acacia/Cargo.toml",
     },
-    EnginePackageFeatureContext {
-        name: "acceptance",
-        context: CargoFeatureContext::Acceptance,
-        manifest: "crates/acacia-acceptance/Cargo.toml",
-    },
 ];
 
 pub fn engine_package_contract_report(root: &Path) -> Result<Vec<EnginePackageContextReport>, String> {

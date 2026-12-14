@@ -29,7 +29,7 @@ fn bundled(id: &str) -> ResolvedEnginePackages {
 }
 
 #[test]
-fn scoped_host_context_maps_the_scoped_hosts_and_leaves_acceptance_untouched() {
+fn scoped_host_context_maps_the_scoped_hosts() {
     assert_eq!(
         scoped_host_context("acacia-editor-app"),
         Some(CargoFeatureContext::EditorApp)
@@ -62,7 +62,6 @@ fn scoped_host_context_maps_the_scoped_hosts_and_leaves_acceptance_untouched() {
         scoped_host_context("acacia-test-runner"),
         Some(CargoFeatureContext::TestRunner)
     );
-    assert_eq!(scoped_host_context("acacia-acceptance"), None);
     assert_eq!(scoped_host_context("acacia-runtime"), None);
     assert_eq!(scoped_host_context("acacia-core"), None);
 }
@@ -287,7 +286,7 @@ fn git_changed_paths_collects_branch_uncommitted_and_untracked_files() {
 }
 
 #[test]
-fn rewrite_step_handles_full_only_default_narrow_targets_and_acceptance() {
+fn rewrite_step_handles_full_only_default_and_narrow_targets() {
     let inventory = workspace_inventory();
     let two_d = bundled("2d");
     let three_d = bundled("3d");
@@ -306,15 +305,6 @@ fn rewrite_step_handles_full_only_default_narrow_targets_and_acceptance() {
         RewriteOutcome::LeftOut(FULL_ONLY_REASON.to_owned())
     );
     assert_eq!(rewrite_step(&full_only, &inventory, &full), RewriteOutcome::Unchanged);
-
-    // acacia-acceptance is never rewritten or left out.
-    let acceptance = catalog_step(
-        "breadth.acacia-acceptance",
-        Some("libtest"),
-        &["cargo", "test", "-p", "acacia-acceptance", "--locked", "--no-fail-fast"],
-    );
-    assert_eq!(rewrite_step(&acceptance, &inventory, &two_d), RewriteOutcome::Unchanged);
-    assert_eq!(rewrite_step(&acceptance, &inventory, &core), RewriteOutcome::Unchanged);
 
     // feature-coverage rows stay unchanged.
     let feat_cov = catalog_step(
@@ -670,7 +660,7 @@ fn apply_to_steps_and_build_groups_emit_rewritten_payloads_and_left_out_reasons(
 }
 
 #[test]
-fn split_lint_command_isolates_scoped_hosts_and_leaves_acceptance_intact() {
+fn split_lint_command_isolates_scoped_hosts() {
     let inventory = workspace_inventory();
     let two_d = bundled("2d");
     let core = bundled("core");
@@ -680,8 +670,6 @@ fn split_lint_command_isolates_scoped_hosts_and_leaves_acceptance_intact() {
         "cargo",
         "clippy",
         "-p",
-        "acacia-acceptance",
-        "-p",
         "acacia-editor",
         "-p",
         "acacia-editor-app",
@@ -689,8 +677,6 @@ fn split_lint_command_isolates_scoped_hosts_and_leaves_acceptance_intact() {
         "acacia-play-child",
         "--all-targets",
         "--locked",
-        "--features",
-        "acacia-acceptance/harness",
         "--features",
         "acacia-editor-app/editor-package-acacia-rendering3d",
         "--features",
@@ -709,11 +695,9 @@ fn split_lint_command_isolates_scoped_hosts_and_leaves_acceptance_intact() {
 
     let split_2d = split_lint_command(&editor_lint, &inventory, &two_d);
     assert_eq!(split_2d.len(), 3);
-    assert!(split_2d[0].contains(&"acacia-acceptance".to_owned()));
     assert!(split_2d[0].contains(&"acacia-editor".to_owned()));
     assert!(!split_2d[0].contains(&"acacia-editor-app".to_owned()));
     assert!(!split_2d[0].contains(&"acacia-play-child".to_owned()));
-    assert!(split_2d[0].contains(&"acacia-acceptance/harness".to_owned()));
     assert!(!split_2d[0].contains(&"acacia-editor-app/benchmarks".to_owned()));
 
     assert!(split_2d[1].contains(&"acacia-editor-app".to_owned()));

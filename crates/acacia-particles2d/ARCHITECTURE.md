@@ -83,7 +83,7 @@ Package: `acacia-particles2d`. Zone: runtime.
 - `physics-2d` adds `acacia-physics2d`.
 - Dependents: `acacia-particles2d-ffi`, `acacia` (re-exports the root),
   `acacia-runtime`, `acacia-build` (`particle_validation`, descriptors),
-  `acacia-editor-manifest`, `acacia-vfx-shader-aot`, `acacia-acceptance`.
+  `acacia-editor-manifest`, `acacia-vfx-shader-aot`.
 
 ## Features
 
@@ -102,9 +102,9 @@ Package: `acacia-particles2d`. Zone: runtime.
 - `tests/integration/api_surface.rs` pins every root item and the
   emitter control signatures at compile time.
 - Steps: `breadth.acacia-particles2d`. GPU parity runs in
-  `acacia-vfx-shader-aot` (`gpu.particle-parity-2d`), the storage-buffer
-  limit in `acacia-acceptance` (`gpu.downlevel-storage-buffer-contract`,
-  `gpu-software.downlevel-storage-buffer-contract`).
+  `acacia-vfx-shader-aot` (`gpu.particle-parity-2d`), and the
+  storage-buffer contract runs in `acacia-render-integration`
+  (`gpu.render-integration`).
 
 ## Entry points
 

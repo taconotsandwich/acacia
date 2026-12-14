@@ -110,7 +110,7 @@ reaping.
   `acacia-binary`, `acacia-graph` (`graph-authoring`); `cpal` (not
   wasm32-unknown-unknown), `glam`, `serde_json`, `crossbeam-channel`.
 - Dependents: `acacia-audio-event`, `acacia-audio-ffi`, `acacia-audio`;
-  optionally `acacia-audio-session-editor` and `acacia-acceptance`;
+  optionally `acacia-audio-session-editor`;
   `acacia-audio-import` in tests.
 
 ## Features

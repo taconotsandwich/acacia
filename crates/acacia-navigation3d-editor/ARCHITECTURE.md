@@ -43,15 +43,14 @@ None.
 - `acacia-editor-protocol` always; `acacia-app`, `acacia-ecs`,
   `acacia-editor-host`, and `acacia-navigation` and `acacia-navigation3d`
   with `authoring` under `world-view`.
-- Dependents: `acacia-editor-app` and `acacia-acceptance`, through their
-  navigation 3D package features.
+- Dependents: `acacia-editor-app`, through its navigation 3D package
+  feature.
 
 ## Features
 
 - `world-view`: compiles the stage, the extension and their
   dependencies. Turned on by `editor-package-acacia-navigation3d` in
-  `acacia-editor-app` and by `world-view-navigation3d-tests` in
-  `acacia-acceptance`.
+  `acacia-editor-app`.
 
 ## Testing
 
@@ -59,10 +58,9 @@ None.
   overlay defaults off, follows visibility, and stays off outside the
   editor 3D surface.
 - Steps: `breadth.acacia-navigation3d-editor` with `world-view`, which
-  the zero-test guard judges; `gpu.host-viewport-model` runs the
-  acceptance World View navigation 3D tests.
+  the zero-test guard judges; `gpu.world-view` runs
+  `acacia-world-view-integration`'s navigation overlay tests.
 
 ## Entry points
 
-- `register`, called from `crates/acacia-editor-app/src/package_editors.rs`
-  and `crates/acacia-acceptance/src/linked_packages.rs`.
+- `register`, called from `crates/acacia-editor-app/src/package_editors.rs`.

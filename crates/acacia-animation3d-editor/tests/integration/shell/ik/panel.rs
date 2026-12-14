@@ -61,7 +61,7 @@ pub(super) struct Panel {
 
 impl Panel {
     /// The panel alone: nothing here draws the preview. A target dragged in the
-    /// preview is driven in acacia-acceptance, over the 3D renderer.
+    /// preview is driven in `acacia-editor-integration::animation3d_rendering3d::ik`, over the 3D renderer.
     pub fn new() -> Self {
         crate::initialize_editor_registry();
         let schema = AnimationGraphSchema::new().schema();
@@ -330,7 +330,7 @@ impl Panel {
     }
 
     /// Name the rig in the graph's settings, as the Graph panel's row does. The row
-    /// is pressed in acacia-acceptance, where the Graph panel is mounted.
+    /// is pressed in `acacia-editor-integration::graph_animation3d::ik`, where the Graph panel is mounted.
     pub fn choose_skeleton(&mut self) {
         let skeleton = self.skeleton();
         self.thread

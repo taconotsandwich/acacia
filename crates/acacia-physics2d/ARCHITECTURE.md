@@ -98,7 +98,7 @@ force routing, step, writeback and publish once at the given dt.
 - Dependents: `acacia-physics2d-rapier`, `acacia-physics2d-ffi`,
   `acacia-navigation2d`, `acacia-particles2d`, `acacia-tilemap`,
   `acacia-terrain`, `acacia-audio-event`, `acacia-runtime`, `acacia`,
-  `acacia-build`, `acacia-editor-manifest`, `acacia-acceptance`.
+  `acacia-build`, `acacia-editor-manifest`.
 
 ## Features
 

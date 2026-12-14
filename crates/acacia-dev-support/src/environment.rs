@@ -18,7 +18,7 @@ pub fn positive_env_usize(name: &str, value: Option<&OsStr>, default: usize) -> 
 
 /// `cargo run` hands a binary its own package environment, `CARGO` and
 /// `OUT_DIR`, and every child cargo would inherit them. Build scripts that
-/// watch those names, such as ring's and acacia-acceptance's, would then
+/// watch those names, such as ring's, would then
 /// rerun and rebuild their dependents. Call this first in `main`: when any of
 /// those names is set, the binary runs itself again without them, with the
 /// same arguments, and never returns. The process environment is never

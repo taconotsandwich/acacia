@@ -109,8 +109,7 @@ Package: `acacia-tilemap`, `acacia-tilemap3d`. Zone: runtime.
   `acacia-navigation2d`, `acacia-navigation3d`; `acacia-wgsl-minify`.
 - Dependents: `acacia-runtime`, `acacia` (`tilemap2d`, `tilemap3d`),
   `acacia-editor-manifest`, `acacia-build`, tilemap satellite crates,
-  `acacia-rendering-editor`, `acacia-editor-test-support`,
-  `acacia-acceptance`.
+  `acacia-rendering-editor` and `acacia-editor-test-support`.
 
 ## Features
 
@@ -136,8 +135,8 @@ Package: `acacia-tilemap`, `acacia-tilemap3d`. Zone: runtime.
   `gpu.tilemap-frame-upload` (`shader-authoring`, `gpu_frame`/`atlas_upload`),
   `formal.reachability.tilemap-collision-regeneration`, and
   `formal.reachability.benchmark-workloads`.
-- `gpu.render2d-frame` runs `acacia-acceptance`'s
-  `render2d_frame::tilemap_cells` orthogonal and isometric pixel tests.
+- `gpu.render-integration` runs `acacia-render-integration`'s
+  `shader_scenes::render2d_frame::tilemap_cells` pixel tests.
 
 ## Entry points
 

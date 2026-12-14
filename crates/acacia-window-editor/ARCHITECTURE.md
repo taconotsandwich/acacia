@@ -49,13 +49,12 @@ Package: `acacia-window`. Zone: tooling.
   with `runtime`.
 - Dev: `acacia-editor-runtime` (`test-support`), `acacia-runtime`
   (`scripting`) for a managed reload stand-in, `acacia-scripting-core`.
-- Linked by `acacia-play-child`, `acacia-editor-app` and
-  `acacia-acceptance`.
+- Linked by `acacia-play-child` and `acacia-editor-app`.
 
 ## Features
 
 - `runtime`: the play session extension; without it `register` adds
-  nothing. `acacia-play-child` and `acacia-acceptance` turn it on;
+  nothing. `acacia-play-child` turns it on;
   `acacia-editor-app` links the crate without it.
 
 ## Testing
@@ -66,6 +65,5 @@ Package: `acacia-window`. Zone: tooling.
 
 ## Entry points
 
-- `register`, called from `crates/acacia-play-child/src/package_editors.rs`,
-  `crates/acacia-editor-app/src/package_editors.rs` and
-  `acacia-acceptance`.
+- `register`, called from `crates/acacia-play-child/src/package_editors.rs`
+  and `crates/acacia-editor-app/src/package_editors.rs`.

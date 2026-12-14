@@ -114,8 +114,8 @@ Package: `acacia-rendering3d`. Zone: runtime.
 - Dependents: `acacia-runtime`, `acacia`, `acacia-rendering3d-ffi`,
   `acacia-rendering3d-editor`, `acacia-rendering-editor`, `acacia-lightbake`,
   `acacia-world-hydrate`, `acacia-line`, `acacia-environment`, `acacia-terrain`,
-  `acacia-water`, `acacia-tween`, `acacia-build`, `acacia-editor-manifest`,
-  `acacia-acceptance` and the rendering3d, vfx and tilemap `-shader-aot` crates.
+  `acacia-water`, `acacia-tween`, `acacia-build`, `acacia-editor-manifest`
+  and the rendering3d, vfx and tilemap `-shader-aot` crates.
 
 ## Features
 

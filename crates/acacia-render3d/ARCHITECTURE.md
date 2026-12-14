@@ -122,14 +122,14 @@ Package: `acacia-rendering3d`. Zone: runtime.
   `acacia-rendering3d-ffi`, `acacia-rendering3d-editor`,
   `acacia-rendering-editor`, `acacia-editor-manifest`, the animation,
   cloth, particle, line, terrain, tilemap, environment and tween crates,
-  `acacia-build`, `acacia-acceptance`, and the 3D `-shader-aot` crates.
+  `acacia-build`, and the 3D `-shader-aot` crates.
 
 ## Features
 
 - `authoring`: dimensioned display names in node descriptors (on in
-  build, bake, runtime, editor-manifest, acceptance).
-- `shader-authoring`: compiles `shader_registry` (`-shader-aot`,
-  `acacia-acceptance`). `server`: forwards `server` to `acacia-render` and
+  build, bake, runtime, editor-manifest).
+- `shader-authoring`: compiles `shader_registry` (`-shader-aot`).
+  `server`: forwards `server` to `acacia-render` and
   `acacia-light3d` (`acacia-runtime/server`).
 
 ## Testing

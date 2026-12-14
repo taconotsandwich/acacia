@@ -120,8 +120,8 @@ Package: `acacia-editor`. Zone: tooling.
   `acacia-scripting-tools`, `acacia-runtime`, `acacia-render`,
   `acacia-window`, `acacia-file-lock`; `acacia-gpu` only for its default
   `submit-validation`; optional `acacia-editor-test-support`.
-- Dependents: `acacia-editor-app`, `acacia-editor-cli`, the package editor
-  crates and `acacia-acceptance`.
+- Dependents: `acacia-editor-app`, `acacia-editor-cli` and the package
+  editor crates.
 
 ## Features
 

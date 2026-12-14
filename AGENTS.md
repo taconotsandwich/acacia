@@ -30,8 +30,6 @@ hold the detail; the index at the end says when to read each one.
     and the repo checks in the acacia-check skill.
   - **The covering check** runs through `just check` and `just plan`,
     with the steps and tiers that cover the change.
-- `crates/acacia-acceptance` sits outside the verifier until the user
-  decides its redesign, so no check builds or runs it.
 - Every change to Rust source runs `just prove mutants diff`. Each missed
   mutant gets a test in the crate that owns the mutated code, through
   that crate's API: never a test in a dependent.
@@ -111,8 +109,6 @@ and why; tool skills say how to run a tool and read its result.
   `managed-sources.toml`: read `.agents/skills/acacia-packages/SKILL.md`.
 - Only when the user explicitly asks for a CI run, to submit, watch or
   read it: read `.agents/skills/acacia-ci/SKILL.md`.
-- When running, adding or reading acceptance scenarios: read
-  `.agents/skills/acacia-acceptance/SKILL.md`.
 - When running `just coverage` or reading a coverage report: read
   `.agents/skills/acacia-coverage/SKILL.md`.
 - When running `just prove` (mutants, miri, kani) or reading its outcomes:

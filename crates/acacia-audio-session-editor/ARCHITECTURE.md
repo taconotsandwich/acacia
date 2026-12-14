@@ -101,8 +101,8 @@ Package: `acacia-audio`. Zone: tooling.
 - Must not depend on `acacia-editor-app` (`nothing_depends_on_the_editor_app`
   in `crates/acacia-dev-policy/tests/integration/dependency_contract.rs`)
   or on any sibling audio editor crate, which would be a cycle.
-- Dependents: every other audio editor crate, `acacia-editor-app`,
-  `acacia-play-child` (`runtime`) and `acacia-acceptance`.
+- Dependents: every other audio editor crate, `acacia-editor-app` and
+  `acacia-play-child` (`runtime`).
 
 ## Features
 
@@ -143,8 +143,7 @@ Package: `acacia-audio`. Zone: tooling.
 ## Entry points
 
 - `register`: the Source panels and checks, the `PlayStart`, the tween
-  adapter. Called from `crates/acacia-editor-app/src/package_editors.rs`,
-  `crates/acacia-play-child/src/package_editors.rs` and
-  `crates/acacia-acceptance/src/linked_packages.rs`.
+  adapter. Called from `crates/acacia-editor-app/src/package_editors.rs` and
+  `crates/acacia-play-child/src/package_editors.rs`.
 - `audio_panel!` and `document_check!`, which the sibling crates invoke.
 - `build.rs` compiles `editor-assets/` with `shell`.

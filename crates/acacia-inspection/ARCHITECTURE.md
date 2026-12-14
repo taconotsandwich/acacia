@@ -108,8 +108,8 @@ network, `acacia-runtime` binds a `RemoteInspectionServer` behind its
 - Dependents: domain crates that link providers (animation, behavior,
   physics, audio event, UI, `acacia-loader`, `acacia-net`), the play
   and run crates (`acacia-runtime`, `acacia-run`, `acacia-play-child`,
-  `acacia-editor-play`, `acacia-editor-runtime`), `acacia-script-cs`,
-  `acacia-acceptance` and the editor crates.
+  `acacia-editor-play`, `acacia-editor-runtime`), `acacia-script-cs`
+  and the editor crates.
 
 ## Features
 

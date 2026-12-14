@@ -44,9 +44,8 @@ Package: `acacia-rendering2d`. Zone: tooling.
 
 - `acacia-render2d` (`shader-authoring`, default features off),
   `acacia-shader-groups`.
-- Dependents: `acacia-build`, `acacia-editor-shaders`, the tilemap,
-  terrain2d and rendering3d `-shader-aot` crates (in their tests),
-  `acacia-acceptance`.
+- Dependents: `acacia-build`, `acacia-editor-shaders`, and the tilemap,
+  terrain2d and rendering3d `-shader-aot` crates (in their tests).
 
 ## Testing
 

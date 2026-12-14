@@ -18,7 +18,6 @@ fn live_source_cfg_inventory_pins_feature_and_platform_projection() {
     assert_eq!(
         projected,
         [
-            "acacia-acceptance:acacia_acceptance:+harness",
             "acacia-audio:asio_driver:+asio",
             "acacia-audio:asio_runtime:+asio",
             "acacia-audio:jack_driver:+jack",

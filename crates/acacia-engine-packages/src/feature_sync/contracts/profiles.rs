@@ -148,12 +148,7 @@ fn check_profile_context_scoping(
             },
             false,
         )?;
-        let mut reach = crate_ownership_reach(crate_name, owners);
-        if context.context == CargoFeatureContext::Acceptance {
-            for compiled_crate in compiled.keys() {
-                extend_reach_of_editor_crate(compiled_crate, &mut reach);
-            }
-        }
+        let reach = crate_ownership_reach(crate_name, owners);
         let mut allowed = enabled.clone();
         allowed.extend(reach.iter().copied());
         let mut leaked_packages = BTreeSet::new();

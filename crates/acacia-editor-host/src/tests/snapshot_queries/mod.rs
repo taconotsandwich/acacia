@@ -7,7 +7,7 @@ use super::*;
 
 /// Host-bound `Query` routes in the registry this crate links. This crate
 /// links no package editor crate, so the routes those register are not
-/// counted; acacia-acceptance's `route_registry` pins the counts with every
+/// counted; `acacia-editor-cli`'s `route_registry` pins the counts with every
 /// package's routes. The literal is repeated here so a route that changes kind
 /// fails with a routing message, not just a count.
 const HOST_QUERY_ROUTES: usize = 46;

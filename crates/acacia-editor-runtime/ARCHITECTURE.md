@@ -99,8 +99,8 @@ Package: `acacia-editor`. Zone: tooling.
   `acacia-script-fields`, `acacia-scripting-ffi`, `acacia-dylib`;
   optional `acacia-script-rs`, `acacia-test`, `acacia-test-host` and
   `acacia-editor`.
-- Dependents: `acacia-play-child`, `acacia-editor-app`, the package
-  editor crates and `acacia-acceptance`.
+- Dependents: `acacia-play-child`, `acacia-editor-app` and the package
+  editor crates.
 
 ## Features
 

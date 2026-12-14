@@ -110,8 +110,8 @@ flushes them. `script_application_signals` runs at `Phase::PostRender`.
   `acacia-app`, `acacia-node`, `acacia-loader`, `acacia-zone`,
   `acacia-curve`, `acacia-binary`, `acacia-core` and smaller
   `acacia-*` crates; `acacia-ffi-abi` on Windows MSVC.
-- Dependents: `acacia-script-cs`, `acacia-script-rs`, `acacia-editor-runtime`,
-  `acacia-acceptance` and nearly every domain `-ffi` crate.
+- Dependents: `acacia-script-cs`, `acacia-script-rs`, `acacia-editor-runtime`
+  and nearly every domain `-ffi` crate.
 
 ## Features
 

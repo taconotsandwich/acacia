@@ -2,7 +2,7 @@
 //! declares a kind, a surface and a binding, and every live route variant is
 //! bound exactly once. The per-kind, per-surface and per-group counts count
 //! package routes too, so they are pinned where every package's routes link:
-//! acacia-acceptance's `route_registry`.
+//! `acacia-editor-cli`'s `route_registry`.
 
 use std::collections::BTreeSet;
 

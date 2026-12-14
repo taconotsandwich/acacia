@@ -5,7 +5,7 @@ edition = "2024"
 publish = false
 
 # `animation3d-test-support` turns on acacia-animation3d's `runtime-render`
-# for acacia-acceptance's world-view animation tests; no code names the crate.
+# for world-view animation tests; no code names the crate.
 [package.metadata.cargo-machete]
 ignored = ["acacia-animation3d"]
 

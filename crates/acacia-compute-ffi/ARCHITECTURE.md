@@ -42,7 +42,7 @@ Package: `acacia-compute`. Zone: runtime.
 
 - `acacia-gpu` and `acacia-shader` (`compute`), `acacia-rhi`,
   `acacia-rendering-ffi`, `acacia-scripting-core`, `acacia-ecs`; `acacia-ffi-abi`
-  on Windows MSVC. Dependents: `acacia-script-cs`, `acacia-acceptance`.
+  on Windows MSVC. Dependents: `acacia-script-cs`.
 
 ## Testing
 

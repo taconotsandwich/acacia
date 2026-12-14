@@ -104,7 +104,7 @@ Package: `acacia-core`. Zone: runtime.
 - Dependents: `acacia-scripting-core`, `acacia-scripting-ffi`,
   `acacia-script-rs`, `acacia-script-cs`, `acacia-node`, `acacia-net`,
   `acacia-behavior-ffi`, `acacia-boot`, `acacia-build`, `acacia-runtime`,
-  the editor crates, `acacia-test-host`, `acacia-acceptance`.
+  the editor crates and `acacia-test-host`.
 
 ## Features
 

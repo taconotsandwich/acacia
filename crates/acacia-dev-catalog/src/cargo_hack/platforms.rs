@@ -3,8 +3,7 @@
 // Keep this exhaustive: a new workspace member needs an explicit support choice.
 pub(crate) fn supports_windows(package: &str) -> Result<bool, String> {
     match package {
-        "acacia-acceptance"
-        | "acacia-api-manifest"
+        "acacia-api-manifest"
         | "acacia-animation-inspection"
         | "acacia-animation2d-import"
         | "acacia-animation3d-import"
@@ -141,7 +140,6 @@ pub(crate) fn supports_windows(package: &str) -> Result<bool, String> {
         | "acacia-xatlas"
         | "acacia-zone-editor" => Ok(false),
         "acacia"
-        | "acacia-acceptance-native-script-probe"
         | "acacia-acl"
         | "acacia-animation2d"
         | "acacia-animation2d-ffi"
