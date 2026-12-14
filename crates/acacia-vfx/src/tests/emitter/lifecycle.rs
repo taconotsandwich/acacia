@@ -291,3 +291,36 @@ fn repeating_delayed_burst_fires_at_each_scheduled_interval() {
         assert_eq!(emitter.particle_count(), expected_count);
     }
 }
+
+#[test]
+fn a_frame_that_moves_no_distance_keeps_the_distance_carry() {
+    let mut effect = rate_effect(0.0, 10.0);
+    effect.emission.rate_over_distance = ParticleValue::constant(1.0);
+    effect.lod = Some(crate::lod::LodConfig {
+        near: 10.0,
+        far: 50.0,
+        factor: f32::INFINITY,
+    });
+
+    let at = |position, distance| Env {
+        distance: Some(distance),
+        ..Env::at(position)
+    };
+    let mut emitter = emitter();
+
+    // First step seeds the emitter's previous transform (`moved == 0`).
+    step_env(&mut emitter, &effect, 0.1, at(Vec3::ZERO, 5.0));
+    assert_eq!(emitter.particle_count(), 0);
+
+    // Move 0.5 in the full LOD band (`scale == 1.0`) for a 0.5 fractional carry.
+    step_env(&mut emitter, &effect, 0.1, at(Vec3::new(0.5, 0.0, 0.0), 5.0));
+    assert_eq!(emitter.particle_count(), 0);
+
+    // Stay still in the reduced LOD band (`scale == inf`): carry must survive.
+    step_env(&mut emitter, &effect, 0.1, at(Vec3::new(0.5, 0.0, 0.0), 25.0));
+    assert_eq!(emitter.particle_count(), 0);
+
+    // Moving another 0.5 at full LOD completes the 1.0 carry and spawns once.
+    step_env(&mut emitter, &effect, 0.1, at(Vec3::new(1.0, 0.0, 0.0), 5.0));
+    assert_eq!(emitter.particle_count(), 1);
+}
