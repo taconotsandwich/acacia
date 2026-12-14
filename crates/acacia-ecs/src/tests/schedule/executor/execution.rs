@@ -525,3 +525,27 @@ fn worker_panic_does_not_release_dependent_nodes() {
     assert!(result.is_err());
     assert_eq!(dependent_runs.load(Ordering::SeqCst), 0);
 }
+
+#[cfg(feature = "std")]
+#[test]
+fn profiled_run_records_start_offset_after_frame_origin() {
+    let mut world = World::new();
+    let mut executor = PhaseExecutor::new();
+    executor.add_system(Box::new((|| {}).into_system()));
+    executor.add_exclusive_system(|_: &mut World| {});
+    executor.initialize(&mut world);
+
+    let origin = Instant::now();
+    std::thread::sleep(core::time::Duration::from_millis(2));
+    let timings = executor.run_profiled_from(&mut world, Some(origin), false);
+
+    assert_eq!(timings.len(), 2);
+    for timing in &timings {
+        assert!(
+            timing.start_us > 0.0,
+            "system `{}` timing after frame origin must have positive start_us, got {}",
+            timing.name,
+            timing.start_us
+        );
+    }
+}

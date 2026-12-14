@@ -98,3 +98,7 @@ impl World {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "tests/transform_motion.rs"]
+mod tests;
