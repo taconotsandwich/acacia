@@ -64,5 +64,5 @@ impl Plugin for WinitPlugin {
 /// on most platforms (the process exits when the loop ends).
 #[cfg(not(target_arch = "wasm32"))]
 pub fn run_winit(app: App) -> Result<(), WinitError> {
-    crate::event_loop::run(app)
+    crate::event_loop::runner::run(app)
 }

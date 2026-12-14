@@ -1,5 +1,40 @@
+#[cfg(not(target_arch = "wasm32"))]
+use std::time::Instant;
+
+#[cfg(not(target_arch = "wasm32"))]
+use acacia_app::FrameDemand;
+use acacia_gpu::device::GpuDevice;
+use acacia_window::{
+    PRIMARY_WINDOW_ID, PointerId, PointerKind, WindowDescriptor, WindowEventKind, WindowState, WindowTextEvent,
+    WindowTheme, Windows,
+};
+use winit::application::ApplicationHandler;
+use winit::dpi::PhysicalSize;
+use winit::event::{ElementState, Ime, WindowEvent};
+use winit::event_loop::ActiveEventLoop;
+use winit::keyboard::PhysicalKey;
+#[cfg(target_arch = "wasm32")]
+use winit::platform::web::WindowExtWebSys;
+use winit::window::WindowId as WinitWindowId;
+
+use super::input::{
+    ALTGR_REPORTS_CTRL_ALT, is_command_chord, keycode_to_control_name, pointer_left_window_event, wheel_window_event,
+};
+#[cfg(not(target_arch = "wasm32"))]
+use super::input::{TouchKind, allocate_touch_slot, emit_touch_control_events, touch_window_events};
+#[cfg(target_os = "ios")]
+use super::ios_scene;
+#[cfg(not(target_arch = "wasm32"))]
+use super::native_surface_size;
+#[cfg(any(not(target_os = "ios"), test))]
+use super::requested_exit_code;
+#[cfg(target_arch = "wasm32")]
+use super::web::{WebFramePump, WebInputBridge, set_web_runtime_error, sync_canvas_backing_metrics};
+use super::windows::from_winit_theme;
+use super::{AcaciaApp, AcaciaEvent, monitor};
+
 impl AcaciaApp {
-    fn resume_primary_window(&mut self, event_loop: &ActiveEventLoop) {
+    pub(super) fn resume_primary_window(&mut self, event_loop: &ActiveEventLoop) {
         if self.windows.contains_key(&PRIMARY_WINDOW_ID) {
             // Re-resume after a suspend (mobile): the window survives but its
             // render surface was torn down by the platform and dropped in
@@ -83,16 +118,13 @@ impl AcaciaApp {
         }
     }
 
-    fn suspend_primary_window(&mut self) {
+    pub(super) fn suspend_primary_window(&mut self) {
         // Mobile: the platform invalidates the render surface when the app is
         // backgrounded, and presenting to it afterward is undefined. Drop it so
         // the no-surface branch of `redraw` runs harmlessly until `resumed`
         // rebuilds it from the same window. Never delivered on desktop.
         self.surfaces.remove(&PRIMARY_WINDOW_ID);
-        self.surface_work
-            .entry(PRIMARY_WINDOW_ID)
-            .or_default()
-            .suspended = true;
+        self.surface_work.entry(PRIMARY_WINDOW_ID).or_default().suspended = true;
         self.update_window_state(PRIMARY_WINDOW_ID, |state| state.focused = false);
     }
 }
@@ -118,12 +150,7 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
         self.suspend_primary_window();
     }
 
-    fn window_event(
-        &mut self,
-        event_loop: &ActiveEventLoop,
-        window_id: WinitWindowId,
-        event: WindowEvent,
-    ) {
+    fn window_event(&mut self, event_loop: &ActiveEventLoop, window_id: WinitWindowId, event: WindowEvent) {
         let Some(id) = self.native_window_ids.get(&window_id).copied() else {
             return;
         };
@@ -144,16 +171,11 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
         // The platform adapter reads every window event before the application
         // does: focus and geometry are facts it reports on too.
         #[cfg(feature = "accessibility")]
-        if let (Some(adapter), Some(native)) =
-            (self.accessibility.get_mut(&id), self.windows.get(&id))
-        {
+        if let (Some(adapter), Some(native)) = (self.accessibility.get_mut(&id), self.windows.get(&id)) {
             adapter.process_event(native, &event);
         }
 
-        if matches!(
-            event,
-            WindowEvent::Moved(_) | WindowEvent::ScaleFactorChanged { .. }
-        ) {
+        if matches!(event, WindowEvent::Moved(_) | WindowEvent::ScaleFactorChanged { .. }) {
             let window = self.windows.get(&id);
             let origin = window
                 .and_then(|window| window.inner_position().ok())
@@ -181,11 +203,7 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
                             (metrics.size, metrics.scale_factor)
                         })
                         .unwrap_or_else(|| {
-                            let scale = self
-                                .windows
-                                .get(&id)
-                                .map(|window| window.scale_factor())
-                                .unwrap_or(1.0);
+                            let scale = self.windows.get(&id).map(|window| window.scale_factor()).unwrap_or(1.0);
                             (size, scale)
                         })
                 };
@@ -241,11 +259,7 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
                             let metrics = sync_canvas_backing_metrics(&canvas, &config);
                             (metrics.size, metrics.scale_factor)
                         })
-                        .or_else(|| {
-                            self.windows
-                                .get(&id)
-                                .map(|window| (window.inner_size(), scale_factor))
-                        })
+                        .or_else(|| self.windows.get(&id).map(|window| (window.inner_size(), scale_factor)))
                         .unwrap_or_else(|| (PhysicalSize::new(1, 1), scale_factor))
                 };
 
@@ -327,11 +341,7 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
             }
 
             WindowEvent::KeyboardInput { event, .. } => {
-                let modifiers = self
-                    .keyboard_modifiers
-                    .get(&id)
-                    .copied()
-                    .unwrap_or_default();
+                let modifiers = self.keyboard_modifiers.get(&id).copied().unwrap_or_default();
                 let name = match event.physical_key {
                     PhysicalKey::Code(code) => keycode_to_control_name(code),
                     _ => "Unknown",
@@ -364,26 +374,17 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
             // whose capture was withdrawn mid-composition still hears it close.
             WindowEvent::Ime(ime) => match ime {
                 Ime::Enabled if self.window_text_input_enabled(id) => {
-                    self.push_window_event(
-                        id,
-                        WindowEventKind::Text(WindowTextEvent::CompositionStarted),
-                    );
+                    self.push_window_event(id, WindowEventKind::Text(WindowTextEvent::CompositionStarted));
                 }
                 Ime::Preedit(text, selection) if self.window_text_input_enabled(id) => {
                     self.push_window_event(
                         id,
-                        WindowEventKind::Text(WindowTextEvent::CompositionUpdated {
-                            text,
-                            selection,
-                        }),
+                        WindowEventKind::Text(WindowTextEvent::CompositionUpdated { text, selection }),
                     );
                 }
                 Ime::Commit(text) => self.push_text(id, &text, WindowTextEvent::Committed),
                 Ime::Disabled => {
-                    self.push_window_event(
-                        id,
-                        WindowEventKind::Text(WindowTextEvent::CompositionEnded),
-                    );
+                    self.push_window_event(id, WindowEventKind::Text(WindowTextEvent::CompositionEnded));
                 }
                 Ime::Enabled | Ime::Preedit(_, _) => {}
             },
@@ -441,17 +442,22 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
                     winit::event::TouchPhase::Ended => TouchKind::Ended,
                     winit::event::TouchPhase::Cancelled => TouchKind::Canceled,
                 };
-                let Some(slot) =
-                    allocate_touch_slot(&mut self.touch_slots, touch.id, kind == TouchKind::Began)
-                else {
+                let Some(slot) = allocate_touch_slot(&mut self.touch_slots, touch.id, kind == TouchKind::Began) else {
                     return;
                 };
                 let position = [touch.location.x as f32, touch.location.y as f32];
                 let pressure = touch.force.map(|force| force.normalized() as f32);
                 let previous_position = self.touch_positions[slot];
-                emit_touch_control_events(slot, kind, position, previous_position, pressure, |control_path, value| {
-                    self.push_input(control_path, value);
-                });
+                emit_touch_control_events(
+                    slot,
+                    kind,
+                    position,
+                    previous_position,
+                    pressure,
+                    |control_path, value| {
+                        self.push_input(control_path, value);
+                    },
+                );
                 self.touch_positions[slot] = position;
                 // The same contact is a pointer on this window: UI routing
                 // reads the window's own pointer set, where a finger keeps its
@@ -527,9 +533,7 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
             #[cfg(target_os = "macos")]
             AcaciaEvent::Menu(event) => self.activate_native_menu(event),
             #[cfg(target_os = "macos")]
-            AcaciaEvent::ContextMenuClosed(window, request) => {
-                self.close_native_context(window, request)
-            }
+            AcaciaEvent::ContextMenuClosed(window, request) => self.close_native_context(window, request),
             #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
             AcaciaEvent::Clipboard(id, result) => {
                 if self.windows.contains_key(&id) {
@@ -598,10 +602,7 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
             let demand = self.app.world.resource::<FrameDemand>();
             let timed_work = demand.has_update_work()
                 || (demand.has_render_work()
-                    && self
-                        .surface_work
-                        .values()
-                        .any(|work| work.available() && !work.waiting));
+                    && self.surface_work.values().any(|work| work.available() && !work.waiting));
             let flow = if timed_work {
                 if let Some(target) = self.native_frame_interval() {
                     winit::event_loop::ControlFlow::WaitUntil(

@@ -1,10 +1,15 @@
+use acacia_window::WindowAccessibility;
+use accesskit_winit::{Event as AccessKitEvent, WindowEvent as AccessKitWindowEvent};
+
+use super::AcaciaApp;
+
 impl AcaciaApp {
     /// Hand each window's adapter what the engine published for it.
     ///
     /// Runs once a frame, after the schedule: the exchange keeps a window's
     /// meaning between frames and hands over only what changed, so a still
     /// frame sends the platform nothing.
-    fn publish_accessibility(&mut self) {
+    pub(super) fn publish_accessibility(&mut self) {
         let adapters = &mut self.accessibility;
         let Some(accessibility) = self.app.world.get_resource_mut::<WindowAccessibility>() else {
             return;
@@ -23,7 +28,7 @@ impl AcaciaApp {
     }
 
     /// Take what a platform accessibility client said about one window.
-    fn on_accessibility_event(&mut self, event: AccessKitEvent) {
+    pub(super) fn on_accessibility_event(&mut self, event: AccessKitEvent) {
         let Some(id) = self.native_window_ids.get(&event.window_id).copied() else {
             return;
         };

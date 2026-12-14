@@ -79,11 +79,3 @@ acacia-vfx	crates/acacia-vfx/src/validate/capability.rs	included
 acacia-vfx	crates/acacia-vfx/src/value/color.rs	included
 acacia-video-ffi	crates/acacia-video-ffi/src/ffi_types_video.rs	generated
 acacia-window-ffi	crates/acacia-window-ffi/src/ffi_types_window.rs	generated
-acacia-winit	crates/acacia-winit/src/event_loop/accessibility.rs	included
-acacia-winit	crates/acacia-winit/src/event_loop/app_state.rs	included
-acacia-winit	crates/acacia-winit/src/event_loop/frame.rs	included
-acacia-winit	crates/acacia-winit/src/event_loop/handler.rs	included
-acacia-winit	crates/acacia-winit/src/event_loop/lifecycle.rs	included
-acacia-winit	crates/acacia-winit/src/event_loop/pointer.rs	included
-acacia-winit	crates/acacia-winit/src/event_loop/runner.rs	included
-acacia-winit	crates/acacia-winit/src/event_loop/windows.rs	included

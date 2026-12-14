@@ -1,4 +1,39 @@
-fn winit_theme(theme: WindowTheme) -> Option<Theme> {
+use std::sync::Arc;
+
+#[cfg(target_arch = "wasm32")]
+use acacia_app::WebCanvasResizePolicy;
+use acacia_app::{ColorSpace, WindowMode};
+use acacia_core::CursorLockMode;
+use acacia_gpu::device::GpuDevice;
+use acacia_gpu::surface::{Surface, SurfaceAlpha};
+use acacia_rhi::TextureUsages;
+use acacia_window::{
+    PRIMARY_WINDOW_ID, WindowAccessibility, WindowDescriptor, WindowId as AcaciaWindowId, WindowInputFrames,
+    WindowPreparation, WindowTheme, Windows,
+};
+#[cfg(target_arch = "wasm32")]
+use acacia_window::{WindowEventKind, WindowState};
+#[cfg(not(any(target_os = "ios", target_os = "android")))]
+use winit::dpi::LogicalSize;
+#[cfg(all(not(any(target_os = "ios", target_os = "android")), not(target_arch = "wasm32")))]
+use winit::dpi::PhysicalPosition;
+use winit::dpi::PhysicalSize;
+use winit::event_loop::ActiveEventLoop;
+#[cfg(target_arch = "wasm32")]
+use winit::platform::web::{WindowAttributesExtWebSys, WindowExtWebSys};
+use winit::window::{Fullscreen, Theme, Window, WindowLevel};
+
+use super::app_state::sync_application_focus;
+#[cfg(target_os = "ios")]
+use super::ios_scene;
+#[cfg(not(target_arch = "wasm32"))]
+use super::native_surface_size;
+use super::pointer::initialize_pointer;
+#[cfg(target_arch = "wasm32")]
+use super::web::sync_canvas_backing_metrics;
+use super::{AcaciaApp, monitor};
+
+pub(super) fn winit_theme(theme: WindowTheme) -> Option<Theme> {
     match theme {
         WindowTheme::System => None,
         WindowTheme::Light => Some(Theme::Light),
@@ -6,14 +41,14 @@ fn winit_theme(theme: WindowTheme) -> Option<Theme> {
     }
 }
 
-fn from_winit_theme(theme: Theme) -> WindowTheme {
+pub(super) fn from_winit_theme(theme: Theme) -> WindowTheme {
     match theme {
         Theme::Light => WindowTheme::Light,
         Theme::Dark => WindowTheme::Dark,
     }
 }
 
-fn resolved_window_theme(window: &Window, requested: WindowTheme) -> WindowTheme {
+pub(super) fn resolved_window_theme(window: &Window, requested: WindowTheme) -> WindowTheme {
     match requested {
         WindowTheme::System => window.theme().map(from_winit_theme).unwrap_or(WindowTheme::System),
         explicit => explicit,
@@ -21,7 +56,7 @@ fn resolved_window_theme(window: &Window, requested: WindowTheme) -> WindowTheme
 }
 
 impl AcaciaApp {
-    fn create_native_window(
+    pub(super) fn create_native_window(
         &mut self,
         event_loop: &ActiveEventLoop,
         id: AcaciaWindowId,
@@ -70,19 +105,13 @@ impl AcaciaApp {
             self.apply_macos_dark_appearance();
         }
 
-        #[cfg(all(
-            not(any(target_os = "ios", target_os = "android")),
-            not(target_arch = "wasm32")
-        ))]
+        #[cfg(all(not(any(target_os = "ios", target_os = "android")), not(target_arch = "wasm32")))]
         {
             attrs = if descriptor.fit_primary_monitor {
-                match event_loop.primary_monitor() { Some(monitor) => {
-                    attrs
-                        .with_position(monitor.position())
-                        .with_inner_size(monitor.size())
-                } _ => {
-                    attrs.with_inner_size(LogicalSize::new(descriptor.width, descriptor.height))
-                }}
+                match event_loop.primary_monitor() {
+                    Some(monitor) => attrs.with_position(monitor.position()).with_inner_size(monitor.size()),
+                    _ => attrs.with_inner_size(LogicalSize::new(descriptor.width, descriptor.height)),
+                }
             } else {
                 // A window whose state already names a desktop origin opens there.
                 let origin = self
@@ -90,8 +119,7 @@ impl AcaciaApp {
                     .world
                     .get_resource::<Windows>()
                     .and_then(|windows| windows.get(id)?.desktop_origin);
-                let attrs =
-                    attrs.with_inner_size(LogicalSize::new(descriptor.width, descriptor.height));
+                let attrs = attrs.with_inner_size(LogicalSize::new(descriptor.width, descriptor.height));
                 match origin {
                     Some([x, y]) => attrs.with_position(PhysicalPosition::new(x, y)),
                     None => attrs,
@@ -99,20 +127,14 @@ impl AcaciaApp {
             };
         }
         #[cfg(target_arch = "wasm32")]
-        if matches!(
-            config.web_canvas_resize_policy,
-            WebCanvasResizePolicy::Project
-        ) {
+        if matches!(config.web_canvas_resize_policy, WebCanvasResizePolicy::Project) {
             attrs = attrs.with_inner_size(LogicalSize::new(descriptor.width, descriptor.height));
         }
 
         // AccessKit attaches to a window before it is first shown, and refuses
         // one that is already visible, so a desktop window is created hidden.
         // A secondary stays hidden until its first content frame is presented.
-        #[cfg(all(
-            not(any(target_os = "ios", target_os = "android")),
-            not(target_arch = "wasm32")
-        ))]
+        #[cfg(all(not(any(target_os = "ios", target_os = "android")), not(target_arch = "wasm32")))]
         {
             attrs = attrs.with_visible(false);
         }
@@ -151,19 +173,12 @@ impl AcaciaApp {
             .or_else(|| window.canvas())
             .map(|canvas| sync_canvas_backing_metrics(&canvas, &config));
 
-        #[cfg(all(
-            not(any(target_os = "ios", target_os = "android")),
-            not(target_arch = "wasm32")
-        ))]
+        #[cfg(all(not(any(target_os = "ios", target_os = "android")), not(target_arch = "wasm32")))]
         {
             #[cfg(feature = "accessibility")]
             self.accessibility.insert(
                 id,
-                accesskit_winit::Adapter::with_event_loop_proxy(
-                    event_loop,
-                    &window,
-                    self.event_proxy.clone(),
-                ),
+                accesskit_winit::Adapter::with_event_loop_proxy(event_loop, &window, self.event_proxy.clone()),
             );
             let deferred = id != PRIMARY_WINDOW_ID
                 || self
@@ -262,7 +277,8 @@ impl AcaciaApp {
             state.fit_primary_monitor = descriptor.fit_primary_monitor;
             state.always_on_top = descriptor.always_on_top;
             state.vsync = descriptor.vsync;
-            state.cursor_visible = descriptor.cursor_visible && !(descriptor.cursor_grab == CursorLockMode::Locked && applied_grab == CursorLockMode::Confined);
+            state.cursor_visible = descriptor.cursor_visible
+                && !(descriptor.cursor_grab == CursorLockMode::Locked && applied_grab == CursorLockMode::Confined);
             state.cursor_grab = applied_grab;
             state.text_input_enabled = false;
             state.theme = resolved_theme;
@@ -271,7 +287,7 @@ impl AcaciaApp {
     }
 
     #[cfg(target_os = "macos")]
-    fn apply_macos_dark_appearance(&mut self) {
+    pub(super) fn apply_macos_dark_appearance(&mut self) {
         if self.macos_dark_app_appearance {
             return;
         }
@@ -286,19 +302,11 @@ impl AcaciaApp {
         self.macos_dark_app_appearance = true;
     }
 
-    fn remove_native_window(&mut self, id: AcaciaWindowId) {
-        if let Some(handles) = self
-            .app
-            .world
-            .get_resource_mut::<acacia_window::NativeWindowHandles>()
-        {
+    pub(super) fn remove_native_window(&mut self, id: AcaciaWindowId) {
+        if let Some(handles) = self.app.world.get_resource_mut::<acacia_window::NativeWindowHandles>() {
             handles.remove(id);
         }
-        if let Some(menus) = self
-            .app
-            .world
-            .get_resource_mut::<acacia_window::WindowMenus>()
-        {
+        if let Some(menus) = self.app.world.get_resource_mut::<acacia_window::WindowMenus>() {
             menus.remove(id);
         }
         self.surfaces.remove(&id);
@@ -318,15 +326,11 @@ impl AcaciaApp {
         self.remove_window_state(id);
     }
 
-    fn remove_window_state(&mut self, id: AcaciaWindowId) {
+    pub(super) fn remove_window_state(&mut self, id: AcaciaWindowId) {
         if let Some(preparation) = self.app.world.get_resource_mut::<WindowPreparation>() {
             preparation.forget(id);
         }
-        if let Some(requests) = self
-            .app
-            .world
-            .get_resource_mut::<acacia_window::WindowCloseRequests>()
-        {
+        if let Some(requests) = self.app.world.get_resource_mut::<acacia_window::WindowCloseRequests>() {
             requests.forget(id);
         }
         if let Some(windows) = self.app.world.get_resource_mut::<Windows>() {
@@ -338,7 +342,7 @@ impl AcaciaApp {
         sync_application_focus(&mut self.app.world);
     }
 
-    fn complete_window_present(&mut self, id: AcaciaWindowId) {
+    pub(super) fn complete_window_present(&mut self, id: AcaciaWindowId) {
         let work = self.surface_work.entry(id).or_default();
         let first = !work.has_presented;
         work.presented();
@@ -350,10 +354,7 @@ impl AcaciaApp {
             .world
             .get_resource_mut::<WindowPreparation>()
             .is_some_and(|pending| pending.presented(id));
-        #[cfg(all(
-            not(any(target_os = "ios", target_os = "android")),
-            not(target_arch = "wasm32")
-        ))]
+        #[cfg(all(not(any(target_os = "ios", target_os = "android")), not(target_arch = "wasm32")))]
         if (id != PRIMARY_WINDOW_ID || prepared)
             && let Some(window) = self.windows.get(&id)
         {
@@ -364,7 +365,7 @@ impl AcaciaApp {
     }
 
     #[cfg(target_arch = "wasm32")]
-    fn request_web_redraw(&self) {
+    pub(super) fn request_web_redraw(&self) {
         if let Some(window) = self.windows.get(&PRIMARY_WINDOW_ID) {
             window.request_redraw();
         }
@@ -403,7 +404,7 @@ impl AcaciaApp {
     /// first launch; this is the mobile re-resume path, where the platform tore
     /// the surface down (dropped in `suspended`) but kept the window. A no-op
     /// when the surface already exists or the GPU/window aren't ready yet.
-    fn ensure_surface_for(&mut self, id: AcaciaWindowId) {
+    pub(super) fn ensure_surface_for(&mut self, id: AcaciaWindowId) {
         if self.surfaces.contains_key(&id) {
             return;
         }
@@ -447,7 +448,7 @@ impl AcaciaApp {
     }
 
     #[cfg(not(target_arch = "wasm32"))]
-    fn frame_target_size(&self, id: AcaciaWindowId) -> PhysicalSize<u32> {
+    pub(super) fn frame_target_size(&self, id: AcaciaWindowId) -> PhysicalSize<u32> {
         self.windows
             .get(&id)
             .map(|window| native_surface_size(window))
@@ -455,7 +456,7 @@ impl AcaciaApp {
     }
 
     #[cfg(target_arch = "wasm32")]
-    fn frame_target_size(&self, id: AcaciaWindowId) -> PhysicalSize<u32> {
+    pub(super) fn frame_target_size(&self, id: AcaciaWindowId) -> PhysicalSize<u32> {
         self.canvas
             .as_ref()
             .filter(|_| id == PRIMARY_WINDOW_ID)
@@ -469,12 +470,12 @@ impl AcaciaApp {
     }
 
     #[cfg(target_arch = "wasm32")]
-    fn sync_primary_canvas_backing_size(&mut self) {
-        let Some(canvas) = self.canvas.clone().or_else(|| {
-            self.windows
-                .get(&PRIMARY_WINDOW_ID)
-                .and_then(|window| window.canvas())
-        }) else {
+    pub(super) fn sync_primary_canvas_backing_size(&mut self) {
+        let Some(canvas) = self
+            .canvas
+            .clone()
+            .or_else(|| self.windows.get(&PRIMARY_WINDOW_ID).and_then(|window| window.canvas()))
+        else {
             return;
         };
         let config = self.player_config();
@@ -489,9 +490,7 @@ impl AcaciaApp {
             .map(|state| (state.width, state.height, state.scale_factor));
 
         if current_state.is_some_and(|(current_width, current_height, current_scale)| {
-            current_width == width
-                && current_height == height
-                && (current_scale - scale_factor).abs() <= f64::EPSILON
+            current_width == width && current_height == height && (current_scale - scale_factor).abs() <= f64::EPSILON
         }) {
             return;
         }
@@ -508,10 +507,7 @@ impl AcaciaApp {
         {
             surface.resize(&gpu, width, height);
         }
-        self.push_window_event(
-            PRIMARY_WINDOW_ID,
-            WindowEventKind::Resized { width, height },
-        );
+        self.push_window_event(PRIMARY_WINDOW_ID, WindowEventKind::Resized { width, height });
         self.push_window_event(PRIMARY_WINDOW_ID, WindowEventKind::Minimized(false));
     }
 }

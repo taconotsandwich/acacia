@@ -1,6 +1,41 @@
+use std::collections::{BTreeMap, HashMap};
+#[cfg(not(target_arch = "wasm32"))]
+use std::sync::Arc;
+use std::task::Waker;
+#[cfg(not(target_arch = "wasm32"))]
+use std::time::{Duration, Instant};
+#[cfg(target_arch = "wasm32")]
+use std::{cell::Cell, rc::Rc};
+
+use acacia_app::{ApplicationFocus, FrameDemand, FrameExecution, PlayerConfig};
+use acacia_ecs::World;
+#[cfg(target_arch = "wasm32")]
+use acacia_gpu::surface::Surface;
+use acacia_input_core::control_path::DeviceId;
+use acacia_input_core::provider::QueuedInputEvent;
+#[cfg(not(target_arch = "wasm32"))]
+use acacia_input_core::raw::touch::MAX_FINGERS;
+use acacia_input_core::types::ActionValue;
+use acacia_window::{
+    PRIMARY_WINDOW_ID, WindowDescriptor, WindowEventKind, WindowEvents, WindowId as AcaciaWindowId, WindowInputFrames,
+    WindowState, WindowTextEvent, Windows,
+};
+use winit::dpi::{PhysicalPosition, PhysicalSize};
+use winit::event_loop::EventLoopProxy;
+
+#[cfg(not(target_arch = "wasm32"))]
+use super::frame_timing::{idle_control_flow, native_frame_due, native_frame_interval};
+use super::input::{SharedInputQueue, is_text_input};
+#[cfg(target_os = "ios")]
+use super::ios_scene;
+#[cfg(target_os = "macos")]
+use super::menu;
+use super::surface_work::{self, SurfaceWork};
+use super::{AcaciaApp, AcaciaEvent, AppOwner, pointer_conventions};
+
 impl AcaciaApp {
     #[cfg(not(target_arch = "wasm32"))]
-    fn new(
+    pub(super) fn new(
         app: AppOwner,
         input_queue: SharedInputQueue,
         input_enabled: bool,
@@ -58,7 +93,7 @@ impl AcaciaApp {
     }
 
     #[cfg(target_arch = "wasm32")]
-    fn new_with_canvas(
+    pub(super) fn new_with_canvas(
         app: AppOwner,
         input_queue: SharedInputQueue,
         input_enabled: bool,
@@ -91,7 +126,7 @@ impl AcaciaApp {
         }
     }
 
-    fn player_config(&self) -> PlayerConfig {
+    pub(super) fn player_config(&self) -> PlayerConfig {
         self.app
             .world
             .get_resource::<PlayerConfig>()
@@ -99,15 +134,13 @@ impl AcaciaApp {
             .unwrap_or_default()
     }
 
-    fn has_frame_work(&self) -> bool {
+    pub(super) fn has_frame_work(&self) -> bool {
         let demand = self.app.world.resource::<FrameDemand>();
-        demand.has_update_work()
-            || demand.has_render_work()
-            || self.surface_work.values().any(SurfaceWork::runnable)
+        demand.has_update_work() || demand.has_render_work() || self.surface_work.values().any(SurfaceWork::runnable)
     }
 
     #[cfg(target_arch = "wasm32")]
-    fn has_render_work(&self) -> bool {
+    pub(super) fn has_render_work(&self) -> bool {
         self.app.world.resource::<FrameDemand>().has_render_work()
     }
 
@@ -117,7 +150,7 @@ impl AcaciaApp {
     /// itself: at the configured frame rate, or at the 60 Hz a vsynced native
     /// window falls back to when the display rate is unknown.
     #[cfg(target_arch = "wasm32")]
-    fn web_hidden_frame_delay(&self) -> Option<std::time::Duration> {
+    pub(super) fn web_hidden_frame_delay(&self) -> Option<std::time::Duration> {
         let hidden = self
             .surface_work
             .get(&PRIMARY_WINDOW_ID)
@@ -126,21 +159,15 @@ impl AcaciaApp {
             return None;
         }
         let rate = self.player_config().target_frame_rate;
-        let interval = if rate > 0 {
-            1.0 / f64::from(rate)
-        } else {
-            1.0 / 60.0
-        };
+        let interval = if rate > 0 { 1.0 / f64::from(rate) } else { 1.0 / 60.0 };
         let elapsed = self
             .web_last_frame_start
             .zip(surface_work::web_now())
             .map_or(interval, |(start, now)| now - start);
-        Some(std::time::Duration::from_secs_f64(
-            (interval - elapsed).max(0.0),
-        ))
+        Some(std::time::Duration::from_secs_f64((interval - elapsed).max(0.0)))
     }
 
-    fn take_frame_execution(&mut self) -> Option<FrameExecution> {
+    pub(super) fn take_frame_execution(&mut self) -> Option<FrameExecution> {
         for id in self.surfaces.keys() {
             self.surface_work.entry(*id).or_default();
         }
@@ -151,11 +178,11 @@ impl AcaciaApp {
         )
     }
 
-    fn refresh_content_readiness(&mut self) {
+    pub(super) fn refresh_content_readiness(&mut self) {
         surface_work::refresh_content_readiness(&self.app.world, &mut self.surface_work);
     }
 
-    fn surface_waker(&self, id: AcaciaWindowId) -> Waker {
+    pub(super) fn surface_waker(&self, id: AcaciaWindowId) -> Waker {
         #[cfg(not(target_arch = "wasm32"))]
         {
             Waker::from(Arc::new(surface_work::SurfaceWake {
@@ -170,12 +197,12 @@ impl AcaciaApp {
         }
     }
 
-    fn request_frame(&self) {
+    pub(super) fn request_frame(&self) {
         self.app.world.resource::<FrameDemand>().request_frame();
     }
 
     #[cfg(not(target_arch = "wasm32"))]
-    fn native_frame_interval(&self) -> Option<Duration> {
+    pub(super) fn native_frame_interval(&self) -> Option<Duration> {
         let config = self.player_config();
         let vsync = self.primary_window_vsync().unwrap_or(config.vsync);
         native_frame_interval(
@@ -186,23 +213,16 @@ impl AcaciaApp {
     }
 
     #[cfg(not(target_arch = "wasm32"))]
-    fn native_idle_control_flow(&self) -> winit::event_loop::ControlFlow {
+    pub(super) fn native_idle_control_flow(&self) -> winit::event_loop::ControlFlow {
         idle_control_flow(
             Instant::now(),
-            self.app
-                .world
-                .resource::<FrameDemand>()
-                .time_until_timed_frame(),
+            self.app.world.resource::<FrameDemand>().time_until_timed_frame(),
         )
     }
 
     #[cfg(not(target_arch = "wasm32"))]
-    fn native_frame_due(&self) -> bool {
-        native_frame_due(
-            self.last_frame_start,
-            Instant::now(),
-            self.native_frame_interval(),
-        )
+    pub(super) fn native_frame_due(&self) -> bool {
+        native_frame_due(self.last_frame_start, Instant::now(), self.native_frame_interval())
     }
 
     #[cfg(not(target_arch = "wasm32"))]
@@ -211,12 +231,7 @@ impl AcaciaApp {
             .world
             .get_resource::<Windows>()
             .and_then(|windows| windows.get(PRIMARY_WINDOW_ID).map(|state| state.vsync))
-            .or_else(|| {
-                self.app
-                    .world
-                    .get_resource::<WindowState>()
-                    .map(|state| state.vsync)
-            })
+            .or_else(|| self.app.world.get_resource::<WindowState>().map(|state| state.vsync))
     }
 
     #[cfg(not(target_arch = "wasm32"))]
@@ -233,7 +248,7 @@ impl AcaciaApp {
     /// native touch contacts, which the web build routes through its own
     /// pointer listeners.
     #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
-    fn push_input(&self, control_path: &'static str, value: ActionValue) {
+    pub(super) fn push_input(&self, control_path: &'static str, value: ActionValue) {
         if !self.input_enabled {
             return;
         }
@@ -259,21 +274,18 @@ impl AcaciaApp {
     /// is on. The UI reads the text after the press that came before it;
     /// gameplay hears it only while the window asks for text (see
     /// `advance_window_input_frames`).
-    fn push_text(&mut self, id: AcaciaWindowId, text: &str, event: fn(String) -> WindowTextEvent) {
+    pub(super) fn push_text(&mut self, id: AcaciaWindowId, text: &str, event: fn(String) -> WindowTextEvent) {
         if !is_text_input(text) {
             return;
         }
-        self.push_window_event(
-            id,
-            WindowEventKind::Text(event(text.to_owned())),
-        );
+        self.push_window_event(id, WindowEventKind::Text(event(text.to_owned())));
     }
 
     /// Tell the platform what `id` captures: whether its input method may open,
     /// and where its candidate window belongs. Reapplied whenever focus, the
     /// standing text-input request, or the candidate rectangle changes, so a
     /// window that loses focus stops capturing and drops its candidate window.
-    fn apply_text_capture(&self, id: AcaciaWindowId) {
+    pub(super) fn apply_text_capture(&self, id: AcaciaWindowId) {
         let capture = crate::window_input::text_capture_for(
             self.window_focused(id),
             self.window_text_input_enabled(id),
@@ -296,7 +308,7 @@ impl AcaciaApp {
         }
     }
 
-    fn window_focused(&self, id: AcaciaWindowId) -> bool {
+    pub(super) fn window_focused(&self, id: AcaciaWindowId) -> bool {
         self.app
             .world
             .get_resource::<Windows>()
@@ -304,7 +316,7 @@ impl AcaciaApp {
             .unwrap_or(false)
     }
 
-    fn window_text_input_enabled(&self, id: AcaciaWindowId) -> bool {
+    pub(super) fn window_text_input_enabled(&self, id: AcaciaWindowId) -> bool {
         window_text_input_enabled_in_world(&self.app.world, id)
     }
 
@@ -333,9 +345,7 @@ impl AcaciaApp {
                 .get_resource::<WindowState>()
                 .map(|state| state.clone())
                 .unwrap_or_default();
-            self.app
-                .world
-                .insert_resource(Windows::from_primary(primary));
+            self.app.world.insert_resource(Windows::from_primary(primary));
         }
         if self.app.world.get_resource::<WindowEvents>().is_none() {
             self.app.world.insert_resource(WindowEvents::default());
@@ -351,7 +361,7 @@ impl AcaciaApp {
     ///
     /// Runs once per update frame, before the schedule: UI routing and gameplay
     /// input read the same per-window facts, produced once by the backend.
-    fn advance_window_input_frames(&mut self) {
+    pub(super) fn advance_window_input_frames(&mut self) {
         self.ensure_window_resources();
         let gameplay_text = self.window_text_input_enabled(PRIMARY_WINDOW_ID);
         let mut drained = std::mem::take(&mut self.window_event_scratch);
@@ -389,11 +399,7 @@ impl AcaciaApp {
         self.window_event_scratch = drained;
     }
 
-    fn update_window_state(
-        &mut self,
-        id: AcaciaWindowId,
-        mut update: impl FnMut(&mut WindowState),
-    ) {
+    pub(super) fn update_window_state(&mut self, id: AcaciaWindowId, mut update: impl FnMut(&mut WindowState)) {
         self.ensure_window_resources();
         let primary = self
             .app
@@ -404,10 +410,7 @@ impl AcaciaApp {
 
         if let Some(windows) = self.app.world.get_resource_mut::<Windows>() {
             if windows.get(id).is_none() {
-                windows.insert(WindowState::from_descriptor_for(
-                    id,
-                    &WindowDescriptor::default(),
-                ));
+                windows.insert(WindowState::from_descriptor_for(id, &WindowDescriptor::default()));
             }
             if let Some(state) = windows.get_mut(id) {
                 update(state);
@@ -426,7 +429,7 @@ impl AcaciaApp {
         sync_application_focus(&mut self.app.world);
     }
 
-    fn push_window_event(&mut self, id: AcaciaWindowId, kind: WindowEventKind) {
+    pub(super) fn push_window_event(&mut self, id: AcaciaWindowId, kind: WindowEventKind) {
         self.ensure_window_resources();
         self.request_frame();
         if let Some(events) = self.app.world.get_resource_mut::<WindowEvents>() {
@@ -434,27 +437,18 @@ impl AcaciaApp {
         }
     }
 
-    fn report_window_focus(&mut self, id: AcaciaWindowId, focused: bool) {
+    pub(super) fn report_window_focus(&mut self, id: AcaciaWindowId, focused: bool) {
         self.update_window_state(id, |state| state.focused = focused);
         self.push_window_event(id, WindowEventKind::Focused(focused));
         self.apply_text_capture(id);
     }
 
-    fn ensure_window_state_from_descriptor(
-        &mut self,
-        id: AcaciaWindowId,
-        descriptor: &WindowDescriptor,
-    ) {
+    pub(super) fn ensure_window_state_from_descriptor(&mut self, id: AcaciaWindowId, descriptor: &WindowDescriptor) {
         self.ensure_window_resources();
         if let Some(windows) = self.app.world.get_resource_mut::<Windows>()
             && !windows.contains(id)
         {
             windows.insert(WindowState::from_descriptor_for(id, descriptor));
-        }
-        if id == PRIMARY_WINDOW_ID && self.app.world.get_resource::<WindowState>().is_none() {
-            self.app
-                .world
-                .insert_resource(WindowState::from_descriptor(descriptor));
         }
         sync_application_focus(&mut self.app.world);
     }
@@ -468,7 +462,7 @@ impl AcaciaApp {
 /// from `Windows` - and because it is a fold, focus moving from one window of
 /// this application to another never dips it, which is exactly why that move is
 /// not an application-level focus change.
-fn sync_application_focus(world: &mut World) {
+pub(super) fn sync_application_focus(world: &mut World) {
     let focused = world
         .get_resource::<Windows>()
         .is_some_and(|windows| windows.any_focused());
