@@ -75,13 +75,6 @@ acacia-window = { path = "../acacia-window", optional = true }
 acacia-winit = { path = "../acacia-winit", optional = true }
 
 [features]
-authoring = [
-    "std",
-    "acacia-node/authoring",
-    "acacia-audio?/authoring",
-    "acacia-physics3d?/authoring",
-    "acacia-render3d?/authoring",
-]
 acacia-terrain2d = [
     "acacia-rendering2d",
     "dep:acacia-terrain-runtime",

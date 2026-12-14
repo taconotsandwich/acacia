@@ -371,12 +371,9 @@ _lint-runtime *args:
         --features acacia-vfx-shader-aot/acacia-particles2d \
         --features acacia-vfx-shader-aot/acacia-particles3d \
         --features acacia/acacia-audio \
-        --features acacia/acacia-input \
         --features acacia/acacia-physics2d \
         --features acacia/acacia-physics3d \
-        --features acacia/acacia-rendering3d \
         --features acacia/acacia-tweening \
-        --features acacia/authoring \
         -- -D warnings
 
 [private]

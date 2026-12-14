@@ -166,6 +166,7 @@ acacia-rendering3d = [
     "dep:acacia-mesh",
     "dep:acacia-material",
     "dep:acacia-render3d",
+    "acacia-render3d/authoring",
     "acacia-tween?/camera-3d",
     "dep:acacia-light3d",
     "dep:acacia-rendering3d-editor",
@@ -226,6 +227,7 @@ acacia-audio = [
     "acacia-editor-manifest?/editor-package-acacia-audio",
     "acacia-editor-shaders?/acacia-audio",
     "dep:acacia-audio",
+    "acacia-audio/authoring",
     "dep:acacia-audio-session-editor",
 ]
 acacia-graph = [
@@ -268,6 +270,7 @@ acacia-physics3d = [
     "acacia-editor-manifest?/editor-package-acacia-physics3d",
     "acacia-editor-shaders?/acacia-physics3d",
     "dep:acacia-physics3d",
+    "acacia-physics3d/authoring",
     "dep:acacia-physics3d-rapier",
     "acacia-animation3d?/physics",
 ]

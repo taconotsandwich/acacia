@@ -1,6 +1,5 @@
 acacia	integration	audio_geometry	all(+acacia-audio,+acacia-physics2d,+acacia-physics3d)
 acacia	integration	audio_surfaces	all(+acacia-audio,+acacia-physics2d,+acacia-physics3d)
-acacia	integration	core_vertical	all(+acacia-audio,+acacia-input,+acacia-physics3d,+acacia-rendering3d,+authoring)
 acacia	integration	physics_2d_3d_parallel	all(+acacia-physics2d,+acacia-physics3d)
 acacia	integration	tween_targets	+acacia-tweening
 acacia-acceptance	integration	animation2d_audio	all(+acacia-animation2d,+acacia-animation3d,+acacia-audio,+acacia-editor)
@@ -94,6 +93,7 @@ acacia-ecs	integration	transform_2d	+dimension-2d
 acacia-editor	integration	control_parity	+import-worker-fixtures
 acacia-editor-integration	integration	audio_play	all(+acacia-audio,+acacia-editor,any(+acacia-input,+acacia-rendering))
 acacia-editor-integration	integration	behavior_authored	all(+acacia-behavior,+acacia-graph)
+acacia-editor-integration	integration	core_vertical	all(+acacia-audio,+acacia-input,+acacia-physics3d,+acacia-rendering3d)
 acacia-editor-integration	integration	editor_physics3d	all(+acacia-editor,+acacia-physics3d)
 acacia-editor-integration	integration	editor_rendering_dimensions	all(+acacia-editor,+acacia-rendering2d,+acacia-rendering3d)
 acacia-editor-integration	integration	editor_section_enable	all(+acacia-editor,any(+acacia-audio,+acacia-physics2d,+acacia-rendering2d))

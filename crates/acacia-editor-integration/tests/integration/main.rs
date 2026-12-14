@@ -10,6 +10,13 @@
 mod audio_play;
 #[cfg(all(unix, feature = "acacia-behavior", feature = "acacia-graph"))]
 pub mod behavior_authored;
+#[cfg(all(
+    feature = "acacia-audio",
+    feature = "acacia-input",
+    feature = "acacia-physics3d",
+    feature = "acacia-rendering3d"
+))]
+mod core_vertical;
 #[cfg(all(feature = "acacia-editor", feature = "acacia-physics3d"))]
 mod editor_physics3d;
 #[cfg(all(
