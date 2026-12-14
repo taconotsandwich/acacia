@@ -187,6 +187,7 @@ fn managed_reference_script_state(
     }
 }
 
+mod fields;
 mod foreign;
 mod generic;
 mod lifecycle;

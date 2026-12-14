@@ -57,6 +57,7 @@ mod budget;
 mod convergence;
 mod derive;
 mod lifecycle;
+mod loopback_boundary;
 mod stress;
 mod support;
 mod wire_cache;

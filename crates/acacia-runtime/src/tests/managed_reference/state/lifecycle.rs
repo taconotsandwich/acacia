@@ -268,7 +268,7 @@ fn managed_two_frame_self_destroy_lifecycle_fires_exact_sequence_and_tears_down(
         )
     };
 
-    for _ in 0..2 {
+    fn step_fixed(app: &mut acacia_app::App) {
         app.world
             .resource_mut::<acacia_app::Time>()
             .advance_seconds_before_schedule(1.0 / 60.0);
@@ -276,6 +276,25 @@ fn managed_two_frame_self_destroy_lifecycle_fires_exact_sequence_and_tears_down(
         app.update();
     }
 
+    step_fixed(&mut app);
+    assert!(app.world.is_alive(entity));
+    assert!(
+        app.world
+            .resource::<acacia_scripting_core::ManagedScriptStore>()
+            .contains(entity, type_id),
+        "self-destroying script must still be attached after frame 1"
+    );
+    assert_eq!(
+        std::fs::read(&trace_path).expect("read frame-1 lifecycle trace"),
+        vec![1, 2, 3, 4],
+        "expected Awake(1), OnEnable(2), Start(3), Update1(4) after frame 1"
+    );
+
+    step_fixed(&mut app);
+    assert!(
+        !app.world.is_alive(entity),
+        "self-destroyed node entity must be despawned after frame 2"
+    );
     assert_eq!(
         std::fs::read(&trace_path).expect("read lifecycle trace"),
         vec![1, 2, 3, 4, 5, 6, 7],
@@ -293,6 +312,31 @@ fn managed_two_frame_self_destroy_lifecycle_fires_exact_sequence_and_tears_down(
         0
     );
     assert!(!crate::managed_play_is_loaded(&app.world));
+    assert!(
+        app.world
+            .get_resource::<acacia_script_cs::dispatch::ScriptDispatcher>()
+            .is_some_and(|d| d.dispatch_packet.is_none())
+    );
+    assert!(
+        app.world
+            .get_resource::<acacia_script_cs::data_dispatch::DataDispatcher>()
+            .is_none()
+    );
+    assert!(
+        app.world
+            .get_resource::<acacia_script_cs::dispatch::ManagedPlayDispatcher>()
+            .is_none()
+    );
+    assert!(
+        !app.world
+            .resource::<acacia_scripting_core::script_type_map::ScriptTypeMap>()
+            .registration_set_active()
+    );
+    assert!(
+        !app.world
+            .resource::<acacia_scripting_core::ManagedLifecycleRegistry>()
+            .registration_set_active()
+    );
     assert_eq!(
         app.world
             .get_resource::<acacia_scripting_core::ManagedScriptStore>()
