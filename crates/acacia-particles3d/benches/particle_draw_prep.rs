@@ -10,15 +10,15 @@ use acacia_gpu::GpuDevice;
 use criterion::measurement::Measurement;
 use criterion::{Bencher, Criterion};
 
-#[allow(dead_code, reason = "the instruction counts draw only the particle scenes")]
-mod render_pass_scenes;
+#[path = "support/particle_scene.rs"]
+mod scene;
 
-use render_pass_scenes::{self as scenes, ParticleScale};
+use scene::ParticleScale;
 
 /// Count each frame of the scene `scale` and `trail` name, from preparing
 /// its outputs to submitting them; waiting for the GPU is not counted.
 fn count_frames(bencher: &mut Bencher<'_, Instructions>, gpu: &GpuDevice, scale: ParticleScale, trail: bool) {
-    let mut app = scenes::particle_scene(gpu, scale, trail);
+    let mut app = scene::particle_scene(gpu, scale, trail);
     bencher.iter_custom(|frames| {
         for _ in 0..frames {
             Instructions.start();
@@ -46,22 +46,22 @@ fn benchmark_suite(c: &mut Criterion<Instructions>) {
     acacia_benchmark_support::record_context("gpu-adapter", &adapter);
     let mut group = c.benchmark_group("particles-draw-prep");
     criterion_case!(group, "particles.draw-prep.billboard.indie", |b| {
-        count_frames(b, &gpu, scenes::PARTICLES_INDIE, false);
+        count_frames(b, &gpu, scene::PARTICLES_INDIE, false);
     });
     criterion_case!(group, "particles.draw-prep.billboard.aa", |b| {
-        count_frames(b, &gpu, scenes::PARTICLES_AA, false);
+        count_frames(b, &gpu, scene::PARTICLES_AA, false);
     });
     criterion_case!(group, "particles.draw-prep.billboard.aaa", |b| {
-        count_frames(b, &gpu, scenes::PARTICLES_AAA, false);
+        count_frames(b, &gpu, scene::PARTICLES_AAA, false);
     });
     criterion_case!(group, "particles.draw-prep.trail.indie", |b| {
-        count_frames(b, &gpu, scenes::PARTICLES_INDIE, true);
+        count_frames(b, &gpu, scene::PARTICLES_INDIE, true);
     });
     criterion_case!(group, "particles.draw-prep.trail.aa", |b| {
-        count_frames(b, &gpu, scenes::PARTICLES_AA, true);
+        count_frames(b, &gpu, scene::PARTICLES_AA, true);
     });
     criterion_case!(group, "particles.draw-prep.trail.aaa", |b| {
-        count_frames(b, &gpu, scenes::PARTICLES_AAA, true);
+        count_frames(b, &gpu, scene::PARTICLES_AAA, true);
     });
     group.finish();
     gpu.poll_and_destroy().expect("destroy benchmark GPU after completion");
@@ -74,7 +74,7 @@ fn main() {
     if let [action, _, destination] = args.as_slice()
         && action == "prepare"
     {
-        scenes::prepare(std::path::Path::new(destination));
+        scene::prepare(std::path::Path::new(destination));
         return;
     }
     benches();

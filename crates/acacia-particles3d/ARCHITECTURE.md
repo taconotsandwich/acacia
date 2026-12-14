@@ -98,6 +98,9 @@ Package: `acacia-particles3d`. Zone: runtime.
   sampling, and `simulate` (`culling`, `finished`, `mesh`, `sync`).
 - `tests/integration/api_surface.rs` pins every root item and the emitter
   control signatures at compile time.
+- `benches/particle_draw_prep.rs` (`benches/support/particle_scene.rs`)
+  measures render-only particle draw preparation on a 3D-only scene
+  (`particle-draw-prep` in `benchmarks.toml`).
 - Steps: `breadth.acacia-particles3d`. GPU parity runs in
   `acacia-vfx-shader-aot` (`gpu.particle-parity`,
   `gpu.vfx-depth-collision`), the storage-buffer limit in

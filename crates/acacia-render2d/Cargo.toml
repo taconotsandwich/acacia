@@ -62,11 +62,22 @@ bytemuck = { workspace = true, optional = true }
 acacia-wgsl-minify = { path = "../acacia-wgsl-minify" }
 
 [dev-dependencies]
+acacia-benchmark-support = { path = "../acacia-benchmark-support" }
+acacia-gpu-test-support = { path = "../acacia-gpu-test-support" }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std", "development"] }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "authoring"] }
+acacia-render = { path = "../acacia-render", features = ["shader-authoring"] }
+acacia-shader-aot = { path = "../acacia-shader-aot" }
+acacia-shader-test-support = { path = "../acacia-shader-test-support" }
+criterion.workspace = true
 toml = { workspace = true, features = ["parse", "display"] }
 proptest.workspace = true
 half.workspace = true
+
+[[bench]]
+name = "sprite_prep"
+harness = false
+required-features = ["shader-authoring"]
 
 [lints]
 workspace = true
