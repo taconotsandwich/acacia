@@ -21,6 +21,10 @@ const DOMAINS: &[DomainDefinition] = &[
         subject: "bounded classification proof contracts and their explicit assumptions",
     },
     DomainDefinition {
+        id: "android",
+        subject: "Android game export and device launch contracts",
+    },
+    DomainDefinition {
         id: "animation",
         subject: "animation authoring workflow contracts",
     },
@@ -53,8 +57,16 @@ const DOMAINS: &[DomainDefinition] = &[
         subject: "required GPU contracts",
     },
     DomainDefinition {
+        id: "ios",
+        subject: "iOS game export contracts",
+    },
+    DomainDefinition {
         id: "isolation",
         subject: "feature-isolated contracts",
+    },
+    DomainDefinition {
+        id: "linux",
+        subject: "Linux desktop game export and windowed editor contracts",
     },
     DomainDefinition {
         id: "net",
