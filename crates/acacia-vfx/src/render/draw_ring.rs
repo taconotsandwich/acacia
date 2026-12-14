@@ -71,10 +71,7 @@ impl DrawUniformRing {
                     resource: acacia_gpu::api::BindingResource::Buffer(acacia_gpu::api::BufferBinding {
                         buffer,
                         offset: 0,
-                        size: {
-                            let size = std::mem::size_of::<VfxDrawUniform>() as u64;
-                            (size > 0).then_some(size)
-                        },
+                        size: Some(std::mem::size_of::<VfxDrawUniform>() as u64),
                     }),
                 }],
             })
