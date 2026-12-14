@@ -130,3 +130,93 @@ include!("fixed_input.rs");
 include!("haptics.rs");
 
 mod contracts;
+
+#[test]
+fn frame_routing_routes_space_to_jump_across_five_frames_leaving_unrelated_idle() {
+    use crate::types::ActionPhase;
+
+    let config = crate::config::InputConfig::from_asset_toml(
+        r#"
+log_capacity = 64
+[maps.Gameplay]
+default = true
+[maps.Gameplay.actions.Jump]
+type = "Button"
+[[maps.Gameplay.actions.Jump.bindings]]
+path = "Keyboard/Space"
+[maps.Gameplay.actions.Unrelated]
+type = "Button"
+[[maps.Gameplay.actions.Unrelated.bindings]]
+path = "Keyboard/KeyK"
+"#,
+    )
+    .unwrap();
+    let mut input = crate::tests::resource_from_asset(&config).unwrap();
+    let jump = input.action_maps.action_id("Gameplay/Jump").unwrap();
+    let unrelated = input.action_maps.action_id("Gameplay/Unrelated").unwrap();
+
+    // Frames 1..=5: idle on 1, press Space on 2..=3, release on 4..=5.
+    let mut jump_phases = Vec::new();
+    let mut jump_events = Vec::new();
+    let mut unrelated_phases = Vec::new();
+    let mut unrelated_event_count = 0usize;
+    for (frame, held) in [(1_u64, false), (2, true), (3, true), (4, false), (5, false)] {
+        if held {
+            input.drive_keyboard_held(&["Space"]);
+        } else {
+            input.drive_keyboard_held::<&str>(&[]);
+        }
+        input.resolve_current_raw_state(1.0 / 60.0);
+        let state = input.primary();
+        let jump_phase = state
+            .pending_action_events
+            .iter()
+            .rev()
+            .find(|e| e.action_id == jump)
+            .map(|e| e.phase)
+            .unwrap_or(if state.intent_log.is_pressed(jump) {
+                ActionPhase::Performed
+            } else {
+                ActionPhase::Waiting
+            });
+        jump_phases.push(jump_phase);
+        for event in state.pending_action_events.iter().filter(|e| e.action_id == jump) {
+            jump_events.push((frame, event.phase));
+        }
+        let unrelated_phase = if state.intent_log.is_pressed(unrelated) {
+            ActionPhase::Performed
+        } else {
+            ActionPhase::Waiting
+        };
+        unrelated_phases.push(unrelated_phase);
+        unrelated_event_count += state
+            .pending_action_events
+            .iter()
+            .filter(|e| e.action_id == unrelated)
+            .count();
+    }
+
+    assert_eq!(
+        jump_phases,
+        vec![
+            ActionPhase::Waiting,
+            ActionPhase::Performed,
+            ActionPhase::Performed,
+            ActionPhase::Canceled,
+            ActionPhase::Waiting,
+        ]
+    );
+    assert_eq!(
+        jump_events,
+        vec![
+            (2, ActionPhase::Started),
+            (2, ActionPhase::Performed),
+            (4, ActionPhase::Canceled),
+        ]
+    );
+    assert_eq!(unrelated_event_count, 0);
+    assert!(
+        unrelated_phases.iter().all(|&p| p == ActionPhase::Waiting),
+        "unrelated binding must stay idle across all 5 frames: {unrelated_phases:?}"
+    );
+}
