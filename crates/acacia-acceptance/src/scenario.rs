@@ -9,12 +9,10 @@ mod processes;
 mod reviewed_cli;
 mod reviewed_editor;
 mod reviewed_gpu;
-mod reviewed_imports;
 mod reviewed_managed;
 mod reviewed_managed_sdk;
 mod reviewed_native_scripts;
 mod reviewed_nostd;
-mod reviewed_persistence;
 mod reviewed_rust_facade;
 mod state;
 #[cfg(test)]
@@ -30,10 +28,10 @@ use crate::{ScenarioExecutionId, ScenarioMetadata};
 
 pub(crate) use adapters::fixed_timestep_seconds;
 pub use adapters::{
-    AssetServerAdapter, CargoProcessAdapter, CliProcessAdapter, GpuReadbackAdapter, HeadlessCanvas,
-    ImportProcessAdapter, InputFrameAdapter, InstalledAdapterReport, InstalledClockControl, InstalledRandomnessControl,
-    LoopbackAdapter, LoopbackCloseStep, LoopbackReplicationSession, LoopbackSetupTransition, ManagedCoreclrAdapter,
-    NavigationQueryAdapter, PersistenceStoreAdapter, RuntimePlayAdapter, ScenarioAdapterResources, SemanticUiAdapter,
+    AssetServerAdapter, CargoProcessAdapter, CliProcessAdapter, GpuReadbackAdapter, HeadlessCanvas, InputFrameAdapter,
+    InstalledAdapterReport, InstalledClockControl, InstalledRandomnessControl, LoopbackAdapter, LoopbackCloseStep,
+    LoopbackReplicationSession, LoopbackSetupTransition, ManagedCoreclrAdapter, NavigationQueryAdapter,
+    RuntimePlayAdapter, ScenarioAdapterResources, SemanticUiAdapter,
 };
 pub(in crate::scenario) use adapters::{CargoProcessAction, prepare_command_environment, set_controlled_command_path};
 #[cfg(unix)]
@@ -55,16 +53,12 @@ pub use reviewed_cli::ReviewedCliAssertion;
 pub(crate) use reviewed_cli::ReviewedCliDriver;
 pub use reviewed_editor::ReviewedEditorAssertion;
 pub(crate) use reviewed_editor::ReviewedEditorDriver;
-pub use reviewed_imports::ReviewedImportAssertion;
-pub(crate) use reviewed_imports::ReviewedImportDriver;
 pub use reviewed_managed_sdk::ReviewedManagedSdkAssertion;
 pub(crate) use reviewed_managed_sdk::ReviewedManagedSdkDriver;
 pub use reviewed_native_scripts::ReviewedNativeScriptAssertion;
 pub(crate) use reviewed_native_scripts::ReviewedNativeScriptDriver;
 pub use reviewed_nostd::ReviewedNostdAssertion;
 pub(crate) use reviewed_nostd::ReviewedNostdDriver;
-pub(crate) use reviewed_persistence::ReviewedPersistenceDriver;
-pub use reviewed_persistence::{ReviewedPersistenceAction, ReviewedPersistenceAssertion, ReviewedPersistenceGiven};
 pub(crate) use reviewed_rust_facade::ReviewedRustFacadeDriver;
 pub use reviewed_rust_facade::{ReviewedRustFacadeAssertion, ReviewedRustFacadeExecution, ReviewedRustFacadeProbe};
 use state::{ResourceCleanupFailure, ResourceCleanupObservation, ResourceCleanupReport, ScenarioWorkspace};
@@ -175,14 +169,6 @@ impl ScenarioScope {
         if self.plan().metadata().adapters.contains(&ScenarioAdapter::GpuReadback) {
             self.install_gpu_readback()?;
         }
-        if self
-            .plan()
-            .metadata()
-            .adapters
-            .contains(&ScenarioAdapter::ImportProcess)
-        {
-            self.install_import_process()?;
-        }
         if self.plan().metadata().adapters.contains(&ScenarioAdapter::InputFrame) {
             self.install_input_frame()?;
         }
@@ -204,14 +190,6 @@ impl ScenarioScope {
             .contains(&ScenarioAdapter::NavigationQuery)
         {
             self.install_navigation_query()?;
-        }
-        if self
-            .plan()
-            .metadata()
-            .adapters
-            .contains(&ScenarioAdapter::PersistenceStore)
-        {
-            self.install_persistence_store()?;
         }
         if self.plan().metadata().adapters.contains(&ScenarioAdapter::SemanticUi) {
             self.install_semantic_ui()?;

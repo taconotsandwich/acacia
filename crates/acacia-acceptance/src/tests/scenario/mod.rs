@@ -30,7 +30,6 @@ mod adapter_installation;
 mod build_package_platform;
 mod contained;
 mod containment;
-mod editor_import_input_ui;
 use crate::executable_artifact as executable_artifacts;
 #[cfg(not(target_arch = "wasm32"))]
 mod managed_runtime;
@@ -38,7 +37,6 @@ mod plan_identity;
 mod reviewed_cli;
 #[cfg(unix)]
 mod reviewed_editor;
-mod reviewed_imports;
 mod scripting_persistence_network;
 
 const HELPER_ROLE_ENV: &str = "ACACIA_ACCEPTANCE_SCOPE_HELPER_ROLE";

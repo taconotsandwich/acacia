@@ -315,7 +315,6 @@ fn required_adapter_capabilities(adapters: &BTreeSet<ScenarioAdapter>) -> BTreeS
         matches!(
             adapter,
             ScenarioAdapter::EditorNdjsonProcess
-                | ScenarioAdapter::ImportProcess
                 | ScenarioAdapter::ManagedCoreclr
                 | ScenarioAdapter::ManagedNativeaot
                 | ScenarioAdapter::GpuReadback
@@ -353,9 +352,6 @@ fn optional_adapter_capabilities(adapters: &BTreeSet<ScenarioAdapter>) -> BTreeS
     }
     if adapters.contains(&ScenarioAdapter::CliProcess) {
         optional.extend([ScenarioCapability::NativeFfi, ScenarioCapability::BareToolchain]);
-    }
-    if adapters.contains(&ScenarioAdapter::ImportProcess) {
-        optional.insert(ScenarioCapability::UnixEditorHost);
     }
     optional
 }

@@ -52,20 +52,19 @@ pub use host_probe::{
 pub use scenario::{
     AppliedComponentRemovalProjection, AppliedReplicationEntryProjection, AppliedReplicationMessageProjection,
     AssetServerAdapter, CargoProcessAdapter, CliProcessAdapter, ExpectedOnePumpReplication, GpuReadbackAdapter,
-    HeadlessCanvas, ImportProcessAdapter, InputFrameAdapter, InstalledAdapterReport, InstalledClockControl,
-    InstalledRandomnessControl, LoopbackAdapter, LoopbackCloseStep, LoopbackReplicationSession,
-    LoopbackSetupTransition, MalformedPacketCounterObservation, ManagedCoreclrAdapter, NavigationQueryAdapter,
-    NetworkHealthProjection, NetworkOracleError, NetworkStateProjection, OnePumpReplicationObservation,
-    PersistenceStoreAdapter, QuadrantReadbackObservation, ResizeReadbackObservation, ReviewedCliAssertion,
-    ReviewedEditorAssertion, ReviewedImportAssertion, ReviewedManagedSdkAssertion, ReviewedNativeScriptAssertion,
-    ReviewedNostdAssertion, ReviewedPersistenceAction, ReviewedPersistenceAssertion, ReviewedPersistenceGiven,
-    ReviewedRustFacadeAssertion, ReviewedRustFacadeExecution, ReviewedRustFacadeProbe, Rgba8ReadbackProjection,
-    RuntimeNode3dProjection, RuntimeNodeFileProjection, RuntimePlayAdapter, RuntimeRootNodeProjection,
-    RuntimeTransform3dProjection, RuntimeWorldRootsProjection, ScenarioAdapterResources, ScenarioPlan,
-    ScenarioProcessId, ScenarioProcessRegistry, ScenarioScope, ScenarioTeardownFailure, ScenarioTeardownObservation,
-    ScenarioTeardownPhase, ScenarioTeardownPhaseReport, ScenarioTeardownReport, SemanticUiAdapter,
-    project_complete_node_file, project_named_3d_node, project_world_roots, qualify_malformed_packet_counter_atomicity,
-    qualify_one_pump_replication, qualify_quadrant_readback, qualify_resize_readback,
+    HeadlessCanvas, InputFrameAdapter, InstalledAdapterReport, InstalledClockControl, InstalledRandomnessControl,
+    LoopbackAdapter, LoopbackCloseStep, LoopbackReplicationSession, LoopbackSetupTransition,
+    MalformedPacketCounterObservation, ManagedCoreclrAdapter, NavigationQueryAdapter, NetworkHealthProjection,
+    NetworkOracleError, NetworkStateProjection, OnePumpReplicationObservation, QuadrantReadbackObservation,
+    ResizeReadbackObservation, ReviewedCliAssertion, ReviewedEditorAssertion, ReviewedManagedSdkAssertion,
+    ReviewedNativeScriptAssertion, ReviewedNostdAssertion, ReviewedRustFacadeAssertion, ReviewedRustFacadeExecution,
+    ReviewedRustFacadeProbe, Rgba8ReadbackProjection, RuntimeNode3dProjection, RuntimeNodeFileProjection,
+    RuntimePlayAdapter, RuntimeRootNodeProjection, RuntimeTransform3dProjection, RuntimeWorldRootsProjection,
+    ScenarioAdapterResources, ScenarioPlan, ScenarioProcessId, ScenarioProcessRegistry, ScenarioScope,
+    ScenarioTeardownFailure, ScenarioTeardownObservation, ScenarioTeardownPhase, ScenarioTeardownPhaseReport,
+    ScenarioTeardownReport, SemanticUiAdapter, project_complete_node_file, project_named_3d_node, project_world_roots,
+    qualify_malformed_packet_counter_atomicity, qualify_one_pump_replication, qualify_quadrant_readback,
+    qualify_resize_readback,
 };
 #[cfg(unix)]
 pub use scenario::{EditorNdjsonProcessAdapter, EditorSessionAdapter};
@@ -88,11 +87,9 @@ pub struct AcceptanceWorld {
     pub frame: u64,
     reviewed_cli: scenario::ReviewedCliDriver,
     reviewed_editor: scenario::ReviewedEditorDriver,
-    reviewed_imports: scenario::ReviewedImportDriver,
     reviewed_managed_sdk: scenario::ReviewedManagedSdkDriver,
     reviewed_native_scripts: scenario::ReviewedNativeScriptDriver,
     reviewed_nostd: scenario::ReviewedNostdDriver,
-    reviewed_persistence: scenario::ReviewedPersistenceDriver,
     reviewed_rust_facade: scenario::ReviewedRustFacadeDriver,
 }
 
@@ -106,11 +103,9 @@ impl Default for AcceptanceWorld {
             frame: Default::default(),
             reviewed_cli: Default::default(),
             reviewed_editor: Default::default(),
-            reviewed_imports: Default::default(),
             reviewed_managed_sdk: Default::default(),
             reviewed_native_scripts: Default::default(),
             reviewed_nostd: Default::default(),
-            reviewed_persistence: Default::default(),
             reviewed_rust_facade: Default::default(),
         }
     }
