@@ -10,13 +10,14 @@ use acacia_build::{BuildProfile, PlatformError, TargetPlatform};
 use super::super::executable_artifacts::{
     ExecutableLocations, ExecutableRole, HostedExecutableArtifact, RequiredExecutableArtifact,
 };
-use super::{
-    inventory::capture_tree,
-    process::{drain_worker_processes, wait_for_worker_exit},
-};
+use super::inventory::capture_tree;
 use crate::{
     FixtureIdentity, FixtureSourceKind, FixtureWorkspace, ScenarioProcessRegistry, identify_fixture_source,
-    scenario::{prepare_command_environment, set_controlled_command_path},
+    scenario::{
+        prepare_command_environment,
+        process_observation::{drain_worker_processes, wait_for_worker_exit},
+        set_controlled_command_path,
+    },
 };
 
 const FIXTURE_NAME: &str = "c11_platform_build";

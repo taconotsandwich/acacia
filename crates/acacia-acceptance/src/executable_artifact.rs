@@ -127,19 +127,10 @@ pub(crate) enum ExecutableRole {
     AcceptanceTest,
     Dotnet,
     ImportWorker,
-    WasmBindgen,
-    TargetDeviceRunner,
 }
 
 impl ExecutableRole {
-    pub(crate) const ALL: [Self; 6] = [
-        Self::AcaciaCli,
-        Self::AcceptanceTest,
-        Self::Dotnet,
-        Self::ImportWorker,
-        Self::WasmBindgen,
-        Self::TargetDeviceRunner,
-    ];
+    pub(crate) const ALL: [Self; 4] = [Self::AcaciaCli, Self::AcceptanceTest, Self::Dotnet, Self::ImportWorker];
 
     pub(crate) const fn environment_variable(self) -> &'static str {
         match self {
@@ -147,8 +138,6 @@ impl ExecutableRole {
             Self::AcceptanceTest => "ACACIA_ACCEPTANCE_TEST_PATH",
             Self::Dotnet => "DOTNET_HOST_PATH",
             Self::ImportWorker => "ACACIA_IMPORT_FIXTURE_WORKER_PATH",
-            Self::WasmBindgen => "ACACIA_WASM_BINDGEN_PATH",
-            Self::TargetDeviceRunner => "ACACIA_ACCEPTANCE_TARGET_DEVICE_RUNNER_PATH",
         }
     }
 
@@ -161,10 +150,6 @@ impl ExecutableRole {
             Self::Dotnet => format!("dotnet{}", std::env::consts::EXE_SUFFIX),
             Self::ImportWorker => {
                 format!("acacia-import-worker{}", std::env::consts::EXE_SUFFIX)
-            }
-            Self::WasmBindgen => format!("wasm-bindgen{}", std::env::consts::EXE_SUFFIX),
-            Self::TargetDeviceRunner => {
-                format!("acacia-target-device-runner{}", std::env::consts::EXE_SUFFIX)
             }
         }
     }
@@ -343,6 +328,7 @@ impl ExecutableFileIdentity {
     }
 }
 
+#[cfg(test)]
 pub(crate) fn executable_identity_token(executables: &[(&str, &ExecutableFileIdentity)]) -> Result<String, String> {
     let mut projection = Vec::new();
     for (label, executable) in executables {
@@ -702,10 +688,6 @@ pub(crate) struct HostedExecutableArtifact {
 impl HostedExecutableArtifact {
     pub(crate) fn canonical_path(&self) -> &Path {
         self.artifact.canonical_path()
-    }
-
-    pub(crate) fn identity(&self) -> &ExecutableFileIdentity {
-        &self.artifact.identity
     }
 
     pub(crate) fn validate_unchanged(

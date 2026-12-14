@@ -13,7 +13,7 @@ fn linked_native_lifecycle_uses_the_qualified_worker_fixture() {
         .join("../..")
         .canonicalize()
         .unwrap();
-    let features = load_features(&root.join("crates/acacia-acceptance/tests/features")).unwrap();
+    let features = load_features(root.join("crates/acacia-acceptance/tests/features")).unwrap();
     let metadata = parse_feature_metadata(&features)
         .unwrap()
         .into_iter()

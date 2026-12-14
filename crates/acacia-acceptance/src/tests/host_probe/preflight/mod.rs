@@ -5,7 +5,7 @@ use crate::{
     executable_artifact::ExecutableFileIdentity,
     host_probe::{
         COMPLETE_DESCENDANT_CONTAINMENT_CAPABILITY_ENV, DOTNET_CAPABILITY_ENV, GPU_CAPABILITY_ENV,
-        NATIVE_FFI_CAPABILITY_ENV, TARGET_DEVICE_CAPABILITY_ENV,
+        NATIVE_FFI_CAPABILITY_ENV,
     },
 };
 
@@ -345,29 +345,6 @@ fn cloned_leases_and_checked_out_handles_retain_the_owner_until_the_last_referen
     assert_eq!(drops.get(), 0);
     drop(second);
     assert_eq!(drops.get(), 1);
-}
-
-#[test]
-fn target_device_missing_and_failed_preflights_never_qualify_execution() {
-    let target_device = [requirement(
-        ScenarioCapability::TargetDevice,
-        TARGET_DEVICE_CAPABILITY_ENV,
-    )];
-    let missing = preflight_runner_capability_values(&target_device, &CapabilityProbeRegistry::default(), |_| None);
-    assert_eq!(missing.status(), CapabilityPreflightStatus::Unavailable);
-    assert!(!missing.qualifies_execution());
-
-    let mut failed_probe = CapabilityProbeRegistry::default();
-    failed_probe
-        .register_failed(
-            ScenarioCapability::TargetDevice,
-            "device-runner",
-            "runner handshake failed",
-        )
-        .unwrap();
-    let failed = preflight_runner_capability_values(&target_device, &failed_probe, |_| Some("1".into()));
-    assert_eq!(failed.status(), CapabilityPreflightStatus::Failed);
-    assert!(!failed.qualifies_execution());
 }
 
 #[test]

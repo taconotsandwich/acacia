@@ -28,6 +28,7 @@ pub(super) enum PlatformFileIdentity {
 }
 
 impl PlatformFileIdentity {
+    #[cfg(test)]
     pub(super) fn token(self) -> String {
         match self {
             #[cfg(unix)]
@@ -50,6 +51,7 @@ pub(super) enum PermissionIdentity {
 }
 
 impl PermissionIdentity {
+    #[cfg(test)]
     pub(super) fn token(self) -> String {
         match self {
             #[cfg(unix)]

@@ -20,7 +20,7 @@ pub use metadata::{
 #[cfg(test)]
 pub(crate) use preflight::preflight_runner_capability_values;
 pub(crate) use preflight::{
-    AndroidNdkExecutableIdentities, AndroidToolchainOwner, BareToolchainOwner, TargetDeviceOwner, WebToolchainOwner,
+    AndroidNdkExecutableIdentities, AndroidToolchainOwner, BareToolchainOwner, WebToolchainOwner,
 };
 pub use preflight::{
     COMPLETE_DESCENDANT_CONTAINMENT_OWNER_ID, CapabilityPreflightError, CapabilityPreflightOutcome,
@@ -44,10 +44,6 @@ pub const NATIVEAOT_CAPABILITY_ENV: &str = "ACACIA_REQUIRE_NATIVEAOT";
 pub const ANDROID_TOOLCHAIN_CAPABILITY_ENV: &str = "ACACIA_REQUIRE_ANDROID_TOOLCHAIN";
 pub const WEB_TOOLCHAIN_CAPABILITY_ENV: &str = "ACACIA_REQUIRE_WEB_TOOLCHAIN";
 pub const BARE_TOOLCHAIN_CAPABILITY_ENV: &str = "ACACIA_REQUIRE_BARE_TOOLCHAIN";
-pub const TARGET_DEVICE_CAPABILITY_ENV: &str = "ACACIA_REQUIRE_TARGET_DEVICE";
-pub const TARGET_DEVICE_RUNNER_PATH_ENV: &str = "ACACIA_ACCEPTANCE_TARGET_DEVICE_RUNNER_PATH";
-pub const ANDROID_DEVICE_ID_ENV: &str = "ACACIA_ACCEPTANCE_ANDROID_DEVICE_ID";
-pub const IOS_DEVICE_ID_ENV: &str = "ACACIA_ACCEPTANCE_IOS_DEVICE_ID";
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct RunnerCapability {
@@ -195,7 +191,6 @@ pub(crate) fn runner_capability(capability: ScenarioCapability) -> RunnerCapabil
         ScenarioCapability::AndroidToolchain => ANDROID_TOOLCHAIN_CAPABILITY_ENV,
         ScenarioCapability::WebToolchain => WEB_TOOLCHAIN_CAPABILITY_ENV,
         ScenarioCapability::BareToolchain => BARE_TOOLCHAIN_CAPABILITY_ENV,
-        ScenarioCapability::TargetDevice => TARGET_DEVICE_CAPABILITY_ENV,
     };
     RunnerCapability {
         capability,

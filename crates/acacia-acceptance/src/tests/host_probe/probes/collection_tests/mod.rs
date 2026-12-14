@@ -59,7 +59,6 @@ fn complete_containment_is_qualified_first_and_all_probes_then_dispatch() {
         requirement(ScenarioCapability::NativeFfi, "TEST_NATIVE_FFI"),
         requirement(ScenarioCapability::Dotnet, "TEST_DOTNET"),
         requirement(ScenarioCapability::AndroidToolchain, "TEST_ANDROID_TOOLCHAIN"),
-        requirement(ScenarioCapability::TargetDevice, "TEST_TARGET_DEVICE"),
     ];
     let mut calls = Vec::new();
     collect_host_capability_probes_with(&requirements, TEST_TARGET, |capability, _, registry| {
@@ -86,7 +85,6 @@ fn complete_containment_is_qualified_first_and_all_probes_then_dispatch() {
             ScenarioCapability::Dotnet,
             ScenarioCapability::AndroidToolchain,
             ScenarioCapability::WebToolchain,
-            ScenarioCapability::TargetDevice,
         ]
     );
 }
@@ -101,7 +99,6 @@ fn missing_containment_backend_blocks_toolchain_dispatch_but_preserves_non_proce
         requirement(ScenarioCapability::NativeFfi, "TEST_NATIVE_FFI"),
         requirement(ScenarioCapability::Dotnet, "TEST_DOTNET"),
         requirement(ScenarioCapability::AndroidToolchain, "TEST_ANDROID_TOOLCHAIN"),
-        requirement(ScenarioCapability::TargetDevice, "TEST_TARGET_DEVICE"),
     ];
     let mut calls = Vec::new();
     let registry = collect_host_capability_probes_with(&requirements, TEST_TARGET, |capability, _, registry| {
@@ -112,8 +109,7 @@ fn missing_containment_backend_blocks_toolchain_dispatch_but_preserves_non_proce
             ScenarioCapability::Gpu
             | ScenarioCapability::UnixEditorHost
             | ScenarioCapability::NativeFfi
-            | ScenarioCapability::Dotnet
-            | ScenarioCapability::TargetDevice => registry.register_unavailable(
+            | ScenarioCapability::Dotnet => registry.register_unavailable(
                 capability,
                 format!("synthetic-{}", capability.as_str()),
                 "synthetic non-process probe result",
@@ -138,7 +134,6 @@ fn missing_containment_backend_blocks_toolchain_dispatch_but_preserves_non_proce
             ScenarioCapability::UnixEditorHost,
             ScenarioCapability::NativeFfi,
             ScenarioCapability::Dotnet,
-            ScenarioCapability::TargetDevice,
         ]
     );
     let summary = preflight_runner_capability_values(&requirements, &registry, |_| Some("1".into()));
@@ -225,4 +220,29 @@ fn missing_containment_result_fails_before_any_other_probe_dispatch() {
             reason: "containment probe returned without registering a typed result".to_owned(),
         }
     );
+}
+
+#[test]
+fn collector_rejects_unsupported_capabilities_before_probe_dispatch() {
+    let requirements = [
+        requirement(ScenarioCapability::Gpu, "TEST_GPU"),
+        requirement(ScenarioCapability::Nativeaot, "TEST_NATIVEAOT"),
+    ];
+    let mut probe_calls = 0;
+    let error = collect_host_capability_probes_with(&requirements, TEST_TARGET, |_, _, _| {
+        probe_calls += 1;
+        Ok(())
+    })
+    .unwrap_err();
+
+    assert_eq!(probe_calls, 0);
+    assert_eq!(
+        error,
+        HostCapabilityProbeCollectionError::UnsupportedCapabilities {
+            capabilities: vec![ScenarioCapability::Nativeaot],
+        }
+    );
+    assert!(is_supported_host_capability(ScenarioCapability::AndroidToolchain));
+    assert!(is_supported_host_capability(ScenarioCapability::WebToolchain));
+    assert!(!is_supported_host_capability(ScenarioCapability::Nativeaot));
 }

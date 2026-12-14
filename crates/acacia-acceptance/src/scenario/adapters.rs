@@ -5,6 +5,7 @@ mod cli_process;
 mod editor_ndjson_process;
 #[cfg(unix)]
 mod editor_session;
+mod environment;
 mod gpu_readback;
 mod import_process;
 mod input_frame;
@@ -13,7 +14,6 @@ mod loopback;
 mod managed_coreclr;
 mod navigation_query;
 mod persistence_store;
-mod platform_build;
 mod process_boundary;
 mod runtime_play;
 mod semantic_ui;
@@ -34,6 +34,7 @@ pub use cli_process::CliProcessAdapter;
 pub use editor_ndjson_process::EditorNdjsonProcessAdapter;
 #[cfg(unix)]
 pub use editor_session::EditorSessionAdapter;
+pub(in crate::scenario) use environment::{prepare_command_environment, set_controlled_command_path};
 pub use gpu_readback::GpuReadbackAdapter;
 pub use import_process::ImportProcessAdapter;
 pub use input_frame::InputFrameAdapter;
@@ -44,13 +45,6 @@ pub use loopback::{LoopbackAdapter, LoopbackCloseStep, LoopbackReplicationSessio
 pub use managed_coreclr::ManagedCoreclrAdapter;
 pub use navigation_query::NavigationQueryAdapter;
 pub use persistence_store::PersistenceStoreAdapter;
-pub(in crate::scenario) use platform_build::environment::{prepare_command_environment, set_controlled_command_path};
-#[cfg(test)]
-pub(crate) use platform_build::{
-    PLATFORM_ANDROID_NDK_BIN_ENV, PLATFORM_EXECUTABLE_IDENTITY_ENV, PLATFORM_TOOLCHAIN_PROBE_ENV,
-    PLATFORM_WEB_C_COMPILER_ENV, PLATFORM_WEB_RUST_LLD_ENV,
-};
-pub use platform_build::{PlatformBuildAdapter, TargetDeviceConfiguration};
 pub use runtime_play::RuntimePlayAdapter;
 pub use semantic_ui::{HeadlessCanvas, SemanticUiAdapter};
 

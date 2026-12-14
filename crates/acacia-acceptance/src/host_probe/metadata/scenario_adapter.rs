@@ -15,7 +15,6 @@ pub enum ScenarioAdapter {
     ManagedCoreclr,
     ManagedNativeaot,
     GpuReadback,
-    PlatformBuild,
 }
 
 impl ScenarioAdapter {
@@ -36,7 +35,6 @@ impl ScenarioAdapter {
             "managed-coreclr" => Some(Self::ManagedCoreclr),
             "managed-nativeaot" => Some(Self::ManagedNativeaot),
             "gpu-readback" => Some(Self::GpuReadback),
-            "platform-build" => Some(Self::PlatformBuild),
             _ => None,
         }
     }
@@ -59,7 +57,6 @@ impl ScenarioAdapter {
             Self::ManagedCoreclr => "managed-coreclr",
             Self::ManagedNativeaot => "managed-nativeaot",
             Self::GpuReadback => "gpu-readback",
-            Self::PlatformBuild => "platform-build",
         }
     }
 }

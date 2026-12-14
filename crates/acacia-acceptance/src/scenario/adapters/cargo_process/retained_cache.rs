@@ -3,7 +3,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use super::super::platform_build::environment::validated_scenario_directory;
+use super::super::environment::validated_scenario_directory;
 
 pub(super) const SCENARIO_CARGO_HOME_DIRECTORY_NAME: &str = ".acacia-acceptance-cargo-home";
 pub(super) const TARGET_DIRECTORY_NAME: &str = "acacia-acceptance-rust-facade";

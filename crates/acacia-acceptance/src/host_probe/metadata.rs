@@ -221,7 +221,6 @@ pub enum ScenarioCapability {
     AndroidToolchain,
     WebToolchain,
     BareToolchain,
-    TargetDevice,
 }
 
 impl ScenarioCapability {
@@ -236,7 +235,6 @@ impl ScenarioCapability {
             "android-toolchain" => Some(Self::AndroidToolchain),
             "web-toolchain" => Some(Self::WebToolchain),
             "bare-toolchain" => Some(Self::BareToolchain),
-            "target-device" => Some(Self::TargetDevice),
             _ => None,
         }
     }
@@ -253,7 +251,6 @@ impl ScenarioCapability {
             Self::AndroidToolchain => "android-toolchain",
             Self::WebToolchain => "web-toolchain",
             Self::BareToolchain => "bare-toolchain",
-            Self::TargetDevice => "target-device",
         }
     }
 }
@@ -276,16 +273,10 @@ pub(crate) fn platform_binding_violations(
             "`@adapter:cargo-process` is a sealed process boundary and must be the scenario's only adapter".to_owned(),
         );
     }
-    let target_required = adapters.contains(&ScenarioAdapter::PlatformBuild)
-        || capabilities.contains(&ScenarioCapability::AndroidToolchain)
-        || capabilities.contains(&ScenarioCapability::WebToolchain)
-        || capabilities.contains(&ScenarioCapability::TargetDevice);
+    let target_required = capabilities.contains(&ScenarioCapability::AndroidToolchain)
+        || capabilities.contains(&ScenarioCapability::WebToolchain);
     if target_required && platform_target.is_none() {
-        violations.push(
-            "platform build, toolchain, and target-device execution requires an exact \
-             `@target:<canonical-value>`"
-                .to_owned(),
-        );
+        violations.push("platform toolchain execution requires an exact `@target:<canonical-value>`".to_owned());
     }
     if capabilities.contains(&ScenarioCapability::AndroidToolchain)
         && platform_target != Some(PlatformTarget::AndroidArm64)
@@ -295,13 +286,8 @@ pub(crate) fn platform_binding_violations(
     if capabilities.contains(&ScenarioCapability::WebToolchain) && platform_target != Some(PlatformTarget::WebWasm32) {
         violations.push("`@capability:web-toolchain` requires `@target:web-wasm32`".to_owned());
     }
-    if capabilities.contains(&ScenarioCapability::TargetDevice)
-        && !matches!(platform_target, Some(PlatformTarget::Ios | PlatformTarget::Android))
-    {
-        violations.push("`@capability:target-device` requires `@target:ios` or `@target:android`".to_owned());
-    }
-    let required = required_adapter_capabilities(adapters, platform_target);
-    let optional = optional_adapter_capabilities(adapters, platform_target);
+    let required = required_adapter_capabilities(adapters);
+    let optional = optional_adapter_capabilities(adapters);
     let missing = required
         .difference(capabilities)
         .map(|capability| capability.as_str())
@@ -320,10 +306,7 @@ pub(crate) fn platform_binding_violations(
     violations
 }
 
-fn required_adapter_capabilities(
-    adapters: &BTreeSet<ScenarioAdapter>,
-    platform_target: Option<PlatformTarget>,
-) -> BTreeSet<ScenarioCapability> {
+fn required_adapter_capabilities(adapters: &BTreeSet<ScenarioAdapter>) -> BTreeSet<ScenarioCapability> {
     let mut required = BTreeSet::new();
     if adapters.contains(&ScenarioAdapter::GpuReadback) {
         required.insert(ScenarioCapability::Gpu);
@@ -336,7 +319,6 @@ fn required_adapter_capabilities(
                 | ScenarioAdapter::ManagedCoreclr
                 | ScenarioAdapter::ManagedNativeaot
                 | ScenarioAdapter::GpuReadback
-                | ScenarioAdapter::PlatformBuild
         )
     }) {
         required.insert(ScenarioCapability::CompleteDescendantContainment);
@@ -355,24 +337,10 @@ fn required_adapter_capabilities(
     if adapters.contains(&ScenarioAdapter::ManagedNativeaot) {
         required.extend([ScenarioCapability::NativeFfi, ScenarioCapability::Nativeaot]);
     }
-    if adapters.contains(&ScenarioAdapter::PlatformBuild) {
-        match platform_target {
-            Some(PlatformTarget::AndroidArm64) => {
-                required.insert(ScenarioCapability::AndroidToolchain);
-            }
-            Some(PlatformTarget::WebWasm32) => {
-                required.insert(ScenarioCapability::WebToolchain);
-            }
-            Some(PlatformTarget::Ios | PlatformTarget::Android) | None => {}
-        }
-    }
     required
 }
 
-fn optional_adapter_capabilities(
-    adapters: &BTreeSet<ScenarioAdapter>,
-    platform_target: Option<PlatformTarget>,
-) -> BTreeSet<ScenarioCapability> {
+fn optional_adapter_capabilities(adapters: &BTreeSet<ScenarioAdapter>) -> BTreeSet<ScenarioCapability> {
     let mut optional = BTreeSet::new();
     if adapters
         .iter()
@@ -388,11 +356,6 @@ fn optional_adapter_capabilities(
     }
     if adapters.contains(&ScenarioAdapter::ImportProcess) {
         optional.insert(ScenarioCapability::UnixEditorHost);
-    }
-    if adapters.contains(&ScenarioAdapter::PlatformBuild)
-        && matches!(platform_target, Some(PlatformTarget::Ios | PlatformTarget::Android))
-    {
-        optional.insert(ScenarioCapability::TargetDevice);
     }
     optional
 }

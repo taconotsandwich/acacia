@@ -47,8 +47,6 @@ fn capture_binds_exact_canonical_executable_bytes() {
         ExecutableRole::AcaciaCli,
         ExecutableRole::AcceptanceTest,
         ExecutableRole::ImportWorker,
-        ExecutableRole::WasmBindgen,
-        ExecutableRole::TargetDeviceRunner,
     ] {
         let fixture = TempExecutable::new(role, b"reviewed executable bytes");
         let artifact = RequiredExecutableArtifact::capture(role, fixture.path.clone()).unwrap();
@@ -735,8 +733,8 @@ fn hosted_copy_executes_cleanly_under_concurrent_process_spawns() {
 
     let mut script = b"#!/bin/sh\nexit 0\n".to_vec();
     script.resize(4 * 1024 * 1024, b'\n');
-    let fixture = TempExecutable::new(ExecutableRole::WasmBindgen, &script);
-    let retained = RequiredExecutableArtifact::capture(ExecutableRole::WasmBindgen, fixture.path.clone()).unwrap();
+    let fixture = TempExecutable::new(ExecutableRole::AcaciaCli, &script);
+    let retained = RequiredExecutableArtifact::capture(ExecutableRole::AcaciaCli, fixture.path.clone()).unwrap();
 
     let spawner_count = 4;
     let start = Arc::new(Barrier::new(spawner_count + 1));

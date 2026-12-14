@@ -225,9 +225,6 @@ impl ScenarioScope {
         if let Some(semantic_ui) = &self.semantic_ui {
             reports.push(semantic_ui.installation());
         }
-        if let Some(platform_build) = &self.platform_build {
-            reports.push(platform_build.installation());
-        }
         reports
     }
 }

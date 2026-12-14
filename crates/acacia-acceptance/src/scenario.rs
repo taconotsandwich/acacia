@@ -15,8 +15,6 @@ mod reviewed_managed_sdk;
 mod reviewed_native_scripts;
 mod reviewed_nostd;
 mod reviewed_persistence;
-mod reviewed_platform_build;
-mod reviewed_platform_runtime;
 mod reviewed_rust_facade;
 mod state;
 #[cfg(test)]
@@ -35,8 +33,7 @@ pub use adapters::{
     AssetServerAdapter, CargoProcessAdapter, CliProcessAdapter, GpuReadbackAdapter, HeadlessCanvas,
     ImportProcessAdapter, InputFrameAdapter, InstalledAdapterReport, InstalledClockControl, InstalledRandomnessControl,
     LoopbackAdapter, LoopbackCloseStep, LoopbackReplicationSession, LoopbackSetupTransition, ManagedCoreclrAdapter,
-    NavigationQueryAdapter, PersistenceStoreAdapter, PlatformBuildAdapter, RuntimePlayAdapter,
-    ScenarioAdapterResources, SemanticUiAdapter, TargetDeviceConfiguration,
+    NavigationQueryAdapter, PersistenceStoreAdapter, RuntimePlayAdapter, ScenarioAdapterResources, SemanticUiAdapter,
 };
 pub(in crate::scenario) use adapters::{CargoProcessAction, prepare_command_environment, set_controlled_command_path};
 #[cfg(unix)]
@@ -68,12 +65,6 @@ pub use reviewed_nostd::ReviewedNostdAssertion;
 pub(crate) use reviewed_nostd::ReviewedNostdDriver;
 pub(crate) use reviewed_persistence::ReviewedPersistenceDriver;
 pub use reviewed_persistence::{ReviewedPersistenceAction, ReviewedPersistenceAssertion, ReviewedPersistenceGiven};
-pub use reviewed_platform_build::ReviewedPlatformBuildAssertion;
-pub(crate) use reviewed_platform_build::ReviewedPlatformBuildDriver;
-pub(crate) use reviewed_platform_runtime::ReviewedPlatformRuntimeDriver;
-pub use reviewed_platform_runtime::{
-    ReviewedPlatformRuntimeAssertion, TARGET_RUNTIME_EXECUTABLE_PATH_ENV, TARGET_RUNTIME_PACKAGE_PATH_ENV,
-};
 pub(crate) use reviewed_rust_facade::ReviewedRustFacadeDriver;
 pub use reviewed_rust_facade::{ReviewedRustFacadeAssertion, ReviewedRustFacadeExecution, ReviewedRustFacadeProbe};
 use state::{ResourceCleanupFailure, ResourceCleanupObservation, ResourceCleanupReport, ScenarioWorkspace};
@@ -224,14 +215,6 @@ impl ScenarioScope {
         }
         if self.plan().metadata().adapters.contains(&ScenarioAdapter::SemanticUi) {
             self.install_semantic_ui()?;
-        }
-        if self
-            .plan()
-            .metadata()
-            .adapters
-            .contains(&ScenarioAdapter::PlatformBuild)
-        {
-            self.install_platform_build()?;
         }
         if self.plan().metadata().adapters.contains(&ScenarioAdapter::RuntimePlay)
             && self

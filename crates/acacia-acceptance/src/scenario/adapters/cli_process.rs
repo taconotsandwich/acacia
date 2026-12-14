@@ -10,7 +10,7 @@ use std::{
 use super::{
     InstalledAdapterReport, InstalledClockControl, InstalledRandomnessControl, ScenarioAdapterResources,
     cargo_process::{RetainedRustToolchain, outer_owner::RetainedOuterProcessOwner},
-    platform_build::environment::{prepare_command_environment_with_verifier_token, set_controlled_command_path},
+    environment::{prepare_command_environment_with_verifier_token, set_controlled_command_path},
     process_boundary::validate_cli_process_installation,
 };
 use crate::{

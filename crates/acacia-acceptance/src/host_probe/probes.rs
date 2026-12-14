@@ -2,7 +2,6 @@ mod android;
 mod bare;
 mod collection;
 mod containment;
-mod target_device;
 mod toolchain;
 mod web;
 
@@ -16,7 +15,7 @@ use acacia_script_cs::hosting::hostfxr::{Hostfxr, HostfxrError};
 
 use super::{
     AndroidToolchainOwner, BareToolchainOwner, CapabilityProbeFacts, CapabilityProbeLease, CapabilityProbeRegistry,
-    ExecutionTarget, RunnerCapability, TargetDeviceOwner, WebToolchainOwner,
+    ExecutionTarget, RunnerCapability, WebToolchainOwner,
 };
 use crate::{dotnet_tooling::discover_tooling_hostfxr, host_probe::ScenarioCapability};
 use android::android_toolchain_probe;
@@ -24,7 +23,6 @@ use bare::bare_toolchain_probe;
 use collection::collect_host_capability_probes_with;
 #[cfg(test)]
 use collection::is_supported_host_capability;
-use target_device::target_device_probe;
 use web::web_toolchain_probe;
 
 const GPU_PROBE_ID: &str = "gpu-device";
@@ -36,8 +34,6 @@ const DOTNET_PROBE_ID: &str = "dotnet-hostfxr";
 const ANDROID_TOOLCHAIN_PROBE_ID: &str = "android-build-toolchain";
 const WEB_TOOLCHAIN_PROBE_ID: &str = "web-rust-toolchain";
 const BARE_TOOLCHAIN_PROBE_ID: &str = "bare-rust-toolchain";
-const IOS_TARGET_DEVICE_PROBE_ID: &str = "ios-actual-target-runner";
-const ANDROID_TARGET_DEVICE_PROBE_ID: &str = "android-actual-target-runner";
 
 type NativeFfiMarker = extern "C" fn() -> u32;
 
@@ -90,7 +86,7 @@ pub fn collect_host_capability_probes(
 
 fn probe_supported_host_capability(
     capability: ScenarioCapability,
-    execution_target: ExecutionTarget,
+    _execution_target: ExecutionTarget,
     registry: &mut CapabilityProbeRegistry,
 ) -> Result<(), String> {
     match capability {
@@ -104,10 +100,6 @@ fn probe_supported_host_capability(
         ScenarioCapability::AndroidToolchain => register_android_toolchain_probe(registry, android_toolchain_probe()),
         ScenarioCapability::WebToolchain => register_web_toolchain_probe(registry, web_toolchain_probe()),
         ScenarioCapability::BareToolchain => register_bare_toolchain_probe(registry, bare_toolchain_probe()),
-        ScenarioCapability::TargetDevice => {
-            let (probe_id, result) = target_device_probe(execution_target)?;
-            register_target_device_probe(registry, probe_id, result)
-        }
         ScenarioCapability::Nativeaot => Err(format!(
             "unsupported capability `{}` reached the host probe dispatcher",
             capability.as_str()
@@ -205,20 +197,6 @@ fn register_bare_toolchain_probe(
         BARE_TOOLCHAIN_PROBE_ID,
         result,
         CapabilityProbeLease::from_bare_toolchain_probe,
-    )
-}
-
-fn register_target_device_probe(
-    registry: &mut CapabilityProbeRegistry,
-    probe_id: &'static str,
-    result: ConcreteProbeResult<TargetDeviceOwner>,
-) -> Result<(), String> {
-    register_probe_result(
-        registry,
-        ScenarioCapability::TargetDevice,
-        probe_id,
-        result,
-        CapabilityProbeLease::from_target_device_probe,
     )
 }
 
@@ -492,9 +470,6 @@ const fn hostfxr_library_name() -> &'static str {
 #[cfg(test)]
 #[path = "../tests/host_probe/probes/collection_tests/mod.rs"]
 mod collection_tests;
-#[cfg(test)]
-#[path = "../tests/host_probe/probes/target_device_tests/mod.rs"]
-mod target_device_tests;
 #[cfg(test)]
 #[path = "../tests/host_probe/probes/mod.rs"]
 mod tests;

@@ -97,3 +97,7 @@ pub(in crate::scenario) fn path_entry_exists(path: &Path) -> Result<bool, String
 pub(in crate::scenario) fn read_bounded_regular_file(path: &Path, limit: u64, label: &str) -> Result<Vec<u8>, String> {
     read_bounded_nofollow_regular_file(path, label, limit, None).map_err(|error| error.to_string())
 }
+
+#[cfg(test)]
+#[path = "../tests/scenario/process_observation/mod.rs"]
+mod tests;

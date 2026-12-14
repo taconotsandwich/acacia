@@ -6,7 +6,7 @@ use crate::{FixtureWorkspace, ScenarioAdapterResources};
 use super::adapters::{
     AssetServerAdapter, CargoProcessAdapter, CliProcessAdapter, GpuReadbackAdapter, ImportProcessAdapter,
     InputFrameAdapter, InstalledAdapterRegistry, LoopbackAdapter, ManagedCoreclrAdapter, NavigationQueryAdapter,
-    PersistenceStoreAdapter, PlatformBuildAdapter, RuntimePlayAdapter, SemanticUiAdapter,
+    PersistenceStoreAdapter, RuntimePlayAdapter, SemanticUiAdapter,
 };
 #[cfg(unix)]
 use super::adapters::{EditorNdjsonProcessAdapter, EditorSessionAdapter};
@@ -230,7 +230,6 @@ pub struct ScenarioScope {
     pub(super) managed_coreclr: Option<ManagedCoreclrAdapter>,
     pub(super) navigation_query: Option<NavigationQueryAdapter>,
     pub(super) persistence_store: Option<PersistenceStoreAdapter>,
-    pub(super) platform_build: Option<PlatformBuildAdapter>,
     pub(super) semantic_ui: Option<SemanticUiAdapter>,
     pub(super) native_worker_fixture: Option<NativeWorkerFixture>,
     pub(super) installed_adapters: InstalledAdapterRegistry,

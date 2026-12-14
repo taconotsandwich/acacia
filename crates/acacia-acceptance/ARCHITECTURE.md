@@ -9,8 +9,8 @@ Package: none. Zone: dev.
 - Owns `tests/features`, scenario tags/steps, isolated fixtures, host
   capability probes, and scenario adapters/drivers.
 - Runs `ExecutionTarget` scenarios selected by environment variables through
-  adapters (runtime, CLI, cargo, import, editor, GPU, loopback, .NET, platform
-  builds), oracles, and direct assertion drivers.
+  adapters (runtime, CLI, cargo, import, editor, GPU, loopback, .NET), oracles,
+  and direct assertion drivers.
 - Hosts cross-package integration tests and render-pass GPU benchmarks.
 
 ## Layout
@@ -61,10 +61,7 @@ Test-side files: `tests/acceptance.rs` with `tests/acceptance/` and
    backend that is not `Send`.
 2. The library builds only with `harness`, so a test that spans two
    packages links neither the harness nor the packages it drives.
-3. A platform build runs the executables its toolchain probe retained,
-   identity-checked before each child. The Web toolchain needs the `clang`
-   first on PATH, which its lease hands cc-rs as `CC_wasm32_unknown_unknown`.
-4. A role executable (`RequiredExecutableArtifact`) is read under
+3. A role executable (`RequiredExecutableArtifact`) is read under
    `MAX_SHIPPED_EXECUTABLE_BYTES` and staged into a `Bundle::prefix` layout
    (`bin/` and `lib/` via `native_libs_dir`, staging shared libraries with
    `acacia-native-libs`); a toolchain program (`ExecutableFileIdentity`) is

@@ -146,8 +146,7 @@ const fn subprocess_probe_id(capability: ScenarioCapability) -> Option<&'static 
         | ScenarioCapability::CompleteDescendantContainment
         | ScenarioCapability::NativeFfi
         | ScenarioCapability::Dotnet
-        | ScenarioCapability::Nativeaot
-        | ScenarioCapability::TargetDevice => None,
+        | ScenarioCapability::Nativeaot => None,
     }
 }
 
@@ -162,6 +161,5 @@ pub(super) const fn is_supported_host_capability(capability: ScenarioCapability)
             | ScenarioCapability::AndroidToolchain
             | ScenarioCapability::WebToolchain
             | ScenarioCapability::BareToolchain
-            | ScenarioCapability::TargetDevice
     )
 }
