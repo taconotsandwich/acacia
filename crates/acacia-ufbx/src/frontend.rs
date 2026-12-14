@@ -12,22 +12,24 @@
 //! each node's local transform, so vertex positions, normals, and blend-shape
 //! deltas are copied through unchanged.
 
-use std::collections::{HashMap, HashSet};
+mod animation;
+mod materials;
+mod mesh_helpers;
+mod nodes;
+mod skeleton;
+mod texture_helpers;
+mod textures;
+
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use acacia_asset::AssetRegistryError;
-use acacia_core::{AssetId, MaterialPipelineKind, NodePose3D, TextureColorSpace, TextureWrapMode};
-use acacia_model_import::{
-    CameraProjection, MaterialCore, MaterialExt, MaterialSamplers, MaterialTextures, ModelAnimation, ModelBoneTrack,
-    ModelCamera, ModelDocument, ModelInfluence, ModelLight, ModelMaterial, ModelMesh, ModelMorph, ModelMorphTrack,
-    ModelSkeleton, ModelSkin, ModelTexture, NodeAttachment, ResolvedModelImportSettings, TextureBinding,
-    TextureSampler, TextureSource, clamp_camera_aspect, clamp_camera_far, clamp_camera_fov_deg, clamp_spot_cone_deg,
-    compute_bind_correction, effective_color_space,
-};
-use glam::{Mat4, Quat, Vec3, Vec4};
-use ufbx::{
-    BakeOpts, BlendChannel, BlendShape, Camera, Light, Material, MaterialMap, Mesh, Node, Scene, Texture, WrapMode,
-};
+use acacia_core::{AssetId, NodePose3D};
+use acacia_model_import::{ModelDocument, ResolvedModelImportSettings};
+use glam::Mat4;
+use ufbx::Scene;
+
+use self::texture_helpers::texture_reference;
 
 /// Raw bytes for textures ufbx referenced but did not embed, keyed by the ufbx
 /// texture `element_id`. OBJ/MTL maps (`map_Kd`, ...) name external image files
@@ -156,13 +158,6 @@ impl<'a> Builder<'a> {
     }
 }
 
-include!("frontend/materials.rs");
-include!("frontend/textures.rs");
-include!("frontend/skeleton.rs");
-include!("frontend/nodes.rs");
-include!("frontend/animation.rs");
-include!("frontend/mesh_helpers.rs");
-include!("frontend/texture_helpers.rs");
 #[cfg(test)]
 #[path = "tests/frontend/mod.rs"]
 mod tests;

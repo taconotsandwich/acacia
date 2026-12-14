@@ -37,13 +37,6 @@ acacia-bindgen	crates/acacia-bindgen/src/emit_web_bridge/runtime.rs	included
 acacia-bindgen	crates/acacia-bindgen/src/emit_web_bridge/types.rs	included
 acacia-cloth-ffi	crates/acacia-cloth-ffi/src/ffi_types_cloth.rs	generated
 acacia-collections-ffi	crates/acacia-collections-ffi/src/ffi_types_collections.rs	generated
-acacia-gltf	crates/acacia-gltf/src/frontend/animation_build.rs	included
-acacia-gltf	crates/acacia-gltf/src/frontend/animation_sampling.rs	included
-acacia-gltf	crates/acacia-gltf/src/frontend/helpers.rs	included
-acacia-gltf	crates/acacia-gltf/src/frontend/materials.rs	included
-acacia-gltf	crates/acacia-gltf/src/frontend/nodes.rs	included
-acacia-gltf	crates/acacia-gltf/src/frontend/skeleton.rs	included
-acacia-gltf	crates/acacia-gltf/src/frontend/textures.rs	included
 acacia-input-ffi	crates/acacia-input-ffi/src/ffi_types_input.rs	generated
 acacia-light3d	crates/acacia-light3d/src/lighting_lookup/ltc/block_0.rs	generated
 acacia-light3d	crates/acacia-light3d/src/lighting_lookup/ltc/block_1.rs	generated
@@ -155,13 +148,6 @@ acacia-terrain	crates/acacia-terrain/src/tile_loader/payload.rs	included
 acacia-terrain2d-ffi	crates/acacia-terrain2d-ffi/src/ffi_types_terrain2d.rs	generated
 acacia-terrain3d-ffi	crates/acacia-terrain3d-ffi/src/ffi_types_terrain3d.rs	generated
 acacia-tween-ffi	crates/acacia-tween-ffi/src/ffi_types_tween.rs	generated
-acacia-ufbx	crates/acacia-ufbx/src/frontend/animation.rs	included
-acacia-ufbx	crates/acacia-ufbx/src/frontend/materials.rs	included
-acacia-ufbx	crates/acacia-ufbx/src/frontend/mesh_helpers.rs	included
-acacia-ufbx	crates/acacia-ufbx/src/frontend/nodes.rs	included
-acacia-ufbx	crates/acacia-ufbx/src/frontend/skeleton.rs	included
-acacia-ufbx	crates/acacia-ufbx/src/frontend/texture_helpers.rs	included
-acacia-ufbx	crates/acacia-ufbx/src/frontend/textures.rs	included
 acacia-ui-ffi	crates/acacia-ui-ffi/src/ffi_types_ui.rs	generated
 acacia-vfx	crates/acacia-vfx/src/compiled/lut.rs	included
 acacia-vfx	crates/acacia-vfx/src/compiled/ops.rs	included

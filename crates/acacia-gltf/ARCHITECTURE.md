@@ -24,7 +24,7 @@ Package: `acacia-import-gltf`. Zone: tooling.
 |---|---|
 | `gltf_importer` | `GltfImporter` (an `Importer` with `PassthroughEncoder`), `GLTF_IMPORTER_STATIC_ALGORITHM`, `GLTF_IMPORTER_ANIMATED_ALGORITHM`, `model_import_capabilities`, `model_input_files` and `model_dependencies` (re-exported with a `gltf_` prefix), the mesh-compression hard error |
 | `local_inputs` | `load_gltf_inputs` and `resolve_gltf_dependencies`: source parse, buffer and image loading, URI schemes, percent and base64 decoding, asset root confinement |
-| `frontend` | `build_document` and its `Builder`; the files under `src/frontend/` are included into it: `materials.rs` and `helpers.rs` (PBR and `KHR_materials_*` extensions), `textures.rs` (texture interning, `KHR_texture_transform` and UV set checks), `skeleton.rs`, `nodes.rs` (nodes, primitives, skins, morphs), `animation_build.rs` and `animation_sampling.rs` (clips and diagnostics) |
+| `frontend` | `build_document` and its `Builder`; child modules hold the translation steps and helpers: `materials` and `helpers` (PBR and `KHR_materials_*` extensions), `textures` (texture interning, `KHR_texture_transform` and UV set checks), `skeleton`, `nodes` (nodes, primitives, skins, morphs), `animation_build` and `animation_sampling` (clips and diagnostics) |
 | `importer` | `GltfFormat`, the `ModelFormatImporter` that `register` wraps in `AtexModelImporter` |
 
 ## Key types

@@ -1,12 +1,55 @@
-use super::*;
+use std::collections::HashSet;
+
 use acacia_asset::{
     ImportActionIdentity, ImportAnalyzeRequest, ImportExecuteRequest, ImportPrimaryInput, ImporterActionIdentity,
     ImporterImplementation, hash_bytes,
 };
 use acacia_core::{FilterMode, TextureWrapMode};
-use acacia_model_import::ModelImportSettings;
+use acacia_model_import::{CameraProjection, ModelImportSettings, NodeAttachment};
+use glam::Vec3;
+use ufbx::WrapMode;
 
+use super::materials::shader_type_has_transmission_semantics;
+use super::mesh_helpers::resolve_camera_frame;
+use super::texture_helpers::{
+    MaterialUvTransform, bone_name, decompose_uv_to_texture_matrix, file_name, should_import_anisotropy,
+    texture_reference, texture_sampler_from_wrap,
+};
+use super::*;
+
+mod diagnostics;
+mod materials;
+mod skeleton_and_animation;
 mod uv_coordinates;
+
+fn build_fbx_document(
+    source: &[u8],
+    name: &str,
+    settings: ModelImportSettings,
+    external: &ExternalTextures,
+) -> Result<ModelDocument, AssetRegistryError> {
+    let scene = crate::load_scene(source, settings.scale, None, None, "fbx-test")?;
+    let ctx = execute_request(name);
+    let resolved = ResolvedModelImportSettings::resolve(&settings, &ctx)?;
+    build_document(&scene, &resolved, "fbx-test", external)
+}
+
+fn external_textures_for_scene(scene: &ufbx::Scene) -> ExternalTextures {
+    let mut external = ExternalTextures::new();
+    for texture in &scene.textures {
+        if !texture.content.is_empty() {
+            continue;
+        }
+        external.insert(
+            texture.element.element_id,
+            ExternalTexture {
+                bytes: vec![1],
+                suggested_name: file_name(&texture_reference(texture)),
+            },
+        );
+    }
+    external
+}
 
 fn execute_request(source: &str) -> ImportExecuteRequest {
     let asset_id = AssetId::new();

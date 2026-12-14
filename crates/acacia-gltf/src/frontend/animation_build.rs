@@ -1,5 +1,17 @@
+use std::collections::{HashMap, HashSet};
+
+use acacia_model_import::{ModelAnimation, ModelBoneTrack, ModelMorphTrack};
+use gltf::animation::Property;
+use gltf::animation::util::ReadOutputs;
+
+use super::Builder;
+use super::animation_sampling::{
+    BoneAccum, MorphAccum, RawQuat, RawVec3, finalize_bone_track, finalize_morph_tracks, interp_of,
+};
+use super::helpers::{anim_name, morph_target_names};
+
 impl<'a> Builder<'a> {
-    fn build_animations(&mut self) {
+    pub(super) fn build_animations(&mut self) {
         if !self.settings.import_animations || self.doc.skeleton.is_none() {
             return;
         }
@@ -74,8 +86,7 @@ impl<'a> Builder<'a> {
                         if !self.settings.import_morphs {
                             continue;
                         }
-                        let Some(ReadOutputs::MorphTargetWeights(weights)) = reader.read_outputs()
-                        else {
+                        let Some(ReadOutputs::MorphTargetWeights(weights)) = reader.read_outputs() else {
                             continue;
                         };
                         morph_accums.push(MorphAccum {
@@ -147,16 +158,10 @@ impl<'a> Builder<'a> {
 
     // -- Diagnostics -----------------------------------------------------
 
-    fn build_diagnostics(&mut self) {
+    pub(super) fn build_diagnostics(&mut self) {
         let document = self.document;
-        let required: HashSet<String> = document
-            .extensions_required()
-            .map(|ext| ext.to_string())
-            .collect();
-        let used: HashSet<String> = document
-            .extensions_used()
-            .map(|ext| ext.to_string())
-            .collect();
+        let required: HashSet<String> = document.extensions_required().map(|ext| ext.to_string()).collect();
+        let used: HashSet<String> = document.extensions_used().map(|ext| ext.to_string()).collect();
         for ext in ["KHR_draco_mesh_compression", "EXT_meshopt_compression"] {
             if used.contains(ext) || required.contains(ext) {
                 self.diagnostics.push(format!(

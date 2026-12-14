@@ -23,8 +23,7 @@ Package: none. Zone: tooling.
 | Module | Responsibility |
 |---|---|
 | `external` | `load_scene` (ufbx `LoadOpts`), `resolve_external_texture_sources`, `load_external_texture_files`, `ExternalTextureSource` |
-| `frontend` | `build_document`, `resolve_relative`, `ExternalTexture`, `ExternalTextures`, the private `Builder` |
-| `src/frontend/*.rs` | `Builder` methods, pulled in with `include!`: materials, texture slots and UV transforms, skeleton, nodes and meshes, animation and diagnostics, mesh and texture helpers |
+| `frontend` | `build_document`, `resolve_relative`, `ExternalTexture`, `ExternalTextures`, the private `Builder`; child modules `materials`, `textures`, `texture_helpers`, `skeleton`, `nodes`, `animation` and `mesh_helpers` hold the translation steps and helpers |
 
 ## Key types
 
@@ -72,10 +71,15 @@ error recorded fails the whole build.
 
 ## Testing
 
-- `src/tests/frontend/` builds documents from the FBX files in
-  `tests/fixtures/` and `crates/acacia-fbx/tests/fixtures/skinned.fbx`:
-  samplers, cameras, anisotropy, transmission, UV transforms, per-mesh
-  bind poses and the rest pose; `uv_coordinates` checks the V flip.
+- `src/tests/frontend/` (`mod.rs`, `diagnostics.rs`, `materials.rs`,
+  `skeleton_and_animation.rs`, `uv_coordinates.rs`) builds documents
+  from `tests/fixtures/`, `crates/acacia-fbx/tests/fixtures/` (`cube.fbx`,
+  `default_morph.fbx`, `skinned.fbx`, `unskinned_animated.fbx`), and
+  in-memory ASCII FBX scenes: samplers, cameras, anisotropy, transmission,
+  UV transforms, alpha threshold, `double_sided` pipeline defaults,
+  specular source/sampler matching, embedded `Video` vs external textures,
+  morph targets, skinning toggle, bone ancestor promotion, animation
+  targets, per-mesh bind poses, rest pose, diagnostics, and the UV V flip.
 - Steps: `breadth.acacia-ufbx`.
 
 ## Entry points

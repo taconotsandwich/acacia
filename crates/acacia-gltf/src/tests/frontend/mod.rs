@@ -1,9 +1,13 @@
-use super::*;
 use acacia_asset::{
     ImportActionIdentity, ImportAnalyzeRequest, ImportExecuteRequest, ImportPrimaryInput, ImporterActionIdentity,
     ImporterImplementation, hash_bytes,
 };
-use acacia_model_import::{CameraProjection, ModelImportSettings};
+use acacia_core::{FilterMode, MaterialPipelineKind, TextureWrapMode};
+use acacia_model_import::{CameraProjection, CubicSplineMode, ModelImportSettings};
+
+use super::animation_sampling::{BoneAccum, Interp, RawQuat, finalize_bone_track};
+use super::helpers::camera_to_model;
+use super::*;
 
 fn document(json: &str) -> Document {
     gltf::Gltf::from_slice(json.as_bytes())
@@ -553,6 +557,351 @@ fn packed_material_uv_set_mismatches_warn_once() {
     assert_eq!(
         model.diagnostics.iter().filter(|line| line.contains("UV sets")).count(),
         1
+    );
+}
+
+fn glb_document(json: &str, bin: &[u8]) -> (Document, Vec<gltf::buffer::Data>) {
+    let json_bytes = json.as_bytes();
+    let json_pad = (json_bytes.len() + 3) & !3;
+    let mut json_chunk = json_bytes.to_vec();
+    json_chunk.resize(json_pad, 0x20);
+
+    let bin_pad = (bin.len() + 3) & !3;
+    let mut bin_chunk = bin.to_vec();
+    bin_chunk.resize(bin_pad, 0x00);
+
+    let has_bin = !bin.is_empty();
+    let total = 12 + 8 + json_pad + if has_bin { 8 + bin_pad } else { 0 };
+    let mut glb = Vec::with_capacity(total);
+    glb.extend_from_slice(b"glTF");
+    glb.extend_from_slice(&2u32.to_le_bytes());
+    glb.extend_from_slice(&(total as u32).to_le_bytes());
+    glb.extend_from_slice(&(json_pad as u32).to_le_bytes());
+    glb.extend_from_slice(&0x4E4F_534Au32.to_le_bytes());
+    glb.extend_from_slice(&json_chunk);
+    if has_bin {
+        glb.extend_from_slice(&(bin_pad as u32).to_le_bytes());
+        glb.extend_from_slice(&0x004E_4942u32.to_le_bytes());
+        glb.extend_from_slice(&bin_chunk);
+    }
+
+    let parsed = gltf::Gltf::from_slice(&glb).expect("parse synthesized GLB");
+    let buffers = parsed
+        .blob
+        .map(|blob| vec![gltf::buffer::Data(blob)])
+        .unwrap_or_default();
+    (parsed.document, buffers)
+}
+
+#[test]
+fn sampler_min_filter_maps_linear_and_default_to_linear() {
+    let doc = document(
+        r#"{
+            "asset": {"version": "2.0"},
+            "images": [
+                {"uri": "a.png"}, {"uri": "b.png"}, {"uri": "c.png"},
+                {"uri": "d.png"}, {"uri": "e.png"}
+            ],
+            "samplers": [
+                {},
+                {"minFilter": 9729},
+                {"minFilter": 9985},
+                {"minFilter": 9987},
+                {"minFilter": 9728}
+            ],
+            "textures": [
+                {"source": 0, "sampler": 0},
+                {"source": 1, "sampler": 1},
+                {"source": 2, "sampler": 2},
+                {"source": 3, "sampler": 3},
+                {"source": 4, "sampler": 4}
+            ],
+            "materials": [
+                {"name": "Default", "pbrMetallicRoughness": {"baseColorTexture": {"index": 0}}},
+                {"name": "Linear", "pbrMetallicRoughness": {"baseColorTexture": {"index": 1}}},
+                {"name": "LinearMipNearest", "pbrMetallicRoughness": {"baseColorTexture": {"index": 2}}},
+                {"name": "LinearMipLinear", "pbrMetallicRoughness": {"baseColorTexture": {"index": 3}}},
+                {"name": "Nearest", "pbrMetallicRoughness": {"baseColorTexture": {"index": 4}}}
+            ]
+        }"#,
+    );
+    let images = (0..5).map(|_| embedded_image()).collect::<Vec<_>>();
+    let model = build_document(&doc, &[], &images, &resolved(ModelImportSettings::default())).unwrap();
+
+    assert_eq!(
+        model.materials[0].ext.samplers.base_color.unwrap().min,
+        FilterMode::Linear
+    );
+    assert_eq!(
+        model.materials[1].ext.samplers.base_color.unwrap().min,
+        FilterMode::Linear
+    );
+    assert_eq!(
+        model.materials[2].ext.samplers.base_color.unwrap().min,
+        FilterMode::Linear
+    );
+    assert_eq!(
+        model.materials[3].ext.samplers.base_color.unwrap().min,
+        FilterMode::Linear
+    );
+    assert_eq!(
+        model.materials[4].ext.samplers.base_color.unwrap().min,
+        FilterMode::Nearest
+    );
+}
+
+#[test]
+fn emissive_texture_transform_is_used_when_no_base_color_texture_is_authored() {
+    let doc = document(
+        r#"{
+            "asset": {"version": "2.0"},
+            "extensionsUsed": ["KHR_texture_transform"],
+            "images": [{"uri": "emissive.png"}],
+            "textures": [{"source": 0}],
+            "materials": [{
+                "name": "EmissiveOnly",
+                "emissiveTexture": {
+                    "index": 0,
+                    "extensions": {"KHR_texture_transform": {"offset": [0.25, 0.5], "scale": [3.0, 2.0]}}
+                }
+            }]
+        }"#,
+    );
+    let model = build_document(
+        &doc,
+        &[],
+        &[embedded_image()],
+        &resolved(ModelImportSettings::default()),
+    )
+    .unwrap();
+
+    let material = &model.materials[0];
+    assert_eq!(material.tiling, [3.0, 2.0]);
+    assert_eq!(material.offset, [0.25, 0.5]);
+}
+
+#[test]
+fn stylized_pipeline_defaults_double_sided_while_pbr_preserves_gltf_flag() {
+    let doc = document(
+        r#"{
+            "asset": {"version": "2.0"},
+            "materials": [
+                {"name": "Single", "doubleSided": false},
+                {"name": "Double", "doubleSided": true}
+            ]
+        }"#,
+    );
+    let stylized_settings = ModelImportSettings {
+        material_pipeline: MaterialPipelineKind::Stylized,
+        ..Default::default()
+    };
+    let stylized = build_document(&doc, &[], &[], &resolved(stylized_settings)).unwrap();
+    assert_eq!(stylized.materials[0].ext.double_sided, Some(true));
+    assert_eq!(stylized.materials[1].ext.double_sided, Some(true));
+
+    let pbr = build_document(&doc, &[], &[], &resolved(ModelImportSettings::default())).unwrap();
+    assert_eq!(pbr.materials[0].ext.double_sided, None);
+    assert_eq!(pbr.materials[1].ext.double_sided, Some(true));
+}
+
+#[test]
+fn specular_sampler_mismatch_diagnostic_requires_both_slots_with_different_samplers() {
+    let doc = document(
+        r#"{
+            "asset": {"version": "2.0"},
+            "extensionsUsed": ["KHR_materials_specular"],
+            "images": [{"uri": "factor.png"}, {"uri": "color.png"}],
+            "samplers": [
+                {"magFilter": 9728},
+                {"magFilter": 9729}
+            ],
+            "textures": [
+                {"source": 0, "sampler": 0},
+                {"source": 1, "sampler": 1},
+                {"source": 1, "sampler": 0}
+            ],
+            "materials": [
+                {
+                    "name": "DifferentSamplers",
+                    "extensions": {"KHR_materials_specular": {
+                        "specularTexture": {"index": 0},
+                        "specularColorTexture": {"index": 1}
+                    }}
+                },
+                {
+                    "name": "SameSampler",
+                    "extensions": {"KHR_materials_specular": {
+                        "specularTexture": {"index": 0},
+                        "specularColorTexture": {"index": 2}
+                    }}
+                },
+                {
+                    "name": "FactorOnly",
+                    "extensions": {"KHR_materials_specular": {
+                        "specularTexture": {"index": 0}
+                    }}
+                },
+                {
+                    "name": "ColorOnly",
+                    "extensions": {"KHR_materials_specular": {
+                        "specularColorTexture": {"index": 1}
+                    }}
+                }
+            ]
+        }"#,
+    );
+    let model = build_document(
+        &doc,
+        &[],
+        &[embedded_image(), embedded_image()],
+        &resolved(ModelImportSettings::default()),
+    )
+    .unwrap();
+
+    assert!(
+        model
+            .diagnostics
+            .iter()
+            .any(|line| line.contains("DifferentSamplers") && line.contains("use different samplers")),
+        "expected mismatch diagnostic for DifferentSamplers, got: {:?}",
+        model.diagnostics
+    );
+    for name in ["SameSampler", "FactorOnly", "ColorOnly"] {
+        assert!(
+            !model
+                .diagnostics
+                .iter()
+                .any(|line| line.contains(name) && line.contains("use different samplers")),
+            "unexpected mismatch diagnostic for {name}: {:?}",
+            model.diagnostics
+        );
+    }
+}
+
+#[test]
+fn disabling_morphs_excludes_morph_only_animated_nodes_from_skeleton() {
+    let mut bin = Vec::new();
+    for idx in [0u16, 1, 2] {
+        bin.extend_from_slice(&idx.to_le_bytes());
+    }
+    while !bin.len().is_multiple_of(4) {
+        bin.push(0);
+    }
+    let pos_off = bin.len();
+    for v in [[0.0f32, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]] {
+        for c in v {
+            bin.extend_from_slice(&c.to_le_bytes());
+        }
+    }
+    let morph_off = bin.len();
+    for v in [[0.0f32, 0.0, 0.0], [0.2, 0.0, 0.0], [0.0, 0.2, 0.0]] {
+        for c in v {
+            bin.extend_from_slice(&c.to_le_bytes());
+        }
+    }
+    let time_off = bin.len();
+    for v in [0.0f32, 1.0] {
+        bin.extend_from_slice(&v.to_le_bytes());
+    }
+    let weight_off = bin.len();
+    for v in [0.0f32, 1.0] {
+        bin.extend_from_slice(&v.to_le_bytes());
+    }
+    let json = format!(
+        r#"{{
+            "asset": {{"version": "2.0"}},
+            "scene": 0,
+            "scenes": [{{"nodes": [0]}}],
+            "nodes": [{{"name": "MorphFace", "mesh": 0}}],
+            "meshes": [{{
+                "extras": {{"targetNames": ["Smile"]}},
+                "primitives": [{{"attributes": {{"POSITION": 1}}, "indices": 0, "targets": [{{"POSITION": 2}}]}}]
+            }}],
+            "animations": [{{
+                "samplers": [{{"input": 3, "output": 4, "interpolation": "LINEAR"}}],
+                "channels": [{{"sampler": 0, "target": {{"node": 0, "path": "weights"}}}}]
+            }}],
+            "accessors": [
+                {{"bufferView": 0, "componentType": 5123, "type": "SCALAR", "count": 3}},
+                {{"bufferView": 1, "componentType": 5126, "type": "VEC3", "count": 3,
+                  "min": [0.0, 0.0, 0.0], "max": [1.0, 1.0, 0.0]}},
+                {{"bufferView": 2, "componentType": 5126, "type": "VEC3", "count": 3}},
+                {{"bufferView": 3, "componentType": 5126, "type": "SCALAR", "count": 2, "min": [0.0], "max": [1.0]}},
+                {{"bufferView": 4, "componentType": 5126, "type": "SCALAR", "count": 2}}
+            ],
+            "bufferViews": [
+                {{"buffer": 0, "byteOffset": 0, "byteLength": 6}},
+                {{"buffer": 0, "byteOffset": {pos_off}, "byteLength": 36}},
+                {{"buffer": 0, "byteOffset": {morph_off}, "byteLength": 36}},
+                {{"buffer": 0, "byteOffset": {time_off}, "byteLength": 8}},
+                {{"buffer": 0, "byteOffset": {weight_off}, "byteLength": 8}}
+            ],
+            "buffers": [{{"byteLength": {}}}]
+        }}"#,
+        bin.len()
+    );
+    let (doc, buffers) = glb_document(&json, &bin);
+
+    let with_morphs = build_document(&doc, &buffers, &[], &resolved(ModelImportSettings::default())).unwrap();
+    assert!(with_morphs.skeleton.is_some());
+
+    let no_morph_settings = ModelImportSettings {
+        import_morphs: false,
+        ..Default::default()
+    };
+    let without_morphs = build_document(&doc, &buffers, &[], &resolved(no_morph_settings)).unwrap();
+    assert!(without_morphs.skeleton.is_none());
+    assert!(without_morphs.animations.is_empty());
+}
+
+#[test]
+fn material_uv_set_diagnostic_fires_only_for_nonzero_uv_sets() {
+    let doc = document(
+        r#"{
+            "asset": {"version": "2.0"},
+            "images": [{"uri": "map.png"}],
+            "textures": [{"source": 0}],
+            "materials": [
+                {
+                    "name": "AllUv0",
+                    "pbrMetallicRoughness": {
+                        "baseColorTexture": {"index": 0, "texCoord": 0},
+                        "metallicRoughnessTexture": {"index": 0, "texCoord": 0}
+                    },
+                    "normalTexture": {"index": 0, "texCoord": 0}
+                },
+                {
+                    "name": "AllUv1",
+                    "pbrMetallicRoughness": {
+                        "baseColorTexture": {"index": 0, "texCoord": 1}
+                    }
+                }
+            ]
+        }"#,
+    );
+    let model = build_document(
+        &doc,
+        &[],
+        &[embedded_image()],
+        &resolved(ModelImportSettings::default()),
+    )
+    .unwrap();
+
+    assert!(
+        !model
+            .diagnostics
+            .iter()
+            .any(|line| line.contains("AllUv0") && line.contains("UV sets")),
+        "unexpected UV set diagnostic for AllUv0: {:?}",
+        model.diagnostics
+    );
+    assert!(
+        model
+            .diagnostics
+            .iter()
+            .any(|line| line.contains("AllUv1") && line.contains("UV sets")),
+        "expected UV set diagnostic for AllUv1, got: {:?}",
+        model.diagnostics
     );
 }
 

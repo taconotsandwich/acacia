@@ -1,12 +1,23 @@
-struct Clearcoat {
-    factor: f32,
-    roughness: f32,
-    texture: Option<usize>,
-    roughness_texture: Option<usize>,
-    normal_texture: Option<usize>,
+use acacia_core::{FilterMode, NodePose3D, TextureColorSpace, TextureWrapMode};
+use acacia_model_import::{ModelCamera, ModelLight, TextureSampler, clamp_camera_aspect, clamp_camera_far};
+use glam::{Quat, Vec3};
+use gltf::khr_lights_punctual::Kind;
+use gltf::mesh::Mode;
+use gltf::texture::{MagFilter, MinFilter, WrappingMode};
+use serde_json::Value;
+
+use super::MaterialUvTransform;
+use super::animation_sampling::quat_norm;
+
+pub(super) struct Clearcoat {
+    pub(super) factor: f32,
+    pub(super) roughness: f32,
+    pub(super) texture: Option<usize>,
+    pub(super) roughness_texture: Option<usize>,
+    pub(super) normal_texture: Option<usize>,
 }
 
-fn parse_clearcoat(value: &Value) -> Clearcoat {
+pub(super) fn parse_clearcoat(value: &Value) -> Clearcoat {
     Clearcoat {
         factor: json_f32(value, "clearcoatFactor", 0.0),
         roughness: json_f32(value, "clearcoatRoughnessFactor", 0.0),
@@ -16,14 +27,14 @@ fn parse_clearcoat(value: &Value) -> Clearcoat {
     }
 }
 
-struct Sheen {
-    color: [f32; 3],
-    roughness: f32,
-    color_texture: Option<usize>,
-    roughness_texture: Option<usize>,
+pub(super) struct Sheen {
+    pub(super) color: [f32; 3],
+    pub(super) roughness: f32,
+    pub(super) color_texture: Option<usize>,
+    pub(super) roughness_texture: Option<usize>,
 }
 
-fn parse_sheen(value: &Value) -> Sheen {
+pub(super) fn parse_sheen(value: &Value) -> Sheen {
     Sheen {
         color: json_vec3(value, "sheenColorFactor", [0.0, 0.0, 0.0]),
         roughness: json_f32(value, "sheenRoughnessFactor", 0.0),
@@ -32,13 +43,13 @@ fn parse_sheen(value: &Value) -> Sheen {
     }
 }
 
-struct Anisotropy {
-    strength: f32,
-    rotation: f32,
-    texture: Option<usize>,
+pub(super) struct Anisotropy {
+    pub(super) strength: f32,
+    pub(super) rotation: f32,
+    pub(super) texture: Option<usize>,
 }
 
-fn parse_anisotropy(value: &Value) -> Anisotropy {
+pub(super) fn parse_anisotropy(value: &Value) -> Anisotropy {
     Anisotropy {
         strength: json_f32(value, "anisotropyStrength", 0.0),
         rotation: json_f32(value, "anisotropyRotation", 0.0),
@@ -83,7 +94,7 @@ fn json_vec2(value: &Value, key: &str, default: [f32; 2]) -> [f32; 2] {
         .unwrap_or(default)
 }
 
-fn parse_raw_texture_transform(value: &Value) -> MaterialUvTransform {
+pub(super) fn parse_raw_texture_transform(value: &Value) -> MaterialUvTransform {
     (
         json_vec2(value, "offset", [0.0, 0.0]),
         json_f32(value, "rotation", 0.0),
@@ -91,7 +102,7 @@ fn parse_raw_texture_transform(value: &Value) -> MaterialUvTransform {
     )
 }
 
-fn raw_texture_info_transform(texture_info: &Value) -> Option<MaterialUvTransform> {
+pub(super) fn raw_texture_info_transform(texture_info: &Value) -> Option<MaterialUvTransform> {
     texture_info
         .get("extensions")?
         .get("KHR_texture_transform")
@@ -99,26 +110,22 @@ fn raw_texture_info_transform(texture_info: &Value) -> Option<MaterialUvTransfor
 }
 
 fn json_texture_index(value: &Value, key: &str) -> Option<usize> {
-    value
-        .get(key)?
-        .get("index")?
-        .as_u64()
-        .map(|index| index as usize)
+    value.get(key)?.get("index")?.as_u64().map(|index| index as usize)
 }
 
 // -- Small conversions ----------------------------------------------------
 
-fn transform_of(node: &gltf::Node) -> NodePose3D {
+pub(super) fn transform_of(node: &gltf::Node) -> NodePose3D {
     let (position, rotation, scale) = node.transform().decomposed();
     NodePose3D::new(Vec3::from(position), Quat::from_array(rotation), Vec3::from(scale))
 }
 
-fn bone_transform_of(node: &gltf::Node) -> NodePose3D {
+pub(super) fn bone_transform_of(node: &gltf::Node) -> NodePose3D {
     let (translation, rotation, scale) = node.transform().decomposed();
     NodePose3D::new(Vec3::from(translation), quat_norm(rotation), Vec3::from(scale))
 }
 
-fn light_to_model(light: &gltf::khr_lights_punctual::Light) -> ModelLight {
+pub(super) fn light_to_model(light: &gltf::khr_lights_punctual::Light) -> ModelLight {
     let color = light.color();
     let intensity = light.intensity();
     // glTF intensities are physical (lux for directional, candela for
@@ -145,7 +152,7 @@ fn light_to_model(light: &gltf::khr_lights_punctual::Light) -> ModelLight {
     }
 }
 
-fn camera_to_model(camera: &gltf::Camera) -> ModelCamera {
+pub(super) fn camera_to_model(camera: &gltf::Camera) -> ModelCamera {
     match camera.projection() {
         gltf::camera::Projection::Perspective(p) => {
             let fov = p.yfov().to_degrees().clamp(1.0, 179.0);
@@ -172,7 +179,7 @@ fn camera_to_model(camera: &gltf::Camera) -> ModelCamera {
     }
 }
 
-fn gltf_sampler_to_model(sampler: &gltf::texture::Sampler) -> TextureSampler {
+pub(super) fn gltf_sampler_to_model(sampler: &gltf::texture::Sampler) -> TextureSampler {
     TextureSampler {
         wrap_u: wrap_of(sampler.wrap_s()),
         wrap_v: wrap_of(sampler.wrap_t()),
@@ -199,30 +206,28 @@ fn mag_of(filter: Option<MagFilter>) -> FilterMode {
 
 fn min_of(filter: Option<MinFilter>) -> FilterMode {
     match filter {
-        Some(MinFilter::Nearest)
-        | Some(MinFilter::NearestMipmapNearest)
-        | Some(MinFilter::NearestMipmapLinear) => FilterMode::Nearest,
-        _ => FilterMode::Linear,
-    }
-}
-
-fn mip_of(filter: Option<MinFilter>) -> FilterMode {
-    match filter {
-        Some(MinFilter::NearestMipmapNearest) | Some(MinFilter::LinearMipmapNearest) => {
+        Some(MinFilter::Nearest) | Some(MinFilter::NearestMipmapNearest) | Some(MinFilter::NearestMipmapLinear) => {
             FilterMode::Nearest
         }
         _ => FilterMode::Linear,
     }
 }
 
-fn color_space_name(color_space: TextureColorSpace) -> &'static str {
+fn mip_of(filter: Option<MinFilter>) -> FilterMode {
+    match filter {
+        Some(MinFilter::NearestMipmapNearest) | Some(MinFilter::LinearMipmapNearest) => FilterMode::Nearest,
+        _ => FilterMode::Linear,
+    }
+}
+
+pub(super) fn color_space_name(color_space: TextureColorSpace) -> &'static str {
     match color_space {
         TextureColorSpace::Srgb => "sRGB",
         TextureColorSpace::Linear => "linear",
     }
 }
 
-fn gltf_alpha_mode(material: &gltf::Material) -> String {
+pub(super) fn gltf_alpha_mode(material: &gltf::Material) -> String {
     match material.alpha_mode() {
         gltf::material::AlphaMode::Opaque => "opaque".to_string(),
         gltf::material::AlphaMode::Blend => "blend".to_string(),
@@ -232,7 +237,7 @@ fn gltf_alpha_mode(material: &gltf::Material) -> String {
     }
 }
 
-fn strip_to_triangles(indices: &[u32]) -> Vec<u32> {
+pub(super) fn strip_to_triangles(indices: &[u32]) -> Vec<u32> {
     if indices.len() < 3 {
         return Vec::new();
     }
@@ -248,7 +253,7 @@ fn strip_to_triangles(indices: &[u32]) -> Vec<u32> {
     out
 }
 
-fn fan_to_triangles(indices: &[u32]) -> Vec<u32> {
+pub(super) fn fan_to_triangles(indices: &[u32]) -> Vec<u32> {
     if indices.len() < 3 {
         return Vec::new();
     }
@@ -259,7 +264,7 @@ fn fan_to_triangles(indices: &[u32]) -> Vec<u32> {
     out
 }
 
-fn mode_name(mode: Mode) -> &'static str {
+pub(super) fn mode_name(mode: Mode) -> &'static str {
     match mode {
         Mode::Points => "point",
         Mode::Lines => "line",
@@ -271,20 +276,17 @@ fn mode_name(mode: Mode) -> &'static str {
     }
 }
 
-fn morph_target_names(mesh: &gltf::Mesh) -> Vec<String> {
+pub(super) fn morph_target_names(mesh: &gltf::Mesh) -> Vec<String> {
     if let Some(extras) = mesh.extras().as_ref()
         && let Ok(value) = serde_json::from_str::<Value>(extras.get())
         && let Some(names) = value.get("targetNames").and_then(|v| v.as_array())
     {
-        return names
-            .iter()
-            .filter_map(|v| v.as_str().map(|s| s.to_string()))
-            .collect();
+        return names.iter().filter_map(|v| v.as_str().map(|s| s.to_string())).collect();
     }
     Vec::new()
 }
 
-fn material_name(material: &gltf::Material) -> String {
+pub(super) fn material_name(material: &gltf::Material) -> String {
     match material.name() {
         Some(name) if !name.trim().is_empty() => name.trim().to_string(),
         _ => match material.index() {
@@ -294,28 +296,28 @@ fn material_name(material: &gltf::Material) -> String {
     }
 }
 
-fn node_name(node: &gltf::Node) -> String {
+pub(super) fn node_name(node: &gltf::Node) -> String {
     match node.name() {
         Some(name) if !name.trim().is_empty() => name.trim().to_string(),
         _ => format!("Node{}", node.index()),
     }
 }
 
-fn bone_name(node: &gltf::Node) -> String {
+pub(super) fn bone_name(node: &gltf::Node) -> String {
     match node.name() {
         Some(name) if !name.trim().is_empty() => name.trim().to_string(),
         _ => format!("Bone{}", node.index()),
     }
 }
 
-fn mesh_label(mesh: &gltf::Mesh) -> String {
+pub(super) fn mesh_label(mesh: &gltf::Mesh) -> String {
     match mesh.name() {
         Some(name) if !name.trim().is_empty() => format!("mesh '{}'", name.trim()),
         _ => format!("mesh {}", mesh.index()),
     }
 }
 
-fn anim_name(anim: &gltf::Animation, index: usize) -> String {
+pub(super) fn anim_name(anim: &gltf::Animation, index: usize) -> String {
     match anim.name() {
         Some(name) if !name.trim().is_empty() => name.trim().to_string(),
         _ => format!("Animation{index}"),

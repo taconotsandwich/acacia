@@ -1,9 +1,21 @@
+use std::collections::HashMap;
+
+use acacia_core::NodePose3D;
+use acacia_model_import::{
+    CameraProjection, ModelCamera, ModelLight, ModelMorph, clamp_camera_aspect, clamp_camera_far, clamp_camera_fov_deg,
+    clamp_spot_cone_deg,
+};
+use glam::{Mat4, Quat, Vec3, Vec4};
+use ufbx::{BlendChannel, BlendShape, Camera, Light, Node};
+
+use super::texture_helpers::blend_channel_name;
+
 /// A deduplication key for one output vertex. Positions/normals/UVs/colors are
 /// compared by exact bit pattern, and control point keeps split vertices that
 /// merge otherwise-identical corners from separate control points distinct so
 /// skin and morph expansion stays correct.
 #[derive(PartialEq, Eq, Hash)]
-struct VertexKey {
+pub(super) struct VertexKey {
     control_point: u32,
     position: [u32; 3],
     normal: [u32; 3],
@@ -12,7 +24,7 @@ struct VertexKey {
 }
 
 impl VertexKey {
-    fn new(
+    pub(super) fn new(
         control_point: u32,
         position: [f32; 3],
         normal: [f32; 3],
@@ -25,34 +37,21 @@ impl VertexKey {
             position: position.map(f32::to_bits),
             normal: normal.map(f32::to_bits),
             uvs: uvs.iter().map(|uv| uv.map(f32::to_bits)).collect(),
-            color: if has_color {
-                Some(color.map(f32::to_bits))
-            } else {
-                None
-            },
+            color: if has_color { Some(color.map(f32::to_bits)) } else { None },
         }
     }
 }
 
-fn build_morph(
-    channel: &BlendChannel,
-    shape: &BlendShape,
-    control_points: &[u32],
-) -> Option<ModelMorph> {
-    let count = shape
-        .offset_vertices
-        .len()
-        .min(shape.position_offsets.len());
+pub(super) fn build_morph(channel: &BlendChannel, shape: &BlendShape, control_points: &[u32]) -> Option<ModelMorph> {
+    let count = shape.offset_vertices.len().min(shape.position_offsets.len());
     let mut position_by_cp: HashMap<u32, [f32; 3]> = HashMap::new();
     for i in 0..count {
         let cp = shape.offset_vertices[i];
         let d = shape.position_offsets[i];
         position_by_cp.insert(cp, [d.x as f32, d.y as f32, d.z as f32]);
     }
-    let has_normals = shape.normal_offsets.len() == shape.offset_vertices.len()
-        && !shape.normal_offsets.is_empty();
     let mut normal_by_cp: HashMap<u32, [f32; 3]> = HashMap::new();
-    if has_normals {
+    if shape.normal_offsets.len() == count {
         for i in 0..count {
             let cp = shape.offset_vertices[i];
             let d = shape.normal_offsets[i];
@@ -83,12 +82,8 @@ fn build_morph(
     })
 }
 
-fn light_to_model(light: &Light) -> ModelLight {
-    let color = [
-        light.color.x as f32,
-        light.color.y as f32,
-        light.color.z as f32,
-    ];
+pub(super) fn light_to_model(light: &Light) -> ModelLight {
+    let color = [light.color.x as f32, light.color.y as f32, light.color.z as f32];
     match light.type_ {
         ufbx::LightType::Directional => ModelLight::Directional {
             color,
@@ -112,7 +107,7 @@ fn light_to_model(light: &Light) -> ModelLight {
     }
 }
 
-fn camera_to_model(camera: &Camera) -> ModelCamera {
+pub(super) fn camera_to_model(camera: &Camera) -> ModelCamera {
     let projection = match camera.projection_mode {
         ufbx::ProjectionMode::Orthographic => CameraProjection::Orthographic,
         ufbx::ProjectionMode::Perspective => CameraProjection::Perspective,
@@ -146,7 +141,7 @@ fn camera_to_model(camera: &Camera) -> ModelCamera {
     }
 }
 
-fn resolve_camera_frame(
+pub(super) fn resolve_camera_frame(
     projection: CameraProjection,
     aspect_ratio: f64,
     orthographic_width: f64,
@@ -175,24 +170,18 @@ fn resolve_camera_frame(
     (width / height, height)
 }
 
-
-fn nearest_bone_parent(node: &Node, is_bone: &HashSet<u32>, bone_index: &HashMap<u32, u16>) -> i16 {
+pub(super) fn nearest_bone_parent(node: &Node, bone_index: &HashMap<u32, u16>) -> i16 {
     let mut current = node.parent.as_ref();
     while let Some(parent) = current {
-        let pid = parent.element.element_id;
-        if is_bone.contains(&pid) {
-            return bone_index
-                .get(&pid)
-                .copied()
-                .map(|v| v as i16)
-                .unwrap_or(-1);
+        if let Some(&idx) = bone_index.get(&parent.element.element_id) {
+            return idx as i16;
         }
         current = parent.parent.as_ref();
     }
     -1
 }
 
-fn matrix_to_mat4(m: ufbx::Matrix) -> Mat4 {
+pub(super) fn matrix_to_mat4(m: ufbx::Matrix) -> Mat4 {
     Mat4::from_cols(
         Vec4::new(m.m00 as f32, m.m10 as f32, m.m20 as f32, 0.0),
         Vec4::new(m.m01 as f32, m.m11 as f32, m.m21 as f32, 0.0),
@@ -201,18 +190,18 @@ fn matrix_to_mat4(m: ufbx::Matrix) -> Mat4 {
     )
 }
 
-fn transform_to_model(t: ufbx::Transform) -> NodePose3D {
+pub(super) fn transform_to_model(t: ufbx::Transform) -> NodePose3D {
     NodePose3D::new(vec3f(t.translation), quatf(t.rotation), vec3f(t.scale))
 }
 
-fn transform_to_bone(t: ufbx::Transform) -> NodePose3D {
+pub(super) fn transform_to_bone(t: ufbx::Transform) -> NodePose3D {
     transform_to_model(t)
 }
 
-fn vec3f(v: ufbx::Vec3) -> Vec3 {
+pub(super) fn vec3f(v: ufbx::Vec3) -> Vec3 {
     Vec3::new(v.x as f32, v.y as f32, v.z as f32)
 }
 
-fn quatf(q: ufbx::Quat) -> Quat {
+pub(super) fn quatf(q: ufbx::Quat) -> Quat {
     Quat::from_xyzw(q.x as f32, q.y as f32, q.z as f32, q.w as f32)
 }

@@ -1,5 +1,14 @@
+use std::collections::{HashMap, HashSet};
+
+use acacia_model_import::ModelSkeleton;
+use glam::Mat4;
+use gltf::animation::Property;
+
+use super::Builder;
+use super::helpers::{bone_name, bone_transform_of};
+
 impl<'a> Builder<'a> {
-    fn build_skeleton(&mut self) {
+    pub(super) fn build_skeleton(&mut self) {
         if !(self.settings.import_skinning || self.settings.import_animations) {
             return;
         }
@@ -63,12 +72,7 @@ impl<'a> Builder<'a> {
         self.doc.skeleton = Some(skeleton);
     }
 
-    fn push_bone(
-        &mut self,
-        node_idx: usize,
-        skeleton: &mut ModelSkeleton,
-        ibm_by_node: &HashMap<usize, Mat4>,
-    ) {
+    fn push_bone(&mut self, node_idx: usize, skeleton: &mut ModelSkeleton, ibm_by_node: &HashMap<usize, Mat4>) {
         if self.bone_index.contains_key(&node_idx) {
             return;
         }
@@ -79,16 +83,11 @@ impl<'a> Builder<'a> {
         let bone_idx = skeleton.bone_names.len() as u16;
         self.bone_index.insert(node_idx, bone_idx);
         skeleton.bone_names.push(bone_name(&node));
-        skeleton
-            .parent_indices
-            .push(self.nearest_bone_parent(node_idx));
+        skeleton.parent_indices.push(self.nearest_bone_parent(node_idx));
         skeleton.rest_pose.push(bone_transform_of(&node));
-        skeleton.inverse_bind_matrices.push(
-            ibm_by_node
-                .get(&node_idx)
-                .copied()
-                .unwrap_or(Mat4::IDENTITY),
-        );
+        skeleton
+            .inverse_bind_matrices
+            .push(ibm_by_node.get(&node_idx).copied().unwrap_or(Mat4::IDENTITY));
         skeleton.model_node_indices.push(None);
         skeleton
             .model_node_import_scales
@@ -132,10 +131,8 @@ impl<'a> Builder<'a> {
         for animation in self.document.animations() {
             for channel in animation.channels() {
                 let property = channel.target().property();
-                if matches!(
-                    property,
-                    Property::Translation | Property::Rotation | Property::Scale
-                ) || (self.settings.import_morphs && property == Property::MorphTargetWeights)
+                if matches!(property, Property::Translation | Property::Rotation | Property::Scale)
+                    || (self.settings.import_morphs && property == Property::MorphTargetWeights)
                 {
                     animated_nodes.insert(channel.target().node().index());
                 }
@@ -144,9 +141,9 @@ impl<'a> Builder<'a> {
         animated_nodes
     }
 
-    fn bind_skeleton_nodes(&mut self) {
+    pub(super) fn bind_skeleton_nodes(&mut self) {
         self.doc.bind_skeleton_nodes(&self.bone_index, &self.node_index);
     }
 }
 
-    // -- Nodes -----------------------------------------------------------
+// -- Nodes -----------------------------------------------------------

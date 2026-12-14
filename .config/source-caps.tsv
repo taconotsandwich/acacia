@@ -537,7 +537,6 @@ crates/acacia-environment3d-shader-aot/tests/integration/lighting/indirect/realt
 crates/acacia-environment3d-shader-aot/tests/integration/lighting/indirect/ssr.rs	-	1
 crates/acacia-environment3d-shader-aot/tests/integration/lighting/indirect/ssr/history.rs	-	3
 crates/acacia-environment3d-shader-aot/tests/integration/lighting/indirect/ssr/trace.rs	-	1
-crates/acacia-gltf/src/frontend/textures.rs	-	2
 crates/acacia-gltf/src/tests/importer/mod.rs	-	1
 crates/acacia-gltf/tests/integration/main.rs	-	3
 crates/acacia-gpu/src/test_helpers.rs	-	1

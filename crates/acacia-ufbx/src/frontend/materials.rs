@@ -1,4 +1,13 @@
-fn shader_type_has_transmission_semantics(shader_type: ufbx::ShaderType) -> bool {
+use acacia_core::{MaterialPipelineKind, TextureColorSpace};
+use acacia_model_import::{MaterialCore, MaterialExt, MaterialSamplers, MaterialTextures, ModelMaterial};
+use ufbx::Material;
+
+use super::Builder;
+use super::texture_helpers::{
+    MaterialUvTransform, clean_str, material_map_texture_id, should_import_anisotropy, texture_sampler,
+};
+
+pub(super) fn shader_type_has_transmission_semantics(shader_type: ufbx::ShaderType) -> bool {
     match shader_type {
         ufbx::ShaderType::OslStandardSurface
         | ufbx::ShaderType::ArnoldStandardSurface
@@ -17,7 +26,7 @@ fn shader_type_has_transmission_semantics(shader_type: ufbx::ShaderType) -> bool
 }
 
 impl<'a> Builder<'a> {
-    fn build_materials(&mut self) {
+    pub(super) fn build_materials(&mut self) {
         if !self.settings.import_materials {
             return;
         }
@@ -27,8 +36,7 @@ impl<'a> Builder<'a> {
         for material in materials {
             let model = self.material_to_model(material);
             let index = self.doc.materials.len();
-            self.material_index
-                .insert(material.element.element_id, index);
+            self.material_index.insert(material.element.element_id, index);
             self.doc.materials.push(model);
         }
     }
@@ -54,11 +62,7 @@ impl<'a> Builder<'a> {
             base_color = color;
         }
 
-        let default_alpha_mode = if base_color.a < 0.999 {
-            "blend"
-        } else {
-            "opaque"
-        };
+        let default_alpha_mode = if base_color.a < 0.999 { "blend" } else { "opaque" };
         let alpha_mode = over
             .as_ref()
             .map(|o| o.alpha_mode.clone())
@@ -88,14 +92,8 @@ impl<'a> Builder<'a> {
             .iter()
             .find_map(|(slot, transform)| (*transform).map(|transform| (*slot, transform)))
             .unwrap_or(("base_color", MaterialUvTransform::default()));
-        let tiling = over
-            .as_ref()
-            .map(|o| o.tiling)
-            .unwrap_or(base_uv.tiling);
-        let offset = over
-            .as_ref()
-            .map(|o| o.offset)
-            .unwrap_or(base_uv.offset);
+        let tiling = over.as_ref().map(|o| o.tiling).unwrap_or(base_uv.tiling);
+        let offset = over.as_ref().map(|o| o.offset).unwrap_or(base_uv.offset);
         self.diagnose_uv_transform_divergence(&name, shared_uv_slot, base_uv, &uv_transforms);
 
         let core = match settings.pipeline {
@@ -114,17 +112,14 @@ impl<'a> Builder<'a> {
                         0.5
                     }
                 });
-                let emissive_color =
-                    over.as_ref()
-                        .map(|o| o.emissive_color)
-                        .unwrap_or_else(|| {
-                            if pbr.emission_color.has_value {
-                                let c = pbr.emission_color.value_vec4;
-                                [c.x as f32, c.y as f32, c.z as f32]
-                            } else {
-                                [0.0, 0.0, 0.0]
-                            }
-                        });
+                let emissive_color = over.as_ref().map(|o| o.emissive_color).unwrap_or_else(|| {
+                    if pbr.emission_color.has_value {
+                        let c = pbr.emission_color.value_vec4;
+                        [c.x as f32, c.y as f32, c.z as f32]
+                    } else {
+                        [0.0, 0.0, 0.0]
+                    }
+                });
                 MaterialCore::Pbr {
                     metallic,
                     roughness,
@@ -226,30 +221,23 @@ impl<'a> Builder<'a> {
             ext.uv_rotation = Some(base_uv.rotation);
         }
         ext.double_sided = match settings.pipeline {
-            MaterialPipelineKind::Stylized => {
-                Some(over.as_ref().is_none_or(|o| o.double_sided))
-            }
-            _ => over.as_ref().map(|o| o.double_sided).or(material
-                .features
-                .double_sided
-                .enabled
-                .then_some(true)),
+            MaterialPipelineKind::Stylized => Some(over.as_ref().is_none_or(|o| o.double_sided)),
+            _ => over
+                .as_ref()
+                .map(|o| o.double_sided)
+                .or(material.features.double_sided.enabled.then_some(true)),
         };
 
         if let MaterialPipelineKind::Pbr = settings.pipeline {
             // PBR always carries an emissive strength, matching the previous
             // importer which wrote the key unconditionally.
-            ext.emissive_strength = Some(
-                over.as_ref()
-                    .map(|o| o.emissive_strength)
-                    .unwrap_or_else(|| {
-                        if pbr.emission_factor.has_value {
-                            (pbr.emission_factor.value_vec4.x as f32).max(0.0)
-                        } else {
-                            1.0
-                        }
-                    }),
-            );
+            ext.emissive_strength = Some(over.as_ref().map(|o| o.emissive_strength).unwrap_or_else(|| {
+                if pbr.emission_factor.has_value {
+                    (pbr.emission_factor.value_vec4.x as f32).max(0.0)
+                } else {
+                    1.0
+                }
+            }));
 
             let features = &material.features;
             if features.ior.enabled && pbr.specular_ior.has_value {
@@ -266,15 +254,13 @@ impl<'a> Builder<'a> {
                 let factor_source = material_map_texture_id(&pbr.specular_factor);
                 let color_source = material_map_texture_id(&pbr.specular_color);
                 let same_source = factor_source.is_some() && factor_source == color_source;
-                let (factor_texture, factor_sampler, color_texture, color_sampler) = if same_source
-                {
+                let (factor_texture, factor_sampler, color_texture, color_sampler) = if same_source {
                     let factor_sampler = pbr
                         .specular_factor
                         .texture
                         .as_ref()
                         .map(|texture| texture_sampler(texture.as_ref()));
-                    let (combined, color_sampler) =
-                        self.resolve_index(&pbr.specular_color, TextureColorSpace::Srgb);
+                    let (combined, color_sampler) = self.resolve_index(&pbr.specular_color, TextureColorSpace::Srgb);
                     let factor_sampler = combined.and(factor_sampler);
                     (combined, factor_sampler, combined, color_sampler)
                 } else {
@@ -291,10 +277,7 @@ impl<'a> Builder<'a> {
                 } else {
                     factor_sampler
                 };
-                if factor_texture.is_some()
-                    && color_texture.is_some()
-                    && factor_sampler != color_sampler
-                {
+                if factor_texture.is_some() && color_texture.is_some() && factor_sampler != color_sampler {
                     self.doc.diagnostics.push(format!(
                         "material '{name}': FBX specular factor and color textures use different \
                          samplers; Acacia's combined specular slot uses the color texture sampler"
@@ -316,8 +299,7 @@ impl<'a> Builder<'a> {
                 && pbr.transmission_factor.has_value
             {
                 ext.transmission = Some(pbr.transmission_factor.value_vec4.x as f32);
-                let (texture, sampler) =
-                    self.resolve_index(&pbr.transmission_factor, TextureColorSpace::Linear);
+                let (texture, sampler) = self.resolve_index(&pbr.transmission_factor, TextureColorSpace::Linear);
                 ext.transmission_texture = texture;
                 ext.samplers.transmission = sampler;
                 if pbr.transmission_color.has_value {
@@ -336,8 +318,7 @@ impl<'a> Builder<'a> {
                 if pbr.coat_roughness.has_value {
                     ext.clearcoat_roughness = Some(pbr.coat_roughness.value_vec4.x as f32);
                 }
-                let (texture, sampler) =
-                    self.resolve_index(&pbr.coat_roughness, TextureColorSpace::Linear);
+                let (texture, sampler) = self.resolve_index(&pbr.coat_roughness, TextureColorSpace::Linear);
                 ext.clearcoat_roughness_texture = texture;
                 ext.samplers.clearcoat_roughness = sampler;
                 let (texture, sampler) = self.resolve_index(&pbr.coat_normal, TextureColorSpace::Linear);
@@ -353,17 +334,13 @@ impl<'a> Builder<'a> {
                 if pbr.sheen_roughness.has_value {
                     ext.sheen_roughness = Some(pbr.sheen_roughness.value_vec4.x as f32);
                 }
-                let (texture, sampler) =
-                    self.resolve_index(&pbr.sheen_roughness, TextureColorSpace::Linear);
+                let (texture, sampler) = self.resolve_index(&pbr.sheen_roughness, TextureColorSpace::Linear);
                 ext.sheen_roughness_texture = texture;
                 ext.samplers.sheen_roughness = sampler;
             }
             let (anisotropy_texture, anisotropy_sampler) =
                 self.resolve_index(&pbr.specular_anisotropy, TextureColorSpace::Linear);
-            if should_import_anisotropy(
-                pbr.specular_anisotropy.has_value,
-                anisotropy_texture.is_some(),
-            ) {
+            if should_import_anisotropy(pbr.specular_anisotropy.has_value, anisotropy_texture.is_some()) {
                 ext.anisotropy_strength = Some(if pbr.specular_anisotropy.has_value {
                     pbr.specular_anisotropy.value_vec4.x as f32
                 } else {
@@ -391,4 +368,4 @@ impl<'a> Builder<'a> {
     }
 }
 
-    // -- Textures --------------------------------------------------------
+// -- Textures --------------------------------------------------------

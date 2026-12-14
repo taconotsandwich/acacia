@@ -1,5 +1,12 @@
+use std::collections::HashSet;
+
 use acacia_curve::{CurveInterpolation, CurveKey};
-fn compute_scene_order(document: &Document) -> Vec<usize> {
+use acacia_model_import::{CubicSplineMode, ModelBoneTrack, ModelMorphTrack};
+use glam::{Quat, Vec3, Vec4};
+use gltf::Document;
+use gltf::animation::Interpolation;
+
+pub(super) fn compute_scene_order(document: &Document) -> Vec<usize> {
     let mut visited = HashSet::new();
     let mut order = Vec::new();
     if let Some(scene) = document.default_scene() {
@@ -28,13 +35,13 @@ fn dfs_order(node: &gltf::Node, visited: &mut HashSet<usize>, order: &mut Vec<us
 // -- Animation resampling -------------------------------------------------
 
 #[derive(Clone, Copy, PartialEq, Eq)]
-enum Interp {
+pub(super) enum Interp {
     Step,
     Linear,
     Cubic,
 }
 
-fn interp_of(interp: Interpolation) -> Interp {
+pub(super) fn interp_of(interp: Interpolation) -> Interp {
     match interp {
         Interpolation::Step => Interp::Step,
         Interpolation::Linear => Interp::Linear,
@@ -42,30 +49,30 @@ fn interp_of(interp: Interpolation) -> Interp {
     }
 }
 
-struct RawVec3 {
-    times: Vec<f32>,
-    values: Vec<[f32; 3]>,
-    interp: Interp,
+pub(super) struct RawVec3 {
+    pub(super) times: Vec<f32>,
+    pub(super) values: Vec<[f32; 3]>,
+    pub(super) interp: Interp,
 }
 
-struct RawQuat {
-    times: Vec<f32>,
-    values: Vec<[f32; 4]>,
-    interp: Interp,
+pub(super) struct RawQuat {
+    pub(super) times: Vec<f32>,
+    pub(super) values: Vec<[f32; 4]>,
+    pub(super) interp: Interp,
 }
 
 #[derive(Default)]
-struct BoneAccum {
-    translation: Option<RawVec3>,
-    rotation: Option<RawQuat>,
-    scale: Option<RawVec3>,
+pub(super) struct BoneAccum {
+    pub(super) translation: Option<RawVec3>,
+    pub(super) rotation: Option<RawQuat>,
+    pub(super) scale: Option<RawVec3>,
 }
 
-struct MorphAccum {
-    node_idx: usize,
-    times: Vec<f32>,
-    weights: Vec<f32>,
-    interp: Interp,
+pub(super) struct MorphAccum {
+    pub(super) node_idx: usize,
+    pub(super) times: Vec<f32>,
+    pub(super) weights: Vec<f32>,
+    pub(super) interp: Interp,
 }
 
 /// Reduce a bone's accumulated T/R/S channels to a single-interpolation track.
@@ -75,12 +82,7 @@ struct MorphAccum {
 /// Any CUBICSPLINE channel (or a STEP/LINEAR mix) is either kept as native
 /// value keyframes (with tangents dropped) when `cubic_spline = "keyframes"`,
 /// or resampled to a dense set of LINEAR keyframes at the sample rate.
-fn finalize_bone_track(
-    bone: u16,
-    accum: BoneAccum,
-    rate: f32,
-    mode: CubicSplineMode,
-) -> ModelBoneTrack {
+pub(super) fn finalize_bone_track(bone: u16, accum: BoneAccum, rate: f32, mode: CubicSplineMode) -> ModelBoneTrack {
     let mut interps = Vec::new();
     if let Some(c) = &accum.translation {
         interps.push(c.interp);
@@ -102,21 +104,9 @@ fn finalize_bone_track(
         };
         return ModelBoneTrack {
             bone_index: bone,
-            translations: accum
-                .translation
-                .as_ref()
-                .map(native_vec3_keys)
-                .unwrap_or_default(),
-            rotations: accum
-                .rotation
-                .as_ref()
-                .map(native_quat_keys)
-                .unwrap_or_default(),
-            scales: accum
-                .scale
-                .as_ref()
-                .map(native_vec3_keys)
-                .unwrap_or_default(),
+            translations: accum.translation.as_ref().map(native_vec3_keys).unwrap_or_default(),
+            rotations: accum.rotation.as_ref().map(native_quat_keys).unwrap_or_default(),
+            scales: accum.scale.as_ref().map(native_vec3_keys).unwrap_or_default(),
             interpolation,
         };
     }
@@ -125,21 +115,9 @@ fn finalize_bone_track(
     if mode == CubicSplineMode::Keyframes && !has_step {
         return ModelBoneTrack {
             bone_index: bone,
-            translations: accum
-                .translation
-                .as_ref()
-                .map(value_vec3_keys)
-                .unwrap_or_default(),
-            rotations: accum
-                .rotation
-                .as_ref()
-                .map(value_quat_keys)
-                .unwrap_or_default(),
-            scales: accum
-                .scale
-                .as_ref()
-                .map(value_vec3_keys)
-                .unwrap_or_default(),
+            translations: accum.translation.as_ref().map(value_vec3_keys).unwrap_or_default(),
+            rotations: accum.rotation.as_ref().map(value_quat_keys).unwrap_or_default(),
+            scales: accum.scale.as_ref().map(value_vec3_keys).unwrap_or_default(),
             interpolation: CurveInterpolation::Linear,
         };
     }
@@ -177,35 +155,23 @@ fn finalize_bone_track(
         translations: accum
             .translation
             .as_ref()
-            .map(|c| {
-                grid.iter()
-                    .map(|&t| CurveKey::new(t, eval_vec3(c, t)))
-                    .collect()
-            })
+            .map(|c| grid.iter().map(|&t| CurveKey::new(t, eval_vec3(c, t))).collect())
             .unwrap_or_default(),
         rotations: accum
             .rotation
             .as_ref()
-            .map(|c| {
-                grid.iter()
-                    .map(|&t| CurveKey::new(t, eval_quat(c, t)))
-                    .collect()
-            })
+            .map(|c| grid.iter().map(|&t| CurveKey::new(t, eval_quat(c, t))).collect())
             .unwrap_or_default(),
         scales: accum
             .scale
             .as_ref()
-            .map(|c| {
-                grid.iter()
-                    .map(|&t| CurveKey::new(t, eval_vec3(c, t)))
-                    .collect()
-            })
+            .map(|c| grid.iter().map(|&t| CurveKey::new(t, eval_vec3(c, t))).collect())
             .unwrap_or_default(),
         interpolation: CurveInterpolation::Linear,
     }
 }
 
-fn finalize_morph_tracks(
+pub(super) fn finalize_morph_tracks(
     accum: &MorphAccum,
     names: &[String],
     target_bone_index: u16,
@@ -227,10 +193,7 @@ fn finalize_morph_tracks(
     }
 
     for target in 0..per_key {
-        let name = names
-            .get(target)
-            .cloned()
-            .unwrap_or_else(|| format!("Morph{target}"));
+        let name = names.get(target).cloned().unwrap_or_else(|| format!("Morph{target}"));
         let (weights, interpolation) = match accum.interp {
             Interp::Step | Interp::Linear => {
                 let keys = (0..key_count)
@@ -443,10 +406,7 @@ fn hermite_vec3(v0: Vec3, out0: Vec3, v1: Vec3, in1: Vec3, dt: f32, s: f32) -> V
 
 fn hermite_quat(v0: Quat, out0: Quat, v1: Quat, in1: Quat, dt: f32, s: f32) -> Quat {
     let (h00, h10, h01, h11) = hermite_basis(s);
-    let r = quat_vec4(v0) * h00
-        + quat_vec4(out0) * (h10 * dt)
-        + quat_vec4(v1) * h01
-        + quat_vec4(in1) * (h11 * dt);
+    let r = quat_vec4(v0) * h00 + quat_vec4(out0) * (h10 * dt) + quat_vec4(v1) * h01 + quat_vec4(in1) * (h11 * dt);
     Quat::from_vec4(r).normalize()
 }
 
@@ -464,41 +424,26 @@ fn cubic_in_vec3(values: &[[f32; 3]], k: usize) -> [f32; 3] {
     values.get(3 * k).copied().unwrap_or([0.0; 3])
 }
 fn cubic_quat(values: &[[f32; 4]], k: usize) -> [f32; 4] {
-    values
-        .get(3 * k + 1)
-        .copied()
-        .unwrap_or([0.0, 0.0, 0.0, 1.0])
+    values.get(3 * k + 1).copied().unwrap_or([0.0, 0.0, 0.0, 1.0])
 }
 fn cubic_out_quat(values: &[[f32; 4]], k: usize) -> [f32; 4] {
-    values
-        .get(3 * k + 2)
-        .copied()
-        .unwrap_or([0.0, 0.0, 0.0, 0.0])
+    values.get(3 * k + 2).copied().unwrap_or([0.0, 0.0, 0.0, 0.0])
 }
 fn cubic_in_quat(values: &[[f32; 4]], k: usize) -> [f32; 4] {
     values.get(3 * k).copied().unwrap_or([0.0, 0.0, 0.0, 0.0])
 }
 
 fn morph_value(weights: &[f32], per_key: usize, k: usize, target: usize) -> f32 {
-    weights
-        .get((3 * k + 1) * per_key + target)
-        .copied()
-        .unwrap_or(0.0)
+    weights.get((3 * k + 1) * per_key + target).copied().unwrap_or(0.0)
 }
 fn morph_out(weights: &[f32], per_key: usize, k: usize, target: usize) -> f32 {
-    weights
-        .get((3 * k + 2) * per_key + target)
-        .copied()
-        .unwrap_or(0.0)
+    weights.get((3 * k + 2) * per_key + target).copied().unwrap_or(0.0)
 }
 fn morph_in(weights: &[f32], per_key: usize, k: usize, target: usize) -> f32 {
-    weights
-        .get((3 * k) * per_key + target)
-        .copied()
-        .unwrap_or(0.0)
+    weights.get((3 * k) * per_key + target).copied().unwrap_or(0.0)
 }
 
-fn quat_norm(v: [f32; 4]) -> Quat {
+pub(super) fn quat_norm(v: [f32; 4]) -> Quat {
     let q = Quat::from_array(v);
     if q.length_squared() > 0.0 {
         q.normalize()

@@ -1,5 +1,14 @@
+use acacia_core::{MaterialPipelineKind, TextureColorSpace};
+use acacia_model_import::{MaterialCore, MaterialExt, MaterialSamplers, MaterialTextures, ModelMaterial};
+
+use super::helpers::{
+    gltf_alpha_mode, gltf_sampler_to_model, material_name, parse_anisotropy, parse_clearcoat,
+    parse_raw_texture_transform, parse_sheen,
+};
+use super::{Builder, IDENTITY_MATERIAL_UV_TRANSFORM, MaterialUvTransform};
+
 impl<'a> Builder<'a> {
-    fn build_materials(&mut self) {
+    pub(super) fn build_materials(&mut self) {
         if !self.settings.import_materials {
             return;
         }
@@ -15,7 +24,7 @@ impl<'a> Builder<'a> {
         }
     }
 
-    fn material_slot_for(&mut self, material: &gltf::Material<'a>) -> Option<usize> {
+    pub(super) fn material_slot_for(&mut self, material: &gltf::Material<'a>) -> Option<usize> {
         if !self.settings.import_materials {
             return None;
         }
@@ -39,13 +48,10 @@ impl<'a> Builder<'a> {
         let over = self.settings.material_settings(&name).cloned();
         let pbr = material.pbr_metallic_roughness();
 
-        let base_color = over
-            .as_ref()
-            .map(|o| o.base_color)
-            .unwrap_or_else(|| {
-                let [r, g, b, a] = pbr.base_color_factor();
-                acacia_core::Color::new(r, g, b, a)
-            });
+        let base_color = over.as_ref().map(|o| o.base_color).unwrap_or_else(|| {
+            let [r, g, b, a] = pbr.base_color_factor();
+            acacia_core::Color::new(r, g, b, a)
+        });
         let alpha_mode = over
             .as_ref()
             .map(|o| o.alpha_mode.clone())
@@ -63,11 +69,7 @@ impl<'a> Builder<'a> {
         let core_transforms = [
             (
                 "normal",
-                normal_texture.is_some()
-                    || over
-                        .as_ref()
-                        .and_then(|settings| settings.normal_texture)
-                        .is_some(),
+                normal_texture.is_some() || over.as_ref().and_then(|settings| settings.normal_texture).is_some(),
                 normal_texture.as_ref().and_then(|info| {
                     info.extension_value("KHR_texture_transform")
                         .map(parse_raw_texture_transform)
@@ -87,11 +89,7 @@ impl<'a> Builder<'a> {
             ),
             (
                 "occlusion",
-                occlusion_texture.is_some()
-                    || over
-                        .as_ref()
-                        .and_then(|settings| settings.occlusion_texture)
-                        .is_some(),
+                occlusion_texture.is_some() || over.as_ref().and_then(|settings| settings.occlusion_texture).is_some(),
                 occlusion_texture.as_ref().and_then(|info| {
                     info.extension_value("KHR_texture_transform")
                         .map(parse_raw_texture_transform)
@@ -99,22 +97,15 @@ impl<'a> Builder<'a> {
             ),
             (
                 "emissive",
-                emissive_texture.is_some()
-                    || over
-                        .as_ref()
-                        .and_then(|settings| settings.emissive_texture)
-                        .is_some(),
+                emissive_texture.is_some() || over.as_ref().and_then(|settings| settings.emissive_texture).is_some(),
                 emissive_texture
                     .as_ref()
                     .and_then(|info| info.texture_transform())
                     .map(|tt| (tt.offset(), tt.rotation(), tt.scale())),
             ),
         ];
-        let has_base_texture = base_texture.is_some()
-            || over
-                .as_ref()
-                .and_then(|settings| settings.albedo_texture)
-                .is_some();
+        let has_base_texture =
+            base_texture.is_some() || over.as_ref().and_then(|settings| settings.albedo_texture).is_some();
         let (transform_source, selected_transform) = if has_base_texture {
             ("base-color", base_transform)
         } else {
@@ -126,12 +117,7 @@ impl<'a> Builder<'a> {
         };
         let shared_uv_transform = selected_transform.unwrap_or(IDENTITY_MATERIAL_UV_TRANSFORM);
         let (tt_offset, tt_rotation, tt_scale) = shared_uv_transform;
-        self.diagnose_texture_transform(
-            &name,
-            transform_source,
-            selected_transform,
-            &core_transforms,
-        );
+        self.diagnose_texture_transform(&name, transform_source, selected_transform, &core_transforms);
         let tiling = over.as_ref().map(|o| o.tiling).unwrap_or(tt_scale);
         let offset = over.as_ref().map(|o| o.offset).unwrap_or(tt_offset);
 
@@ -258,12 +244,11 @@ impl<'a> Builder<'a> {
         let mut ext = MaterialExt {
             samplers,
             double_sided: match pipeline {
-                MaterialPipelineKind::Stylized => {
-                    Some(over.as_ref().is_none_or(|o| o.double_sided))
-                }
-                _ => over.as_ref().map(|o| o.double_sided).or_else(|| {
-                    material.double_sided().then_some(true)
-                }),
+                MaterialPipelineKind::Stylized => Some(over.as_ref().is_none_or(|o| o.double_sided)),
+                _ => over
+                    .as_ref()
+                    .map(|o| o.double_sided)
+                    .or_else(|| material.double_sided().then_some(true)),
             },
             ..Default::default()
         };
@@ -325,20 +310,17 @@ impl<'a> Builder<'a> {
             let factor_source = factor_info.as_ref().map(|info| info.texture().index());
             let color_source = color_info.as_ref().map(|info| info.texture().index());
             let same_source = factor_source.is_some() && factor_source == color_source;
-            let (specular_texture, specular_sampler, color_texture, color_sampler) = if same_source
-            {
+            let (specular_texture, specular_sampler, color_texture, color_sampler) = if same_source {
                 let factor_sampler = factor_info
                     .as_ref()
                     .map(|info| gltf_sampler_to_model(&info.texture().sampler()));
-                let (combined, color_sampler) =
-                    self.intern_info_with_sampler(color_info, TextureColorSpace::Srgb);
+                let (combined, color_sampler) = self.intern_info_with_sampler(color_info, TextureColorSpace::Srgb);
                 let factor_sampler = combined.and(factor_sampler);
                 (combined, factor_sampler, combined, color_sampler)
             } else {
                 let (factor_texture, factor_sampler) =
                     self.intern_info_with_sampler(factor_info, TextureColorSpace::Linear);
-                let (color_texture, color_sampler) =
-                    self.intern_info_with_sampler(color_info, TextureColorSpace::Srgb);
+                let (color_texture, color_sampler) = self.intern_info_with_sampler(color_info, TextureColorSpace::Srgb);
                 (factor_texture, factor_sampler, color_texture, color_sampler)
             };
             ext.specular_texture = specular_texture;
@@ -349,10 +331,7 @@ impl<'a> Builder<'a> {
             } else {
                 specular_sampler
             };
-            if specular_texture.is_some()
-                && color_texture.is_some()
-                && specular_sampler != color_sampler
-            {
+            if specular_texture.is_some() && color_texture.is_some() && specular_sampler != color_sampler {
                 self.diagnostics.push(format!(
                     "material '{material_name}': KHR_materials_specular factor and color textures \
                      use different samplers; Acacia's combined specular slot uses the color \
@@ -362,8 +341,8 @@ impl<'a> Builder<'a> {
         }
         if let Some(transmission) = material.transmission() {
             ext.transmission = Some(transmission.transmission_factor());
-            let (texture, sampler) = self
-                .intern_info_with_sampler(transmission.transmission_texture(), TextureColorSpace::Linear);
+            let (texture, sampler) =
+                self.intern_info_with_sampler(transmission.transmission_texture(), TextureColorSpace::Linear);
             ext.transmission_texture = texture;
             ext.samplers.transmission = sampler;
         }
@@ -379,33 +358,24 @@ impl<'a> Builder<'a> {
 
         // Clearcoat / sheen / anisotropy are not enabled as typed features in
         // the gltf crate, so they are read from the raw extension JSON.
-        if let Some(cc) = material
-            .extension_value("KHR_materials_clearcoat")
-            .map(parse_clearcoat)
-        {
+        if let Some(cc) = material.extension_value("KHR_materials_clearcoat").map(parse_clearcoat) {
             ext.clearcoat = Some(cc.factor);
             ext.clearcoat_roughness = Some(cc.roughness);
-            let (texture, sampler) =
-                self.intern_texture_at_with_sampler(cc.texture, TextureColorSpace::Linear);
+            let (texture, sampler) = self.intern_texture_at_with_sampler(cc.texture, TextureColorSpace::Linear);
             ext.clearcoat_texture = texture;
             ext.samplers.clearcoat = sampler;
             let (texture, sampler) =
                 self.intern_texture_at_with_sampler(cc.roughness_texture, TextureColorSpace::Linear);
             ext.clearcoat_roughness_texture = texture;
             ext.samplers.clearcoat_roughness = sampler;
-            let (texture, sampler) =
-                self.intern_texture_at_with_sampler(cc.normal_texture, TextureColorSpace::Linear);
+            let (texture, sampler) = self.intern_texture_at_with_sampler(cc.normal_texture, TextureColorSpace::Linear);
             ext.clearcoat_normal_texture = texture;
             ext.samplers.clearcoat_normal = sampler;
         }
-        if let Some(sheen) = material
-            .extension_value("KHR_materials_sheen")
-            .map(parse_sheen)
-        {
+        if let Some(sheen) = material.extension_value("KHR_materials_sheen").map(parse_sheen) {
             ext.sheen_color = Some(sheen.color);
             ext.sheen_roughness = Some(sheen.roughness);
-            let (texture, sampler) =
-                self.intern_texture_at_with_sampler(sheen.color_texture, TextureColorSpace::Srgb);
+            let (texture, sampler) = self.intern_texture_at_with_sampler(sheen.color_texture, TextureColorSpace::Srgb);
             ext.sheen_color_texture = texture;
             ext.samplers.sheen_color = sampler;
             let (texture, sampler) =
@@ -417,8 +387,7 @@ impl<'a> Builder<'a> {
             .extension_value("KHR_materials_anisotropy")
             .map(parse_anisotropy)
         {
-            let (texture, sampler) =
-                self.intern_texture_at_with_sampler(aniso.texture, TextureColorSpace::Linear);
+            let (texture, sampler) = self.intern_texture_at_with_sampler(aniso.texture, TextureColorSpace::Linear);
             if aniso.strength != 0.0 || texture.is_some() {
                 ext.anisotropy_strength = Some(aniso.strength);
                 ext.anisotropy_rotation = Some(aniso.rotation);
