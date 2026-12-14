@@ -8,7 +8,7 @@ use std::{
 use acacia_build::{BuildProfile, TargetPlatform, bundle};
 use plist::Value as PlistValue;
 
-use super::{export_support, product_support as support};
+use super::{export_support, support};
 
 const XCODE_ASSEMBLY_TIMEOUT: Duration = Duration::from_secs(600);
 const DEVICE_RUN_TIMEOUT: Duration = Duration::from_secs(180);
@@ -26,7 +26,7 @@ const EXPECTED_DATA_FILES: [&str; 4] = [
 #[ignore = "requires macOS + Xcode + booted iOS Simulator (ACACIA_ACCEPTANCE_IOS_DEVICE_ID); runs in ios.cli-export"]
 fn ios_export_launches_and_renders_on_simulator() {
     let cargo_lock = export_support::CargoLockSnapshot::capture(&support::workspace_root());
-    export_support::stage_cli_import_worker();
+    support::stage_import_worker_beside(Path::new(env!("CARGO_BIN_EXE_acacia")));
 
     let name = export_support::sample_project_name();
 

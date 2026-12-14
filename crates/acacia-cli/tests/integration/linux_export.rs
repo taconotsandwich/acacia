@@ -7,7 +7,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use super::{export_support, process::ProcessGuard, product_support as support};
+use super::{export_support, process::ProcessGuard, support};
 
 const WAYLAND_START_TIMEOUT: Duration = Duration::from_secs(30);
 const PLAYER_BOOT_TIMEOUT: Duration = Duration::from_secs(30);
@@ -164,7 +164,7 @@ fn linux_desktop_export_launches_and_exits_cleanly() {
 
     let workspace = support::workspace_root();
     let cargo_lock = export_support::CargoLockSnapshot::capture(&workspace);
-    export_support::stage_cli_import_worker();
+    support::stage_import_worker_beside(Path::new(env!("CARGO_BIN_EXE_acacia")));
 
     let (staged, project) =
         export_support::stage_sample_2d("linux-cli-export", &["acacia-window", "acacia-platform-linux"]);

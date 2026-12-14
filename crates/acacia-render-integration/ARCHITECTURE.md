@@ -10,24 +10,33 @@ and shader scene integration suites outside `acacia-acceptance`.
 - Isolate multi-package render feature combinations behind opt-in package
   features with `default = []`.
 - Verify cross-package render pipeline authored-merge ordering, 2D/3D post
-  chains, downlevel particle storage buffer limits, and multi-camera shader
-  scenes, and host the combined render-pass GPU/CPU benchmark (`render_pass_costs`).
+  chains, downlevel particle storage buffer limits, multi-camera shader
+  scenes, package shader corpus coverage, Metal shader library generation, and
+  shader variant selection, and host the combined render-pass GPU/CPU benchmark
+  (`render_pass_costs`).
 
 ## Layout
 
 - `src/lib.rs`: workspace crate root with `#![forbid(unsafe_code)]`.
-- `tests/integration/main.rs`: integration harness wiring the 5 moved modules
-  (`authored_merge`, `particle_dimensions`, `post_2d_chain`, `post_3d_chain`,
-  `shader_scenes`) and referencing external fixture modules from
-  `acacia-shader-test-support` (`capture_outputs`, `lighting`, `uniform_sky`).
+- `tests/integration/main.rs`: integration harness wiring the modules
+  (`authored_merge`, `package_shaders`, `particle_dimensions`, `post_2d_chain`,
+  `post_3d_chain`, `shader_library`, `shader_scenes`, `shader_selection`) and
+  referencing external fixture modules from `acacia-shader-test-support`
+  (`capture_outputs`, `lighting`, `uniform_sky`).
 - `tests/integration/authored_merge/`: authored feature merge ordering tests.
+- `tests/integration/package_shaders.rs`: generated `ShaderRegistry` builder
+  registering each enabled engine package's `*-shader-aot` crate
+  (`just packages sync --write`).
 - `tests/integration/particle_dimensions/`: 2D and 3D particle lifecycle and
   downlevel storage buffer validation tests.
 - `tests/integration/post_2d_chain.rs` and `post_3d_chain.rs`: authored 2D and
   3D post-processing chain tests.
+- `tests/integration/shader_library.rs`: validates the engine Metal shader
+  library corpus on macOS (`metal-toolchain`).
 - `tests/integration/shader_scenes/`: frame streaming, mixed camera jobs and
   UI interleaving, 2D camera jobs/frame, 3D sky/subsurface bindings, and
   render-pass scene validation suites.
+- `tests/integration/shader_selection.rs`: validates WGSL shader selection.
 - `benches/render_pass_costs.rs`, `benches/render_pass_scenes.rs`, and
   `benches/render_pass_scenes/deform.rs`: `render-pass-costs` Criterion
   benchmark suite (`gpu-timings`, `acacia-rendering2d`, `acacia-rendering3d`,
@@ -53,8 +62,8 @@ and shader scene integration suites outside `acacia-acceptance`.
 
 - Only `acacia-core` crates and unowned workspace or external utilities are
   unconditional dependencies.
-- All engine-package domain crates are optional dependencies gated behind
-  package-named features matching `packages.toml`.
+- All engine-package domain and `*-shader-aot` crates are optional
+  dependencies gated behind package-named features matching `packages.toml`.
 - `[dev-dependencies]` supplies `acacia-benchmark-support` and `criterion` for
   `benches/render_pass_costs.rs`.
 
@@ -64,6 +73,10 @@ and shader scene integration suites outside `acacia-acceptance`.
   runs the CPU tests across `lib` (zero-test entry in `without_tests.rs`) and
   `tests/integration/main.rs` (`--all-features`), skipping the GPU-probing test
   entries owned by `gpu.render-integration`.
+- `breadth.acacia-render-integration.metal` (`crates/acacia-dev-catalog/src/rows/breadth/policy.tsv`,
+  `macos`, `metal-toolchain`) runs the ignored
+  `shader_library::engine_metal_library_covers_the_validated_corpus` test under
+  `--all-features -- --ignored --exact`.
 - `gpu.render-integration` (`.config/just/verify/gpu-render.just`,
   `host=dev-only-host`, `probe=gpu-adapter-any`, `resource=gpu`, `packages=every`)
   runs `particle_dimensions::` and `shader_scenes::` with `--test-threads=1`.

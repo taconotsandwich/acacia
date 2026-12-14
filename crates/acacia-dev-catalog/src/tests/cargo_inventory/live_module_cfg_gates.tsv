@@ -2,9 +2,6 @@ acacia	integration	audio_geometry	all(+acacia-audio,+acacia-physics2d,+acacia-ph
 acacia	integration	audio_surfaces	all(+acacia-audio,+acacia-physics2d,+acacia-physics3d)
 acacia	integration	physics_2d_3d_parallel	all(+acacia-physics2d,+acacia-physics3d)
 acacia	integration	tween_targets	+acacia-tweening
-acacia-acceptance	integration	package_shaders	+acacia-rendering
-acacia-acceptance	integration	shader_library	+acacia-rendering
-acacia-acceptance	integration	shader_selection	+acacia-rendering
 acacia-animation3d-editor	integration	host	all(+graph,+host)
 acacia-animation3d-editor	integration	shell	all(+animation2d,+shell)
 acacia-animation3d-editor	integration	world_view	+world-view
@@ -128,10 +125,13 @@ acacia-render	integration	shader_registry	+shader-authoring
 acacia-render-integration	integration	authored_merge	all(+acacia-rendering2d,+acacia-rendering3d,+acacia-ui)
 acacia-render-integration	integration	capture_outputs	+acacia-rendering
 acacia-render-integration	integration	lighting	+acacia-rendering3d
+acacia-render-integration	integration	package_shaders	+acacia-rendering
 acacia-render-integration	integration	particle_dimensions	all(+acacia-particles2d,+acacia-particles3d)
 acacia-render-integration	integration	post_2d_chain	all(+acacia-post,+acacia-rendering2d)
 acacia-render-integration	integration	post_3d_chain	all(+acacia-rendering3d,+acacia-ui)
+acacia-render-integration	integration	shader_library	+acacia-rendering
 acacia-render-integration	integration	shader_scenes	any(+acacia-rendering3d,+acacia-tilemap)
+acacia-render-integration	integration	shader_selection	+acacia-rendering
 acacia-render-integration	integration	uniform_sky	+acacia-rendering3d
 acacia-render2d	integration	light2d_mrt	+lighting-2d
 acacia-render2d	integration	pipeline_registration	+render

@@ -1,6 +1,6 @@
 # acacia-acceptance
 
-The Gherkin acceptance harness and cross-package integration tests.
+The Gherkin acceptance harness.
 
 Package: none. Zone: dev.
 
@@ -11,7 +11,6 @@ Package: none. Zone: dev.
 - Runs `ExecutionTarget` scenarios selected by environment variables through
   adapters (runtime, CLI, cargo, import, editor, GPU, loopback, .NET, platform
   builds), oracles, and direct assertion drivers.
-- Hosts cross-package integration tests and render-pass GPU benchmarks.
 
 ## Layout
 
@@ -26,8 +25,8 @@ Package: none. Zone: dev.
 | `build.rs` | Retains the cargo and rustc paths and identities, host target, cargo home and target root; exports the `acacia_*` symbols on Linux and Windows |
 
 Test-side files: `tests/acceptance.rs` with `tests/acceptance/` and
-`tests/steps/` (the runner and step definitions), `tests/features/`,
-`tests/fixtures/` and `tests/integration/`.
+`tests/steps/` (the runner and step definitions), `tests/features/`, and
+`tests/fixtures/`.
 
 ## Key types
 
@@ -91,17 +90,11 @@ Test-side files: `tests/acceptance.rs` with `tests/acceptance/` and
   it, with authoring builds of the packages it serializes.
 - `default`: `harness`, `facade` and the engine package features, whose
   entries `just packages sync --write` generates.
-- `world-view-tests` and its per-package variants, `project-tests` and
-  `package-parity`: gate integration modules that drive a live editor host,
-  package editors or projects.
 
 ## Testing
 
 - `src/tests/`: bounded reads and wasm, host probes, executable artifacts,
   fixtures, and scenario adapters, oracles, and drivers.
-- `tests/integration/`: cross-package modules no area integration crate
-  owns. The shared editor registry setup lives in `acacia-editor-test-support`
-  (`tests/support/editor_registry.rs`).
 - No verifier step builds or runs the crate or
   `acacia-acceptance-native-script-probe`: both are in acacia-dev-catalog's
   `EXCLUDED_PACKAGES` until the suite's redesign is decided.
