@@ -153,6 +153,7 @@ members = [
     "crates/acacia-editor-theme",
     "crates/acacia-editor",
     "crates/acacia-editor-cdylib",
+    "crates/acacia-editor-integration",
     "crates/acacia-editor-test-support",
     "crates/acacia-editor-manifest",
     "crates/acacia-editor-mcp",
