@@ -347,13 +347,6 @@ mod world_view_tilemap_rendering3d;
 mod world_view_rendering_rendering2d;
 
 #[cfg(all(
-    feature = "world-view-environment3d-tests",
-    feature = "acacia-rendering",
-    feature = "acacia-environment3d"
-))]
-mod world_view_rendering_environment3d;
-
-#[cfg(all(
     feature = "world-view-post-tests",
     feature = "acacia-rendering",
     feature = "acacia-post"

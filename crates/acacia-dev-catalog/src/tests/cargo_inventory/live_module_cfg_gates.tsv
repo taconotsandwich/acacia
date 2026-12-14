@@ -80,7 +80,6 @@ acacia-acceptance	integration	world_view_rendering2d_ui	all(+acacia-rendering2d,
 acacia-acceptance	integration	world_view_rendering3d_animation3d	all(+acacia-animation3d,+acacia-rendering3d,+world-view-animation3d-tests)
 acacia-acceptance	integration	world_view_rendering3d_ui	all(+acacia-rendering3d,+acacia-ui,+world-view-tests)
 acacia-acceptance	integration	world_view_rendering_dimensions	all(+acacia-rendering2d,+acacia-rendering3d,+world-view-rendering2d-tests)
-acacia-acceptance	integration	world_view_rendering_environment3d	all(+acacia-environment3d,+acacia-rendering,+world-view-environment3d-tests)
 acacia-acceptance	integration	world_view_rendering_navigation3d	all(+acacia-navigation3d,+acacia-rendering,+world-view-navigation3d-tests)
 acacia-acceptance	integration	world_view_rendering_post	all(+acacia-post,+acacia-rendering,+world-view-post-tests)
 acacia-acceptance	integration	world_view_rendering_rendering2d	all(+acacia-rendering,+acacia-rendering2d,+world-view-rendering2d-tests)

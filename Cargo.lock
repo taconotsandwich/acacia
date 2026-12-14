@@ -2709,12 +2709,17 @@ name = "acacia-environment3d-editor"
 version = "0.1.0"
 dependencies = [
  "acacia-app",
+ "acacia-editor",
  "acacia-editor-host",
  "acacia-editor-protocol",
+ "acacia-editor-shaders",
  "acacia-environment",
+ "acacia-material",
  "acacia-node",
+ "acacia-render",
  "acacia-rendering-editor",
  "acacia-rendering3d-editor",
+ "glam 0.34.2",
 ]
 
 [[package]]
