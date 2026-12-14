@@ -1,8 +1,7 @@
 use std::{
     io::{Read, Write},
     path::{Path, PathBuf},
-    process::ChildStdout,
-    sync::{Mutex, mpsc},
+    sync::{Arc, Mutex, mpsc},
 };
 
 use acacia_asset::{ImportProgressUpdate, ImportTarget, ImporterCatalog, ImporterRequest, ImporterResponse};
@@ -13,7 +12,6 @@ use acacia_import_protocol::{
 };
 
 use super::super::process_error::{InvocationError, WorkerStartupError, WorkerTransportError};
-use super::SharedStdin;
 
 pub(super) enum DriverCommand {
     Invoke {
@@ -38,8 +36,8 @@ pub(super) enum InvocationEvent {
     reason = "driver ownership is explicit at its spawn boundary"
 )]
 pub(super) fn run_driver(
-    stdin: SharedStdin,
-    mut stdout: ChildStdout,
+    stdin: Arc<Mutex<impl Write>>,
+    mut stdout: impl Read,
     commands: mpsc::Receiver<DriverCommand>,
     startup: mpsc::SyncSender<Result<ImporterCatalog, WorkerStartupError>>,
     executable: PathBuf,
@@ -57,8 +55,14 @@ pub(super) fn run_driver(
         &initialization,
         expected_build_identity,
     );
-    let ready = catalog.is_ok();
-    if startup.send(catalog).is_err() || !ready {
+    if catalog.is_err() {
+        // Disconnect the command channel before reporting startup failure so
+        // callers synchronized on `startup` observe the closed driver without racing.
+        drop(commands);
+        let _ = startup.send(catalog);
+        return;
+    }
+    if startup.send(catalog).is_err() {
         return;
     }
     let mut next_request_id = 1;
@@ -188,7 +192,7 @@ pub(super) fn cancel_protocol(stdin: &Mutex<impl Write>, request_id: u64) -> Res
 
 fn startup_handshake(
     stdin: &Mutex<impl Write>,
-    stdout: &mut ChildStdout,
+    stdout: &mut impl Read,
     executable: &Path,
     process_id: u32,
     token: &SessionToken,

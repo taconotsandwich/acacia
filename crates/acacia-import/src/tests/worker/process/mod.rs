@@ -1,5 +1,7 @@
+use std::io::Cursor;
+use std::path::PathBuf;
 use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
-use std::sync::{Mutex, mpsc};
+use std::sync::{Arc, Mutex, mpsc};
 use std::time::{Duration, Instant};
 
 use acacia_asset::{
@@ -8,13 +10,14 @@ use acacia_asset::{
     ImporterSettings, hash_file,
 };
 use acacia_import_protocol::{
-    CoordinatorFrame, ImporterInvocation, SessionToken, WorkerFrame, WorkerInitialization, read_worker_frame,
-    read_worker_hello, write_coordinator_frame, write_session_token, write_worker_frame,
+    CoordinatorFrame, ImporterInvocation, SessionToken, WorkerFrame, WorkerHello, WorkerInitialization, WorkerReady,
+    read_worker_frame, read_worker_hello, write_coordinator_frame, write_session_token, write_worker_frame,
+    write_worker_hello,
 };
 
 use super::{
-    InvocationError, InvocationEvent, ProcessRetirement, WorkerProcess, WorkerStartupError, WorkerTransportError,
-    invoke_protocol,
+    DriverCommand, InvocationError, InvocationEvent, ProcessRetirement, WorkerProcess, WorkerStartupError,
+    WorkerTransportError, invoke_protocol, run_driver,
 };
 use crate::test_support::fixture_worker_path;
 
@@ -175,6 +178,50 @@ fn worker_reads_its_session_token_from_stdin_before_the_hello() {
         .unwrap();
     drop(stdin);
     assert!(!child.wait().unwrap().success());
+}
+
+#[test]
+fn dropped_startup_receiver_stops_driver_while_the_command_sender_remains_open() {
+    let token = SessionToken::new([1; 32]);
+    let process_id = 42;
+    let build_identity = "test-worker";
+    let initialization = initialization();
+    let mut worker_output = Vec::new();
+    write_worker_hello(&mut worker_output, &WorkerHello::new(token.clone(), process_id)).unwrap();
+    let ready = WorkerReady::new(ImporterCatalog::new(Vec::new()).unwrap(), build_identity).unwrap();
+    write_worker_frame(&mut worker_output, &WorkerFrame::Ready(ready)).unwrap();
+    let stdin = Arc::new(Mutex::new(Vec::new()));
+    let stdout = Cursor::new(worker_output);
+    let (commands_tx, commands_rx) = mpsc::channel();
+    let (startup_tx, startup_rx) = mpsc::sync_channel(1);
+    drop(startup_rx);
+    let driver = std::thread::spawn(move || {
+        run_driver(
+            stdin,
+            stdout,
+            commands_rx,
+            startup_tx,
+            PathBuf::from("ready-worker"),
+            process_id,
+            token,
+            initialization,
+            build_identity.into(),
+        );
+    });
+    let (reply_tx, reply_rx) = mpsc::sync_channel(1);
+    drop(reply_rx);
+    driver.join().unwrap();
+    let accepted_command = commands_tx
+        .send(DriverCommand::Invoke {
+            importer_id: "test-importer".into(),
+            request: Box::new(ImporterRequest::ValidateSettings(ImportValidateSettingsRequest {
+                settings: ImporterSettings::empty(),
+            })),
+            target: ImportTarget::default(),
+            reply: reply_tx,
+        })
+        .is_ok();
+    assert!(!accepted_command, "dropped startup receiver kept accepting commands");
 }
 
 fn ready_worker(initialization: &WorkerInitialization) -> (Child, ChildStdin, ChildStdout) {
