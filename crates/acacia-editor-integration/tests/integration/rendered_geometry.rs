@@ -133,6 +133,7 @@ fn scratch_project(packages: &[&str]) -> tempfile::TempDir {
         project_manifest("render-test", packages),
     )
     .expect("write project manifest");
+    acacia_editor_runtime::test_support::publish_empty_editor_imports(project.path());
     project
 }
 

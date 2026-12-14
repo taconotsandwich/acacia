@@ -133,6 +133,7 @@ fn a_new_default_template_project_enters_headless_play() {
         },
     )
     .unwrap();
+    acacia_editor_runtime::test_support::publish_empty_editor_imports(&project);
     let source = std::fs::read_to_string(project.join("assets/worlds/main.acacia")).unwrap();
     let world = acacia_node::parse_node_file(&source).unwrap();
 
