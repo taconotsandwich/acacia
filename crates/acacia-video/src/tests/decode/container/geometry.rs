@@ -176,3 +176,19 @@ fn zero_pixel_width_rejects_geometry() {
     let geometry = parse(&bytes, bytes.len()).expect("fallback geometry returns default");
     assert_eq!(geometry.rotation, Rotation::None);
 }
+
+#[test]
+fn trailing_empty_element_at_parent_end_preserves_video_geometry() {
+    let bytes = matroska(&[
+        uint(PIXEL_WIDTH, 64),
+        uint(PIXEL_HEIGHT, 64),
+        uint(DISPLAY_WIDTH, 128),
+        uint(DISPLAY_HEIGHT, 64),
+        element(&[0xec], &[]),
+    ]);
+
+    let geometry = parse(&bytes, bytes.len()).expect("the test header has a video track");
+
+    assert_eq!(geometry.pixel_aspect_ratio, 2.0);
+    assert_eq!(geometry.rotation, Rotation::None);
+}

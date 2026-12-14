@@ -409,3 +409,15 @@ fn the_end_of_the_stream_is_reported_the_same_way_every_time() {
         );
     }
 }
+
+#[test]
+fn the_backend_accepts_the_exact_maximum_pixel_budget() {
+    use crate::decode::limits::{MAX_HEIGHT, MAX_WIDTH};
+
+    let backend = Av1Backend;
+    let at_limit = DecodeRequest::new(VideoCodec::Av1, VideoContainer::WebM, MAX_WIDTH, MAX_HEIGHT);
+    assert!(
+        backend.probe(&at_limit).is_ok(),
+        "8K ({MAX_WIDTH}x{MAX_HEIGHT}) fits the runtime pixel limit"
+    );
+}

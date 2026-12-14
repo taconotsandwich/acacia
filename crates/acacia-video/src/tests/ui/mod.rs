@@ -533,6 +533,45 @@ fn clearing_one_transient_surface_releases_its_clip_when_another_uses_a_differen
     std::fs::remove_file(second).ok();
 }
 
+#[test]
+fn clearing_one_transient_surface_drops_its_file_watcher_while_another_stays_active() {
+    let first = RemoveOnDrop(write_temp_video("watched-release-first"));
+    let second = RemoveOnDrop(write_temp_video("watched-release-second"));
+    let first_src = first.0.to_string_lossy().into_owned();
+    let first_markup = format!("<div><Video src=\"{first_src}\"/></div>");
+    let second_markup = format!("<div><Video src=\"{}\"/></div>", second.0.to_string_lossy());
+    let (mut world, entity_one) = world_with_video(&first_markup);
+    let entity_two = world.spawn();
+    let second_canvas = build_canvas(&second_markup);
+    world
+        .get_resource_mut::<UiDocumentStore>()
+        .expect("document store")
+        .insert(entity_two, second_canvas);
+    acacia_ui_mount::systems::style::ui_style_resolution_system(&mut world);
+    update_until(&mut world, |world| {
+        let state = world.resource::<VideoState>();
+        state.sessions.len() == 2 && state.sessions.values().all(|session| session.clip().get().is_some())
+    });
+
+    set_video_src(&mut world, entity_one, "");
+    acacia_ui_mount::ui_extension_system(&mut world);
+
+    std::fs::write(&first.0, FULL_RANGE).expect("replace cleared source on disk");
+    set_video_src(&mut world, entity_one, &first_src);
+    acacia_ui_mount::ui_extension_system(&mut world);
+    let queued = world.resource::<VideoState>().events.len();
+    world.resource_mut::<VideoState>().events.drain_front(queued);
+
+    acacia_ui_mount::ui_extension_system(&mut world);
+    let events = &world.resource::<VideoState>().events;
+    assert!(
+        !events
+            .iter()
+            .any(|event| matches!(event.kind, VideoEventKind::SourceReplaced)),
+        "stale file watcher triggered a spurious reload: {events:?}"
+    );
+}
+
 include!("transport.rs");
 
 include!("lifecycle.rs");
