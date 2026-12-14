@@ -101,7 +101,7 @@ pub(super) const GROUPS: &[Group] = &[
         no_default_features: false,
         proofs: &[
             Proof {
-                name: "backend::group_proofs::contact_group_mapping",
+                name: "backend::builders::group_proofs::contact_group_mapping",
                 scope: "all four u32 masks; actual Rapier interaction groups and defaults",
             },
             Proof {
