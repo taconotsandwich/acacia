@@ -167,3 +167,8 @@ fn preflight_grants_host_capabilities_and_refuses_packages_the_image_lacks() {
         );
     }
 }
+
+#[test]
+fn managed_host_loaded_is_false_without_a_managed_runtime() {
+    assert!(!managed_host_loaded(&World::new()));
+}

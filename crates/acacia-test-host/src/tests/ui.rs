@@ -154,5 +154,32 @@ fn semantic_click_refuses_disabled_hidden_and_stale_elements() {
     );
 }
 
+#[test]
+fn scroll_action_resolves_pointer_move_and_scroll_command() {
+    let (world, aliases) = fixture(1.0);
+    let commands = resolve(
+        &world,
+        &aliases,
+        &UiTestTarget::fixture("Hud", "choice"),
+        UiTestAction::Scroll { x: 1.5, y: -3.0 },
+    )
+    .unwrap();
+    assert_eq!(
+        commands,
+        vec![
+            TestCommand::MovePointer {
+                window: 0,
+                x: 24.0,
+                y: 24.0,
+            },
+            TestCommand::Scroll {
+                window: 0,
+                x: 1.5,
+                y: -3.0,
+            },
+        ]
+    );
+}
+
 #[path = "ui_windows.rs"]
 mod windows;

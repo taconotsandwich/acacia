@@ -154,3 +154,35 @@ fn transfer_allows_exact_budget_and_rejects_one_byte_over() {
         .unwrap_err();
     assert!(error.message.contains("transfer budget"), "{error}");
 }
+
+#[test]
+fn read_at_exact_file_end_returns_empty_eof_chunk_and_past_end_fails() {
+    let mut remote = RemoteEvidence::new().unwrap();
+    let path = "/project/tests/baselines/case/exact.bin";
+    remote
+        .request(EvidenceRequest::Write {
+            path: path.into(),
+            offset: 0,
+            bytes: vec![1, 2, 3],
+        })
+        .unwrap();
+
+    let response = remote
+        .request(EvidenceRequest::Read {
+            path: path.into(),
+            offset: 3,
+        })
+        .unwrap();
+    assert!(matches!(
+        response,
+        EvidenceResponse::Chunk { ref bytes, eof: true } if bytes.is_empty()
+    ));
+
+    let error = remote
+        .request(EvidenceRequest::Read {
+            path: path.into(),
+            offset: 4,
+        })
+        .unwrap_err();
+    assert!(error.message.contains("exceeds file size"), "{error}");
+}
