@@ -692,3 +692,24 @@ fn section_enable_edits_during_play_reach_the_running_game() {
     );
     session.exit_play_mode().unwrap();
 }
+
+#[test]
+fn set_section_enabled_resolves_component_key_for_non_script_section() {
+    let mut session = lamp_session();
+    let target = inspector(&session).target.stamp;
+    let result = session.act_on_inspector_node(
+        &target,
+        InspectorNodeAction::SetSectionEnabled {
+            section: "acacia.test.Light",
+            enabled: false,
+        },
+    );
+    assert!(result.is_success(), "{}", result.message);
+    let section = session
+        .snapshot()
+        .inspector_sections
+        .into_iter()
+        .find(|section| section.component == "Light")
+        .unwrap();
+    assert!(!section.enabled);
+}

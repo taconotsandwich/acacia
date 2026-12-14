@@ -338,3 +338,20 @@ fn drop_zone_classifies_center_and_edges() {
     // A near-corner resolves to the single nearest edge.
     assert_eq!(drop_zone(0.1, 0.2), DropPosition::Edge(Side::Left));
 }
+
+#[test]
+fn normalize_clamps_out_of_range_selected_tab_to_last_tab() {
+    let mut tree = DockTree::new(DockNode::Leaf {
+        tabs: vec!["a".into(), "b".into()],
+        selected: 5,
+    });
+    tree.normalize();
+    assert_eq!(
+        tree.root,
+        DockNode::Leaf {
+            tabs: vec!["a".into(), "b".into()],
+            selected: 1,
+        }
+    );
+    assert!(tree.is_selected("b"));
+}

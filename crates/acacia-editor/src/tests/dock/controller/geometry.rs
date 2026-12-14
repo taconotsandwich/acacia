@@ -329,3 +329,29 @@ fn default_geometry_uses_296_1fr_340_and_grows_bottom_for_tall_panels() {
     state.resolve();
     assert!((leaf_height(&state, ASSETS) - registry::DEFAULT_BOTTOM_HEIGHT).abs() < 0.5);
 }
+
+#[test]
+fn default_geometry_uses_half_available_cap_below_minimum_center_width() {
+    let state = solved(Size { w: 208.0, h: 654.0 });
+    let center_width = state
+        .layout
+        .leaves
+        .iter()
+        .find(|leaf| leaf.tabs.iter().any(|tab| tab == VIEWPORT))
+        .unwrap()
+        .rect
+        .width;
+    assert!(
+        (center_width - 100.0).abs() < 0.5,
+        "expected half of available width (100px), got {center_width}"
+    );
+}
+
+#[test]
+fn leaf_rect_returns_solved_rect_for_valid_index_and_none_out_of_bounds() {
+    let state = solved(Size { w: 1280.0, h: 720.0 });
+    let first = state.layout.leaves[0].rect;
+    assert_eq!(state.leaf_rect(0), Some((first.x, first.y, first.width, first.height)));
+    assert!(first.width > 0.0 && first.height > 0.0);
+    assert_eq!(state.leaf_rect(state.layout.leaves.len()), None);
+}

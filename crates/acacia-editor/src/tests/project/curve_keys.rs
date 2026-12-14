@@ -164,3 +164,13 @@ fn only_known_modes_are_accepted() {
     apply(&mut document, &rules, CurveKeyEdit::Interpolation(String::new())).unwrap();
     assert!(document.get("interpolation").is_none());
 }
+
+#[test]
+fn index_equal_to_key_count_is_refused() {
+    let mut document: DocumentMut = "keyframes = [{ time = 0.0, value = 1.0 }, { time = 1.0, value = 2.0 }]\n"
+        .parse()
+        .unwrap();
+    let rules = rules(Some(CurveValueKind::Float), 0);
+    let err = apply(&mut document, &rules, CurveKeyEdit::Move { index: 2, time: 1.5 }).unwrap_err();
+    assert!(err.contains("no key 2"), "{err}");
+}

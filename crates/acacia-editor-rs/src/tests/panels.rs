@@ -267,3 +267,14 @@ fn overlay_registry_and_session_drop_run_registered_cleanups() {
     assert!(log.borrow().contains(&json!("deactivate")));
     KEPT.with(|kept| kept.borrow_mut().take());
 }
+
+#[test]
+fn overlay_registered_returns_sorted_overlay_declarations() {
+    let (session, _) = session(false);
+    assert_eq!(session.call("overlayRegistered", &Value::Null).unwrap(), json!([]));
+    session.call("command", &json!("menu:Tests/Register Panels")).unwrap();
+    let registered: Vec<EditorOverlayDeclaration> =
+        serde_json::from_value(session.call("overlayRegistered", &Value::Null).unwrap()).unwrap();
+    let ids: Vec<&str> = registered.iter().map(|entry| entry.id.as_str()).collect();
+    assert_eq!(ids, ["a", "b", "c"]);
+}

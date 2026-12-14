@@ -149,3 +149,13 @@ fn component_fields_degrade_to_raw_rows_without_manifest() {
         .expect("raw component row should be present");
     assert_eq!(raw.value, "1");
 }
+
+#[test]
+fn format_component_field_treats_nil_asset_id_json_as_empty_and_keeps_non_nil() {
+    let ty = FieldType::AssetRef { asset_type: None };
+    let nil_default = DescriptorValue::new(acacia_core::AssetId::NIL.to_string());
+    assert_eq!(format_component_field(&ty, None, Some(&nil_default)), "");
+    let valid_id = "11111111-1111-1111-1111-111111111111";
+    let valid_default = DescriptorValue::new(valid_id);
+    assert_eq!(format_component_field(&ty, None, Some(&valid_default)), valid_id);
+}

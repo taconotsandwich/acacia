@@ -544,3 +544,47 @@ fn importer_setting_keeps_its_catalog_widget_when_value_matches_an_asset_id() {
     assert_eq!(row.value.as_str(), asset_id);
     assert_eq!(row.raw_value.as_str(), "");
 }
+
+#[test]
+fn non_asset_camera_renderer_row_is_not_rewritten_as_camera_default() {
+    use acacia_api_desc::{ComponentCategory, ComponentClassification, ComponentDimension, DescriptorKey, FieldType};
+    use acacia_api_manifest::DescriptorManifest;
+
+    let mut descriptor = acacia_api_desc::component_descriptor!(
+        DescriptorKey::new("acacia.render3d.Camera3D").unwrap(),
+        "Camera3D",
+        "Camera 3D",
+        ComponentCategory::Rendering,
+        ComponentClassification::authoring(),
+        ComponentDimension::Requires3D,
+    );
+    descriptor.fields.push(acacia_api_desc::field_descriptor!(
+        "Renderer",
+        "Renderer",
+        FieldType::String
+    ));
+    let mut manifest = DescriptorManifest::new();
+    manifest.components.push(descriptor);
+
+    let mut camera = Node::new("cam-1", "Camera");
+    let mut table = acacia_binary::Table::new();
+    table.insert("Renderer".into(), acacia_binary::Value::String("Custom".into()));
+    camera
+        .components
+        .insert("Camera3D".into(), acacia_binary::Value::Table(table));
+
+    let mut state = crate::state::EditorState::default();
+    state.set_component_manifest(manifest);
+    state.set_nodes(vec![camera]);
+    state.select_node("cam-1");
+    let snapshot = state.snapshot();
+    let structure = crate::presentation::asset_structure::AssetStructurePanel::from_snapshot(&snapshot);
+    let panel = InspectorPanel::from_snapshot(&snapshot, &structure);
+    let row = panel
+        .rows
+        .iter()
+        .find(|row| row.component == "Camera3D" && row.field_key == "Renderer")
+        .unwrap();
+    assert_eq!(row.editor_kind.as_str(), "text");
+    assert_eq!(row.value.as_str(), "Custom");
+}

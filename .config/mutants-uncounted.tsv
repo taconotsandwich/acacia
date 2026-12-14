@@ -27,6 +27,7 @@ acacia-audio-voice	crates/acacia-audio-voice/src/stream/restart.rs:160:31: repla
 acacia-benchmark-support	crates/acacia-benchmark-support/src/instructions.rs:26:9: replace <impl Measurement for Instructions>::zero -> Duration with Default::default()	equivalent	Duration::default() is Duration::ZERO
 acacia-editor-play	crates/acacia-editor-play/src/backend.rs:66:9: replace PlayModeBackend::cursor -> PlayCursor with Default::default()	equivalent	the default body is PlayCursor::default()
 acacia-editor-protocol	crates/acacia-editor-protocol/src/viewport.rs:85:29: replace | with ^ in ToolModifiers::bits	equivalent	disjoint bits
+acacia-editor-rs	crates/acacia-editor-rs/src/session.rs:171:13: delete match arm "graphValidate" in EditorPluginSession::call	equivalent	inside a #[cfg(feature = "graph")] arm the gate's build drops; the per-function probe cannot see a statement-level cfg
 acacia-environment	crates/acacia-environment/src/atmosphere_luts/gpu.rs:243:31: replace | with ^ in uniform_buffer	equivalent	BufferUsages flags are disjoint bits, so | and ^ build the same mask
 acacia-environment	crates/acacia-environment/src/environment_capture.rs:198:64: replace - with / in EnvironmentCapture::prepare	device	past the early return only a GpuDevice prepares the capture
 acacia-environment	crates/acacia-environment/src/environment_capture/sh.rs:83:59: replace | with ^ in ShProjection::target	equivalent	BufferUsages flags are disjoint bits, so | and ^ build the same mask

@@ -95,3 +95,57 @@ fn host_selection_routes_round_trip_multi_selection() {
     let active = host.dispatch(EditorHostRequest::new("Acacia.Editor.World.Selection.Active"));
     assert_eq!(active.value, Some(EditorHostValue::Null));
 }
+
+#[test]
+fn send_input_and_pointer_validate_and_forward_string_or_list_arguments() {
+    let backend = crate::test_play_backend::Backend::default();
+    let inputs = backend.inputs();
+    let mut session = crate::test_play_backend::session(backend);
+    session.enter_play_mode().unwrap();
+    let mut host = EditorFixture::with_session(session);
+
+    let bad_keys = host.dispatch(
+        EditorHostRequest::new("Acacia.Editor.EditorApplication.SendInput")
+            .with_argument("keys", EditorHostValue::I64(42)),
+    );
+    let bad_keys_err = bad_keys.error.expect("non-string keys must be rejected");
+    assert_eq!(bad_keys_err.kind, EditorHostErrorKind::InvalidArguments);
+
+    let bad_buttons = host.dispatch(
+        EditorHostRequest::new("Acacia.Editor.EditorApplication.SendPointer")
+            .with_argument("x", EditorHostValue::F64(10.0))
+            .with_argument("y", EditorHostValue::F64(20.0))
+            .with_argument("buttons", EditorHostValue::Bool(true)),
+    );
+    let bad_buttons_err = bad_buttons.error.expect("non-string buttons must be rejected");
+    assert_eq!(bad_buttons_err.kind, EditorHostErrorKind::InvalidArguments);
+
+    let key_ok = host.dispatch(
+        EditorHostRequest::new("Acacia.Editor.EditorApplication.SendInput")
+            .with_argument("keys", EditorHostValue::String("Space".to_string())),
+    );
+    assert!(key_ok.is_success(), "SendInput failed: {key_ok:?}");
+
+    let ptr_ok = host.dispatch(
+        EditorHostRequest::new("Acacia.Editor.EditorApplication.SendPointer")
+            .with_argument("x", EditorHostValue::F64(10.0))
+            .with_argument("y", EditorHostValue::F64(20.0))
+            .with_argument(
+                "buttons",
+                EditorHostValue::List(vec![EditorHostValue::String("LeftButton".to_string())]),
+            ),
+    );
+    assert!(ptr_ok.is_success(), "SendPointer failed: {ptr_ok:?}");
+
+    assert_eq!(
+        *inputs.lock().unwrap(),
+        [
+            crate::play::PlayInput::Keys(vec!["Space".to_string()]),
+            crate::play::PlayInput::Pointer {
+                x: 10.0,
+                y: 20.0,
+                buttons: vec!["LeftButton".to_string()],
+            },
+        ]
+    );
+}

@@ -83,3 +83,13 @@ fn the_absent_value_removes_a_key_wherever_it_is_written() {
     assert!(removed.ends_with("name = \"Music\"\n"), "{removed}");
     assert_eq!(edited(text, "missing", absent()), text);
 }
+
+#[test]
+fn a_non_empty_array_of_tables_replaces_sections_as_sections() {
+    let text = edited(
+        "[[buses]]\nname = \"Music\"\n",
+        "buses",
+        DocumentEditOp::Set(acacia_binary::Value::Array(vec![table("name", "Voice")])),
+    );
+    assert_eq!(text.trim(), "[[buses]]\nname = \"Voice\"");
+}
