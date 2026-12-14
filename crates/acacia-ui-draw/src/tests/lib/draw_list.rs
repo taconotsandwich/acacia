@@ -18,3 +18,8 @@ pub(crate) fn draw_list_text_follows_the_element_font() {
 pub(crate) fn an_empty_list_clears_what_the_element_drew() {
     crate::test_support::draw_list::an_empty_list_clears_what_the_element_drew();
 }
+
+#[test]
+pub(crate) fn draw_list_text_wraps_within_positive_bounds_width() {
+    crate::test_support::draw_list::draw_list_text_wraps_within_positive_bounds_width();
+}

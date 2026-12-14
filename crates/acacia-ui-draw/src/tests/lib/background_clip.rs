@@ -389,3 +389,31 @@ fn background_shorthand_paints_every_layer_back_to_front() {
         .collect();
     assert_eq!(kinds, vec![BatchKind::Gradient, BatchKind::Image]);
 }
+
+#[test]
+fn a_gradient_aligned_on_one_axis_and_shifted_on_the_other_still_clips_to_its_box() {
+    let doc = panels_doc(&format!(
+        r#"<div style="
+            width: 100px;
+            height: 60px;
+            background-image: {TO_RIGHT};
+            background-size: 100% 100%;
+            background-position: 0px 20px;
+            background-repeat: no-repeat;
+        "></div>"#
+    ));
+    let (mut world, _entity) = input_canvas(&doc, 200, 200);
+    ui_paint_system(&mut world);
+
+    let list = world.resource::<UiDrawList>();
+    let grad_batch = list
+        .batches
+        .iter()
+        .find(|batch| batch.kind == BatchKind::Gradient)
+        .expect("gradient batch");
+    assert_eq!(
+        list.clips.rect(grad_batch.clip),
+        Some([0.0, 0.0, 100.0, 60.0]),
+        "a gradient shifted along one axis must still clip to its background box"
+    );
+}

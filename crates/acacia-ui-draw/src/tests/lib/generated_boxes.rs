@@ -139,3 +139,40 @@ fn pseudo_elements_paint_in_z_index_order_with_oof_hoisting_and_opacity() {
         "translucent generated box with text + background isolates into a group layer"
     );
 }
+
+#[test]
+fn visibility_hidden_generated_box_paints_nothing() {
+    let doc = r#"<html><head><style>
+        html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
+        #panel { width: 100px; height: 60px; }
+        #panel::before {
+            content: "";
+            display: block;
+            width: 20px;
+            height: 20px;
+            background-color: rgb(255, 0, 0);
+            filter: blur(4px);
+            visibility: hidden;
+        }
+    </style></head><body><div id="panel"></div></body></html>"#;
+    let (mut world, entity) = input_canvas(doc, 160, 160);
+    ui_paint_system(&mut world);
+
+    let panel = node_index(&world, entity, "#panel");
+    assert!(
+        canvas(&world, entity)
+            .generated
+            .get(panel, acacia_ui_style::PseudoElement::Before)
+            .is_some(),
+        "visibility:hidden generated box still exists in layout"
+    );
+    let draw_list = world.resource::<acacia_ui_paint::UiDrawList>();
+    assert!(
+        draw_list.rect_instances.is_empty(),
+        "visibility:hidden generated box must paint no rect"
+    );
+    assert!(
+        draw_list.layers.is_empty(),
+        "visibility:hidden generated box must emit no effect layer"
+    );
+}

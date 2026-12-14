@@ -301,3 +301,69 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
     assert_eq!(kinds, vec![BatchKind::Rect, BatchKind::Shadow]);
     assert_eq!(list.shadow_instances.len(), 1, "{:?}", list.shadow_instances);
 }
+
+#[test]
+fn outset_shadow_expansion_adds_spread_and_blur_falloff() {
+    let doc = r#"<html><head><style>
+html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
+#box { width: 80px; height: 60px; box-shadow: 0 0 4px 2px #0000ff; }
+</style></head><body><div id="box"></div></body></html>"#;
+    let (mut world, _entity) = input_canvas(doc, 160, 160);
+    ui_paint_system(&mut world);
+
+    let list = world.resource::<UiDrawList>();
+    assert_eq!(list.shadow_instances.len(), 1);
+    let shadow = list.shadow_instances[0];
+    assert_eq!(shadow.position, [-8.0, -8.0]);
+    assert_eq!(shadow.size, [96.0, 76.0]);
+}
+
+#[test]
+fn inset_shadow_extra_shifts_shape_inward_by_spread() {
+    let doc = r#"<html><head><style>
+html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relative; }
+#box { position: absolute; left: 20px; top: 10px; width: 80px; height: 60px;
+  box-shadow: inset 3px 2px 6px 5px #00ff00; }
+</style></head><body><div id="box"></div></body></html>"#;
+    let (mut world, _entity) = input_canvas(doc, 160, 160);
+    ui_paint_system(&mut world);
+
+    let list = world.resource::<UiDrawList>();
+    assert_eq!(list.shadow_instances.len(), 1);
+    let extra = list.shadow_extras.get(&0).expect("inset shadow extra");
+    assert_eq!(extra.shape_rect, [28.0, 17.0, 70.0, 50.0]);
+    assert_eq!(extra.clip_rect, [20.0, 10.0, 80.0, 60.0]);
+}
+
+#[test]
+fn multi_fragment_inline_outset_shadow_recovers_fragment_bounds_on_replay() {
+    let doc = r#"<html><head><style>
+html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
+#wrap { display: block; width: 90px; font-size: 16px; line-height: 20px; }
+#tag { box-shadow: 0 0 4px #000000; }
+</style></head><body><div id="wrap"><span id="tag">first second third fourth</span></div></body></html>"#;
+    let (mut world, _entity) = input_canvas(doc, 200, 200);
+    ui_paint_system(&mut world);
+
+    let list = world.resource::<UiDrawList>();
+    assert!(
+        list.shadow_instances.len() >= 2,
+        "wrapping inline span emits one shadow per line fragment: {:?}",
+        list.shadow_instances
+    );
+    for (idx, shadow) in list.shadow_instances.iter().enumerate() {
+        let extra = list.shadow_extras.get(&idx).expect("fragment shadow extra");
+        assert!(
+            (extra.clip_rect[0] - (shadow.position[0] + 6.0)).abs() < 1e-4,
+            "fragment {idx} clip x {} should recover 6px blur expansion from {}",
+            extra.clip_rect[0],
+            shadow.position[0]
+        );
+        assert!(
+            (extra.clip_rect[2] - (shadow.size[0] - 12.0)).abs() < 1e-4,
+            "fragment {idx} clip width {} should recover 12px blur expansion from {}",
+            extra.clip_rect[2],
+            shadow.size[0]
+        );
+    }
+}

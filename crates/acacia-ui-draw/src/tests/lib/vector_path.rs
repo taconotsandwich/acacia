@@ -109,3 +109,29 @@ svg { display: block; width: 40px; height: 40px; }
         "universal CSS rule `*` must beat presentation attribute `fill`"
     );
 }
+
+#[test]
+fn svg_viewbox_centers_narrow_content_horizontally_when_height_constrained() {
+    let doc = r##"<html><head><style>
+html, body { margin: 0; width: 100%; height: 100%; }
+svg { display: block; width: 100px; height: 100px; }
+</style></head><body>
+<svg viewBox="0 0 10 20"><rect x="0" y="0" width="10" height="20" fill="#00ff00"></rect></svg>
+</body></html>"##;
+    let (mut world, _entity) = super::input_canvas(doc, 200, 200);
+    super::ui_paint_system(&mut world);
+
+    let list = world.resource::<super::UiDrawList>();
+    let bounds = crate::path::bounds(&list.path_vertices).expect("rect path bounds");
+    // 10x20 viewBox inside 100x100 viewport scales by 5x -> 50x100 centered at x=25 (+ 1px AA fringe).
+    assert!(
+        (bounds[0] - 24.5).abs() <= 1.0,
+        "expected centered x near 24.5, got {}",
+        bounds[0]
+    );
+    assert!(
+        (bounds[2] - 51.0).abs() <= 2.0,
+        "expected width near 51, got {}",
+        bounds[2]
+    );
+}

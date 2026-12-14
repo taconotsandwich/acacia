@@ -147,3 +147,42 @@ fn a_mounted_canvas_is_drawn_only_by_the_host_it_names() {
         "and not by the other host"
     );
 }
+
+#[test]
+fn mounted_canvases_receive_distinct_document_and_popup_layers() {
+    let mut world = World::new();
+    world.register_component::<UICanvas>("UICanvas");
+    world.register_component::<UICanvasMount>("UICanvasMount");
+    world.insert_resource(acacia_window::Windows::from_primary(window()));
+    world.insert_resource(window());
+    world.insert_resource(UiFrameContext::default());
+    world.insert_resource(UiDocumentStore::new());
+    world.insert_resource(UiDrawList::new());
+    world.insert_resource(UiOverlayDrawList::new());
+    world.insert_resource(UiScreenCameraDrawList::new());
+    world.insert_resource(UiWorldSpaceDrawList::new());
+    let host = world.spawn();
+    world.add_component(host, overlay(HOST_DOC));
+    frame(&mut world);
+
+    let panel = world
+        .resource::<UiDocumentStore>()
+        .get(host)
+        .and_then(|state| state.element_handle("panel"))
+        .expect("the host holds the panel");
+    let child = world.spawn();
+    world.add_component(child, overlay(CHILD_DOC));
+    world.add_component(child, UICanvasMount { host, element: panel });
+    frame(&mut world);
+
+    let layers = world
+        .resource::<UiDocumentStore>()
+        .get(child)
+        .and_then(|state| state.mount)
+        .and_then(|mount| mount.layers)
+        .expect("mounted canvas records its document and popup layers");
+    assert_eq!(
+        layers,
+        acacia_ui_mount::systems::mount::MountLayers { document: 0, popups: 1 }
+    );
+}

@@ -90,3 +90,29 @@ pub fn an_empty_list_clears_what_the_element_drew() {
     let element = state.element_handle("draw").unwrap();
     assert_eq!(presentation_draw_list(state, element), Ok(Vec::new()));
 }
+
+/// Text items with a positive bounds width wrap across lines at that width.
+pub fn draw_list_text_wraps_within_positive_bounds_width() {
+    let (mut world, entity) = input_canvas(DOC, 200, 200);
+    let items = vec![item(UiDrawKind::Text, [0.0, 0.0, 24.0, 0.0], WHITE, "alpha beta gamma")];
+    assert_eq!(replace(&mut world, entity, "draw", items), Ok(true));
+    ui_paint_system(&mut world);
+
+    let store = world.resource::<UiDocumentStore>();
+    let state = store.get(entity).unwrap();
+    let node = state.dom().query_selector("#draw").unwrap();
+    let list = state
+        .view()
+        .live_node(node)
+        .unwrap()
+        .state()
+        .draw_list
+        .as_deref()
+        .unwrap();
+    let shaped = list.shapes.as_ref().unwrap().text[0].as_ref().unwrap();
+    assert!(
+        shaped.lines.len() > 1,
+        "a positive bounds width should wrap draw-list text across multiple lines, got {} line(s)",
+        shaped.lines.len()
+    );
+}
