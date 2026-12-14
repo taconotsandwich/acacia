@@ -515,6 +515,7 @@ _lint-editor *args:
         --features acacia-editor-integration/acacia-timeline \
         --features acacia-editor-integration/acacia-tweening \
         --features acacia-editor-integration/acacia-ui \
+        --features acacia-editor-integration/acacia-video \
         --features acacia-editor-integration/acacia-water \
         --features acacia-editor-integration/acacia-window \
         --features acacia-play-child/play-backend \

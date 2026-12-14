@@ -44,6 +44,7 @@ Package: none. Zone: dev.
 | `tests/integration/tilemap_palette.rs` | Tilemap 3D palette overlay scrolling and brush activation |
 | `tests/integration/timeline_animation3d` | Timeline selection exclusion and scrub preview rules with 3D clips |
 | `tests/integration/ui_ux_snapshots` | UI document route, structure, and style UX `insta` snapshots |
+| `tests/integration/ui_video_source.rs` | UI authoring markup, component expansion, and `<video>` element compilation |
 
 ## Key types
 
@@ -92,7 +93,7 @@ None.
 ## Testing
 
 - One integration test target, `tests/integration/main.rs`, hosting
-  twenty-seven feature-gated suites.
+  twenty-eight feature-gated suites.
 - `src/lib.rs` sets `doctest = false`.
 - Verifier coverage spans `breadth.acacia-editor-integration`,
   `breadth.acacia-editor-integration.core-vertical`,

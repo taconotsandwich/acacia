@@ -120,20 +120,19 @@ only tests call `install_backends`, so playback decodes with rav1d.
   clock. `acacia-runtime` and `acacia` take the defaults; among the video
   crates only `acacia-video-import` (`audio`) and `acacia-video-editor`'s
   `world-view` (both) turn them on.
-- `authoring`: the data-only `authoring` module, for
-  `acacia-video-editor`, `acacia-video-import` and `acacia-dev-docs`.
+- `authoring`: the data-only `authoring` module, for `acacia-video-editor`,
+  `acacia-video-import`, `acacia-dev-docs` and `acacia-editor-integration`.
 - `benchmarks`, `counter-benchmarks`: `workloads` and the examples
   `benchmarks.toml` runs; the second adds a measuring global allocator.
 
 ## Testing
 
 - `src/tests/` mirrors the modules; `src/tests/decode/av1` checks fixture
-  hashes against `src/decode/fixtures/manifest.json`. `stress_soak` runs
-  the generator from `ACACIA_VIDEO_FIXTURE_GENERATOR_PATH` with `--large`.
-  `tests/installed_backends.rs` and `tests/late_backend_install.rs` are
-  binaries of their own because installation is process-wide.
-- `tests/integration/`: authoring manifest; `ui_video_source` (`ui`) tests UI
-  authoring and `<video>` compilation; `#[ignore]`d `video_presentation` (`ui`).
+  hashes against `src/decode/fixtures/manifest.json`. `stress_soak` runs the
+  generator at `ACACIA_VIDEO_FIXTURE_GENERATOR_PATH` with `--large`.
+  `tests/installed_backends.rs` and `tests/late_backend_install.rs` are own
+  binaries because installation is process-wide.
+- `tests/integration/`: authoring manifest and `#[ignore]`d `video_presentation` (`ui`).
 - `src/decode/fixtures/`: the WebM matrix, its rav1d `references` and
   the importer's `author` media, written by `acacia-video-fixtures`, and
   two committed MP4 clips in `contracts`.

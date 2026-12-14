@@ -4,8 +4,6 @@
 #![cfg(any(feature = "authoring", feature = "ui"))]
 
 #[cfg(feature = "ui")]
-mod ui_video_source;
-#[cfg(feature = "ui")]
 mod video_presentation;
 
 use acacia_ui_api::UiAuthoringEntryKind;
