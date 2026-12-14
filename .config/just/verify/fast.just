@@ -164,6 +164,13 @@ fast-cli-import-workflows: import-fixture-worker
 fast-cli-persistence: import-fixture-worker
     cargo test --no-fail-fast --locked -p acacia-cli --no-default-features --features build,acacia-persistence,scripting-rs --test integration -- persistence:: --ignored --nocapture
 
+# CLI Rust-only managed-SDK absence-boundary test
+[private, group("fast")]
+[metadata("id=fast.cli-managed-sdk", "timeout=1200", "host=dev-only-host", "kind=libtest", "resource=acacia-cli-bin", "packages=acacia-script-rs")]
+[metadata("fixtures=import-worker")]
+fast-cli-managed-sdk: import-fixture-worker
+    cargo test --no-fail-fast --locked -p acacia-cli --no-default-features --features build,scripting-rs --test integration -- managed_sdk:: --ignored --nocapture
+
 # ECS ordinary tests
 [private, group("fast")]
 [metadata("id=fast.ecs-tests", "timeout=900", "host=any", "kind=libtest")]
@@ -324,6 +331,12 @@ fast-runtime-plugin-embedded-host:
 [metadata("id=fast.editor-runtime-plugin-embedded-host", "timeout=900", "host=dev-only-host")]
 fast-editor-runtime-plugin-embedded-host:
     cargo check -p acacia-editor-runtime --features acacia-runtime/native-plugin-embedded --locked
+
+# Acacia facade crate isolation, surface, and dual-dimension physics tests
+[private, group("fast")]
+[metadata("id=fast.rust-facade", "timeout=1800", "host=dev-only-host", "kind=libtest", "packages=every")]
+fast-rust-facade:
+    cargo test --no-fail-fast --locked -p acacia --no-default-features --test integration -- rust_facade:: --ignored --nocapture
 
 # editor application library tests
 [private, group("fast")]

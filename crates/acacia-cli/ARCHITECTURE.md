@@ -36,8 +36,7 @@ Package: none. Zone: tooling.
 - `Commands`: the top-level subcommands; feature-gated variants exist
   only when their feature is on, so a minimal build parses fewer
   commands rather than failing at run time.
-- `CliError`: every command returns it; `main` prints `error: ...` and
-  exits with failure.
+- `CliError`: every command returns it; `main` prints `error: ...` and fails.
 - `Input`: what a command reads, a `File` (watched through its parent
   directory, since editors save by replacing) or a `Tree`.
 
@@ -56,9 +55,8 @@ Package: none. Zone: tooling.
    `DEFAULT_REGISTRY_URL` and writes it, then checks out each entry not
    under a local override. `add`, `remove` and `update` edit `acacia.toml`
    and the lockfile, then install.
-4. A `--watch` run re-executes the same command line without the flag as
-   a child in its own process group, stops it when an input changes, and
-   starts it again.
+4. A `--watch` run re-executes its command line without the flag as a
+   child in its own process group, restarting it when an input changes.
 
 ## Invariants and decisions
 
@@ -119,10 +117,11 @@ Package: none. Zone: tooling.
 - `tests/integration/` is one binary: `command_output` (help, version, check,
   doctor, trace, watch), `build_requests` (invalid build/host rejection),
   `editor_sessions` (`reviewed.rs` drives `tests/fixtures/editor_authoring`),
-  `project_test_process`, `network_manifest`, `net_impairment_readiness`,
-  `pkg_install`. Ignored, run by step: `import_workflows`, `persistence` via
-  `cli_support`, `linux_editor_hierarchy` (virtual KWin Wayland + EIS),
-  `android_export`, `ios_export`, `linux_export`, `web_export` via
+  `managed_sdk` (C# package SDK pin), `project_test_process`,
+  `network_manifest`, `net_impairment_readiness`, `pkg_install`. Ignored, run
+  by step: `import_workflows`, `persistence` via `cli_support`,
+  `managed_sdk::rust_inert`, `linux_editor_hierarchy` (virtual KWin Wayland +
+  EIS), `android_export`, `ios_export`, `linux_export`, `web_export` via
   `export_support`, `nostd_export`, `server_images`.
 - `tests/backend_conformance.rs` and `tests/net_impairment.rs` (Linux
   x86_64, `acacia-rendering`, ignored) launch products through
@@ -132,13 +131,14 @@ Package: none. Zone: tooling.
   the network benchmark.
 - Steps: `breadth.acacia-cli`, `breadth.acacia-cli.editor-sessions`,
   `fast.cli-command-output`, `fast.cli-bake-lighting`, `fast.cli-import-workflows`,
-  `fast.cli-persistence`, `fast.test-framework-cli`, `fast.test-framework-cli-process`,
-  `release.cli-minimal-build`, `release.cli-default-build`, `release.cli-full-build`,
-  `isolation.cli-nostd-export`, `dogfood.backend-conformance`, `android.cli-export`,
-  `android.cli-export-device`, `ios.cli-export`, `linux.cli-export`,
-  `linux.editor-hierarchy`, `web.cli-export`, `formal.reachability.benchmark-workloads`,
-  `net.server-base-images`, `net.image-publish`, `net.server-images`, `net.kubernetes`,
-  `net.impairment`, `acceptance.fixture-acacia-cli`.
+  `fast.cli-managed-sdk`, `fast.cli-persistence`, `fast.test-framework-cli`,
+  `fast.test-framework-cli-process`, `release.cli-minimal-build`,
+  `release.cli-default-build`, `release.cli-full-build`, `isolation.cli-nostd-export`,
+  `dogfood.backend-conformance`, `android.cli-export`, `android.cli-export-device`,
+  `ios.cli-export`, `linux.cli-export`, `linux.editor-hierarchy`, `web.cli-export`,
+  `formal.reachability.benchmark-workloads`, `net.server-base-images`,
+  `net.image-publish`, `net.server-images`, `net.kubernetes`, `net.impairment`,
+  `acceptance.fixture-acacia-cli`.
 
 ## Entry points
 
