@@ -1,1 +1,27 @@
-//! Cross-package rendering and shader integration suites.
+//! Cross-package rendering, post-processing, UI overlay, particle dimension,
+//! and shader scene integration suites.
+
+#[cfg(feature = "acacia-rendering")]
+#[path = "../../../acacia-shader-test-support/src/fixtures/capture_outputs.rs"]
+mod capture_outputs;
+#[cfg(feature = "acacia-rendering3d")]
+#[path = "../../../acacia-shader-test-support/src/fixtures/lighting.rs"]
+mod lighting;
+#[cfg(any(feature = "acacia-rendering3d", feature = "acacia-tilemap"))]
+mod shader_scenes;
+#[cfg(feature = "acacia-rendering3d")]
+#[path = "../../../acacia-shader-test-support/src/fixtures/uniform_sky.rs"]
+mod uniform_sky;
+
+#[cfg(all(
+    feature = "acacia-rendering2d",
+    feature = "acacia-rendering3d",
+    feature = "acacia-ui"
+))]
+mod authored_merge;
+#[cfg(all(feature = "acacia-particles2d", feature = "acacia-particles3d"))]
+mod particle_dimensions;
+#[cfg(all(feature = "acacia-rendering2d", feature = "acacia-post"))]
+mod post_2d_chain;
+#[cfg(all(feature = "acacia-rendering3d", feature = "acacia-ui"))]
+mod post_3d_chain;

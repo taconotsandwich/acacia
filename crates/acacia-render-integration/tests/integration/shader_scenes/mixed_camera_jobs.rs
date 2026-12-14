@@ -264,6 +264,7 @@ fn a_camera2d_draws_over_or_clears_the_camera3d_it_follows() {
     );
 }
 
+#[cfg(feature = "acacia-lighting2d")]
 #[test]
 fn a_lit_camera2d_draws_over_or_clears_the_camera3d_it_follows() {
     let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {

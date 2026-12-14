@@ -28,6 +28,7 @@ mod shadow_clearing;
 #[cfg(feature = "acacia-terrain3d")]
 mod terrain_shadows;
 
+#[cfg(feature = "acacia-terrain3d")]
 fn configure_shadows(app: &mut App, gpu: &GpuDevice, config: acacia_light3d::ShadowConfig) {
     let model_layout = app
         .world

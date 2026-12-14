@@ -1,6 +1,8 @@
 //! Linear-HDR physical profile/support and edge controls through the real scene pass.
+#[cfg(feature = "acacia-tilemap")]
 pub mod matrix;
 mod probe;
+#[cfg(feature = "acacia-tilemap")]
 pub mod quality;
 mod scene;
 pub mod transmission;

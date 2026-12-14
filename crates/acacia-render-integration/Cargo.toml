@@ -70,6 +70,7 @@ acacia-ui = [
     "dep:acacia-ui-text",
     "acacia-render2d?/ui-integration",
     "acacia-ui/authoring",
+    "acacia-ui-paint/shader-authoring",
     "acacia-vfx?/ui",
 ]
 acacia-rendering2d = [
@@ -115,11 +116,13 @@ acacia-terrain3d = [
     "dep:acacia-terrain",
     "acacia-terrain/terrain3d",
     "acacia-terrain/render-3d",
+    "acacia-terrain/shader-authoring",
 ]
 acacia-environment3d = [
     "acacia-rendering3d",
     "dep:acacia-environment",
     "acacia-environment/runtime-render",
+    "acacia-environment/shader-authoring",
 ]
 acacia-particles2d = [
     "acacia-rendering2d",

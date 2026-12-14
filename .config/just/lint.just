@@ -344,6 +344,17 @@ _lint-runtime *args:
         --features acacia-post/post3d \
         --features acacia-post/shader-authoring \
         --features acacia-render/shader-authoring \
+        --features acacia-render-integration/acacia-animation3d \
+        --features acacia-render-integration/acacia-cloth \
+        --features acacia-render-integration/acacia-particles2d \
+        --features acacia-render-integration/acacia-particles3d \
+        --features acacia-render-integration/acacia-post \
+        --features acacia-render-integration/acacia-rendering \
+        --features acacia-render-integration/acacia-rendering2d \
+        --features acacia-render-integration/acacia-rendering3d \
+        --features acacia-render-integration/acacia-tilemap \
+        --features acacia-render-integration/acacia-ui \
+        --features acacia-render-integration/gpu-timings \
         --features acacia-render2d/lighting-2d \
         --features acacia-render2d/render \
         --features acacia-render2d/shader-authoring \

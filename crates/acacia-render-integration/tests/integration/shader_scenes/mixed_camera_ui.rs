@@ -17,6 +17,7 @@ use super::mixed_camera_jobs::{
 };
 
 mod formats;
+#[cfg(feature = "acacia-particles2d")]
 mod ui_particles;
 mod ui_sort_interleaving;
 

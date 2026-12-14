@@ -21,7 +21,7 @@ use super::render2d_frame::tilemap_app;
 mod lighting;
 #[cfg(feature = "acacia-post")]
 mod post_chain;
-#[cfg(all(feature = "acacia-particles2d", feature = "acacia-rendering3d"))]
+#[cfg(all(feature = "acacia-particles2d", feature = "acacia-particles3d"))]
 mod vfx;
 
 const RED: [f32; 4] = [1.0, 0.0, 0.0, 1.0];
