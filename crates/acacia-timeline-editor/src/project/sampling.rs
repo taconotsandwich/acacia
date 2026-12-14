@@ -552,3 +552,7 @@ pub(crate) fn apply_timeline_sample(scene: &mut NodeFile, edits: &[TimelineSampl
         }
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/project_sampling.rs"]
+mod tests;

@@ -1,8 +1,8 @@
 use acacia_core::AssetId;
 use acacia_core::DiagnosticSeverity;
 use acacia_graph::{
-    ConnectionDecision, ConnectionEnd, GraphAssetValue, GraphDiagnostics, GraphDocument, GraphElementId,
-    GraphSchemaProvider, GraphValue, NodeId, PortId,
+    ConnectionDecision, ConnectionEnd, GraphAssetValue, GraphCapabilities, GraphDiagnostics, GraphDocument,
+    GraphElementId, GraphSchemaProvider, GraphValue, NodeId, PortId,
 };
 
 use super::super::keys::key_ref;
@@ -338,5 +338,39 @@ fn choice_properties_default_to_their_first_choice() {
     assert_eq!(
         completion.default_value,
         Some(GraphValue::Enum(key_ref(Keys::COMPLETION_REPEAT).key))
+    );
+}
+
+#[test]
+fn schema_advertises_groups_and_notes_capabilities() {
+    let schema = BehaviorGraphSchema::new(BehaviorTaskCatalog::absent()).schema();
+    assert_eq!(
+        schema.capabilities,
+        GraphCapabilities::GROUPS | GraphCapabilities::NOTES
+    );
+}
+
+#[test]
+fn transition_edge_schema_exposes_all_transition_properties() {
+    let schema = BehaviorGraphSchema::new(BehaviorTaskCatalog::absent()).schema();
+    let edge = schema
+        .edges
+        .iter()
+        .find(|edge| edge.reference == key_ref(Keys::EDGE_TRANSITION))
+        .expect("transition edge descriptor");
+    let keys: Vec<&str> = edge
+        .properties
+        .iter()
+        .map(|property| property.reference.key.as_str())
+        .collect();
+    assert_eq!(
+        keys,
+        [
+            Keys::PROPERTY_CONDITION,
+            Keys::PROPERTY_GUARD,
+            Keys::PROPERTY_PRIORITY,
+            Keys::PROPERTY_DELAY,
+            Keys::PROPERTY_ON_STATUS,
+        ]
     );
 }

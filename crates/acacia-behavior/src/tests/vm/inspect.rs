@@ -286,3 +286,16 @@ fn zero_delay_transitions_do_not_report_active_delays() {
     let driver = started();
     assert!(driver.vm.capture_snapshot().active_delays().is_empty());
 }
+
+#[test]
+fn inspection_reports_active_task_node_paths() {
+    let mut driver = Driver::new(sequence_graph());
+    driver.succeeding_tasks.push("First");
+    driver.tick();
+
+    let inspection = driver.vm.inspect();
+    assert_eq!(inspection.tasks.len(), 1);
+    assert_eq!(inspection.tasks[0].region, "Root");
+    assert_eq!(inspection.tasks[0].leaf, "Second");
+    assert_eq!(inspection.tasks[0].path, "0/1");
+}

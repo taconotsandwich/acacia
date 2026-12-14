@@ -451,3 +451,22 @@ fn another_domain_or_version_is_refused() {
             .any(|error| error.code == "behavior.domain_version")
     );
 }
+
+#[test]
+fn run_node_with_multiple_regions_at_root_validates_children_without_depth_error() {
+    let mut author = Author::new();
+    let root = author.root();
+    let tree = author.named(Keys::NODE_BT, root, "Tree");
+    let run = author.add(Keys::NODE_RUN, Some(tree));
+    let first = author.named(Keys::NODE_BT, run, "First");
+    author.add(Keys::NODE_WAIT, Some(first));
+    let second = author.named(Keys::NODE_BT, run, "Second");
+    author.add(Keys::NODE_WAIT, Some(second));
+
+    let diagnostics = errors(&author.document);
+    assert_on_node(&diagnostics, "behavior.run_region", run);
+    assert!(
+        diagnostics.iter().all(|error| error.code != "behavior.too_deep"),
+        "children of root Run must lower at depth 1, got {diagnostics:#?}"
+    );
+}
