@@ -110,7 +110,9 @@ Package: none. Zone: runtime.
   `subsystem_packages_expose_their_tween_targets`; `core_vertical`
   exercises rendering, 3D physics, audio, input and node round-trips.
 - Steps: `breadth.acacia` runs with `acacia-audio`, `acacia-physics2d`,
-  `acacia-physics3d` and `acacia-tweening`;
+  `acacia-physics3d` and `acacia-tweening`; `breadth.acacia.core-vertical`
+  runs `core_vertical` with `authoring`, `acacia-audio`, `acacia-input`,
+  `acacia-physics3d` and `acacia-rendering3d`;
   `isolation.engine-no-std-aarch64-check` checks it with
   `--no-default-features` for `aarch64-unknown-none`.
 

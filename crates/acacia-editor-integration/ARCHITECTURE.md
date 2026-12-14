@@ -84,6 +84,12 @@ None.
 - One integration test target, `tests/integration/main.rs`, hosting
   eighteen feature-gated suites.
 - `src/lib.rs` sets `doctest = false`.
+- Verifier coverage spans `breadth.acacia-editor-integration` and
+  `breadth.acacia-editor-integration.headless` in
+  `crates/acacia-dev-catalog/src/rows/breadth/policy.tsv`, fixture-backed
+  `editor.integration-*` steps in `.config/just/verify/editor.just`,
+  GPU `gpu.integration-*` steps in `.config/just/verify/gpu-project.just`,
+  and CoreCLR `coreclr.editor-*` steps in `.config/just/verify/coreclr.just`.
 
 ## Entry points
 

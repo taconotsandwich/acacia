@@ -107,3 +107,24 @@ editor-project-tests-audio-native: import-fixture-worker
 [metadata("id=fast.editor-rs-tests", "timeout=900", "host=dev-only-host", "kind=libtest", "packages=acacia-graph")]
 fast-editor-rs-tests:
     cargo test --locked -p acacia-editor-rs --all-features --no-fail-fast
+
+# Editor host UX snapshots and editor workflow contracts
+[private, group("editor")]
+[metadata("id=editor.integration-ux-snapshots", "timeout=1200", "host=dev-only-host", "kind=libtest", "packages=every")]
+[metadata("fixtures=import-worker")]
+editor-integration-ux-snapshots: import-fixture-worker
+    cargo test --locked -p acacia-editor-integration --features import-worker-fixtures,acacia-rendering3d --test integration -- editor_ux_snapshots:: editor_workflows::
+
+# UI document UX snapshots on the editor host
+[private, group("editor")]
+[metadata("id=editor.integration-ui-ux-snapshots", "timeout=1200", "host=dev-only-host", "kind=libtest", "packages=every")]
+[metadata("fixtures=import-worker")]
+editor-integration-ui-ux-snapshots: import-fixture-worker
+    cargo test --locked -p acacia-editor-integration --features import-worker-fixtures,acacia-ui,acacia-rendering3d --test integration -- ui_ux_snapshots::
+
+# Cross-package runtime and IPC inspection sessions
+[private, group("editor")]
+[metadata("id=editor.integration-inspection", "timeout=1800", "host=dev-only-host", "kind=libtest", "packages=every")]
+[metadata("fixtures=import-worker,play-child")]
+editor-integration-inspection: import-fixture-worker editor-play-child-fixture
+    cargo test --locked -p acacia-editor-integration --features acacia-editor,acacia-behavior,acacia-graph,acacia-ui,import-worker-fixtures,acacia-animation2d,acacia-animation3d,inspection-test-support,acacia-physics2d,acacia-physics3d,acacia-audio,acacia-networking --test integration -- inspection::

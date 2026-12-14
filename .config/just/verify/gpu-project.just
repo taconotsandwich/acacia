@@ -88,3 +88,57 @@ gpu-editor-perf:
 [env("LP_NUM_THREADS", "0")]
 gpu-runtime-camera2d-jobs:
     cargo test --locked -p acacia-runtime --lib --no-default-features --features acacia-rendering2d -- tests::render_2d::runtime_2d_render_pipeline_draws_every_camera2d --exact
+
+# compiled Acacia CLI fixture for project frame capture comparisons
+[private, group("gpu")]
+[metadata("id=gpu.acacia-cli-fixture", "timeout=1800", "host=dev-only-host", "resource=acacia-dev-test-bin")]
+gpu-acacia-cli-fixture:
+    cargo run -p acacia-dev-fixtures --locked -- fixture acacia-cli
+
+# Player-vs-Play package and dimension descriptor parity across all engine packages
+[private, group("gpu")]
+[metadata("id=gpu.integration-package-parity", "timeout=1800", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest", "packages=every")]
+[env("ACACIA_REQUIRE_GPU", "1")]
+[env("ACACIA_GPU_TEST_ADAPTER", "any")]
+[env("LP_NUM_THREADS", "0")]
+gpu-integration-package-parity:
+    cargo test --locked -p acacia-editor-integration --all-features --test integration -- package_parity::
+
+# Built player vs Game View frame capture parity
+[private, group("gpu")]
+[metadata("id=gpu.integration-project-frames", "timeout=1800", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu,project-play-build", "kind=libtest", "packages=every")]
+[env("ACACIA_REQUIRE_GPU", "1")]
+[env("ACACIA_GPU_TEST_ADAPTER", "any")]
+[env("LP_NUM_THREADS", "0")]
+[env("ACACIA_PROJECT_FRAMES_CLI", justfile_directory() / "target/acacia-dev/acceptance-cli/debug/acacia")]
+[metadata("fixtures=import-worker,play-child")]
+gpu-integration-project-frames: gpu-acacia-cli-fixture import-fixture-worker editor-play-child-fixture
+    cargo test --locked -p acacia-editor-integration --features package-parity --test integration -- project_frames::
+
+# Offscreen Game View, camera effects, sky, water, readiness, and parity frames
+[private, group("gpu")]
+[metadata("id=gpu.integration-render-frame", "timeout=1800", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest", "packages=every")]
+[env("ACACIA_REQUIRE_GPU", "1")]
+[env("ACACIA_GPU_TEST_ADAPTER", "any")]
+[env("LP_NUM_THREADS", "0")]
+[metadata("fixtures=play-child")]
+gpu-integration-render-frame: editor-play-child-fixture
+    cargo test --locked -p acacia-editor-integration --features package-parity,acacia-rendering2d,acacia-rendering3d,acacia-animation3d,acacia-environment3d,acacia-water --test integration -- render_frame::
+
+# Offscreen rendered geometry, activity layers, and FBX import frames
+[private, group("gpu")]
+[metadata("id=gpu.integration-rendered-geometry", "timeout=1200", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest", "packages=every")]
+[env("ACACIA_REQUIRE_GPU", "1")]
+[env("ACACIA_GPU_TEST_ADAPTER", "any")]
+[env("LP_NUM_THREADS", "0")]
+gpu-integration-rendered-geometry:
+    cargo test --locked -p acacia-editor-integration --features package-parity,acacia-rendering3d,acacia-import-fbx,acacia-animation3d --test integration -- rendered_geometry::
+
+# Offscreen project test capture with Rust scripting and adapter policy override
+[private, group("gpu")]
+[metadata("id=gpu.integration-runtime-capture", "timeout=1200", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest", "packages=every")]
+[env("ACACIA_REQUIRE_GPU", "1")]
+[env("ACACIA_GPU_TEST_ADAPTER", "any")]
+[env("LP_NUM_THREADS", "0")]
+gpu-integration-runtime-capture:
+    cargo test --locked -p acacia-editor-integration --features project-tests,acacia-rendering3d --test integration -- runtime_capture::
