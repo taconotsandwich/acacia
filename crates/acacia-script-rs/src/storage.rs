@@ -2,7 +2,6 @@
 
 use alloc::borrow::ToOwned;
 use alloc::boxed::Box;
-use alloc::format;
 use alloc::string::String;
 use alloc::sync::Arc;
 use alloc::vec::Vec;
@@ -124,9 +123,7 @@ pub fn register_script_components(
                 name: name.to_owned(),
                 former_names: item.former_names,
                 capture: Arc::new(move |world, entity, component| match item.field_access {
-                    Some(access) => (access.capture)(world, entity, component).map_err(|error| {
-                        NativeScriptReadError::CaptureFailed(format!("native field capture failed: {error:?}"))
-                    }),
+                    Some(access) => (access.capture)(world, entity, component).map_err(NativeScriptReadError::from),
                     None if !item.has_fields => Ok(Vec::new()),
                     None => Err(NativeScriptReadError::MissingCapture),
                 }),

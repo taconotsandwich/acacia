@@ -1,6 +1,7 @@
 use acacia_binary::{Table, Value, binary_value::encode_table};
 use acacia_ecs::{ComponentTypeId, Entity, World, WorldAccess};
-use acacia_script_rs::{ScriptFieldAccess, ScriptFieldAccessError, read_component, register_script_components};
+use acacia_script_fields::ScriptFieldAccessError;
+use acacia_script_rs::{ScriptFieldAccess, read_component, register_script_components};
 
 use super::{Collector, Holder, derived, id_of, load};
 

@@ -216,7 +216,7 @@ fn resize_state_capacity(world: &mut World, capacity: usize) {
 }
 
 fn reply_records(reply: &ProfilerInspectionReply) -> Result<Vec<InspectionRecord>, InspectionProviderError> {
-    let payload = serde_json::to_vec(reply).map_err(|error| InspectionProviderError::Failed(Box::new(error)))?;
+    let payload = serde_json::to_vec(reply).map_err(|error| InspectionProviderError::Domain(Box::new(error)))?;
     Ok(vec![summary_record(payload)])
 }
 

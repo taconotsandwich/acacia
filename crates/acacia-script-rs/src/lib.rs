@@ -216,7 +216,7 @@ pub use ctx::{
     SaveStorageAvailability, SaveStorageStatus, SaveSystem, SaveTask, ScriptCtx, ScriptSeams, SpawnOptions,
     SpawnPlacement, clear_persistence_seam, register_persistence_seam,
 };
-pub use field_access::{ScriptFieldAccess, ScriptFieldAccessError, ScriptFieldValues};
+pub use field_access::{ScriptFieldAccess, ScriptFieldValues};
 pub use identity::{CS_PATH_SEPARATOR, RUST_PATH_SEPARATOR, ScriptName, ScriptNameError};
 pub use lifecycle::NativeScriptStates;
 #[cfg(all(feature = "std", feature = "plugin"))]

@@ -91,7 +91,7 @@ struct PresentedDocument {
 #[derive(Debug, Clone, PartialEq)]
 pub enum UiProxyError {
     /// The batch does not decode.
-    Message(AbiDecodeError),
+    Decode(AbiDecodeError),
     /// The batch reads the live presentation, which only the thread holding
     /// the canvas's world can answer.
     NeedsWorld(UiPresentationCommandKind),
@@ -100,7 +100,7 @@ pub enum UiProxyError {
 impl fmt::Display for UiProxyError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Message(error) => write!(formatter, "invalid UI command message: {error}"),
+            Self::Decode(error) => write!(formatter, "invalid UI command message: {error}"),
             Self::NeedsWorld(kind) => write!(
                 formatter,
                 "{kind:?} reads the live presentation, which only the thread holding the \
@@ -110,11 +110,18 @@ impl fmt::Display for UiProxyError {
     }
 }
 
-impl std::error::Error for UiProxyError {}
+impl std::error::Error for UiProxyError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Decode(error) => Some(error),
+            Self::NeedsWorld(_) => None,
+        }
+    }
+}
 
 impl From<AbiDecodeError> for UiProxyError {
     fn from(error: AbiDecodeError) -> Self {
-        Self::Message(error)
+        Self::Decode(error)
     }
 }
 

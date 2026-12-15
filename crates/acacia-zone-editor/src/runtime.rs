@@ -19,7 +19,7 @@ impl InspectionProvider for ZoneInspectionProvider {
         let request = ZoneDebugQueryRequest::from_bytes(query)
             .map_err(|err| InspectionProviderError::InvalidQuery(err.into()))?;
         let report = build_zone_debug_report(world, &request, ZoneDebugSourceKind::RuntimePlay);
-        let payload = serde_json::to_vec(&report).map_err(|err| InspectionProviderError::Failed(Box::new(err)))?;
+        let payload = serde_json::to_vec(&report).map_err(|err| InspectionProviderError::Domain(Box::new(err)))?;
         Ok(vec![InspectionRecord {
             identity: identity(acacia_core::AssetId::NIL.uuid(), None),
             payload,

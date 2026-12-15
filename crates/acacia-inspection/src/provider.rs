@@ -40,7 +40,7 @@ pub enum InspectionProviderError {
     #[error("missing runtime state: {0}")]
     MissingState(String),
     #[error("{0}")]
-    Failed(#[source] Box<dyn std::error::Error + Send + Sync>),
+    Domain(#[source] Box<dyn std::error::Error + Send + Sync>),
 }
 
 /// Encode a shared [`PlaybackHistory`] summary record under [`Uuid::nil()`].

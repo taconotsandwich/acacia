@@ -60,7 +60,7 @@ fn no_target_and_missing_gpu_admission_never_prepare_or_render() {
     );
     assert_eq!((prepares.get(), renders.get()), (0, 0));
     let error = target.render_result().unwrap_err();
-    assert!(matches!(error, crate::FrameTargetError::Failed(_)));
+    assert!(matches!(error, crate::FrameTargetError::Render(_)));
     assert_eq!(error.to_string(), "rendering requires GpuDevice");
     assert!(std::error::Error::source(&error).is_some());
     assert!(world.resource::<Order>().0.lock().unwrap().is_empty());
@@ -113,7 +113,7 @@ fn failed_prepare_records_failure_without_begin_render_or_stale_receivers() {
     );
     assert_eq!(*world.resource::<Order>().0.lock().unwrap(), ["prepare"]);
     let error = target.render_result().unwrap_err();
-    assert!(matches!(error, crate::FrameTargetError::Failed(_)));
+    assert!(matches!(error, crate::FrameTargetError::Render(_)));
     assert_eq!(error.to_string(), "fixture frame preparation failed");
     assert!(std::error::Error::source(&error).is_some());
     assert!(world.get_resource::<RenderGraph>().is_some());

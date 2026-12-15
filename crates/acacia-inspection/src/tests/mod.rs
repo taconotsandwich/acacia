@@ -45,7 +45,7 @@ impl InspectionProvider for FixtureProvider {
         let mut state = self.state.lock().unwrap();
         state.captures += 1;
         if query == b"fail" {
-            return Err(InspectionProviderError::Failed("refused".into()));
+            return Err(InspectionProviderError::Domain("refused".into()));
         }
         let entity_id = state
             .entity

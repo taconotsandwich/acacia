@@ -46,6 +46,7 @@ pub use field_map::{
     AuthoredNormalizationError, DictionaryUpsertOutcome, FieldMapLayoutError, FieldMapLookupError, FixedBlobApplyError,
     HashCollectionError,
 };
+pub use native_script_fields::ScriptFieldAccessError;
 #[cfg(feature = "managed-data")]
 pub use pending_script_fields::PendingScriptFieldOrigin;
 pub use pending_script_fields::{PENDING_SCRIPT_FIELDS_COMPONENT_NAME, PendingScriptFields};

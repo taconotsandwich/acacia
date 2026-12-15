@@ -159,7 +159,7 @@ impl InspectionProvider for FfiMetricsInspectionProvider {
         let snapshot = match world.get_resource::<FfiMetricsHooks>() {
             Some(hooks) => hooks
                 .capture(reset)
-                .map_err(|error| InspectionProviderError::Failed(Box::new(error)))?,
+                .map_err(|error| InspectionProviderError::Domain(Box::new(error)))?,
             None => FfiMetricsSnapshot::default(),
         };
         encode_snapshot_records(&snapshot)
@@ -179,14 +179,14 @@ impl InspectionProvider for FfiMetricsInspectionProvider {
         match command {
             FfiMetricsCommand::SetEnabled { enabled } => hooks
                 .set_enabled(enabled)
-                .map_err(|error| InspectionProviderError::Failed(Box::new(error)))?,
+                .map_err(|error| InspectionProviderError::Domain(Box::new(error)))?,
             FfiMetricsCommand::Reset => hooks
                 .reset()
-                .map_err(|error| InspectionProviderError::Failed(Box::new(error)))?,
+                .map_err(|error| InspectionProviderError::Domain(Box::new(error)))?,
         }
         let snapshot = hooks
             .capture(false)
-            .map_err(|error| InspectionProviderError::Failed(Box::new(error)))?;
+            .map_err(|error| InspectionProviderError::Domain(Box::new(error)))?;
         encode_snapshot_records(&snapshot)
     }
 }
@@ -195,7 +195,7 @@ fn encode_snapshot_records(
     snapshot: &FfiMetricsSnapshot,
 ) -> Result<Vec<InspectionRecord>, acacia_inspection::InspectionProviderError> {
     let payload = serde_json::to_vec(snapshot)
-        .map_err(|error| acacia_inspection::InspectionProviderError::Failed(Box::new(error)))?;
+        .map_err(|error| acacia_inspection::InspectionProviderError::Domain(Box::new(error)))?;
     Ok(vec![summary_record(payload)])
 }
 

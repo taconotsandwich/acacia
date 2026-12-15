@@ -70,7 +70,7 @@ impl InspectionProvider for FixtureProvider {
             QUERY_HANG => loop {
                 std::thread::sleep(Duration::from_secs(1));
             },
-            QUERY_REFUSE => return Err(InspectionProviderError::Failed("the fixture refuses".into())),
+            QUERY_REFUSE => return Err(InspectionProviderError::Domain("the fixture refuses".into())),
             _ => {}
         }
         let id: Uuid = std::str::from_utf8(query)

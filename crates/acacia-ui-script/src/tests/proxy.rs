@@ -191,3 +191,13 @@ fn a_bound_proxy_drains_its_forwarded_actions_as_engine_events() {
     assert_eq!(cramped.status_flags, BATCH_STATUS_INSUFFICIENT_BUFFER);
     assert_eq!(cramped.next_cursor, cramped.first_cursor + 1);
 }
+
+#[test]
+fn proxy_decode_error_preserves_abi_source() {
+    let (world, canvas) = world(CONTROLS);
+    let (_, proxy) = presenting(&world, canvas);
+    let error = proxy.execute(&[0_u8; 2]).unwrap_err();
+    assert!(matches!(error, crate::UiProxyError::Decode(_)));
+    let source = std::error::Error::source(&error).expect("decode error preserves AbiDecodeError source");
+    assert!(source.is::<acacia_ui_api::AbiDecodeError>());
+}

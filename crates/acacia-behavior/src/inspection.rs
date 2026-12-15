@@ -81,14 +81,14 @@ impl InspectionProvider for BehaviorInspectionProvider {
             .ok_or_else(|| InspectionProviderError::MissingState(format!("entity {id} no longer has that brain")))?;
         let running = brain.vm().graph().source().map(GraphSource::revision);
         if running != revision {
-            return Err(InspectionProviderError::Failed(
+            return Err(InspectionProviderError::Domain(
                 format!("the brain runs revision {running:?} of its graph, not {revision:?}").into(),
             ));
         }
         brain
             .vm_mut()
             .force_condition(leaf, value)
-            .map_err(|error| InspectionProviderError::Failed(Box::new(error)))?;
+            .map_err(|error| InspectionProviderError::Domain(Box::new(error)))?;
         brain_records(id, instance, brain)
     }
 }

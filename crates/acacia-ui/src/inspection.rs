@@ -117,7 +117,7 @@ impl InspectionProvider for UiInspectionProvider {
             };
             let snapshot = snapshot_mounted_canvas(uuid, instance, &context, &query);
             let payload =
-                encode_ui_canvas(&snapshot).map_err(|error| InspectionProviderError::Failed(Box::new(error)))?;
+                encode_ui_canvas(&snapshot).map_err(|error| InspectionProviderError::Domain(Box::new(error)))?;
             records.push(InspectionRecord {
                 identity: InspectionIdentity {
                     entity: uuid,

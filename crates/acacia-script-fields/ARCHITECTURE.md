@@ -25,7 +25,7 @@ Package: `acacia-core`. Zone: runtime.
 | `reference_table` | `ScriptReferenceTable`, the per-entity graph of managed reference objects; `types` (`OwnerPayloadEncodeError`), `mutation`, `schema_types`, `table_types`, `table_tail`, transactions, mark and sweep, the detached network graph |
 | `authored_fields`, `pending_script_fields` | Typed reads of a Rust script's authored `#[field]` values; `PendingScriptFields`, the staged authored bytes |
 | `script_reference_fields` | `ScriptReferenceFieldRegistry` (`ScriptReferenceRegistryError`), where node references inside authored fields are recorded for remapping |
-| `script_field_snapshot`, `managed_script_fields`, `native_script_fields` | `ScriptFieldSnapshot`; the readers that collect an entity's fields from managed or native storage (`NativeScriptReadError`) |
+| `script_field_snapshot`, `managed_script_fields`, `native_script_fields` | `ScriptFieldSnapshot`; the readers that collect an entity's fields from managed or native storage (`NativeScriptReadError`, `ScriptFieldAccessError`) |
 | `node_guard` | `edge_allowed` and `transform_insert_allowed` over the node dimension marker |
 | `replication_policy` | `ReplicationPolicy` and its wire bits |
 

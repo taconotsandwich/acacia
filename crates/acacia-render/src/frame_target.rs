@@ -47,14 +47,14 @@ pub struct FrameTargetDescriptor {
 /// Result error reported by [`FrameTarget::render_result`].
 #[derive(Debug, Clone)]
 pub enum FrameTargetError {
-    Failed(Arc<dyn std::error::Error + Send + Sync>),
+    Render(Arc<dyn std::error::Error + Send + Sync>),
     NoRenderedOutput,
 }
 
 impl std::fmt::Display for FrameTargetError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::Failed(error) => error.fmt(f),
+            Self::Render(error) => error.fmt(f),
             Self::NoRenderedOutput => f.write_str("the frame target received no rendered output"),
         }
     }
@@ -63,7 +63,7 @@ impl std::fmt::Display for FrameTargetError {
 impl std::error::Error for FrameTargetError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
-            Self::Failed(error) => Some(error.as_ref()),
+            Self::Render(error) => Some(error.as_ref()),
             Self::NoRenderedOutput => None,
         }
     }
@@ -228,7 +228,7 @@ impl FrameTarget {
     pub fn render_result(&self) -> Result<(), FrameTargetError> {
         let state = self.render_state.lock().expect("frame render state poisoned");
         if let Some(error) = &state.failure {
-            Err(FrameTargetError::Failed(error.clone()))
+            Err(FrameTargetError::Render(error.clone()))
         } else if state.rendered {
             Ok(())
         } else {

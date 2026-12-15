@@ -92,7 +92,7 @@ pub unsafe extern "C" fn acacia_ui_presentation_execute(
             return StatusCode::InvalidArgument;
         }
         let answer = with_world(|world| {
-            acacia_ui_script::execute_presentation_message(world, input).map_err(UiProxyError::Message)
+            acacia_ui_script::execute_presentation_message(world, input).map_err(UiProxyError::Decode)
         })
         .or_else(|| UiPresentationProxy::bound().map(|proxy| proxy.execute(input)));
         match answer {
@@ -112,7 +112,7 @@ pub unsafe extern "C" fn acacia_ui_presentation_execute(
                 out_message.write(ptr);
                 StatusCode::Ok
             }
-            Some(Err(error @ UiProxyError::Message(_))) => {
+            Some(Err(error @ UiProxyError::Decode(_))) => {
                 set_last_error(&error.to_string());
                 StatusCode::InvalidArgument
             }
