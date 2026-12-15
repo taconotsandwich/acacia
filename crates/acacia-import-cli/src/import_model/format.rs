@@ -4,7 +4,7 @@
 use std::path::{Path, PathBuf};
 
 use super::{ModelDependency, StagedDependencyKind, source_relative_path, validate_model_reference};
-use crate::error::ImportCliError as CliError;
+use crate::error::ImportCliError;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum ModelFormat {
@@ -26,10 +26,10 @@ impl ModelFormat {
         }
     }
 
-    pub(super) fn dependencies(self, source: &Path) -> Result<Vec<ModelDependency>, CliError> {
-        let source_dir = source
-            .parent()
-            .ok_or_else(|| CliError::Other(format!("model source has no parent directory: {}", source.display())))?;
+    pub(super) fn dependencies(self, source: &Path) -> Result<Vec<ModelDependency>, ImportCliError> {
+        let source_dir = source.parent().ok_or_else(|| {
+            ImportCliError::Other(format!("model source has no parent directory: {}", source.display()))
+        })?;
         let discovered: Vec<(String, PathBuf, bool)> = match self {
             #[cfg(feature = "acacia-import-fbx")]
             Self::Fbx => discovered(acacia_fbx::fbx_model_dependencies(source, source_dir)),
@@ -71,7 +71,7 @@ impl ModelFormat {
 ))]
 fn discovered(
     found: Result<Vec<acacia_model_import::ModelSourceDependency>, acacia_asset::AssetRegistryError>,
-) -> Result<Vec<(String, PathBuf, bool)>, CliError> {
+) -> Result<Vec<(String, PathBuf, bool)>, ImportCliError> {
     Ok(found?
         .into_iter()
         .map(|dependency| {
@@ -91,8 +91,8 @@ fn discovered(
     feature = "acacia-import-gltf",
     feature = "acacia-import-obj"
 )))]
-fn uncompiled_format(source: &Path, package: &str) -> CliError {
-    CliError::Other(format!(
+fn uncompiled_format(source: &Path, package: &str) -> ImportCliError {
+    ImportCliError::Other(format!(
         "{} needs the {package} engine package, which this build does not compile",
         source.display()
     ))

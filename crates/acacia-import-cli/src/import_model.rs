@@ -11,7 +11,7 @@ use acacia_asset::{AssetKey, AssetRegistryError, ImportTarget, ImporterSettings}
 use acacia_core::AssetId;
 use acacia_import::{HostPluginRole, ImportOptions, ProjectImportService};
 
-use crate::error::ImportCliError as CliError;
+use crate::error::ImportCliError;
 
 mod format;
 
@@ -66,8 +66,8 @@ pub fn cmd_import_source(
     platform: &str,
     role: acacia_asset::ImportRole,
     publish_baseline: bool,
-) -> Result<ImportModelReport, CliError> {
-    let target = ImportTarget::for_role(platform, role).map_err(|error| CliError::Other(error.to_string()))?;
+) -> Result<ImportModelReport, ImportCliError> {
+    let target = ImportTarget::for_role(platform, role).map_err(|error| ImportCliError::Other(error.to_string()))?;
     let host_role = match role {
         acacia_asset::ImportRole::Editor | acacia_asset::ImportRole::Client => HostPluginRole::Client,
         acacia_asset::ImportRole::Server => HostPluginRole::Server,
@@ -84,7 +84,7 @@ fn import_model_for_target(
     source_path: &Path,
     target: &ImportTarget,
     role: HostPluginRole,
-) -> Result<ImportModelReport, CliError> {
+) -> Result<ImportModelReport, ImportCliError> {
     let staged = stage_external_model(project_dir, source_path)?;
     let import_service = ProjectImportService::open(project_dir, role, target)?;
     import_staged_model(project_dir, staged, &import_service)
@@ -95,17 +95,17 @@ pub fn cmd_import_model_with_service(
     project_dir: &Path,
     source_path: &Path,
     import_service: &ProjectImportService,
-) -> Result<ImportModelReport, CliError> {
+) -> Result<ImportModelReport, ImportCliError> {
     validate_import_service(project_dir, import_service)?;
     let staged = stage_external_model(project_dir, source_path)?;
     import_staged_model(project_dir, staged, import_service)
 }
 
 #[cfg(feature = "import-worker-fixtures")]
-fn validate_import_service(project_dir: &Path, import_service: &ProjectImportService) -> Result<(), CliError> {
+fn validate_import_service(project_dir: &Path, import_service: &ProjectImportService) -> Result<(), ImportCliError> {
     let project_root = project_dir.canonicalize()?;
     if import_service.project_root() != project_root.as_path() {
-        return Err(CliError::Other(format!(
+        return Err(ImportCliError::Other(format!(
             "import-model service project root '{}' does not match the required project root '{}'",
             import_service.project_root().display(),
             project_root.display()
@@ -113,7 +113,7 @@ fn validate_import_service(project_dir: &Path, import_service: &ProjectImportSer
     }
     let target = ImportTarget::default();
     if import_service.target() != &target {
-        return Err(CliError::Other(format!(
+        return Err(ImportCliError::Other(format!(
             "import-model service target {:?} does not match the required target {:?}",
             import_service.target(),
             target
@@ -126,7 +126,7 @@ fn import_staged_model(
     project_dir: &Path,
     staged: StagedModel,
     import_service: &ProjectImportService,
-) -> Result<ImportModelReport, CliError> {
+) -> Result<ImportModelReport, ImportCliError> {
     let _span = tracing::info_span!(
         target: "acacia::import_cli",
         "cmd_import_source",
@@ -148,13 +148,13 @@ fn import_staged_model(
         let binding = catalog
             .default_binding_for_source(&dependency.staged_path)
             .map_err(|error| {
-                CliError::Other(format!(
+                ImportCliError::Other(format!(
                     "model texture dependency '{}' has no registered image importer: {error}",
                     dependency.reference
                 ))
             })?;
         if binding.importer_id() != "image" {
-            return Err(CliError::Other(format!(
+            return Err(ImportCliError::Other(format!(
                 "model texture dependency '{}' is owned by importer '{}' instead of 'image'",
                 dependency.reference,
                 binding.importer_id()
@@ -185,7 +185,7 @@ fn import_staged_model(
             .insert(dependency.reference.clone(), staged_key.to_string())
             .is_some()
         {
-            return Err(CliError::Other(format!(
+            return Err(ImportCliError::Other(format!(
                 "duplicate model texture reference: {}",
                 dependency.reference
             )));
@@ -209,19 +209,19 @@ fn import_staged_model(
     })
 }
 
-fn staged_asset_key(asset_dir: &Path, staged_path: &Path) -> Result<AssetKey, CliError> {
+fn staged_asset_key(asset_dir: &Path, staged_path: &Path) -> Result<AssetKey, ImportCliError> {
     let relative = staged_path.strip_prefix(asset_dir).map_err(|_| {
-        CliError::Other(format!(
+        ImportCliError::Other(format!(
             "staged model path is outside the project asset directory: {}",
             staged_path.display()
         ))
     })?;
     let reference = relative
         .to_str()
-        .ok_or_else(|| CliError::Other(format!("staged model path is not UTF-8: {}", staged_path.display())))?;
+        .ok_or_else(|| ImportCliError::Other(format!("staged model path is not UTF-8: {}", staged_path.display())))?;
     #[cfg(not(windows))]
     if reference.contains('\\') {
-        return Err(CliError::Other(format!(
+        return Err(ImportCliError::Other(format!(
             "staged model path contains a backslash, which is not canonical on this platform: {}",
             staged_path.display()
         )));
@@ -231,18 +231,18 @@ fn staged_asset_key(asset_dir: &Path, staged_path: &Path) -> Result<AssetKey, Cl
     #[cfg(windows)]
     let reference = normalized.as_str();
     AssetKey::project(reference)
-        .map_err(|error| CliError::Other(format!("failed to author staged asset key '{reference}': {error}")))
+        .map_err(|error| ImportCliError::Other(format!("failed to author staged asset key '{reference}': {error}")))
 }
 
-pub fn stage_external_model(project_dir: &Path, source_path: &Path) -> Result<StagedModel, CliError> {
+pub fn stage_external_model(project_dir: &Path, source_path: &Path) -> Result<StagedModel, ImportCliError> {
     if !source_path.try_exists()? {
-        return Err(CliError::Other(format!(
+        return Err(ImportCliError::Other(format!(
             "model source does not exist: {}",
             source_path.display()
         )));
     }
     let format = ModelFormat::from_path(source_path).ok_or_else(|| {
-        CliError::Other(format!(
+        ImportCliError::Other(format!(
             "expected a .fbx, .gltf, .glb, or .obj file: {}",
             source_path.display()
         ))
@@ -260,7 +260,7 @@ pub fn stage_external_model(project_dir: &Path, source_path: &Path) -> Result<St
                     dependency.kind,
                 )
             {
-                return Err(CliError::Other(format!(
+                return Err(ImportCliError::Other(format!(
                     "model dependency reference '{}' resolves inconsistently",
                     dependency.reference
                 )));
@@ -285,13 +285,13 @@ fn stage_external_model_with_dependencies(
     project_dir: &Path,
     source_path: &Path,
     dependencies: &[ModelDependency],
-) -> Result<StagedModel, CliError> {
+) -> Result<StagedModel, ImportCliError> {
     let source_name = source_path
         .file_name()
-        .ok_or_else(|| CliError::Other(format!("model source has no file name: {}", source_path.display())))?;
+        .ok_or_else(|| ImportCliError::Other(format!("model source has no file name: {}", source_path.display())))?;
     let stem = source_path
         .file_stem()
-        .ok_or_else(|| CliError::Other(format!("model source has no file stem: {}", source_path.display())))?;
+        .ok_or_else(|| ImportCliError::Other(format!("model source has no file stem: {}", source_path.display())))?;
     let stage_dir = project_dir
         .join("assets")
         .join("imported")
@@ -300,7 +300,7 @@ fn stage_external_model_with_dependencies(
     let mut staged_dependencies = Vec::new();
     let mut destinations = BTreeMap::from([(staged_collision_key(&staged_path), source_path.display().to_string())]);
     let source_dir = source_path.parent().ok_or_else(|| {
-        CliError::Other(format!(
+        ImportCliError::Other(format!(
             "model source has no parent directory: {}",
             source_path.display()
         ))
@@ -308,7 +308,7 @@ fn stage_external_model_with_dependencies(
     for dependency in dependencies {
         validate_model_reference(&dependency.reference)?;
         if !dependency.source_path.try_exists()? {
-            return Err(CliError::Other(format!(
+            return Err(ImportCliError::Other(format!(
                 "model dependency '{}' does not exist: {}",
                 dependency.reference,
                 dependency.source_path.display()
@@ -319,7 +319,7 @@ fn stage_external_model_with_dependencies(
         let actual_relative = source_relative_path(source_dir, &canonical_source)?;
         let authored_relative = safe_relative_dependency_path(&dependency.source_relative_path.to_string_lossy())?;
         if actual_relative != authored_relative {
-            return Err(CliError::Other(format!(
+            return Err(ImportCliError::Other(format!(
                 "model dependency '{}' does not match its source-relative path '{}'",
                 dependency.reference,
                 dependency.source_relative_path.display()
@@ -327,7 +327,7 @@ fn stage_external_model_with_dependencies(
         }
         let destination = dependency_destination_path(&stage_dir, &authored_relative);
         if let Some(existing) = destinations.insert(staged_collision_key(&destination), dependency.reference.clone()) {
-            return Err(CliError::Other(format!(
+            return Err(ImportCliError::Other(format!(
                 "model dependencies '{existing}' and '{}' map to the same staged path: {}",
                 dependency.reference,
                 destination.display()
@@ -348,7 +348,7 @@ fn stage_external_model_with_dependencies(
     copy_if_different(source_path, &staged_path)?;
     for dependency in &staged_dependencies {
         let parent = dependency.staged_path.parent().ok_or_else(|| {
-            CliError::Other(format!(
+            ImportCliError::Other(format!(
                 "staged dependency has no parent directory: {}",
                 dependency.staged_path.display()
             ))
@@ -366,15 +366,15 @@ fn stage_external_model_with_dependencies(
     })
 }
 
-fn source_relative_path(source_dir: &Path, file: &Path) -> Result<PathBuf, CliError> {
+fn source_relative_path(source_dir: &Path, file: &Path) -> Result<PathBuf, ImportCliError> {
     let relative = file.strip_prefix(source_dir).map_err(|_| {
-        CliError::Other(format!(
+        ImportCliError::Other(format!(
             "model dependency is outside the model source directory: {}",
             file.display()
         ))
     })?;
     if relative.as_os_str().is_empty() {
-        return Err(CliError::Other(format!(
+        return Err(ImportCliError::Other(format!(
             "model dependency has an empty source-relative path: {}",
             file.display()
         )));
@@ -403,7 +403,7 @@ fn dependency_destination_path(stage_dir: &Path, relative: &Path) -> PathBuf {
     stage_dir.join(relative)
 }
 
-fn validate_model_reference(reference: &str) -> Result<(), CliError> {
+fn validate_model_reference(reference: &str) -> Result<(), ImportCliError> {
     let path_reference = reference
         .strip_prefix("file://")
         .or_else(|| reference.strip_prefix("file:"))
@@ -411,16 +411,16 @@ fn validate_model_reference(reference: &str) -> Result<(), CliError> {
     safe_relative_dependency_path(path_reference).map(|_| ())
 }
 
-fn safe_relative_dependency_path(reference: &str) -> Result<PathBuf, CliError> {
+fn safe_relative_dependency_path(reference: &str) -> Result<PathBuf, ImportCliError> {
     #[cfg(not(windows))]
     if reference.contains('\\') {
-        return Err(CliError::Other(format!(
+        return Err(ImportCliError::Other(format!(
             "model dependency reference contains a backslash, which is not canonical on this platform: {reference}"
         )));
     }
     let path = Path::new(reference);
     if path.is_absolute() {
-        return Err(CliError::Other(format!(
+        return Err(ImportCliError::Other(format!(
             "model dependency reference must be relative: {reference}"
         )));
     }
@@ -431,14 +431,14 @@ fn safe_relative_dependency_path(reference: &str) -> Result<PathBuf, CliError> {
             Component::CurDir => {}
             Component::Normal(part) => out.push(part),
             _ => {
-                return Err(CliError::Other(format!(
+                return Err(ImportCliError::Other(format!(
                     "model dependency reference must stay inside the staged model directory: {reference}"
                 )));
             }
         }
     }
     if out.as_os_str().is_empty() {
-        Err(CliError::Other(
+        Err(ImportCliError::Other(
             "model dependency reference cannot be empty".to_string(),
         ))
     } else {
@@ -446,11 +446,11 @@ fn safe_relative_dependency_path(reference: &str) -> Result<PathBuf, CliError> {
     }
 }
 
-fn copy_if_different(source: &Path, destination: &Path) -> Result<(), CliError> {
+fn copy_if_different(source: &Path, destination: &Path) -> Result<(), ImportCliError> {
     match std::fs::symlink_metadata(destination) {
         Ok(metadata) => {
             if metadata.file_type().is_symlink() {
-                return Err(CliError::Other(format!(
+                return Err(ImportCliError::Other(format!(
                     "staged model path must not be a symlink: {}",
                     destination.display()
                 )));
@@ -470,9 +470,9 @@ fn staged_collision_key(path: &Path) -> String {
     path.to_string_lossy().replace('\\', "/").to_ascii_lowercase()
 }
 
-fn reject_symlinked_staging_path(root: &Path, path: &Path) -> Result<(), CliError> {
+fn reject_symlinked_staging_path(root: &Path, path: &Path) -> Result<(), ImportCliError> {
     let relative = path.strip_prefix(root).map_err(|_| {
-        CliError::Other(format!(
+        ImportCliError::Other(format!(
             "staged model path is outside the project directory: {}",
             path.display()
         ))
@@ -486,9 +486,9 @@ fn reject_symlinked_staging_path(root: &Path, path: &Path) -> Result<(), CliErro
     Ok(())
 }
 
-fn reject_symlink(path: &Path) -> Result<(), CliError> {
+fn reject_symlink(path: &Path) -> Result<(), ImportCliError> {
     match std::fs::symlink_metadata(path) {
-        Ok(metadata) if metadata.file_type().is_symlink() => Err(CliError::Other(format!(
+        Ok(metadata) if metadata.file_type().is_symlink() => Err(ImportCliError::Other(format!(
             "staged model path must not traverse a symlink: {}",
             path.display()
         ))),
@@ -501,7 +501,7 @@ fn reject_symlink(path: &Path) -> Result<(), CliError> {
 fn model_import_settings(
     defaults: &ImporterSettings,
     textures: &BTreeMap<String, String>,
-) -> Result<ImporterSettings, CliError> {
+) -> Result<ImporterSettings, ImportCliError> {
     let mut values = defaults.values().clone();
     values.insert(
         "textures".to_string(),
@@ -514,7 +514,7 @@ fn model_import_settings(
     );
     ImporterSettings::new(values)
         .map_err(AssetRegistryError::from)
-        .map_err(CliError::from)
+        .map_err(ImportCliError::from)
 }
 
 #[cfg(test)]

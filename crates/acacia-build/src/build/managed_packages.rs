@@ -1,8 +1,8 @@
 use std::path::PathBuf;
 
-use super::{BuildContext, CliError};
+use super::{BuildContext, BuildError};
 
-pub(super) fn ensure_web_has_no_package_script_exports(ctx: &BuildContext) -> Result<(), CliError> {
+pub(super) fn ensure_web_has_no_package_script_exports(ctx: &BuildContext) -> Result<(), BuildError> {
     for (name, dir) in &ctx.package_dirs {
         let manifest = acacia_pkg::manifest::PackageManifest::load(dir)?;
         if !manifest.exports.scripts.is_empty() {
@@ -15,7 +15,7 @@ pub(super) fn ensure_web_has_no_package_script_exports(ctx: &BuildContext) -> Re
     Ok(())
 }
 
-pub(super) fn resolve_package_script_projects(ctx: &BuildContext) -> Result<Vec<PathBuf>, CliError> {
+pub(super) fn resolve_package_script_projects(ctx: &BuildContext) -> Result<Vec<PathBuf>, BuildError> {
     let projects = acacia_pkg::csharp::resolve_package_script_projects(&ctx.package_dirs)?;
     for project in &projects {
         eprintln!(

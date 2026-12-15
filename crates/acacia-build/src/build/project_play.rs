@@ -7,7 +7,7 @@ use acacia_project::native_plugins::{
 use acacia_script_fields::ScriptReferenceFieldRegistry;
 use acacia_script_manifest::{ScriptManifestJson, ZoneSchemaJson};
 
-use super::{CliError, cargo_jobs::apply_cargo_build_settings, runtime_toolchain::configure_runtime_build_env};
+use super::{BuildError, cargo_jobs::apply_cargo_build_settings, runtime_toolchain::configure_runtime_build_env};
 use crate::platform::TargetPlatform;
 
 pub(super) struct ProjectScriptManifest {
@@ -23,7 +23,7 @@ pub(super) fn inspect_project_scripts(
     target: TargetPlatform,
     target_triple: &str,
     server: bool,
-) -> Result<ProjectScriptManifest, CliError> {
+) -> Result<ProjectScriptManifest, BuildError> {
     let should_cancel = || {
         ctx.process_cancellation
             .as_ref()
@@ -46,7 +46,7 @@ pub(super) fn inspect_project_scripts(
         ctx.process_deadline,
         &should_cancel,
     )
-    .map_err(CliError::from)?;
+    .map_err(BuildError::from)?;
     let mut command = build.command()?;
     apply_cargo_build_settings(&mut command);
     configure_runtime_build_env(target, target_triple, &mut command)?;
@@ -60,7 +60,7 @@ pub(super) fn inspect_project_scripts(
     }
     let image = build
         .publish(ctx.process_deadline, &should_cancel)
-        .map_err(CliError::from)?;
+        .map_err(BuildError::from)?;
     let bytes = std::fs::read(&image.manifest)?;
     let document: ScriptManifestJson =
         serde_json::from_slice(&bytes).map_err(crate::error::HostBuildError::ParseProjectScriptManifest)?;

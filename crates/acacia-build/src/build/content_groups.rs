@@ -12,7 +12,7 @@ use super::zone_validation::{
     PackedZoneProfile, build_zone_registry, validate_zone_profile_dependencies, validate_zone_profile_payload,
 };
 use crate::build::BuildContext;
-use crate::error::{BuildError as CliError, ContentGroupBuildError};
+use crate::error::{BuildError, ContentGroupBuildError};
 use crate::platform::BuildProfile;
 
 #[cfg(feature = "acacia-input")]
@@ -30,7 +30,7 @@ pub(super) fn parse_compression(
     group_name: &str,
     s: &str,
     default: PackCompression,
-) -> Result<PackCompression, CliError> {
+) -> Result<PackCompression, BuildError> {
     // An empty/unset setting takes the profile-derived `default`; any explicit
     // value is always honored exactly as written.
     match s.trim().to_lowercase().as_str() {
@@ -67,7 +67,7 @@ fn zstd_level_for(profile: BuildProfile) -> i32 {
     }
 }
 
-pub(super) fn step_pack_content_groups(ctx: &BuildContext) -> Result<(), CliError> {
+pub(super) fn step_pack_content_groups(ctx: &BuildContext) -> Result<(), BuildError> {
     let _span = tracing::info_span!(target: "acacia::build", "step_pack_content_groups").entered();
     let groups_dir = ctx.build_dir.join("data/groups");
     std::fs::create_dir_all(&groups_dir)?;
@@ -272,7 +272,7 @@ pub(super) fn step_pack_content_groups(ctx: &BuildContext) -> Result<(), CliErro
 /// an entry would hand the player a graph edge it can never follow, and the
 /// asset that depends on it would fail to load at runtime instead of at build
 /// time.
-fn ensure_dependencies_are_packed(entries: &[CatalogEntry], target_cache_key: &str) -> Result<(), CliError> {
+fn ensure_dependencies_are_packed(entries: &[CatalogEntry], target_cache_key: &str) -> Result<(), BuildError> {
     let packed: HashSet<AssetId> = entries.iter().map(|entry| entry.asset_id).collect();
     for entry in entries {
         for dependency in &entry.dependencies {
@@ -306,7 +306,7 @@ fn staged_node_data(
     asset_path: &str,
     type_name: &str,
     data: Vec<u8>,
-) -> Result<Vec<u8>, CliError> {
+) -> Result<Vec<u8>, BuildError> {
     if type_name != NODE_TYPE_NAME {
         return Ok(data);
     }
@@ -357,7 +357,7 @@ struct CatalogStaging {
     groups: Vec<GroupDescriptor>,
 }
 
-pub(super) fn step_generate_catalog(ctx: &BuildContext) -> Result<(), CliError> {
+pub(super) fn step_generate_catalog(ctx: &BuildContext) -> Result<(), BuildError> {
     let _span = tracing::info_span!(target: "acacia::build", "step_generate_catalog").entered();
     let data_dir = ctx.build_dir.join("data");
     let staging_path = data_dir.join(".catalog_staging/staging.toml");
@@ -391,7 +391,7 @@ pub(super) fn step_generate_catalog(ctx: &BuildContext) -> Result<(), CliError> 
     Ok(())
 }
 
-pub(super) fn content_compression_cargo_features(ctx: &BuildContext) -> Result<Vec<String>, CliError> {
+pub(super) fn content_compression_cargo_features(ctx: &BuildContext) -> Result<Vec<String>, BuildError> {
     let path = ctx.build_dir.join("data/catalog.bin");
     let bytes = std::fs::read(&path).map_err(|source| ContentGroupBuildError::ReadPackedCatalog {
         path: path.clone(),

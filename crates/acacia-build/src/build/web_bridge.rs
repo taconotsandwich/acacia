@@ -1,8 +1,10 @@
 use std::path::PathBuf;
 
-use super::{BuildContext, CliError, workspace_root};
+use super::{BuildContext, BuildError, workspace_root};
 
-pub(super) fn write_web_bridge_artifacts(ctx: &BuildContext) -> Result<(PathBuf, PathBuf, PathBuf, PathBuf), CliError> {
+pub(super) fn write_web_bridge_artifacts(
+    ctx: &BuildContext,
+) -> Result<(PathBuf, PathBuf, PathBuf, PathBuf), BuildError> {
     let model = acacia_bindgen::ApiModel::load_workspace(&workspace_root())?;
 
     let bridge_dir = ctx.cache_dir.join("web-bridge");

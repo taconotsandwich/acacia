@@ -4,7 +4,7 @@ use std::{
     time::Instant,
 };
 
-use super::{BuildContext, BuildOptions, CliError, context::TestBuildHost};
+use super::{BuildContext, BuildError, BuildOptions, context::TestBuildHost};
 use crate::platform::{BuildProfile, TargetPlatform};
 
 #[derive(Clone, Debug)]
@@ -27,7 +27,7 @@ pub fn build_packaged_project_tests(
     selection: TestPlayerBuildOptions,
     canceled: &Arc<AtomicBool>,
     deadline: Instant,
-) -> Result<TestPlayerBuild, CliError> {
+) -> Result<TestPlayerBuild, BuildError> {
     let check = || {
         acacia_process_supervisor::check_cancellation("build packaged project tests", Some(deadline), &|| {
             canceled.load(std::sync::atomic::Ordering::Acquire)
@@ -124,7 +124,7 @@ fn lock_build(
     directory: &Path,
     deadline: Instant,
     canceled: &Arc<AtomicBool>,
-) -> Result<acacia_file_lock::FileLock, CliError> {
+) -> Result<acacia_file_lock::FileLock, BuildError> {
     acacia_process_supervisor::check_cancellation("lock Player test build", Some(deadline), &|| {
         canceled.load(std::sync::atomic::Ordering::Acquire)
     })?;

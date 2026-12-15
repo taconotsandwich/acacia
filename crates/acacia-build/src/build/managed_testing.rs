@@ -7,7 +7,7 @@ use super::context::TestBuildHost;
 use super::dotnet_command::build_failure;
 use super::dotnet_output::{DotnetOutput, game_engine_settings};
 use super::managed::step_compile_csharp;
-use super::{BuildContext, CliError, workspace_root};
+use super::{BuildContext, BuildError, workspace_root};
 use crate::platform::{BuildProfile, TargetPlatform};
 
 /// Pre-built test assemblies passed to `Acacia.Sdk` via MSBuild properties when
@@ -23,7 +23,7 @@ pub fn compile_managed_project_tests(
     project_dir: &Path,
     canceled: &std::sync::Arc<std::sync::atomic::AtomicBool>,
     deadline: std::time::Instant,
-) -> Result<PathBuf, CliError> {
+) -> Result<PathBuf, BuildError> {
     let check = || {
         acacia_process_supervisor::check_cancellation("prepare managed project tests", Some(deadline), &|| {
             canceled.load(std::sync::atomic::Ordering::Acquire)
@@ -49,7 +49,7 @@ pub(super) fn prepare_test_assemblies(
     context: &BuildContext,
     engine_dll: &Path,
     package_defines: &str,
-) -> Result<TestAssemblies, CliError> {
+) -> Result<TestAssemblies, BuildError> {
     let need_editor = context.test_host == Some(TestBuildHost::App);
     if let Some(bundle) = InstallLayout::current().as_ref().and_then(InstallLayout::bundle) {
         let dir = bundle.dotnet_dir();
@@ -87,7 +87,7 @@ fn build_test_api_assembly(
     engine_dll: &Path,
     package_defines: &str,
     name: &str,
-) -> Result<PathBuf, CliError> {
+) -> Result<PathBuf, BuildError> {
     let workspace = workspace_root();
     let sdk_project = workspace.join(format!("dotnet/Acacia/{name}/Acacia.{name}.csproj"));
     let sdk_output = context.build_dir.join(format!("{}-managed", name.to_ascii_lowercase()));

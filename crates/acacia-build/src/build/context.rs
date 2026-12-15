@@ -7,7 +7,7 @@ use acacia_engine_packages::{
 };
 use acacia_project::manifest::{BuildHostKind, BuildHostProfile, HostSelection, ImportCacheRetry, ProjectManifest};
 
-use crate::error::BuildError as CliError;
+use crate::error::BuildError;
 use crate::platform::{BuildProfile, ManagedHostMode, ResolvedBuildTarget, TargetPlatform};
 
 fn has_configured_platform_package(packages: &ResolvedEnginePackages) -> bool {
@@ -110,7 +110,7 @@ impl OwnedHostSelection {
 }
 
 impl BuildContext {
-    pub fn new(project_dir: &Path, profile: BuildProfile, target: TargetPlatform) -> Result<Self, CliError> {
+    pub fn new(project_dir: &Path, profile: BuildProfile, target: TargetPlatform) -> Result<Self, BuildError> {
         Self::new_with_host(project_dir, profile, target, None)
     }
 
@@ -119,11 +119,11 @@ impl BuildContext {
         profile: BuildProfile,
         target: TargetPlatform,
         host: Option<&str>,
-    ) -> Result<Self, CliError> {
+    ) -> Result<Self, BuildError> {
         Self::new_for_role(project_dir, profile, target, ImportRole::Client, host)
     }
 
-    pub fn new_server(project_dir: &Path, profile: BuildProfile, target: TargetPlatform) -> Result<Self, CliError> {
+    pub fn new_server(project_dir: &Path, profile: BuildProfile, target: TargetPlatform) -> Result<Self, BuildError> {
         Self::new_server_with_host(project_dir, profile, target, None)
     }
 
@@ -132,7 +132,7 @@ impl BuildContext {
         profile: BuildProfile,
         target: TargetPlatform,
         host: Option<&str>,
-    ) -> Result<Self, CliError> {
+    ) -> Result<Self, BuildError> {
         Self::new_for_role(project_dir, profile, target, ImportRole::Server, host)
     }
 
@@ -142,7 +142,7 @@ impl BuildContext {
         target: TargetPlatform,
         role: ImportRole,
         host: Option<&str>,
-    ) -> Result<Self, CliError> {
+    ) -> Result<Self, BuildError> {
         // Resolve the project directory to an absolute path ONCE, before any path
         // is derived from it. Every downstream path (build_dir, cache_dir,
         // asset_dir) and every MSBuild property that carries a project path is
@@ -253,7 +253,7 @@ impl BuildContext {
         &self,
         command: &mut std::process::Command,
         description: &str,
-    ) -> Result<std::process::Output, CliError> {
+    ) -> Result<std::process::Output, BuildError> {
         // Compiler servers must remain owned by this invocation so canceling a
         // build cannot leave a daemon outside its bounded process lifetime.
         command
@@ -302,7 +302,7 @@ impl BuildContext {
             .map_or(BuildHostKind::Std, |(_, profile)| profile.kind)
     }
 
-    pub fn import_target(&self) -> Result<ImportTarget, CliError> {
+    pub fn import_target(&self) -> Result<ImportTarget, BuildError> {
         if self.target == TargetPlatform::Bare {
             return ImportTarget::new(
                 "bare",
@@ -338,7 +338,7 @@ impl BuildContext {
 pub(super) fn validate_platform_build_package(
     target: TargetPlatform,
     packages: &ResolvedEnginePackages,
-) -> Result<(), CliError> {
+) -> Result<(), BuildError> {
     let Some(platform_target) = platform_build_target(target.package_token()) else {
         return Ok(());
     };
@@ -363,7 +363,7 @@ pub(super) fn validate_engine_package_target_support(
     target: TargetPlatform,
     packages: &ResolvedEnginePackages,
     role: ImportRole,
-) -> Result<(), CliError> {
+) -> Result<(), BuildError> {
     if role == ImportRole::Server || !packages.contains("acacia-video") || target.is_native_host() {
         return Ok(());
     }

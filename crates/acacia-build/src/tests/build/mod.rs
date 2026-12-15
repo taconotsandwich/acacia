@@ -59,20 +59,20 @@ fn fixture_import_worker_path() -> PathBuf {
     worker
 }
 
-fn step_import(ctx: &BuildContext) -> Result<(), CliError> {
+fn step_import(ctx: &BuildContext) -> Result<(), BuildError> {
     let service = assets::project_import_service_with_worker(ctx, Some(fixture_import_worker_path()))?;
     assets::step_import(ctx, &service)
 }
 
-fn step_merge_package_assets(ctx: &BuildContext) -> Result<(), CliError> {
+fn step_merge_package_assets(ctx: &BuildContext) -> Result<(), BuildError> {
     assets::step_merge_package_assets_with_catalog(ctx, &acacia_asset::ImporterCatalog::empty())
 }
 
-fn step_pack_nodes(ctx: &BuildContext) -> Result<PackedNodeCapabilities, CliError> {
+fn step_pack_nodes(ctx: &BuildContext) -> Result<PackedNodeCapabilities, BuildError> {
     assets::step_pack_nodes_with_catalog(ctx, &acacia_asset::ImporterCatalog::empty())
 }
 
-fn build_and_pack_content_groups(ctx: &BuildContext) -> Result<shader_validation::ShaderBuildOutput, CliError> {
+fn build_and_pack_content_groups(ctx: &BuildContext) -> Result<shader_validation::ShaderBuildOutput, BuildError> {
     let target = ctx.import_target()?;
     let store = acacia_asset::ProjectImportStore::open(&ctx.project_dir)?;
     if store.manifest(&target).is_none() {

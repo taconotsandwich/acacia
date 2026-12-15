@@ -5,10 +5,10 @@ use acacia_project::platform::default_min_os_version;
 
 use crate::platform::TargetPlatform;
 
-use super::{BuildContext, CliError, runtime_toolchain};
+use super::{BuildContext, BuildError, runtime_toolchain};
 
 /// Build the environment context passed to `[build.native.<id>]` commands for `ctx`.
-pub(super) fn native_build_context_for_build(ctx: &BuildContext) -> Result<NativeBuildContext, CliError> {
+pub(super) fn native_build_context_for_build(ctx: &BuildContext) -> Result<NativeBuildContext, BuildError> {
     let target = ctx.target.package_token().to_string();
     let apple_sdk = resolve_apple_sdk_path(&target)?;
     let android_toolchain = if ctx.target == TargetPlatform::Android {
@@ -28,7 +28,7 @@ pub(super) fn native_build_context_for_build(ctx: &BuildContext) -> Result<Nativ
 }
 
 /// Run every `[build.native.<id>]` step targeting `ctx.target`.
-pub(super) fn step_run_native_build_steps(ctx: &BuildContext) -> Result<(), CliError> {
+pub(super) fn step_run_native_build_steps(ctx: &BuildContext) -> Result<(), BuildError> {
     let _span = tracing::info_span!(
         target: "acacia::build",
         "step_run_native_build_steps",

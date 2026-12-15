@@ -16,7 +16,7 @@ use acacia_build::{BuildContext, BuildProfile, ImportRole, TargetPlatform};
 use acacia_build::{BuildOptions, EnvOverrides, cmd_build_with_options};
 use acacia_inspection::{ENV_INSPECT_TOKEN, InspectToken, parse_inspect_arg};
 
-use crate::error::RunError as CliError;
+use crate::error::RunError;
 
 mod android;
 mod desktop;
@@ -37,14 +37,14 @@ pub(crate) struct RunInspectConfig {
 }
 
 impl RunInspectConfig {
-    pub(crate) fn resolve(inspect: Option<&str>) -> Result<Option<Self>, CliError> {
+    pub(crate) fn resolve(inspect: Option<&str>) -> Result<Option<Self>, RunError> {
         let Some(spec) = inspect else {
             return Ok(None);
         };
-        let listen_addr = parse_inspect_arg(Some(spec)).map_err(|err| CliError::Other(err.to_string()))?;
+        let listen_addr = parse_inspect_arg(Some(spec)).map_err(|err| RunError::Other(err.to_string()))?;
         let token = match std::env::var(ENV_INSPECT_TOKEN) {
             Ok(hex) if !hex.trim().is_empty() => {
-                InspectToken::from_hex(&hex).map_err(|err| CliError::Other(err.to_string()))?
+                InspectToken::from_hex(&hex).map_err(|err| RunError::Other(err.to_string()))?
             }
             _ => InspectToken::generate(),
         };
@@ -60,11 +60,11 @@ pub fn cmd_run(
     web_port: Option<u16>,
     open_browser: bool,
     inspect: Option<&str>,
-) -> Result<(), CliError> {
+) -> Result<(), RunError> {
     let smoke = smoke_duration(smoke_seconds)?;
     let inspect = RunInspectConfig::resolve(inspect)?;
     if target != TargetPlatform::Web && (web_port.is_some() || !open_browser) {
-        return Err(CliError::Other(
+        return Err(RunError::Other(
             "--web-port and --no-open are only valid with --target web".to_string(),
         ));
     }
@@ -75,7 +75,7 @@ pub fn cmd_run(
         target if target.supports_server_build() => {
             desktop::run_desktop(project_dir, profile, target, smoke, inspect.as_ref())
         }
-        other => Err(CliError::Other(format!(
+        other => Err(RunError::Other(format!(
             "`acacia run` does not support target `{}` (use a native desktop, Android, iOS Simulator, or Web target)",
             other.as_str()
         ))),
@@ -88,9 +88,9 @@ pub fn cmd_run_server(
     target: TargetPlatform,
     overrides: EnvOverrides,
     inspect: Option<&str>,
-) -> Result<(), CliError> {
+) -> Result<(), RunError> {
     if !target.supports_server_build() {
-        return Err(CliError::Other(format!(
+        return Err(RunError::Other(format!(
             "target '{}' does not support dedicated servers",
             target.package_token()
         )));
@@ -99,7 +99,7 @@ pub fn cmd_run_server(
         let target_arch = target
             .fixed_architecture()
             .expect("detected host platforms have a fixed architecture");
-        return Err(CliError::Other(format!(
+        return Err(RunError::Other(format!(
             "cannot run server target '{}' ({target_arch}) on this {} host; use `acacia build --server --target {}` for cross-platform builds",
             target.package_token(),
             std::env::consts::ARCH,
@@ -111,10 +111,10 @@ pub fn cmd_run_server(
         overrides,
         ..Default::default()
     };
-    cmd_build_with_options(project_dir, profile, target, ImportRole::Server, options).map_err(CliError::from)?;
+    cmd_build_with_options(project_dir, profile, target, ImportRole::Server, options).map_err(RunError::from)?;
     let ctx = BuildContext::new_server(project_dir, profile, target)?;
     let executable = ctx.linked_executable_path().ok_or_else(|| {
-        CliError::Other(format!(
+        RunError::Other(format!(
             "server executable is unavailable for target '{}'",
             target.package_token()
         ))
@@ -122,9 +122,9 @@ pub fn cmd_run_server(
     run_server_executable(&executable, inspect)
 }
 
-fn run_server_executable(executable: &Path, inspect: Option<&str>) -> Result<(), CliError> {
+fn run_server_executable(executable: &Path, inspect: Option<&str>) -> Result<(), RunError> {
     if !executable.is_file() {
-        return Err(CliError::Other(format!(
+        return Err(RunError::Other(format!(
             "server executable was not staged at {}",
             executable.display()
         )));
@@ -132,7 +132,7 @@ fn run_server_executable(executable: &Path, inspect: Option<&str>) -> Result<(),
 
     eprintln!("running server: {}", executable.display());
     let working_dir = executable.parent().ok_or_else(|| {
-        CliError::Other(format!(
+        RunError::Other(format!(
             "server executable has no working directory: {}",
             executable.display()
         ))
@@ -145,13 +145,13 @@ fn run_server_executable(executable: &Path, inspect: Option<&str>) -> Result<(),
             .env(acacia_inspection::ENV_INSPECT_TOKEN, inspect.token.to_hex());
     }
     let status = cmd.status().map_err(|err| {
-        CliError::Other(format!(
+        RunError::Other(format!(
             "failed to run server executable {}: {err}",
             executable.display()
         ))
     })?;
     if !status.success() {
-        return Err(CliError::Other(format!("server exited with status {status}")));
+        return Err(RunError::Other(format!("server exited with status {status}")));
     }
     Ok(())
 }
@@ -160,11 +160,11 @@ fn server_target_runs_on_host(target: TargetPlatform) -> bool {
     target.supports_server_build() && target.is_native_host()
 }
 
-fn smoke_duration(smoke_seconds: Option<u64>) -> Result<Option<Duration>, CliError> {
+fn smoke_duration(smoke_seconds: Option<u64>) -> Result<Option<Duration>, RunError> {
     smoke_seconds
         .map(|seconds| {
             if seconds == 0 {
-                Err(CliError::Other("--smoke-seconds must be at least 1".to_string()))
+                Err(RunError::Other("--smoke-seconds must be at least 1".to_string()))
             } else {
                 Ok(Duration::from_secs(seconds))
             }

@@ -21,7 +21,7 @@ fn step4_compile_runtime_uses_expected_cargo_targets() {
     );
     assert!(matches!(
         runtime_cargo_target_args(TargetPlatform::Bare),
-        Err(CliError::BareHostUnsupported)
+        Err(BuildError::BareHostUnsupported)
     ));
     // iOS builds only the staticlib via `cargo rustc --crate-type staticlib`,
     // suppressing the unused cdylib whose link fails on the statically-linked
@@ -386,6 +386,6 @@ fn ensure_weaver_dll_honors_cancellation() {
     let err = super::managed_weaver::ensure_weaver_dll(&ctx).unwrap_err();
     assert!(matches!(
         err,
-        CliError::Process(ref proc_err) if proc_err.kind == acacia_process_supervisor::ProcessRunErrorKind::Canceled
+        BuildError::Process(ref proc_err) if proc_err.kind == acacia_process_supervisor::ProcessRunErrorKind::Canceled
     ));
 }

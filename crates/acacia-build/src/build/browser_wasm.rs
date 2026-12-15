@@ -4,7 +4,7 @@ use std::path::{MAIN_SEPARATOR, Path};
 use acacia_fs::{WalkOptions, walk_files};
 use acacia_scripting_build::msbuild_property_arg;
 
-use super::{BuildContext, CliError, managed_msbuild::script_build_cache_dir};
+use super::{BuildContext, BuildError, managed_msbuild::script_build_cache_dir};
 
 const RELEASE_RUNTIME_FILES: [&str; 4] = [
     "dotnet.js",
@@ -17,7 +17,7 @@ pub(super) fn prepare_browser_wasm_publish_cache(
     ctx: &BuildContext,
     csproj: &Path,
     configuration: &str,
-) -> Result<String, CliError> {
+) -> Result<String, BuildError> {
     let cache_dir = script_build_cache_dir(ctx);
     for directory in ["bin", "obj"] {
         if ctx.test_host.is_none()
@@ -33,7 +33,7 @@ pub(super) fn prepare_browser_wasm_publish_cache(
     Ok(msbuild_property_arg("AcaciaCacheDir", &cache_root))
 }
 
-fn remove_browser_wasm_dirs_for_configuration(root: &Path, configuration: &str) -> Result<(), CliError> {
+fn remove_browser_wasm_dirs_for_configuration(root: &Path, configuration: &str) -> Result<(), BuildError> {
     if !root.exists() {
         return Ok(());
     }
@@ -55,7 +55,7 @@ fn remove_browser_wasm_dirs_for_configuration(root: &Path, configuration: &str) 
     Ok(())
 }
 
-fn remove_browser_wasm_dirs_below(root: &Path) -> Result<(), CliError> {
+fn remove_browser_wasm_dirs_below(root: &Path) -> Result<(), BuildError> {
     if !root.exists() {
         return Ok(());
     }
@@ -81,7 +81,7 @@ pub(super) fn stage_relinked_browser_native_assets(
     ctx: &BuildContext,
     output_dir: &Path,
     configuration: &str,
-) -> Result<(), CliError> {
+) -> Result<(), BuildError> {
     let obj_root = script_build_cache_dir(ctx).join("obj");
     let mut wasm_candidates = Vec::new();
     if obj_root.exists() {
@@ -130,7 +130,7 @@ pub(super) fn stage_browser_wasm_release_runtime(
     publish_dir: &Path,
     output_dir: &Path,
     main_assembly_name: &str,
-) -> Result<(), CliError> {
+) -> Result<(), BuildError> {
     for entry in std::fs::read_dir(publish_dir)? {
         let entry = entry?;
         if !entry.file_type()?.is_file() {

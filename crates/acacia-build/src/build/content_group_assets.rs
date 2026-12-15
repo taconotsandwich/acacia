@@ -4,9 +4,9 @@ use std::path::{Component, Path, PathBuf};
 use acacia_asset::{AssetRegistry, ImportTarget, ProjectImportStore};
 use acacia_core::AssetId;
 
-use crate::error::{BuildError as CliError, ContentGroupBuildError};
+use crate::error::{BuildError, ContentGroupBuildError};
 
-pub(super) fn validate_ui_payload(path: &str, type_name: &str, bytes: &[u8]) -> Result<(), CliError> {
+pub(super) fn validate_ui_payload(path: &str, type_name: &str, bytes: &[u8]) -> Result<(), BuildError> {
     if type_name == "acacia.uicore.compileduidocument" {
         compiled_ui_stylesheet_links("UI document", path, bytes, UiDecodeKind::Document)?;
     }
@@ -26,7 +26,7 @@ fn compiled_ui_stylesheet_links(
     path: &str,
     bytes: &[u8],
     decode_kind: UiDecodeKind,
-) -> Result<Vec<String>, CliError> {
+) -> Result<Vec<String>, BuildError> {
     let compiled = acacia_ui_core::CompiledUiDocument::from_bytes(bytes).map_err(|source| match decode_kind {
         UiDecodeKind::Document => ContentGroupBuildError::IncompatibleUiDocument {
             path: path.to_owned(),
@@ -53,7 +53,7 @@ fn compiled_ui_stylesheet_links(
     path: &str,
     _bytes: &[u8],
     _decode_kind: UiDecodeKind,
-) -> Result<Vec<String>, CliError> {
+) -> Result<Vec<String>, BuildError> {
     Err(ContentGroupBuildError::UiPackageNotCompiled {
         kind,
         path: path.to_owned(),
@@ -67,7 +67,7 @@ fn compiled_ui_stylesheet_links(
 pub(super) fn editor_only_asset_ids(
     registry: &AssetRegistry,
     output_index: &ImportOutputIndex,
-) -> Result<HashSet<AssetId>, CliError> {
+) -> Result<HashSet<AssetId>, BuildError> {
     let mut excluded = editor_only_graph_view_asset_ids(registry, output_index)?;
     excluded.extend(
         registry
@@ -86,7 +86,7 @@ pub(super) fn editor_only_asset_ids(
 pub(super) fn editor_only_graph_view_asset_ids(
     registry: &AssetRegistry,
     output_index: &ImportOutputIndex,
-) -> Result<HashSet<AssetId>, CliError> {
+) -> Result<HashSet<AssetId>, BuildError> {
     let mut excluded = HashSet::new();
     for entry in registry.all_entries() {
         if !entry.labels().iter().any(|label| label.starts_with("graph-view:")) {
@@ -178,7 +178,7 @@ pub(super) struct ImportOutputIndex {
 }
 
 impl ImportOutputIndex {
-    pub(super) fn load(project_root: &Path, target: &ImportTarget) -> Result<Self, CliError> {
+    pub(super) fn load(project_root: &Path, target: &ImportTarget) -> Result<Self, BuildError> {
         let store = ProjectImportStore::open(project_root).map_err(super::import_lifetime::import_store_error)?;
         let manifest = store
             .manifest(target)
@@ -215,7 +215,7 @@ impl ImportOutputIndex {
         self.store.registry()
     }
 
-    pub(super) fn read(&self, asset_id: AssetId) -> Result<Option<Vec<u8>>, CliError> {
+    pub(super) fn read(&self, asset_id: AssetId) -> Result<Option<Vec<u8>>, BuildError> {
         self.store
             .read_output(&self.target, asset_id)
             .map_err(|source| ContentGroupBuildError::ReadImportOutput(source).into())

@@ -14,9 +14,9 @@ use acacia_pkg::resolver::Resolver;
 use acacia_project::manifest::ProjectManifest;
 
 use super::package_dependencies::{convert_raw_deps, parse_engine_version};
-use super::{BuildContext, CliError};
+use super::{BuildContext, BuildError};
 
-pub(super) fn step_resolve_packages(ctx: &mut BuildContext) -> Result<(), CliError> {
+pub(super) fn step_resolve_packages(ctx: &mut BuildContext) -> Result<(), BuildError> {
     let control = PackageControl {
         deadline: ctx.process_deadline,
         cancellation: ctx.process_cancellation.clone(),
@@ -72,7 +72,7 @@ pub(super) fn step_resolve_packages(ctx: &mut BuildContext) -> Result<(), CliErr
     Ok(())
 }
 
-fn install_project_packages(project_dir: &Path, control: &PackageControl) -> Result<(), CliError> {
+fn install_project_packages(project_dir: &Path, control: &PackageControl) -> Result<(), BuildError> {
     control.check().map_err(pkg_err)?;
     let manifest = ProjectManifest::load(project_dir)?;
     let overrides = LocalOverrides::load(project_dir).map_err(pkg_err)?;
@@ -159,8 +159,8 @@ fn graph_to_lockfile(graph: &acacia_pkg::resolved::ResolvedGraph) -> Lockfile {
     lockfile
 }
 
-fn pkg_err(error: PkgError) -> CliError {
-    CliError::from(error)
+fn pkg_err(error: PkgError) -> BuildError {
+    BuildError::from(error)
 }
 
 #[cfg(test)]

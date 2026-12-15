@@ -15,9 +15,9 @@ use crate::error::AssetBuildError;
 
 use super::node_capabilities::PackedNodeCapabilities;
 use super::runtime_manifest::validated_startup_world_path;
-use super::{BuildContext, CliError};
+use super::{BuildContext, BuildError};
 
-pub(super) fn reset_build_data_dir(ctx: &BuildContext) -> Result<(), CliError> {
+pub(super) fn reset_build_data_dir(ctx: &BuildContext) -> Result<(), BuildError> {
     let data_dir = ctx.build_dir.join("data");
     if data_dir.exists() {
         std::fs::remove_dir_all(&data_dir)?;
@@ -34,7 +34,7 @@ pub(super) fn reset_build_data_dir(ctx: &BuildContext) -> Result<(), CliError> {
 /// Master, unique ids inside the project range, no cycles, no active bus on a
 /// retired id -- have no such home, so they are checked here:
 /// a graph that would silently generate the wrong ids must not ship.
-pub(super) fn step_validate_project_audio_buses(ctx: &BuildContext) -> Result<(), CliError> {
+pub(super) fn step_validate_project_audio_buses(ctx: &BuildContext) -> Result<(), BuildError> {
     let config_path = ctx
         .project_dir
         .join(acacia_project::scaffold::PROJECT_AUDIO_MIXER_CONFIG);
@@ -48,7 +48,7 @@ pub(super) fn step_validate_project_audio_buses(ctx: &BuildContext) -> Result<()
     Ok(())
 }
 
-pub(super) fn project_import_service_for_build(ctx: &BuildContext) -> Result<ProjectImportService, CliError> {
+pub(super) fn project_import_service_for_build(ctx: &BuildContext) -> Result<ProjectImportService, BuildError> {
     project_import_service_with_worker(ctx, ctx.import_worker.clone())
 }
 
@@ -57,7 +57,7 @@ pub(super) fn project_import_service_for_build(ctx: &BuildContext) -> Result<Pro
 pub(super) fn project_import_service_with_worker(
     ctx: &BuildContext,
     worker: Option<PathBuf>,
-) -> Result<ProjectImportService, CliError> {
+) -> Result<ProjectImportService, BuildError> {
     let role = if ctx.is_server() {
         HostPluginRole::Server
     } else {
@@ -78,7 +78,7 @@ pub(super) fn project_import_service_with_worker(
     )?)
 }
 
-pub(super) fn step_import(ctx: &BuildContext, import_service: &ProjectImportService) -> Result<(), CliError> {
+pub(super) fn step_import(ctx: &BuildContext, import_service: &ProjectImportService) -> Result<(), BuildError> {
     let _span = tracing::info_span!(target: "acacia::build", "step_import").entered();
     if !ctx.asset_dir.exists() {
         import_service.begin()?.commit()?;
@@ -119,7 +119,7 @@ pub(super) fn step_import(ctx: &BuildContext, import_service: &ProjectImportServ
 pub(super) fn step_merge_package_assets(
     ctx: &BuildContext,
     import_service: &ProjectImportService,
-) -> Result<(), CliError> {
+) -> Result<(), BuildError> {
     if ctx.package_dirs.is_empty() {
         eprintln!("  no packages, skipping");
         return Ok(());
@@ -131,7 +131,7 @@ pub(super) fn step_merge_package_assets(
 pub(super) fn step_merge_package_assets_with_catalog(
     ctx: &BuildContext,
     importer_catalog: &acacia_asset::ImporterCatalog,
-) -> Result<(), CliError> {
+) -> Result<(), BuildError> {
     if ctx.package_dirs.is_empty() {
         eprintln!("  no packages, skipping");
         return Ok(());
@@ -215,7 +215,7 @@ pub(super) fn step_merge_package_assets_with_catalog(
 pub(super) fn step_pack_nodes(
     ctx: &BuildContext,
     import_service: &ProjectImportService,
-) -> Result<PackedNodeCapabilities, CliError> {
+) -> Result<PackedNodeCapabilities, BuildError> {
     let _span = tracing::info_span!(target: "acacia::build", "step_pack_nodes").entered();
     let importer_catalog = import_service.catalog_snapshot()?;
     step_pack_nodes_with_catalog(ctx, &importer_catalog)
@@ -224,7 +224,7 @@ pub(super) fn step_pack_nodes(
 pub(super) fn step_pack_nodes_with_catalog(
     ctx: &BuildContext,
     importer_catalog: &acacia_asset::ImporterCatalog,
-) -> Result<PackedNodeCapabilities, CliError> {
+) -> Result<PackedNodeCapabilities, BuildError> {
     let field_map = load_build_field_map(ctx)?;
     let mut script_references = ctx.script_reference_fields.clone();
     if let Some(field_map) = field_map.as_ref() {
@@ -297,7 +297,7 @@ fn pack_node_file(
     source_path: &Path,
     resolver: &mut ProjectRegistryResolver,
     capabilities: &mut PackedNodeCapabilities,
-) -> Result<PathBuf, CliError> {
+) -> Result<PathBuf, BuildError> {
     let PackInputs {
         ctx,
         field_map,
@@ -394,7 +394,7 @@ fn validate_node_asset_references(
     tree_file: &NodeFile,
     authoring: &super::authoring_registry::AuthoringComponents,
     registered_assets: &HashSet<acacia_core::AssetId>,
-) -> Result<(), CliError> {
+) -> Result<(), BuildError> {
     let references =
         acacia_node::collect_resolvable_node_asset_references(&authoring.registry, tree_file).map_err(|source| {
             AssetBuildError::ReadNodeAssetReferences {
@@ -429,7 +429,7 @@ fn validate_node_asset_references(
     .into())
 }
 
-fn load_build_field_map(ctx: &BuildContext) -> Result<Option<FieldMapResource>, CliError> {
+fn load_build_field_map(ctx: &BuildContext) -> Result<Option<FieldMapResource>, BuildError> {
     let output_dir = if ctx.target == crate::platform::TargetPlatform::Web {
         ctx.build_dir.join("scripts-web")
     } else {
@@ -457,7 +457,7 @@ fn load_build_field_map(ctx: &BuildContext) -> Result<Option<FieldMapResource>, 
         .map_err(|source| AssetBuildError::InvalidCompiledScriptMetadata(source).into())
 }
 
-fn startup_world_source_path(ctx: &BuildContext, path: &str) -> Result<PathBuf, CliError> {
+fn startup_world_source_path(ctx: &BuildContext, path: &str) -> Result<PathBuf, BuildError> {
     let project_relative = validated_startup_world_path(path)?;
     let asset_relative =
         project_relative
@@ -471,7 +471,7 @@ fn startup_world_source_path(ctx: &BuildContext, path: &str) -> Result<PathBuf, 
     Ok(ctx.project_dir.join(project_relative))
 }
 
-fn asset_relative_path(ctx: &BuildContext, source_path: &Path) -> Result<PathBuf, CliError> {
+fn asset_relative_path(ctx: &BuildContext, source_path: &Path) -> Result<PathBuf, BuildError> {
     source_path
         .strip_prefix(&ctx.asset_dir)
         .map(Path::to_path_buf)
@@ -515,7 +515,7 @@ pub(super) fn validate_registry_for_build(
     ctx: &BuildContext,
     importer_catalog: &acacia_asset::ImporterCatalog,
     registry: &acacia_asset::AssetRegistry,
-) -> Result<Vec<String>, CliError> {
+) -> Result<Vec<String>, BuildError> {
     Ok(importer_catalog.validate_registry_for_target(registry, &ctx.import_target()?, ctx.host_kind().is_no_std())?)
 }
 

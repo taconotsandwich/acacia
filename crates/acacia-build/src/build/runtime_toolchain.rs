@@ -5,13 +5,13 @@ use acacia_project::toolchain::resolve_mingw_tool;
 
 use crate::platform::TargetPlatform;
 
-use super::CliError;
+use super::BuildError;
 
 pub(super) fn configure_runtime_build_env(
     target: TargetPlatform,
     target_triple: &str,
     command: &mut std::process::Command,
-) -> Result<(), CliError> {
+) -> Result<(), BuildError> {
     match target {
         TargetPlatform::Android => configure_android_runtime_build_env(command),
         TargetPlatform::Ios | TargetPlatform::IosSimulator => {
@@ -53,7 +53,7 @@ fn host_rust_target_environment() -> &'static str {
 }
 
 /// Wire a GNU Linux cross toolchain into runtime builds made from a non-Linux host.
-fn configure_linux_runtime_build_env(command: &mut std::process::Command) -> Result<(), CliError> {
+fn configure_linux_runtime_build_env(command: &mut std::process::Command) -> Result<(), BuildError> {
     if cfg!(target_os = "linux") {
         return Ok(());
     }
@@ -141,7 +141,7 @@ fn llvm_ar_beside_target_libdir(target_libdir: &str) -> Option<PathBuf> {
     llvm_ar.is_file().then_some(llvm_ar)
 }
 
-fn resolve_linux_cross_tool(tool: &str) -> Result<PathBuf, CliError> {
+fn resolve_linux_cross_tool(tool: &str) -> Result<PathBuf, BuildError> {
     let mut dirs: Vec<PathBuf> = std::env::var_os("PATH")
         .map(|paths| std::env::split_paths(&paths).collect())
         .unwrap_or_default();
@@ -185,14 +185,14 @@ fn linux_cross_tool_names(tool: &str) -> [String; 2] {
 /// Resolve the Android NDK root and LLVM toolchain executables Acacia uses
 /// for Android runtime and native builds.
 pub(super) fn resolve_android_native_toolchain()
--> Result<acacia_project::native_build::AndroidNativeToolchain, CliError> {
+-> Result<acacia_project::native_build::AndroidNativeToolchain, BuildError> {
     let ndk = resolve_android_ndk().ok_or(crate::error::HostBuildError::MissingAndroidNdk)?;
     resolve_android_native_toolchain_from_ndk(ndk)
 }
 
 pub(super) fn resolve_android_native_toolchain_from_ndk(
     ndk: PathBuf,
-) -> Result<acacia_project::native_build::AndroidNativeToolchain, CliError> {
+) -> Result<acacia_project::native_build::AndroidNativeToolchain, BuildError> {
     let bin_dir = android_prebuilt_bin_dir(&ndk)
         .ok_or_else(|| crate::error::HostBuildError::AndroidNdkMissingLlvmToolchain { ndk: ndk.clone() })?;
     let clang = bin_dir.join(format!("aarch64-linux-android{ANDROID_MIN_OS_VERSION}-clang"));
@@ -212,7 +212,7 @@ pub(super) fn resolve_android_native_toolchain_from_ndk(
 }
 
 /// Wire the Android NDK cross toolchain into the runtime `cargo build`.
-fn configure_android_runtime_build_env(command: &mut std::process::Command) -> Result<(), CliError> {
+fn configure_android_runtime_build_env(command: &mut std::process::Command) -> Result<(), BuildError> {
     let toolchain = resolve_android_native_toolchain()?;
 
     command.env("ANDROID_NDK_HOME", &toolchain.ndk_root);
@@ -236,7 +236,7 @@ fn configure_android_runtime_build_env(command: &mut std::process::Command) -> R
 /// native deps (meshopt, etc.). Absolute paths are resolved so the build works
 /// even when the caller's PATH omits the toolchain directory (the editor invokes
 /// the CLI with a controlled PATH).
-fn configure_windows_runtime_build_env(command: &mut std::process::Command) -> Result<(), CliError> {
+fn configure_windows_runtime_build_env(command: &mut std::process::Command) -> Result<(), BuildError> {
     let gcc = resolve_mingw_tool("x86_64-w64-mingw32-gcc")?;
     let gxx = resolve_mingw_tool("x86_64-w64-mingw32-g++")?;
     let ar = resolve_mingw_tool("x86_64-w64-mingw32-ar")?;
@@ -252,7 +252,7 @@ fn configure_windows_runtime_build_env(command: &mut std::process::Command) -> R
 /// On Android this is the NDK's LLVM `bin` directory: ILC shells out to
 /// `clang` as the linker, and it must be the bionic cross-compiler rather than
 /// any host clang earlier on `PATH`. Empty for every other target.
-pub(super) fn nativeaot_toolchain_path_prepends(target: TargetPlatform) -> Result<Vec<PathBuf>, CliError> {
+pub(super) fn nativeaot_toolchain_path_prepends(target: TargetPlatform) -> Result<Vec<PathBuf>, BuildError> {
     if target != TargetPlatform::Android {
         return Ok(Vec::new());
     }

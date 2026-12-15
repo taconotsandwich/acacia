@@ -84,7 +84,7 @@ fn project(packages: &[&str]) -> tempfile::TempDir {
 /// Build the engine for a project's packages, from an `obj` folder no earlier
 /// build wrote, holding the root's lock across the clean, the build, and the
 /// intermediate-assembly read.
-fn build_engine(project_dir: &Path, editor: bool) -> Result<Built, CliError> {
+fn build_engine(project_dir: &Path, editor: bool) -> Result<Built, BuildError> {
     let mut ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::detect_host())?;
     step_resolve_packages(&mut ctx)?;
     let defines = managed_engine_package_defines(&ctx);

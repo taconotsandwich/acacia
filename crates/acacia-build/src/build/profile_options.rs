@@ -1,6 +1,6 @@
-use super::{BuildContext, BuildOptions, BuildProfile, CliError, ManagedHostMode, TargetPlatform};
+use super::{BuildContext, BuildError, BuildOptions, BuildProfile, ManagedHostMode, TargetPlatform};
 
-pub(super) fn apply(ctx: &mut BuildContext, options: &BuildOptions) -> Result<Option<ManagedHostMode>, CliError> {
+pub(super) fn apply(ctx: &mut BuildContext, options: &BuildOptions) -> Result<Option<ManagedHostMode>, BuildError> {
     let mode = managed_mode(ctx.target, ctx.profile, options)?;
     if let Some(startup) = &options.startup_node_asset {
         super::runtime_manifest::validated_startup_world_path(startup)?;
@@ -21,7 +21,7 @@ fn managed_mode(
     target: TargetPlatform,
     profile: BuildProfile,
     options: &BuildOptions,
-) -> Result<Option<ManagedHostMode>, CliError> {
+) -> Result<Option<ManagedHostMode>, BuildError> {
     let Some(aot) = options.aot else {
         return Ok(options.managed_mode);
     };

@@ -24,7 +24,7 @@ use super::import_lifetime::import_store_error;
 use super::particle_validation::ParticleEffects;
 #[cfg(feature = "acacia-rendering")]
 use crate::error::CompiledShaderFailure;
-use crate::error::{BuildError as CliError, ContentGroupBuildError, ShaderBuildError};
+use crate::error::{BuildError, ContentGroupBuildError, ShaderBuildError};
 
 /// Registry type name the shader importer stamps on build-input `.wgsl` assets.
 pub(super) const SHADER_TYPE_NAME: &str = "acacia.shader.shader";
@@ -51,7 +51,7 @@ fn is_project_material_type(type_name: &str) -> bool {
 /// compose + naga validate) and gated hard: a corpus failure fails the
 /// build with the aggregated per-variant report.
 #[cfg(all(test, feature = "acacia-rendering"))]
-pub(super) fn step_validate_engine_shaders() -> Result<(), CliError> {
+pub(super) fn step_validate_engine_shaders() -> Result<(), BuildError> {
     eprintln!("validating engine shader corpus...");
     let mut registry = acacia_shader_groups::ShaderRegistry::default();
     crate::package_shaders::register(&mut registry);
@@ -67,7 +67,7 @@ pub(super) struct ShaderBuildOutput {
     pub(super) particle_effects: ParticleEffects,
 }
 
-pub(super) fn step_build_shader_library(ctx: &BuildContext) -> Result<ShaderBuildOutput, CliError> {
+pub(super) fn step_build_shader_library(ctx: &BuildContext) -> Result<ShaderBuildOutput, BuildError> {
     let _span = tracing::info_span!(
         target: "acacia::build",
         "step_build_shader_library",
@@ -103,7 +103,7 @@ pub(super) fn step_build_shader_library(ctx: &BuildContext) -> Result<ShaderBuil
     })
 }
 
-fn missing_stage2_compilation_error(target: &ImportTarget) -> CliError {
+fn missing_stage2_compilation_error(target: &ImportTarget) -> BuildError {
     ShaderBuildError::MissingStage2Compilation {
         target: target.cache_key().to_owned(),
     }
@@ -117,7 +117,7 @@ fn bake_shader_library(
     output_index: &ImportOutputIndex,
     excluded: &HashSet<AssetId>,
     particle_effects: ParticleEffects,
-) -> Result<ShaderBuildOutput, CliError> {
+) -> Result<ShaderBuildOutput, BuildError> {
     // A tool links wgpu next to the native backend and picks one when it
     // starts, so its library carries an artifact for each.
     let backends = ctx.target.linked_graphics_backends(ctx.manifest.project.kind);
@@ -160,7 +160,7 @@ fn bake_shader_library(
         ctx.process_deadline,
         &should_cancel,
     )
-    .map_err(CliError::from)?;
+    .map_err(BuildError::from)?;
     library.merge_from(&project_library).map_err(ShaderBuildError::from)?;
 
     let variant_count = library.len();
@@ -183,7 +183,7 @@ fn load_stage2_project_library(
     target: &ImportTarget,
     excluded: &HashSet<AssetId>,
     allow_compute: bool,
-) -> Result<acacia_shader::ShaderLibrary, CliError> {
+) -> Result<acacia_shader::ShaderLibrary, BuildError> {
     let manifest = store
         .manifest(target)
         .ok_or_else(|| ContentGroupBuildError::MissingImportTarget {
@@ -260,7 +260,7 @@ fn verify_build_only_project_materials(
     target: &ImportTarget,
     output_index: &ImportOutputIndex,
     excluded: &HashSet<AssetId>,
-) -> Result<(), CliError> {
+) -> Result<(), BuildError> {
     let manifest =
         output_index
             .store()
@@ -296,7 +296,7 @@ fn verify_build_only_project_materials(
 fn collect_particle_effects(
     output_index: &ImportOutputIndex,
     excluded: &HashSet<AssetId>,
-) -> Result<ParticleEffects, CliError> {
+) -> Result<ParticleEffects, BuildError> {
     let mut particle_effects = ParticleEffects::default();
     for entry in output_index.registry().all_entries() {
         if excluded.contains(&entry.id()) || !is_particle_effect_type_name(entry.type_name()) {

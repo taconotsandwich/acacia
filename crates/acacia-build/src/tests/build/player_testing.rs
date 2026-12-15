@@ -8,14 +8,14 @@ fn concurrent_player_build_waits_for_the_same_cancellable_project_lease() {
     let canceled = Arc::new(AtomicBool::new(false));
     let first = lock_build(root.path(), Instant::now() + Duration::from_secs(5), &canceled).unwrap();
     let error = lock_build(root.path(), Instant::now() + Duration::from_millis(40), &canceled).unwrap_err();
-    let CliError::Process(error) = error else {
+    let BuildError::Process(error) = error else {
         panic!("expected lock deadline");
     };
     assert_eq!(error.kind, ProcessRunErrorKind::Deadline);
     canceled.store(true, std::sync::atomic::Ordering::Release);
     assert!(matches!(
         lock_build(root.path(), Instant::now() + Duration::from_secs(5), &canceled),
-        Err(CliError::Process(_))
+        Err(BuildError::Process(_))
     ));
     drop(first);
     canceled.store(false, std::sync::atomic::Ordering::Release);
@@ -45,7 +45,7 @@ fn an_interrupted_player_build_never_resolves_or_mutates_the_project() {
             deadline,
         )
         .unwrap_err();
-        let CliError::Process(error) = error else {
+        let BuildError::Process(error) = error else {
             panic!("expected a process budget error");
         };
         assert_eq!(error.kind, expected);

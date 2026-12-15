@@ -11,7 +11,7 @@ use acacia_project::manifest::{BuildFeaturesSection, ProjectKind, TracingLevel};
 
 use crate::platform::{BuildProfile, TargetPlatform};
 
-use super::{BuildContext, CliError, node_capabilities::PackedNodeCapabilities, workspace_root};
+use super::{BuildContext, BuildError, node_capabilities::PackedNodeCapabilities, workspace_root};
 
 pub(super) const RUNTIME_BUILD_RECEIPT: &str = "runtime-build.toml";
 pub(super) const RUNTIME_BUILD_RECEIPT_VERSION: u32 = 0;
@@ -44,19 +44,19 @@ pub(super) fn step_compile_runtime(
     ctx: &mut BuildContext,
     shader_library: Option<&Path>,
     node_capabilities: &PackedNodeCapabilities,
-) -> Result<PathBuf, CliError> {
+) -> Result<PathBuf, BuildError> {
     if ctx.host_kind().is_no_std() {
         return super::no_std_host::compile_no_std_host(ctx);
     }
     if ctx.target == TargetPlatform::Bare {
-        return Err(CliError::BareHostUnsupported);
+        return Err(BuildError::BareHostUnsupported);
     }
     super::gamepad::report(&ctx.manifest.build.features, ctx.target);
     let plugins = ctx.host_plugins.clone();
     super::embedded_host::compile_embedded_host_runtime(ctx, &plugins, shader_library, node_capabilities)
 }
 
-pub(super) fn remove_runtime_build_receipt(build_dir: &Path) -> Result<(), CliError> {
+pub(super) fn remove_runtime_build_receipt(build_dir: &Path) -> Result<(), BuildError> {
     let path = build_dir.join(RUNTIME_BUILD_RECEIPT);
     match std::fs::remove_file(&path) {
         Ok(()) => Ok(()),
@@ -70,7 +70,7 @@ pub(super) fn write_runtime_build_receipt(
     package: &str,
     subcommand: &str,
     cargo_features: Option<&str>,
-) -> Result<(), CliError> {
+) -> Result<(), BuildError> {
     acacia_engine_identity::capture::require_unchanged(&workspace_root(), &ctx.engine_identity)?;
     let build_dir = &ctx.build_dir;
     let receipt = RuntimeBuildReceipt {
@@ -119,7 +119,7 @@ pub(super) fn snapshot_host_runtime_artifact(
     target: TargetPlatform,
     cargo_artifact_dir: &Path,
     snapshot_dir: &Path,
-) -> Result<PathBuf, CliError> {
+) -> Result<PathBuf, BuildError> {
     let filename = super::runtime_stage::runtime_artifact_name(target)?;
     let source = cargo_artifact_dir.join(filename);
     if !source.is_file() {
@@ -263,10 +263,10 @@ impl DylibPluginMode {
 // `runtime_cargo_target_args` can pass `--crate-type staticlib`, restricting the
 // build to the single archive the generated Xcode project consumes. Every other
 // target uses `cargo build`.
-pub(super) fn runtime_cargo_subcommand(target: TargetPlatform) -> Result<&'static str, CliError> {
+pub(super) fn runtime_cargo_subcommand(target: TargetPlatform) -> Result<&'static str, BuildError> {
     Ok(match target {
         TargetPlatform::Ios | TargetPlatform::IosSimulator => "rustc",
-        TargetPlatform::Bare => return Err(CliError::BareHostUnsupported),
+        TargetPlatform::Bare => return Err(BuildError::BareHostUnsupported),
         TargetPlatform::Windows
         | TargetPlatform::Linux
         | TargetPlatform::SteamOS
@@ -278,7 +278,7 @@ pub(super) fn runtime_cargo_subcommand(target: TargetPlatform) -> Result<&'stati
     })
 }
 
-pub(super) fn runtime_cargo_target_args(target: TargetPlatform) -> Result<Vec<&'static str>, CliError> {
+pub(super) fn runtime_cargo_target_args(target: TargetPlatform) -> Result<Vec<&'static str>, BuildError> {
     Ok(match target {
         // iOS links the runtime statically into the app binary (the Xcode
         // project force-loads `libacacia_runtime.a`), so only the staticlib is
@@ -302,6 +302,6 @@ pub(super) fn runtime_cargo_target_args(target: TargetPlatform) -> Result<Vec<&'
         | TargetPlatform::MacOS => {
             vec!["--bin", "acacia-runtime"]
         }
-        TargetPlatform::Bare => return Err(CliError::BareHostUnsupported),
+        TargetPlatform::Bare => return Err(BuildError::BareHostUnsupported),
     })
 }

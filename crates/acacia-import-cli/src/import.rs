@@ -11,7 +11,7 @@ use acacia_import::{
 };
 use acacia_project::manifest::ImportCacheRetry;
 
-use crate::error::ImportCliError as CliError;
+use crate::error::ImportCliError;
 
 /// Import every asset under `<project>/assets/` for the exact target platform.
 ///
@@ -24,7 +24,7 @@ pub fn cmd_import(
     role: ImportRole,
     publish_baseline: bool,
     cache_retry: Option<ImportCacheRetry>,
-) -> Result<(), CliError> {
+) -> Result<(), ImportCliError> {
     let report = cmd_import_report(project, target_platform, role, publish_baseline, cache_retry)?;
     eprintln!(
         "imported {} assets ({} target)",
@@ -59,7 +59,7 @@ pub fn cmd_import_report(
     role: ImportRole,
     publish_baseline: bool,
     cache_retry: Option<ImportCacheRetry>,
-) -> Result<ImportReport, CliError> {
+) -> Result<ImportReport, ImportCliError> {
     let _span = tracing::info_span!(
         target: "acacia::import_cli",
         "cmd_import",
@@ -69,12 +69,13 @@ pub fn cmd_import_report(
     .entered();
     let asset_dir = project.join("assets");
     if !asset_dir.exists() {
-        return Err(CliError::Other(format!(
+        return Err(ImportCliError::Other(format!(
             "no assets/ directory under {}",
             project.display()
         )));
     }
-    let target = ImportTarget::for_role(target_platform, role).map_err(|error| CliError::Other(error.to_string()))?;
+    let target =
+        ImportTarget::for_role(target_platform, role).map_err(|error| ImportCliError::Other(error.to_string()))?;
     let import_service = ProjectImportService::open_with_registry_validation_mode(
         project,
         host_plugin_role(role),

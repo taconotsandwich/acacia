@@ -2,7 +2,7 @@ use std::path::Path;
 
 use acacia_scripting_build::DotnetSdk;
 
-use super::CliError;
+use super::BuildError;
 use super::dotnet_output::{DotnetOutput, game_engine_settings, script_engine_settings};
 use super::managed::ManagedSdkBuildProps;
 use super::managed_metadata::reset_metadata_assembly_list;
@@ -14,7 +14,7 @@ pub(super) fn build_coreclr_project(
     output_dir: &Path,
     configuration: &str,
     sdk_props: &ManagedSdkBuildProps<'_>,
-) -> Result<(), CliError> {
+) -> Result<(), BuildError> {
     let working_directory = managed_project_directory(csproj)?;
     let settings = script_engine_settings(sdk_props.package_defines, ctx.test_host);
     let dotnet_output = DotnetOutput::acquire(ctx, &settings)?;
@@ -71,7 +71,7 @@ pub(super) fn publish_coreclr_self_contained(
     output_dir: &Path,
     rid: &str,
     sdk_props: &ManagedSdkBuildProps<'_>,
-) -> Result<(), CliError> {
+) -> Result<(), BuildError> {
     let working_directory = managed_project_directory(csproj)?;
     let dotnet_output = DotnetOutput::acquire(ctx, &game_engine_settings(sdk_props.package_defines))?;
     if output_dir.exists() {
@@ -111,7 +111,7 @@ pub(super) fn publish_coreclr_self_contained(
     Ok(())
 }
 
-fn managed_project_directory(csproj: &Path) -> Result<&Path, CliError> {
+fn managed_project_directory(csproj: &Path) -> Result<&Path, BuildError> {
     csproj
         .parent()
         .filter(|directory| !directory.as_os_str().is_empty())

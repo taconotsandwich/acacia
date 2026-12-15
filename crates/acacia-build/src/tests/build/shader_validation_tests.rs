@@ -483,7 +483,7 @@ fn pack_fails_on_unresolved_wgsl_import() {
 fn pack_particle_effect(
     project_dir: &std::path::Path,
     toml: &str,
-) -> Result<shader_validation::ShaderBuildOutput, CliError> {
+) -> Result<shader_validation::ShaderBuildOutput, BuildError> {
     write_shader_test_manifest(project_dir);
     let id = AssetId::new();
     let imported = bake_acaciadata(&format!("schema = {}\n{toml}", acacia_vfx::CURRENT_SCHEMA));

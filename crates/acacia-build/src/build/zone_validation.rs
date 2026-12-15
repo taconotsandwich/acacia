@@ -13,7 +13,7 @@ use glam::{Vec2, Vec3, Vec4};
 use serde::Deserialize;
 
 use super::BuildContext;
-use crate::error::{BuildError as CliError, ZoneBuildError};
+use crate::error::{BuildError, ZoneBuildError};
 use crate::platform::TargetPlatform;
 
 const MANAGED_OWNER: &str = "managed:gameplay";
@@ -60,7 +60,7 @@ struct ManagedField {
     name_scope: Option<String>,
 }
 
-pub(super) fn build_zone_registry(ctx: &BuildContext) -> Result<ZoneOverrideRegistry, CliError> {
+pub(super) fn build_zone_registry(ctx: &BuildContext) -> Result<ZoneOverrideRegistry, BuildError> {
     let registry = ZoneOverrideRegistry::new_runtime();
     if !ctx.is_server() {
         register_engine_schemas(&registry, ctx)?;
@@ -75,7 +75,7 @@ pub(super) fn validate_zone_profile_payload(
     path: &str,
     type_name: &str,
     bytes: &[u8],
-) -> Result<Option<PackedZoneProfile>, CliError> {
+) -> Result<Option<PackedZoneProfile>, BuildError> {
     if type_name != ZoneProfile::TYPE_NAME {
         return Ok(None);
     }
@@ -89,7 +89,7 @@ pub(super) fn validate_zone_profile_payload(
     }))
 }
 
-fn project_audio_bus_names(ctx: &BuildContext) -> Result<HashSet<String>, CliError> {
+fn project_audio_bus_names(ctx: &BuildContext) -> Result<HashSet<String>, BuildError> {
     let config_path = ctx
         .project_dir
         .join(acacia_project::scaffold::PROJECT_AUDIO_MIXER_CONFIG);
@@ -105,7 +105,7 @@ pub(super) fn validate_zone_profile_dependencies(
     registry: &ZoneOverrideRegistry,
     profiles: &[PackedZoneProfile],
     packed_asset_types: &HashMap<AssetId, String>,
-) -> Result<(), CliError> {
+) -> Result<(), BuildError> {
     if profiles.is_empty() {
         return Ok(());
     }
@@ -220,7 +220,7 @@ pub(super) fn validate_zone_profile_dependencies(
     Ok(())
 }
 
-fn zone_err(context: &str, source: acacia_zone::ZoneError) -> CliError {
+fn zone_err(context: &str, source: acacia_zone::ZoneError) -> BuildError {
     ZoneBuildError::RegisterSchema {
         context: context.to_owned(),
         source,
@@ -228,7 +228,7 @@ fn zone_err(context: &str, source: acacia_zone::ZoneError) -> CliError {
     .into()
 }
 
-fn register_engine_schemas(registry: &ZoneOverrideRegistry, ctx: &BuildContext) -> Result<(), CliError> {
+fn register_engine_schemas(registry: &ZoneOverrideRegistry, ctx: &BuildContext) -> Result<(), BuildError> {
     #[cfg(feature = "acacia-post")]
     if ctx.engine_packages.contains("acacia-post") {
         let batch = registry
@@ -296,7 +296,7 @@ fn register_engine_schemas(registry: &ZoneOverrideRegistry, ctx: &BuildContext) 
 }
 
 #[cfg(any(feature = "acacia-rendering3d", feature = "acacia-audio"))]
-fn register_pair<T: ZoneOverride>(registry: &ZoneOverrideRegistry, owner: &str) -> Result<(), CliError> {
+fn register_pair<T: ZoneOverride>(registry: &ZoneOverrideRegistry, owner: &str) -> Result<(), BuildError> {
     let batch = registry
         .begin_registration(owner)
         .map_err(|e| zone_err("register engine zone schema", e))?;
@@ -306,7 +306,7 @@ fn register_pair<T: ZoneOverride>(registry: &ZoneOverrideRegistry, owner: &str) 
     batch.commit().map_err(|e| zone_err("commit engine zone schema", e))
 }
 
-fn register_native_schemas(registry: &ZoneOverrideRegistry, ctx: &BuildContext) -> Result<(), CliError> {
+fn register_native_schemas(registry: &ZoneOverrideRegistry, ctx: &BuildContext) -> Result<(), BuildError> {
     let records: Vec<ZoneSchemaDeclaration> = ctx
         .native_zone_schemas
         .iter()
@@ -324,7 +324,7 @@ fn register_native_schemas(registry: &ZoneOverrideRegistry, ctx: &BuildContext) 
         .map_err(|e| zone_err("register native project zone schemas", e))
 }
 
-fn register_managed_schemas(registry: &ZoneOverrideRegistry, ctx: &BuildContext) -> Result<(), CliError> {
+fn register_managed_schemas(registry: &ZoneOverrideRegistry, ctx: &BuildContext) -> Result<(), BuildError> {
     let path = match &ctx.managed_zone_schema_manifest {
         Some(path) => path.clone(),
         None => {
@@ -376,7 +376,7 @@ fn default_manifest_path(ctx: &BuildContext) -> PathBuf {
     ctx.build_dir.join(subdir).join(MANAGED_MANIFEST_FILE)
 }
 
-fn build_managed_schema(path: &Path, entry: ManagedSchema) -> Result<ZoneSchema, CliError> {
+fn build_managed_schema(path: &Path, entry: ManagedSchema) -> Result<ZoneSchema, BuildError> {
     let mut fields = Vec::with_capacity(entry.fields.len());
     for field in entry.fields {
         let default_value = synthetic_default(field.value_kind, field.range, &field.enum_values);

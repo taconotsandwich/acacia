@@ -115,7 +115,7 @@ fn validate_in_both_profiles(
     target: TargetPlatform,
     host_kind: BuildHostKind,
     project_kind: ProjectKind,
-) -> Result<(), CliError> {
+) -> Result<(), BuildError> {
     let [dev, release] = [BuildProfile::Dev, BuildProfile::Release].map(|profile| {
         let plugins = DylibPluginMode::new(false, profile, true);
         validate_host_graph(graph, &policy(profile, target, host_kind, project_kind, plugins))
@@ -192,7 +192,7 @@ fn assert_no_std_error(graph: &HostGraph, target: TargetPlatform, finding: &str)
     let error = validate_in_both_profiles(graph, target, BuildHostKind::NoStd, ProjectKind::Runtime).unwrap_err();
     assert!(matches!(
         &error,
-        CliError::GeneratedNoStdHostGraphStdWidening {
+        BuildError::GeneratedNoStdHostGraphStdWidening {
             finding: actual_finding
         } if actual_finding == finding
     ));
@@ -299,7 +299,7 @@ fn host_graph_allows_the_managed_loader_without_native_plugin_loading() {
 }
 
 /// Holds `graph` to a macOS runtime project's std policy.
-fn validate_plugins(graph: &HostGraph, profile: BuildProfile, plugins: DylibPluginMode) -> Result<(), CliError> {
+fn validate_plugins(graph: &HostGraph, profile: BuildProfile, plugins: DylibPluginMode) -> Result<(), BuildError> {
     validate_host_graph(
         graph,
         &policy(

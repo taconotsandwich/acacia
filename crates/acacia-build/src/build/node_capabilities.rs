@@ -12,7 +12,7 @@ use std::path::{Path, PathBuf};
 
 use acacia_node::NodeFile;
 
-use super::CliError;
+use super::BuildError;
 use super::particle_validation::ParticleEmitterUse;
 
 /// What the packed worlds need from the runtime's node decoder.
@@ -65,7 +65,7 @@ impl PackedNodeCapabilities {
 pub(super) fn node_reference_cargo_feature(
     declared: Option<bool>,
     packed: &PackedNodeCapabilities,
-) -> Result<Option<String>, CliError> {
+) -> Result<Option<String>, BuildError> {
     if let (Some(false), Some(world)) = (declared, packed.references()) {
         return Err(crate::error::AssetBuildError::NodeReferencesDisabledButPresent {
             world: world.to_path_buf(),

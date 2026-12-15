@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use acacia_app::{PlayerConfig, WebCanvasResizePolicy};
 use acacia_project::manifest::NativePluginSource;
 
-use crate::error::BuildError as CliError;
+use crate::error::BuildError;
 use crate::platform::{BuildProfile, ManagedHostMode, TargetPlatform, validate_managed_mode_override};
 
 #[path = "build/assets.rs"]
@@ -180,7 +180,7 @@ use web_bundle::{
     WebAssetManifest, WebAssetManifestEntry, copy_web_public_assets, write_web_asset_manifest, write_web_bundle_files,
 };
 
-fn dotnet_sdk(ctx: &BuildContext) -> Result<acacia_scripting_build::DotnetSdk, CliError> {
+fn dotnet_sdk(ctx: &BuildContext) -> Result<acacia_scripting_build::DotnetSdk, BuildError> {
     acacia_scripting_build::ensure_pinned_dotnet_sdk(&ctx.dotnet_control()).map_err(Into::into)
 }
 
@@ -221,7 +221,7 @@ pub fn cmd_build(
     profile: BuildProfile,
     target: TargetPlatform,
     role: ImportRole,
-) -> Result<(), CliError> {
+) -> Result<(), BuildError> {
     cmd_build_with_options(project_dir, profile, target, role, BuildOptions::default())
 }
 
@@ -231,7 +231,7 @@ pub fn cmd_build_with_options(
     target: TargetPlatform,
     role: ImportRole,
     options: BuildOptions,
-) -> Result<(), CliError> {
+) -> Result<(), BuildError> {
     build_project(project_dir, profile, target, role, options).map(|_| ())
 }
 
@@ -242,7 +242,7 @@ pub fn build_project(
     target: TargetPlatform,
     role: ImportRole,
     options: BuildOptions,
-) -> Result<PathBuf, CliError> {
+) -> Result<PathBuf, BuildError> {
     build_project_outcome(project_dir, profile, target, role, options).bundle_dir
 }
 
@@ -253,7 +253,7 @@ pub fn build_project_report(
     target: TargetPlatform,
     role: ImportRole,
     options: BuildOptions,
-) -> Result<acacia_editor_protocol::build::BuildReport, CliError> {
+) -> Result<acacia_editor_protocol::build::BuildReport, BuildError> {
     let (report, result) = build_project_report_outcome(project_dir, profile, target, role, options);
     result.map(|_| report)
 }
@@ -266,7 +266,7 @@ pub fn build_project_report_outcome(
     target: TargetPlatform,
     role: ImportRole,
     options: BuildOptions,
-) -> (acacia_editor_protocol::build::BuildReport, Result<PathBuf, CliError>) {
+) -> (acacia_editor_protocol::build::BuildReport, Result<PathBuf, BuildError>) {
     use acacia_editor_protocol::build::{BuildProfileId, BuildReport, BuildResultKind};
     let started = std::time::Instant::now();
     let execution = build_project_outcome(project_dir, profile, target, role, options);
@@ -298,7 +298,7 @@ pub fn build_project_report_outcome(
 }
 
 struct BuildExecution {
-    bundle_dir: Result<PathBuf, CliError>,
+    bundle_dir: Result<PathBuf, BuildError>,
     stages: Vec<acacia_editor_protocol::build::BuildStageTiming>,
     bundle_size: Option<acacia_editor_protocol::build::BundleSizeSummary>,
 }
@@ -317,7 +317,7 @@ fn build_project_outcome(
         target = target.as_str(),
     )
     .entered();
-    let empty_err = |err: CliError| BuildExecution {
+    let empty_err = |err: BuildError| BuildExecution {
         bundle_dir: Err(err),
         stages: Vec::new(),
         bundle_size: None,
@@ -349,12 +349,12 @@ fn build_project_outcome(
     }
 }
 
-fn build_context(ctx: BuildContext, options: BuildOptions) -> Result<PathBuf, CliError> {
+fn build_context(ctx: BuildContext, options: BuildOptions) -> Result<PathBuf, BuildError> {
     build_context_outcome(ctx, options).bundle_dir
 }
 
 fn build_context_outcome(mut ctx: BuildContext, options: BuildOptions) -> BuildExecution {
-    let fail = |err: CliError| BuildExecution {
+    let fail = |err: BuildError| BuildExecution {
         bundle_dir: Err(err),
         stages: Vec::new(),
         bundle_size: None,
@@ -443,7 +443,7 @@ fn build_context_outcome(mut ctx: BuildContext, options: BuildOptions) -> BuildE
 
     let mut progress = BuildProgress::stderr(options.size_report.is_some());
     let mut bundle_size = None;
-    let bundle_dir = (|| -> Result<PathBuf, CliError> {
+    let bundle_dir = (|| -> Result<PathBuf, BuildError> {
         progress.run(BuildStage::ResolvePackages, || step_resolve_packages(&mut ctx))?;
         let import_service = progress.run(BuildStage::ImportAssets, || {
             reset_build_data_dir(&ctx)?;
@@ -513,7 +513,7 @@ fn build_context_outcome(mut ctx: BuildContext, options: BuildOptions) -> BuildE
 fn run_native_steps_then_compile_scripts<W: std::io::Write>(
     progress: &mut BuildProgress<W>,
     ctx: &BuildContext,
-) -> Result<managed::ManagedBuildOutput, CliError> {
+) -> Result<managed::ManagedBuildOutput, BuildError> {
     progress.run(BuildStage::RunNativeBuildSteps, || step_run_native_build_steps(ctx))?;
     progress.run(BuildStage::CompileScripts, || step_compile_csharp(ctx))
 }

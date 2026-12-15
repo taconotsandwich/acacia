@@ -155,7 +155,7 @@ fn player_test_graph_selects_only_available_services_and_declared_cases() {
     assert!(shipping["dependencies"].get("acacia-test-host").is_none());
     assert!(shipping["dependencies"].get("acacia-test").is_none());
     assert!(shipping["dependencies"]["project_plugin_0"].get("features").is_none());
-    let error = explain_host_error(&[], CliError::Io(std::io::Error::other("managed-only build failed")));
+    let error = explain_host_error(&[], BuildError::Io(std::io::Error::other("managed-only build failed")));
     assert!(error.to_string().contains("managed-only build failed"));
 }
 
@@ -469,8 +469,8 @@ fn an_expired_build_deadline_stops_both_host_stages_before_cargo_builds() {
     let features = generate_checked_host(&ctx, &host_dir, &[], &capabilities).unwrap();
     ctx.process_deadline = Some(std::time::Instant::now() - std::time::Duration::from_millis(1));
 
-    let expired = |result: Result<PathBuf, CliError>| {
-        let Err(CliError::Process(failure)) = result else {
+    let expired = |result: Result<PathBuf, BuildError>| {
+        let Err(BuildError::Process(failure)) = result else {
             panic!("the host stage ran past the build deadline: {result:?}");
         };
         assert_eq!(failure.kind, acacia_process_supervisor::ProcessRunErrorKind::Deadline);

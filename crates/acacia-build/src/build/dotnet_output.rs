@@ -6,7 +6,7 @@
 use acacia_file_lock::FileLock;
 use acacia_scripting_build::{EngineBuildSettings, lock_engine_output_root};
 
-use super::CliError;
+use super::BuildError;
 
 /// The root of one engine build, locked until this drops, and the MSBuild
 /// arguments that compile the build's settings into it.
@@ -47,7 +47,7 @@ pub(super) fn browser_engine_settings(package_defines: &str) -> EngineBuildSetti
 }
 
 impl DotnetOutput {
-    pub(super) fn acquire(ctx: &super::BuildContext, settings: &EngineBuildSettings<'_>) -> Result<Self, CliError> {
+    pub(super) fn acquire(ctx: &super::BuildContext, settings: &EngineBuildSettings<'_>) -> Result<Self, BuildError> {
         let root = settings.output_root(&super::workspace_root());
         let lock = lock_engine_output_root(&root, ctx.process_deadline, &|| ctx.is_canceled())?;
         let arguments = settings.msbuild_arguments(&root);
