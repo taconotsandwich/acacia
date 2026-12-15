@@ -30,7 +30,7 @@ impl EditorSession {
             EditorJobRequest::new(EditorJobKind::ImportAssets, label)
                 .with_operation(EditorJobOperation::ImportAsset(path)),
         );
-        EditorHostResponse::success(Some(id.as_u64().into()))
+        EditorHostResponse::success(Some(id.value().into()))
     }
 
     fn run_job_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {

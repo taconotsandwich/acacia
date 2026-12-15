@@ -5,7 +5,7 @@ fn session_jobs_track_queue_progress_and_completion() {
     let mut session = EditorSession::new();
 
     let job_id = session.enqueue_job(EditorJobKind::BuildScripts, "Build scripts");
-    assert_eq!(job_id.as_u64(), 1);
+    assert_eq!(job_id.value(), 1);
     assert_eq!(session.jobs()[0].status, EditorJobStatus::Queued);
     assert!(session.jobs()[0].queued_at_ms > 0);
     assert_eq!(session.jobs()[0].started_at_ms, None);

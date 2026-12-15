@@ -57,7 +57,7 @@ impl EditorServices {
         let Some(job) = self.background.request_asset_import(&mut session, source, force) else {
             return EditorHostResponse::error(EditorHostErrorKind::State, "Background work is shut down.");
         };
-        let value = job_start_value(Some(job.as_u64()), message.clone());
+        let value = job_start_value(Some(job.value()), message.clone());
         command_response(
             EditorCommandResult::succeeded(message, "assets", vec![EditorRefreshHint::Jobs]),
             Some(value),

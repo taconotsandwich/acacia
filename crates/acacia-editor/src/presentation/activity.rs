@@ -95,7 +95,7 @@ pub fn task_rows(snapshot: &EditorPanelSnapshot) -> Vec<TaskRow> {
 fn task_row(job: &EditorJobSnapshot) -> TaskRow {
     let status = task_status_label(&job.status);
     TaskRow {
-        id: job.id.as_u64(),
+        id: job.id.value(),
         label: String::from(job.label.as_str()),
         status: String::from(status),
         progress: i32::from(job.progress_percent),

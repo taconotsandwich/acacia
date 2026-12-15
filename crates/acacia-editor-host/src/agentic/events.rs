@@ -95,7 +95,7 @@ impl Events {
                     .iter()
                     .map(|job| {
                         let mut item = json!({
-                            "id": job.id.as_u64(),
+                            "id": job.id.value(),
                             "kind": format!("{:?}", job.kind),
                             "status": format!("{:?}", job.status),
                             "label": job.label,

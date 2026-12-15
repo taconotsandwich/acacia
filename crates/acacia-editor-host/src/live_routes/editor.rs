@@ -22,7 +22,7 @@ pub fn select_asset(session: &mut EditorSession, path: &str) -> EditorHostRespon
 
 pub fn build_scripts(session: &mut EditorSession, background: &BackgroundWorkCoordinator) -> EditorHostResponse {
     let start = background.start_script_build(session, false);
-    let value = job_start_value(start.job_id.map(EditorJobId::as_u64), start.result.message.clone());
+    let value = job_start_value(start.job_id.map(EditorJobId::value), start.result.message.clone());
     command_response(start.result, Some(value))
 }
 
@@ -81,7 +81,7 @@ pub fn bake_lighting(
 ) -> EditorHostResponse {
     match services.start_lighting_bake(action) {
         Ok(id) => {
-            let mut response = EditorHostResponse::success(Some(id.as_u64().into()));
+            let mut response = EditorHostResponse::success(Some(id.value().into()));
             response.refresh_hints = vec!["Jobs".into()];
             response
         }

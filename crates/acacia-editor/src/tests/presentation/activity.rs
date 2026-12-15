@@ -26,7 +26,7 @@ fn task_rows_map_snapshot_jobs_with_status_and_progress() {
     assert_eq!(rows.len(), 2);
 
     let build = &rows[0];
-    assert_eq!(build.id, running.as_u64());
+    assert_eq!(build.id, running.value());
     assert_eq!(build.label.as_str(), "Build Scripts");
     assert_eq!(build.status.as_str(), "running");
     assert_eq!(build.progress, 40);
@@ -178,5 +178,5 @@ fn task_projection_preserves_large_job_identities() {
     session.enqueue_job(crate::session::EditorJobKind::BuildScripts, "Build Scripts");
     let mut snapshot = session.snapshot();
     snapshot.jobs[0].id = crate::session::EditorJobId::from_u64(u64::from(u32::MAX) + 42);
-    assert_eq!(task_rows(&snapshot)[0].id, snapshot.jobs[0].id.as_u64());
+    assert_eq!(task_rows(&snapshot)[0].id, snapshot.jobs[0].id.value());
 }
