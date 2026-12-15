@@ -32,13 +32,6 @@ impl GpuStatus {
         matches!(self, Self::Available(_))
     }
 
-    pub(super) fn adapter(&self) -> Option<&str> {
-        match self {
-            Self::Available(adapter) => Some(adapter.as_str()),
-            Self::Unavailable => None,
-        }
-    }
-
     pub(super) fn announce(&self) -> String {
         match self {
             Self::Available(adapter) => format!("==> GPU tests: on ({adapter})"),
@@ -46,10 +39,98 @@ impl GpuStatus {
         }
     }
 
+    /// Combines this host probe result with the `gpu`-tier steps selected for
+    /// one package run (and whether the package has any `gpu` ledger entries).
+    pub(super) fn for_package(&self, steps: Vec<String>, has_gpu_entries: bool) -> PackageGpu {
+        match self {
+            Self::Available(adapter) if !steps.is_empty() => PackageGpu::Ran {
+                adapter: adapter.clone(),
+                steps,
+            },
+            Self::Available(adapter) => PackageGpu::NoneForPackage {
+                adapter: adapter.clone(),
+                has_gpu_entries,
+            },
+            Self::Unavailable => PackageGpu::NoHostGpu,
+        }
+    }
+}
+
+/// Per-package GPU test status for a single mutation run, combining the host
+/// probe result with the `gpu`-tier steps selected for that package's tests.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) enum PackageGpu {
+    /// Host has a usable GPU and at least one `gpu`-tier step covers this run.
+    Ran { adapter: String, steps: Vec<String> },
+    /// Host has a usable GPU, but no `gpu`-tier step covers this package's
+    /// tests, so any `gpu` ledger entries stay uncounted.
+    NoneForPackage { adapter: String, has_gpu_entries: bool },
+    /// Host has no usable GPU (`probe::gpu-adapter-any` exited 77).
+    NoHostGpu,
+}
+
+impl PackageGpu {
+    pub(super) fn gpu_tests_ran(&self) -> bool {
+        matches!(self, Self::Ran { .. })
+    }
+
+    pub(super) fn adapter(&self) -> Option<&str> {
+        match self {
+            Self::Ran { adapter, .. } | Self::NoneForPackage { adapter, .. } => Some(adapter.as_str()),
+            Self::NoHostGpu => None,
+        }
+    }
+
+    pub(super) fn steps(&self) -> &[String] {
+        match self {
+            Self::Ran { steps, .. } => steps.as_slice(),
+            Self::NoneForPackage { .. } | Self::NoHostGpu => &[],
+        }
+    }
+
+    pub(super) fn status_label(&self) -> &'static str {
+        match self {
+            Self::Ran { .. } => "ran",
+            Self::NoneForPackage {
+                has_gpu_entries: true, ..
+            } => "no-gpu-step-uncounted",
+            Self::NoneForPackage {
+                has_gpu_entries: false, ..
+            } => "no-gpu-step",
+            Self::NoHostGpu => "no-host-gpu",
+        }
+    }
+
+    pub(super) fn announce_for(&self, package: &str) -> Option<String> {
+        match self {
+            Self::Ran { adapter, steps } => Some(format!(
+                "==> GPU tests: on for {package} ({adapter}; steps: {})",
+                steps.join(", ")
+            )),
+            Self::NoneForPackage {
+                has_gpu_entries: true, ..
+            } => Some(format!(
+                "==> GPU tests: none for {package} (gpu entries stay uncounted)"
+            )),
+            Self::NoneForPackage {
+                has_gpu_entries: false, ..
+            } => Some(format!("==> GPU tests: none for {package}")),
+            Self::NoHostGpu => None,
+        }
+    }
+
     pub(super) fn describe(&self) -> String {
         match self {
-            Self::Available(adapter) => format!("gpu tests on {adapter}"),
-            Self::Unavailable => "gpu tests off (no usable GPU)".to_string(),
+            Self::Ran { adapter, .. } => format!("gpu tests on {adapter}"),
+            Self::NoneForPackage {
+                adapter,
+                has_gpu_entries: true,
+            } => format!("gpu tests off (no gpu-tier step for package; gpu entries uncounted; host {adapter})"),
+            Self::NoneForPackage {
+                adapter,
+                has_gpu_entries: false,
+            } => format!("gpu tests off (no gpu-tier step for package; host {adapter})"),
+            Self::NoHostGpu => "gpu tests off (no usable GPU)".to_string(),
         }
     }
 }

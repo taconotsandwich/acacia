@@ -54,10 +54,6 @@ fn parse_probe_output_extracts_adapter_on_success_and_marks_exit_77_unavailable(
         parsed.announce(),
         "==> GPU tests: on ('AMD Radeon RX 9070 XT (RADV GFX1201)' on Vulkan, driver 109060100, class Discrete)"
     );
-    assert_eq!(
-        parsed.describe(),
-        "gpu tests on 'AMD Radeon RX 9070 XT (RADV GFX1201)' on Vulkan, driver 109060100, class Discrete"
-    );
 
     let unavailable = output(
         77,
@@ -68,9 +64,63 @@ fn parse_probe_output_extracts_adapter_on_success_and_marks_exit_77_unavailable(
     let parsed = parse_probe_output(&unavailable).unwrap();
     assert_eq!(parsed, GpuStatus::Unavailable);
     assert!(!parsed.has_gpu());
-    assert_eq!(parsed.adapter(), None);
     assert_eq!(parsed.announce(), "==> GPU tests: off (no usable GPU)");
-    assert_eq!(parsed.describe(), "gpu tests off (no usable GPU)");
+}
+
+#[test]
+fn package_gpu_tracks_steps_adapter_announcements_and_labels() {
+    let adapter = "'AMD Radeon RX 9070 XT (RADV GFX1201)' on Vulkan, driver 109060100, class Discrete";
+    let host = GpuStatus::Available(adapter.to_string());
+
+    let ran = host.for_package(vec!["gpu.a".to_string(), "gpu.b".to_string()], true);
+    assert!(ran.gpu_tests_ran());
+    assert_eq!(ran.adapter(), Some(adapter));
+    assert_eq!(ran.steps(), ["gpu.a", "gpu.b"]);
+    assert_eq!(ran.status_label(), "ran");
+    assert_eq!(
+        ran.announce_for("acacia-vfx").as_deref(),
+        Some(
+            "==> GPU tests: on for acacia-vfx ('AMD Radeon RX 9070 XT (RADV GFX1201)' on Vulkan, \
+             driver 109060100, class Discrete; steps: gpu.a, gpu.b)"
+        )
+    );
+    assert_eq!(ran.describe(), format!("gpu tests on {adapter}"));
+
+    let none_uncounted = host.for_package(Vec::new(), true);
+    assert!(!none_uncounted.gpu_tests_ran());
+    assert_eq!(none_uncounted.adapter(), Some(adapter));
+    assert!(none_uncounted.steps().is_empty());
+    assert_eq!(none_uncounted.status_label(), "no-gpu-step-uncounted");
+    assert_eq!(
+        none_uncounted.announce_for("acacia-post").as_deref(),
+        Some("==> GPU tests: none for acacia-post (gpu entries stay uncounted)")
+    );
+    assert_eq!(
+        none_uncounted.describe(),
+        format!("gpu tests off (no gpu-tier step for package; gpu entries uncounted; host {adapter})")
+    );
+
+    let none_plain = host.for_package(Vec::new(), false);
+    assert!(!none_plain.gpu_tests_ran());
+    assert_eq!(none_plain.adapter(), Some(adapter));
+    assert!(none_plain.steps().is_empty());
+    assert_eq!(none_plain.status_label(), "no-gpu-step");
+    assert_eq!(
+        none_plain.announce_for("acacia-math").as_deref(),
+        Some("==> GPU tests: none for acacia-math")
+    );
+    assert_eq!(
+        none_plain.describe(),
+        format!("gpu tests off (no gpu-tier step for package; host {adapter})")
+    );
+
+    let no_host = GpuStatus::Unavailable.for_package(vec!["gpu.a".to_string()], true);
+    assert!(!no_host.gpu_tests_ran());
+    assert_eq!(no_host.adapter(), None);
+    assert!(no_host.steps().is_empty());
+    assert_eq!(no_host.status_label(), "no-host-gpu");
+    assert_eq!(no_host.announce_for("acacia-vfx"), None);
+    assert_eq!(no_host.describe(), "gpu tests off (no usable GPU)");
 }
 
 #[test]

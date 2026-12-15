@@ -8,7 +8,7 @@ use std::{
 use serde::{Deserialize, Serialize};
 
 use super::{
-    gpu::GpuStatus,
+    gpu::PackageGpu,
     ledger::{self, Category},
     probe::{self, Missed},
 };
@@ -91,7 +91,9 @@ struct RunReport<'a> {
     score: f64,
     engine_profile: &'a str,
     gpu_tests: bool,
+    gpu_status: &'a str,
     gpu_adapter: Option<&'a str>,
+    gpu_steps: &'a [String],
     summary: &'a str,
 }
 
@@ -113,12 +115,13 @@ fn uncounted_count(outcomes: &MutationOutcomes, category: Category) -> usize {
 }
 
 /// The outcomes line: the counts, the score, the engine profile the run's
-/// steps were scoped to, and whether GPU tests ran (and on which adapter).
+/// steps were scoped to, and whether GPU tests ran for this package (and on
+/// which adapter).
 pub(super) fn summary_line(
     outcomes: &MutationOutcomes,
     missed_path: &Path,
     profile: &str,
-    gpu: &GpuStatus,
+    gpu: &PackageGpu,
 ) -> Result<String, String> {
     let score = score(outcomes)?;
     let categories: Vec<_> = Category::ALL
@@ -144,7 +147,7 @@ fn write_report(
     outcomes: &MutationOutcomes,
     missed_path: &Path,
     profile: &str,
-    gpu: &GpuStatus,
+    gpu: &PackageGpu,
     summary: &str,
 ) -> Result<(), String> {
     let report = RunReport {
@@ -162,8 +165,10 @@ fn write_report(
         },
         score: score(outcomes)?,
         engine_profile: profile,
-        gpu_tests: gpu.has_gpu(),
+        gpu_tests: gpu.gpu_tests_ran(),
+        gpu_status: gpu.status_label(),
         gpu_adapter: gpu.adapter(),
+        gpu_steps: gpu.steps(),
         summary,
     };
     let report_path = missed_path.with_file_name("report.json");
@@ -182,9 +187,9 @@ pub(super) fn judge(
     uncounted: &[&ledger::Entry],
     build: &probe::Build<'_>,
     profile: &str,
-    gpu: &GpuStatus,
+    gpu: &PackageGpu,
 ) -> Result<(), String> {
-    let told_apart = ledger::score_out(&mut outcomes, uncounted, gpu.has_gpu())?;
+    let told_apart = ledger::score_out(&mut outcomes, uncounted, gpu.gpu_tests_ran())?;
     let missed = counted_misses(&outcomes);
     if !missed.is_empty() {
         let not_compiled = probe::not_compiled(build, &missed)?;

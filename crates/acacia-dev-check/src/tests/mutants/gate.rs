@@ -852,3 +852,83 @@ fn adapter_policy_merge_narrows_any_to_required_policy_and_refuses_conflicts() {
     assert!(error.contains("ACACIA_GPU_TEST_ADAPTER"), "{error}");
     assert!(error.contains("gpu.hw") && error.contains("gpu.sw"), "{error}");
 }
+
+#[test]
+fn package_gpu_distinguishes_packages_with_and_without_gpu_tier_steps() {
+    let plan_json = br#"{
+        "steps": [
+            {"id": "breadth.with-gpu", "tiers": ["any"], "kind": "libtest", "group": "with-gpu[default]"},
+            {"id": "gpu.with-gpu-pass", "tiers": ["gpu", "host"], "kind": "libtest", "group": "with-gpu[default]"},
+            {"id": "breadth.no-gpu-step", "tiers": ["any"], "kind": "libtest", "group": "no-gpu-step[default]"},
+            {"id": "gpu.named-only", "tiers": ["gpu", "host"], "kind": "libtest", "group": "named-only[default]"}
+        ],
+        "left_out": []
+    }"#;
+    let adapter = "'RX 9070 XT' on Vulkan, driver 1, class Discrete";
+    let gpu_entry = ledger::Entry {
+        package: "no-gpu-step".to_string(),
+        mutant: "src/lib.rs:1:1: replace f with ()".to_string(),
+        category: Category::Gpu,
+        reason: "needs GPU".to_string(),
+    };
+    let equiv_entry = ledger::Entry {
+        package: "no-gpu-step".to_string(),
+        mutant: "src/lib.rs:2:1: replace g with ()".to_string(),
+        category: Category::Equivalent,
+        reason: "equivalent".to_string(),
+    };
+
+    let with_gpu = Gate::from_plan(
+        parse_plan(plan_json).unwrap(),
+        vec!["host".to_string()],
+        vec!["web".to_string()],
+        profile(),
+        GpuStatus::Available(adapter.to_string()),
+    );
+    assert_eq!(
+        with_gpu.package_gpu(&["with-gpu".to_string()], &[&gpu_entry]),
+        PackageGpu::Ran {
+            adapter: adapter.to_string(),
+            steps: vec!["gpu.with-gpu-pass".to_string()],
+        }
+    );
+    assert_eq!(
+        with_gpu.package_gpu(&["no-gpu-step".to_string()], &[&gpu_entry]),
+        PackageGpu::NoneForPackage {
+            adapter: adapter.to_string(),
+            has_gpu_entries: true,
+        }
+    );
+    assert_eq!(
+        with_gpu.package_gpu(&["no-gpu-step".to_string()], &[&equiv_entry]),
+        PackageGpu::NoneForPackage {
+            adapter: adapter.to_string(),
+            has_gpu_entries: false,
+        }
+    );
+    assert_eq!(
+        with_gpu.package_gpu(&["named-only".to_string()], &[]),
+        PackageGpu::Ran {
+            adapter: adapter.to_string(),
+            steps: vec!["gpu.named-only".to_string()],
+        }
+    );
+
+    let without_gpu = Gate::from_plan(
+        parse_plan(plan_json).unwrap(),
+        vec!["host".to_string()],
+        vec!["web".to_string()],
+        profile(),
+        GpuStatus::Unavailable,
+    );
+    assert!(without_gpu.gpu_steps_for(&["with-gpu".to_string()]).is_empty());
+    assert!(without_gpu.gpu_steps_for(&["named-only".to_string()]).is_empty());
+    assert_eq!(
+        without_gpu.package_gpu(&["with-gpu".to_string()], &[&gpu_entry]),
+        PackageGpu::NoHostGpu
+    );
+    assert_eq!(
+        without_gpu.package_gpu(&["named-only".to_string()], &[&gpu_entry]),
+        PackageGpu::NoHostGpu
+    );
+}

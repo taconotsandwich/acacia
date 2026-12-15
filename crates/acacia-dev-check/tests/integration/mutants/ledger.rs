@@ -180,8 +180,16 @@ fn a_stale_or_malformed_sample_stops_the_run_before_its_baseline() {
 }
 
 #[test]
-fn gpu_and_audio_device_ledger_entries_follow_host_gpu_availability() {
-    let run_case = |category: &str, counts: [u64; 4], summary: &str, status: u8, adapter: Option<&str>| {
+fn gpu_and_audio_device_ledger_entries_follow_per_package_gpu_step_selection() {
+    let plan_without_gpu_step = r#"{"steps":[{"id":"breadth.mutation-diff-fixture","env":{}}],"left_out":[]}"#;
+    let plan_with_gpu_step = concat!(
+        r#"{"steps":[{"id":"breadth.mutation-diff-fixture","tiers":["any"],"kind":"libtest","#,
+        r#""group":"mutation-diff-fixture[]","env":{}},"#,
+        r#"{"id":"gpu.fixture-pass","tiers":["gpu","host"],"kind":"libtest","#,
+        r#""group":"mutation-diff-fixture[]","probe":["gpu-adapter-any"],"#,
+        r#""env":{"ACACIA_REQUIRE_GPU":"1","ACACIA_GPU_TEST_ADAPTER":"any"}}],"left_out":[]}"#,
+    );
+    let run_case = |plan: &str, category: &str, counts: [u64; 4], summary: &str, status: u8, adapter: Option<&str>| {
         let root = repository();
         fs::write(
             root.path().join("listed.json"),
@@ -199,23 +207,26 @@ fn gpu_and_audio_device_ledger_entries_follow_host_gpu_availability() {
         )
         .unwrap();
         fs::write(root.path().join("exit-status"), status.to_string()).unwrap();
-        let mut command = fake_tools_command(
-            root.path(),
-            &["package", "mutation-diff-fixture"],
-            r#"{"steps":[{"id":"breadth.mutation-diff-fixture","env":{}}],"left_out":[]}"#,
-            0,
-            true,
-        );
+        let mut command = fake_tools_command(root.path(), &["package", "mutation-diff-fixture"], plan, 0, true);
         if let Some(adapter) = adapter {
             command.env("MUTATION_GPU_ADAPTER", adapter);
         }
-        command.output().unwrap()
+        let output = command.output().unwrap();
+        let run_report: serde_json::Value = serde_json::from_str(
+            &fs::read_to_string(
+                root.path()
+                    .join("target/mutants/mutation-diff-fixture/mutants.out/report.json"),
+            )
+            .unwrap(),
+        )
+        .unwrap();
+        (output, run_report)
     };
 
     let adapter = "'AMD Radeon RX 9070 XT (RADV GFX1201)' on Vulkan, driver 109060100, class Discrete";
 
-    // Without a GPU: missed gpu entry is uncounted; caught gpu entry is stale.
-    let output = run_case("gpu", [0, 1, 0, 0], "MissedMutant", 2, None);
+    // 1. No-GPU host: missed gpu entry is uncounted; caught gpu entry is stale.
+    let (output, run_report) = run_case(plan_with_gpu_step, "gpu", [0, 1, 0, 0], "MissedMutant", 2, None);
     let stdout = String::from_utf8_lossy(&output.stdout);
     assert!(
         output.status.success(),
@@ -231,24 +242,54 @@ fn gpu_and_audio_device_ledger_entries_follow_host_gpu_availability() {
         "{stdout}"
     );
     assert!(stdout.contains("gpu tests off (no usable GPU)"), "{stdout}");
+    assert_eq!(run_report["gpu_tests"], false);
+    assert_eq!(run_report["gpu_status"], "no-host-gpu");
+    assert!(run_report["gpu_adapter"].is_null());
+    assert_eq!(run_report["gpu_steps"], serde_json::json!([]));
+    assert_eq!(run_report["uncounted"]["gpu"], 1);
 
-    let output = run_case("gpu", [1, 0, 0, 0], "CaughtMutant", 0, None);
+    let (output, _) = run_case(plan_with_gpu_step, "gpu", [1, 0, 0, 0], "CaughtMutant", 0, None);
     assert_failed_with("caught gpu without gpu", &output, "each entry is wrong or stale");
 
-    // With a GPU: caught gpu entry passes (not stale); missed gpu entry fails as missed.
-    let output = run_case("gpu", [1, 0, 0, 0], "CaughtMutant", 0, Some(adapter));
+    // 2. GPU host + package WITH a gpu-tier step: caught passes (not stale); missed counts as missed.
+    let (output, run_report) = run_case(
+        plan_with_gpu_step,
+        "gpu",
+        [1, 0, 0, 0],
+        "CaughtMutant",
+        0,
+        Some(adapter),
+    );
     let stdout = String::from_utf8_lossy(&output.stdout);
     assert!(
         output.status.success(),
         "{stdout}\n{}",
         String::from_utf8_lossy(&output.stderr)
     );
+    assert!(
+        stdout.contains(&format!(
+            "==> GPU tests: on for mutation-diff-fixture ({adapter}; steps: gpu.fixture-pass)\n"
+        )),
+        "{stdout}"
+    );
     assert!(!stdout.contains("==> Uncounted"), "{stdout}");
     assert!(stdout.contains(&format!("gpu tests on {adapter}")), "{stdout}");
+    assert_eq!(run_report["gpu_tests"], true);
+    assert_eq!(run_report["gpu_status"], "ran");
+    assert_eq!(run_report["gpu_adapter"], adapter);
+    assert_eq!(run_report["gpu_steps"], serde_json::json!(["gpu.fixture-pass"]));
+    assert_eq!(run_report["uncounted"]["gpu"], 0);
 
-    let output = run_case("gpu", [0, 1, 0, 0], "MissedMutant", 2, Some(adapter));
+    let (output, run_report) = run_case(
+        plan_with_gpu_step,
+        "gpu",
+        [0, 1, 0, 0],
+        "MissedMutant",
+        2,
+        Some(adapter),
+    );
     assert_failed_with(
-        "missed gpu with gpu",
+        "missed gpu with gpu step",
         &output,
         &format!("no test noticed 1 of the mutants:\n  {ORIGINAL}"),
     );
@@ -258,9 +299,72 @@ fn gpu_and_audio_device_ledger_entries_follow_host_gpu_availability() {
         stdout.contains("0 uncounted (0 equivalent, 0 production, 0 gpu, 0 audio-device)"),
         "{stdout}"
     );
+    assert_eq!(run_report["gpu_tests"], true);
+    assert_eq!(run_report["gpu_status"], "ran");
+    assert_eq!(run_report["uncounted"]["gpu"], 0);
 
-    // audio-device stays uncounted everywhere, even on a GPU host, and caught is stale.
-    let output = run_case("audio-device", [0, 1, 0, 0], "MissedMutant", 2, Some(adapter));
+    // 3. GPU host + package WITHOUT a gpu-tier step: gpu entries stay uncounted; caught is stale.
+    let (output, run_report) = run_case(
+        plan_without_gpu_step,
+        "gpu",
+        [0, 1, 0, 0],
+        "MissedMutant",
+        2,
+        Some(adapter),
+    );
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(
+        output.status.success(),
+        "{stdout}\n{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(
+        stdout.contains("==> GPU tests: none for mutation-diff-fixture (gpu entries stay uncounted)\n"),
+        "{stdout}"
+    );
+    assert!(
+        stdout.contains(&format!("==> Uncounted, gpu (needs hardware): {ORIGINAL}\n")),
+        "{stdout}"
+    );
+    assert!(
+        stdout.contains("1 uncounted (0 equivalent, 0 production, 1 gpu, 0 audio-device)"),
+        "{stdout}"
+    );
+    assert!(
+        stdout.contains(&format!(
+            "gpu tests off (no gpu-tier step for package; gpu entries uncounted; host {adapter})"
+        )),
+        "{stdout}"
+    );
+    assert_eq!(run_report["gpu_tests"], false);
+    assert_eq!(run_report["gpu_status"], "no-gpu-step-uncounted");
+    assert_eq!(run_report["gpu_adapter"], adapter);
+    assert_eq!(run_report["gpu_steps"], serde_json::json!([]));
+    assert_eq!(run_report["uncounted"]["gpu"], 1);
+
+    let (output, _) = run_case(
+        plan_without_gpu_step,
+        "gpu",
+        [1, 0, 0, 0],
+        "CaughtMutant",
+        0,
+        Some(adapter),
+    );
+    assert_failed_with(
+        "caught gpu without package gpu step",
+        &output,
+        "each entry is wrong or stale",
+    );
+
+    // 4. audio-device stays uncounted everywhere, even with a package GPU step, and caught is stale.
+    let (output, run_report) = run_case(
+        plan_with_gpu_step,
+        "audio-device",
+        [0, 1, 0, 0],
+        "MissedMutant",
+        2,
+        Some(adapter),
+    );
     let stdout = String::from_utf8_lossy(&output.stdout);
     assert!(
         output.status.success(),
@@ -275,7 +379,16 @@ fn gpu_and_audio_device_ledger_entries_follow_host_gpu_availability() {
         stdout.contains("1 uncounted (0 equivalent, 0 production, 0 gpu, 1 audio-device)"),
         "{stdout}"
     );
+    assert_eq!(run_report["gpu_tests"], true);
+    assert_eq!(run_report["uncounted"]["audio_device"], 1);
 
-    let output = run_case("audio-device", [1, 0, 0, 0], "CaughtMutant", 0, Some(adapter));
+    let (output, _) = run_case(
+        plan_with_gpu_step,
+        "audio-device",
+        [1, 0, 0, 0],
+        "CaughtMutant",
+        0,
+        Some(adapter),
+    );
     assert_failed_with("caught audio-device with gpu", &output, "each entry is wrong or stale");
 }

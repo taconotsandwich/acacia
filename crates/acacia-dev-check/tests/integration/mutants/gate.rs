@@ -683,6 +683,13 @@ fn gpu_host_runs_gpu_tier_steps_with_their_features_env_and_fixtures() {
         ),
         "{stdout}"
     );
+    assert!(
+        stdout.contains(
+            "==> GPU tests: on for mutation-diff-fixture ('AMD Radeon RX 9070 XT (RADV GFX1201)' on Vulkan, \
+             driver 109060100, class Discrete; steps: gpu.fixture-pass)\n"
+        ),
+        "{stdout}"
+    );
     let baseline = fs::read_to_string(root.path().join("check-args")).unwrap();
     assert!(
         baseline.contains("--step\nbreadth.mutation-diff-fixture\n--step\ngpu.fixture-pass\n"),

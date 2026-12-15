@@ -10,7 +10,8 @@ use serde::Deserialize;
 use acacia_dev_support::process_helpers::exit_status_label;
 
 use super::features::{self, StepFeatures, group_features, parse_group, step_features};
-use super::gpu::{self, GpuStatus};
+use super::gpu::{self, GpuStatus, PackageGpu};
+use super::ledger::{self, Category};
 use super::profile::EngineProfile;
 
 #[derive(Debug, Deserialize)]
@@ -253,9 +254,29 @@ impl Gate {
         &self.profile
     }
 
-    /// Whether GPU tests run on this host, and on which adapter.
-    pub(super) fn gpu(&self) -> &GpuStatus {
-        &self.gpu
+    /// The planned single-package `gpu`-tier test steps selected for `packages`
+    /// on this host (empty when the host has no usable GPU).
+    pub(super) fn gpu_steps_for(&self, packages: &[String]) -> Vec<String> {
+        if !self.gpu.has_gpu() {
+            return Vec::new();
+        }
+        let mut steps = Vec::new();
+        for name in packages {
+            for (id, (tested, step)) in &self.steps {
+                if tested == name && is_gpu_tier(&step.tiers) && !steps.contains(id) {
+                    steps.push(id.clone());
+                }
+            }
+        }
+        steps
+    }
+
+    /// Per-package GPU status for a run whose tests belong to `selected`,
+    /// given the mutated package's ledger entries.
+    pub(super) fn package_gpu(&self, selected: &[String], uncounted: &[&ledger::Entry]) -> PackageGpu {
+        let steps = self.gpu_steps_for(selected);
+        let has_gpu_entries = uncounted.iter().any(|entry| entry.category == Category::Gpu);
+        self.gpu.for_package(steps, has_gpu_entries)
     }
 
     /// The GPU runtime variables (`ACACIA_REQUIRE_GPU`,

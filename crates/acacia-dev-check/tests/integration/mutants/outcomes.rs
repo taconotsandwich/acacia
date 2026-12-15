@@ -36,7 +36,9 @@ fn a_run_fails_on_a_missed_mutant_but_not_on_a_timed_out_one() {
     )
     .unwrap();
     assert_eq!(run_report["gpu_tests"], false);
+    assert_eq!(run_report["gpu_status"], "no-host-gpu");
     assert!(run_report["gpu_adapter"].is_null());
+    assert_eq!(run_report["gpu_steps"], serde_json::json!([]));
 
     for status in [2, 3] {
         let (_root, output) = reported_run(
