@@ -10,17 +10,71 @@ use std::{
 
 use crate::{manifest::ProjectManifest, native_plugins::resolve_native_plugins};
 
-pub fn use_source(root: &Path) -> Result<(), String> {
-    EngineSource::set_benchmark_root(root)
+#[derive(Debug, thiserror::Error)]
+pub enum PlayImageBenchmarkError {
+    #[error(transparent)]
+    Io(#[from] io::Error),
+    #[error("create retained source {}: {source}", path.display())]
+    CreateRetainedSource {
+        path: PathBuf,
+        #[source]
+        source: io::Error,
+    },
+    #[error(transparent)]
+    Json(#[from] serde_json::Error),
+    #[error(transparent)]
+    Capture(#[from] capture::CaptureError),
+    #[error(transparent)]
+    Toolchain(#[from] acacia_engine_identity::toolchain::ToolchainError),
+    #[error(transparent)]
+    Utf8(#[from] std::str::Utf8Error),
+    #[error("{0}")]
+    EngineSource(String),
+    #[error("invalid Play image benchmark manifest")]
+    InvalidManifest,
+    #[error("missing prepared project file")]
+    MissingPreparedFile { path: PathBuf },
+    #[error("prepared project changed: {}", path.display())]
+    PreparedProjectChanged { path: PathBuf },
+    #[error("the prepared Play image source changed; rebuild its benchmark fixture")]
+    PreparedSourceChanged,
+    #[error("retained benchmark source must live outside the checkout")]
+    DestinationInsideCheckout,
+    #[error("retained benchmark host build failed: {status}\n{stderr}")]
+    HostBuildFailed { status: String, stderr: String },
+    #[error("building the retained host changed its engine source")]
+    BuildChangedSource,
+    #[error("source changed while retaining {}", path.display())]
+    SourceChangedWhileRetaining { path: PathBuf },
+    #[error("engine source changed while preparing its retained benchmark")]
+    SourceChangedDuringPrepare,
+    #[error("retained benchmark host or engine source changed")]
+    RetainedHostChanged,
+    #[error("{stderr}")]
+    GitLsFilesFailed { stderr: String },
+    #[error("engine source symlink escapes checkout: {}", path.display())]
+    SymlinkEscapesCheckout { path: PathBuf },
+    #[error("engine source contains a symlink cycle")]
+    SymlinkCycle,
+    #[error("unsupported engine source entry: {}", path.display())]
+    UnsupportedSourceEntry { path: PathBuf },
+    #[error("engine source inventory escaped the checkout")]
+    InventoryEscapedCheckout,
 }
 
-pub fn source() -> Result<EngineSource, String> {
-    let root = EngineSource::editor_root()?;
+pub fn use_source(root: &Path) -> Result<(), PlayImageBenchmarkError> {
+    EngineSource::set_benchmark_root(root).map_err(PlayImageBenchmarkError::EngineSource)
+}
+
+pub fn source() -> Result<EngineSource, PlayImageBenchmarkError> {
+    let root = EngineSource::editor_root().map_err(PlayImageBenchmarkError::EngineSource)?;
     let source = EngineSource {
-        identity: capture::from_source(&root).map_err(|e| e.to_string())?,
+        identity: capture::from_source(&root)?,
         root,
     };
-    source.require_current()?;
+    source
+        .require_current()
+        .map_err(PlayImageBenchmarkError::EngineSource)?;
     Ok(source)
 }
 

@@ -17,7 +17,10 @@ fn editor_plugin_must_belong_to_the_project_workspace() {
     crate::cargo_workspace::write_default(project.path(), &["unrelated"]).unwrap();
     let engine = super::super::EngineSource::editor_root().unwrap();
     let error = validate_project_members(project.path(), &engine, &manifest, &|| false).unwrap_err();
-    assert!(error.contains("editor plugin 'plugin' must be a member"), "{error}");
+    assert!(
+        matches!(&error, EditorImageError::PluginNotWorkspaceMember { key, .. } if key == "plugin"),
+        "{error}"
+    );
     crate::cargo_workspace::write_default(project.path(), &["unrelated", "plugin"]).unwrap();
     validate_project_members(project.path(), &engine, &manifest, &|| false).unwrap();
 }

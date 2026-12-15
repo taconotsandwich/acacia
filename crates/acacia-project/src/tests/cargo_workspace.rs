@@ -23,9 +23,15 @@ fn defaults_match_engine_profiles_for_managed_and_native_projects() {
 #[test]
 fn requires_a_workspace_at_the_project_root() {
     let project = tempfile::tempdir().unwrap();
-    assert!(load(project.path()).unwrap_err().contains("read project workspace"));
+    assert!(matches!(
+        load(project.path()),
+        Err(ProjectWorkspaceError::Read { .. })
+    ));
     std::fs::write(project.path().join("Cargo.toml"), "[package]\nname = 'probe'\n").unwrap();
-    assert!(load(project.path()).unwrap_err().contains("must declare"));
+    assert!(matches!(
+        load(project.path()),
+        Err(ProjectWorkspaceError::MissingWorkspaceTable { .. })
+    ));
 }
 
 #[test]
@@ -39,11 +45,10 @@ fn custom_profile_inherits_project_values_and_rejects_cycles() {
             .as_str(),
         Some("abort")
     );
-    assert!(
-        profile_value(project.path(), "a", "panic")
-            .unwrap_err()
-            .contains("cyclic")
-    );
+    assert!(matches!(
+        profile_value(project.path(), "a", "panic"),
+        Err(ProjectWorkspaceError::CyclicProfileInheritance { .. })
+    ));
 }
 
 #[path = "cargo_workspace/builds.rs"]

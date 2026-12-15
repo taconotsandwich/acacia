@@ -30,7 +30,8 @@ impl RustDeclarationProducer {
         if !plugins.iter().any(|plugin| plugin.links_script_api) {
             return Ok(None);
         }
-        let image = ProjectPlayImage::load(project_root).map_err(ManagedEditorLoadError::Project)?;
+        let image = ProjectPlayImage::load(project_root)
+            .map_err(|error| ManagedEditorLoadError::Project(error.to_string()))?;
         Ok(Some(Self::new(image.editor_declarations)))
     }
 }

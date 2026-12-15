@@ -166,7 +166,7 @@ fn validate_project_panic(
     }
     let profile = context.runtime_cargo_profile();
     let panic = acacia_project::cargo_workspace::profile_value(&context.project_dir, profile, "panic")
-        .map_err(CliError::Other)?;
+        .map_err(|error| CliError::Other(error.to_string()))?;
     if panic.as_ref().and_then(toml::Value::as_str) != Some("abort") {
         return Err(CliError::Other(format!(
             "host profile '{host_profile_name}' requires panic = \"abort\" in [profile.{profile}] of the project's Cargo.toml"

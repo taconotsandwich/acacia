@@ -1,3 +1,4 @@
+use std::io;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::{Duration, Instant};
@@ -8,10 +9,10 @@ use serde::{Deserialize, Serialize};
 
 pub use super::engine_source::EngineSource;
 use super::{
-    ResolvedNativePlugin,
+    NativePluginError, ResolvedNativePlugin,
     image_manifest::{ImageFeatures, render_selected},
 };
-use crate::manifest::{BuildFeaturesSection, ProjectManifest};
+use crate::manifest::{BuildFeaturesSection, ManifestError, ProjectManifest};
 
 #[cfg(test)]
 use super::image_manifest::render;
@@ -83,6 +84,32 @@ impl From<String> for PlayImageBuildError {
     }
 }
 
+#[derive(Debug, thiserror::Error)]
+pub enum PlayImageError {
+    #[error(transparent)]
+    Manifest(#[from] ManifestError),
+    #[error(transparent)]
+    NativePlugin(#[from] NativePluginError),
+    #[error(transparent)]
+    Io(#[from] io::Error),
+    #[error("read project Play image {}: {source}", path.display())]
+    ReadReceipt {
+        path: PathBuf,
+        #[source]
+        source: io::Error,
+    },
+    #[error(transparent)]
+    Json(#[from] serde_json::Error),
+    #[error("project Play image build features or packages changed; rebuild the Play image")]
+    InputsChanged,
+    #[error("{0}")]
+    EngineSource(String),
+    #[error("project Play image is missing or belongs to a different project; rebuild native scripts")]
+    MissingOrForeign,
+    #[error("{0}")]
+    ImageFeatures(String),
+}
+
 #[derive(Debug, Serialize, Deserialize)]
 pub struct ProjectPlayImage {
     pub executable: PathBuf,
@@ -116,35 +143,33 @@ impl ImageInputs {
         target: String,
         options: ProjectImageBuildOptions<'_>,
         runtime: Vec<&'static str>,
-    ) -> Result<Self, String> {
+    ) -> Result<Self, PlayImageError> {
         Ok(Self {
             target,
             mode: options.mode.name(),
             tests: options.tests,
             release: options.release,
             server: options.server,
-            features: ImageFeatures::resolve(project, options.mode, options.tests, runtime, options.server)?,
+            features: ImageFeatures::resolve(project, options.mode, options.tests, runtime, options.server)
+                .map_err(PlayImageError::ImageFeatures)?,
         })
     }
 
-    fn fingerprint(&self) -> Result<Sha256Digest, String> {
-        serde_json::to_vec(self)
-            .map(|bytes| hash_bytes(&bytes))
-            .map_err(|error| error.to_string())
+    fn fingerprint(&self) -> Result<Sha256Digest, PlayImageError> {
+        Ok(hash_bytes(&serde_json::to_vec(self)?))
     }
 }
 
 impl ProjectPlayImage {
     /// Read the published image for its script metadata.
-    pub fn load(project_root: &Path) -> Result<Self, String> {
-        let manifest = ProjectManifest::load(project_root).map_err(|error| error.to_string())?;
-        let plugins = super::resolve_native_plugins(project_root, &manifest, None, &|| false)
-            .map_err(|error| error.to_string())?;
+    pub fn load(project_root: &Path) -> Result<Self, PlayImageError> {
+        let manifest = ProjectManifest::load(project_root)?;
+        let plugins = super::resolve_native_plugins(project_root, &manifest, None, &|| false)?;
         Self::read_receipt(project_root, &plugins, None)
     }
 
     /// Fingerprint of the current host's normal editor Play inputs.
-    pub fn fingerprint(manifest: &ProjectManifest) -> Result<Sha256Digest, String> {
+    pub fn fingerprint(manifest: &ProjectManifest) -> Result<Sha256Digest, PlayImageError> {
         editor_fingerprint(manifest, manifest.build.features.play_cargo_features())
     }
 
@@ -153,7 +178,7 @@ impl ProjectPlayImage {
         project_root: &Path,
         manifest: &ProjectManifest,
         plugins: &[ResolvedNativePlugin],
-    ) -> Result<Option<Self>, String> {
+    ) -> Result<Option<Self>, PlayImageError> {
         let runtime = manifest.build.features.play_cargo_features();
         if matches_prebuilt_child(&runtime) && !plugins.iter().any(|plugin| plugin.links_script_api) {
             return Ok(None);
@@ -166,34 +191,30 @@ impl ProjectPlayImage {
         project_root: &Path,
         plugins: &[ResolvedNativePlugin],
         fingerprint: Option<&Sha256Digest>,
-    ) -> Result<Self, String> {
-        let project_root = project_root.canonicalize().map_err(|error| error.to_string())?;
+    ) -> Result<Self, PlayImageError> {
+        let project_root = project_root.canonicalize()?;
         let path = image_root(&project_root).join("current.json");
-        let bytes =
-            std::fs::read(&path).map_err(|error| format!("read project Play image {}: {error}", path.display()))?;
+        let bytes = std::fs::read(&path).map_err(|source| PlayImageError::ReadReceipt { path, source })?;
         let PlayImageReceipt {
             mut image,
             input_fingerprint,
-        } = serde_json::from_slice(&bytes).map_err(|error| error.to_string())?;
+        } = serde_json::from_slice(&bytes)?;
         if fingerprint.is_some_and(|expected| expected != &input_fingerprint) {
-            return Err("project Play image build features or packages changed; rebuild the Play image".to_owned());
+            return Err(PlayImageError::InputsChanged);
         }
-        image.engine_source.require_current()?;
+        image
+            .engine_source
+            .require_current()
+            .map_err(PlayImageError::EngineSource)?;
         let expected = plugins
             .iter()
             .filter(|plugin| plugin.links_script_api)
             .map(|plugin| plugin.crate_dir.clone())
             .collect::<Vec<_>>();
-        let owned = image_root(&project_root)
-            .join("images")
-            .canonicalize()
-            .map_err(|error| error.to_string())?;
-        image.executable = image.executable.canonicalize().map_err(|error| error.to_string())?;
-        image.manifest = image.manifest.canonicalize().map_err(|error| error.to_string())?;
-        image.editor_declarations = image
-            .editor_declarations
-            .canonicalize()
-            .map_err(|error| error.to_string())?;
+        let owned = image_root(&project_root).join("images").canonicalize()?;
+        image.executable = image.executable.canonicalize()?;
+        image.manifest = image.manifest.canonicalize()?;
+        image.editor_declarations = image.editor_declarations.canonicalize()?;
         if image.project_root != project_root
             || image.script_crates != expected
             || !image.executable.starts_with(&owned)
@@ -205,9 +226,7 @@ impl ProjectPlayImage {
             || !image.manifest.is_file()
             || !image.editor_declarations.is_file()
         {
-            return Err(
-                "project Play image is missing or belongs to a different project; rebuild native scripts".to_owned(),
-            );
+            return Err(PlayImageError::MissingOrForeign);
         }
         Ok(image)
     }
@@ -217,7 +236,7 @@ pub(super) fn matches_prebuilt_child(runtime: &[&str]) -> bool {
     runtime == BuildFeaturesSection::default().play_cargo_features()
 }
 
-fn editor_fingerprint(project: &ProjectManifest, runtime: Vec<&'static str>) -> Result<Sha256Digest, String> {
+fn editor_fingerprint(project: &ProjectManifest, runtime: Vec<&'static str>) -> Result<Sha256Digest, PlayImageError> {
     ImageInputs::resolve(
         project,
         super::TARGET_TRIPLE.to_owned(),
@@ -292,7 +311,8 @@ impl ProjectImageBuild {
             build_target,
             options,
             project_manifest.build.features.play_cargo_features(),
-        )?;
+        )
+        .map_err(|error| error.to_string())?;
         let (manifest, main) = render_selected(
             &project_root,
             &engine_root,
@@ -431,7 +451,7 @@ impl ProjectImageBuild {
         if self.server || self.mode == ScriptImageMode::Inspection {
             return Ok(image);
         }
-        let input_fingerprint = self.inputs.fingerprint()?;
+        let input_fingerprint = self.inputs.fingerprint().map_err(|error| error.to_string())?;
         let receipt = PlayImageReceipt {
             image,
             input_fingerprint,
@@ -452,8 +472,9 @@ impl ProjectImageBuild {
                 tests: self.inputs.tests,
             },
             project.build.features.play_cargo_features(),
-        )?;
-        if current_inputs.fingerprint()? != receipt.input_fingerprint {
+        )
+        .map_err(|error| error.to_string())?;
+        if current_inputs.fingerprint().map_err(|error| error.to_string())? != receipt.input_fingerprint {
             return Err("project Play image inputs changed during the build".to_owned().into());
         }
         acacia_process_supervisor::check_cancellation("publish project Play image", deadline, should_cancel)?;

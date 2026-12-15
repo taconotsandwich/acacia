@@ -373,7 +373,7 @@ fn build_editor_plugins(
             if cancel.is_cancelled() {
                 EditorProjectError::BuildCancelled
             } else {
-                EditorProjectError::RustEditorBuildFailed(error)
+                EditorProjectError::RustEditorBuildFailed(error.to_string())
             }
         })
 }

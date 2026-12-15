@@ -1,4 +1,4 @@
-use super::EngineSource;
+use super::{EngineSource, PlayImageBenchmarkError};
 use acacia_asset::hash_file;
 use acacia_engine_identity::{ENGINE_IDENTITY_ENV, ENGINE_IDENTITY_FILE, capture};
 use serde::{Deserialize, Serialize};
@@ -20,17 +20,17 @@ struct Snapshot {
     host_sha256: String,
 }
 
-pub fn prepare(root: &Path, destination: &Path) -> Result<PathBuf, String> {
-    let root = root.canonicalize().map_err(|e| e.to_string())?;
-    fs::create_dir_all(destination).map_err(|e| e.to_string())?;
-    let destination = destination.canonicalize().map_err(|e| e.to_string())?;
+pub fn prepare(root: &Path, destination: &Path) -> Result<PathBuf, PlayImageBenchmarkError> {
+    let root = root.canonicalize()?;
+    fs::create_dir_all(destination)?;
+    let destination = destination.canonicalize()?;
     if destination.starts_with(&root) {
-        return Err("retained benchmark source must live outside the checkout".into());
+        return Err(PlayImageBenchmarkError::DestinationInsideCheckout);
     }
     let engine = destination.join("engine");
     let (mut engine_source, files) = retain(&root, &engine)?;
     let build = destination.join("host-build");
-    fs::create_dir(&build).map_err(|e| e.to_string())?;
+    fs::create_dir(&build)?;
     let mut command = Command::new(env::var_os("CARGO").unwrap_or_else(|| "cargo".into()));
     command
         .current_dir(&engine)
@@ -53,19 +53,18 @@ pub fn prepare(root: &Path, destination: &Path) -> Result<PathBuf, String> {
         .env("CARGO_BUILD_BUILD_DIR", build.join("intermediates"))
         .env_remove("CARGO_BUILD_TARGET")
         .env_remove(ENGINE_IDENTITY_ENV);
-    acacia_engine_identity::toolchain::configure(&mut command, &engine).map_err(|e| e.to_string())?;
-    let output = command.output().map_err(|e| e.to_string())?;
-    fs::write(destination.join("host-build.stdout.jsonl"), &output.stdout).map_err(|e| e.to_string())?;
-    fs::write(destination.join("host-build.stderr.txt"), &output.stderr).map_err(|e| e.to_string())?;
+    acacia_engine_identity::toolchain::configure(&mut command, &engine)?;
+    let output = command.output()?;
+    fs::write(destination.join("host-build.stdout.jsonl"), &output.stdout)?;
+    fs::write(destination.join("host-build.stderr.txt"), &output.stderr)?;
     if !output.status.success() {
-        return Err(format!(
-            "retained benchmark host build failed: {}\n{}",
-            output.status,
-            String::from_utf8_lossy(&output.stderr)
-        ));
+        return Err(PlayImageBenchmarkError::HostBuildFailed {
+            status: output.status.to_string(),
+            stderr: String::from_utf8_lossy(&output.stderr).into_owned(),
+        });
     }
     if inventory(&engine)? != files {
-        return Err("building the retained host changed its engine source".into());
+        return Err(PlayImageBenchmarkError::BuildChangedSource);
     }
     let executable = destination.join(host_name());
     fs::copy(
@@ -73,40 +72,38 @@ pub fn prepare(root: &Path, destination: &Path) -> Result<PathBuf, String> {
             .join("release/examples")
             .join(format!("play_image_reuse{}", env::consts::EXE_SUFFIX)),
         &executable,
-    )
-    .map_err(|e| e.to_string())?;
+    )?;
     engine_source.root = PathBuf::from("engine");
     let snapshot = Snapshot {
         version: VERSION,
         engine: engine_source,
         files,
-        host_sha256: hash_file(&executable).map_err(|e| e.to_string())?.to_string(),
+        host_sha256: hash_file(&executable)?.to_string(),
     };
-    fs::write(
-        destination.join("source.json"),
-        serde_json::to_vec_pretty(&snapshot).map_err(|e| e.to_string())?,
-    )
-    .map_err(|e| e.to_string())?;
-    fs::remove_dir_all(build).map_err(|e| e.to_string())?;
+    fs::write(destination.join("source.json"), serde_json::to_vec_pretty(&snapshot)?)?;
+    fs::remove_dir_all(build)?;
     retained_host(&destination)
 }
 
-fn retain(root: &Path, engine: &Path) -> Result<(EngineSource, BTreeMap<PathBuf, String>), String> {
-    fs::create_dir(engine).map_err(|e| format!("create retained source {}: {e}", engine.display()))?;
-    let identity = capture::from_source(root).map_err(|e| e.to_string())?;
+fn retain(root: &Path, engine: &Path) -> Result<(EngineSource, BTreeMap<PathBuf, String>), PlayImageBenchmarkError> {
+    fs::create_dir(engine).map_err(|source| PlayImageBenchmarkError::CreateRetainedSource {
+        path: engine.to_path_buf(),
+        source,
+    })?;
+    let identity = capture::from_source(root)?;
     let before = inventory(root)?;
     for (relative, digest) in &before {
         let output = engine.join(relative);
-        fs::create_dir_all(output.parent().unwrap()).map_err(|e| e.to_string())?;
-        fs::copy(root.join(relative), &output).map_err(|e| e.to_string())?;
-        if hash_file(&output).map_err(|e| e.to_string())?.to_string() != *digest {
-            return Err(format!("source changed while retaining {}", relative.display()));
+        fs::create_dir_all(output.parent().unwrap())?;
+        fs::copy(root.join(relative), &output)?;
+        if hash_file(&output)?.to_string() != *digest {
+            return Err(PlayImageBenchmarkError::SourceChangedWhileRetaining { path: relative.clone() });
         }
     }
-    if inventory(root)? != before || capture::from_source(root).map_err(|e| e.to_string())? != identity {
-        return Err("engine source changed while preparing its retained benchmark".into());
+    if inventory(root)? != before || capture::from_source(root)? != identity {
+        return Err(PlayImageBenchmarkError::SourceChangedDuringPrepare);
     }
-    capture::write(&engine.join(ENGINE_IDENTITY_FILE), &identity).map_err(|e| e.to_string())?;
+    capture::write(&engine.join(ENGINE_IDENTITY_FILE), &identity)?;
     let files = inventory(engine)?;
     Ok((
         EngineSource {
@@ -117,26 +114,24 @@ fn retain(root: &Path, engine: &Path) -> Result<(EngineSource, BTreeMap<PathBuf,
     ))
 }
 
-pub fn retained_host(destination: &Path) -> Result<PathBuf, String> {
-    let destination = destination.canonicalize().map_err(|e| e.to_string())?;
-    let snapshot: Snapshot =
-        serde_json::from_slice(&fs::read(destination.join("source.json")).map_err(|e| e.to_string())?)
-            .map_err(|e| e.to_string())?;
-    let engine = destination.join("engine").canonicalize().map_err(|e| e.to_string())?;
+pub fn retained_host(destination: &Path) -> Result<PathBuf, PlayImageBenchmarkError> {
+    let destination = destination.canonicalize()?;
+    let snapshot: Snapshot = serde_json::from_slice(&fs::read(destination.join("source.json"))?)?;
+    let engine = destination.join("engine").canonicalize()?;
     let executable = destination.join(host_name());
     if snapshot.version != VERSION
         || snapshot.engine.root != Path::new("engine")
         || snapshot.files.is_empty()
         || inventory(&engine)? != snapshot.files
-        || hash_file(&executable).map_err(|e| e.to_string())?.to_string() != snapshot.host_sha256
+        || hash_file(&executable)?.to_string() != snapshot.host_sha256
     {
-        return Err("retained benchmark host or engine source changed".into());
+        return Err(PlayImageBenchmarkError::RetainedHostChanged);
     }
-    capture::require_unchanged(&engine, &snapshot.engine.identity).map_err(|e| e.to_string())?;
+    capture::require_unchanged(&engine, &snapshot.engine.identity)?;
     Ok(executable)
 }
 
-pub(super) fn inventory(root: &Path) -> Result<BTreeMap<PathBuf, String>, String> {
+pub(super) fn inventory(root: &Path) -> Result<BTreeMap<PathBuf, String>, PlayImageBenchmarkError> {
     let mut paths = BTreeSet::new();
     if root.join(".git").exists() {
         let output = Command::new("git")
@@ -147,13 +142,14 @@ pub(super) fn inventory(root: &Path) -> Result<BTreeMap<PathBuf, String>, String
             .env_remove("GIT_WORK_TREE")
             .env_remove("GIT_INDEX_FILE")
             .env_remove("GIT_COMMON_DIR")
-            .output()
-            .map_err(|e| e.to_string())?;
+            .output()?;
         if !output.status.success() {
-            return Err(String::from_utf8_lossy(&output.stderr).into_owned());
+            return Err(PlayImageBenchmarkError::GitLsFilesFailed {
+                stderr: String::from_utf8_lossy(&output.stderr).into_owned(),
+            });
         }
         for path in output.stdout.split(|byte| *byte == 0).filter(|path| !path.is_empty()) {
-            let relative = PathBuf::from(std::str::from_utf8(path).map_err(|e| e.to_string())?);
+            let relative = PathBuf::from(std::str::from_utf8(path)?);
             if included(&relative)? && root.join(&relative).exists() {
                 collect(root, &relative, &mut paths, &mut BTreeSet::new())?;
             }
@@ -167,7 +163,7 @@ pub(super) fn inventory(root: &Path) -> Result<BTreeMap<PathBuf, String>, String
     paths
         .into_iter()
         .map(|relative| {
-            let digest = hash_file(&root.join(&relative)).map_err(|e| e.to_string())?.to_string();
+            let digest = hash_file(&root.join(&relative))?.to_string();
             Ok((relative, digest))
         })
         .collect()
@@ -178,42 +174,43 @@ fn collect(
     relative: &Path,
     paths: &mut BTreeSet<PathBuf>,
     ancestors: &mut BTreeSet<PathBuf>,
-) -> Result<(), String> {
+) -> Result<(), PlayImageBenchmarkError> {
     if !included(relative)? {
         return Ok(());
     }
     let path = root.join(relative);
-    let canonical = path.canonicalize().map_err(|e| e.to_string())?;
+    let canonical = path.canonicalize()?;
     if !canonical.starts_with(root) {
-        return Err(format!(
-            "engine source symlink escapes checkout: {}",
-            relative.display()
-        ));
+        return Err(PlayImageBenchmarkError::SymlinkEscapesCheckout {
+            path: relative.to_path_buf(),
+        });
     }
     if path.is_file() {
         paths.insert(relative.to_path_buf());
     } else if path.is_dir() {
         if !ancestors.insert(canonical.clone()) {
-            return Err("engine source contains a symlink cycle".into());
+            return Err(PlayImageBenchmarkError::SymlinkCycle);
         }
-        for entry in fs::read_dir(path).map_err(|e| e.to_string())? {
-            let entry = entry.map_err(|e| e.to_string())?;
+        for entry in fs::read_dir(path)? {
+            let entry = entry?;
             collect(root, &relative.join(entry.file_name()), paths, ancestors)?;
         }
         ancestors.remove(&canonical);
     } else {
-        return Err(format!("unsupported engine source entry: {}", relative.display()));
+        return Err(PlayImageBenchmarkError::UnsupportedSourceEntry {
+            path: relative.to_path_buf(),
+        });
     }
     Ok(())
 }
 
-fn included(relative: &Path) -> Result<bool, String> {
+fn included(relative: &Path) -> Result<bool, PlayImageBenchmarkError> {
     if relative.is_absolute()
         || relative
             .components()
             .any(|part| matches!(part, Component::ParentDir | Component::RootDir | Component::Prefix(_)))
     {
-        return Err("engine source inventory escaped the checkout".into());
+        return Err(PlayImageBenchmarkError::InventoryEscapedCheckout);
     }
     Ok(!relative.components().any(|part| {
         matches!(

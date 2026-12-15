@@ -233,10 +233,10 @@ impl SettingsFileRewrite {
     }
     fn replay(&self, reverse: bool) -> Result<EditorHistoryReplay, EditorProjectError> {
         let changes = self.changes();
-        acacia_project::classification::apply_changes(&changes, reverse).map_err(|message| {
+        acacia_project::classification::apply_changes(&changes, reverse).map_err(|error| {
             EditorProjectError::InvalidSettingsFieldValue {
                 field: self.file.display().to_string(),
-                message,
+                message: error.to_string(),
             }
         })?;
         let mut replay = EditorHistoryReplay::command(self.transaction_id, self.label.clone());

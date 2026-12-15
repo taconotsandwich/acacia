@@ -152,7 +152,8 @@ pub(super) fn generate_checked_host(
         plugins,
         host_dir,
         &features,
-        &acacia_project::cargo_workspace::profiles_toml(&ctx.project_dir).map_err(CliError::Other)?,
+        &acacia_project::cargo_workspace::profiles_toml(&ctx.project_dir)
+            .map_err(|error| CliError::Other(error.to_string()))?,
         ctx.is_server(),
         ctx.target,
         ctx.manifest.project.kind,

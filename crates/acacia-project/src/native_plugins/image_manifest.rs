@@ -86,7 +86,7 @@ pub(super) fn render_selected(
     let profiles = if plugins.is_empty() && !project_cargo.try_exists().map_err(|error| error.to_string())? {
         toml::Table::new()
     } else {
-        crate::cargo_workspace::profiles(project_root)?
+        crate::cargo_workspace::profiles(project_root).map_err(|error| error.to_string())?
     };
     manifest.insert("profile".into(), profiles.into());
     let mut dependencies = toml::Table::new();

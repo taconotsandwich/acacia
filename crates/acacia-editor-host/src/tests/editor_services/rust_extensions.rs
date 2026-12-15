@@ -212,7 +212,7 @@ fn a_separate_rust_editor_image_runs_hooks_events_services_and_reload() {
     source.push_str("\n#[acacia_script_rs::script]\n#[derive(Default, Clone)]\nstruct ForbiddenGame;\n");
     std::fs::write(&fixture.source, source).unwrap();
     let error = editor_image::build(fixture.project.path(), &manifest, &|| false).unwrap_err();
-    assert!(error.contains("cannot contain game script callbacks"), "{error}");
+    assert!(error.to_string().contains("cannot contain game script callbacks"), "{error}");
     assert_eq!(EditorImage::load(fixture.project.path()).unwrap().unwrap(), second);
     services.shutdown_with_host();
     assert_eq!(&fixture.calls()[9..], ["second:deinitializing", "second:unloading"]);
@@ -236,5 +236,5 @@ fn a_separate_rust_editor_image_runs_hooks_events_services_and_reload() {
     let manifest = acacia_project::manifest::ProjectManifest::load(fixture.project.path()).unwrap();
     assert!(EditorImage::load(fixture.project.path()).is_err());
     let error = editor_image::build(fixture.project.path(), &manifest, &|| false).unwrap_err();
-    assert!(error.contains("depends on game crate"), "{error}");
+    assert!(error.to_string().contains("depends on game crate"), "{error}");
 }

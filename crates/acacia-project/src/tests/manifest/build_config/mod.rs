@@ -190,8 +190,16 @@ fn host_select_rejects_unknown_names_listing_declared_ones() {
 "#,
     )
     .unwrap();
+    let error = host.select(Some("missing")).unwrap_err();
     assert_eq!(
-        host.select(Some("missing")).unwrap_err(),
+        error,
+        HostProfileSelectError::UnknownProfile {
+            name: "missing".into(),
+            declared: vec!["alpha".into(), "zeta".into()],
+        }
+    );
+    assert_eq!(
+        error.to_string(),
         "unknown host profile 'missing'; declared profiles: alpha, zeta (or the builtin 'std')"
     );
 }

@@ -144,7 +144,8 @@ pub(super) fn compile_no_std_host(ctx: &mut BuildContext) -> Result<PathBuf, Cli
         plugins: ctx.host_plugins.clone(),
         acacia_boot_dir: workspace_root().join("crates/acacia-boot"),
         triple: triple.clone(),
-        profiles: acacia_project::cargo_workspace::profiles_toml(&ctx.project_dir).map_err(CliError::Other)?,
+        profiles: acacia_project::cargo_workspace::profiles_toml(&ctx.project_dir)
+            .map_err(|error| CliError::Other(error.to_string()))?,
         heap_bytes: profile.heap_bytes_or_default(),
         features,
     };

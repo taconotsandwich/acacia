@@ -1,4 +1,6 @@
-use super::{Build, EngineSource, assert_reuse, build, project, snapshot::inventory, source};
+use super::{
+    Build, EngineSource, PlayImageBenchmarkError, assert_reuse, build, project, snapshot::inventory, source,
+};
 use acacia_asset::hash_file;
 use serde::{Deserialize, Serialize};
 use std::{
@@ -61,16 +63,14 @@ impl Prepared {
         .unwrap();
     }
 
-    pub fn load(destination: &Path) -> Result<Self, String> {
-        let mut prepared: Self =
-            serde_json::from_slice(&fs::read(destination.join("manifest.json")).map_err(|e| e.to_string())?)
-                .map_err(|e| e.to_string())?;
+    pub fn load(destination: &Path) -> Result<Self, PlayImageBenchmarkError> {
+        let mut prepared: Self = serde_json::from_slice(&fs::read(destination.join("manifest.json"))?)?;
         if prepared.version != VERSION
             || prepared.engine.root != Path::new("engine")
             || prepared.fixtures.len() != FILES.len() * 2
             || prepared.sources.is_empty()
         {
-            return Err("invalid Play image benchmark manifest".into());
+            return Err(PlayImageBenchmarkError::InvalidManifest);
         }
         for name in ["first", "second"] {
             for relative in FILES {
@@ -78,30 +78,23 @@ impl Prepared {
                 let expected = prepared
                     .fixtures
                     .get(&relative)
-                    .ok_or("missing prepared project file")?;
-                if &hash_file(&destination.join("projects").join(&relative))
-                    .map_err(|e| e.to_string())?
-                    .to_string()
-                    != expected
-                {
-                    return Err(format!("prepared project changed: {}", relative.display()));
+                    .ok_or_else(|| PlayImageBenchmarkError::MissingPreparedFile { path: relative.clone() })?;
+                if &hash_file(&destination.join("projects").join(&relative))?.to_string() != expected {
+                    return Err(PlayImageBenchmarkError::PreparedProjectChanged { path: relative });
                 }
             }
         }
-        prepared.engine.root = destination
-            .canonicalize()
-            .map_err(|error| error.to_string())?
-            .join("engine");
+        prepared.engine.root = destination.canonicalize()?.join("engine");
         Ok(prepared)
     }
 
-    pub fn require_source(&self) -> Result<(), String> {
+    pub fn require_source(&self) -> Result<(), PlayImageBenchmarkError> {
         let current = source()?;
         if current.root != self.engine.root
             || current.identity != self.engine.identity
             || inventory(&current.root)? != self.sources
         {
-            return Err("the prepared Play image source changed; rebuild its benchmark fixture".into());
+            return Err(PlayImageBenchmarkError::PreparedSourceChanged);
         }
         Ok(())
     }

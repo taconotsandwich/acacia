@@ -84,7 +84,7 @@ pub fn load_project_startup_declarations(
         None => ManagedEditorDeclarations::default(),
     };
     let rust_image = acacia_project::native_plugins::editor_image::EditorImage::load(project_root)
-        .map_err(ManagedEditorLoadError::Project)?;
+        .map_err(|error| ManagedEditorLoadError::Project(error.to_string()))?;
     if let Some(image) = &rust_image {
         let editor =
             RustDeclarationProducer::new(image.declarations.clone())

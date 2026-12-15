@@ -162,7 +162,11 @@ impl BuildContext {
             super::runtime_manifest::validated_startup_world_path(&startup)?;
             manifest.build.startup_world = Some(startup);
         }
-        let selection = manifest.build.host.select(host).map_err(CliError::Other)?;
+        let selection = manifest
+            .build
+            .host
+            .select(host)
+            .map_err(|error| CliError::Other(error.to_string()))?;
         let resolved_target = ResolvedBuildTarget::resolve(target, &selection)?;
         let host_selection = OwnedHostSelection::from_borrowed(selection);
         let engine_packages = manifest.resolve_engine_packages()?;
