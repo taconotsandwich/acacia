@@ -35,13 +35,14 @@ public class AudioScheduleTests
     [Fact]
     public void QuantizedSchedulesRequireAValidGridAndRuntime()
     {
-        foreach (Quantization grid in new[] { Quantization.None, (Quantization)255 })
-            Assert.Throws<ArgumentOutOfRangeException>(() => AudioClock.ScheduleQuantized(grid));
-        foreach (Quantization grid in new[] { Quantization.NextBeatMultiple, Quantization.NextNoteDivision })
-            Assert.Throws<ArgumentOutOfRangeException>(() => AudioClock.ScheduleQuantized(grid, 0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => AudioClock.ScheduleQuantized(Quantization.Immediate));
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => AudioClock.ScheduleQuantized(Quantization.NextBeatMultiple(0)));
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => AudioClock.ScheduleQuantized(Quantization.NextNoteDivision(0)));
         Assert.Throws<InvalidOperationException>(() => AudioClock.ScheduleQuantized(Quantization.NextBeat));
         Assert.Throws<InvalidOperationException>(() => new AudioPlayScope(new AudioPlayOptions { Quantize = Quantization.NextBeat }));
-        using var immediate = new AudioPlayScope(new AudioPlayOptions { Quantize = Quantization.None });
+        using var immediate = new AudioPlayScope(new AudioPlayOptions { Quantize = Quantization.Immediate });
         Assert.Equal(0u, immediate.Value.Flags);
     }
 

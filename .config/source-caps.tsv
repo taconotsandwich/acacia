@@ -971,7 +971,7 @@ dotnet/Acacia/Engine/AudioCaptureTypes.cs	-	2
 dotnet/Acacia/Engine/AudioChannelMixMatrix.cs	-	5
 dotnet/Acacia/Engine/AudioClipAnalysis.cs	-	7
 dotnet/Acacia/Engine/AudioClipAsset.cs	-	13
-dotnet/Acacia/Engine/AudioClock.cs	-	17
+dotnet/Acacia/Engine/AudioClock.cs	-	12
 dotnet/Acacia/Engine/AudioCommandCapture.cs	-	2
 dotnet/Acacia/Engine/AudioCommandReplay.Analysis.cs	-	5
 dotnet/Acacia/Engine/AudioCommandReplay.Recordings.cs	-	3
@@ -983,7 +983,7 @@ dotnet/Acacia/Engine/AudioDiagnostics.cs	-	1
 dotnet/Acacia/Engine/AudioEffect.cs	-	4
 dotnet/Acacia/Engine/AudioEffectParameters.cs	-	6
 dotnet/Acacia/Engine/AudioEventDispatcher.cs	-	18
-dotnet/Acacia/Engine/AudioEventInstance.cs	-	47
+dotnet/Acacia/Engine/AudioEventInstance.cs	-	46
 dotnet/Acacia/Engine/AudioEventInstanceEffects.cs	-	12
 dotnet/Acacia/Engine/AudioEvents.cs	-	3
 dotnet/Acacia/Engine/AudioFileRecording.cs	-	8
@@ -1264,7 +1264,7 @@ dotnet/Acacia/Engine/Tests/AnimationTaskTestSupport.cs	-	1
 dotnet/Acacia/Engine/Tests/AsyncTests.cs	-	1
 dotnet/Acacia/Engine/Tests/AudioAmbisonicsTests.cs	-	11
 dotnet/Acacia/Engine/Tests/AudioAnalysisTests.cs	-	9
-dotnet/Acacia/Engine/Tests/AudioApiTests.cs	-	30
+dotnet/Acacia/Engine/Tests/AudioApiTests.cs	-	27
 dotnet/Acacia/Engine/Tests/AudioAutomationTests.cs	-	10
 dotnet/Acacia/Engine/Tests/AudioBackendTests.cs	-	2
 dotnet/Acacia/Engine/Tests/AudioBankTests.cs	-	6
@@ -1276,8 +1276,8 @@ dotnet/Acacia/Engine/Tests/AudioCommandCaptureTests.cs	-	3
 dotnet/Acacia/Engine/Tests/AudioCommandReplayResultsTests.cs	-	2
 dotnet/Acacia/Engine/Tests/AudioConcurrencyTests.cs	-	7
 dotnet/Acacia/Engine/Tests/AudioDeviceListChangeTests.cs	-	1
-dotnet/Acacia/Engine/Tests/AudioEventApiTests.cs	-	10
-dotnet/Acacia/Engine/Tests/AudioEventDispatcherTests.cs	-	25
+dotnet/Acacia/Engine/Tests/AudioEventApiTests.cs	-	9
+dotnet/Acacia/Engine/Tests/AudioEventDispatcherTests.cs	-	24
 dotnet/Acacia/Engine/Tests/AudioFileRecordingTests.cs	-	9
 dotnet/Acacia/Engine/Tests/AudioGranularTests.cs	-	1
 dotnet/Acacia/Engine/Tests/AudioInputTests.cs	-	20

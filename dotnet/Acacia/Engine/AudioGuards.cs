@@ -112,7 +112,7 @@ internal static class AudioGuards
         if (options.StartAt.HasValue && options.Quantize.HasValue)
             throw new ArgumentException("Choose either a start time or quantization.", name);
         if (options.Quantize is { } quantization)
-            AudioClock.Validate(quantization, options.QuantizeBeatMultiple ?? 1);
+            AudioClock.Validate(quantization);
         options.Cone?.Validate();
         options.Occlusion?.Validate();
         if (options.Volume is { } volume)

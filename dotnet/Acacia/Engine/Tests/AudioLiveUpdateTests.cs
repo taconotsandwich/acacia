@@ -46,7 +46,7 @@ public sealed class AudioLiveUpdateTests
             new AudioLiveEdit.EffectMove(effect, 2),
             new AudioLiveEdit.EffectRemove(effect),
             new AudioLiveEdit.EffectAdd(new(AudioBusId.Master), config.RootElement),
-            new AudioLiveEdit.EventStart(5, new(Quantization.NextBeatMultiple, 3)),
+            new AudioLiveEdit.EventStart(5, Quantization.NextBeatMultiple(3)),
             new AudioLiveEdit.EventStop(5, fade),
             new AudioLiveEdit.EventVolume(5, 0.5f),
             new AudioLiveEdit.EventRate(5, 2),

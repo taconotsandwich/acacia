@@ -69,8 +69,7 @@ public class AudioEventApiTests
         var asset = new AudioEventAsset(AssetId.New(), 1);
         Assert.Throws<ArgumentOutOfRangeException>(() => Audio.PlayEvent(asset, new AudioEventPlayOptions { Volume = float.NaN }));
         Assert.Throws<ArgumentOutOfRangeException>(() => Audio.PlayEvent(asset, new AudioEventPlayOptions { PlaybackRate = 0 }));
-        Assert.Throws<ArgumentOutOfRangeException>(() => Audio.PlayEvent(asset, new AudioEventPlayOptions { Quantize = (Quantization)255 }));
-        Assert.Throws<ArgumentOutOfRangeException>(() => Audio.PlayEvent(asset, new AudioEventPlayOptions { Quantize = Quantization.NextBeatMultiple, QuantizeBeatMultiple = 0 }));
+        Assert.Throws<ArgumentOutOfRangeException>(() => Audio.PlayEvent(asset, new AudioEventPlayOptions { Quantize = Quantization.NextBeatMultiple(0) }));
         Assert.Throws<ArgumentException>(() => Audio.PlayEvent(asset, new AudioEventPlayOptions { Placement = default(AudioPlacement) }));
         Assert.Throws<ArgumentOutOfRangeException>(() => AudioPlacement.At3D(new Vector3(float.NaN, 0, 0)));
         Assert.Throws<ArgumentOutOfRangeException>(() => AudioPlacement.At2D(new Vector2(0, float.PositiveInfinity)));
@@ -90,7 +89,7 @@ public class AudioEventApiTests
         Assert.Throws<InvalidOperationException>(() => instance.TriggerTransition("chorus", AudioTransitionLatePolicy.WaitForReady));
         Assert.Throws<InvalidOperationException>(() => instance.TriggerTransition("chorus", AudioTransitionLatePolicy.KeepDeadline));
         Assert.Throws<ArgumentException>(() => instance.SetParameterLabel("mood", ""));
-        Assert.Throws<ArgumentOutOfRangeException>(() => instance.Start(Quantization.NextBeatMultiple, 0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => instance.Start(Quantization.NextBeatMultiple(0)));
         Assert.Throws<ArgumentOutOfRangeException>(() => instance.Stop(-1));
         Assert.Throws<ArgumentException>(() => instance.SetPlacement(default));
         Assert.Throws<InvalidOperationException>(() => instance.SetPlacement(AudioPlacement.At3D(Vector3.Zero)));

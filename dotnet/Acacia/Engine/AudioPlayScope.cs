@@ -41,13 +41,13 @@ internal sealed class AudioPlayScope : IDisposable
             float[]? positions = options.MarkerPositions?.ToArray();
             AudioAttenuationPoint[]? curve = options.Attenuation?.Curve?.ToArray();
             AudioScheduledTime? at = options.StartAt;
-            if (options.Quantize is { } grid && grid != Quantization.None)
+            if (options.Quantize is { } grid && grid != Quantization.Immediate)
             {
-                schedule = AudioClock.ScheduleQuantized(grid, options.QuantizeBeatMultiple ?? 1);
+                schedule = AudioClock.ScheduleQuantized(grid);
                 at = schedule.Time;
             }
             Value = FfiAudioPlayOptions.From(options with {
-                StartAt = at, Quantize = null, QuantizeBeatMultiple = null,
+                StartAt = at, Quantize = null,
                 Attenuation = options.Attenuation is { } falloff ? falloff with { Curve = curve } : null,
             });
             if (options.Spatializer is { } renderer)

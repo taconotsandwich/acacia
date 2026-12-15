@@ -153,7 +153,7 @@ public class AudioEventDispatcherTests : IDisposable
         var previousDevice = new AudioDeviceInfo("core:mic", AudioBackend.CoreAudio, "Mic", AudioDeviceKind.Input, true, 1, 48_000);
         using var subdivision = AudioClock.OnSubdivision(value =>
         {
-            Assert.Equal(new AudioSubdivisionEvent(new AudioQuantization(Quantization.NextSixteenthNote, 1), 3, 2, 4.75, 0.25), value);
+            Assert.Equal(new AudioSubdivisionEvent(Quantization.NextSixteenthNote, 3, 2, 4.75, 0.25), value);
             seen.Add("subdivision");
         });
         using var devices = AudioDevices.OnListChanged(value =>
@@ -203,15 +203,15 @@ public class AudioEventDispatcherTests : IDisposable
         var seen = new List<AudioSubdivisionEvent>();
         using var subscription = AudioClock.OnSubdivision(seen.Add);
         foreach (var grid in new[] {
-            new AudioQuantization(Quantization.NextDottedEighthNote),
-            new AudioQuantization(Quantization.NextTick),
-            new AudioQuantization(Quantization.NextBeatMultiple, 3),
-            new AudioQuantization(Quantization.NextNoteDivision, 5) })
+            Quantization.NextDottedEighthNote,
+            Quantization.NextTick,
+            Quantization.NextBeatMultiple(3),
+            Quantization.NextNoteDivision(5) })
         {
             DispatchSingle(new FfiEngineEvent {
                 EventId = EngineEventId.AudioSubdivision,
                 Phase = (byte)EngineEventPhase.End,
-                U320 = (uint)grid.Kind | ((uint)grid.Multiple << 8),
+                U320 = (uint)grid.WireKind | ((uint)grid.WireMultiple << 8),
                 U323 = 2,
                 U321 = 4,
                 F640 = 9.75,

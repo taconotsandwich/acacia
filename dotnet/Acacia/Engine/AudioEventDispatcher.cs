@@ -123,7 +123,7 @@ internal static class AudioEventDispatcher
                 byte qKind = (byte)(evt.U320 & 0xFF);
                 byte qMultiple = (byte)((evt.U320 >> 8) & 0xFF);
                 var subdivision = new AudioSubdivisionEvent(
-                    new AudioQuantization((Quantization)qKind, qMultiple),
+                    Quantization.FromWire(qKind, qMultiple),
                     evt.U323,
                     evt.U321,
                     evt.F640,

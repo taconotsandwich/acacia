@@ -1,48 +1,178 @@
 namespace Acacia.Engine;
 
-public enum Quantization : byte
+/// <summary>Musical grid boundary for quantization, mirroring Rust <c>Quantization</c>.</summary>
+public readonly record struct Quantization
 {
-    None = 0,
-    NextBeat = 1,
-    NextHalfBeat = 2,
-    NextBar = 3,
-    NextBeatMultiple = 4,
-    NextWholeNote = 5,
-    NextHalfNote = 6,
-    NextQuarterNote = 7,
-    NextEighthNote = 8,
-    NextSixteenthNote = 9,
-    NextThirtySecondNote = 10,
-    NextDottedWholeNote = 11,
-    NextDottedHalfNote = 12,
-    NextDottedQuarterNote = 13,
-    NextDottedEighthNote = 14,
-    NextDottedSixteenthNote = 15,
-    NextDottedThirtySecondNote = 16,
-    NextWholeNoteTriplet = 17,
-    NextHalfNoteTriplet = 18,
-    NextQuarterNoteTriplet = 19,
-    NextEighthNoteTriplet = 20,
-    NextSixteenthNoteTriplet = 21,
-    NextThirtySecondNoteTriplet = 22,
-    /// <summary>The grid selected by AudioClock.TicksPerQuarterNote (default 480).</summary>
-    NextTick = 23,
-    /// <summary>One whole note divided into the supplied nonzero multiple.</summary>
-    NextNoteDivision = 24,
-}
+    private const byte KindImmediate = 0;
+    private const byte KindNextBeat = 1;
+    private const byte KindNextHalfBeat = 2;
+    private const byte KindNextBar = 3;
+    private const byte KindNextBeatMultiple = 4;
+    private const byte KindNextWholeNote = 5;
+    private const byte KindNextHalfNote = 6;
+    private const byte KindNextQuarterNote = 7;
+    private const byte KindNextEighthNote = 8;
+    private const byte KindNextSixteenthNote = 9;
+    private const byte KindNextThirtySecondNote = 10;
+    private const byte KindNextDottedWholeNote = 11;
+    private const byte KindNextDottedHalfNote = 12;
+    private const byte KindNextDottedQuarterNote = 13;
+    private const byte KindNextDottedEighthNote = 14;
+    private const byte KindNextDottedSixteenthNote = 15;
+    private const byte KindNextDottedThirtySecondNote = 16;
+    private const byte KindNextWholeNoteTriplet = 17;
+    private const byte KindNextHalfNoteTriplet = 18;
+    private const byte KindNextQuarterNoteTriplet = 19;
+    private const byte KindNextEighthNoteTriplet = 20;
+    private const byte KindNextSixteenthNoteTriplet = 21;
+    private const byte KindNextThirtySecondNoteTriplet = 22;
+    private const byte KindNextTick = 23;
+    private const byte KindNextNoteDivision = 24;
 
-public readonly record struct AudioQuantization(Quantization Kind, byte Multiple = 1);
+    private readonly byte _kind;
+    private readonly byte _multiple;
+
+    private Quantization(byte kind, byte multiple = 0)
+    {
+        _kind = kind;
+        _multiple = multiple;
+    }
+
+    public static Quantization Immediate => default;
+    public static Quantization NextBeat => new(KindNextBeat);
+    public static Quantization NextHalfBeat => new(KindNextHalfBeat);
+    public static Quantization NextBar => new(KindNextBar);
+    public static Quantization NextBeatMultiple(byte multiple)
+    {
+        ArgumentOutOfRangeException.ThrowIfZero(multiple);
+        return new(KindNextBeatMultiple, multiple);
+    }
+    public static Quantization NextWholeNote => new(KindNextWholeNote);
+    public static Quantization NextHalfNote => new(KindNextHalfNote);
+    public static Quantization NextQuarterNote => new(KindNextQuarterNote);
+    public static Quantization NextEighthNote => new(KindNextEighthNote);
+    public static Quantization NextSixteenthNote => new(KindNextSixteenthNote);
+    public static Quantization NextThirtySecondNote => new(KindNextThirtySecondNote);
+    public static Quantization NextDottedWholeNote => new(KindNextDottedWholeNote);
+    public static Quantization NextDottedHalfNote => new(KindNextDottedHalfNote);
+    public static Quantization NextDottedQuarterNote => new(KindNextDottedQuarterNote);
+    public static Quantization NextDottedEighthNote => new(KindNextDottedEighthNote);
+    public static Quantization NextDottedSixteenthNote => new(KindNextDottedSixteenthNote);
+    public static Quantization NextDottedThirtySecondNote => new(KindNextDottedThirtySecondNote);
+    public static Quantization NextWholeNoteTriplet => new(KindNextWholeNoteTriplet);
+    public static Quantization NextHalfNoteTriplet => new(KindNextHalfNoteTriplet);
+    public static Quantization NextQuarterNoteTriplet => new(KindNextQuarterNoteTriplet);
+    public static Quantization NextEighthNoteTriplet => new(KindNextEighthNoteTriplet);
+    public static Quantization NextSixteenthNoteTriplet => new(KindNextSixteenthNoteTriplet);
+    public static Quantization NextThirtySecondNoteTriplet => new(KindNextThirtySecondNoteTriplet);
+    /// <summary>The grid selected by AudioClock.TicksPerQuarterNote (default 480).</summary>
+    public static Quantization NextTick => new(KindNextTick);
+    /// <summary>One whole note divided into the supplied nonzero multiple.</summary>
+    public static Quantization NextNoteDivision(byte division)
+    {
+        ArgumentOutOfRangeException.ThrowIfZero(division);
+        return new(KindNextNoteDivision, division);
+    }
+
+    internal byte WireKind => _kind;
+    internal byte WireMultiple => _kind is KindNextBeatMultiple or KindNextNoteDivision ? _multiple : (byte)1;
+    internal bool HasMultiple => _kind is KindNextBeatMultiple or KindNextNoteDivision;
+
+    internal string SerdeTypeName => _kind switch
+    {
+        KindImmediate => "immediate",
+        KindNextBeat => "next_beat",
+        KindNextHalfBeat => "next_half_beat",
+        KindNextBar => "next_bar",
+        KindNextBeatMultiple => "next_beat_multiple",
+        KindNextWholeNote => "next_whole_note",
+        KindNextHalfNote => "next_half_note",
+        KindNextQuarterNote => "next_quarter_note",
+        KindNextEighthNote => "next_eighth_note",
+        KindNextSixteenthNote => "next_sixteenth_note",
+        KindNextThirtySecondNote => "next_thirty_second_note",
+        KindNextDottedWholeNote => "next_dotted_whole_note",
+        KindNextDottedHalfNote => "next_dotted_half_note",
+        KindNextDottedQuarterNote => "next_dotted_quarter_note",
+        KindNextDottedEighthNote => "next_dotted_eighth_note",
+        KindNextDottedSixteenthNote => "next_dotted_sixteenth_note",
+        KindNextDottedThirtySecondNote => "next_dotted_thirty_second_note",
+        KindNextWholeNoteTriplet => "next_whole_note_triplet",
+        KindNextHalfNoteTriplet => "next_half_note_triplet",
+        KindNextQuarterNoteTriplet => "next_quarter_note_triplet",
+        KindNextEighthNoteTriplet => "next_eighth_note_triplet",
+        KindNextSixteenthNoteTriplet => "next_sixteenth_note_triplet",
+        KindNextThirtySecondNoteTriplet => "next_thirty_second_note_triplet",
+        KindNextTick => "next_tick",
+        KindNextNoteDivision => "next_note_division",
+        _ => throw new ArgumentOutOfRangeException(nameof(_kind)),
+    };
+
+    internal static Quantization FromWire(byte kind, byte multiple)
+    {
+        if (kind > KindNextNoteDivision)
+            throw new InvalidOperationException($"Native audio returned an unknown quantization kind {kind}.");
+        if (kind is KindNextBeatMultiple or KindNextNoteDivision)
+        {
+            if (multiple == 0)
+                throw new InvalidOperationException("Native audio returned a zero quantization multiple.");
+            return new(kind, multiple);
+        }
+        return new(kind);
+    }
+
+    internal void Validate(string paramName)
+    {
+        if (_kind > KindNextNoteDivision)
+            throw new ArgumentOutOfRangeException(paramName);
+        if (HasMultiple && _multiple == 0)
+            throw new ArgumentOutOfRangeException(paramName);
+    }
+
+    public override string ToString() => _kind switch
+    {
+        KindImmediate => nameof(Immediate),
+        KindNextBeat => nameof(NextBeat),
+        KindNextHalfBeat => nameof(NextHalfBeat),
+        KindNextBar => nameof(NextBar),
+        KindNextBeatMultiple => $"{nameof(NextBeatMultiple)}({_multiple})",
+        KindNextWholeNote => nameof(NextWholeNote),
+        KindNextHalfNote => nameof(NextHalfNote),
+        KindNextQuarterNote => nameof(NextQuarterNote),
+        KindNextEighthNote => nameof(NextEighthNote),
+        KindNextSixteenthNote => nameof(NextSixteenthNote),
+        KindNextThirtySecondNote => nameof(NextThirtySecondNote),
+        KindNextDottedWholeNote => nameof(NextDottedWholeNote),
+        KindNextDottedHalfNote => nameof(NextDottedHalfNote),
+        KindNextDottedQuarterNote => nameof(NextDottedQuarterNote),
+        KindNextDottedEighthNote => nameof(NextDottedEighthNote),
+        KindNextDottedSixteenthNote => nameof(NextDottedSixteenthNote),
+        KindNextDottedThirtySecondNote => nameof(NextDottedThirtySecondNote),
+        KindNextWholeNoteTriplet => nameof(NextWholeNoteTriplet),
+        KindNextHalfNoteTriplet => nameof(NextHalfNoteTriplet),
+        KindNextQuarterNoteTriplet => nameof(NextQuarterNoteTriplet),
+        KindNextEighthNoteTriplet => nameof(NextEighthNoteTriplet),
+        KindNextSixteenthNoteTriplet => nameof(NextSixteenthNoteTriplet),
+        KindNextThirtySecondNoteTriplet => nameof(NextThirtySecondNoteTriplet),
+        KindNextTick => nameof(NextTick),
+        KindNextNoteDivision => $"{nameof(NextNoteDivision)}({_multiple})",
+        _ => $"Quantization({_kind}, {_multiple})",
+    };
+}
 
 public static class AudioClock
 {
     /// <summary>Retain the next position on a grid, inclusive of now. It follows
-    /// tempo changes until first rendered use. None is not a musical grid.</summary>
-    public static unsafe AudioSchedule ScheduleQuantized(Quantization quantization, byte multiple = 1)
+    /// tempo changes until first rendered use. Immediate is not a musical grid.</summary>
+    public static unsafe AudioSchedule ScheduleQuantized(Quantization quantization)
     {
-        Validate(quantization, multiple);
-        if (quantization == Quantization.None) throw new ArgumentOutOfRangeException(nameof(quantization));
+        Validate(quantization);
+        if (quantization == Quantization.Immediate) throw new ArgumentOutOfRangeException(nameof(quantization));
         ulong handle;
-        AudioInterop.Check(NativeMethods.acacia_audio_clock_schedule_quantized((byte)quantization, multiple, (IntPtr)(&handle)), "Quantized schedule creation failed");
+        AudioInterop.Check(
+            NativeMethods.acacia_audio_clock_schedule_quantized(
+                quantization.WireKind, quantization.WireMultiple, (IntPtr)(&handle)),
+            "Quantized schedule creation failed");
         return new AudioSchedule(handle);
     }
 
@@ -118,22 +248,26 @@ public static class AudioClock
         }
     }
 
-    /// <summary>Follow the same origin-anchored grid as QuantizeTo. Tempo, meter and tick-resolution changes affect future notices. None is not a grid.</summary>
-    public static void SubscribeSubdivision(Quantization quantization, byte multiple = 1)
+    /// <summary>Follow the same origin-anchored grid as QuantizeTo. Tempo, meter and tick-resolution changes affect future notices. Immediate is not a grid.</summary>
+    public static void SubscribeSubdivision(Quantization quantization)
     {
-        Validate(quantization, multiple);
-        if (quantization == Quantization.None) throw new ArgumentOutOfRangeException(nameof(quantization));
-        AudioInterop.Check(NativeMethods.acacia_audio_clock_subscribe_subdivision((byte)quantization, multiple), "Audio subdivision change failed");
+        Validate(quantization);
+        if (quantization == Quantization.Immediate) throw new ArgumentOutOfRangeException(nameof(quantization));
+        AudioInterop.Check(
+            NativeMethods.acacia_audio_clock_subscribe_subdivision(quantization.WireKind, quantization.WireMultiple),
+            "Audio subdivision change failed");
     }
 
-    public static void UnsubscribeSubdivision(Quantization quantization, byte multiple = 1)
+    public static void UnsubscribeSubdivision(Quantization quantization)
     {
-        Validate(quantization, multiple);
-        AudioInterop.Check(NativeMethods.acacia_audio_clock_unsubscribe_subdivision((byte)quantization, multiple), "Audio subdivision change failed");
+        Validate(quantization);
+        AudioInterop.Check(
+            NativeMethods.acacia_audio_clock_unsubscribe_subdivision(quantization.WireKind, quantization.WireMultiple),
+            "Audio subdivision change failed");
     }
 
     /// <summary>The subscribed musical grids, ordered by kind and multiple.</summary>
-    public static unsafe AudioQuantization[] Subdivisions
+    public static unsafe Quantization[] Subdivisions
     {
         get
         {
@@ -146,9 +280,9 @@ public static class AudioClock
                 if (NativeMethods.acacia_audio_clock_get_subdivisions((IntPtr)buffer, raw.Length) != raw.Length)
                     throw new InvalidOperationException("Audio subdivisions changed while being read.");
             }
-            AudioQuantization[] values = new AudioQuantization[count];
+            Quantization[] values = new Quantization[count];
             for (int index = 0; index < count; index++)
-                values[index] = new((Quantization)raw[index].Kind, raw[index].Multiple);
+                values[index] = Quantization.FromWire(raw[index].Kind, raw[index].Multiple);
             return values;
         }
     }
@@ -176,22 +310,19 @@ public static class AudioClock
     }
 
     public static double OutputLatencySeconds => ReadFinite(NativeMethods.acacia_audio_clock_get_output_latency_seconds(), "Audio output latency read failed");
-    public static double QuantizeTo(Quantization quantization, byte beatMultiple = 1) => Resolve(quantization, beatMultiple).Seconds;
+    public static double QuantizeTo(Quantization quantization) => Resolve(quantization).Seconds;
 
-    internal static void Validate(Quantization quantization, byte beatMultiple)
-    {
-        if (!EnumGuards.IsDefined(quantization))
-            throw new ArgumentOutOfRangeException(nameof(quantization));
-        if (quantization is Quantization.NextBeatMultiple or Quantization.NextNoteDivision)
-            ArgumentOutOfRangeException.ThrowIfZero(beatMultiple);
-    }
+    internal static void Validate(Quantization quantization) => quantization.Validate(nameof(quantization));
 
-    internal static unsafe (ulong Sample, double Seconds) Resolve(Quantization quantization, byte beatMultiple)
+    internal static unsafe (ulong Sample, double Seconds) Resolve(Quantization quantization)
     {
-        Validate(quantization, beatMultiple);
+        Validate(quantization);
         ulong sample;
         double seconds;
-        AudioInterop.Check(NativeMethods.acacia_audio_clock_quantize((byte)quantization, beatMultiple, (IntPtr)(&sample), (IntPtr)(&seconds)), "Audio quantization failed");
+        AudioInterop.Check(
+            NativeMethods.acacia_audio_clock_quantize(
+                quantization.WireKind, quantization.WireMultiple, (IntPtr)(&sample), (IntPtr)(&seconds)),
+            "Audio quantization failed");
         return (sample, seconds);
     }
 

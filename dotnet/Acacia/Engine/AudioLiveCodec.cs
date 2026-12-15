@@ -156,16 +156,13 @@ internal static class AudioLiveCodec
         w.WriteStartObject("fade"); w.WriteNumber("seconds", fade.Seconds);
         w.WriteString("shape", JsonNamingPolicy.SnakeCaseLower.ConvertName(fade.Shape.ToString())); w.WriteEndObject();
     }
-    private static void Quantize(Utf8JsonWriter w, AudioQuantization grid)
+    private static void Quantize(Utf8JsonWriter w, Quantization grid)
     {
-        AudioClock.Validate(grid.Kind, grid.Multiple);
+        AudioClock.Validate(grid);
         w.WriteStartObject("quantization");
-        string quantType = grid.Kind == Quantization.None
-            ? "immediate"
-            : JsonNamingPolicy.SnakeCaseLower.ConvertName(grid.Kind.ToString());
-        w.WriteString("type", quantType);
-        if (grid.Kind is Quantization.NextBeatMultiple or Quantization.NextNoteDivision)
-            w.WriteNumber("multiple", grid.Multiple);
+        w.WriteString("type", grid.SerdeTypeName);
+        if (grid.HasMultiple)
+            w.WriteNumber("multiple", grid.WireMultiple);
         w.WriteEndObject();
     }
     private static void Target(Utf8JsonWriter w, AudioLiveTarget target)

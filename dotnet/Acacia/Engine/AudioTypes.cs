@@ -259,9 +259,8 @@ public readonly record struct AudioPlayOptions
     public AudioOcclusion? Occlusion { get; init; }
     public AudioPlacement? Placement { get; init; }
     public AudioScheduledTime? StartAt { get; init; }
-    /// <summary>Retain the next grid position, following tempo edits until playback starts. None plays immediately.</summary>
+    /// <summary>Retain the next grid position, following tempo edits until playback starts. Immediate plays immediately.</summary>
     public Quantization? Quantize { get; init; }
-    public byte? QuantizeBeatMultiple { get; init; }
 }
 
 /// <summary>Options for creating an audio source through <see cref="Audio.Spawn3D"/> or <see cref="Audio.Spawn2D"/>.</summary>
@@ -449,7 +448,7 @@ internal struct FfiAudioPlayOptions
             ffi.Placement = placement.ToFfi();
         }
         AudioScheduledTime? at = options.StartAt;
-        if (options.Quantize is { } grid && grid != Quantization.None)
+        if (options.Quantize is { } grid && grid != Quantization.Immediate)
             throw new InvalidOperationException("Quantized playback requires an AudioPlayScope to own its schedule.");
         if (at is { } time)
         {

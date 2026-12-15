@@ -314,11 +314,13 @@ public sealed partial class AudioEventInstance : IDisposable
         }
     }
 
-    public void Start(Quantization quantization = Quantization.None, byte beatMultiple = 1)
+    public void Start(Quantization quantization = default)
     {
-        AudioClock.Validate(quantization, beatMultiple);
+        AudioClock.Validate(quantization);
         ThrowIfReleased();
-        AudioInterop.Check(NativeMethods.acacia_audio_event_start(Id, (byte)quantization, beatMultiple), "Audio event start failed");
+        AudioInterop.Check(
+            NativeMethods.acacia_audio_event_start(Id, quantization.WireKind, quantization.WireMultiple),
+            "Audio event start failed");
     }
 
     public void Stop(float fadeSeconds = 0.1f) => Stop(AudioFade.Linear(fadeSeconds));

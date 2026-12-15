@@ -78,7 +78,7 @@ public abstract record AudioLiveEdit
             Target = target; Config = config.Clone();
         }
     }
-    public sealed record EventStart(uint Event, AudioQuantization Quantization = default) : AudioLiveEdit;
+    public sealed record EventStart(uint Event, Quantization Quantization = default) : AudioLiveEdit;
     public sealed record EventStop(uint Event, AudioFade Fade = default) : AudioLiveEdit;
     public sealed record EventVolume(uint Event, float Volume) : AudioLiveEdit;
     public sealed record EventRate(uint Event, float PlaybackRate) : AudioLiveEdit;
