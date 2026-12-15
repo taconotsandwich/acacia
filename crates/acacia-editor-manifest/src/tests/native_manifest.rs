@@ -236,7 +236,13 @@ fn native_script_help_url_and_icon_reach_the_descriptor() {
     })
     .unwrap_err();
     assert!(
-        matches!(&error, NativeManifestError::InvalidDescriptor { .. }) && error.to_string().contains("assets/"),
+        matches!(
+            &error,
+            NativeManifestError::InvalidDescriptor {
+                script,
+                source: acacia_api_desc::DescriptorError::InvalidIcon { icon, reason, .. },
+            } if script == "project::Mover" && icon == "icons/mover.png" && *reason == "it must start with assets/"
+        ),
         "{error}"
     );
 }

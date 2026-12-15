@@ -329,7 +329,12 @@ fn a_slot_problem_names_the_slot_and_answers_it_as_the_rejected_value() {
     let [error] = filled_twice.errors() else {
         panic!("one slot is filled twice, got {filled_twice}");
     };
-    assert_eq!(error.kind.to_string(), "the slot 'head' is filled twice");
+    assert_eq!(
+        error.kind,
+        UICompileErrorKind::DuplicateFill {
+            name: Some("head".to_owned()),
+        }
+    );
     assert_eq!(
         error.kind.rejected_value(),
         Some("head"),
@@ -352,8 +357,11 @@ fn a_slot_problem_names_the_slot_and_answers_it_as_the_rejected_value() {
         panic!("one default slot is declared twice, got {declared_twice}");
     };
     assert_eq!(
-        error.kind.to_string(),
-        "the default slot is declared twice by the component 'x-card'"
+        error.kind,
+        UICompileErrorKind::DuplicateSlot {
+            component: "x-card".to_owned(),
+            name: None,
+        }
     );
     assert_eq!(
         error.kind.rejected_value(),
