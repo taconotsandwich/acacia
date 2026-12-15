@@ -18,7 +18,7 @@ Package: `acacia-core`. Zone: runtime.
 |---|---|
 | `parse` (`data_args`, `field_args`, `presentation`) | `#[script]` and `#[data]` arguments, the struct and its `#[field]` markers |
 | `emit` (`fields`, `record`) | The record builder: field deserialization, metadata and defaults; callback probes, access axes, layout claims |
-| `serializable`, `script_methods`, `inspector_attribute` | The value-tree codec by the managed generator's rules; timeline method-call dispatch; the twin of a C# `InspectorAttribute` |
+| `serializable`, `options`, `script_methods`, `inspector_attribute` | The value-tree codec by the managed generator's rules; `#[options]` schema registration; timeline method-call dispatch; the twin of a C# `InspectorAttribute` |
 | `editor`, `editor_types`, `editor_panels`, `editor_windows`, `editor_window_state` | The code and play-mode hooks, `menu_item`, `shortcut`, `draw_gizmo`; `overlay`, `settings_page`, `editor_window` and its window field capture |
 | `editor_inspectors`, `editor_runtime` | `component_editor`, `custom_field_drawer`, `field_drawer`; `editor_tool`, `graph_schema`, `asset_preview_provider`, `build_processor`, `asset_postprocessor` |
 | `agentic`, `syn_ext` | `agentic_tool` and the `AgenticSchema` derive; shared parsing helpers |

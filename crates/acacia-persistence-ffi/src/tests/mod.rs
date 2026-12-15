@@ -6,13 +6,16 @@ use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::abi::{Out, out_value};
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
-use acacia_storage::{PersistenceManager, SAVE_SCHEMA};
+use acacia_storage::{SAVE_SCHEMA, SaveSystem};
 use std::ffi::CString;
 
-fn with_temp_manager<T>(f: impl FnOnce() -> T) -> T {
+fn with_temp_save_system<T>(f: impl FnOnce() -> T) -> T {
     let dir = tempfile::tempdir().unwrap();
     let mut world = World::new();
-    world.insert_resource(PersistenceManager::filesystem(dir.path(), 3));
+    let save_system = SaveSystem::filesystem(dir.path(), 3);
+    let options = save_system.options();
+    world.insert_resource(save_system);
+    world.insert_resource(options);
     enter_world(&mut world, |_| f()).expect("no world is bound")
 }
 
@@ -23,7 +26,7 @@ fn tree(key: &str, value: Value) -> Vec<u8> {
 
 #[test]
 fn save_exists_reports_written_slot() {
-    with_temp_manager(|| {
+    with_temp_save_system(|| {
         let encoded = tree("score", Value::Integer(5));
 
         // SAFETY: `encoded` is a live buffer of `encoded.len()` bytes and the
@@ -48,7 +51,7 @@ fn save_exists_reports_written_slot() {
 
 #[test]
 fn save_outputs_name_a_null_argument() {
-    with_temp_manager(|| {
+    with_temp_save_system(|| {
         assert_eq!(acacia_save_exists(0, Out::null()), StatusCode::InvalidArgument);
         assert_eq!(peek_last_error(), "out_exists: null pointer");
 
@@ -83,7 +86,7 @@ fn save_outputs_name_a_null_argument() {
 
 #[test]
 fn save_buffers_name_a_bad_argument() {
-    with_temp_manager(|| {
+    with_temp_save_system(|| {
         // SAFETY: a null `data` with a non-zero length is rejected unread.
         let status = unsafe { acacia_options_save(44, std::ptr::null(), 3) };
         assert_eq!(status, StatusCode::InvalidArgument);
@@ -131,7 +134,7 @@ fn save_buffers_name_a_bad_argument() {
 
 #[test]
 fn save_metadata_names_a_bad_key_or_value() {
-    with_temp_manager(|| {
+    with_temp_save_system(|| {
         let encoded = tree("score", Value::Integer(0));
         let key = c"level".as_ptr().cast::<u8>();
         let bad_value = c"ab\xffc".as_ptr().cast::<u8>();
@@ -198,21 +201,25 @@ fn save_ffi_requires_explicit_persistence_manager() {
         };
 
         assert_eq!(status, StatusCode::MissingRequiredComponent);
-        scope.with_mut(|world| assert!(world.get_resource::<PersistenceManager>().is_none()));
+        scope.with_mut(|world| assert!(world.get_resource::<SaveSystem>().is_none()));
     })
     .expect("no world is bound");
 }
 
 #[test]
-fn options_ffi_round_trips_and_resets_type_data() {
-    with_temp_manager(|| {
+fn options_ffi_round_trips_type_data() {
+    with_temp_save_system(|| {
+        let mut required = 0_u32;
+        // SAFETY: `out_buf` is null, so only the size is reported.
+        let status = unsafe { acacia_options_load(44, std::ptr::null_mut(), 0, Out::from(&mut required)) };
+        assert_eq!(status, StatusCode::ComponentNotFound);
+
         let encoded = tree("master_volume", Value::Float(0.75));
 
         // SAFETY: `encoded` is a live buffer of `encoded.len()` bytes.
         let status = unsafe { acacia_options_save(44, encoded.as_ptr(), encoded.len() as u32) };
         assert_eq!(status, StatusCode::Ok);
 
-        let mut required = 0_u32;
         // SAFETY: `out_buf` is null, so only the size is reported.
         let status = unsafe { acacia_options_load(44, std::ptr::null_mut(), 0, Out::from(&mut required)) };
         assert_eq!(status, StatusCode::Ok);
@@ -225,18 +232,53 @@ fn options_ffi_round_trips_and_resets_type_data() {
         assert_eq!(status, StatusCode::Ok);
         assert_eq!(out, encoded);
 
-        let status = acacia_options_reset(44);
+        let mut polled = 0_u32;
+        // SAFETY: `out_type_ids` is null with capacity 0 to query the pending count.
+        let status = unsafe { acacia_options_poll_changes(std::ptr::null_mut(), 0, Out::from(&mut polled)) };
         assert_eq!(status, StatusCode::Ok);
-        let mut written = 0_u32;
-        // SAFETY: `out_buf` is null, so only the size is reported.
-        let status = unsafe { acacia_options_load(44, std::ptr::null_mut(), 0, Out::from(&mut written)) };
-        assert_eq!(status, StatusCode::ComponentNotFound);
+        assert_eq!(polled, 0);
     });
 }
 
 #[test]
+fn options_poll_changes_reports_and_drains_rust_writes() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut world = World::new();
+    let save_system = SaveSystem::filesystem(dir.path(), 3);
+    let options = save_system.options();
+    world.insert_resource(save_system);
+    world.insert_resource(options.clone());
+
+    options.save_raw(77, tree("volume", Value::Float(0.25))).unwrap();
+    options.save_raw(88, tree("volume", Value::Float(0.5))).unwrap();
+    options.save_raw(77, tree("volume", Value::Float(0.75))).unwrap();
+
+    enter_world(&mut world, |_| {
+        let mut count = 0_u32;
+        let mut one = [0_u64; 1];
+        // SAFETY: `one` is a live aligned buffer of 1 writable `u64`.
+        let status = unsafe { acacia_options_poll_changes(one.as_mut_ptr(), 1, Out::from(&mut count)) };
+        assert_eq!(status, StatusCode::Ok);
+        assert_eq!(count, 2);
+
+        let mut buf = [0_u64; 4];
+        // SAFETY: `buf` is a live aligned buffer of 4 writable `u64`s.
+        let status = unsafe { acacia_options_poll_changes(buf.as_mut_ptr(), 4, Out::from(&mut count)) };
+        assert_eq!(status, StatusCode::Ok);
+        assert_eq!(count, 2);
+        assert_eq!(&buf[..2], &[77, 88]);
+
+        // SAFETY: `buf` is a live aligned buffer of 4 writable `u64`s.
+        let status = unsafe { acacia_options_poll_changes(buf.as_mut_ptr(), 4, Out::from(&mut count)) };
+        assert_eq!(status, StatusCode::Ok);
+        assert_eq!(count, 0);
+    })
+    .expect("no world is bound");
+}
+
+#[test]
 fn save_ffi_round_trips_reads_lists_and_deletes_slot() {
-    with_temp_manager(|| {
+    with_temp_save_system(|| {
         let encoded = tree("score", Value::Integer(42));
 
         let key = CString::new("character").unwrap();
@@ -303,7 +345,7 @@ fn save_ffi_round_trips_reads_lists_and_deletes_slot() {
         assert_eq!(slots[0]["schema_version"], SAVE_SCHEMA);
         assert_eq!(slots[0]["metadata"]["character"], "Aria");
 
-        let status = acacia_save_delete(1);
+        let status = acacia_save_delete_slot(1);
         assert_eq!(status, StatusCode::Ok);
         let (status, exists) = out_value(|out| acacia_save_exists(1, out));
         assert_eq!(status, StatusCode::Ok);
@@ -313,7 +355,7 @@ fn save_ffi_round_trips_reads_lists_and_deletes_slot() {
 
 #[test]
 fn save_async_write_and_read_complete_through_handles() {
-    with_temp_manager(|| {
+    with_temp_save_system(|| {
         let encoded = tree("score", Value::Integer(99));
 
         // SAFETY: `encoded` is a live buffer of `encoded.len()` bytes and the

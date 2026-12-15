@@ -97,7 +97,7 @@ pub(crate) fn boot_project(
         #[cfg(feature = "project-tests")]
         options.map(|options| options.user_root.as_path()),
     ) {
-        StartupFailure::record(app, err);
+        StartupFailure::record(app, format!("failed to configure persistence: {err}"));
         return;
     }
     if let Err(err) = mount_asset_data(app, data_dir) {

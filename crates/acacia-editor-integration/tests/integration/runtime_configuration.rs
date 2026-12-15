@@ -30,7 +30,7 @@ fn enter_without_persistence_package_does_not_install_persistence() {
 
     let world = backend.play_session().unwrap().world();
     assert!(
-        world.get_resource::<acacia_storage::PersistenceManager>().is_none(),
+        world.get_resource::<acacia_storage::SaveSystem>().is_none(),
         "play mode must not install persistence unless the project enables the persistence package"
     );
 }

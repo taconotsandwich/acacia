@@ -122,6 +122,19 @@ pub static SCRIPT_RECORD_BUILDERS: [fn() -> ScriptRecord] = [..];
 #[distributed_slice]
 pub static DATA_RECORD_BUILDERS: [fn() -> DataRecord] = [..];
 
+/// The distributed slice of `#[options]` schema builders.
+#[distributed_slice]
+pub static OPTIONS_SCHEMA_BUILDERS: [fn() -> crate::PersistenceTypeSchema] = [..];
+
+/// Build the [`crate::PersistenceTypeSchema`] for a `#[serializable]` `#[options]` type.
+pub fn build_options_schema<T: crate::tree::TreeObject>() -> crate::PersistenceTypeSchema {
+    let fields = T::FIELDS
+        .iter()
+        .map(|(name, type_name)| crate::PersistenceFieldSchema::new(*name, *type_name))
+        .collect();
+    crate::PersistenceTypeSchema::new(T::NAME, T::SIMPLE_NAME, Some(T::TYPE_ID), fields)
+}
+
 /// Assemble one script's [`ScriptRecord`] from its name, resolved callback
 /// slots, and declared-access lists.
 ///

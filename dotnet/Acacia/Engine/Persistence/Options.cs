@@ -6,6 +6,9 @@ public delegate void OptionsChangedHandler<T>(T options) where T : class, new();
 
 public static class Options
 {
+    private static readonly object RefreshersGate = new();
+    private static readonly Dictionary<ulong, Action> Refreshers = new();
+
     public static T Get<T>() where T : class, new()
     {
         ulong typeId = PersistenceRegistry.GetOptionsTypeId<T>();
@@ -113,13 +116,116 @@ public static class Options
         TreeSerializer.ReadInto(ref instance, field, TreeLoadMode.Strict);
     }
 
-    internal static void TrackTypeForPlayExit<T>() where T : class, new()
+    internal static void RegisterChangeRefresher<T>(ulong typeId) where T : class, new()
     {
-        PersistenceRegistry.RegisterGameplayReset(ClearForPlayExit<T>);
+        lock (RefreshersGate)
+            Refreshers[typeId] = () => RefreshFromNative<T>(typeId);
     }
 
-    private static void ClearForPlayExit<T>() where T : class, new()
+    internal static void TrackTypeForPlayExit<T>(ulong typeId) where T : class, new()
     {
+        PersistenceRegistry.RegisterGameplayReset(() => ClearForPlayExit<T>(typeId));
+    }
+
+    internal static unsafe void PollChanges()
+    {
+        lock (RefreshersGate)
+        {
+            if (Refreshers.Count == 0)
+                return;
+        }
+
+        const int InlineCapacity = 16;
+        ulong* inlineIds = stackalloc ulong[InlineCapacity];
+        uint count = 0;
+        StatusCode status = global::Acacia.Engine.NativeMethods.acacia_options_poll_changes(
+            (nint)inlineIds,
+            InlineCapacity,
+            (nint)(&count));
+
+        if (status == StatusCode.MissingRequiredComponent || status == StatusCode.InternalError)
+        {
+            global::Acacia.Engine.NativeMethods.acacia_error_clear();
+            return;
+        }
+        if (status != StatusCode.Ok)
+            throw new InvalidOperationException(
+                global::Acacia.Engine.NativeErrors.Describe("Failed to poll options changes", status));
+
+        if (count == 0)
+            return;
+
+        ulong[] drained;
+        if (count <= InlineCapacity)
+        {
+            drained = new ulong[count];
+            for (int i = 0; i < drained.Length; i++)
+                drained[i] = inlineIds[i];
+        }
+        else
+        {
+            while (true)
+            {
+                drained = new ulong[checked((int)count)];
+                uint capacity = checked((uint)drained.Length);
+                fixed (ulong* ptr = drained)
+                {
+                    status = global::Acacia.Engine.NativeMethods.acacia_options_poll_changes(
+                        (nint)ptr,
+                        capacity,
+                        (nint)(&count));
+                }
+                if (status == StatusCode.MissingRequiredComponent || status == StatusCode.InternalError)
+                {
+                    global::Acacia.Engine.NativeMethods.acacia_error_clear();
+                    return;
+                }
+                if (status != StatusCode.Ok)
+                    throw new InvalidOperationException(
+                        global::Acacia.Engine.NativeErrors.Describe("Failed to poll options changes", status));
+                if (count <= capacity)
+                {
+                    if (count < drained.Length)
+                        Array.Resize(ref drained, checked((int)count));
+                    break;
+                }
+            }
+        }
+
+        foreach (ulong typeId in drained)
+        {
+            Action? refresher;
+            lock (RefreshersGate)
+                Refreshers.TryGetValue(typeId, out refresher);
+            refresher?.Invoke();
+        }
+    }
+
+    private static void RefreshFromNative<T>(ulong typeId) where T : class, new()
+    {
+        T? loaded = null;
+        OptionsChangedHandler<T>? changed = null;
+        lock (OptionsSlot<T>.Gate)
+        {
+            if (OptionsSlot<T>.Instance is null && OptionsSlot<T>.Changed is null)
+                return;
+
+            if (!TryLoad(typeId, out T fresh))
+                return;
+
+            OptionsSlot<T>.Instance = fresh;
+            loaded = fresh;
+            changed = OptionsSlot<T>.Changed;
+        }
+
+        if (loaded is not null)
+            changed?.Invoke(loaded);
+    }
+
+    private static void ClearForPlayExit<T>(ulong typeId) where T : class, new()
+    {
+        lock (RefreshersGate)
+            Refreshers.Remove(typeId);
         lock (OptionsSlot<T>.Gate)
         {
             OptionsSlot<T>.Instance = null;

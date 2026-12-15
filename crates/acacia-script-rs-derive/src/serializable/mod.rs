@@ -91,6 +91,11 @@ pub(crate) fn object_codec(codec: &ObjectCodec<'_>) -> TokenStream {
     let writes = fields.iter().map(write_field);
     let reads = fields.iter().map(read_field);
     let keys = fields.iter().map(|field| &field.key);
+    let field_schemas = fields.iter().map(|field| {
+        let key = &field.key;
+        let ty = &field.ty;
+        quote!((#key, ::core::stringify!(#ty)))
+    });
     let known = fields.iter().flat_map(|field| {
         let key = &field.key;
         let former = &field.former_names;
@@ -110,6 +115,8 @@ pub(crate) fn object_codec(codec: &ObjectCodec<'_>) -> TokenStream {
                     &[#(#former_type_names),*];
                 #version
                 const KEYS: &'static [&'static ::core::primitive::str] = &[#(#keys),*];
+                const FIELDS: &'static [(&'static ::core::primitive::str, &'static ::core::primitive::str)] =
+                    &[#(#field_schemas),*];
 
                 fn write_fields(
                     &mut self,

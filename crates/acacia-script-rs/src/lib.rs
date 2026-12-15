@@ -184,7 +184,15 @@ pub mod rpc;
 // declares a field attribute; `#[serializable]` gives a type a value-tree
 // codec through `tree`. The others' generated paths go through `__private`.
 #[cfg(feature = "plugin")]
-pub use acacia_script_rs_derive::{data, inspector_attribute, script, script_methods, serializable};
+pub use acacia_script_rs_derive::{data, inspector_attribute, options, script, script_methods, serializable};
+
+/// Collect every [`PersistenceTypeSchema`] declared via `#[options]` in this image.
+#[cfg(feature = "plugin")]
+pub fn collect_linked_options_schemas() -> alloc::vec::Vec<PersistenceTypeSchema> {
+    let mut schemas: alloc::vec::Vec<_> = __private::OPTIONS_SCHEMA_BUILDERS.iter().map(|build| build()).collect();
+    schemas.sort_by(|left, right| left.name.cmp(&right.name));
+    schemas
+}
 
 // The value-tree codecs `#[serializable]` generates code against.
 pub use acacia_tree as tree;
@@ -201,9 +209,12 @@ pub use callbacks::{
     OnDisable, OnEnable, Start, Update,
 };
 pub use ctx::{
-    AssetError, AssetHandle, AssetSeam, CommandSeam, ComponentIds, DataError, EventIds, EventStream, NodeAsset,
-    OptionsStore, PersistenceError, PersistenceSeam, ResourceIds, SaveMetadata, Saves, ScriptCtx, ScriptSeams,
-    SpawnOptions, SpawnPlacement, StoreError,
+    AssetError, AssetHandle, AssetSeam, AutoSaveConfig, CommandSeam, ComponentIds, DataError, EventIds, EventStream,
+    NodeAsset, Options, OptionsChangedHandle, OptionsType, PersistenceError, PersistenceFieldSchema,
+    PersistenceRegistry, PersistenceSeam, PersistenceSeamFunctions, PersistenceTypeSchema, RawAutoSaveConfig,
+    RawOptionsChangedHandler, ResourceIds, SaveDocument, SaveMetadata, SaveReadResult, SaveSlotInfo,
+    SaveStorageAvailability, SaveStorageStatus, SaveSystem, SaveTask, ScriptCtx, ScriptSeams, SpawnOptions,
+    SpawnPlacement, clear_persistence_seam, register_persistence_seam,
 };
 pub use field_access::{ScriptFieldAccess, ScriptFieldAccessError, ScriptFieldValues};
 pub use identity::{CS_PATH_SEPARATOR, RUST_PATH_SEPARATOR, ScriptName, ScriptNameError};

@@ -5,7 +5,7 @@ use acacia_scripting_core::handle_tables::AsyncOpTable;
 use acacia_scripting_core::{StatusCode, report};
 use acacia_storage::PersistenceError;
 
-use super::{async_manager, map_error_ref, read_metadata};
+use super::{async_save_system, map_error_ref, read_metadata};
 
 enum SaveAsyncResult {
     Write(Result<(), PersistenceError>),
@@ -82,72 +82,72 @@ pub unsafe extern "C" fn acacia_save_write_async(
         Err(_) => return 0,
     };
 
-    let manager = match async_manager() {
-        Some(manager) => manager,
+    let saves = match async_save_system() {
+        Some(saves) => saves,
         None => {
-            set_last_error("persistence manager unavailable (no cached manager and no world pointer set)");
+            set_last_error("persistence save system unavailable (no cached save system and no world pointer set)");
             return 0;
         }
     };
 
     let data = data.to_vec();
-    start_save_async_op(move || SaveAsyncResult::Write(manager.write_save(slot_index, data, metadata).map(|_| ())))
+    start_save_async_op(move || SaveAsyncResult::Write(saves.write_raw(slot_index, data, metadata).map(|_| ())))
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_save_read_async(slot_index: u32) -> u64 {
-    let manager = match async_manager() {
-        Some(manager) => manager,
+    let saves = match async_save_system() {
+        Some(saves) => saves,
         None => {
-            set_last_error("persistence manager unavailable (no cached manager and no world pointer set)");
+            set_last_error("persistence save system unavailable (no cached save system and no world pointer set)");
             return 0;
         }
     };
 
-    start_save_async_op(move || SaveAsyncResult::Read(manager.read_save(slot_index)))
+    start_save_async_op(move || SaveAsyncResult::Read(saves.read_raw(slot_index)))
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_save_list_slots_async() -> u64 {
-    let manager = match async_manager() {
-        Some(manager) => manager,
+    let saves = match async_save_system() {
+        Some(saves) => saves,
         None => {
-            set_last_error("persistence manager unavailable (no cached manager and no world pointer set)");
+            set_last_error("persistence save system unavailable (no cached save system and no world pointer set)");
             return 0;
         }
     };
 
-    start_save_async_op(move || SaveAsyncResult::List(manager.list_save_slots()))
+    start_save_async_op(move || SaveAsyncResult::List(saves.list_slots()))
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_save_delete_async(slot_index: u32) -> u64 {
-    let manager = match async_manager() {
-        Some(manager) => manager,
+pub extern "C" fn acacia_save_delete_slot_async(slot_index: u32) -> u64 {
+    let saves = match async_save_system() {
+        Some(saves) => saves,
         None => {
-            set_last_error("persistence manager unavailable (no cached manager and no world pointer set)");
+            set_last_error("persistence save system unavailable (no cached save system and no world pointer set)");
             return 0;
         }
     };
 
-    start_save_async_op(move || SaveAsyncResult::Delete(manager.delete_save(slot_index)))
+    start_save_async_op(move || SaveAsyncResult::Delete(saves.delete_slot(slot_index)))
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_save_exists_async(slot_index: u32) -> u64 {
-    let manager = match async_manager() {
-        Some(manager) => manager,
+    let saves = match async_save_system() {
+        Some(saves) => saves,
         None => {
-            set_last_error("persistence manager unavailable (no cached manager and no world pointer set)");
+            set_last_error("persistence save system unavailable (no cached save system and no world pointer set)");
             return 0;
         }
     };
 
-    start_save_async_op(move || SaveAsyncResult::Exists(manager.save_exists(slot_index)))
+    start_save_async_op(move || SaveAsyncResult::Exists(saves.exists(slot_index)))
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]

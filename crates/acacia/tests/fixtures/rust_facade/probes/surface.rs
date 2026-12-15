@@ -27,7 +27,7 @@ use acacia::{
     networking::NetPlugin,
     node::NodePlugin,
     particles::VfxPlugin,
-    persistence::PersistenceManager,
+    persistence::{Options, PersistenceRegistry, SaveSystem},
     physics2d::Rigidbody2D,
     physics3d::Rigidbody3D,
     post::BloomConfig,
@@ -87,7 +87,9 @@ fn main() {
     existing_public_symbol::<Camera2D>();
     existing_public_symbol::<Camera3D>();
     existing_public_symbol::<ComputeShaderMetadata>();
-    existing_public_symbol::<PersistenceManager>();
+    existing_public_symbol::<SaveSystem>();
+    existing_public_symbol::<Options>();
+    existing_public_symbol::<PersistenceRegistry>();
     existing_public_symbol::<Terrain2D>();
     existing_public_symbol::<TerrainData>();
     existing_public_symbol::<Tilemap2D>();

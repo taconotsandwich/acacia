@@ -7,45 +7,53 @@ use acacia_scripting_core::abi::{ArgError, Out, c_str, copy_exact};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::{StatusCode, report};
-use acacia_storage::{PersistenceError, PersistenceManager};
+use acacia_storage::{Options, PersistenceError, SaveSystem};
 
-fn ensure_manager(world: &mut World) -> Result<&mut PersistenceManager, StatusCode> {
-    world
-        .get_resource_mut::<PersistenceManager>()
-        .ok_or_else(|| {
-            set_last_error(
-                "PersistenceManager not configured for this runtime; install an explicit persistence backend before using save APIs",
-            );
-            StatusCode::MissingRequiredComponent
-        })
+fn ensure_save_system(world: &mut World) -> Result<&mut SaveSystem, StatusCode> {
+    world.get_resource_mut::<SaveSystem>().ok_or_else(|| {
+        set_last_error(
+            "SaveSystem not configured for this runtime; install an explicit persistence backend before using save APIs",
+        );
+        StatusCode::MissingRequiredComponent
+    })
 }
 
-fn clone_manager(world: &mut World) -> Result<PersistenceManager, StatusCode> {
-    ensure_manager(world).map(|manager| manager.clone())
+fn ensure_options(world: &mut World) -> Result<&mut Options, StatusCode> {
+    world.get_resource_mut::<Options>().ok_or_else(|| {
+        set_last_error(
+            "Options not configured for this runtime; \
+             install an explicit persistence backend before using options APIs",
+        );
+        StatusCode::MissingRequiredComponent
+    })
 }
 
-static MANAGER_CACHE: OnceLock<Mutex<Option<PersistenceManager>>> = OnceLock::new();
-
-fn manager_cache() -> &'static Mutex<Option<PersistenceManager>> {
-    MANAGER_CACHE.get_or_init(|| Mutex::new(None))
+fn clone_save_system(world: &mut World) -> Result<SaveSystem, StatusCode> {
+    ensure_save_system(world).map(|system| system.clone())
 }
 
-fn async_manager() -> Option<PersistenceManager> {
-    if let Some(result) = with_world_mut(clone_manager) {
-        let manager = result.ok()?;
-        if let Ok(mut cache) = manager_cache().lock() {
-            *cache = Some(manager.clone());
+static SAVE_SYSTEM_CACHE: OnceLock<Mutex<Option<SaveSystem>>> = OnceLock::new();
+
+fn save_system_cache() -> &'static Mutex<Option<SaveSystem>> {
+    SAVE_SYSTEM_CACHE.get_or_init(|| Mutex::new(None))
+}
+
+fn async_save_system() -> Option<SaveSystem> {
+    if let Some(result) = with_world_mut(clone_save_system) {
+        let system = result.ok()?;
+        if let Ok(mut cache) = save_system_cache().lock() {
+            *cache = Some(system.clone());
         }
-        return Some(manager);
+        return Some(system);
     }
-    manager_cache().lock().ok()?.clone()
+    save_system_cache().lock().ok()?.clone()
 }
 
 pub fn reset_administrative_state() -> Result<(), String> {
     async_ops::discard_all_save_async_ops()?;
-    *manager_cache()
+    *save_system_cache()
         .lock()
-        .map_err(|_| "persistence manager cache poisoned".to_string())? = None;
+        .map_err(|_| "persistence save system cache poisoned".to_string())? = None;
     Ok(())
 }
 
@@ -55,10 +63,15 @@ fn map_error(error: PersistenceError) -> StatusCode {
 
 fn map_error_ref(error: &PersistenceError) -> StatusCode {
     let status = match &error {
+        PersistenceError::Unavailable | PersistenceError::NotConfigured => StatusCode::MissingRequiredComponent,
         PersistenceError::InvalidKey(_)
         | PersistenceError::InvalidSlot { .. }
         | PersistenceError::UnsupportedSchema { .. }
-        | PersistenceError::InvalidData(_) => StatusCode::InvalidArgument,
+        | PersistenceError::InvalidData(_)
+        | PersistenceError::InvalidArgument(_)
+        | PersistenceError::Serialization { .. }
+        | PersistenceError::NotRegistered(_)
+        | PersistenceError::ProtectionUnsupported => StatusCode::InvalidArgument,
         PersistenceError::Io(_) => StatusCode::InternalError,
     };
     set_last_error(&error.to_string());
@@ -98,15 +111,17 @@ fn write_output(bytes: &[u8], out: &mut [MaybeUninit<u8>], out_written: Out<'_, 
 
 mod async_ops;
 pub use async_ops::{
-    acacia_save_async_dispose, acacia_save_async_is_complete, acacia_save_async_take, acacia_save_delete_async,
+    acacia_save_async_dispose, acacia_save_async_is_complete, acacia_save_async_take, acacia_save_delete_slot_async,
     acacia_save_exists_async, acacia_save_list_slots_async, acacia_save_read_async, acacia_save_write_async,
 };
 
 mod options;
-pub use options::{acacia_options_load, acacia_options_reset, acacia_options_save};
+pub use options::{acacia_options_load, acacia_options_poll_changes, acacia_options_save};
 
 mod slots;
-pub use slots::{acacia_save_delete, acacia_save_exists, acacia_save_list_slots, acacia_save_read, acacia_save_write};
+pub use slots::{
+    acacia_save_delete_slot, acacia_save_exists, acacia_save_list_slots, acacia_save_read, acacia_save_write,
+};
 
 #[cfg(test)]
 #[path = "tests/mod.rs"]
@@ -118,18 +133,18 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_save_write_async,
         acacia_save_read_async,
         acacia_save_list_slots_async,
-        acacia_save_delete_async,
+        acacia_save_delete_slot_async,
         acacia_save_exists_async,
         acacia_save_async_is_complete,
         acacia_save_async_dispose,
         acacia_save_async_take,
         acacia_options_load,
         acacia_options_save,
-        acacia_options_reset,
+        acacia_options_poll_changes,
         acacia_save_write,
         acacia_save_read,
         acacia_save_list_slots,
-        acacia_save_delete,
+        acacia_save_delete_slot,
         acacia_save_exists,
     ],
 }

@@ -420,9 +420,9 @@ const _: () = {
     assert!(size_of::<AssetSeam>() == 14 * PTR);
     assert!(align_of::<AssetSeam>() == PTR);
 
-    // The persistence seam, on the same terms: eight function pointers. A
+    // The persistence seam, on the same terms: twenty-one function pointers. A
     // plugin writing a save must land in the host's store.
-    assert!(size_of::<PersistenceSeam>() == 8 * PTR);
+    assert!(size_of::<PersistenceSeam>() == 21 * PTR);
     assert!(align_of::<PersistenceSeam>() == PTR);
 };
 

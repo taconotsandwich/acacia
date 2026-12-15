@@ -3,6 +3,7 @@ use std::path::Path;
 use std::path::PathBuf;
 
 use acacia_app::App;
+use acacia_storage::PersistenceError;
 
 use crate::RuntimeConfig;
 
@@ -10,7 +11,7 @@ pub(crate) fn configure_persistence(
     app: &mut App,
     config: &RuntimeConfig,
     #[cfg(feature = "project-tests")] user_root: Option<&Path>,
-) -> Result<(), String> {
+) -> Result<(), PersistenceError> {
     #[cfg(not(feature = "project-tests"))]
     let user_root: Option<&Path> = None;
     install_persistence(app, config, user_root)
@@ -48,13 +49,13 @@ impl PlayerPersistence {
 
     /// Where the save data is kept: in `user_root` when the host names one,
     /// otherwise in the platform's data directory under the project's name.
-    pub fn root(&self, user_root: Option<&Path>) -> Result<PathBuf, String> {
+    pub fn root(&self, user_root: Option<&Path>) -> Result<PathBuf, PersistenceError> {
         save_root(&self.config, user_root)
     }
 
     /// Install the save data in `app`, as the player does before its world
     /// loads.
-    pub fn configure(&self, app: &mut App, user_root: Option<&Path>) -> Result<(), String> {
+    pub fn configure(&self, app: &mut App, user_root: Option<&Path>) -> Result<(), PersistenceError> {
         install_persistence(app, &self.config, user_root)
     }
 }
@@ -68,58 +69,288 @@ fn app_name(config: &RuntimeConfig) -> &str {
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-fn save_root(config: &RuntimeConfig, user_root: Option<&Path>) -> Result<PathBuf, String> {
+fn save_root(config: &RuntimeConfig, user_root: Option<&Path>) -> Result<PathBuf, PersistenceError> {
     match user_root {
         Some(root) => Ok(root.to_owned()),
-        None => acacia_storage::FilesystemBackend::for_app(app_name(config))
-            .map(|backend| backend.root().to_owned())
-            .map_err(|error| format!("failed to configure persistence backend: {error}")),
+        None => acacia_storage::FilesystemBackend::for_app(app_name(config)).map(|backend| backend.root().to_owned()),
     }
 }
 
-fn install_persistence(app: &mut App, config: &RuntimeConfig, user_root: Option<&Path>) -> Result<(), String> {
+fn install_persistence(
+    app: &mut App,
+    config: &RuntimeConfig,
+    user_root: Option<&Path>,
+) -> Result<(), PersistenceError> {
     #[cfg(target_arch = "wasm32")]
     {
         let user_namespace = user_root.map(|root| root.to_string_lossy());
         let namespace = user_namespace.as_deref().unwrap_or(app_name(config));
-        let protection = config
+        let encryption = config
             .persistence_encryption
-            .parse::<acacia_storage::PersistenceEncryption>()
-            .and_then(|encryption| {
-                config
-                    .persistence_integrity
-                    .parse::<acacia_storage::PersistenceIntegrity>()
-                    .map(|integrity| (encryption, integrity))
-            });
-        return match protection {
-            Ok((acacia_storage::PersistenceEncryption::None, acacia_storage::PersistenceIntegrity::None)) => {
-                app.world.insert_resource(acacia_storage::PersistenceManager::browser(
-                    namespace,
-                    config.max_save_slots,
-                ));
-                Ok(())
-            }
-            Ok(_) => Err("browser persistence protection is not supported".to_string()),
-            Err(err) => Err(format!("failed to configure browser persistence: {err}")),
-        };
+            .parse::<acacia_storage::PersistenceEncryption>()?;
+        let integrity = config
+            .persistence_integrity
+            .parse::<acacia_storage::PersistenceIntegrity>()?;
+        if encryption != acacia_storage::PersistenceEncryption::None
+            || integrity != acacia_storage::PersistenceIntegrity::None
+        {
+            return Err(PersistenceError::ProtectionUnsupported);
+        }
+        let save_system = acacia_storage::SaveSystem::browser(namespace, config.max_save_slots);
+        install_persistence_resources(app, save_system);
+        Ok(())
     }
 
     #[cfg(not(target_arch = "wasm32"))]
     {
-        let protection = persistence_protection_from_config(config)
-            .map_err(|error| format!("failed to configure persistence protection: {error}"))?;
+        let protection = persistence_protection_from_config(config)?;
         let backend = acacia_storage::FilesystemBackend::new(save_root(config, user_root)?);
-        let manager = match protection {
-            Some(protection) => acacia_storage::PersistenceManager::new(
+        let save_system = match protection {
+            Some(protection) => acacia_storage::SaveSystem::new(
                 acacia_storage::ProtectedBackend::new(backend, protection),
                 config.max_save_slots,
             ),
-            None => acacia_storage::PersistenceManager::new(backend, config.max_save_slots),
+            None => acacia_storage::SaveSystem::new(backend, config.max_save_slots),
         };
-        app.world.insert_resource(manager);
+        install_persistence_resources(app, save_system);
         Ok(())
     }
 }
+
+fn install_persistence_resources(app: &mut App, save_system: acacia_storage::SaveSystem) {
+    let options = save_system.options();
+    let registry = save_system.persistence_registry();
+    #[cfg(feature = "scripting-rs")]
+    for schema in acacia_script_rs::collect_linked_options_schemas() {
+        if let Some(type_id) = schema.options_type_id {
+            let _ = registry.register_options_schema(type_id, schema);
+        }
+    }
+    app.world.insert_resource(save_system);
+    app.world.insert_resource(options);
+    app.world.insert_resource(registry);
+    app.add_system(acacia_ecs::Phase::LateUpdate, tick_auto_save_system);
+    #[cfg(feature = "scripting-rs")]
+    register_script_persistence_seam();
+}
+
+fn tick_auto_save_system(
+    time: Option<acacia_ecs::Res<'_, acacia_app::Time>>,
+    save_system: Option<acacia_ecs::Res<'_, acacia_storage::SaveSystem>>,
+) {
+    let (Some(time), Some(save_system)) = (time, save_system) else {
+        return;
+    };
+    let delta_seconds = time.delta_secs();
+    if delta_seconds <= 0.0 {
+        return;
+    }
+    if let Err(error) = save_system.tick_auto_save(delta_seconds) {
+        tracing::warn!("auto-save failed: {error}");
+    }
+}
+
+#[cfg(feature = "scripting-rs")]
+mod script_seam {
+    use std::collections::BTreeMap;
+
+    use acacia_core::{
+        OptionsChangedHandle, PersistenceError, PersistenceTypeSchema, RawAutoSaveConfig, SaveDocument, SaveSlotInfo,
+        SaveStorageStatus, SaveTask,
+    };
+    use acacia_ecs::World;
+    use acacia_script_rs::{PersistenceSeam, PersistenceSeamFunctions, RawOptionsChangedHandler};
+    use acacia_storage::{Options, PersistenceRegistry, SaveSystem};
+
+    fn with_save_system<R>(
+        world: &World,
+        operation: impl FnOnce(&SaveSystem) -> Result<R, PersistenceError>,
+    ) -> Result<R, PersistenceError> {
+        let saves = world
+            .get_resource::<SaveSystem>()
+            .map(|saves| (*saves).clone())
+            .ok_or(PersistenceError::NotConfigured)?;
+        operation(&saves)
+    }
+
+    fn with_options<R>(
+        world: &World,
+        operation: impl FnOnce(&Options) -> Result<R, PersistenceError>,
+    ) -> Result<R, PersistenceError> {
+        let options = world
+            .get_resource::<Options>()
+            .map(|options| (*options).clone())
+            .ok_or(PersistenceError::NotConfigured)?;
+        operation(&options)
+    }
+
+    fn with_registry<R>(
+        world: &World,
+        operation: impl FnOnce(&PersistenceRegistry) -> Result<R, PersistenceError>,
+    ) -> Result<R, PersistenceError> {
+        let registry = world
+            .get_resource::<PersistenceRegistry>()
+            .map(|registry| (*registry).clone())
+            .ok_or(PersistenceError::NotConfigured)?;
+        operation(&registry)
+    }
+
+    fn write_save(
+        world: &World,
+        slot: u32,
+        data: &[u8],
+        metadata: &BTreeMap<String, String>,
+    ) -> Result<(), PersistenceError> {
+        with_save_system(world, |saves| saves.write_raw(slot, data.to_vec(), metadata.clone())).map(drop)
+    }
+
+    fn read_save(world: &World, slot: u32, out: &mut SaveDocument) -> Result<bool, PersistenceError> {
+        let Some(document) = with_save_system(world, |saves| saves.read_raw(slot))? else {
+            return Ok(false);
+        };
+        *out = document;
+        Ok(true)
+    }
+
+    fn save_exists(world: &World, slot: u32) -> Result<bool, PersistenceError> {
+        with_save_system(world, |saves| saves.exists(slot))
+    }
+
+    fn delete_slot(world: &World, slot: u32) -> Result<(), PersistenceError> {
+        with_save_system(world, |saves| saves.delete_slot(slot))
+    }
+
+    fn list_slots(world: &World, out: &mut Vec<SaveSlotInfo>) -> Result<(), PersistenceError> {
+        *out = with_save_system(world, SaveSystem::list_slots)?;
+        Ok(())
+    }
+
+    fn get_storage_status(world: &World) -> SaveStorageStatus {
+        match world.get_resource::<SaveSystem>() {
+            Some(saves) => saves.get_storage_status(),
+            None => SaveStorageStatus::unavailable(PersistenceError::NotConfigured.to_string()),
+        }
+    }
+
+    fn configure_auto_save(world: &World, config: Option<RawAutoSaveConfig>) -> Result<(), PersistenceError> {
+        with_save_system(world, |saves| saves.configure_auto_save_raw(config))
+    }
+
+    fn write_save_async(
+        world: &World,
+        slot: u32,
+        data: Vec<u8>,
+        metadata: BTreeMap<String, String>,
+    ) -> Result<SaveTask<()>, PersistenceError> {
+        with_save_system(world, |saves| saves.write_raw_async(slot, data, metadata))
+    }
+
+    fn read_save_async(world: &World, slot: u32) -> Result<SaveTask<Option<SaveDocument>>, PersistenceError> {
+        with_save_system(world, |saves| saves.read_raw_async(slot))
+    }
+
+    fn list_slots_async(world: &World) -> Result<SaveTask<Vec<SaveSlotInfo>>, PersistenceError> {
+        with_save_system(world, SaveSystem::list_slots_async)
+    }
+
+    fn exists_async(world: &World, slot: u32) -> Result<SaveTask<bool>, PersistenceError> {
+        with_save_system(world, |saves| saves.exists_async(slot))
+    }
+
+    fn delete_slot_async(world: &World, slot: u32) -> Result<SaveTask<()>, PersistenceError> {
+        with_save_system(world, |saves| saves.delete_slot_async(slot))
+    }
+
+    fn save_options(world: &World, type_id: u64, data: &[u8]) -> Result<(), PersistenceError> {
+        with_options(world, |options| options.save_raw(type_id, data.to_vec()))
+    }
+
+    fn load_options(world: &World, type_id: u64, out: &mut Vec<u8>) -> Result<bool, PersistenceError> {
+        let Some(data) = with_options(world, |options| options.load_raw(type_id))? else {
+            return Ok(false);
+        };
+        *out = data;
+        Ok(true)
+    }
+
+    fn reset_options(world: &World, type_id: u64) -> Result<(), PersistenceError> {
+        with_options(world, |options| options.reset_raw(type_id))
+    }
+
+    fn on_options_changed(
+        world: &World,
+        type_id: u64,
+        handler: RawOptionsChangedHandler,
+    ) -> Result<OptionsChangedHandle, PersistenceError> {
+        with_options(world, |options| Ok(options.on_changed_raw(type_id, handler)))
+    }
+
+    fn remove_options_changed(
+        world: &World,
+        type_id: u64,
+        handle: OptionsChangedHandle,
+    ) -> Result<bool, PersistenceError> {
+        with_options(world, |options| Ok(options.remove_on_changed_raw(type_id, handle)))
+    }
+
+    fn register_options_schema(
+        world: &World,
+        type_id: u64,
+        schema: PersistenceTypeSchema,
+    ) -> Result<(), PersistenceError> {
+        with_registry(world, |registry| registry.register_options_schema(type_id, schema))
+    }
+
+    fn register_save_schema(world: &World, schema: PersistenceTypeSchema) -> Result<(), PersistenceError> {
+        with_registry(world, |registry| registry.register_save_schema(schema))
+    }
+
+    fn get_options_schemas(world: &World, out: &mut Vec<PersistenceTypeSchema>) -> Result<(), PersistenceError> {
+        *out = with_registry(world, |registry| Ok(registry.get_options_schemas()))?;
+        Ok(())
+    }
+
+    fn get_save_schemas(world: &World, out: &mut Vec<PersistenceTypeSchema>) -> Result<(), PersistenceError> {
+        *out = with_registry(world, |registry| Ok(registry.get_save_schemas()))?;
+        Ok(())
+    }
+
+    /// Build the runtime's [`PersistenceSeam`] backed by the world's
+    /// `SaveSystem`, `Options`, and `PersistenceRegistry` resources.
+    pub fn script_persistence_seam() -> PersistenceSeam {
+        PersistenceSeam::new(PersistenceSeamFunctions {
+            write_save,
+            read_save,
+            save_exists,
+            delete_slot,
+            list_slots,
+            get_storage_status,
+            configure_auto_save,
+            write_save_async,
+            read_save_async,
+            list_slots_async,
+            exists_async,
+            delete_slot_async,
+            save_options,
+            load_options,
+            reset_options,
+            on_options_changed,
+            remove_options_changed,
+            register_options_schema,
+            register_save_schema,
+            get_options_schemas,
+            get_save_schemas,
+        })
+    }
+
+    /// Register the runtime's [`PersistenceSeam`] with `acacia-script-rs`.
+    pub fn register_script_persistence_seam() {
+        acacia_script_rs::register_persistence_seam(script_persistence_seam());
+    }
+}
+
+#[cfg(feature = "scripting-rs")]
+pub use script_seam::{register_script_persistence_seam, script_persistence_seam};
 
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn persistence_protection_from_config(

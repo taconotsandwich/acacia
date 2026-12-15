@@ -114,9 +114,9 @@ impl Update for SaveProbe {
                     custom,
                     ..Default::default()
                 };
-                match cx.saves().write(slot, &mut self.live, &metadata) {
+                match cx.save_system().write(slot, &mut self.live, Some(&metadata)) {
                     Ok(()) => {
-                        let listed = cx.saves().list().expect("list saves after save");
+                        let listed = cx.save_system().list_slots().expect("list saves after save");
                         slots = Some(
                             listed
                                 .into_iter()
@@ -124,8 +124,8 @@ impl Update for SaveProbe {
                                     json!({
                                         "slot_index": entry.slot_index,
                                         "schema_version": entry.schema_version,
-                                        "timestamp_unix_seconds": entry.timestamp_unix_seconds,
-                                        "metadata": entry.metadata,
+                                        "timestamp_unix_seconds": entry.timestamp,
+                                        "metadata": entry.custom_metadata,
                                     })
                                 })
                                 .collect::<Vec<_>>(),
@@ -135,12 +135,12 @@ impl Update for SaveProbe {
                     Err(err) => format!("error: {err}"),
                 }
             }
-            "load" => match cx.saves().read::<SaveState>(slot) {
-                Ok(Some(loaded)) => {
-                    self.live = loaded;
+            "load" => match cx.save_system().read::<SaveState>(slot) {
+                Ok(result) if result.exists => {
+                    self.live = result.data.expect("existing save payload");
                     "loaded".to_string()
                 }
-                Ok(None) => "empty".to_string(),
+                Ok(_) => "empty".to_string(),
                 Err(err) => format!("error: {err}"),
             },
             "snapshot" => "snapshot".to_string(),

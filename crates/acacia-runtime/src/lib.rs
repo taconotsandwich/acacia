@@ -85,6 +85,8 @@ mod pending_scripts;
 mod persistence;
 #[cfg(all(feature = "acacia-persistence", not(target_arch = "wasm32")))]
 pub use persistence::PlayerPersistence;
+#[cfg(all(feature = "acacia-persistence", feature = "scripting-rs"))]
+pub use persistence::{register_script_persistence_seam, script_persistence_seam};
 mod player_composition;
 #[cfg(not(target_arch = "wasm32"))]
 pub use player_composition::PlayerComposition;

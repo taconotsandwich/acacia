@@ -147,7 +147,7 @@ public static partial class SaveSystem
         gate.Wait();
         try
         {
-            StatusCode status = global::Acacia.Engine.NativeMethods.acacia_save_delete((uint)slotIndex);
+            StatusCode status = global::Acacia.Engine.NativeMethods.acacia_save_delete_slot((uint)slotIndex);
             ThrowIfFailed(status, "Failed to delete save slot");
         }
         finally

@@ -3,6 +3,10 @@ pub mod agentic;
 mod build;
 mod lighting;
 pub use lighting::EditorLighting;
+mod persistence;
+#[cfg(feature = "plugin")]
+pub use persistence::{OptionsProjectSettings, SaveBrowser};
+pub use persistence::{OptionsSection, SaveBrowserEntry};
 mod context;
 #[cfg(feature = "plugin")]
 mod curve;
@@ -202,3 +206,7 @@ mod field_drawer_diagnostics;
 #[cfg(all(test, feature = "plugin"))]
 #[path = "tests/native_exports.rs"]
 mod native_export_tests;
+
+#[cfg(all(test, feature = "plugin"))]
+#[path = "tests/persistence.rs"]
+mod persistence_tests;

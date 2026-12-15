@@ -109,6 +109,7 @@ mod editor_types;
 mod editor_windows;
 mod emit;
 mod inspector_attribute;
+mod options;
 mod parse;
 mod script_methods;
 mod serializable;
@@ -165,6 +166,13 @@ pub fn serializable(attr: TokenStream, item: TokenStream) -> TokenStream {
 #[proc_macro_attribute]
 pub fn inspector_attribute(attr: TokenStream, item: TokenStream) -> TokenStream {
     inspector_attribute::expand(attr.into(), item.into()).into()
+}
+
+/// Mark a `#[serializable]` struct as an options type and register its schema
+/// for persistence discovery, mirroring C#'s `[Options]`.
+#[proc_macro_attribute]
+pub fn options(attr: TokenStream, item: TokenStream) -> TokenStream {
+    options::expand(attr.into(), item.into()).into()
 }
 
 /// Declare an editor hook macro: the attribute name, the document kind, and

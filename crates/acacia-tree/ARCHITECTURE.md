@@ -40,14 +40,14 @@ Package: none. Zone: runtime.
 | `contract` | Compile-time checks for reference contracts (ACASER002 to ACASER004) |
 | `probe` | How the derive finds a type's optional hooks |
 | `text` | How error messages name values, as the managed reader does |
-| `error` | `TreeError`, a message with the path of the failing value |
+| `error` | `TreeError`, a message with the path of the failing value, and `From<TreeError>` for `PersistenceError` |
 | `via_serde` | The `serde` bridge; `src/via_serde/ser.rs` and `src/via_serde/de.rs` |
 
 ## Key types
 
-- `TreeObject`: `NAME`, `FORMER_NAMES`, `VERSION`, `KEYS` and `TYPE_ID`,
-  the XXH64 of `NAME` with seed 0, the id the managed side derives from
-  the same name; `write_fields` and `read_fields`.
+- `TreeObject`: `NAME`, `FORMER_NAMES`, `VERSION`, `KEYS`, `FIELDS` and
+  `TYPE_ID`, the XXH64 of `NAME` with seed 0, the id the managed side
+  derives from the same name; `write_fields` and `read_fields`.
 - `TreeReader`: one read in a `LoadMode`, with the reference graph of the
   tree; `version` reads `$version` (the default when absent).
 - `TreeWriter`: one write, with the ids handed to reference objects and
@@ -87,8 +87,9 @@ after-load hook, in the managed order.
 
 - Workspace: `acacia-binary`, `acacia-core`, both without default
   features. External: `glam`, `libm`, `serde`, `uuid`, `xxhash-rust`.
-- Dependents: `acacia-script-rs`, which re-exports it as `tree` for the
-  code its `#[serializable]` derive generates.
+- Dependents: `acacia-script-rs` (re-exports it as `tree` for the code
+  its `#[serializable]` derive generates) and `acacia-storage` (typed
+  `SaveSystem` and `Options` serialization).
 
 ## Features
 

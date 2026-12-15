@@ -126,6 +126,8 @@ an app that recorded a `StartupFailure` and returns the error.
   `net.native-host-assets` `native_host_loads_assets_through_its_installed_seam`,
   `fast.runtime-pending-script-diagnostics`
   `pending_script_diagnostics::tests::` (`scripting-rs`, no `scripting`),
+  `fast.runtime-persistence-tests` (`tests/persistence_interop/` with
+  `acacia-persistence,scripting-rs`),
   `fast.runtime-plugin-dylib-scripts` `rust_scripts::tests::`.
 - Builds and lints: `fast.runtime-plugin-embedded-host`,
   `fast.editor-runtime-plugin-embedded-host`, `net.headless-native-sdk`,

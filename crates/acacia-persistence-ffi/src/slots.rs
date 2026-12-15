@@ -3,7 +3,7 @@ use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::{StatusCode, report};
 
-use super::{ensure_manager, map_error, read_metadata, write_output};
+use super::{ensure_save_system, map_error, read_metadata, write_output};
 
 /// # Safety
 ///
@@ -45,11 +45,11 @@ pub unsafe extern "C" fn acacia_save_write(
     };
 
     with_world_mut(|world| {
-        let manager = match ensure_manager(world) {
-            Ok(manager) => manager,
+        let saves = match ensure_save_system(world) {
+            Ok(saves) => saves,
             Err(status) => return status,
         };
-        match manager.write_save(slot_index, data.to_vec(), metadata) {
+        match saves.write_raw(slot_index, data.to_vec(), metadata) {
             Ok(_) => StatusCode::Ok,
             Err(error) => map_error(error),
         }
@@ -83,11 +83,11 @@ pub unsafe extern "C" fn acacia_save_read(
     }
 
     with_world_mut(|world| {
-        let manager = match ensure_manager(world) {
-            Ok(manager) => manager,
+        let saves = match ensure_save_system(world) {
+            Ok(saves) => saves,
             Err(status) => return status,
         };
-        let document = match manager.read_save(slot_index) {
+        let document = match saves.read_raw(slot_index) {
             Ok(Some(document)) => document,
             Ok(None) => {
                 set_last_error("save slot is empty");
@@ -122,11 +122,11 @@ pub unsafe extern "C" fn acacia_save_list_slots(
         Err(err) => return report("out_buf", err),
     };
     with_world_mut(|world| {
-        let manager = match ensure_manager(world) {
-            Ok(manager) => manager,
+        let saves = match ensure_save_system(world) {
+            Ok(saves) => saves,
             Err(status) => return status,
         };
-        let slots = match manager.list_save_slots() {
+        let slots = match saves.list_slots() {
             Ok(slots) => slots,
             Err(error) => return map_error(error),
         };
@@ -147,13 +147,13 @@ pub unsafe extern "C" fn acacia_save_list_slots(
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_save_delete(slot_index: u32) -> StatusCode {
+pub extern "C" fn acacia_save_delete_slot(slot_index: u32) -> StatusCode {
     with_world_mut(|world| {
-        let manager = match ensure_manager(world) {
-            Ok(manager) => manager,
+        let saves = match ensure_save_system(world) {
+            Ok(saves) => saves,
             Err(status) => return status,
         };
-        match manager.delete_save(slot_index) {
+        match saves.delete_slot(slot_index) {
             Ok(()) => StatusCode::Ok,
             Err(error) => map_error(error),
         }
@@ -172,11 +172,11 @@ pub extern "C" fn acacia_save_exists(slot_index: u32, out_exists: Out<'_, u8>) -
     }
 
     with_world_mut(|world| {
-        let manager = match ensure_manager(world) {
-            Ok(manager) => manager,
+        let saves = match ensure_save_system(world) {
+            Ok(saves) => saves,
             Err(status) => return status,
         };
-        let exists = match manager.save_exists(slot_index) {
+        let exists = match saves.exists(slot_index) {
             Ok(exists) => exists,
             Err(error) => return map_error(error),
         };

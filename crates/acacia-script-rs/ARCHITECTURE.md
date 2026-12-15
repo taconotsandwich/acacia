@@ -22,7 +22,7 @@ Package: `acacia-core`. Zone: runtime.
 | Module | Responsibility |
 |---|---|
 | `callbacks`, `mask`, `identity` | The eleven traits; `Callback` to `CallbackMask` bits; `ScriptName` (`<crate>::<TypeIdent>`) and its `ScriptTypeId` |
-| `__private` (`src/export.rs`), `fields`, `field_access` | Macro support: `SCRIPT_RECORD_BUILDERS`, `DATA_RECORD_BUILDERS`, the `Probe` callback probes, `make_record`; `FieldValue`, `FieldElement`, `DeserializeFields`, `field_deserialize_thunk`; generated `ScriptFieldAccess` |
+| `__private` (`src/export.rs`), `fields`, `field_access` | Macro support: `SCRIPT_RECORD_BUILDERS`, `DATA_RECORD_BUILDERS`, `OPTIONS_SCHEMA_BUILDERS`, the `Probe` callback probes, `make_record`; `FieldValue`, `FieldElement`, `DeserializeFields`, `field_deserialize_thunk`; generated `ScriptFieldAccess` |
 | `registry` | `NativeScriptRegistry`, `NativeDataRegistry`, `ForeignClaims`; `ScriptRecord`, the thunk types in `src/registry/records.rs`, with `SCRIPT_ABI_REVISION` from `acacia-script-manifest`; `src/registry/linked.rs`, the staging core every path shares |
 | `storage`, `access` | `register_script_components`; `resolve_script_access`, declared names to an `Access`; the `ResourceAccessRegistry` and `EventAccessRegistry` allowlists |
 | `ctx` | `ScriptCtx` and `ScriptSeams`: components, resources, events, hierarchy, commands (`CommandSeam`), assets (`AssetSeam`), saves and options (`PersistenceSeam`); `DeclaredView` and `Violation` gate declared scripts |
@@ -77,8 +77,9 @@ Package: `acacia-core`. Zone: runtime.
    merged image; hosts declare the crate `default-features = false`.
 4. Identity never crosses an image as `ComponentTypeId::of` or `TypeId`:
    components, resources and events resolve by name through host tables.
-   `AssetSeam` and `PersistenceSeam` have `local` arms only with `assets`
-   and `persistence`, in the image that owns the asset table or store.
+   `AssetSeam` has a `local` arm only with `assets`; `PersistenceSeam`
+   resolves through a host-registered seam (`register_persistence_seam`),
+   falling back to `PersistenceSeam::unavailable`.
 5. A script panic is a callback fault: the thunk catches it in the plugin
    (`acacia_dylib::guard_entry_point`), `invoke_callback` logs it and
    dispatch continues without disabling the script.
@@ -112,9 +113,8 @@ Package: `acacia-core`. Zone: runtime.
 - `plugin` (default): macros, record slices, `editor`; adds
   `acacia-script-rs-derive`, `acacia-dylib`, `linkme`. On in plugin
   images, editor crates and `acacia-runtime`'s `scripting-rs`.
-- `assets` (adds `acacia-loader`, `acacia-scripting-ffi`) and
-  `persistence` (adds `acacia-storage`): the local seam arms, from
-  `acacia-runtime`'s `scripting-rs` and `acacia-persistence`.
+- `assets` (adds `acacia-loader`, `acacia-scripting-ffi`): the local
+  asset seam arm, from `acacia-runtime`'s `scripting-rs`.
 - `node-components` (adds `acacia-node`): attach adds a required engine
   component; `acacia-boot` turns it on.
 - `replication` (for `acacia-net`) compiles `replication`; `profiler`
@@ -131,7 +131,7 @@ Package: `acacia-core`. Zone: runtime.
   `tests/fixtures/scripting/` run by its step.
 - No breadth step (`NAMED_STEP_PACKAGES`). Steps: `fast.script-rs-tests`,
   `fast.script-rs-parallel-tests`, `fast.script-rs-doc-tests`,
-  `fast.script-rs-persistence-tests`, `fast.script-rs-node-components-tests`,
+  `fast.script-rs-node-components-tests`,
   `fast.coroutines-sequential`, `fast.coroutines-sequential-registration`,
   `fast.coroutines-parallel`, `fast.coroutines-parallel-registration`,
   `net.native-script-sdk`, `net.native-asset-api`,
@@ -141,7 +141,7 @@ Package: `acacia-core`. Zone: runtime.
 
 ## Entry points
 
-- Macros `script`, `data`, `script_methods`, `serializable`,
+- Macros `script`, `data`, `script_methods`, `serializable`, `options`,
   `inspector_attribute`, and the editor attributes through `editor`.
 - Boot: `register_linked_native`, `register_script_components`,
   `resolve_script_access`, `attach_pending_native_scripts`, the runners,

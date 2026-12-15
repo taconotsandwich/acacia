@@ -34288,25 +34288,25 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PERSISTENCE
-    /// <summary>Remove persisted options for a generated options type.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_options_reset")]
+    /// <summary>Drain options type ids changed by Rust since the last poll.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_options_poll_changes")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_options_reset_native(ulong type_id);
+    private static partial StatusCode acacia_options_poll_changes_native(IntPtr out_type_ids, uint capacity, IntPtr out_count);
 
-    internal static StatusCode acacia_options_reset(ulong type_id)
+    internal static StatusCode acacia_options_poll_changes(IntPtr out_type_ids, uint capacity, IntPtr out_count)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_options_reset_native(type_id);
+            return acacia_options_poll_changes_native(out_type_ids, capacity, out_count);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_options_reset_native(type_id);
+            return acacia_options_poll_changes_native(out_type_ids, capacity, out_count);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_options_reset", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_options_poll_changes", __ffiStart);
         }
     }
 
@@ -34385,24 +34385,24 @@ internal static partial class NativeMethods
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PERSISTENCE
     /// <summary>Delete a save slot if present.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_save_delete")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_save_delete_slot")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_save_delete_native(uint slot_index);
+    private static partial StatusCode acacia_save_delete_slot_native(uint slot_index);
 
-    internal static StatusCode acacia_save_delete(uint slot_index)
+    internal static StatusCode acacia_save_delete_slot(uint slot_index)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_save_delete_native(slot_index);
+            return acacia_save_delete_slot_native(slot_index);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_save_delete_native(slot_index);
+            return acacia_save_delete_slot_native(slot_index);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_save_delete", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_save_delete_slot", __ffiStart);
         }
     }
 
@@ -34505,24 +34505,24 @@ internal static partial class NativeMethods
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PERSISTENCE
     /// <summary>Start an asynchronous save slot deletion and return an operation handle.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_save_delete_async")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_save_delete_slot_async")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial ulong acacia_save_delete_async_native(uint slot_index);
+    private static partial ulong acacia_save_delete_slot_async_native(uint slot_index);
 
-    internal static ulong acacia_save_delete_async(uint slot_index)
+    internal static ulong acacia_save_delete_slot_async(uint slot_index)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_save_delete_async_native(slot_index);
+            return acacia_save_delete_slot_async_native(slot_index);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_save_delete_async_native(slot_index);
+            return acacia_save_delete_slot_async_native(slot_index);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_save_delete_async", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_save_delete_slot_async", __ffiStart);
         }
     }
 
