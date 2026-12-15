@@ -26,25 +26,24 @@ impl Default for ContactShadowConfig {
 }
 
 impl ContactShadowConfig {
-    pub(crate) fn from_settings(settings: &acacia_binary::Table) -> Result<Self, String> {
+    pub(crate) fn from_settings(
+        settings: &acacia_binary::Table,
+    ) -> Result<Self, Box<dyn std::error::Error + Send + Sync>> {
         let defaults = Self::default();
-        let config = (|| {
-            Ok::<_, acacia_render::RenderSettingError>(Self {
-                length: setting_f32(settings, "length", defaults.length)?,
-                max_distance: setting_f32(settings, "max_distance", defaults.max_distance)?,
-                steps: setting_u32(settings, "steps", defaults.steps)?,
-                thickness: setting_f32(settings, "thickness", defaults.thickness)?,
-                half_resolution: setting_bool(settings, "half_resolution", defaults.half_resolution)?,
-            })
-        })()
-        .map_err(|error| error.to_string())?;
+        let config = Self {
+            length: setting_f32(settings, "length", defaults.length)?,
+            max_distance: setting_f32(settings, "max_distance", defaults.max_distance)?,
+            steps: setting_u32(settings, "steps", defaults.steps)?,
+            thickness: setting_f32(settings, "thickness", defaults.thickness)?,
+            half_resolution: setting_bool(settings, "half_resolution", defaults.half_resolution)?,
+        };
         for (name, value) in [
             ("length", config.length),
             ("max_distance", config.max_distance),
             ("thickness", config.thickness),
         ] {
             if !value.is_finite() || value < 0.0 {
-                return Err(format!("setting \"{name}\" must be finite and non-negative"));
+                return Err(format!("setting \"{name}\" must be finite and non-negative").into());
             }
         }
         if !(1..=64).contains(&config.steps) {

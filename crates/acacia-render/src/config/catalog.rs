@@ -247,7 +247,7 @@ pub fn authored_feature_required_package(feature_id: &str) -> Option<&'static st
 pub(crate) fn normalize_feature_settings(
     descriptor: &AuthoredFeatureDescriptor,
     source: &Table,
-) -> Result<Table, String> {
+) -> Result<Table, super::FeatureSettingsError> {
     reject_unknown_fields(descriptor, source)?;
     let mut settings = Table::new();
     match descriptor.authored_type {
@@ -316,7 +316,7 @@ pub(crate) fn normalize_feature_settings(
                 .and_then(Value::as_str)
                 .is_some_and(|value| !value.is_empty())
             {
-                return Err("setting \"lut\" uses unsupported LUT color grading".to_string());
+                return Err(super::FeatureSettingsError::UnsupportedLutColorGrading);
             }
         }
         "AcaciaAntiAliasingFeature" => {
@@ -379,28 +379,34 @@ fn allowed_fields(authored_type: &str) -> &'static [&'static str] {
     }
 }
 
-fn reject_unknown_fields(descriptor: &AuthoredFeatureDescriptor, source: &Table) -> Result<(), String> {
+fn reject_unknown_fields(
+    descriptor: &AuthoredFeatureDescriptor,
+    source: &Table,
+) -> Result<(), super::FeatureSettingsError> {
     let allowed = allowed_fields(descriptor.authored_type);
     for key in source.keys() {
         if matches!(key.as_str(), "type" | "enabled" | "order") || allowed.contains(&key.as_str()) {
             continue;
         }
-        return Err(format!("{} has unknown setting \"{key}\"", descriptor.authored_type));
+        return Err(super::FeatureSettingsError::UnknownSetting {
+            authored_type: descriptor.authored_type,
+            key: key.clone(),
+        });
     }
     Ok(())
 }
 
-fn source_u32(source: &Table, key: &str, default: u32) -> Result<u32, String> {
+fn source_u32(source: &Table, key: &'static str, default: u32) -> Result<u32, super::FeatureSettingsError> {
     let Some(value) = source.get(key) else {
         return Ok(default);
     };
     let Some(value) = value.as_integer() else {
-        return Err(format!("setting \"{key}\" must be an unsigned integer"));
+        return Err(super::FeatureSettingsError::ExpectedUnsignedInteger { key });
     };
-    u32::try_from(value).map_err(|_| format!("setting \"{key}\" is outside the u32 range"))
+    u32::try_from(value).map_err(|_| super::FeatureSettingsError::OutsideU32Range { key })
 }
 
-fn source_f32(source: &Table, key: &str, default: f32) -> Result<f32, String> {
+fn source_f32(source: &Table, key: &'static str, default: f32) -> Result<f32, super::FeatureSettingsError> {
     let Some(value) = source.get(key) else {
         return Ok(default);
     };
@@ -408,50 +414,78 @@ fn source_f32(source: &Table, key: &str, default: f32) -> Result<f32, String> {
         .as_float()
         .map(|value| value as f32)
         .or_else(|| value.as_integer().map(|value| value as f32))
-        .ok_or_else(|| format!("setting \"{key}\" must be a number"))?;
+        .ok_or(super::FeatureSettingsError::ExpectedNumber { key })?;
     if !value.is_finite() {
-        return Err(format!("setting \"{key}\" must be finite"));
+        return Err(super::FeatureSettingsError::NonFiniteNumber { key });
     }
     Ok(value)
 }
 
-fn insert_u32(out: &mut Table, source: &Table, key: &str, default: u32, min: u32, max: u32) -> Result<(), String> {
+fn insert_u32(
+    out: &mut Table,
+    source: &Table,
+    key: &'static str,
+    default: u32,
+    min: u32,
+    max: u32,
+) -> Result<(), super::FeatureSettingsError> {
     let value = source_u32(source, key, default)?;
     if value < min || value > max {
-        return Err(format!("setting \"{key}\" must be between {min} and {max}"));
+        return Err(super::FeatureSettingsError::OutOfU32Range { key, min, max });
     }
     out.insert(key.to_string(), Value::Integer(i64::from(value)));
     Ok(())
 }
 
-fn insert_enum(out: &mut Table, source: &Table, key: &str, default: u32, allowed: &[u32]) -> Result<(), String> {
+fn insert_enum(
+    out: &mut Table,
+    source: &Table,
+    key: &'static str,
+    default: u32,
+    allowed: &[u32],
+) -> Result<(), super::FeatureSettingsError> {
     let value = source_u32(source, key, default)?;
     if !allowed.contains(&value) {
-        return Err(format!("setting \"{key}\" has unsupported value {value}"));
+        return Err(super::FeatureSettingsError::UnsupportedEnumValue { key, value });
     }
     out.insert(key.to_string(), Value::Integer(i64::from(value)));
     Ok(())
 }
 
-fn insert_finite_f32(out: &mut Table, source: &Table, key: &str, default: f32) -> Result<(), String> {
+fn insert_finite_f32(
+    out: &mut Table,
+    source: &Table,
+    key: &'static str,
+    default: f32,
+) -> Result<(), super::FeatureSettingsError> {
     let value = source_f32(source, key, default)?;
     out.insert(key.to_string(), Value::Float(f64::from(value)));
     Ok(())
 }
 
-fn insert_non_negative_f32(out: &mut Table, source: &Table, key: &str, default: f32) -> Result<(), String> {
+fn insert_non_negative_f32(
+    out: &mut Table,
+    source: &Table,
+    key: &'static str,
+    default: f32,
+) -> Result<(), super::FeatureSettingsError> {
     let value = source_f32(source, key, default)?;
     if value < 0.0 {
-        return Err(format!("setting \"{key}\" must be non-negative"));
+        return Err(super::FeatureSettingsError::NegativeNumber { key });
     }
     out.insert(key.to_string(), Value::Float(f64::from(value)));
     Ok(())
 }
 
-fn insert_positive_f32(out: &mut Table, source: &Table, key: &str, default: f32) -> Result<(), String> {
+fn insert_positive_f32(
+    out: &mut Table,
+    source: &Table,
+    key: &'static str,
+    default: f32,
+) -> Result<(), super::FeatureSettingsError> {
     let value = source_f32(source, key, default)?;
     if value <= 0.0 {
-        return Err(format!("setting \"{key}\" must be greater than zero"));
+        return Err(super::FeatureSettingsError::NonPositiveNumber { key });
     }
     out.insert(key.to_string(), Value::Float(f64::from(value)));
     Ok(())
@@ -460,24 +494,29 @@ fn insert_positive_f32(out: &mut Table, source: &Table, key: &str, default: f32)
 fn insert_f32_range(
     out: &mut Table,
     source: &Table,
-    key: &str,
+    key: &'static str,
     default: f32,
     min: f32,
     max: f32,
-) -> Result<(), String> {
+) -> Result<(), super::FeatureSettingsError> {
     let value = source_f32(source, key, default)?;
     if value < min || value > max {
-        return Err(format!("setting \"{key}\" must be between {min} and {max}"));
+        return Err(super::FeatureSettingsError::OutOfF32Range { key, min, max });
     }
     out.insert(key.to_string(), Value::Float(f64::from(value)));
     Ok(())
 }
 
-fn insert_bool(out: &mut Table, source: &Table, key: &str, default: bool) -> Result<(), String> {
+fn insert_bool(
+    out: &mut Table,
+    source: &Table,
+    key: &'static str,
+    default: bool,
+) -> Result<(), super::FeatureSettingsError> {
     let value = match source.get(key) {
         Some(value) => value
             .as_bool()
-            .ok_or_else(|| format!("setting \"{key}\" must be a boolean"))?,
+            .ok_or(super::FeatureSettingsError::ExpectedBool { key })?,
         None => default,
     };
     out.insert(key.to_string(), Value::Boolean(value));

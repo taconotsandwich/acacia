@@ -86,7 +86,7 @@ pub fn register_authored_feature_constructors(registry: &mut RenderFeatureConstr
     });
     registry.register("acacia::world_sprites", |_settings, context| {
         if context != acacia_render::config::RendererContext::Renderer3D {
-            return Err("world sprites require a 3D renderer".to_string());
+            return Err("world sprites require a 3D renderer".into());
         }
         Ok(Box::new(SpritesFeature::world_sprites()))
     });

@@ -262,12 +262,27 @@ pub(crate) fn build_frame(graph: &mut RenderGraph, world: &World) {
     });
 }
 
+#[derive(Debug)]
+struct CloudShadowViewError(ShaderError);
+
+impl std::fmt::Display for CloudShadowViewError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "cloud shadow view failed: {}", self.0)
+    }
+}
+
+impl std::error::Error for CloudShadowViewError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        Some(&self.0)
+    }
+}
+
 pub(crate) fn prepare_view(world: &mut World) {
     world.remove_resource::<CloudShadowView>();
     if let Err(error) = view(world)
         && let Some(target) = world.get_resource::<FrameTarget>()
     {
-        target.record_render_failure(format!("cloud shadow view failed: {error}"));
+        target.record_render_failure(Box::new(CloudShadowViewError(error)));
     }
 }
 

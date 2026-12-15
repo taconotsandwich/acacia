@@ -142,7 +142,7 @@ fn compile_project_renderer(
     let config = compile_authored_renderer(&renderer_table, |feature_ref| {
         parse_asset_reference(feature_ref)
             .and_then(|feature| registered_asset_table(registry, project_dir, feature))
-            .map_err(|error| error.to_string())
+            .map_err(|error| Box::new(error) as Box<dyn std::error::Error + Send + Sync>)
     })
     .map_err(|source| ProjectRendererCompileError::CompileRenderer { id, source })?;
     validate_renderer_packages(engine_packages, &config, id)?;

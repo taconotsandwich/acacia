@@ -30,7 +30,7 @@ Package: `acacia-rendering`. Zone: runtime.
 | `execute`, `allocator`, `persistent_buffer` | Allocation (`ResourceAllocations`), pass recording (`src/execute/record.rs`) via `acacia_ecs::schedule::ReadyExecutor`, ordered submission, kept textures |
 | `timestamp_frame`, `gpu_profiler` | Per-pass GPU timestamps; `GpuProfiler` with `profiler-gpu` |
 | `feature`, `pipeline` | `RenderFeature`, `PipelineSlot`, `RenderingPath`, `PipelineWarmupError`; `RenderPipeline`, `CameraRenderers`, pipeline warm-up |
-| `config` | `PipelineConfig`, `RenderConfigError`, `RenderSettingError`, the authored feature catalog, `compile_authored_renderer`, merging, `RenderFeatureConstructorRegistry`, `apply_authored_pipeline`; `compile_project_renderers` and `ProjectRendererCompileError` with `authoring` |
+| `config` | `PipelineConfig`, `RenderConfigError`, `FeatureSettingsError`, `RenderSettingError`, the authored feature catalog, `compile_authored_renderer`, merging, `RenderFeatureConstructorRegistry`, `apply_authored_pipeline`; `compile_project_renderers` and `ProjectRendererCompileError` with `authoring` |
 | `driver`, `frame_passes`, `frame_target`, `frame_views` | `drive_render_pipeline`, `RenderPipelineFrame`, `RenderGraphExecuteError`, `RenderOutputDescriptor`, `PlannedOutput`; `FrameTarget`, `FrameTargetError`; `FrameRenderViews` |
 | `camera`, `camera_rect`, `camera_source`, `zones`, `screen`, `capabilities` | Camera viewports, targets and the current camera and view; `CameraSourceKind`; the output's zone query (`CurrentRenderZones`); `ScreenSize`; `MultiviewSupport` |
 | `view_history`, `jitter`, `motion`, `reactive`, `convergence` | What a view carries between frames; projection jitter; the motion and reactive textures; `RenderConvergence` |

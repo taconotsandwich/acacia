@@ -45,18 +45,34 @@ pub struct FrameTargetDescriptor {
 }
 
 /// Result error reported by [`FrameTarget::render_result`].
-#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[derive(Debug, Clone)]
 pub enum FrameTargetError {
-    #[error("{0}")]
-    Failed(String),
-    #[error("the frame target received no rendered output")]
+    Failed(Arc<dyn std::error::Error + Send + Sync>),
     NoRenderedOutput,
+}
+
+impl std::fmt::Display for FrameTargetError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Failed(error) => error.fmt(f),
+            Self::NoRenderedOutput => f.write_str("the frame target received no rendered output"),
+        }
+    }
+}
+
+impl std::error::Error for FrameTargetError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Failed(error) => Some(error.as_ref()),
+            Self::NoRenderedOutput => None,
+        }
+    }
 }
 
 #[derive(Debug, Default)]
 struct FrameRenderState {
     rendered: bool,
-    failure: Option<String>,
+    failure: Option<Arc<dyn std::error::Error + Send + Sync>>,
 }
 
 #[derive(Debug, Clone)]
@@ -227,7 +243,8 @@ impl FrameTarget {
             .lock()
             .expect("frame render state poisoned")
             .failure
-            .clone()
+            .as_ref()
+            .map(ToString::to_string)
     }
 
     pub(crate) fn begin_frame(&self) {
@@ -238,12 +255,12 @@ impl FrameTarget {
         self.render_state.lock().expect("frame render state poisoned").rendered = true;
     }
 
-    pub fn record_render_failure(&self, error: String) {
+    pub fn record_render_failure(&self, error: Box<dyn std::error::Error + Send + Sync>) {
         self.render_state
             .lock()
             .expect("frame render state poisoned")
             .failure
-            .get_or_insert(error);
+            .get_or_insert_with(|| Arc::from(error));
     }
 
     pub fn output_resource(&self) -> &'static str {

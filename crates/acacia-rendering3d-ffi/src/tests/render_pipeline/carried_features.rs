@@ -120,7 +120,7 @@ fn apply_config_carries_plugin_features_to_where_the_merge_places_them() {
         |id, settings, context| {
             registry
                 .construct(id, settings, context)
-                .map_err(|error| error.to_string())
+                .map_err(|error| Box::new(error) as Box<dyn std::error::Error + Send + Sync>)
         },
     )
     .unwrap_or_else(|error| panic!("{error}"));

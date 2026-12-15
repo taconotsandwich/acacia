@@ -24,7 +24,10 @@ impl RenderFeature for StubFeature {
 
 fn stub_constructor(
     id: &'static str,
-) -> impl Fn(&Table, RendererContext) -> Result<Box<dyn RenderFeature>, String> + Send + Sync + 'static {
+) -> impl Fn(&Table, RendererContext) -> Result<Box<dyn RenderFeature>, Box<dyn std::error::Error + Send + Sync>>
++ Send
++ Sync
++ 'static {
     move |_settings, _context| Ok(Box::new(StubFeature { id }) as Box<dyn RenderFeature>)
 }
 
@@ -131,8 +134,11 @@ fn failed_apply_leaves_pipeline_untouched() {
     assert!(
         matches!(
             err,
-            RenderConfigError::FeatureBuildFailed { ref detail }
-                if detail.contains("unknown render feature ID")
+            RenderConfigError::FeatureBuildFailed { ref source }
+                if matches!(
+                    source.downcast_ref::<RenderConfigError>(),
+                    Some(RenderConfigError::UnknownFeatureId { id }) if id == "acacia::unregistered"
+                )
         ),
         "unexpected error: {err}"
     );

@@ -4,6 +4,36 @@ fn format_validation_errors(errors: &[PipelineValidationError]) -> String {
     errors.iter().map(ToString::to_string).collect::<Vec<_>>().join("; ")
 }
 
+/// Errors produced while validating or normalizing an authored render feature's
+/// settings table.
+#[derive(Debug, Clone, PartialEq, thiserror::Error)]
+pub enum FeatureSettingsError {
+    #[error("{authored_type} has unknown setting \"{key}\"")]
+    UnknownSetting { authored_type: &'static str, key: String },
+    #[error("setting \"lut\" uses unsupported LUT color grading")]
+    UnsupportedLutColorGrading,
+    #[error("setting \"{key}\" must be an unsigned integer")]
+    ExpectedUnsignedInteger { key: &'static str },
+    #[error("setting \"{key}\" is outside the u32 range")]
+    OutsideU32Range { key: &'static str },
+    #[error("setting \"{key}\" must be a number")]
+    ExpectedNumber { key: &'static str },
+    #[error("setting \"{key}\" must be finite")]
+    NonFiniteNumber { key: &'static str },
+    #[error("setting \"{key}\" must be between {min} and {max}")]
+    OutOfU32Range { key: &'static str, min: u32, max: u32 },
+    #[error("setting \"{key}\" has unsupported value {value}")]
+    UnsupportedEnumValue { key: &'static str, value: u32 },
+    #[error("setting \"{key}\" must be non-negative")]
+    NegativeNumber { key: &'static str },
+    #[error("setting \"{key}\" must be greater than zero")]
+    NonPositiveNumber { key: &'static str },
+    #[error("setting \"{key}\" must be between {min} and {max}")]
+    OutOfF32Range { key: &'static str, min: f32, max: f32 },
+    #[error("setting \"{key}\" must be a boolean")]
+    ExpectedBool { key: &'static str },
+}
+
 /// Errors produced while decoding, encoding, compiling, validating, or merging
 /// authored render pipeline configurations.
 #[derive(Debug, thiserror::Error)]
@@ -32,8 +62,12 @@ pub enum RenderConfigError {
     InvalidIsometricAngle { angle: f32 },
     #[error("renderer feature asset \"{reference}\" is listed more than once")]
     DuplicateFeatureAsset { reference: String },
-    #[error("renderer feature asset \"{reference}\" failed to resolve: {detail}")]
-    FeatureAssetResolutionFailed { reference: String, detail: String },
+    #[error("renderer feature asset \"{reference}\" failed to resolve: {source}")]
+    FeatureAssetResolutionFailed {
+        reference: String,
+        #[source]
+        source: Box<dyn std::error::Error + Send + Sync>,
+    },
     #[error("renderer feature asset \"{reference}\" has unknown type \"{authored_type}\"")]
     UnknownFeatureAssetType { reference: String, authored_type: String },
     #[error("renderer feature asset \"{reference}\" of type \"{authored_type}\" cannot be used by {renderer}")]
@@ -51,8 +85,12 @@ pub enum RenderConfigError {
     },
     #[error("renderer feature asset \"{reference}\" has negative order {order}")]
     NegativeFeatureOrder { reference: String, order: i64 },
-    #[error("renderer feature asset \"{reference}\" is invalid: {detail}")]
-    InvalidFeatureSettings { reference: String, detail: String },
+    #[error("renderer feature asset \"{reference}\" is invalid: {source}")]
+    InvalidFeatureSettings {
+        reference: String,
+        #[source]
+        source: FeatureSettingsError,
+    },
     #[error("renderer feature_assets must be an array")]
     InvalidFeatureAssetsField,
     #[error("renderer feature_assets[{index}] must be a string asset reference")]
@@ -76,8 +114,11 @@ pub enum RenderConfigError {
          the live pipeline does not host acacia::sprites"
     )]
     MissingSpritesHost,
-    #[error("authored renderer references {detail}; it cannot be merged into the pipeline")]
-    FeatureBuildFailed { detail: String },
+    #[error("authored renderer references {source}; it cannot be merged into the pipeline")]
+    FeatureBuildFailed {
+        #[source]
+        source: Box<dyn std::error::Error + Send + Sync>,
+    },
     #[error(
         "authored render feature \"{id}\" has no canonical pipeline position and cannot be \
          inserted by the startup merge"
@@ -89,8 +130,12 @@ pub enum RenderConfigError {
         "unknown render feature ID: \"{id}\"; no constructor was registered for it by this build's render packages"
     )]
     UnknownFeatureId { id: String },
-    #[error("{detail}")]
-    FeatureConstructorFailed { id: String, detail: String },
+    #[error("{source}")]
+    FeatureConstructorFailed {
+        id: String,
+        #[source]
+        source: Box<dyn std::error::Error + Send + Sync>,
+    },
     #[error("no RenderPipeline resource present to merge into")]
     MissingPipeline,
     #[error(

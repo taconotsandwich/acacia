@@ -63,8 +63,8 @@ pub use compile::{CompiledGraph, ResourceLifetime};
 #[cfg(feature = "authoring")]
 pub use config::ProjectRendererCompileError;
 pub use config::{
-    DepthRenderTargetFormat, FeatureConfig, HdrRenderTargetFormat, LdrRenderTargetFormat, PipelineConfig,
-    RenderConfigError, RenderSettingError, RenderTargetConfig,
+    DepthRenderTargetFormat, FeatureConfig, FeatureSettingsError, HdrRenderTargetFormat, LdrRenderTargetFormat,
+    PipelineConfig, RenderConfigError, RenderSettingError, RenderTargetConfig,
 };
 pub use context::{ComputePassContext, RenderPassContext, RenderResources};
 pub use convergence::{RenderConvergence, camera_is_converged};

@@ -38,8 +38,10 @@ fn a_scene_color_as_wide_as_the_viewport_but_taller_is_refused_for_its_size() {
         height: 2,
     };
 
+    let error = copy_scene(&world, source, target, viewport).unwrap_err();
+    assert!(matches!(error, CaptureError::ViewportMismatch));
     assert_eq!(
-        copy_scene(&world, source, target, viewport),
-        Err("scene color must cover exactly the capture viewport".to_owned())
+        error.to_string(),
+        "scene color must cover exactly the capture viewport"
     );
 }

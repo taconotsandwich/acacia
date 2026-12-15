@@ -20,7 +20,7 @@ pub use catalog::{
 };
 pub use compiler::compile_authored_renderer;
 pub(crate) use compiler::{renderer_integer, renderer_number};
-pub use error::RenderConfigError;
+pub use error::{FeatureSettingsError, RenderConfigError};
 pub use merge::{carry_over_features, insert_feature_in_canonical_order, merge_pipeline_config_into};
 #[cfg(feature = "authoring")]
 pub use project_renderers::{ProjectRendererCompileError, compile_project_renderers};

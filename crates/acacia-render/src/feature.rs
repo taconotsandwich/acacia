@@ -16,7 +16,7 @@ pub enum PipelineWarmupError {
     #[error("{0}")]
     MissingResource(&'static str),
     #[error("{0}")]
-    Feature(String),
+    Feature(#[source] Box<dyn std::error::Error + Send + Sync>),
 }
 
 /// Declarative resource metadata for pipeline validation.

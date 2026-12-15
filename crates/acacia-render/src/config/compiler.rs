@@ -12,7 +12,7 @@ pub fn compile_authored_renderer<F>(
     mut resolve_feature: F,
 ) -> Result<PipelineConfig, RenderConfigError>
 where
-    F: FnMut(&str) -> Result<Table, String>,
+    F: FnMut(&str) -> Result<Table, Box<dyn std::error::Error + Send + Sync>>,
 {
     let asset_type = required_string(renderer, "type")?;
     let asset_type = short_type(asset_type);
@@ -64,9 +64,9 @@ where
             });
         }
         let feature =
-            resolve_feature(feature_ref).map_err(|detail| RenderConfigError::FeatureAssetResolutionFailed {
+            resolve_feature(feature_ref).map_err(|source| RenderConfigError::FeatureAssetResolutionFailed {
                 reference: feature_ref.to_owned(),
-                detail,
+                source,
             })?;
         let authored_type = required_string(&feature, "type")?;
         let descriptor =
@@ -95,10 +95,10 @@ where
                 order,
             });
         }
-        let settings = normalize_feature_settings(descriptor, &feature).map_err(|detail| {
+        let settings = normalize_feature_settings(descriptor, &feature).map_err(|source| {
             RenderConfigError::InvalidFeatureSettings {
                 reference: feature_ref.to_owned(),
-                detail,
+                source,
             }
         })?;
         compiled.push((

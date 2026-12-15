@@ -22,7 +22,11 @@ use super::{PipelineConfig, RenderConfigError, RendererContext, merge_pipeline_c
 /// Constructs a concrete [`RenderFeature`] from a feature's authored settings and
 /// the renderer context it is being applied in. The feature id is the registry
 /// key, so it is not an argument here.
-type FeatureConstructor = Box<dyn Fn(&Table, RendererContext) -> Result<Box<dyn RenderFeature>, String> + Send + Sync>;
+type FeatureConstructor = Box<
+    dyn Fn(&Table, RendererContext) -> Result<Box<dyn RenderFeature>, Box<dyn std::error::Error + Send + Sync>>
+        + Send
+        + Sync,
+>;
 
 /// World resource mapping authored feature ids to the constructors that build
 /// their concrete [`RenderFeature`]. Render packages fill it during their plugin
@@ -60,7 +64,10 @@ impl RenderFeatureConstructorRegistry {
     pub fn register(
         &mut self,
         id: &'static str,
-        constructor: impl Fn(&Table, RendererContext) -> Result<Box<dyn RenderFeature>, String> + Send + Sync + 'static,
+        constructor: impl Fn(&Table, RendererContext) -> Result<Box<dyn RenderFeature>, Box<dyn std::error::Error + Send + Sync>>
+            + Send
+            + Sync
+            + 'static,
     ) {
         self.constructors.insert(id, Box::new(constructor));
     }
@@ -80,9 +87,9 @@ impl RenderFeatureConstructorRegistry {
     ) -> Result<Box<dyn RenderFeature>, RenderConfigError> {
         match self.constructors.get(id) {
             Some(constructor) => {
-                constructor(settings, context).map_err(|detail| RenderConfigError::FeatureConstructorFailed {
+                constructor(settings, context).map_err(|source| RenderConfigError::FeatureConstructorFailed {
                     id: id.to_owned(),
-                    detail,
+                    source,
                 })
             }
             None => Err(RenderConfigError::UnknownFeatureId { id: id.to_owned() }),
@@ -152,7 +159,7 @@ fn merge_through_registry(
         Some(registry) => merge_pipeline_config_into(config, pipeline, |id, settings, context| {
             registry
                 .construct(id, settings, context)
-                .map_err(|error| error.to_string())
+                .map_err(|error| Box::new(error) as Box<dyn std::error::Error + Send + Sync>)
         }),
         None => Err(RenderConfigError::MissingConstructorRegistry),
     }

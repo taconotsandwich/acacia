@@ -278,7 +278,7 @@ fn plan_authored_merge<F>(
     mut build_feature: F,
 ) -> Result<Vec<MergeOp>, RenderConfigError>
 where
-    F: FnMut(&str, &Table, RendererContext) -> Result<Box<dyn RenderFeature>, String>,
+    F: FnMut(&str, &Table, RendererContext) -> Result<Box<dyn RenderFeature>, Box<dyn std::error::Error + Send + Sync>>,
 {
     validate_renderer_asset_type(config)?;
     validate_sprites_host(config, pipeline)?;
@@ -321,7 +321,7 @@ where
         }
 
         let feature = build_feature(id, &feature_config.settings, context)
-            .map_err(|detail| RenderConfigError::FeatureBuildFailed { detail })?;
+            .map_err(|source| RenderConfigError::FeatureBuildFailed { source })?;
 
         if present {
             ops.push(MergeOp::Replace {
@@ -438,7 +438,7 @@ pub fn merge_pipeline_config_into<F>(
     build_feature: F,
 ) -> Result<Vec<String>, RenderConfigError>
 where
-    F: FnMut(&str, &Table, RendererContext) -> Result<Box<dyn RenderFeature>, String>,
+    F: FnMut(&str, &Table, RendererContext) -> Result<Box<dyn RenderFeature>, Box<dyn std::error::Error + Send + Sync>>,
 {
     let path = authored_rendering_path(config)?;
     let ops = plan_authored_merge(config, pipeline, build_feature)?;

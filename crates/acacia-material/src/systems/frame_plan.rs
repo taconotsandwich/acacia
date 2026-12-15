@@ -33,7 +33,7 @@ fn retained_receiver(uniforms: &CameraUniforms, output: &RenderOutputDescriptor)
     }
 }
 
-pub(super) fn prepare(world: &mut acacia_ecs::World) -> Result<FramePlan, String> {
+pub(super) fn prepare(world: &mut acacia_ecs::World) -> Result<FramePlan, Box<dyn std::error::Error + Send + Sync>> {
     acacia_zone::Zones::prepare(world);
     let interleaved = world.get_resource::<InterleavedCameraJobs>().map(|jobs| *jobs);
     let cameras = camera_render_jobs(world);

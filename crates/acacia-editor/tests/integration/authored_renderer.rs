@@ -15,7 +15,7 @@ fn editor_default_3d_renderer_document_compiles() {
     let source = std::fs::read_to_string(project_dir.join(relative_path)).unwrap();
     let renderer: Table = toml::from_str(&source).unwrap();
     let config = compile_authored_renderer(&renderer, |reference| {
-        Err(format!("default renderer unexpectedly references feature {reference}"))
+        Err(format!("default renderer unexpectedly references feature {reference}").into())
     })
     .expect("editor-authored default renderer compiles");
 
