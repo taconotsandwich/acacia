@@ -15,7 +15,7 @@ public sealed class BehaviorTaskField
 
     private BehaviorTaskField(
         string name,
-        BehaviorTaskValueKind kind,
+        BehaviorTaskFieldKind kind,
         bool required,
         BehaviorTaskValue? defaultValue,
         string[]? enumMembers = null,
@@ -32,7 +32,7 @@ public sealed class BehaviorTaskField
 
     internal string Name { get; }
 
-    internal BehaviorTaskValueKind Kind { get; }
+    internal BehaviorTaskFieldKind Kind { get; }
 
     internal bool Required { get; }
 
@@ -41,21 +41,21 @@ public sealed class BehaviorTaskField
 
     /// <summary>Declares a bool field.</summary>
     public static BehaviorTaskField Bool(string name, bool required, bool defaultValue = false) =>
-        new(name, BehaviorTaskValueKind.Bool, required, BehaviorTaskValue.Bool(defaultValue));
+        new(name, BehaviorTaskFieldKind.Bool, required, BehaviorTaskValue.Bool(defaultValue));
 
     /// <summary>Declares an int field.</summary>
     public static BehaviorTaskField Int(string name, bool required, int defaultValue = 0) =>
-        new(name, BehaviorTaskValueKind.Int, required, BehaviorTaskValue.Int(defaultValue));
+        new(name, BehaviorTaskFieldKind.Int, required, BehaviorTaskValue.Int(defaultValue));
 
     /// <summary>Declares a float field.</summary>
     public static BehaviorTaskField Float(string name, bool required, float defaultValue = 0f) =>
-        new(name, BehaviorTaskValueKind.Float, required, BehaviorTaskValue.Float(defaultValue));
+        new(name, BehaviorTaskFieldKind.Float, required, BehaviorTaskValue.Float(defaultValue));
 
     /// <summary>Declares a string field.</summary>
     public static BehaviorTaskField String(string name, bool required, string? defaultValue = null) =>
         new(
             name,
-            BehaviorTaskValueKind.String,
+            BehaviorTaskFieldKind.String,
             required,
             defaultValue is null ? null : BehaviorTaskValue.String(defaultValue));
 
@@ -65,7 +65,7 @@ public sealed class BehaviorTaskField
         ArgumentNullException.ThrowIfNull(members);
         return new(
             name,
-            BehaviorTaskValueKind.Choice,
+            BehaviorTaskFieldKind.Choice,
             required,
             defaultValue is null ? null : BehaviorTaskValue.Choice(defaultValue),
             enumMembers: members);
@@ -76,14 +76,14 @@ public sealed class BehaviorTaskField
         where T : Asset =>
         new(
             name,
-            BehaviorTaskValueKind.AssetRef,
+            BehaviorTaskFieldKind.AssetRef,
             required,
             defaultValue: null,
             assetResolves: static id => DataBridge.GetCached(id) is T || Assets.IsCompatible(new AssetRef<T>(id)));
 
     /// <summary>Declares a typed identifier field.</summary>
     public static BehaviorTaskField Identifier(string name, bool required, uint defaultValue = 0) =>
-        new(name, BehaviorTaskValueKind.Identifier, required, BehaviorTaskValue.Identifier(defaultValue));
+        new(name, BehaviorTaskFieldKind.Identifier, required, BehaviorTaskValue.Identifier(defaultValue));
 
     internal void Validate(LeafRequirement leaf, BehaviorTaskConfig config, List<BehaviorBindingProblem> problems)
     {
@@ -104,14 +104,14 @@ public sealed class BehaviorTaskField
                 leaf,
                 $"expects {Kind} but the graph carries {value.Kind}."));
         }
-        else if (Kind == BehaviorTaskValueKind.Choice && Array.IndexOf(_enumMembers!, value.AsText) < 0)
+        else if (Kind == BehaviorTaskFieldKind.Choice && Array.IndexOf(_enumMembers!, value.AsText) < 0)
         {
             problems.Add(Problem(
                 BehaviorBindingProblemKind.IncompatibleValue,
                 leaf,
                 $"has no member '{value.AsText}'."));
         }
-        else if (Kind == BehaviorTaskValueKind.AssetRef)
+        else if (Kind == BehaviorTaskFieldKind.AssetRef)
         {
             ValidateAsset(leaf, new AssetId(value.AsAsset), problems);
         }

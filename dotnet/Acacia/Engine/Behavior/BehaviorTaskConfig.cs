@@ -3,7 +3,7 @@
 namespace Acacia.Engine.Behavior;
 
 /// <summary>Identifies the kind of a typed task configuration value.</summary>
-public enum BehaviorTaskValueKind : byte
+public enum BehaviorTaskFieldKind : byte
 {
     /// <summary>A <see cref="bool"/>.</summary>
     Bool = 1,
@@ -34,7 +34,7 @@ public readonly struct BehaviorTaskValue : IEquatable<BehaviorTaskValue>
     private readonly string? _text;
     private readonly Guid _asset;
 
-    private BehaviorTaskValue(BehaviorTaskValueKind kind, uint scalar = 0, string? text = null, Guid asset = default)
+    private BehaviorTaskValue(BehaviorTaskFieldKind kind, uint scalar = 0, string? text = null, Guid asset = default)
     {
         Kind = kind;
         _scalar = scalar;
@@ -43,7 +43,7 @@ public readonly struct BehaviorTaskValue : IEquatable<BehaviorTaskValue>
     }
 
     /// <summary>Gets the kind of this value.</summary>
-    public BehaviorTaskValueKind Kind { get; }
+    public BehaviorTaskFieldKind Kind { get; }
 
     internal bool AsBool => _scalar != 0;
 
@@ -57,40 +57,40 @@ public readonly struct BehaviorTaskValue : IEquatable<BehaviorTaskValue>
 
     internal uint AsIdentifier => _scalar;
 
-    /// <summary>Creates a <see cref="BehaviorTaskValueKind.Bool"/> value.</summary>
-    public static BehaviorTaskValue Bool(bool value) => new(BehaviorTaskValueKind.Bool, value ? 1u : 0u);
+    /// <summary>Creates a <see cref="BehaviorTaskFieldKind.Bool"/> value.</summary>
+    public static BehaviorTaskValue Bool(bool value) => new(BehaviorTaskFieldKind.Bool, value ? 1u : 0u);
 
-    /// <summary>Creates a <see cref="BehaviorTaskValueKind.Int"/> value.</summary>
-    public static BehaviorTaskValue Int(int value) => new(BehaviorTaskValueKind.Int, unchecked((uint)value));
+    /// <summary>Creates a <see cref="BehaviorTaskFieldKind.Int"/> value.</summary>
+    public static BehaviorTaskValue Int(int value) => new(BehaviorTaskFieldKind.Int, unchecked((uint)value));
 
-    /// <summary>Creates a <see cref="BehaviorTaskValueKind.Float"/> value.</summary>
+    /// <summary>Creates a <see cref="BehaviorTaskFieldKind.Float"/> value.</summary>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="value"/> is not finite.</exception>
     public static BehaviorTaskValue Float(float value)
     {
         RuntimeReferenceGuards.RequireFinite(value, nameof(value));
-        return new(BehaviorTaskValueKind.Float, BitConverter.SingleToUInt32Bits(value));
+        return new(BehaviorTaskFieldKind.Float, BitConverter.SingleToUInt32Bits(value));
     }
 
-    /// <summary>Creates a <see cref="BehaviorTaskValueKind.String"/> value.</summary>
+    /// <summary>Creates a <see cref="BehaviorTaskFieldKind.String"/> value.</summary>
     public static BehaviorTaskValue String(string value)
     {
         ArgumentNullException.ThrowIfNull(value);
-        return new(BehaviorTaskValueKind.String, text: value);
+        return new(BehaviorTaskFieldKind.String, text: value);
     }
 
-    /// <summary>Creates a <see cref="BehaviorTaskValueKind.Choice"/> value from a member name.</summary>
+    /// <summary>Creates a <see cref="BehaviorTaskFieldKind.Choice"/> value from a member name.</summary>
     public static BehaviorTaskValue Choice(string member)
     {
         BehaviorGuards.RequireName(member, nameof(member));
-        return new(BehaviorTaskValueKind.Choice, text: member);
+        return new(BehaviorTaskFieldKind.Choice, text: member);
     }
 
-    /// <summary>Creates a <see cref="BehaviorTaskValueKind.AssetRef"/> value.</summary>
+    /// <summary>Creates a <see cref="BehaviorTaskFieldKind.AssetRef"/> value.</summary>
     public static BehaviorTaskValue AssetRef(AssetId asset) =>
-        new(BehaviorTaskValueKind.AssetRef, asset: asset.Value);
+        new(BehaviorTaskFieldKind.AssetRef, asset: asset.Value);
 
-    /// <summary>Creates a <see cref="BehaviorTaskValueKind.Identifier"/> value.</summary>
-    public static BehaviorTaskValue Identifier(uint value) => new(BehaviorTaskValueKind.Identifier, value);
+    /// <summary>Creates a <see cref="BehaviorTaskFieldKind.Identifier"/> value.</summary>
+    public static BehaviorTaskValue Identifier(uint value) => new(BehaviorTaskFieldKind.Identifier, value);
 
     /// <inheritdoc/>
     public bool Equals(BehaviorTaskValue other) =>
@@ -112,7 +112,7 @@ public readonly struct BehaviorTaskValue : IEquatable<BehaviorTaskValue>
 /// </summary>
 /// <remarks>
 /// Encoded as a <c>u32</c> field count, then per field in ascending UTF-8 byte order of its name: a
-/// <c>u32</c>-length UTF-8 name, a <see cref="BehaviorTaskValueKind"/> byte, and the payload: one byte
+/// <c>u32</c>-length UTF-8 name, a <see cref="BehaviorTaskFieldKind"/> byte, and the payload: one byte
 /// (0 or 1) for bool, little-endian <c>i32</c>, <c>f32</c> or <c>u32</c> for int, float and identifier,
 /// a <c>u32</c>-length UTF-8 string for string and enum, and the 16 big-endian UUID bytes for an asset.
 /// </remarks>
@@ -241,9 +241,9 @@ public sealed class BehaviorTaskConfig : IEquatable<BehaviorTaskConfig>
     private static BehaviorTaskValue ReadValue(BinaryReader reader)
     {
         byte kind = reader.ReadByte();
-        switch ((BehaviorTaskValueKind)kind)
+        switch ((BehaviorTaskFieldKind)kind)
         {
-            case BehaviorTaskValueKind.Bool:
+            case BehaviorTaskFieldKind.Bool:
                 return reader.ReadByte() switch
                 {
                     0 => BehaviorTaskValue.Bool(false),
@@ -251,15 +251,15 @@ public sealed class BehaviorTaskConfig : IEquatable<BehaviorTaskConfig>
                     var other => throw new InvalidDataException(
                         $"Behavior task configuration contains invalid bool byte {other}."),
                 };
-            case BehaviorTaskValueKind.Int:
+            case BehaviorTaskFieldKind.Int:
                 return BehaviorTaskValue.Int(reader.ReadInt32());
-            case BehaviorTaskValueKind.Float:
+            case BehaviorTaskFieldKind.Float:
                 return BehaviorTaskValue.Float(reader.ReadSingle());
-            case BehaviorTaskValueKind.String:
+            case BehaviorTaskFieldKind.String:
                 return BehaviorTaskValue.String(ReadText(reader));
-            case BehaviorTaskValueKind.Choice:
+            case BehaviorTaskFieldKind.Choice:
                 return BehaviorTaskValue.Choice(ReadText(reader));
-            case BehaviorTaskValueKind.AssetRef:
+            case BehaviorTaskFieldKind.AssetRef:
                 byte[] asset = reader.ReadBytes(16);
                 if (asset.Length != 16)
                 {
@@ -267,7 +267,7 @@ public sealed class BehaviorTaskConfig : IEquatable<BehaviorTaskConfig>
                 }
 
                 return BehaviorTaskValue.AssetRef(new AssetId(new Guid(asset, bigEndian: true)));
-            case BehaviorTaskValueKind.Identifier:
+            case BehaviorTaskFieldKind.Identifier:
                 return BehaviorTaskValue.Identifier(reader.ReadUInt32());
             default:
                 throw new InvalidDataException(
@@ -306,23 +306,23 @@ public sealed class BehaviorTaskConfig : IEquatable<BehaviorTaskConfig>
     {
         switch (value.Kind)
         {
-            case BehaviorTaskValueKind.Bool:
+            case BehaviorTaskFieldKind.Bool:
                 writer.Write((byte)(value.AsBool ? 1 : 0));
                 break;
-            case BehaviorTaskValueKind.Int:
+            case BehaviorTaskFieldKind.Int:
                 writer.Write(value.AsInt);
                 break;
-            case BehaviorTaskValueKind.Float:
+            case BehaviorTaskFieldKind.Float:
                 writer.Write(value.AsFloat);
                 break;
-            case BehaviorTaskValueKind.String:
-            case BehaviorTaskValueKind.Choice:
+            case BehaviorTaskFieldKind.String:
+            case BehaviorTaskFieldKind.Choice:
                 WriteText(writer, value.AsText);
                 break;
-            case BehaviorTaskValueKind.AssetRef:
+            case BehaviorTaskFieldKind.AssetRef:
                 writer.Write(value.AsAsset.ToByteArray(bigEndian: true));
                 break;
-            case BehaviorTaskValueKind.Identifier:
+            case BehaviorTaskFieldKind.Identifier:
                 writer.Write(value.AsIdentifier);
                 break;
             default:
