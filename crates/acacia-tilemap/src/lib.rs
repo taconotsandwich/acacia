@@ -132,7 +132,7 @@ pub use tilemap::{Projection, Tilemap2D, iso_grid_to_local, iso_local_to_grid};
 pub use tilemap::{TILEMAP_COLLISION_CHUNK_SIZE, TilemapCollisionChunk};
 #[cfg(feature = "tilemap2d")]
 pub use tilemap_animation::{
-    AnimationClip, AnimationClipError, TilemapAnimationFrame, TilemapAnimator, tilemap_animator_tick_system,
+    AnimationClipError, TilemapAnimationClip, TilemapAnimationFrame, TilemapAnimator, tilemap_animator_tick_system,
 };
 #[cfg(feature = "tilemap2d")]
 pub use tilemap_animation_loader::{AnimationClipLoader, StoredAnimationClip, StoredTilemapAnimationFrame};

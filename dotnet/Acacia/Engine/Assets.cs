@@ -85,7 +85,7 @@ public static partial class Assets
         RegisterCatalogType<Terrain3D.TerrainTileDataAsset>("acacia.terrain.tiledata");
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP
-        RegisterCatalogType<Tilemap2D.AnimationClipAsset>("acacia.tilemap.animationclip");
+        RegisterCatalogType<Tilemap2D.TilemapAnimationClipAsset>("acacia.tilemap.animationclip");
         RegisterCatalogType<Tilemap2D.TileData2DAsset>("acacia.tilemap.tiledata");
         RegisterCatalogType<Tilemap2D.Tileset2DAsset>("acacia.tilemap.tileset");
 #endif
