@@ -1,7 +1,7 @@
 using System.Text;
 using System.Text.Json;
 
-namespace Acacia.Weaver;
+namespace Acacia.Weaver.ShippedMetadata;
 
 public static partial class ShippedMetadataCompiler
 {

@@ -391,7 +391,7 @@ namespace Acacia.SourceGenerator
                 if (presentation.SelectionBase)
                     sb.Append(",\"selectionBase\":true");
                 sb.Append(',');
-                AppendJsonProperty(sb, "dimension", Acacia.Tooling.ScriptDimensionContract.DescriptorDimension(behaviour.Dimension));
+                AppendJsonProperty(sb, "dimension", Acacia.Shared.ScriptDimensionContract.DescriptorDimension(behaviour.Dimension));
                 // A script left out of the Add Component menu is not offered
                 // for authoring and is hidden from the picker; it still
                 // serializes and stays visible to scripts.

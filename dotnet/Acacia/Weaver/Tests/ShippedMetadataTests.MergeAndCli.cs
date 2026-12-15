@@ -3,8 +3,9 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Mono.Cecil;
 using Xunit;
+using Acacia.Weaver.ShippedMetadata;
 
-using static Acacia.Weaver.ShippedMetadataCompiler;
+using static Acacia.Weaver.ShippedMetadata.ShippedMetadataCompiler;
 
 namespace Acacia.Weaver.Tests;
 

@@ -4,6 +4,7 @@ using Acacia.Weaver.Passes;
 using Mono.Cecil;
 using Mono.Cecil.Cil;
 using Xunit;
+using Acacia.Weaver.ShippedMetadata;
 
 namespace Acacia.Weaver.Tests;
 

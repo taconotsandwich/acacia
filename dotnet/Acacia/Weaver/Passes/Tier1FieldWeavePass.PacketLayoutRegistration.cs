@@ -2,6 +2,7 @@ using System.Text;
 using Acacia.Shared;
 using Mono.Cecil;
 using Mono.Cecil.Cil;
+using Acacia.Weaver.ShippedMetadata;
 
 namespace Acacia.Weaver.Passes;
 

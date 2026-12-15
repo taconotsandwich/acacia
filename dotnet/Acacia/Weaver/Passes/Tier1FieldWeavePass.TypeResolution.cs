@@ -1,5 +1,6 @@
 using Acacia.Shared;
 using Mono.Cecil;
+using Acacia.Weaver.ShippedMetadata;
 
 namespace Acacia.Weaver.Passes;
 

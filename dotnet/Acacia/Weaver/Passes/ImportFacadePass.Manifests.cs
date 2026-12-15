@@ -59,7 +59,7 @@ public sealed partial class ImportFacadePass
                         attribute.AttributeType.FullName == "Acacia.Engine.IconAttribute")
                         ?.ConstructorArguments.FirstOrDefault().Value as string
                         ?? Acacia.Tooling.EditorIcons.Script,
-                    dimension = Acacia.Tooling.ScriptDimensionContract.DescriptorDimension(model.Dimension),
+                    dimension = Acacia.Shared.ScriptDimensionContract.DescriptorDimension(model.Dimension),
                     classification = new
                     {
                         authoring = true,

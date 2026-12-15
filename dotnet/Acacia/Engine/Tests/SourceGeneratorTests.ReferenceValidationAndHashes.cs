@@ -5,6 +5,7 @@ using Acacia.SourceGenerator;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Xunit;
+using XxHash3 = Acacia.Shared.XxHash3;
 
 namespace Acacia.Engine.Tests;
 

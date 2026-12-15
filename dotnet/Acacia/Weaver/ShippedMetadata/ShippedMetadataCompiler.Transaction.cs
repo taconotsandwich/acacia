@@ -1,6 +1,6 @@
 using System.Text;
 
-namespace Acacia.Weaver;
+namespace Acacia.Weaver.ShippedMetadata;
 
 public static partial class ShippedMetadataCompiler
 {

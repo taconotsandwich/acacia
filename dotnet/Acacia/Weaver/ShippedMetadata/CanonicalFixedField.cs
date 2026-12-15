@@ -1,6 +1,6 @@
 using System.Text.Json;
 
-namespace Acacia.Weaver;
+namespace Acacia.Weaver.ShippedMetadata;
 
 internal sealed record CanonicalFixedField(
     string Name,

@@ -2,8 +2,9 @@ using System.Text;
 using System.Text.Json.Nodes;
 using Acacia.Shared;
 using Xunit;
+using Acacia.Weaver.ShippedMetadata;
 
-using static Acacia.Weaver.ShippedMetadataCanonicalizer;
+using static Acacia.Weaver.ShippedMetadata.ShippedMetadataCanonicalizer;
 
 namespace Acacia.Weaver.Tests;
 

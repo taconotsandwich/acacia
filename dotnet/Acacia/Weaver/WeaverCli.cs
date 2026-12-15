@@ -1,3 +1,5 @@
+using Acacia.Weaver.ShippedMetadata;
+
 namespace Acacia.Weaver;
 
 internal static class WeaverCli

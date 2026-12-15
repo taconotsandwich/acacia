@@ -1,6 +1,6 @@
 using System.Text.Json.Serialization;
 
-namespace Acacia.Weaver;
+namespace Acacia.Weaver.ShippedMetadata;
 
 public sealed record ShippedMetadataTypeFingerprint(
     string FullName,

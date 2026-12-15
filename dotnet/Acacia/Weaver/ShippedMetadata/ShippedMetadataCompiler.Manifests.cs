@@ -2,7 +2,7 @@ using System.Text;
 using System.Text.Json;
 using Acacia.Shared;
 
-namespace Acacia.Weaver;
+namespace Acacia.Weaver.ShippedMetadata;
 
 public static partial class ShippedMetadataCompiler
 {
@@ -106,7 +106,7 @@ public static partial class ShippedMetadataCompiler
                 if (!actual.TryAdd(fullName, typeId))
                     throw new WeaverException($"behavior manifest repeats '{fullName}'.");
                 descriptorDimensions.Add(fullName,
-                    Acacia.Tooling.ScriptDimensionContract.DescriptorDimension(dimensionElement.GetString()!));
+                    Acacia.Shared.ScriptDimensionContract.DescriptorDimension(dimensionElement.GetString()!));
             }
             if (actual.Count != expected.Count || expected.Any(pair =>
                     !actual.TryGetValue(pair.Key, out ulong typeId) ||

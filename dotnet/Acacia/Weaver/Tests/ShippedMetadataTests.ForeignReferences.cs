@@ -1,5 +1,6 @@
 using System.Text;
 using Xunit;
+using Acacia.Weaver.ShippedMetadata;
 
 namespace Acacia.Weaver.Tests;
 

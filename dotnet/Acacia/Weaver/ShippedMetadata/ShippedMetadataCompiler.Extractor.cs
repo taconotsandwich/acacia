@@ -3,7 +3,7 @@ using Acacia.Shared;
 using Acacia.Weaver.Passes;
 using Mono.Cecil;
 
-namespace Acacia.Weaver;
+namespace Acacia.Weaver.ShippedMetadata;
 
 public static partial class ShippedMetadataCompiler
 {

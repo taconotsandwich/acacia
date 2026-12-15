@@ -3,6 +3,7 @@ using System.Text.RegularExpressions;
 using Acacia.SourceGenerator;
 using Microsoft.CodeAnalysis;
 using Xunit;
+using Acacia.Shared;
 
 namespace Acacia.Engine.Tests;
 

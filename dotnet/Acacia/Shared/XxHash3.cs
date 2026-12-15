@@ -11,11 +11,7 @@
 // algorithm in pure C# keeps the generator self-contained.
 
 
-#if ACACIA_SOURCE_GENERATOR
-namespace Acacia.SourceGenerator
-#else
 namespace Acacia.Shared
-#endif
 {
 #if ACACIA_SOURCE_GENERATOR
     public static class XxHash3

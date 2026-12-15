@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using System.Text;
 using Mono.Cecil;
 using Acacia.Weaver.Passes;
+using Acacia.Weaver.ShippedMetadata;
 
 namespace Acacia.Weaver;
 
