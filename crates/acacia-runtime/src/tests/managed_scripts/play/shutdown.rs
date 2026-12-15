@@ -390,10 +390,6 @@ mod http {
             error,
             crate::ManagedPlayShutdownError::ExitFailed { code: 31 }
         ));
-        assert_eq!(
-            error.to_string(),
-            "managed administrative play exit failed with code 31"
-        );
         assert_eq!(CALLS.load(Ordering::SeqCst), 1);
         assert_eq!(shutdowns.get(), 0);
         assert_eq!(completions.get(), 0);

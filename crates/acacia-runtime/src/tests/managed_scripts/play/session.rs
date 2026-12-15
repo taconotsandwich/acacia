@@ -158,10 +158,6 @@ fn managed_play_administration_rejects_reentrant_world_context() {
                 error,
                 crate::ManagedPlayShutdownError::WorldContextUnavailable
             ));
-            assert_eq!(
-                error.to_string(),
-                "managed play administration could not enter the world context"
-            );
         });
         assert_eq!(
             acacia_script_cs::ffi::world_ptr::current_world_address(),
@@ -201,11 +197,10 @@ fn failed_exit_retries_then_allows_a_second_managed_generation() {
     acacia_scripting_core::managed_component::attach(&mut world, placeholder_entity, placeholder_type, true);
 
     let error = teardown_managed_play(&mut world).unwrap_err();
-    assert!(matches!(error, ManagedPlayError::ShutdownSequence(_)));
-    assert_eq!(
-        error.to_string(),
-        "managed administrative play exit failed with code 37"
-    );
+    assert!(matches!(
+        error,
+        ManagedPlayError::ShutdownSequence(crate::ManagedPlayShutdownError::ExitFailed { code: 37 })
+    ));
     assert_eq!(world.resource::<ManagedPlaySessionOwner>().0, first_owner);
     assert!(world.get_resource::<ManagedWebRuntimeResource>().is_some());
     assert!(world.resource::<ManagedScriptStore>().is_empty());
@@ -249,11 +244,10 @@ fn failed_begin_exit_preserves_the_generation_for_retry() {
     GENERATION_BEGIN_EXIT_STATUS.with(|status| status.set(43));
 
     let error = teardown_managed_play(&mut world).unwrap_err();
-    assert!(matches!(error, ManagedPlayError::BeginShutdown(_)));
-    assert_eq!(
-        error.to_string(),
-        "managed administrative play begin-exit failed with code 43"
-    );
+    assert!(matches!(
+        error,
+        ManagedPlayError::BeginShutdown(crate::ManagedPlayShutdownError::BeginExitFailed { code: 43 })
+    ));
     assert_eq!(world.resource::<ManagedPlaySessionOwner>().0, owner);
     assert_eq!(
         world
@@ -287,7 +281,6 @@ fn failed_begin_generation_uses_loader_cleanup_and_allows_retry() {
         error,
         crate::managed_scripts::play::session::BeginGenerationError::BeginGenerationFailed { code: 47 }
     ));
-    assert_eq!(error.to_string(), "managed play begin-generation failed with code 47");
     assert_eq!(world.resource::<ManagedPlaySessionOwner>().0, failed_owner);
     cleanup_loaded_managed_play_setup(&mut world, &retry_snapshot)
         .expect("loader cleanup after begin-generation failure");

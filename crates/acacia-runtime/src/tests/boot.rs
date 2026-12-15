@@ -74,25 +74,59 @@ fn production_boot_prepares_and_shuts_down_application_services() {
 #[cfg(not(feature = "native-plugin-embedded"))]
 #[test]
 fn failed_preparation_cleans_up_registered_services() {
+    #[derive(Debug, PartialEq, Eq)]
+    struct SetupFailed;
+    impl std::fmt::Display for SetupFailed {
+        fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            f.write_str("service setup failed")
+        }
+    }
+    impl std::error::Error for SetupFailed {}
+
+    #[derive(Debug, PartialEq, Eq)]
+    struct CleanupFailed;
+    impl std::fmt::Display for CleanupFailed {
+        fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            f.write_str("cleanup failed")
+        }
+    }
+    impl std::error::Error for CleanupFailed {}
+
     let directory = fixture();
     let shutdowns = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
     let cleanup = std::sync::Arc::clone(&shutdowns);
     let result = build_app(AppBoot::at(directory.path()).prepare(|app, _| {
         app.add_shutdown_hook("application-service", move |_| {
             cleanup.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-            Err("cleanup failed".into())
+            Err(Box::new(CleanupFailed))
         });
-        Err("service setup failed".into())
+        Err(Box::new(SetupFailed))
     }));
     let error = result.err().expect("preparation must fail startup");
-    assert!(matches!(error, AppPreparationError::StartupAndShutdown { .. }));
-    assert!(
+    assert_eq!(
         std::error::Error::source(&error)
             .and_then(std::error::Error::source)
-            .is_some()
+            .and_then(|source| source.downcast_ref::<SetupFailed>()),
+        Some(&SetupFailed)
     );
-    assert!(error.to_string().contains("service setup failed"));
-    assert!(error.to_string().contains("cleanup failed"));
+    match error {
+        AppPreparationError::StartupAndShutdown { startup, shutdown } => {
+            assert_eq!(
+                std::error::Error::source(&startup).and_then(|source| source.downcast_ref::<SetupFailed>()),
+                Some(&SetupFailed)
+            );
+            assert!(matches!(
+                shutdown.failures(),
+                [hook]
+                    if hook.name() == "application-service"
+                        && hook.kind() == acacia_app::ShutdownHookFailureKind::Error
+                        && std::error::Error::source(hook)
+                            .and_then(|source| source.downcast_ref::<CleanupFailed>())
+                            == Some(&CleanupFailed)
+            ));
+        }
+        other => panic!("expected combined startup/shutdown failure, got {other}"),
+    }
     assert_eq!(shutdowns.load(std::sync::atomic::Ordering::SeqCst), 1);
 }
 

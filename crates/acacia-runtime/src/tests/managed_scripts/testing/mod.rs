@@ -49,13 +49,12 @@ fn native_dispatch_rejects_oversized_or_changed_responses() {
     let oversized_error = dispatch_native(oversized, "request").unwrap_err();
     assert!(matches!(
         oversized_error,
-        ManagedTestDispatchError::InvalidResponseLength { .. }
+        ManagedTestDispatchError::InvalidResponseLength { length }
+            if length == MAX_RESPONSE_BYTES as i32 + 1
     ));
-    assert!(oversized_error.to_string().contains("invalid response length"));
     let changed_error = dispatch_native(changed, "request").unwrap_err();
     assert!(matches!(
         changed_error,
-        ManagedTestDispatchError::ResponseSizeChanged { .. }
+        ManagedTestDispatchError::ResponseSizeChanged { expected: 3, actual: 4 }
     ));
-    assert!(changed_error.to_string().contains("changed size"));
 }

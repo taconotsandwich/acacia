@@ -22,22 +22,29 @@ fn managed_play_lease_rejects_a_second_session_until_release() {
 #[test]
 fn managed_play_lease_rejects_wrong_schedule_thread() {
     let ownership = ownership();
+    let owner_thread = std::thread::current().id();
     let lease = claim_coreclr_play_session_from(ownership).expect("play session");
-    let error = std::thread::scope(|scope| {
+    let (spawned_thread, error) = std::thread::scope(|scope| {
         scope
-            .spawn(|| lease.validate("reload managed play"))
+            .spawn(|| {
+                (
+                    std::thread::current().id(),
+                    lease
+                        .validate("reload managed play")
+                        .expect_err("wrong schedule thread must be rejected"),
+                )
+            })
             .join()
             .expect("wrong-thread validation")
-            .expect_err("wrong schedule thread must be rejected")
     });
     assert!(matches!(
         error,
         crate::ManagedPlayOwnerError::WrongThread {
             operation: "reload managed play",
-            ..
-        }
+            owner,
+            current,
+        } if owner == owner_thread && current == spawned_thread
     ));
-    assert!(error.to_string().contains("owned by schedule thread"));
     lease.validate("reload managed play").unwrap();
 
     let setup_error = std::thread::scope(|scope| {

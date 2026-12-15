@@ -81,8 +81,17 @@ fn failed_web_boot_combines_boot_and_shutdown_failures() {
 
     match error {
         RuntimeError::WebBootAndShutdown { boot, shutdown } => {
-            assert_eq!(boot.to_string(), "injected web boot failure");
-            assert!(shutdown.to_string().contains("injected web shutdown failure"));
+            assert!(matches!(
+                *boot,
+                RuntimeError::Web(ref message) if message == "injected web boot failure"
+            ));
+            assert!(matches!(
+                shutdown.failures(),
+                [hook]
+                    if hook.name() == "web-boot-test"
+                        && hook.kind() == acacia_app::ShutdownHookFailureKind::Error
+                        && hook.message() == "injected web shutdown failure"
+            ));
         }
         other => panic!("expected combined web boot/shutdown failure, got {other}"),
     }
