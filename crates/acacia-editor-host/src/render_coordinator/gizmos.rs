@@ -20,13 +20,13 @@ use crate::world_view::geometry;
 #[derive(Debug, thiserror::Error)]
 pub enum GizmoDrawError {
     #[error(transparent)]
-    Managed(#[from] crate::managed_editor::ManagedEditorInvokeError),
+    ManagedEditorInvoke(#[from] crate::managed_editor::ManagedEditorInvokeError),
 
     #[error("No executable Rust editor code draws these gizmos")]
     NoRustProvider,
 
     #[error(transparent)]
-    Rust(#[from] crate::managed_editor::RustEditorCallError),
+    RustEditorCall(#[from] crate::managed_editor::RustEditorCallError),
 
     #[error(transparent)]
     Json(#[from] serde_json::Error),

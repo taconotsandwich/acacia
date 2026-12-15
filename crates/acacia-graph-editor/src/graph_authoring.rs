@@ -311,7 +311,7 @@ pub enum GraphAuthoringError {
     #[error(transparent)]
     Io(#[from] std::io::Error),
     #[error(transparent)]
-    Source(#[from] GraphSourceError),
+    GraphSource(#[from] GraphSourceError),
     #[error(transparent)]
     SourceApply(#[from] acacia_graph::GraphDocumentApplyError),
     #[error(transparent)]

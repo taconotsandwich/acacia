@@ -120,7 +120,7 @@ pub enum AssetError {
 /// cannot distinguish those errors from an invalid asset handle. They all
 /// collapse onto [`AssetError::InvalidHandle`]. The payloads go the same
 /// way: a missing asset's id or key is the one the caller just passed, the
-/// type name in `NotLoaded` is fixed per entry, and the loader error in `Load`
+/// type name in `NotLoaded` is fixed per entry, and the loader error in `Asset`
 /// is a `String`-carrying enum that could not cross by value anyway.
 #[cfg(feature = "assets")]
 fn flatten(error: AssetOpError) -> AssetError {
@@ -135,7 +135,7 @@ fn flatten(error: AssetOpError) -> AssetError {
         AssetOpError::HandleReleased => AssetError::HandleReleased,
         AssetOpError::AssetIdNotFound(_) | AssetOpError::AssetKeyNotFound(_) => AssetError::AssetIdNotFound,
         AssetOpError::NotLoaded(_) => AssetError::NotLoaded,
-        AssetOpError::Load(_) => AssetError::LoadFailed,
+        AssetOpError::Asset(_) => AssetError::LoadFailed,
     }
 }
 

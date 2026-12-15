@@ -43,7 +43,7 @@ pub(super) fn asset_status(error: AssetCallError) -> StatusCode {
     record_asset_error(&error);
     match error {
         AssetCallError::NoWorld => StatusCode::InternalError,
-        AssetCallError::Op(AssetOpError::NoAssetServer | AssetOpError::HandleReleased | AssetOpError::Load(_)) => {
+        AssetCallError::Op(AssetOpError::NoAssetServer | AssetOpError::HandleReleased | AssetOpError::Asset(_)) => {
             StatusCode::InternalError
         }
         AssetCallError::Op(_) => StatusCode::InvalidArgument,

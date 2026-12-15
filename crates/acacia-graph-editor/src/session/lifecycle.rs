@@ -325,7 +325,7 @@ impl<S: BorrowMut<EditorSession>> GraphSession<S> {
             GraphAuthoringError::ExternalSourceChange(_) | GraphAuthoringError::NotGraphAsset(_) => {
                 EditorCommandErrorKind::Asset
             }
-            GraphAuthoringError::Source(_)
+            GraphAuthoringError::GraphSource(_)
             | GraphAuthoringError::SourceApply(_)
             | GraphAuthoringError::Transaction(_)
             | GraphAuthoringError::InvalidAssetId(_)

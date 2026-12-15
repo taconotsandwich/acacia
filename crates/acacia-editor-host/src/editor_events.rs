@@ -148,10 +148,10 @@ pub fn asset_changes_json(changes: &ImportedAssetChanges) -> serde_json::Value {
 #[derive(Debug, thiserror::Error)]
 pub enum EditorCodeError {
     #[error(transparent)]
-    Managed(#[from] crate::managed_editor::ManagedEditorInvokeError),
+    ManagedEditorInvoke(#[from] crate::managed_editor::ManagedEditorInvokeError),
 
     #[error(transparent)]
-    Rust(#[from] crate::managed_editor::RustEditorCallError),
+    RustEditorCall(#[from] crate::managed_editor::RustEditorCallError),
 
     #[error(transparent)]
     Json(#[from] serde_json::Error),

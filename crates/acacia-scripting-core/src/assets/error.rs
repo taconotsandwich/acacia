@@ -32,7 +32,7 @@ pub enum AssetOpError {
     /// The handle is live but does not hold a loaded asset of this type.
     NotLoaded(&'static str),
     /// The loader refused the load or the reload.
-    Load(acacia_loader::AssetError),
+    Asset(acacia_loader::AssetError),
 }
 
 impl std::fmt::Display for AssetOpError {
@@ -53,7 +53,7 @@ impl std::fmt::Display for AssetOpError {
             AssetOpError::NotLoaded(type_name) => {
                 write!(f, "handle is not a loaded {type_name}")
             }
-            AssetOpError::Load(error) => write!(f, "{error}"),
+            AssetOpError::Asset(error) => write!(f, "{error}"),
         }
     }
 }
@@ -61,7 +61,7 @@ impl std::fmt::Display for AssetOpError {
 impl std::error::Error for AssetOpError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
-            AssetOpError::Load(error) => Some(error),
+            AssetOpError::Asset(error) => Some(error),
             _ => None,
         }
     }
@@ -69,6 +69,6 @@ impl std::error::Error for AssetOpError {
 
 impl From<acacia_loader::AssetError> for AssetOpError {
     fn from(error: acacia_loader::AssetError) -> Self {
-        AssetOpError::Load(error)
+        AssetOpError::Asset(error)
     }
 }

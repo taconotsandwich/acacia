@@ -171,7 +171,7 @@ pub enum BuildError {
     Shaders(#[source] Box<ShaderBuildError>),
 
     #[error("{0}")]
-    Managed(#[source] Box<ManagedBuildError>),
+    ManagedBuild(#[source] Box<ManagedBuildError>),
 
     #[error("{0}")]
     Host(#[source] Box<HostBuildError>),
@@ -363,7 +363,7 @@ impl From<ShaderBuildError> for BuildError {
 
 impl From<ManagedBuildError> for BuildError {
     fn from(error: ManagedBuildError) -> Self {
-        Self::Managed(Box::new(error))
+        Self::ManagedBuild(Box::new(error))
     }
 }
 
