@@ -102,7 +102,7 @@ fn validate_library_backend(
             let packaged = package
                 .artifacts()
                 .iter()
-                .map(|artifact| artifact.artifact.backend.get())
+                .map(|artifact| artifact.artifact.backend.value())
                 .collect::<Vec<_>>();
             return Err(format!(
                 "baked shader '{}' variant {:?} has no {} artifact, found backend ids {packaged:?}",

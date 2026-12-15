@@ -81,7 +81,7 @@ mod window {
     fn a_texture_becomes_the_primary_windows_pointer() {
         let (mut world, handle) = world_with_texture(4, 2, RuntimeTextureFormat::RGBA8);
         enter_world(&mut world, |_| {
-            assert_eq!(acacia_cursor_set_custom(handle.to_bits(), 1.0, 9.0, 0), StatusCode::Ok);
+            assert_eq!(acacia_cursor_set_custom(handle.value(), 1.0, 9.0, 0), StatusCode::Ok);
         })
         .expect("no world is bound");
         let pixels: Vec<u8> = (0..4 * 2 * 4).map(|index| index as u8).collect();
@@ -94,7 +94,7 @@ mod window {
             "the pixels as they are, with the hotspot kept on the picture"
         );
         let cursor = world.resource::<acacia_input::CursorState>();
-        assert_eq!(cursor.texture_handle, handle.to_bits());
+        assert_eq!(cursor.texture_handle, handle.value());
     }
 
     #[test]
@@ -148,7 +148,7 @@ mod window {
             let (mut world, handle) = world_with_texture(width, height, format);
             enter_world(&mut world, |scope| {
                 assert_eq!(
-                    acacia_cursor_set_custom(handle.to_bits(), 0.0, 0.0, 0),
+                    acacia_cursor_set_custom(handle.value(), 0.0, 0.0, 0),
                     StatusCode::InvalidArgument,
                     "{width}x{height} {format:?}"
                 );
@@ -172,7 +172,7 @@ mod window {
         world.resource_mut::<RuntimeTextureRegistry>().destroy(handle);
         enter_world(&mut world, |_| {
             assert_eq!(
-                acacia_cursor_set_custom(handle.to_bits(), 0.0, 0.0, 0),
+                acacia_cursor_set_custom(handle.value(), 0.0, 0.0, 0),
                 StatusCode::InvalidArgument
             );
         })
@@ -185,7 +185,7 @@ mod window {
     fn a_srgb_texture_at_the_size_limit_is_shown() {
         let (mut world, handle) = world_with_texture(256, 256, RuntimeTextureFormat::RGBA8Srgb);
         enter_world(&mut world, |_| {
-            assert_eq!(acacia_cursor_set_custom(handle.to_bits(), 0.0, 0.0, 0), StatusCode::Ok);
+            assert_eq!(acacia_cursor_set_custom(handle.value(), 0.0, 0.0, 0), StatusCode::Ok);
         })
         .expect("no world is bound");
         assert!(matches!(

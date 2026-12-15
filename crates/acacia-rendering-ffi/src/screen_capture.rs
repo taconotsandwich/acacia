@@ -21,7 +21,7 @@ pub extern "C" fn acacia_screen_capture_request(out_handle: Out<'_, u64>) -> Sta
             };
             let status = match world.get_resource_mut::<ScreenCaptureRequests>() {
                 Some(requests) => {
-                    out_handle.write(requests.request(&mut readbacks).to_bits());
+                    out_handle.write(requests.request(&mut readbacks).value());
                     StatusCode::Ok
                 }
                 None => missing_render_core(),

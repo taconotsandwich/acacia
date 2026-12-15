@@ -180,8 +180,8 @@ fn a_shared_buffer_readback_observes_the_latest_submitted_write() {
     assert!(
         progress.latest_completed.is_some_and(|completed| completed >= second),
         "shared-buffer readback completed through submission {}; latest completed was {:?}",
-        second.get(),
-        progress.latest_completed.map(|completed| completed.get())
+        second.value(),
+        progress.latest_completed.map(|completed| completed.value())
     );
 
     device

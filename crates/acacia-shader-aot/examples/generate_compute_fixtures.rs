@@ -63,8 +63,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 generated,
                 "BakedArtifact {{ backend: {}, format: {}, artifact_digest: {:?}, \
                  payload: {payload:?}, backend_abi: {backend_abi:?} }},",
-                artifact.backend.get(),
-                artifact.format.get(),
+                artifact.backend.value(),
+                artifact.format.value(),
                 descriptor.artifact_digest,
             )?;
         }

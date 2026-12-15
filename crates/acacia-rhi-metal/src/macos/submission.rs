@@ -22,7 +22,7 @@ impl MetalDevice {
         if submissions.latest_submitted.is_none_or(|latest| target > latest) {
             return Err(RhiError::InvalidDescriptor {
                 object: "submission wait",
-                reason: format!("submission {} was not submitted by this device", target.get()),
+                reason: format!("submission {} was not submitted by this device", target.value()),
             });
         }
         Ok(submissions
@@ -225,7 +225,7 @@ impl MetalDevice {
                 match front.command_buffer.status() {
                     MTLCommandBufferStatus::Completed => {
                         let mut completed = submissions.inflight.pop_front().expect("front was present");
-                        tracing::trace!(target: "acacia_rhi_metal::surface", submission = completed.id.get(),
+                        tracing::trace!(target: "acacia_rhi_metal::surface", submission = completed.id.value(),
                             "retire completed submission");
                         submissions.latest_completed = Some(completed.id);
                         recycled_staging.append(&mut completed.staging);
@@ -247,11 +247,11 @@ impl MetalDevice {
             *self.lost.lock() = Some(reason.clone());
             return Err(RhiError::DeviceLost { reason });
         }
-        let completed = completed.map(SubmissionId::get).unwrap_or(0);
+        let completed = completed.map(SubmissionId::value).unwrap_or(0);
         self.deferred.lock().retain(|object| {
             object
                 .retire_after
-                .is_some_and(|submission| submission.get() > completed)
+                .is_some_and(|submission| submission.value() > completed)
         });
         Ok(())
     }

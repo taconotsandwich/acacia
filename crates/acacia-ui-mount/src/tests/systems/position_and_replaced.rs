@@ -277,7 +277,7 @@ fn replaced_elements_report_intrinsic_sizes_aspect_ratio_and_relayout_on_load() 
     let rt_bits = targets
         .create(64, 32, RenderTextureFormat::Default)
         .expect("render texture created")
-        .to_bits();
+        .value();
     world.insert_resource(targets);
     let elem_img_id = {
         let state = canvas(&world, entity);

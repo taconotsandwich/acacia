@@ -55,16 +55,16 @@ pub(super) fn material_base_texture(store: &MaterialStore, mat_id: MaterialId) -
 
 pub(super) fn material_base_runtime_texture(store: &MaterialStore, mat_id: MaterialId) -> Option<Option<u64>> {
     if let Some(mat) = store.get::<UnlitMaterial>(mat_id) {
-        return Some(mat.albedo_runtime_texture.map(|texture| texture.to_bits()));
+        return Some(mat.albedo_runtime_texture.map(|texture| texture.value()));
     }
     if let Some(mat) = store.get::<LitMaterial>(mat_id) {
-        return Some(mat.albedo_runtime_texture.map(|texture| texture.to_bits()));
+        return Some(mat.albedo_runtime_texture.map(|texture| texture.value()));
     }
     if let Some(mat) = store.get::<PbrMaterial>(mat_id) {
-        return Some(mat.albedo_runtime_texture.map(|texture| texture.to_bits()));
+        return Some(mat.albedo_runtime_texture.map(|texture| texture.value()));
     }
     if let Some(mat) = store.get::<StylizedMaterial>(mat_id) {
-        return Some(mat.albedo_runtime_texture.map(|texture| texture.to_bits()));
+        return Some(mat.albedo_runtime_texture.map(|texture| texture.value()));
     }
     None
 }

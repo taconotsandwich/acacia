@@ -167,7 +167,7 @@ enabled = ["acacia-rendering2d"]
             package
                 .artifacts()
                 .iter()
-                .map(|artifact| artifact.artifact.backend.get())
+                .map(|artifact| artifact.artifact.backend.value())
                 .collect()
         })
         .collect()

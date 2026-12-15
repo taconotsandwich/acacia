@@ -17,9 +17,9 @@ fn graphics_feature_names_cover_every_declared_bit_exactly_once() {
 fn backend_ids_are_stable_and_nonzero() {
     let ids = [BackendId::WGPU, BackendId::METAL, BackendId::VULKAN];
     for id in ids {
-        assert_ne!(id.get(), 0);
+        assert_ne!(id.value(), 0);
     }
-    let distinct = ids.iter().map(|id| id.get()).collect::<BTreeSet<_>>();
+    let distinct = ids.iter().map(|id| id.value()).collect::<BTreeSet<_>>();
     assert_eq!(distinct.len(), ids.len());
 }
 

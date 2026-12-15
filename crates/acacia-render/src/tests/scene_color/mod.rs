@@ -59,7 +59,7 @@ fn a_pass_reads_the_scene_color_the_pass_before_it_published() {
 
     let blurred = graph.resource_id("blurred_hdr").unwrap();
     assert_eq!(read, Some(blurred));
-    assert!(graph.passes[grade.index()].reads.contains(&blurred));
+    assert!(graph.passes[grade.value()].reads.contains(&blurred));
 }
 
 #[test]

@@ -153,8 +153,8 @@ fn a_camera_drawing_into_a_render_texture_reports_the_texture_size() {
     world.insert_resource(registry);
     let (window, texture, destroyed) = (Entity::new(1, 1), Entity::new(2, 1), Entity::new(3, 1));
     world.insert_resource(DrawnInto(HashMap::from([
-        (texture, live.to_bits()),
-        (destroyed, gone.to_bits()),
+        (texture, live.value()),
+        (destroyed, gone.value()),
     ])));
     let mut providers = CameraViewportProviders::new();
     providers.register_viewport_provider(three_cameras);

@@ -61,8 +61,8 @@ fn full_advanced_pipeline_compiles() {
     assert!(ssao_blur_pos < lighting_pos, "ssao_blur before deferred_lighting");
     assert!(decals_pos < lighting_pos, "decals before deferred_lighting");
     assert!(ssr_pos < lighting_pos, "SSR radiance before deferred_lighting");
-    let ssr_id = compiled.pass_order[ssr_pos].index();
-    let lighting_id = compiled.pass_order[lighting_pos].index();
+    let ssr_id = compiled.pass_order[ssr_pos].value();
+    let lighting_id = compiled.pass_order[lighting_pos].value();
     let edge = format!("p{ssr_id} -> p{lighting_id} [label=\"ssr_result\"];");
     let dot = acacia_render::debug::compiled_to_dot(&graph, &compiled);
     assert!(

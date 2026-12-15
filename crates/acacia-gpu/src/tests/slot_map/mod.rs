@@ -92,12 +92,12 @@ fn a_handle_rebuilt_from_arbitrary_bits_finds_only_a_live_entry() {
     let live = map.insert(7);
     let stale = map.insert(8);
     map.remove(stale).unwrap();
-    assert_eq!(map.get(Handle::from_bits(live.to_bits()).unwrap()).unwrap(), &7);
-    assert!(Handle::<u32>::from_bits(Handle::<u32>::PLACEHOLDER.to_bits()).is_none());
-    assert!(Handle::<u32>::from_bits(live.to_bits() ^ (1 << 32)).is_none());
+    assert_eq!(map.get(Handle::from_bits(live.value()).unwrap()).unwrap(), &7);
+    assert!(Handle::<u32>::from_bits(Handle::<u32>::PLACEHOLDER.value()).is_none());
+    assert!(Handle::<u32>::from_bits(live.value() ^ (1 << 32)).is_none());
     for forged in [
-        Handle::<u32>::from_bits(stale.to_bits()).unwrap(),
-        Handle::<u32>::from_bits(live.to_bits() ^ (1 << 33)).unwrap(),
+        Handle::<u32>::from_bits(stale.value()).unwrap(),
+        Handle::<u32>::from_bits(live.value() ^ (1 << 33)).unwrap(),
         Handle::<u32>::PLACEHOLDER,
         Handle::<u32>::from_bits(u64::MAX).unwrap(),
     ] {

@@ -48,7 +48,7 @@ impl ArtifactFormatId {
     }
 
     #[must_use]
-    pub const fn get(self) -> u64 {
+    pub const fn value(self) -> u64 {
         self.0
     }
 }

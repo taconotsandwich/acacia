@@ -181,7 +181,7 @@ impl FakeResolver {
         } else {
             Err(RhiError::InvalidHandle {
                 kind,
-                bits: handle.to_bits(),
+                bits: handle.value(),
             })
         }
     }
@@ -342,13 +342,13 @@ fn assert_invalid(error: RhiError, expected_kind: ObjectKind, expected_bits: u64
 macro_rules! assert_invalid_resolutions {
     ($resolver:expr, $method:ident, $kind:expr, $handle:ty) => {{
         let stale = <$handle>::from_parts(LIVE_INDEX, LIVE_GENERATION + 1).unwrap();
-        assert_invalid(($resolver).$method(stale).unwrap_err(), $kind, stale.to_bits());
+        assert_invalid(($resolver).$method(stale).unwrap_err(), $kind, stale.value());
 
         let out_of_range = <$handle>::from_parts(LIVE_INDEX + 1, LIVE_GENERATION).unwrap();
         assert_invalid(
             ($resolver).$method(out_of_range).unwrap_err(),
             $kind,
-            out_of_range.to_bits(),
+            out_of_range.value(),
         );
     }};
 }

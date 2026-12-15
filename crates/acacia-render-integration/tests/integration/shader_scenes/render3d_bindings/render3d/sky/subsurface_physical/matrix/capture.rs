@@ -113,7 +113,7 @@ pub(super) fn qualify(gpu: &GpuDevice) {
             for repeat in 0..2 {
                 let refreshed = crate::capture_outputs::initialize_capture(&mut scene.app.world, gpu, target);
                 assert_eq!(refreshed, texture);
-                output(&mut scene, gpu, target.to_bits());
+                output(&mut scene, gpu, target.value());
                 let frame = Frame::new(capture.read(&scene.app, gpu), 24);
                 let pixels = {
                     let textures = scene.app.world.resource::<TextureStore>();

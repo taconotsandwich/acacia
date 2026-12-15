@@ -266,7 +266,7 @@ fn a_camera2d_renders_into_its_target_texture_at_the_targets_size() {
         &mut app,
         Camera2D {
             culling_mask: 1 << 2,
-            target_texture: target.to_bits(),
+            target_texture: target.value(),
             ..camera(0, [0.0, 0.0, 1.0, 1.0], CameraClearMode::SolidColor, RED)
         },
         Vec2::new(40.0, 0.0),
@@ -275,7 +275,7 @@ fn a_camera2d_renders_into_its_target_texture_at_the_targets_size() {
     spawn_camera(
         &mut app,
         Camera2D {
-            target_texture: target.to_bits(),
+            target_texture: target.value(),
             ..camera(1, [0.75, 0.0, 0.25, 1.0], CameraClearMode::SolidColor, TEAL)
         },
         Vec2::splat(1000.0),

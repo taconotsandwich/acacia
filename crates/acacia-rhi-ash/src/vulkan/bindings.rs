@@ -155,7 +155,7 @@ impl VulkanDevice {
             .iter()
             .flat_map(|entry| entry.buffer_handles.iter().copied())
             .collect::<Vec<_>>();
-        buffers.sort_unstable_by_key(|handle| handle.to_bits());
+        buffers.sort_unstable_by_key(|handle| handle.value());
         buffers.dedup();
         let mut dynamic_bindings = prepared
             .iter()

@@ -7,7 +7,7 @@ pub struct PassId(pub(crate) u32);
 
 impl PassId {
     /// Position of this pass in its graph's declaration order.
-    pub fn index(self) -> usize {
+    pub fn value(self) -> usize {
         self.0 as usize
     }
 }

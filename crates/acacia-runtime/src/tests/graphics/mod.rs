@@ -108,7 +108,7 @@ fn baked_shaders_must_hold_the_active_backend_among_any_others() {
         validate_library_backend(&library(&[BackendId::METAL]), &wgpu),
         Err(format!(
             "baked shader 'sprite' variant {{}} has no wgpu artifact, found backend ids [{}]",
-            BackendId::METAL.get()
+            BackendId::METAL.value()
         ))
     );
 }

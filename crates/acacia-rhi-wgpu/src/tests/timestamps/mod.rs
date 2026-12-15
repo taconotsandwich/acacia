@@ -23,7 +23,7 @@ fn timestamps_schedule_once_then_poll_to_ready_and_release_resources() {
     let native = device.as_any().downcast_ref::<WgpuDevice>().unwrap();
     let request = write_timestamps(device.as_ref());
     assert_eq!(device.read_timestamps(&request).unwrap(), None);
-    let staging = native.timestamp_readbacks.lock()[&request.query_set.to_bits()]
+    let staging = native.timestamp_readbacks.lock()[&request.query_set.value()]
         .staging
         .clone();
     let conflict = TimestampReadback {
@@ -36,7 +36,7 @@ fn timestamps_schedule_once_then_poll_to_ready_and_release_resources() {
     ));
     assert_eq!(native.timestamp_readbacks.lock().len(), 1);
     assert_eq!(
-        native.timestamp_readbacks.lock()[&request.query_set.to_bits()].staging,
+        native.timestamp_readbacks.lock()[&request.query_set.value()].staging,
         staging
     );
 
@@ -46,7 +46,7 @@ fn timestamps_schedule_once_then_poll_to_ready_and_release_resources() {
             break results;
         }
         assert_eq!(
-            native.timestamp_readbacks.lock()[&request.query_set.to_bits()].staging,
+            native.timestamp_readbacks.lock()[&request.query_set.value()].staging,
             staging
         );
         assert!(
@@ -147,7 +147,7 @@ fn timestamp_validation_does_not_schedule_invalid_requests() {
         ));
     }
     let unsubmitted = TimestampReadback {
-        after: SubmissionId::new(request.after.get() + 1).unwrap(),
+        after: SubmissionId::new(request.after.value() + 1).unwrap(),
         ..request.clone()
     };
     assert!(matches!(
@@ -183,7 +183,7 @@ fn timestamp_mapping_errors_and_query_destruction_clean_pending_requests() {
     let request = write_timestamps(device.as_ref());
     assert_eq!(device.read_timestamps(&request).unwrap(), None);
     // Cancelling the real map before its callback is delivered exercises the backend error path.
-    native.timestamp_readbacks.lock()[&request.query_set.to_bits()]
+    native.timestamp_readbacks.lock()[&request.query_set.value()]
         .staging
         .unmap();
     let deadline = Instant::now() + Duration::from_secs(10);
@@ -202,7 +202,7 @@ fn timestamp_mapping_errors_and_query_destruction_clean_pending_requests() {
     }
     assert!(native.timestamp_readbacks.lock().is_empty());
     assert_eq!(device.read_timestamps(&request).unwrap(), None);
-    let completion = Arc::clone(&native.timestamp_readbacks.lock()[&request.query_set.to_bits()].completion);
+    let completion = Arc::clone(&native.timestamp_readbacks.lock()[&request.query_set.value()].completion);
     device.destroy(ObjectHandle::QuerySet(request.query_set)).unwrap();
     assert!(native.timestamp_readbacks.lock().is_empty());
     assert!(completion.lock().as_ref().is_some_and(Result::is_err));
@@ -217,7 +217,7 @@ fn dropping_device_cancels_pending_timestamp_mapping() {
     let request = write_timestamps(device.as_ref());
     assert_eq!(device.read_timestamps(&request).unwrap(), None);
     let native = device.as_any().downcast_ref::<WgpuDevice>().unwrap();
-    let completion = Arc::clone(&native.timestamp_readbacks.lock()[&request.query_set.to_bits()].completion);
+    let completion = Arc::clone(&native.timestamp_readbacks.lock()[&request.query_set.value()].completion);
     drop(device);
     assert!(completion.lock().as_ref().is_some_and(Result::is_err));
 }

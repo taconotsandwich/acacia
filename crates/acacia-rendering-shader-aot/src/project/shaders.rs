@@ -759,7 +759,7 @@ fn rebuild_package_with_descriptors(
     entries: &[acacia_gpu::ShaderEntryPoint],
     overrides: &[acacia_gpu::ShaderOverride],
 ) -> Result<ShaderArtifactPackage, String> {
-    descriptors.sort_by_key(|descriptor| descriptor.artifact.backend.get());
+    descriptors.sort_by_key(|descriptor| descriptor.artifact.backend.value());
     let interface_digest = descriptors
         .first()
         .ok_or_else(|| "shader package has no backend artifacts".to_string())?

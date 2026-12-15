@@ -318,7 +318,7 @@ fn build_variant_package(
             Arc::clone(&metal.backend_abi),
         ));
     }
-    artifacts.sort_by_key(|artifact| artifact.backend.get());
+    artifacts.sort_by_key(|artifact| artifact.backend.value());
     let package_digest = package_digest(variant, &artifacts);
     let descriptors = artifacts
         .into_iter()
@@ -385,8 +385,8 @@ struct BuiltArtifact {
 }
 
 fn artifact(backend: BackendId, format: ArtifactFormatId, payload: Arc<[u8]>, backend_abi: Arc<[u8]>) -> BuiltArtifact {
-    let backend_bytes = backend.get().to_le_bytes();
-    let format_bytes = format.get().to_le_bytes();
+    let backend_bytes = backend.value().to_le_bytes();
+    let format_bytes = format.value().to_le_bytes();
     let digest = digest_nonzero([
         b"acacia-shader-artifact".as_slice(),
         backend_bytes.as_slice(),

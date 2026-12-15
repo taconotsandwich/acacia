@@ -32,7 +32,7 @@ impl WgpuDevice {
         request.validate(&query_set.descriptor, self.submissions.lock().latest_submitted)?;
         {
             let mut pending = self.timestamp_readbacks.lock();
-            match pending.entry(request.query_set.to_bits()) {
+            match pending.entry(request.query_set.value()) {
                 Entry::Vacant(entry) => {
                     entry.insert(self.schedule_timestamp_readback(request, query_set)?);
                     return Ok(None);
@@ -48,11 +48,11 @@ impl WgpuDevice {
         }
         // Drive map callbacks without waiting, including on repeated calls before completion.
         if let Err(error) = self.poll_impl(PollMode::Poll) {
-            self.timestamp_readbacks.lock().remove(&request.query_set.to_bits());
+            self.timestamp_readbacks.lock().remove(&request.query_set.value());
             return Err(error);
         }
         let mut pending = self.timestamp_readbacks.lock();
-        let entry = pending.entry(request.query_set.to_bits());
+        let entry = pending.entry(request.query_set.value());
         let Entry::Occupied(entry) = entry else {
             unreachable!("api_gate keeps the pending request alive through polling");
         };

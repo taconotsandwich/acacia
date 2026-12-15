@@ -62,7 +62,7 @@ pub unsafe extern "C" fn acacia_runtime_texture_create_from_image(
 
         match with_world_mut(|world| create(world, &image, format)) {
             Some(Ok(handle)) => {
-                out_handle.write(handle.to_bits());
+                out_handle.write(handle.value());
                 StatusCode::Ok
             }
             Some(Err(status)) => status,

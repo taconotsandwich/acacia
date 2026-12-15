@@ -425,7 +425,7 @@ impl GpuDevice {
                     .then_some((texture, frame))
             })
             .collect::<Vec<_>>();
-        matched.sort_unstable_by_key(|(_, frame)| frame.to_bits());
+        matched.sort_unstable_by_key(|(_, frame)| frame.value());
         for (texture, _) in &matched {
             registry.remove(texture);
         }

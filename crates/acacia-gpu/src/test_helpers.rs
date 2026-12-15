@@ -194,9 +194,9 @@ impl GpuFacts {
     pub fn from_device(device: &GpuDevice) -> Self {
         let adapter = device.adapter_info();
         Self {
-            backend_id: device.backend().id.get(),
+            backend_id: device.backend().id.value(),
             backend_name: device.backend().name.clone(),
-            adapter_backend_id: adapter.backend.get(),
+            adapter_backend_id: adapter.backend.value(),
             adapter_index: adapter.backend_adapter_index,
             adapter_name: adapter.name.clone(),
             vendor_id: adapter.vendor_id,

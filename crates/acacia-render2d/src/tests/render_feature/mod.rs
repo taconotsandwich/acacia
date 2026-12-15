@@ -231,7 +231,7 @@ fn collect_culls_against_the_cameras_target_texture() {
     world.add_component(e, SpriteRenderer::new(loaded_sprite(loaded_atlas())));
     world.add_component(e, make_global(Vec2::new(3.0, 0.0)));
 
-    for (target_texture, expected) in [(0, 1), (target.to_bits(), 0)] {
+    for (target_texture, expected) in [(0, 1), (target.value(), 0)] {
         let camera = RenderCamera2D {
             entity: world.spawn(),
             camera: Camera2D {

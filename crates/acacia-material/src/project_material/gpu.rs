@@ -138,8 +138,8 @@ impl AuthoredMaterialGpuStore {
                 .iter()
                 .map(|binding| TextureSignature {
                     ready: binding.ready,
-                    texture: binding.texture.to_bits(),
-                    sampler: binding.sampler.to_bits(),
+                    texture: binding.texture.value(),
+                    sampler: binding.sampler.value(),
                 })
                 .collect(),
         };

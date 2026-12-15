@@ -41,7 +41,7 @@ fn validate_buffer_hazards(render_operations: &[bool], accesses: &[BufferAccess]
                 current.position.operation,
                 current_command,
                 "buffer",
-                current.buffer.to_bits(),
+                current.buffer.value(),
                 previous_command,
             ));
         }
@@ -67,7 +67,7 @@ fn validate_texture_hazards(render_operations: &[bool], accesses: &[TextureAcces
                 current.position.operation,
                 current_command,
                 "texture",
-                current.texture.to_bits(),
+                current.texture.value(),
                 previous_command,
             ));
         }

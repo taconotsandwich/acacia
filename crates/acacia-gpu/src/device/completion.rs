@@ -17,7 +17,7 @@ struct Progress {
 impl Progress {
     fn record(&self, completed: Option<SubmissionId>) {
         if let Some(completed) = completed {
-            self.completed.fetch_max(completed.get(), Ordering::Release);
+            self.completed.fetch_max(completed.value(), Ordering::Release);
         }
     }
 
@@ -56,7 +56,7 @@ impl SubmissionCompletions {
 
     fn track(&self, raw: Arc<dyn RhiDevice>, lost: Arc<AtomicBool>, submission: SubmissionId) {
         if self.progress.failed.load(Ordering::Acquire)
-            || self.progress.completed.load(Ordering::Acquire) >= submission.get()
+            || self.progress.completed.load(Ordering::Acquire) >= submission.value()
         {
             return;
         }
@@ -72,10 +72,10 @@ impl SubmissionCompletions {
             }
         }
         let waiter = waiter.as_mut().unwrap();
-        if submission.get() <= waiter.requested {
+        if submission.value() <= waiter.requested {
             return;
         }
-        waiter.requested = submission.get();
+        waiter.requested = submission.value();
         if waiter.jobs.as_ref().unwrap().send(submission).is_err() {
             self.progress.fail("GPU completion waiter stopped".into());
         }

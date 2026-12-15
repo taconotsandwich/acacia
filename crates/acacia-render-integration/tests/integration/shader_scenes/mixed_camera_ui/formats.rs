@@ -34,7 +34,7 @@ fn ui_draws_into_a_camera2ds_texture_of_another_format_than_the_window() {
             camera2d,
             Camera2D {
                 priority: 1,
-                target_texture: target.to_bits(),
+                target_texture: target.value(),
                 clear_mode: CameraClearMode::SolidColor as u8,
                 background_color: TEAL,
                 ..Default::default()

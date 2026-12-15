@@ -299,7 +299,7 @@ impl WgpuDevice {
             .iter()
             .flat_map(PreparedResource::buffer_handles)
             .collect::<Vec<_>>();
-        buffers.sort_unstable_by_key(|handle| handle.to_bits());
+        buffers.sort_unstable_by_key(|handle| handle.value());
         buffers.dedup();
         Ok(self.bind_groups.lock().insert(NativeBindGroup {
             value,

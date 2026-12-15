@@ -127,7 +127,7 @@ impl Ord for BatchPipelineSpec {
         }
         match (self, other) {
             (Self::Authored { pipelines: a }, Self::Authored { pipelines: b }) => {
-                a.iter().map(|h| h.to_bits()).cmp(b.iter().map(|h| h.to_bits()))
+                a.iter().map(|h| h.value()).cmp(b.iter().map(|h| h.value()))
             }
             _ => std::cmp::Ordering::Equal,
         }

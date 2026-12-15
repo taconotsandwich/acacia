@@ -226,7 +226,7 @@ fn world_label_baselines_follow_each_outputs_projection_and_viewport() {
         .create(128, 128, acacia_gpu::RenderTextureFormat::Default)
         .unwrap();
     world.insert_resource(targets);
-    world.resource_mut::<CurrentRenderView>().target_texture = Some(target.to_bits());
+    world.resource_mut::<CurrentRenderView>().target_texture = Some(target.value());
     assert_eq!(
         crate::renderer::world_ui_pixel_grid(&world, &entry).unwrap().scale,
         [3.0; 2]

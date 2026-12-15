@@ -43,7 +43,7 @@ pub extern "C" fn acacia_render_texture_create(
             };
             match created {
                 Some(handle) => {
-                    out_handle.write(handle.to_bits());
+                    out_handle.write(handle.value());
                     StatusCode::Ok
                 }
                 None => {

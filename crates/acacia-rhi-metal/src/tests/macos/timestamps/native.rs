@@ -162,7 +162,7 @@ fn native_timestamp_requests_validate_type_range_and_submission() {
             .read_timestamps(&TimestampReadback {
                 query_set,
                 range: 0..2,
-                after: SubmissionId::new(id.get() + 1).unwrap(),
+                after: SubmissionId::new(id.value() + 1).unwrap(),
             })
             .is_err()
     );

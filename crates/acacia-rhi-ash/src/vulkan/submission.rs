@@ -261,7 +261,7 @@ fn mark_buffers_used(device: &VulkanDevice, plan: &AccessPlan, id: SubmissionId)
     for access in &plan.buffers {
         // The plan resolved every handle, and api_gate keeps them alive until submit returns.
         if let Ok(buffer) = buffers.get(access.buffer) {
-            buffer.last_submission.store(id.get(), Ordering::Relaxed);
+            buffer.last_submission.store(id.value(), Ordering::Relaxed);
         }
     }
 }

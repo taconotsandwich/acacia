@@ -69,7 +69,7 @@ impl<T> Handle<T> {
     }
 
     #[must_use]
-    pub const fn to_bits(self) -> u64 {
+    pub const fn value(self) -> u64 {
         self.bits
     }
 
@@ -173,17 +173,17 @@ impl ObjectHandle {
     #[must_use]
     pub const fn bits(self) -> u64 {
         match self {
-            Self::Buffer(value) => value.to_bits(),
-            Self::Texture(value) => value.to_bits(),
-            Self::TextureView(value) => value.to_bits(),
-            Self::Sampler(value) => value.to_bits(),
-            Self::Shader(value) => value.to_bits(),
-            Self::RenderPipeline(value) => value.to_bits(),
-            Self::ComputePipeline(value) => value.to_bits(),
-            Self::BindGroup(value) => value.to_bits(),
-            Self::BindGroupLayout(value) => value.to_bits(),
-            Self::QuerySet(value) => value.to_bits(),
-            Self::Surface(value) => value.to_bits(),
+            Self::Buffer(value) => value.value(),
+            Self::Texture(value) => value.value(),
+            Self::TextureView(value) => value.value(),
+            Self::Sampler(value) => value.value(),
+            Self::Shader(value) => value.value(),
+            Self::RenderPipeline(value) => value.value(),
+            Self::ComputePipeline(value) => value.value(),
+            Self::BindGroup(value) => value.value(),
+            Self::BindGroupLayout(value) => value.value(),
+            Self::QuerySet(value) => value.value(),
+            Self::Surface(value) => value.value(),
         }
     }
 
