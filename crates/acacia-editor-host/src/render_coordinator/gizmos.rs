@@ -8,8 +8,8 @@
 use std::collections::HashSet;
 
 use acacia_editor::state::{EditorPanelSnapshot, Node};
-use acacia_editor::theme::viewport::{ViewportPalette, rgba_u8};
 use acacia_editor_protocol::viewport::{GizmoBatch, GizmoBatchResult, GizmoBatchTarget, GizmoRun, GizmoShape};
+use acacia_editor_theme::viewport::{ViewportPalette, rgba_u8};
 use acacia_script_manifest::editor::GizmoDrawerDeclaration;
 use glam::{Mat4, Quat, Vec2, Vec3};
 

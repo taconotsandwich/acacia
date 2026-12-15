@@ -11,6 +11,7 @@ ignored = ["acacia-script-rs"]
 [features]
 host = [
     "dep:acacia-editor",
+    "dep:acacia-editor-theme",
     "dep:acacia-import",
     "dep:acacia-inspection",
     "dep:acacia-project",
@@ -84,6 +85,7 @@ acacia-window = { path = "../acacia-window", optional = true }
 acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
 acacia-core = { path = "../acacia-core" }
 acacia-editor = { path = "../acacia-editor", default-features = false, optional = true }
+acacia-editor-theme = { path = "../acacia-editor-theme", optional = true }
 acacia-editor-protocol = { path = "../acacia-editor-protocol" }
 acacia-import = { path = "../acacia-import", default-features = false, features = ["acacia-ui"], optional = true }
 acacia-project = { path = "../acacia-project", optional = true }

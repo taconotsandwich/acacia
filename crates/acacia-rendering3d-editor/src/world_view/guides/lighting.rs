@@ -3,9 +3,9 @@
 //! density.
 
 use acacia_ecs::{Active, Entity, WorldTransform3D};
-use acacia_editor::theme::viewport::rgba_u8;
 use acacia_editor_host::world_view::extensions::WorldViewGuidePainter;
 use acacia_editor_host::world_view::geometry;
+use acacia_editor_theme::viewport::rgba_u8;
 use acacia_light3d::{ProbeVolume, ProbeVolumeData, ReflectionProbe, ReflectionProbeInfluence};
 use acacia_render3d::{MeshFilter, MeshRenderer};
 use glam::Vec3;

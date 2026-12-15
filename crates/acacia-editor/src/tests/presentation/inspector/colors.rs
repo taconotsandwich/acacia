@@ -1,5 +1,5 @@
 use super::*;
-use crate::theme::Rgba8;
+use acacia_editor_theme::Rgba8;
 
 #[test]
 fn parse_swatch_color_handles_rgba_rgb_and_invalid() {

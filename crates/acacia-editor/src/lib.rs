@@ -29,7 +29,6 @@ pub mod state;
 #[cfg(any(test, feature = "test-support"))]
 #[doc(hidden)]
 pub mod test_play_backend;
-pub use acacia_editor_theme as theme;
 pub mod viewport;
 
 pub use history::{EditorHistoryReplay, EditorTransactionId};

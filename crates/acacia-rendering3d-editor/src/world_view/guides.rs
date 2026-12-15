@@ -4,9 +4,9 @@
 
 use acacia_core::Entity;
 use acacia_ecs::{Active, World, WorldTransform3D};
-use acacia_editor::theme::viewport::{ViewportPalette, rgba_u8};
 use acacia_editor_host::world_view::extensions::WorldViewGuidePainter;
 use acacia_editor_protocol::viewport::GizmoKind;
+use acacia_editor_theme::viewport::{ViewportPalette, rgba_u8};
 use acacia_render3d::Camera3D;
 use glam::{Mat4, Vec3};
 

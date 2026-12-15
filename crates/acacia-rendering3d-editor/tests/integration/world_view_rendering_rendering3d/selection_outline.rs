@@ -1,6 +1,6 @@
-use acacia_editor::theme::viewport::{ViewportPalette, rgba_u8};
 use acacia_editor::viewport::ViewportSurfaceKind;
 use acacia_editor_test_support::world_view::TEST_CAPTURE_TIMEOUT;
+use acacia_editor_theme::viewport::{ViewportPalette, rgba_u8};
 use acacia_rendering_editor::viewport::ViewportRenderer;
 use acacia_rendering_editor::viewport::test_support::scene_view_picking::spawn_cube_node;
 use glam::Vec3;

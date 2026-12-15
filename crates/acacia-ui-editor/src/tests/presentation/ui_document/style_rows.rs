@@ -94,7 +94,7 @@ fn every_style_row_carries_its_registry_control() {
 }
 
 use crate::presentation::ui_document::css_swatch_color;
-use acacia_editor::theme::Rgba8;
+use acacia_editor_theme::Rgba8;
 #[test]
 fn css_swatch_color_handles_hex_and_named_values() {
     assert_eq!(css_swatch_color("#3c2a1f"), Rgba8::new(0x3c, 0x2a, 0x1f, 255));

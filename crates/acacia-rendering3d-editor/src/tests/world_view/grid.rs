@@ -1,5 +1,5 @@
 use acacia_core::Color;
-use acacia_editor::theme::viewport::GRID_3D_FADE_OUTER_FRACTION;
+use acacia_editor_theme::viewport::GRID_3D_FADE_OUTER_FRACTION;
 use acacia_mesh::cube_mesh;
 
 use super::{

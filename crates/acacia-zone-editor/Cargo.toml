@@ -18,6 +18,7 @@ host = [
     "dep:acacia-core",
     "dep:acacia-ecs",
     "dep:acacia-editor",
+    "dep:acacia-editor-theme",
     "dep:acacia-engine-packages",
     "dep:acacia-import",
     "dep:acacia-inspection",
@@ -70,6 +71,7 @@ acacia-core = { path = "../acacia-core", optional = true }
 acacia-ecs = { path = "../acacia-ecs", optional = true }
 acacia-editor = { path = "../acacia-editor", default-features = false, optional = true }
 acacia-editor-rs = { path = "../acacia-editor-rs", optional = true }
+acacia-editor-theme = { path = "../acacia-editor-theme", optional = true }
 acacia-engine-packages = { path = "../acacia-engine-packages", optional = true }
 acacia-import = { path = "../acacia-import", default-features = false, optional = true }
 acacia-inspection = { path = "../acacia-inspection", optional = true }

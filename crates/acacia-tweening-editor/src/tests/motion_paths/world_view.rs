@@ -2,9 +2,9 @@ use super::*;
 use acacia_app::App;
 use acacia_ecs::{Parent, Transform3D, WorldTransform3D};
 use acacia_editor::state::EditorState;
-use acacia_editor::theme::viewport::ViewportPalette;
 use acacia_editor_host::viewport_contract::ViewportViewMode;
 use acacia_editor_host::world_view::extensions::{WorldViewInfo, WorldViewProjection};
+use acacia_editor_theme::viewport::ViewportPalette;
 use acacia_tween::{TweenClip, TweenTarget};
 use glam::Mat4;
 

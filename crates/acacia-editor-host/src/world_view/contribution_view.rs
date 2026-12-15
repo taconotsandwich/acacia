@@ -2,7 +2,7 @@ use std::collections::{HashMap, HashSet};
 
 use acacia_core::Entity;
 use acacia_editor::play::PlayUiCanvasSnapshot;
-use acacia_editor::theme::viewport::ViewportPalette;
+use acacia_editor_theme::viewport::ViewportPalette;
 use glam::Mat4;
 
 use crate::viewport_contract::ViewportViewMode;

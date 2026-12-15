@@ -111,10 +111,11 @@ Package: `acacia-rendering3d`. Zone: tooling.
 - `acacia-render3d`, `acacia-material`, `acacia-mesh`,
   `acacia-world-hydrate`, `acacia-loader`, `acacia-editor-protocol`,
   `acacia-ecs`, `acacia-core`; behind features `acacia-editor-runtime`,
-  `acacia-editor`, `acacia-editor-host`, `acacia-lightbake` (`scene`),
-  `acacia-light3d`, `acacia-import`, `acacia-node`,
-  `acacia-rendering-editor`, `acacia-post` (`post3d`), `acacia-render`,
-  `acacia-line`, `acacia-tween` and `acacia-tweening-editor`.
+  `acacia-editor`, `acacia-editor-host`, `acacia-editor-theme`,
+  `acacia-lightbake` (`scene`), `acacia-light3d`, `acacia-import`,
+  `acacia-node`, `acacia-rendering-editor`, `acacia-post` (`post3d`),
+  `acacia-render`, `acacia-line`, `acacia-tween` and
+  `acacia-tweening-editor`.
 - Dependents: `acacia-editor-app`, `acacia-editor-cli`,
   `acacia-play-child`; `acacia-environment3d-editor` in its tests.
 

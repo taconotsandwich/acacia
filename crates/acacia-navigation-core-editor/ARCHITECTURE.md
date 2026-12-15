@@ -62,12 +62,11 @@ Package: `acacia-navigation2d`, `acacia-navigation3d`. Zone: tooling.
 
 ## Dependencies
 
-- `acacia-editor-protocol`; `acacia-editor` (`host`, `world-view`, for
-  the theme's `ViewportPalette`);
+- `acacia-editor-protocol`; `acacia-editor` (`host`);
   `acacia-editor-play`, `acacia-editor-runtime`, `acacia-navigation3d`
-  (`runtime`); `acacia-editor-host`, `acacia-gizmos`, `acacia-app`,
-  `acacia-ecs`, `acacia-core` (`world-view`); `acacia-navigation` with
-  `authoring` (`runtime`, `world-view`).
+  (`runtime`); `acacia-editor-host`, `acacia-editor-theme`, `acacia-gizmos`,
+  `acacia-app`, `acacia-ecs`, `acacia-core` (`world-view`);
+  `acacia-navigation` with `authoring` (`runtime`, `world-view`).
 - Dependents: `acacia-editor-app`, `acacia-editor-cli`,
   `acacia-play-child`.
 

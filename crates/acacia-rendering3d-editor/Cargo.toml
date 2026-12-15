@@ -40,6 +40,7 @@ world-view = [
     "dep:acacia-rendering-editor",
     "acacia-rendering-editor/host",
     "dep:acacia-app",
+    "dep:acacia-editor-theme",
     "dep:acacia-line",
     "acacia-material/profiler-gpu",
     "dep:acacia-post",
@@ -84,6 +85,7 @@ acacia-editor = { path = "../acacia-editor", default-features = false, optional 
 acacia-editor-host = { path = "../acacia-editor-host", default-features = false, optional = true }
 acacia-editor-protocol = { path = "../acacia-editor-protocol" }
 acacia-editor-runtime = { path = "../acacia-editor-runtime", default-features = false, optional = true }
+acacia-editor-theme = { path = "../acacia-editor-theme", optional = true }
 acacia-import = { path = "../acacia-import", default-features = false, optional = true }
 acacia-light3d = { path = "../acacia-light3d", features = ["authoring"], optional = true }
 acacia-lightbake = { path = "../acacia-lightbake", features = ["scene"], optional = true }

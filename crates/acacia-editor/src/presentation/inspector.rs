@@ -34,7 +34,7 @@ use crate::state::{
     AssetEntry, EditorPanelSnapshot, FieldHints, InspectorField, InspectorSection, MIXED_FIELD_VALUE, Node,
     SectionKind, foldout_key, is_transform_group,
 };
-use crate::theme::Rgba8;
+use acacia_editor_theme::Rgba8;
 use std::collections::HashSet;
 mod rgba;
 pub use rgba::parse_swatch_color;
