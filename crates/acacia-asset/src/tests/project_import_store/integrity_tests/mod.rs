@@ -358,14 +358,28 @@ fn commit_rejects_missing_compiled_output_last_good_or_shader_library_object() {
             Ok(_) => panic!("commit must reject missing {case} object"),
             Err(error) => error,
         };
-        let rendered = error.to_string();
-        assert!(rendered.contains(missing.as_str()), "{case}: {rendered}");
         let expected_source = match case {
-            "ready" | "last_good" => "source project://assets/shader.wgsl",
-            "shader_library" => "source <shader_library>",
+            "ready" | "last_good" => "project://assets/shader.wgsl",
+            "shader_library" => "<shader_library>",
             _ => unreachable!(),
         };
-        assert!(rendered.contains(expected_source), "{case}: {rendered}");
+        assert!(
+            matches!(
+                error,
+                AssetRegistryError::ManifestOutputRejected {
+                    ref source_key,
+                    ref object_sha256,
+                    ref cause,
+                    ..
+                } if object_sha256.as_ref() == missing.as_str()
+                    && source_key.as_ref() == expected_source
+                    && matches!(
+                        cause.as_ref(),
+                        AssetRegistryError::Io(io) if io.kind() == std::io::ErrorKind::NotFound
+                    )
+            ),
+            "{case}: {error:?}"
+        );
     }
 }
 

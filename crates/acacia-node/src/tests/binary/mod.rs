@@ -16,6 +16,8 @@ use crate::file::{NodeData, NodeFile, NodeHeader, NodeSettings, SerializedRefere
 
 use super::read::read_binary;
 #[cfg(feature = "node-references")]
+use super::read_fault::{ReadFault, ReferenceFault, ReferenceSite};
+#[cfg(feature = "node-references")]
 use super::references::decode_reference_table;
 use super::write::write_binary;
 
@@ -188,14 +190,42 @@ fn reference_blob_rejects_duplicate_unsorted_invalid_and_trailing_records() {
 
     let mut truncated_type = 1u32.to_le_bytes().to_vec();
     truncated_type.extend_from_slice(&7u64.to_le_bytes());
-    let error = decode_reference_table(&truncated_type).unwrap_err().to_string();
-    assert!(error.contains("byte 12: truncated reference RID 7 type ID"));
+    let error = decode_reference_table(&truncated_type).unwrap_err();
+    assert!(
+        matches!(
+            error,
+            ReadFault::Reference {
+                node: None,
+                fault: ReferenceFault::Truncated {
+                    at: 12,
+                    site: ReferenceSite::TypeId { rid: 7 },
+                    need: 8,
+                    have: 0,
+                },
+            }
+        ),
+        "{error:?}"
+    );
 
     let mut truncated_dynamic = 1u32.to_le_bytes().to_vec();
     append_raw_reference_entry(&mut truncated_dynamic, 7, 10, &[], &[("x", &[])]);
     truncated_dynamic.truncate(28);
-    let error = decode_reference_table(&truncated_dynamic).unwrap_err().to_string();
-    assert!(error.contains("byte 28: truncated reference RID 7 dynamic field 0 name length"));
+    let error = decode_reference_table(&truncated_dynamic).unwrap_err();
+    assert!(
+        matches!(
+            error,
+            ReadFault::Reference {
+                node: None,
+                fault: ReferenceFault::Truncated {
+                    at: 28,
+                    site: ReferenceSite::FieldNameLength { rid: 7, field: 0 },
+                    need: 4,
+                    have: 0,
+                },
+            }
+        ),
+        "{error:?}"
+    );
 }
 
 #[test]

@@ -43,9 +43,10 @@ fn missing_package_name_fails() {
 version = "1.0.0"
 "#;
     let result = PackageManifest::from_toml(toml_str);
-    assert!(result.is_err());
-    let err = result.unwrap_err().to_string();
-    assert!(err.contains("package.toml"), "error: {err}");
+    assert!(
+        matches!(result, Err(PkgError::ManifestParseError { ref path, .. }) if path == Path::new("package.toml")),
+        "error: {result:?}"
+    );
 }
 
 #[test]
