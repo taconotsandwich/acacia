@@ -604,8 +604,8 @@ public static class Physics2D
             int count = NativeMethods.acacia_physics2d_overlap_box(
                 worldId,
                 ffiCenter,
-                angle,
                 ffiHalf,
+                angle,
                 query,
                 (nint)ptr,
                 capacity);

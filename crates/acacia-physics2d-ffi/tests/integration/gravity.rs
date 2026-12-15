@@ -17,8 +17,8 @@ use acacia_physics2d_ffi::ffi_types::{
 };
 use acacia_physics2d_ffi::gravity::{acacia_physics2d_get_gravity, acacia_physics2d_set_gravity};
 use acacia_physics2d_ffi::queries::{
-    acacia_physics2d_boxcast, acacia_physics2d_depenetration, acacia_physics2d_point_inside, acacia_physics2d_raycast,
-    acacia_physics2d_shapecast,
+    acacia_physics2d_boxcast, acacia_physics2d_depenetration, acacia_physics2d_overlap_box,
+    acacia_physics2d_point_inside, acacia_physics2d_raycast, acacia_physics2d_shapecast,
 };
 use acacia_physics2d_rapier::RapierBackend2D;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
@@ -312,6 +312,70 @@ fn query_2d_boxcast_orders_half_extents_before_angle() {
             (delta - 0.75).abs() < 1e-3,
             "rotating (1.0, 0.25) half-extents by pi/2 should lengthen hit distance by 0.75, got {delta}"
         );
+    })
+    .expect("no world is bound");
+}
+
+#[test]
+fn query_2d_overlap_box_orders_half_extents_before_angle() {
+    let mut world = setup_world();
+    let target = Entity::new(31, 1);
+    {
+        let worlds = world.resource_mut::<PhysicsWorlds2D>();
+        let pw = worlds.get_or_default(WorldId2D(0));
+        let static_rb = Rigidbody2D {
+            body_type: BodyType::Static,
+            ..Default::default()
+        };
+        pw.sync_entity(
+            target,
+            &static_rb,
+            Vec2::new(1.5, 0.0),
+            0.0,
+            Some(&Collider2D::circle(0.25)),
+            None,
+        );
+        pw.step(1.0 / 60.0);
+    }
+
+    enter_world(&mut world, |_| {
+        let query = FfiPhysicsQuery2D {
+            layer_mask: u32::MAX,
+            trigger_mode: 1,
+            has_ignore: 0,
+            reserved0: 0,
+            reserved1: 0,
+            ignore_entity: 0,
+        };
+        let mut buf = [FfiEntity(0); 4];
+        // SAFETY: `buf` has 4 writable slots.
+        let unrotated = unsafe {
+            acacia_physics2d_overlap_box(
+                0,
+                FfiVec2 { x: 0.0, y: 0.0 },
+                FfiVec2 { x: 2.0, y: 0.25 },
+                0.0,
+                query,
+                buf.as_mut_ptr(),
+                4,
+            )
+        };
+        assert_eq!(unrotated, 1);
+        assert_eq!(Entity::from(buf[0]), target);
+
+        // SAFETY: `buf` has 4 writable slots.
+        let rotated = unsafe {
+            acacia_physics2d_overlap_box(
+                0,
+                FfiVec2 { x: 0.0, y: 0.0 },
+                FfiVec2 { x: 2.0, y: 0.25 },
+                std::f32::consts::FRAC_PI_2,
+                query,
+                buf.as_mut_ptr(),
+                4,
+            )
+        };
+        assert_eq!(rotated, 0);
     })
     .expect("no world is bound");
 }

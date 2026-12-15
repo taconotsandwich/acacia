@@ -106,7 +106,7 @@ name = "acacia_physics2d_boxcast"
 returns = "bool"
 params = [
     { name = "world_id", type = "u32" },
-    { name = "origin", type = "Vec2" },
+    { name = "center", type = "Vec2" },
     { name = "half_extents", type = "Vec2" },
     { name = "angle", type = "f32" },
     { name = "direction", type = "Vec2" },
@@ -135,8 +135,8 @@ returns = "i32"
 params = [
     { name = "world_id", type = "u32" },
     { name = "center", type = "Vec2" },
-    { name = "angle", type = "f32" },
     { name = "half_extents", type = "Vec2" },
+    { name = "angle", type = "f32" },
     { name = "query", type = "PhysicsQuery2DFfi" },
     { name = "out_buf", type = "*mut Entity" },
     { name = "buf_len", type = "i32" },

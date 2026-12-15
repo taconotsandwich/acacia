@@ -261,7 +261,7 @@ pub extern "C" fn acacia_physics2d_circlecast(
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_physics2d_boxcast(
     world_id: u32,
-    origin: FfiVec2,
+    center: FfiVec2,
     half_extents: FfiVec2,
     angle: f32,
     direction: FfiVec2,
@@ -274,7 +274,7 @@ pub extern "C" fn acacia_physics2d_boxcast(
             report("out_hit", ArgError::Null { len: None });
             return FfiBool::FALSE;
         }
-        let origin = match require_finite_vec2(Vec2::from(origin), "boxcast origin") {
+        let center = match require_finite_vec2(Vec2::from(center), "boxcast center") {
             Ok(value) => value,
             Err(_) => return FfiBool::FALSE,
         };
@@ -302,7 +302,7 @@ pub extern "C" fn acacia_physics2d_boxcast(
                 Ok(value) => value,
                 Err(_) => return None,
             };
-            pw.box_cast(origin, half_extents, angle, direction, max_dist, q)
+            pw.box_cast(center, half_extents, angle, direction, max_dist, q)
         });
         if let Some(Some(hit)) = result {
             out_hit.write(hit_to_ffi(hit));
@@ -377,8 +377,8 @@ pub unsafe extern "C" fn acacia_physics2d_overlap_circle(
 pub unsafe extern "C" fn acacia_physics2d_overlap_box(
     world_id: u32,
     center: FfiVec2,
-    angle: f32,
     half_extents: FfiVec2,
+    angle: f32,
     query: FfiPhysicsQuery2DFfi,
     out_buf: *mut FfiEntity,
     buf_len: i32,
@@ -388,14 +388,14 @@ pub unsafe extern "C" fn acacia_physics2d_overlap_box(
             Ok(value) => value,
             Err(_) => return 0,
         };
-        if !angle.is_finite() {
-            set_last_error("box angle must be finite");
-            return 0;
-        }
         let half_extents = match require_positive_vec2(Vec2::from(half_extents), "box half extents") {
             Ok(value) => value,
             Err(_) => return 0,
         };
+        if !angle.is_finite() {
+            set_last_error("box angle must be finite");
+            return 0;
+        }
         if validate_query_2d(query).is_err() {
             return 0;
         }

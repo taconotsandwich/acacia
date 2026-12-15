@@ -35578,18 +35578,18 @@ internal static partial class NativeMethods
     /// <summary>Cast a 2D box along a direction and return the closest hit.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_physics2d_boxcast")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial byte acacia_physics2d_boxcast_native(uint world_id, Vec2 origin, Vec2 half_extents, float angle, Vec2 direction, float max_dist, FfiPhysicsQuery2D query, IntPtr out_hit);
+    private static partial byte acacia_physics2d_boxcast_native(uint world_id, Vec2 center, Vec2 half_extents, float angle, Vec2 direction, float max_dist, FfiPhysicsQuery2D query, IntPtr out_hit);
 
-    internal static byte acacia_physics2d_boxcast(uint world_id, Vec2 origin, Vec2 half_extents, float angle, Vec2 direction, float max_dist, FfiPhysicsQuery2D query, IntPtr out_hit)
+    internal static byte acacia_physics2d_boxcast(uint world_id, Vec2 center, Vec2 half_extents, float angle, Vec2 direction, float max_dist, FfiPhysicsQuery2D query, IntPtr out_hit)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_physics2d_boxcast_native(world_id, origin, half_extents, angle, direction, max_dist, query, out_hit);
+            return acacia_physics2d_boxcast_native(world_id, center, half_extents, angle, direction, max_dist, query, out_hit);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_physics2d_boxcast_native(world_id, origin, half_extents, angle, direction, max_dist, query, out_hit);
+            return acacia_physics2d_boxcast_native(world_id, center, half_extents, angle, direction, max_dist, query, out_hit);
         }
         finally
         {
@@ -35626,18 +35626,18 @@ internal static partial class NativeMethods
     /// <summary>Find all entities whose colliders overlap a (rotated) box. Returns the number written (capped at buf_len).</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_physics2d_overlap_box")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial int acacia_physics2d_overlap_box_native(uint world_id, Vec2 center, float angle, Vec2 half_extents, FfiPhysicsQuery2D query, IntPtr out_buf, int buf_len);
+    private static partial int acacia_physics2d_overlap_box_native(uint world_id, Vec2 center, Vec2 half_extents, float angle, FfiPhysicsQuery2D query, IntPtr out_buf, int buf_len);
 
-    internal static int acacia_physics2d_overlap_box(uint world_id, Vec2 center, float angle, Vec2 half_extents, FfiPhysicsQuery2D query, IntPtr out_buf, int buf_len)
+    internal static int acacia_physics2d_overlap_box(uint world_id, Vec2 center, Vec2 half_extents, float angle, FfiPhysicsQuery2D query, IntPtr out_buf, int buf_len)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_physics2d_overlap_box_native(world_id, center, angle, half_extents, query, out_buf, buf_len);
+            return acacia_physics2d_overlap_box_native(world_id, center, half_extents, angle, query, out_buf, buf_len);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_physics2d_overlap_box_native(world_id, center, angle, half_extents, query, out_buf, buf_len);
+            return acacia_physics2d_overlap_box_native(world_id, center, half_extents, angle, query, out_buf, buf_len);
         }
         finally
         {
