@@ -11,7 +11,7 @@ use glam::{Quat, Vec3};
 use crate::backend::PhysicsBackend3D;
 use crate::components::{Collider3D, ColliderProps3D, Joint3D, Rigidbody3D};
 use crate::events::{CollisionEvent3D, JointBrokenEvent3D, TriggerEvent3D};
-use crate::queries::{PhysicsOverlap3D, PhysicsHit3D, PhysicsQueryFilter3D, QueryShape3D};
+use crate::queries::{PhysicsHit3D, PhysicsOverlap3D, PhysicsQueryFilter3D, QueryShape3D};
 use crate::resources::config::PhysicsConfig3D;
 use crate::resources::force_buffer::ForceEntry3D;
 

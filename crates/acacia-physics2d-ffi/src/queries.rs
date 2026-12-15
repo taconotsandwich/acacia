@@ -1,7 +1,9 @@
 use acacia_core::Entity;
 use acacia_ecs::World;
 use acacia_physics2d::components::WorldId2D;
-use acacia_physics2d::queries::{PhysicsOverlap2D, PhysicsHit2D, PhysicsQueryFilter2D, QueryShape2D, QueryTriggerMode2D};
+use acacia_physics2d::queries::{
+    PhysicsHit2D, PhysicsOverlap2D, PhysicsQueryFilter2D, QueryShape2D, QueryTriggerMode2D,
+};
 use acacia_physics2d::resources::{PhysicsWorld2D, PhysicsWorlds2D};
 use acacia_scripting_core::abi::{ArgError, Out, out_slice, write_iter};
 use acacia_scripting_core::error_buffer::set_last_error;

@@ -24,7 +24,7 @@ use hashbrown::HashMap;
 use crate::backend::PhysicsBackend2D;
 use crate::components::{Collider2D, ColliderProps2D, Joint2D, Rigidbody2D, WorldId2D};
 use crate::events::{CollisionEvent2D, JointBrokenEvent2D, TriggerEvent2D};
-use crate::queries::{PhysicsOverlap2D, PhysicsHit2D, PhysicsQueryFilter2D, QueryShape2D};
+use crate::queries::{PhysicsHit2D, PhysicsOverlap2D, PhysicsQueryFilter2D, QueryShape2D};
 use crate::resources::force_buffer::ForceEntry2D;
 
 /// Factory that mints a fresh backend for a newly-created world, seeded with the

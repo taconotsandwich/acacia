@@ -5,7 +5,7 @@ use acacia_ecs::WorldTransform3D;
 use acacia_physics_rapier::dim3::{
     body_type_to_rapier, isometry_from_rapier, isometry_to_rapier, quat_to_rapier, vec3_from_rapier, vec3_to_rapier,
 };
-use acacia_physics3d::queries::{PhysicsOverlap3D, PhysicsHit3D, PhysicsQueryFilter3D, QueryShape3D};
+use acacia_physics3d::queries::{PhysicsHit3D, PhysicsOverlap3D, PhysicsQueryFilter3D, QueryShape3D};
 use acacia_physics3d::{
     Collider3D as EcsCollider, ColliderProps3D, CollisionEvent3D, ForceEntry3D, Joint3D, PhysicsBackend3D,
     PhysicsConfig3D, Rigidbody3D, TriggerEvent3D,

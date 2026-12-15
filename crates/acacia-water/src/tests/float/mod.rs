@@ -53,7 +53,7 @@ fn float_bodies_converts_column_impulses_to_forces_divided_by_dt() {
     use acacia_core::Entity;
     use acacia_physics3d::backend::PhysicsBackend3D;
     use acacia_physics3d::events::{CollisionEvent3D, TriggerEvent3D};
-    use acacia_physics3d::queries::{PhysicsOverlap3D, PhysicsHit3D, PhysicsQueryFilter3D, QueryShape3D};
+    use acacia_physics3d::queries::{PhysicsHit3D, PhysicsOverlap3D, PhysicsQueryFilter3D, QueryShape3D};
     use acacia_physics3d::{
         Collider3D, ColliderProps3D, ForceBuffer3D, ForceEntry3D, Joint3D, PhysicsConfig3D, PhysicsWorld3D, Rigidbody3D,
     };

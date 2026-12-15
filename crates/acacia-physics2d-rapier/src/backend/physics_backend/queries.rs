@@ -1,5 +1,5 @@
 use acacia_physics_rapier::dim2::{pose_from_pos_angle, vec2_from_rapier};
-use acacia_physics2d::queries::{PhysicsOverlap2D, PhysicsHit2D, PhysicsQueryFilter2D, QueryShape2D};
+use acacia_physics2d::queries::{PhysicsHit2D, PhysicsOverlap2D, PhysicsQueryFilter2D, QueryShape2D};
 use glam::Vec2;
 use rapier2d::parry::query::ShapeCastOptions;
 use rapier2d::prelude::{Ball, Capsule, Cuboid, Ray, SharedShape};
@@ -162,7 +162,11 @@ pub(super) fn overlap_box(
         .collect()
 }
 
-pub(super) fn point_inside(backend: &RapierBackend2D, point: Vec2, query: PhysicsQueryFilter2D) -> Vec<PhysicsOverlap2D> {
+pub(super) fn point_inside(
+    backend: &RapierBackend2D,
+    point: Vec2,
+    query: PhysicsQueryFilter2D,
+) -> Vec<PhysicsOverlap2D> {
     let membership = RapierBackend2D::query_membership_predicate(query);
     let filter = backend.build_query_filter(query, &membership);
     let pipeline = backend.core.query_pipeline(filter);

@@ -16,7 +16,7 @@ use glam::Vec2;
 
 use crate::components::{Collider2D, ColliderProps2D, Joint2D, Rigidbody2D};
 use crate::events::{CollisionEvent2D, TriggerEvent2D};
-use crate::queries::{PhysicsOverlap2D, PhysicsHit2D, PhysicsQueryFilter2D, QueryShape2D};
+use crate::queries::{PhysicsHit2D, PhysicsOverlap2D, PhysicsQueryFilter2D, QueryShape2D};
 use crate::resources::force_buffer::ForceEntry2D;
 
 /// The neutral, object-safe contract a physics backend must satisfy to drive a

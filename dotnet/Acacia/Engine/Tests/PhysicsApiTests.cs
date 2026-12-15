@@ -52,7 +52,9 @@ public class PhysicsApiTests
 
         Assert.Equal(0x0000_0008u, query.LayerMaskValue);
         Assert.Equal(QueryTriggerMode2D.Only, query.TriggerMode);
-        Assert.Equal(QueryTriggerMode2D.Only, PhysicsGuards.RequireQueryTriggerMode2D(QueryTriggerMode2D.Only, nameof(query.TriggerMode)));
+        Assert.Equal(
+            QueryTriggerMode2D.Only,
+            PhysicsGuards.RequireQueryTriggerMode2D(QueryTriggerMode2D.Only, nameof(query.TriggerMode)));
     }
 
     [Fact]

@@ -102,7 +102,8 @@ fn query_2d_trigger_mode_only_hits_trigger_and_skips_solid() {
 
         let mut buf = [FfiEntity(0); 4];
         // SAFETY: `buf` has 4 writable slots.
-        let solid_count = unsafe { acacia_physics2d_point_inside(0, FfiVec2 { x: 3.0, y: 0.0 }, query, buf.as_mut_ptr(), 4) };
+        let solid_count =
+            unsafe { acacia_physics2d_point_inside(0, FfiVec2 { x: 3.0, y: 0.0 }, query, buf.as_mut_ptr(), 4) };
         assert_eq!(solid_count, 0);
 
         // SAFETY: `buf` has 4 writable slots.

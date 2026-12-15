@@ -4,8 +4,8 @@ use acacia_core::Entity;
 use acacia_ecs::WorldTransform3D;
 use acacia_physics3d::queries::PhysicsQueryFilter3D;
 use acacia_physics3d::{
-    Collider3D, ColliderProps3D, CollisionEvent3D, ForceEntry3D, Joint3D, PhysicsOverlap3D, PhysicsBackend3D,
-    PhysicsConfig3D, PhysicsHit3D, QueryShape3D, Rigidbody3D, TriggerEvent3D,
+    Collider3D, ColliderProps3D, CollisionEvent3D, ForceEntry3D, Joint3D, PhysicsBackend3D, PhysicsConfig3D,
+    PhysicsHit3D, PhysicsOverlap3D, QueryShape3D, Rigidbody3D, TriggerEvent3D,
 };
 use glam::{Quat, Vec3};
 

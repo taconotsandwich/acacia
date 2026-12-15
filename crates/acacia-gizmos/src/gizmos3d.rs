@@ -9,9 +9,7 @@ use crate::recorder::{
     style_with_duration, style_with_group, style_with_join, style_with_line_style, style_with_line_width,
 };
 use crate::stream::{GizmoBatchTransform, GizmoPrimitiveBatch};
-use crate::style::{
-    GizmoCap, GizmoDepthMode, GizmoGroup, GizmoLineJoin, GizmoLineStyle, GizmoMarkerShape, GizmoStyle,
-};
+use crate::style::{GizmoCap, GizmoDepthMode, GizmoGroup, GizmoLineJoin, GizmoLineStyle, GizmoMarkerShape, GizmoStyle};
 use crate::tessellate::{self, TessellateTarget};
 
 define_gizmo_scope!(

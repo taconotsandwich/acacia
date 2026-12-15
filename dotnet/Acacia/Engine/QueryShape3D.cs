@@ -35,7 +35,10 @@ public readonly struct QueryShape3D : IEquatable<QueryShape3D>
         return new(KindBox, halfExtents.X, halfExtents.Y, halfExtents.Z);
     }
 
-    /// <summary>Create a Y-aligned capsule query shape with non-negative <paramref name="halfHeight"/> and positive <paramref name="radius"/>.</summary>
+    /// <summary>
+    /// Create a Y-aligned capsule query shape with non-negative <paramref name="halfHeight"/>
+    /// and positive <paramref name="radius"/>.
+    /// </summary>
     public static QueryShape3D Capsule(float halfHeight, float radius) =>
         new(
             KindCapsule,

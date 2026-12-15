@@ -1,5 +1,7 @@
 use acacia_physics_rapier::dim3::{RapierCore, isometry_to_rapier, vec3_from_rapier, vec3_to_rapier};
-use acacia_physics3d::queries::{PhysicsOverlap3D, PhysicsHit3D, PhysicsQueryFilter3D, QueryShape3D, QueryTriggerMode3D};
+use acacia_physics3d::queries::{
+    PhysicsHit3D, PhysicsOverlap3D, PhysicsQueryFilter3D, QueryShape3D, QueryTriggerMode3D,
+};
 use glam::{Quat, Vec3};
 use rapier3d::prelude::*;
 
@@ -158,7 +160,12 @@ impl RapierBackend3D {
             .depenetrate_bvh(&rapier_shape, &shape_pos, origin, skin_width, filter)
     }
 
-    fn overlap_shape_with(&self, shape_pos: Pose, shape: &dyn Shape, query: PhysicsQueryFilter3D) -> Vec<PhysicsOverlap3D> {
+    fn overlap_shape_with(
+        &self,
+        shape_pos: Pose,
+        shape: &dyn Shape,
+        query: PhysicsQueryFilter3D,
+    ) -> Vec<PhysicsOverlap3D> {
         let membership = Self::query_membership_predicate(query.layers.unwrap_or(u32::MAX));
         let filter = self.make_query_filter(query, &membership);
         let query_pipeline = self.core.query_pipeline(filter);

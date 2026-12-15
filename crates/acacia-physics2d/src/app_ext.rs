@@ -10,7 +10,7 @@ use glam::Vec2;
 use hashbrown::HashMap;
 
 use crate::components::WorldId2D;
-use crate::queries::{PhysicsOverlap2D, PhysicsHit2D, PhysicsQueryFilter2D, QueryShape2D};
+use crate::queries::{PhysicsHit2D, PhysicsOverlap2D, PhysicsQueryFilter2D, QueryShape2D};
 use crate::resources::{ForceBuffer2D, ForceEntry2D, PhysicsConfig2D, PhysicsWorlds2D, SimulationMode2D};
 use crate::systems;
 
@@ -106,7 +106,12 @@ pub trait AppQueriesExt2D {
         query: PhysicsQueryFilter2D,
     ) -> Vec<PhysicsOverlap2D>;
 
-    fn physics_2d_point_inside(&self, world: WorldId2D, point: Vec2, query: PhysicsQueryFilter2D) -> Vec<PhysicsOverlap2D>;
+    fn physics_2d_point_inside(
+        &self,
+        world: WorldId2D,
+        point: Vec2,
+        query: PhysicsQueryFilter2D,
+    ) -> Vec<PhysicsOverlap2D>;
 }
 
 impl AppQueriesExt2D for acacia_app::App {
@@ -182,7 +187,12 @@ impl AppQueriesExt2D for acacia_app::App {
         }
     }
 
-    fn physics_2d_point_inside(&self, world: WorldId2D, point: Vec2, query: PhysicsQueryFilter2D) -> Vec<PhysicsOverlap2D> {
+    fn physics_2d_point_inside(
+        &self,
+        world: WorldId2D,
+        point: Vec2,
+        query: PhysicsQueryFilter2D,
+    ) -> Vec<PhysicsOverlap2D> {
         let worlds = self.world.resource::<PhysicsWorlds2D>();
         match worlds.get(world) {
             Some(w) => w.point_inside(point, query),

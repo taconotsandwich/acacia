@@ -2,14 +2,12 @@ use acacia_ecs::WorldTransform3D;
 use acacia_ecs::world::World;
 use acacia_physics3d::{Collider3D, ColliderProps3D, PhysicsConfig3D, PhysicsWorld3D, Rigidbody3D};
 use acacia_physics3d_ffi::ffi_types::{
-    FfiPhysicsQueryFfi as FfiPhysicsQuery, FfiQueryShape3DFfi as FfiQueryShape3D,
-    FfiRaycastHitFfi as FfiRaycastHit,
+    FfiPhysicsQueryFfi as FfiPhysicsQuery, FfiQueryShape3DFfi as FfiQueryShape3D, FfiRaycastHitFfi as FfiRaycastHit,
 };
 use acacia_physics3d_ffi::physics_query::{
     acacia_physics3d_boxcast, acacia_physics3d_capsulecast, acacia_physics3d_depenetration,
     acacia_physics3d_get_gravity, acacia_physics3d_overlap_box, acacia_physics3d_overlap_sphere,
-    acacia_physics3d_point_inside, acacia_physics3d_raycast, acacia_physics3d_raycast_all,
-    acacia_physics3d_spherecast,
+    acacia_physics3d_point_inside, acacia_physics3d_raycast, acacia_physics3d_raycast_all, acacia_physics3d_spherecast,
 };
 use acacia_physics3d_rapier::RapierBackend3D;
 

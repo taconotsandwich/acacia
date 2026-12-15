@@ -6,7 +6,7 @@ use acacia_physics_rapier::dim2::{body_type_to_rapier, pos_angle_from_pose, pose
 use acacia_physics2d::backend::PhysicsBackend2D;
 use acacia_physics2d::components::{Collider2D, ColliderProps2D, Joint2D, Rigidbody2D};
 use acacia_physics2d::events::{CollisionEvent2D, TriggerEvent2D};
-use acacia_physics2d::queries::{PhysicsOverlap2D, PhysicsHit2D, PhysicsQueryFilter2D, QueryShape2D};
+use acacia_physics2d::queries::{PhysicsHit2D, PhysicsOverlap2D, PhysicsQueryFilter2D, QueryShape2D};
 use acacia_physics2d::resources::force_buffer::ForceEntry2D;
 use glam::Vec2;
 use smallvec::SmallVec;
