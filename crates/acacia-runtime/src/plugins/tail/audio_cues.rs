@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use acacia_app::App;
 use acacia_audio::{
-    AudioClip, AudioConfig, AudioEventDefinition, AudioEvents, AudioState, PlayOptions, Quantization,
+    AudioClip, AudioConfig, AudioEventDefinition, AudioEvents, AudioPlayOptions, AudioState, Quantization,
     source_graph::{SourceGraphDefinition, SourceGraphOptions},
 };
 use acacia_core::{Asset, AssetId};
@@ -121,9 +121,9 @@ fn play_clip(world: &World, clip: &AudioClip, volume: f32) {
     let Some(mut state) = resources.borrow_mut::<AudioState>() else {
         return;
     };
-    let options = PlayOptions {
+    let options = AudioPlayOptions {
         volume,
-        ..PlayOptions::default()
+        ..AudioPlayOptions::default()
     };
     if let Err(err) = state.play(clip, &options) {
         tracing::debug!("UI audio cue clip playback skipped: {err}");
@@ -153,9 +153,9 @@ fn play_graph(
     }) else {
         return;
     };
-    let play_options = PlayOptions {
+    let play_options = AudioPlayOptions {
         volume,
-        ..PlayOptions::default()
+        ..AudioPlayOptions::default()
     };
     if let Err(err) = state.play(&prepared, &play_options) {
         tracing::debug!("UI audio cue source graph playback skipped: {err}");

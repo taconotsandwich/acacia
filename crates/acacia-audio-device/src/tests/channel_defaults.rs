@@ -8,7 +8,7 @@ use acacia_audio_core::channels::SpeakerLayout;
 use acacia_audio_core::clip::AudioClip;
 use acacia_audio_mixer::command::VoiceStart;
 use acacia_audio_mixer::config::AudioConfig;
-use acacia_audio_mixer::state::options::PlayOptions;
+use acacia_audio_mixer::state::options::AudioPlayOptions;
 use acacia_audio_pcm::push::AudioPcmStreamOptions;
 use acacia_audio_source_graph::GraphPin;
 use acacia_audio_source_graph::SourceGraphOptions;
@@ -49,9 +49,9 @@ fn graph_clip_nodes_normalize_speaker_order_before_graph_processing() {
                     |_| Some(std::sync::Arc::new(source.clone())),
                 )
                 .unwrap();
-            audio.play(&graph, &PlayOptions::default()).unwrap();
+            audio.play(&graph, &AudioPlayOptions::default()).unwrap();
         } else {
-            audio.play(&source, &PlayOptions::default()).unwrap();
+            audio.play(&source, &AudioPlayOptions::default()).unwrap();
         }
         let mut output = [0.0; 128];
         render(&mut mixer, &rx, &mut output);
@@ -70,7 +70,7 @@ fn clearing_a_custom_matrix_restores_the_layout_captured_at_start() {
     let mut source = AudioClip::buffered(input.repeat(256).into(), 48_000, 6, 256, 0.0)
         .with_speaker_layout(SpeakerLayout::surround_5_1())
         .unwrap();
-    let voice = audio.play(&source, &PlayOptions::default()).unwrap();
+    let voice = audio.play(&source, &AudioPlayOptions::default()).unwrap();
     let monitor = audio.voice_monitor(voice).unwrap();
     let half = std::f32::consts::FRAC_1_SQRT_2;
     let expected = [(0.1 + 0.08 * half) * half, (0.2 + 0.12 * half) * half];
@@ -114,7 +114,7 @@ fn reordered_clip_layouts_survive_resampling_and_time_stretch() {
                 audio
                     .play(
                         &source,
-                        &PlayOptions {
+                        &AudioPlayOptions {
                             time_stretch: TimeStretchOptions {
                                 tempo,
                                 ..Default::default()
@@ -156,7 +156,7 @@ fn mono_clip_pcm_and_generators_route_to_the_configured_center_speaker() {
         let mut writer = None;
         match kind {
             0 => {
-                audio.play(&clip(1, 48_000), &PlayOptions::default()).unwrap();
+                audio.play(&clip(1, 48_000), &AudioPlayOptions::default()).unwrap();
             }
             1 => {
                 let mut pcm = audio
@@ -173,7 +173,7 @@ fn mono_clip_pcm_and_generators_route_to_the_configured_center_speaker() {
             }
             2 => {
                 audio
-                    .play_oscillator(OscillatorOptions::default(), &PlayOptions::default())
+                    .play_oscillator(OscillatorOptions::default(), &AudioPlayOptions::default())
                     .unwrap();
             }
             _ => {
@@ -195,7 +195,7 @@ fn mono_clip_pcm_and_generators_route_to_the_configured_center_speaker() {
                         |_| None,
                     )
                     .unwrap();
-                audio.play(&graph, &PlayOptions::default()).unwrap();
+                audio.play(&graph, &AudioPlayOptions::default()).unwrap();
             }
         }
         let mut output = [0.0; 384];
@@ -254,6 +254,6 @@ fn invalid_default_layout_matrices_are_rejected_even_with_a_valid_override() {
     let (mut audio, _, rx) = engine(8);
     let mut source = clip(2, 48_000);
     std::sync::Arc::make_mut(&mut source.metadata).speaker_layout = Some(SpeakerLayout::mono());
-    assert!(audio.play(&source, &PlayOptions::default()).is_err());
+    assert!(audio.play(&source, &AudioPlayOptions::default()).is_err());
     assert!(rx.is_empty());
 }

@@ -1,7 +1,7 @@
 use super::*;
 use crate::command_capture::AudioCommandReplay;
 use acacia_audio_capture_api::AudioCheckpointStatus;
-use acacia_audio_mixer::state::options::PlayOptions;
+use acacia_audio_mixer::state::options::AudioPlayOptions;
 use acacia_audio_source_graph::GraphInputDisposition;
 use acacia_audio_source_graph::GraphValue;
 use acacia_audio_source_graph::runtime::replacement::GraphVoice;
@@ -78,7 +78,7 @@ fn command_capture_checkpoint_merges_existing_and_recorded_graph_controls_in_app
                 .audio
                 .play(
                     &source,
-                    &PlayOptions {
+                    &AudioPlayOptions {
                         start_at: scheduled.then_some(100.into()),
                         ..Default::default()
                     },
@@ -136,7 +136,7 @@ fn command_capture_checkpoint_merges_existing_and_recorded_graph_controls_in_app
 fn command_capture_checkpoint_keeps_full_control_queue_credits_and_prior_capture_receipts() {
     let mut run = Run::new();
     let source = graphs::graph(0.5, "gain", 2);
-    let voice = run.audio.play(&source, &PlayOptions::default()).unwrap();
+    let voice = run.audio.play(&source, &AudioPlayOptions::default()).unwrap();
     run.render(7);
     let first = run.audio.capture_commands(Default::default()).unwrap();
     run.audio
@@ -178,7 +178,7 @@ fn command_capture_checkpoint_deduplicates_queued_and_discarded_controls() {
         let mut run = Run::new();
         let voice = run
             .audio
-            .play(&graphs::graph(0.5, "gain", 4), &PlayOptions::default())
+            .play(&graphs::graph(0.5, "gain", 4), &AudioPlayOptions::default())
             .unwrap();
         run.render(7);
         let capture = run.audio.capture_commands(Default::default()).unwrap();
@@ -240,7 +240,7 @@ fn command_capture_rejects_conflicting_pending_input_identity_and_missing_order(
     let mut run = Run::new();
     let voice = run
         .audio
-        .play(&graphs::graph(0.5, "gain", 4), &PlayOptions::default())
+        .play(&graphs::graph(0.5, "gain", 4), &AudioPlayOptions::default())
         .unwrap();
     run.render(7);
     let capture = run.audio.capture_commands(Default::default()).unwrap();

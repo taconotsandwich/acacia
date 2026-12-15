@@ -3,7 +3,7 @@ use acacia_audio_core::AudioRenderState;
 use acacia_audio_core::ConcurrencyOptions;
 use acacia_audio_core::clip::AudioClip;
 use acacia_audio_mixer::command::DuckingRamp;
-use acacia_audio_mixer::state::options::PlayOptions;
+use acacia_audio_mixer::state::options::AudioPlayOptions;
 use acacia_audio_mixer::{event::virtual_behavior::VirtualBehavior, event::virtual_behavior::VirtualSettings};
 use std::f32::consts::FRAC_1_SQRT_2;
 
@@ -13,10 +13,10 @@ mod streams;
 const FRAMES: usize = 4_800;
 const RAMP: usize = 96;
 
-struct WithVirtual(PlayOptions, VirtualSettings);
+struct WithVirtual(AudioPlayOptions, VirtualSettings);
 
-impl std::borrow::Borrow<PlayOptions> for WithVirtual {
-    fn borrow(&self) -> &PlayOptions {
+impl std::borrow::Borrow<AudioPlayOptions> for WithVirtual {
+    fn borrow(&self) -> &AudioPlayOptions {
         &self.0
     }
 }
@@ -56,14 +56,14 @@ fn ramp_clip() -> AudioClip {
     )
 }
 
-fn low_priority() -> PlayOptions {
-    PlayOptions {
+fn low_priority() -> AudioPlayOptions {
+    AudioPlayOptions {
         priority: 1,
         ..Default::default()
     }
 }
 
-fn play(h: &mut Harness, options: PlayOptions, settings: VirtualSettings) -> VoiceId {
+fn play(h: &mut Harness, options: AudioPlayOptions, settings: VirtualSettings) -> VoiceId {
     h.audio
         .play_event_voice(
             &ramp_clip(),
@@ -202,7 +202,7 @@ fn kill_ends_a_voice_that_loses_its_slot_for_good() {
 #[test]
 fn kill_spares_a_protected_voice_which_stays_virtual() {
     let mut h = Harness::new(1, 4);
-    let options = PlayOptions {
+    let options = AudioPlayOptions {
         priority: 1,
         concurrency: ConcurrencyOptions {
             protected: true,
@@ -270,7 +270,7 @@ fn a_voice_on_a_paused_bus_neither_dies_nor_rewinds() {
 #[test]
 fn threshold_virtualizes_with_spare_slots_and_returns_when_volume_rises() {
     let mut h = Harness::new(4, 4);
-    let quiet = PlayOptions {
+    let quiet = AudioPlayOptions {
         volume: 0.05,
         looping: true,
         ..Default::default()
@@ -308,7 +308,7 @@ fn threshold_virtualizes_with_spare_slots_and_returns_when_volume_rises() {
 #[test]
 fn a_threshold_just_under_the_volume_stays_physical() {
     let mut h = Harness::new(4, 4);
-    let options = PlayOptions {
+    let options = AudioPlayOptions {
         volume: 0.5,
         ..Default::default()
     };
@@ -322,7 +322,11 @@ fn a_threshold_just_under_the_volume_stays_physical() {
 #[test]
 fn kill_ends_a_voice_under_its_threshold_with_slots_spare() {
     let mut h = Harness::new(4, 4);
-    let voice = play(&mut h, PlayOptions::default(), threshold(VirtualBehavior::Kill, -20.0));
+    let voice = play(
+        &mut h,
+        AudioPlayOptions::default(),
+        threshold(VirtualBehavior::Kill, -20.0),
+    );
     let monitor = h.audio.voice_monitor(voice).unwrap();
     h.render(16);
     assert_eq!(monitor.read().state, AudioRenderState::Playing);
@@ -354,7 +358,7 @@ fn default_settings_render_exactly_like_plain_play_through_a_virtual_cycle() {
 #[test]
 fn every_behavior_leaves_and_returns_without_allocating() {
     let mut h = Harness::new(4, 8);
-    let looping = PlayOptions {
+    let looping = AudioPlayOptions {
         priority: 1,
         looping: true,
         ..Default::default()

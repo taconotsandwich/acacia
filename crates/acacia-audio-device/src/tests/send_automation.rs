@@ -5,7 +5,9 @@ use acacia_audio_clock::SendTap;
 
 use acacia_audio_clock::{AutomationHandle, AutomationPoint, ClockAutomationTarget};
 use acacia_audio_core::{AudioError, BusId, VoiceId, clip::AudioClip};
-use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, config::BusConfig, state::options::PlayOptions};
+use acacia_audio_mixer::{
+    command::AudioCommand, config::AudioConfig, config::BusConfig, state::options::AudioPlayOptions,
+};
 use acacia_audio_voice::{
     voice::modulation::LfoWaveform, voice::modulation::Modulator, voice::modulation::ModulatorSource,
     voice::preset::AudioPreset, voice::routing::VoiceSend,
@@ -56,7 +58,7 @@ impl Harness {
         let voice = state
             .play(
                 &clip,
-                &PlayOptions {
+                &AudioPlayOptions {
                     bus: BusId(11),
                     volume: 0.5,
                     looping: true,

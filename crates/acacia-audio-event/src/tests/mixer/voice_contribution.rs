@@ -12,7 +12,7 @@ use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::mixer::state::delivery::MixerDeliveryInternal;
 use acacia_audio_mixer::{
     command::AudioCommand, command::VoiceStart, config::AudioConfig, config::BusConfig, schema::hdr::HdrConfig,
-    schema::hdr::HdrReleaseMode, state::options::PlayOptions,
+    schema::hdr::HdrReleaseMode, state::options::AudioPlayOptions,
 };
 use acacia_audio_spatial::spatial::listeners::AudioListener;
 use acacia_audio_voice::voice::monitor::VoiceMonitorInternal;
@@ -73,7 +73,7 @@ impl Mix {
         output
     }
 
-    fn hold(&mut self, level: f32, options: PlayOptions) -> VoiceId {
+    fn hold(&mut self, level: f32, options: AudioPlayOptions) -> VoiceId {
         let clip = AudioClip::buffered(
             Arc::from([level; BLOCK]),
             48_000,
@@ -84,7 +84,7 @@ impl Mix {
         self.audio
             .play(
                 &clip,
-                &PlayOptions {
+                &AudioPlayOptions {
                     looping: true,
                     ..options
                 },
@@ -170,7 +170,7 @@ fn volume_moves_the_gain_and_the_meter_together() {
     let mut mix = Mix::new();
     let voice = mix.hold(
         0.5,
-        PlayOptions {
+        AudioPlayOptions {
             volume: 0.25,
             ..Default::default()
         },
@@ -190,7 +190,7 @@ fn a_hard_pan_keeps_the_gain_and_the_rms_and_raises_the_peak() {
     let mut mix = Mix::new();
     let voice = mix.hold(
         0.5,
-        PlayOptions {
+        AudioPlayOptions {
             pan: -1.0,
             ..Default::default()
         },
@@ -231,7 +231,7 @@ fn a_lone_voice_reads_what_its_bus_reads_at_any_block_size() {
             .audio
             .play(
                 &clip,
-                &PlayOptions {
+                &AudioPlayOptions {
                     looping: true,
                     ..Default::default()
                 },
@@ -350,7 +350,7 @@ fn a_virtual_voice_reads_zero_and_its_level_again_on_return() {
     });
     let low = mix.hold(
         0.5,
-        PlayOptions {
+        AudioPlayOptions {
             priority: 1,
             ..Default::default()
         },
@@ -361,7 +361,7 @@ fn a_virtual_voice_reads_zero_and_its_level_again_on_return() {
 
     let high = mix.hold(
         0.25,
-        PlayOptions {
+        AudioPlayOptions {
             priority: 255,
             ..Default::default()
         },
@@ -409,7 +409,7 @@ fn a_voice_on_a_paused_bus_reads_zero() {
     let sfx = mix.mixer.find_bus("Sfx").unwrap();
     let held = mix.hold(
         0.5,
-        PlayOptions {
+        AudioPlayOptions {
             bus: sfx,
             ..Default::default()
         },
@@ -450,7 +450,7 @@ fn the_bus_path_climbs_from_the_voice_bus_to_master() {
     });
     let stems = mix.mixer.find_bus("Music/Stems").unwrap();
     let duck = mix.mixer.find_bus("Duck").unwrap();
-    let on = |bus| PlayOptions {
+    let on = |bus| AudioPlayOptions {
         bus,
         ..Default::default()
     };
@@ -544,7 +544,7 @@ fn metering_allocates_nothing_on_the_render_path() {
         .map(|priority| {
             mix.hold(
                 0.5,
-                PlayOptions {
+                AudioPlayOptions {
                     priority,
                     ..Default::default()
                 },

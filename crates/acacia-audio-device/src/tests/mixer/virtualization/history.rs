@@ -4,7 +4,7 @@ use acacia_audio_core::AudioRenderState;
 use acacia_audio_core::clip::AudioClip;
 use acacia_audio_effects::dsp::DspEffectConfig;
 use acacia_audio_mixer::config::AudioConfig;
-use acacia_audio_mixer::state::options::PlayOptions;
+use acacia_audio_mixer::state::options::AudioPlayOptions;
 use acacia_audio_pcm::push::AudioPcmStreamOptions;
 use acacia_audio_spatial::{SpatialParams, spatial::hrtf::HrtfSpatializer};
 use acacia_audio_voice::voice::monitor::VoiceStatus;
@@ -33,7 +33,7 @@ fn delayed_voice(h: &mut Harness, frames: usize) -> VoiceId {
         .audio
         .play(
             &impulse_clip(frames),
-            &PlayOptions {
+            &AudioPlayOptions {
                 priority: 1,
                 ..Default::default()
             },
@@ -129,7 +129,7 @@ fn custom_spatializer_history_is_reset_once_when_demoted() {
         .audio
         .play(
             &impulse_clip(128),
-            &PlayOptions {
+            &AudioPlayOptions {
                 priority: 1,
                 spatializer: Some("delayed".into()),
                 ..Default::default()
@@ -176,7 +176,7 @@ fn promotion_clears_compensation_history_even_if_the_intervening_voice_starves()
     h.audio
         .play(
             &impulse_clip(128),
-            &PlayOptions {
+            &AudioPlayOptions {
                 priority: 1,
                 ..Default::default()
             },

@@ -14,7 +14,7 @@ use acacia_audio_core::AudioRenderState;
 use acacia_audio_core::{AudioClip, VoiceId};
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::{
-    command::AudioCommand, command::VoiceStart, config::AudioConfig, state::options::PlayOptions,
+    command::AudioCommand, command::VoiceStart, config::AudioConfig, state::options::AudioPlayOptions,
 };
 use acacia_audio_voice::{voice::monitor::VoiceMonitor, voice::source::VoiceState};
 
@@ -69,7 +69,7 @@ fn completion_frees_game_side_capacity_and_retained_monitor_survives() {
     let (sender, receiver) = crossbeam_channel::bounded(8);
     let mut state = AudioState::new(sender, &config);
     let clip = AudioClip::buffered(Arc::from([0.5; 5]), 48_000, 1, 5, 0.0);
-    let first = state.play(&clip, &PlayOptions::default()).unwrap();
+    let first = state.play(&clip, &AudioPlayOptions::default()).unwrap();
     let monitor = state.voice_monitor(first).unwrap();
     assert_eq!(monitor.read().state, AudioRenderState::Pending);
     engine.apply_command(receiver.recv().unwrap()).unwrap();
@@ -79,7 +79,7 @@ fn completion_frees_game_side_capacity_and_retained_monitor_survives() {
     assert_eq!(state.voice_pool.virtual_count(), 0);
     assert!(state.voice_monitor(first).is_none());
     assert_eq!(monitor.read().state, AudioRenderState::Finished);
-    assert!(state.play(&clip, &PlayOptions::default()).is_ok());
+    assert!(state.play(&clip, &AudioPlayOptions::default()).is_ok());
 }
 
 #[test]
@@ -175,8 +175,8 @@ fn failed_enqueue_does_not_retain_a_monitor_or_consume_capacity() {
     let (sender, receiver) = crossbeam_channel::bounded(1);
     let mut state = AudioState::new(sender, &AudioConfig::default());
     let clip = AudioClip::buffered(Arc::from([0.0]), 48_000, 1, 1, 0.0);
-    let first = state.play(&clip, &PlayOptions::default()).unwrap();
-    assert!(state.play(&clip, &PlayOptions::default()).is_err());
+    let first = state.play(&clip, &AudioPlayOptions::default()).unwrap();
+    assert!(state.play(&clip, &AudioPlayOptions::default()).is_err());
     assert_eq!(state.voice_pool.virtual_count(), 1);
     assert!(state.voice_monitor(first).is_some());
     assert!(state.voice_monitor(VoiceId(first.0 + 1)).is_none());

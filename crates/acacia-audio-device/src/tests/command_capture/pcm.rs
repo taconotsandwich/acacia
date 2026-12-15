@@ -7,7 +7,7 @@ use acacia_audio_capture_api::AudioCheckpointStatus;
 use acacia_audio_capture_api::AudioCommandCaptureOptions;
 use acacia_audio_capture_api::RecordedAnalyzerEvent;
 use acacia_audio_mixer::config::AudioConfig;
-use acacia_audio_mixer::state::options::PlayOptions;
+use acacia_audio_mixer::state::options::AudioPlayOptions;
 use acacia_audio_pcm::{AudioPcmFormat, AudioPcmOptions, AudioPcmRead, AudioPcmStatus, AudioPcmSubscription};
 
 use super::*;
@@ -62,7 +62,7 @@ fn voice(run: &mut Run, capacity: u32) -> (VoiceId, AudioPcmSubscription) {
         .audio
         .play(
             &clip(),
-            &PlayOptions {
+            &AudioPlayOptions {
                 looping: true,
                 ..Default::default()
             },
@@ -305,7 +305,7 @@ fn command_capture_replays_pcm_readers_closed_before_writing_or_by_format_change
                 analyzer: Some(Box::new(tap)),
             })
             .unwrap();
-        run.audio.play(&clip(), &PlayOptions::default()).unwrap();
+        run.audio.play(&clip(), &AudioPlayOptions::default()).unwrap();
         if !format_change {
             reader.stop();
         }

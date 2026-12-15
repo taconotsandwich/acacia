@@ -131,7 +131,7 @@ fn authored_fade_shape_crosses_play_options_and_invalid_values_fail() {
     assert!(resolve(&options).is_err());
 
     // Without the flag the fade fields are neither read nor checked.
-    let unset = PlayOptions::default().fade_in;
+    let unset = AudioPlayOptions::default().fade_in;
     options.flags = 0;
     assert_eq!(resolve(&options).unwrap().fade_in, unset);
     options.fade_in_shape = 3;

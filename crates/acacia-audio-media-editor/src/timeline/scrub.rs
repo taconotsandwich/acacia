@@ -16,8 +16,8 @@ use std::time::{Duration, Instant};
 
 use acacia_app::App;
 use acacia_audio::{
-    AudioClip, AudioClipLoadType, AudioConfig, AudioInspection, AudioMixer, AudioOutputMode, AudioState, Fade,
-    PlayOptions, VoiceId, VoiceState,
+    AudioClip, AudioClipLoadType, AudioConfig, AudioInspection, AudioMixer, AudioOutputMode, AudioPlayOptions,
+    AudioState, Fade, VoiceId, VoiceState,
 };
 use acacia_editor_rs::{EditorContext, EditorEventKind};
 
@@ -381,9 +381,9 @@ impl OpenSound {
         if let Some(voice) = self.voice.take() {
             state.stop(voice, CUT).map_err(|error| error.to_string())?;
         }
-        let options = PlayOptions {
+        let options = AudioPlayOptions {
             start_seconds: at,
-            ..PlayOptions::default()
+            ..AudioPlayOptions::default()
         };
         let voice = state.play(&self.clip, &options).map_err(|error| error.to_string())?;
         self.voice = Some(voice);

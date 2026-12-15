@@ -5,7 +5,7 @@ use acacia_audio_core::{BusId, VoiceId, clip::AudioClip};
 use acacia_audio_effects::{dsp::DspEffectConfig, dsp::DspEffectKind};
 #[cfg(test)]
 use acacia_audio_mixer::mixer::state::MixerEngine;
-use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::PlayOptions};
+use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::AudioPlayOptions};
 use acacia_audio_voice::{
     voice::modulation::LfoWaveform, voice::modulation::ModulationCombination, voice::modulation::ModulationTarget,
     voice::modulation::Modulator, voice::modulation::ModulatorSource, voice::preset::AudioPreset,
@@ -66,7 +66,7 @@ impl Harness {
         let voice = audio
             .play(
                 &clip,
-                &PlayOptions {
+                &AudioPlayOptions {
                     looping,
                     preset: Some(AudioPreset {
                         effects: effects.into_iter().map(Into::into).collect(),

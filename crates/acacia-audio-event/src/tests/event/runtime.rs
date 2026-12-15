@@ -11,7 +11,7 @@ use acacia_audio_clock::Quantization;
 #[cfg(test)]
 use acacia_audio_mixer::mixer::state::MixerEngine;
 #[cfg(feature = "dimension-3d")]
-use acacia_audio_mixer::state::options::Placement;
+use acacia_audio_mixer::state::options::AudioPlacement;
 use acacia_audio_mixer::{
     command::AudioCommand, config::AudioConfig, event::automation::Automation, event::automation::AutomationTarget,
     event::snapshot::SnapshotData,
@@ -405,7 +405,7 @@ fn scatterer_without_spread_starts_every_voice_at_the_event_position() {
         })))
         .unwrap();
     let at = glam::Vec3::new(2.0, 0.5, 0.0);
-    h.events.set_placement(id, Placement::At3D(at)).unwrap();
+    h.events.set_placement(id, AudioPlacement::At3D(at)).unwrap();
     h.events.start(id, Quantization::Immediate).unwrap();
     h.tick();
     let positions: Vec<_> = h
@@ -543,7 +543,7 @@ fn attached_event_follows_a_transform_without_an_audio_source_component() {
         .unwrap();
     let mut world = acacia_ecs::World::new();
     let entity = world.spawn();
-    h.events.set_placement(id, Placement::Attached3D(entity)).unwrap();
+    h.events.set_placement(id, AudioPlacement::Attached3D(entity)).unwrap();
     h.events.update_spatial(0.01, |_| Some(glam::Vec3::Z));
     h.events.start(id, Quantization::Immediate).unwrap();
     h.tick();
@@ -577,7 +577,9 @@ fn event_spatializer_overrides_the_runtime_default_and_survives_asset_roundtrip(
     event.spatializer = Some("event-pan".into());
     let event = AudioEventDefinition::from_value(acacia_binary::to_value(&event).unwrap()).unwrap();
     let id = h.events.create(Arc::new(event)).unwrap();
-    h.events.set_placement(id, Placement::At3D(glam::Vec3::NEG_X)).unwrap();
+    h.events
+        .set_placement(id, AudioPlacement::At3D(glam::Vec3::NEG_X))
+        .unwrap();
     h.events.start(id, Quantization::Immediate).unwrap();
     h.tick();
     let output = h.render(4);

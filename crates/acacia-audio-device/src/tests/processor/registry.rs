@@ -4,7 +4,7 @@ use acacia_audio_clock::Fade;
 use acacia_audio_core::AudioClip;
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::processor::registry::AudioProcessorKind;
-use acacia_audio_mixer::{config::AudioConfig, state::options::PlayOptions};
+use acacia_audio_mixer::{config::AudioConfig, state::options::AudioPlayOptions};
 use acacia_benchmark_support::audio_processor_fixture::{Counters, descriptor, parameters, spatial_descriptor};
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 use std::sync::{Arc, atomic::Ordering};
@@ -54,7 +54,7 @@ fn unregister_blocks_future_spatial_uses_but_preserves_queued_and_live_renderers
     let voice = audio
         .play(
             &clip,
-            &PlayOptions {
+            &AudioPlayOptions {
                 looping: true,
                 ..Default::default()
             },
@@ -73,7 +73,7 @@ fn unregister_blocks_future_spatial_uses_but_preserves_queued_and_live_renderers
         audio
             .play(
                 &clip,
-                &PlayOptions {
+                &AudioPlayOptions {
                     spatializer: Some("native".into()),
                     ..Default::default()
                 }
@@ -81,7 +81,7 @@ fn unregister_blocks_future_spatial_uses_but_preserves_queued_and_live_renderers
             .is_err()
     );
     // The removed default must fall back to the configured spatializer.
-    audio.play(&clip, &PlayOptions::default()).unwrap();
+    audio.play(&clip, &AudioPlayOptions::default()).unwrap();
     assert_eq!(
         counts.created.load(Ordering::Relaxed),
         acacia_audio_spatial::spatial::listeners::MAX_LISTENERS

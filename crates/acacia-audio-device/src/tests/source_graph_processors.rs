@@ -6,7 +6,7 @@ use crate::AudioPlayable;
 use crate::source_graph::SourceGraphDefinition;
 use crate::source_graph::SourceGraphNodeKind;
 use acacia_audio_effects::dsp::DspEffectConfig;
-use acacia_audio_mixer::state::options::PlayOptions;
+use acacia_audio_mixer::state::options::AudioPlayOptions;
 use acacia_audio_source_graph::GraphSignal;
 use acacia_audio_source_graph::GraphValue;
 use acacia_audio_voice::voice::granular::GranularOptions;
@@ -183,7 +183,7 @@ fn graph_convolution_reorders_named_impulses_and_preserves_tails() {
         audio
             .play(
                 &graph,
-                &PlayOptions {
+                &AudioPlayOptions {
                     mix_matrix: Some(ChannelMixMatrix::for_layouts(&output_layout, &output_layout)),
                     ..Default::default()
                 },
@@ -244,7 +244,7 @@ fn graph_clip_uses_the_same_resampler_as_clip_voices() {
                 audio
                     .play(
                         source,
-                        &PlayOptions {
+                        &AudioPlayOptions {
                             playback_rate,
                             looping: outputs.is_empty(),
                             ..Default::default()
@@ -358,7 +358,7 @@ fn graph_dsp_nodes_and_live_parameters_never_allocate_on_the_render_thread() {
             )
             .unwrap();
         let (mut audio, mut mixer, rx) = engine_channels(2);
-        let voice = audio.play(&program, &PlayOptions::default()).unwrap();
+        let voice = audio.play(&program, &AudioPlayOptions::default()).unwrap();
         audio
             .set_graph_value(
                 voice,
@@ -414,7 +414,7 @@ fn graph_granular_node_reuses_the_generator_and_releases_on_key_off() {
         )
         .unwrap();
     let (mut audio, mut mixer, rx) = engine_channels(2);
-    let voice = audio.play(&program, &PlayOptions::default()).unwrap();
+    let voice = audio.play(&program, &AudioPlayOptions::default()).unwrap();
     let mut expected = acacia_audio_voice::voice::granular::Granulator::new(
         &data,
         granular,

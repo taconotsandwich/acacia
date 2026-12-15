@@ -2,8 +2,8 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use acacia_audio::{
-    AudioClip, AudioClock, AudioConfig, AudioDevices, AudioEvents, AudioInput, AudioMixer, AudioNotice, AudioState,
-    BeatClock, BusId, DspEffectConfig, PlayOptions,
+    AudioClip, AudioClock, AudioConfig, AudioDevices, AudioEvents, AudioInput, AudioMixer, AudioNotice,
+    AudioPlayOptions, AudioState, BeatClock, BusId, DspEffectConfig,
 };
 use acacia_script_rs::{ScriptCtx, Update, script};
 
@@ -45,7 +45,9 @@ impl Update for AudioProbe {
         {
             let mut audio = cx.resource_mut::<AudioState>().expect("host audio state");
             let clip = AudioClip::buffered(Arc::from([0.5; 16]), 48_000, 1, 16, 0.0);
-            audio.play(&clip, &PlayOptions::default()).expect("script plays a clip");
+            audio
+                .play(&clip, &AudioPlayOptions::default())
+                .expect("script plays a clip");
         }
         {
             let mut mixer = cx.resource_mut::<AudioMixer>().expect("host audio mixer");

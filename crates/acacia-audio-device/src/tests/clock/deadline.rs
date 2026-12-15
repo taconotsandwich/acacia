@@ -7,7 +7,7 @@ use acacia_audio_core::AudioRenderState;
 use acacia_audio_core::{AudioError, AudioMemoryCategory, VoiceId, clip::AudioClip};
 #[cfg(test)]
 use acacia_audio_mixer::mixer::state::MixerEngine;
-use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::PlayOptions};
+use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::AudioPlayOptions};
 use acacia_benchmark_support::counting_alloc::{MemoryOperations, measure_memory_operations};
 use std::sync::Arc;
 
@@ -48,7 +48,7 @@ impl Harness {
         self.audio
             .play(
                 &clip,
-                &PlayOptions {
+                &AudioPlayOptions {
                     start_at: Some(at),
                     looping: true,
                     volume,

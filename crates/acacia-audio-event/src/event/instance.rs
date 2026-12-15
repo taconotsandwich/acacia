@@ -8,7 +8,7 @@ use acacia_audio_clock::Quantization;
 use acacia_audio_core::{AudioClip, AudioError, VoiceId};
 use acacia_audio_event_model::AudioEventDefinition;
 use acacia_audio_event_model::parameter_value::ParameterValue;
-use acacia_audio_mixer::state::options::Placement;
+use acacia_audio_mixer::state::options::AudioPlacement;
 use acacia_audio_mixer::{event::parameter::ParameterDefinition, event::parameter::ParameterFlags};
 use acacia_audio_voice::voice::monitor::VoiceMonitor;
 
@@ -42,7 +42,7 @@ pub(super) struct EventVoice {
     pub stop_sent: bool,
     pub key_off_sent: bool,
     pub dropped_markers: u64,
-    pub placement: Option<Placement>,
+    pub placement: Option<AudioPlacement>,
     pub offset: glam::Vec3,
 }
 
@@ -75,7 +75,7 @@ pub struct EventInstance {
     pub(super) retiring: acacia_audio_core::memory::vector::DspVec<EventVoice>,
     pub(super) volume: f32,
     pub(super) playback_rate: f32,
-    pub(super) placement: Option<Placement>,
+    pub(super) placement: Option<AudioPlacement>,
     pub(super) paused: bool,
     pub(super) released: bool,
     pub(super) key_off: bool,

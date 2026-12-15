@@ -1,5 +1,5 @@
 use acacia_app::App;
-use acacia_audio::{AudioClip, AudioConfig, AudioPlugin, AudioRenderState, AudioState, PlayOptions, Waveform};
+use acacia_audio::{AudioClip, AudioConfig, AudioPlayOptions, AudioPlugin, AudioRenderState, AudioState, Waveform};
 use acacia_audio_ffi::ffi_types::{FfiAudioVoiceMarker, FfiAudioVoiceStatus};
 use acacia_audio_ffi::*;
 use acacia_loader::AssetLoaderPlugin;
@@ -37,7 +37,7 @@ fn native_voice_state_and_retained_monitor_follow_virtual_promotion() {
     let low = audio
         .play(
             &clip,
-            &PlayOptions {
+            &AudioPlayOptions {
                 priority: 1,
                 ..Default::default()
             },
@@ -46,7 +46,7 @@ fn native_voice_state_and_retained_monitor_follow_virtual_promotion() {
     let high = audio
         .play(
             &clip,
-            &PlayOptions {
+            &AudioPlayOptions {
                 priority: 255,
                 ..Default::default()
             },
@@ -86,7 +86,7 @@ fn retained_monitors_keep_final_progress_and_markers_after_reconciliation() {
         .resource_mut::<AudioState>()
         .play(
             &clip,
-            &PlayOptions {
+            &AudioPlayOptions {
                 marker_positions: vec![0.0, 0.001],
                 ..Default::default()
             },
@@ -146,7 +146,7 @@ fn retained_monitor_reports_shutdown_and_rejects_missing_resources() {
     let clip = AudioClip::generated(Waveform::Sine, 440.0, 1.0, 48_000);
     let voice = world
         .resource_mut::<AudioState>()
-        .play(&clip, &PlayOptions::default())
+        .play(&clip, &AudioPlayOptions::default())
         .unwrap();
     let handle = enter_world(&mut world, |_| {
         assert_eq!(

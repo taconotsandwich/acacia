@@ -6,7 +6,7 @@ use acacia_audio_clock::{AudioClock, Fade};
 use acacia_audio_core::{AudioClip, AudioRenderState, VoiceId};
 use acacia_audio_device::AudioState;
 use acacia_audio_mixer::{
-    command::AudioCommand, command::VoiceStart, config::AudioConfig, state::options::PlayOptions,
+    command::AudioCommand, command::VoiceStart, config::AudioConfig, state::options::AudioPlayOptions,
 };
 use acacia_audio_voice::voice::source::VoiceSource;
 
@@ -93,7 +93,7 @@ fn an_update_forgets_a_voice_that_its_late_command_drain_stopped() {
     let mut app = offline_app();
     let clip = AudioClip::buffered(vec![0.25; 256].into(), 48_000, 1, 256, 256.0 / 48_000.0);
     let state = app.world.resource_mut::<AudioState>();
-    let voice = state.play(&clip, &PlayOptions::default()).unwrap();
+    let voice = state.play(&clip, &AudioPlayOptions::default()).unwrap();
     state.stop(voice, Fade::NONE).unwrap();
     let monitor = state.voice_monitor(voice).expect("a voice just played is tracked");
     assert_eq!(monitor.read().state, AudioRenderState::Pending);

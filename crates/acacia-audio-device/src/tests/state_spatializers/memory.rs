@@ -1,7 +1,7 @@
 use crate::*;
 
 use acacia_audio_core::{AudioError, AudioMemoryCategory, clip::AudioClip};
-use acacia_audio_mixer::{config::AudioConfig, state::options::PlayOptions};
+use acacia_audio_mixer::{config::AudioConfig, state::options::AudioPlayOptions};
 use acacia_benchmark_support::counting_alloc::{MemoryOperations, measure_memory_operations};
 use std::sync::{
     Arc,
@@ -79,7 +79,7 @@ fn spatializer_replacement_and_default_selection_keep_previous_state_on_budget_f
     memory.set_limit(None, u64::MAX).unwrap();
     let clip = AudioClip::buffered(Arc::from([1.0]), 48_000, 1, 1, 1.0 / 48_000.0);
     assert!(matches!(
-        audio.play(&clip, &PlayOptions::default()),
+        audio.play(&clip, &AudioPlayOptions::default()),
         Err(AudioError::InvalidClipMetadata)
     ));
     assert_eq!(

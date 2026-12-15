@@ -14,8 +14,8 @@ use std::time::Instant;
 
 use acacia_app::App;
 use acacia_audio::{
-    AudioClip, AudioClipLoadType, AudioConfig, AudioInspection, AudioMixer, AudioOutputMode, AudioState, PlayOptions,
-    TimeStretchOptions, VoiceId, VoiceState,
+    AudioClip, AudioClipLoadType, AudioConfig, AudioInspection, AudioMixer, AudioOutputMode, AudioPlayOptions,
+    AudioState, TimeStretchOptions, VoiceId, VoiceState,
 };
 
 /// The most frames to scan for the length of a stream that does not say.
@@ -280,13 +280,13 @@ impl Engine {
             .resource_mut::<AudioState>()
             .play(
                 &clip,
-                &PlayOptions {
+                &AudioPlayOptions {
                     start_seconds: settings.start,
                     looping: settings.looped.is_some(),
                     loop_region: settings.looped.as_ref().map(|seconds| selected.clip.frames_of(seconds)),
                     playback_rate: settings.rate,
                     time_stretch: settings.stretch,
-                    ..PlayOptions::default()
+                    ..AudioPlayOptions::default()
                 },
             )
             .map_err(|error| error.to_string())?;

@@ -1,4 +1,4 @@
-use acacia_audio::{AudioClip, AudioCommand, AudioState, PlayOptions, VoiceId};
+use acacia_audio::{AudioClip, AudioCommand, AudioPlayOptions, AudioState, VoiceId};
 use acacia_audio_ffi::{
     acacia_audio_voice_attach, acacia_audio_voice_key_off, acacia_audio_voice_set_position2d,
     acacia_audio_voice_set_position3d,
@@ -16,7 +16,7 @@ fn voice_attachment_can_change_dimension_and_return_to_a_fixed_position() {
     let clip = AudioClip::buffered(Arc::from([0.25; 480]), 48_000, 1, 480, 0.01);
     let voice = world
         .resource_mut::<AudioState>()
-        .play(&clip, &PlayOptions::default())
+        .play(&clip, &AudioPlayOptions::default())
         .unwrap();
     rx.recv().unwrap();
     enter_world(&mut world, |scope| {
@@ -79,7 +79,7 @@ fn invalid_placement_leaves_the_queue_and_attachment_unchanged() {
     let clip = AudioClip::buffered(Arc::from([0.25; 480]), 48_000, 1, 480, 0.01);
     let voice = world
         .resource_mut::<AudioState>()
-        .play(&clip, &PlayOptions::default())
+        .play(&clip, &AudioPlayOptions::default())
         .unwrap();
     rx.recv().unwrap();
     enter_world(&mut world, |scope| {

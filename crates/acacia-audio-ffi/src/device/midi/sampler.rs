@@ -9,7 +9,7 @@ use crate::ffi_types::{
 };
 use acacia_audio_core::VoiceId;
 use acacia_audio_device::AudioState;
-use acacia_audio_mixer::state::options::Placement;
+use acacia_audio_mixer::state::options::AudioPlacement;
 use acacia_scripting_core::FfiEntity;
 use acacia_scripting_core::abi::In;
 use acacia_scripting_core::ffi::access::read_resource;
@@ -25,7 +25,7 @@ unsafe fn play(
     timeline: u64,
     sampler: In<'_, FfiMidiSamplerOptions>,
     playback: Playback<'_>,
-    placement: Option<Placement>,
+    placement: Option<AudioPlacement>,
     out: Out<'_, u32>,
 ) -> StatusCode {
     let prepared = (|| {

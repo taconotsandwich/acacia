@@ -136,10 +136,10 @@ impl Scene {
             .resource_mut::<AudioState>()
             .play(
                 &clip,
-                &PlayOptions {
+                &AudioPlayOptions {
                     placement: Some(match dimension {
-                        GeometryDimension::TwoD => Placement::Attached2D(source),
-                        GeometryDimension::ThreeD => Placement::Attached3D(source),
+                        GeometryDimension::TwoD => AudioPlacement::Attached2D(source),
+                        GeometryDimension::ThreeD => AudioPlacement::Attached3D(source),
                     }),
                     listeners: selection,
                     ..Default::default()

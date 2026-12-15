@@ -3,7 +3,7 @@ use crate::command_capture::AudioCommandCaptureLog;
 use crate::command_capture::AudioCommandReplay;
 use acacia_audio_core::clip::AudioClip;
 use acacia_audio_core::{AudioMemory, AudioMemoryCategory};
-use acacia_audio_mixer::state::options::PlayOptions;
+use acacia_audio_mixer::state::options::AudioPlayOptions;
 
 fn captured_queue(commands: usize) -> AudioCommandCaptureLog {
     let mut run = Run::new();
@@ -82,7 +82,7 @@ fn replay_retains_nested_pcm_recipes_under_the_recording_budget_until_dispatch()
     let mut run = Run::new();
     let capture = run.audio.capture_commands(Default::default()).unwrap();
     let source = AudioClip::buffered(vec![0.125; 16_384].into(), 48_000, 1, 16_384, 16_384.0 / 48_000.0);
-    run.audio.play(&source, &PlayOptions::default()).unwrap();
+    run.audio.play(&source, &AudioPlayOptions::default()).unwrap();
     run.render(32);
     capture.stop();
     let log = capture.snapshot();

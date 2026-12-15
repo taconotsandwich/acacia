@@ -79,7 +79,7 @@ fn command_capture_replay_uses_actual_graph_pcm_length_including_empty_clips() {
             .unwrap();
         let mut run = Run::new();
         let capture = run.audio.capture_commands(Default::default()).unwrap();
-        run.audio.play(&source, &PlayOptions::default()).unwrap();
+        run.audio.play(&source, &AudioPlayOptions::default()).unwrap();
         run.render(64);
         capture.stop();
         let log = capture.snapshot();
@@ -92,7 +92,10 @@ fn command_capture_replay_uses_actual_graph_pcm_length_including_empty_clips() {
 fn command_capture_stop_keeps_graph_inputs_in_an_already_captured_callback() {
     let mut run = Run::new();
     let capture = run.audio.capture_commands(Default::default()).unwrap();
-    let voice = run.audio.play(&graph(0.5, "gain", 4), &PlayOptions::default()).unwrap();
+    let voice = run
+        .audio
+        .play(&graph(0.5, "gain", 4), &AudioPlayOptions::default())
+        .unwrap();
     run.render(8);
     let mut block = capture.snapshot().render_blocks[0];
     block.render_block = 1;

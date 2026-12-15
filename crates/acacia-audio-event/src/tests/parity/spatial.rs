@@ -12,7 +12,7 @@ use glam::Vec3;
 use crate::AudioPlugin;
 use acacia_audio_core::{AudioClip, VoiceId};
 use acacia_audio_device::{AudioBankAsset, AudioState};
-use acacia_audio_mixer::{config::AudioConfig, state::options::Placement, state::options::PlayOptions};
+use acacia_audio_mixer::{config::AudioConfig, state::options::AudioPlacement, state::options::AudioPlayOptions};
 use acacia_audio_spatial::spatial::occlusion::OcclusionFilter;
 use acacia_audio_spatial::spatial::paths::VoicePath;
 use acacia_audio_spatial::{
@@ -113,9 +113,9 @@ fn radio_at(app: &mut App, position: Vec3) -> VoiceId {
         RADIO_FRAMES as u64,
         RADIO_FRAMES as f64 / 48_000.0,
     );
-    let options = PlayOptions {
+    let options = AudioPlayOptions {
         looping: true,
-        placement: Some(Placement::At3D(position)),
+        placement: Some(AudioPlacement::At3D(position)),
         ..Default::default()
     };
     let audio = app.world.resource_mut::<AudioState>();

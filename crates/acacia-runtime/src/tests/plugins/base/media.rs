@@ -1,7 +1,9 @@
 use std::sync::{Arc, Mutex};
 
 use acacia_app::{App, MinimalPlugins};
-use acacia_audio::{AudioClip, AudioConfig, AudioMixer, AudioOutputMode, AudioState, EnvelopeOptions, PlayOptions};
+use acacia_audio::{
+    AudioClip, AudioConfig, AudioMixer, AudioOutputMode, AudioPlayOptions, AudioState, EnvelopeOptions,
+};
 use acacia_input::control_path::DeviceId;
 use acacia_input::provider::{DeviceInfo, RawInputEvent};
 use acacia_input::raw::TextInputEvent;
@@ -133,7 +135,7 @@ fn a_bus_envelope_moves_a_device_and_stopping_the_bus_stops_it() {
         .resource_mut::<AudioState>()
         .play(
             &clip,
-            &PlayOptions {
+            &AudioPlayOptions {
                 bus,
                 looping: true,
                 ..Default::default()

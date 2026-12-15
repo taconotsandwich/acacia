@@ -13,7 +13,7 @@ use glam::Vec3;
 use crate::{AudioInspection, AudioLiveContext, AudioLiveEdit, AudioPlugin, MixerEngine};
 use acacia_audio_core::{AudioClip, SpeakerLayout};
 use acacia_audio_device::state::internal::AudioStateInternal as _;
-use acacia_audio_mixer::{config::AudioConfig, state::options::Placement, state::options::PlayOptions};
+use acacia_audio_mixer::{config::AudioConfig, state::options::AudioPlacement, state::options::AudioPlayOptions};
 use acacia_audio_spatial::spatial::hrtf::HrtfSpatializer;
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
@@ -89,11 +89,11 @@ impl Engine {
         self.audio
             .play(
                 &voice.clip,
-                &PlayOptions {
+                &AudioPlayOptions {
                     looping: true,
                     priority: voice.priority,
                     spatializer: spatializer.map(str::to_owned),
-                    placement: Some(Placement::At3D(voice.position)),
+                    placement: Some(AudioPlacement::At3D(voice.position)),
                     ..Default::default()
                 },
             )
@@ -288,7 +288,7 @@ fn only_positioned_voices_on_the_exact_bus_count() {
         .audio
         .play(
             &voices[0].clip,
-            &PlayOptions {
+            &AudioPlayOptions {
                 looping: true,
                 priority: 255,
                 ..Default::default()
@@ -301,11 +301,11 @@ fn only_positioned_voices_on_the_exact_bus_count() {
         .audio
         .play(
             &voices[2].clip,
-            &PlayOptions {
+            &AudioPlayOptions {
                 looping: true,
                 priority: 255,
                 bus: music,
-                placement: Some(Placement::At3D(Vec3::X)),
+                placement: Some(AudioPlacement::At3D(Vec3::X)),
                 ..Default::default()
             },
         )
@@ -472,11 +472,11 @@ fn place(app: &mut App, tone: f32, priority: u8) -> VoiceId {
         .resource_mut::<AudioState>()
         .play(
             &clip,
-            &PlayOptions {
+            &AudioPlayOptions {
                 looping: true,
                 priority,
                 bus,
-                placement: Some(Placement::At3D(Vec3::new(1.0, 0.0, 1.0))),
+                placement: Some(AudioPlacement::At3D(Vec3::new(1.0, 0.0, 1.0))),
                 ..Default::default()
             },
         )

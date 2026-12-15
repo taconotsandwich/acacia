@@ -17,7 +17,7 @@ use crate::ffi_types::FfiAudioDspParam;
 use crate::ffi_types::FfiAudioEffectHandle;
 use acacia_audio_core::{BusId, clip::AudioClip};
 use acacia_audio_device::{AudioMixer, AudioState};
-use acacia_audio_mixer::{config::AudioConfig, state::options::PlayOptions};
+use acacia_audio_mixer::{config::AudioConfig, state::options::AudioPlayOptions};
 use acacia_ecs::World;
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
@@ -51,7 +51,7 @@ fn typed_parameters_round_trip_on_buses_and_voices_and_leave_failed_outputs_unto
             let voice = audio
                 .play(
                     &clip,
-                    &PlayOptions {
+                    &AudioPlayOptions {
                         looping: true,
                         ..Default::default()
                     },

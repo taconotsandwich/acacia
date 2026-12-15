@@ -8,8 +8,8 @@ use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
 use acacia_audio::{
-    AudioClip, AudioInspection, AudioLiveEdit, AudioMixer, AudioPlugin, AudioProcessorInspection,
-    AudioProcessorsInspection, AudioState, DspEffectConfig, DspParam, PlayOptions, SpeakerLayout,
+    AudioClip, AudioInspection, AudioLiveEdit, AudioMixer, AudioPlayOptions, AudioPlugin, AudioProcessorInspection,
+    AudioProcessorsInspection, AudioState, DspEffectConfig, DspParam, SpeakerLayout,
 };
 use acacia_audio_mixer::processor::registry::{AudioProcessorId, AudioProcessorKind};
 use acacia_audio_mixer_editor::mixer::{MixSource, set_mix_source};
@@ -97,7 +97,7 @@ fn rendered(text: &str) -> f32 {
     state
         .play(
             &clip,
-            &PlayOptions {
+            &AudioPlayOptions {
                 bus,
                 volume: 1.0,
                 ..Default::default()

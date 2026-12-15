@@ -2,7 +2,7 @@ use super::*;
 use crate::AudioMixer;
 use acacia_audio_mixer::config::AudioConfig;
 use acacia_audio_mixer::schema::output::SecondaryOutputConfig;
-use acacia_audio_mixer::state::options::PlayOptions;
+use acacia_audio_mixer::state::options::AudioPlayOptions;
 
 /// A secondary rides an existing bus tap, so capture needs no new record.
 #[test]
@@ -31,7 +31,7 @@ fn a_secondary_output_leaves_command_capture_complete() {
     run.audio
         .play(
             &clip(),
-            &PlayOptions {
+            &AudioPlayOptions {
                 looping: true,
                 ..Default::default()
             },

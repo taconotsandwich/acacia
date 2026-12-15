@@ -14,7 +14,7 @@ use acacia_audio_core::channels::SpeakerLayout;
 use acacia_audio_core::clip::AudioClip;
 use acacia_audio_core::clip::AudioCodec;
 use acacia_audio_mixer::config::AudioConfig;
-use acacia_audio_mixer::state::options::PlayOptions;
+use acacia_audio_mixer::state::options::AudioPlayOptions;
 use acacia_audio_source_graph::GraphPin;
 use acacia_audio_source_graph::GraphSignal;
 use acacia_audio_source_graph::GraphValue;
@@ -133,7 +133,7 @@ fn command_capture_graph_streams_preserve_short_cached_clips_and_empty_eof() {
             let mut run = run();
             let capture = run.audio.capture_commands(Default::default()).unwrap();
             let source = graph(&definition(1, looping), clip(frames, 24000, 1));
-            let voice = run.audio.play(&source, &PlayOptions::default()).unwrap();
+            let voice = run.audio.play(&source, &AudioPlayOptions::default()).unwrap();
             run.render(201);
             run.audio.trigger_graph(voice, "play", 203).unwrap();
             run.render(901);
@@ -168,7 +168,7 @@ fn command_capture_graph_streams_replay_live_decoder_reads_restarts_pauses_and_r
             .audio
             .play(
                 &source,
-                &PlayOptions {
+                &AudioPlayOptions {
                     pan: -0.2,
                     ..Default::default()
                 },
@@ -233,7 +233,7 @@ fn command_capture_graph_stream_nodes_keep_independent_decoders_for_one_asset() 
     let source = graph(&definition, clip(2000, 48000, 1));
     let mut run = run();
     let capture = run.audio.capture_commands(Default::default()).unwrap();
-    let voice = run.audio.play(&source, &PlayOptions::default()).unwrap();
+    let voice = run.audio.play(&source, &AudioPlayOptions::default()).unwrap();
     run.audio.trigger_graph(voice, "second", 137).unwrap();
     run.audio.trigger_graph(voice, "play", 271).unwrap();
     run.render(1703);
@@ -266,7 +266,7 @@ fn command_capture_graph_stream_replacement_replays_crossfade_and_decoder_retire
     );
     let mut run = run();
     let capture = run.audio.capture_commands(Default::default()).unwrap();
-    let voice = run.audio.play(&buffered, &PlayOptions::default()).unwrap();
+    let voice = run.audio.play(&buffered, &AudioPlayOptions::default()).unwrap();
     run.render(51);
     run.audio
         .replace_graph(voice, &streamed, 70, Fade::linear(41.0 / 48000.0))
@@ -299,7 +299,7 @@ fn command_capture_graph_stream_import_rejects_missing_extra_or_mismatched_nodes
     let mut run = run();
     let capture = run.audio.capture_commands(Default::default()).unwrap();
     let source = graph(&definition(1, true), clip(2000, 48000, 1));
-    run.audio.play(&source, &PlayOptions::default()).unwrap();
+    run.audio.play(&source, &AudioPlayOptions::default()).unwrap();
     run.render(97);
     let log = super::streams::finish(run, capture);
     let mut broken = log.clone();
@@ -328,7 +328,7 @@ fn command_capture_stopping_graph_stream_capture_preserves_its_recorded_prefix()
     let mut run = run();
     let capture = run.audio.capture_commands(Default::default()).unwrap();
     let source = graph(&definition(1, true), clip(3000, 48000, 1));
-    let voice = run.audio.play(&source, &PlayOptions::default()).unwrap();
+    let voice = run.audio.play(&source, &AudioPlayOptions::default()).unwrap();
     run.render(199);
     capture.stop();
     let before = capture.snapshot();
@@ -385,7 +385,7 @@ fn command_capture_graph_stream_exhaustion_keeps_playback_and_refuses_incomplete
         })
         .unwrap();
     let source = graph(&definition(1, true), clip(2000, 48000, 1));
-    run.audio.play(&source, &PlayOptions::default()).unwrap();
+    run.audio.play(&source, &AudioPlayOptions::default()).unwrap();
     run.render(101);
     capture.stop();
     let log = capture.snapshot();
@@ -400,7 +400,7 @@ fn command_capture_graph_stream_restarts_after_the_recorded_decoder_reaches_eof(
     let mut run = run();
     let capture = run.audio.capture_commands(Default::default()).unwrap();
     let source = graph(&definition(1, false), clip(481, 24000, 1));
-    let voice = run.audio.play(&source, &PlayOptions::default()).unwrap();
+    let voice = run.audio.play(&source, &AudioPlayOptions::default()).unwrap();
     let mut previous_ends = 0;
     for restart in [false, true] {
         if restart {

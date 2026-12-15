@@ -14,7 +14,7 @@ use super::status_from_audio_error;
 use crate::value;
 use acacia_audio_core::VoiceId;
 use acacia_audio_device::AudioState;
-use acacia_audio_mixer::state::options::Placement;
+use acacia_audio_mixer::state::options::AudioPlacement;
 use acacia_audio_voice::voice::oscillator::OscillatorOptions;
 pub(crate) fn resolve(options: In<'_, FfiAudioOscillatorOptions>) -> Result<OscillatorOptions, StatusCode> {
     let options = abi::required(options).map_err(|err| report("oscillator", err))?;
@@ -31,7 +31,7 @@ pub(crate) fn resolve(options: In<'_, FfiAudioOscillatorOptions>) -> Result<Osci
 unsafe fn play(
     oscillator: In<'_, FfiAudioOscillatorOptions>,
     playback: Playback<'_>,
-    placement: Option<Placement>,
+    placement: Option<AudioPlacement>,
     out: Out<'_, u32>,
 ) -> StatusCode {
     let oscillator = match resolve(oscillator) {

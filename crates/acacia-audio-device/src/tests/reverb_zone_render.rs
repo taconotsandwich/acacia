@@ -21,7 +21,9 @@ use acacia_zone::{PlacedZone3D, ZoneLayerMask};
 
 #[cfg(feature = "dimension-3d")]
 use acacia_audio_mixer::mixer::state::MixerEngineInternal;
-use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, config::BusConfig, state::options::PlayOptions};
+use acacia_audio_mixer::{
+    command::AudioCommand, config::AudioConfig, config::BusConfig, state::options::AudioPlayOptions,
+};
 use glam::Vec3;
 
 struct Harness {
@@ -72,7 +74,7 @@ impl Harness {
         let voice = audio
             .play(
                 &clip,
-                &PlayOptions {
+                &AudioPlayOptions {
                     looping: true,
                     bus: BusId(41),
                     ..Default::default()
@@ -362,7 +364,7 @@ fn reverb_zone_fades_freeze_while_voice_is_paused_and_reset_with_the_runtime() {
         .audio
         .play(
             &clip,
-            &PlayOptions {
+            &AudioPlayOptions {
                 bus: BusId(41),
                 ..Default::default()
             },

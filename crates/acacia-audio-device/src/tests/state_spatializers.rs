@@ -2,8 +2,8 @@ use crate::*;
 
 use acacia_audio_core::{AudioError, clip::AudioClip};
 #[cfg(feature = "dimension-3d")]
-use acacia_audio_mixer::state::options::Placement;
-use acacia_audio_mixer::{config::AudioConfig, state::options::PlayOptions};
+use acacia_audio_mixer::state::options::AudioPlacement;
+use acacia_audio_mixer::{config::AudioConfig, state::options::AudioPlayOptions};
 #[cfg(feature = "dimension-3d")]
 use acacia_audio_spatial::{spatial::hrtf::HrtfSpatializer, spatial::listeners::MAX_LISTENERS};
 use std::sync::Arc;
@@ -66,8 +66,8 @@ fn each_play_owns_its_renderer_and_custom_tails_are_reclaimed_off_render() {
         audio
             .play(
                 &clip,
-                &PlayOptions {
-                    placement: Some(Placement::At3D(glam::Vec3::Z)),
+                &AudioPlayOptions {
+                    placement: Some(AudioPlacement::At3D(glam::Vec3::Z)),
                     ..Default::default()
                 },
             )
@@ -108,7 +108,7 @@ fn missing_or_failed_factory_leaves_voice_capacity_and_queue_untouched() {
             audio
                 .play(
                     &clip,
-                    &PlayOptions {
+                    &AudioPlayOptions {
                         spatializer: Some(name.into()),
                         ..Default::default()
                     }

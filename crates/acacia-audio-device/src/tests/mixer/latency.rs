@@ -3,7 +3,7 @@ use acacia_audio_mixer_control::control::internal::AudioMixerInternal;
 
 use acacia_audio_core::{BusId, clip::AudioClip};
 use acacia_audio_effects::dsp::DspEffectConfig;
-use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::PlayOptions};
+use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::AudioPlayOptions};
 
 fn limiter(frames: f32) -> DspEffectConfig {
     DspEffectConfig::Limiter {
@@ -39,7 +39,7 @@ fn bus_and_voice_latency_follow_rendered_parameters_and_bypass() {
     let voice = audio
         .play(
             &clip,
-            &PlayOptions {
+            &AudioPlayOptions {
                 looping: true,
                 ..Default::default()
             },

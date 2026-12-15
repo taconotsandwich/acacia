@@ -9,7 +9,7 @@ use acacia_audio_core::channels::SpeakerLayout;
 use acacia_audio_core::clip::AudioClip;
 use acacia_audio_core::clip::Waveform;
 use acacia_audio_effects::dsp::DspEffectConfig;
-use acacia_audio_mixer::state::options::PlayOptions;
+use acacia_audio_mixer::state::options::AudioPlayOptions;
 use acacia_audio_source_graph::GraphInputDisposition;
 use acacia_audio_source_graph::GraphPin;
 use acacia_audio_source_graph::GraphSignal;
@@ -88,7 +88,7 @@ fn command_capture_replay_preserves_graph_input_order_late_controls_and_voice_pa
         .audio
         .play(
             &source,
-            &PlayOptions {
+            &AudioPlayOptions {
                 start_at: Some(3.into()),
                 ..Default::default()
             },
@@ -138,7 +138,7 @@ fn command_capture_replay_rebuilds_graph_replacement_assets_and_crossfade_tails(
     let capture = run.audio.capture_commands(Default::default()).unwrap();
     let old = graph(0.25, "old", 8);
     let new = graph(0.75, "new", 8);
-    let voice = run.audio.play(&old, &PlayOptions::default()).unwrap();
+    let voice = run.audio.play(&old, &AudioPlayOptions::default()).unwrap();
     run.audio
         .set_graph_value(voice, "old", GraphValue::Float(0.5), 3)
         .unwrap();
@@ -182,7 +182,10 @@ fn command_capture_graph_inputs_share_capture_budget_and_exclude_refused_writes(
             ..Default::default()
         })
         .unwrap();
-    let voice = run.audio.play(&graph(0.5, "gain", 2), &PlayOptions::default()).unwrap();
+    let voice = run
+        .audio
+        .play(&graph(0.5, "gain", 2), &AudioPlayOptions::default())
+        .unwrap();
     run.audio.trigger_graph(voice, "play", 5).unwrap();
     run.audio
         .set_graph_value(voice, "gain", GraphValue::Float(0.5), 6)
@@ -317,7 +320,7 @@ fn command_capture_graph_pending_controls_and_imported_receipts_are_checked() {
     let capture = run.audio.capture_commands(Default::default()).unwrap();
     let voice = run
         .audio
-        .play(&graph(0.25, "gain", 8), &PlayOptions::default())
+        .play(&graph(0.25, "gain", 8), &AudioPlayOptions::default())
         .unwrap();
     run.audio
         .set_graph_value(voice, "gain", GraphValue::Float(0.5), 3)
@@ -438,13 +441,13 @@ fn command_capture_replay_preserves_seeded_graph_generators_dsp_and_ir_channel_m
     for warmup in [0, 733] {
         let mut run = Run::new();
         if warmup != 0 {
-            run.audio.play(&graph, &PlayOptions::default()).unwrap();
+            run.audio.play(&graph, &AudioPlayOptions::default()).unwrap();
             run.render(warmup);
             run.samples.clear();
         }
         let capture = run.audio.capture_commands(Default::default()).unwrap();
         if warmup == 0 {
-            run.audio.play(&graph, &PlayOptions::default()).unwrap();
+            run.audio.play(&graph, &AudioPlayOptions::default()).unwrap();
         }
         run.render(511);
         run.render(2031);

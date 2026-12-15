@@ -1,7 +1,7 @@
 use crate::AudioState;
 use acacia_audio_core::AudioClip;
 use acacia_audio_mixer::mixer::state::MixerEngine;
-use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::PlayOptions};
+use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::AudioPlayOptions};
 use acacia_audio_voice::voice::modulation::ModulatorState;
 use acacia_audio_voice::{voice::modulation::LfoWaveform, voice::modulation::Modulator};
 use std::sync::Arc;
@@ -25,7 +25,7 @@ fn pause_freezes_envelopes_and_key_off_releases_them_after_resume() {
     let mut audio = AudioState::new(sender, &config);
     let mut mixer = MixerEngine::new_from_config(&config);
     let clip = AudioClip::buffered(Arc::from([1.0; 1024]), 48_000, 1, 1024, 1024.0 / 48_000.0);
-    let voice = audio.play(&clip, &PlayOptions::default()).unwrap();
+    let voice = audio.play(&clip, &AudioPlayOptions::default()).unwrap();
     audio
         .set_modulator(
             voice,
@@ -187,7 +187,7 @@ fn rendered(chunk: usize) -> Vec<f32> {
     let voice = audio
         .play(
             &clip,
-            &PlayOptions {
+            &AudioPlayOptions {
                 start_at: Some((17).into()),
                 ..Default::default()
             },
@@ -255,7 +255,7 @@ fn failed_modulator_edit_preserves_game_side_state_and_invalid_commands_are_igno
     };
     let mut audio = AudioState::new(sender, &config);
     let clip = AudioClip::buffered(Arc::from([1.0; 128]), 48_000, 1, 128, 128.0 / 48_000.0);
-    let voice = audio.play(&clip, &PlayOptions::default()).unwrap();
+    let voice = audio.play(&clip, &AudioPlayOptions::default()).unwrap();
     let definition = Modulator::volume(acacia_audio_voice::voice::modulation::ModulatorSource::Random {
         min: 0.5,
         max: 0.5,

@@ -7,7 +7,7 @@ use acacia_audio_device::source_graph::SourceGraphNodeKind;
 use acacia_audio_effects::dsp::DspEffectConfig;
 use acacia_audio_mixer::config::AudioConfig;
 use acacia_audio_mixer::mixer::state::MixerEngine;
-use acacia_audio_mixer::state::options::PlayOptions;
+use acacia_audio_mixer::state::options::AudioPlayOptions;
 use acacia_audio_source_graph::GraphPin;
 use acacia_audio_source_graph::GraphSignal;
 use acacia_audio_source_graph::SourceGraph;
@@ -122,7 +122,7 @@ pub(super) fn prepare((channels, voices, processors): (u16, u32, bool)) -> Workl
     let mut audio = AudioState::new(tx, &config);
     let mut mixer = MixerEngine::new_from_config(&config);
     for _ in 0..voices {
-        audio.play(&graph, &PlayOptions::default()).unwrap();
+        audio.play(&graph, &AudioPlayOptions::default()).unwrap();
     }
     apply(&mut mixer, &rx);
     let output = vec![0.0; FRAMES * width];

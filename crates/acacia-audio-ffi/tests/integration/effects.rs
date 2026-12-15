@@ -25,7 +25,7 @@ const UNSET: FfiAudioEffectHandle = FfiAudioEffectHandle {
 
 #[test]
 fn voice_effect_handles_dispatch_controls_and_reject_other_targets() {
-    use acacia_audio::{AudioClip, PlayOptions};
+    use acacia_audio::{AudioClip, AudioPlayOptions};
     let config = AudioConfig::default();
     let (tx, rx) = crossbeam_channel::bounded(32);
     let mut audio = AudioState::new(tx, &config);
@@ -33,7 +33,7 @@ fn voice_effect_handles_dispatch_controls_and_reject_other_targets() {
     let voice = audio
         .play(
             &clip,
-            &PlayOptions {
+            &AudioPlayOptions {
                 looping: true,
                 ..Default::default()
             },

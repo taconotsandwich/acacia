@@ -38,7 +38,7 @@ Package: `acacia-audio`. Zone: runtime.
 | `mixer::snapshots`, `mixer::snapshot_ramp`, `mixer::reverb_telemetry` | `Snapshots`, `SnapshotActivation`; `SnapshotRamp`, `SnapshotMix`; `ReverbSendTelemetry` |
 | `mixer::voice_table`, `mixer::reclaim`, `mixer::runtime_update`, `mixer::control`, `mixer::profile` | `VoiceTable`, `ScheduledTable`; `Reclaim`, `ReclaimSender`, `ReclaimReceiver`; `RuntimeUpdate`, `RuntimeMailbox`; `RenderResources`; `BusCpuCost` |
 | `mixer::capture` | `CaptureTap`, `AudioCaptureOptions`, `AudioCaptureStatus`: a bus captured to WAV by a writer thread (`wav`) |
-| `command`, `state` | `AudioCommand`, `VoiceStart`, `VoiceGroup`, `DuckingRamp`, `VoiceTransition`; `AudioCommandSender`, `RuntimeAudioCommand`, `CommandSink`, `PlayOptions`, `Placement`, `PreparedLayout` |
+| `command`, `state` | `AudioCommand`, `VoiceStart`, `VoiceGroup`, `DuckingRamp`, `VoiceTransition`; `AudioCommandSender`, `RuntimeAudioCommand`, `CommandSink`, `AudioPlayOptions`, `AudioPlacement`, `PreparedLayout` |
 | `event` | Mix data events use: `ParameterDefinition`, `SnapshotData`, `blend`, `Automation`, `ConcurrencySettings`, `ConcurrencyDucking`, `VirtualSettings`, `AudioBusBindings`, `AudioBusMeter`, `TransitionPhase` |
 | `dsp::chain`, `preset`, `processor_snapshot` | `EffectChain` (order, parameters, preparation, impulse responses); bus and effect presets; `BorrowedSnapshot` |
 | `processor` | `AudioProcessorRegistry`, `AudioProcessors`, `AudioProcessorId`, `AudioProcessor`, `AudioPlugin`; `plugin::native` loads libraries |

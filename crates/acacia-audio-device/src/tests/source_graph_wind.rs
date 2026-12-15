@@ -6,7 +6,7 @@ use acacia_audio_clock::Fade;
 use acacia_audio_core::{AudioMemory, channels::SpeakerLayout};
 use acacia_audio_effects::dsp::DspSnapshotError;
 use acacia_audio_mixer::mixer::state::MixerEngine;
-use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::PlayOptions};
+use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::AudioPlayOptions};
 use acacia_audio_source_graph::{
     GraphPin, GraphReplacementState, GraphSignal, GraphValue, SourceGraph, SourceGraphOptions,
 };
@@ -352,7 +352,7 @@ fn mix(mixer: &mut MixerEngine, output: &mut [f32], block: usize) {
 fn mixed_with_pin_moves(frames: usize, block: usize) -> Vec<f32> {
     let graph = prepared(&driven(calm(), 0.1, 1.0), 0.0);
     let (mut audio, mut mixer, rx) = engine();
-    let voice = audio.play(&graph, &PlayOptions::default()).unwrap();
+    let voice = audio.play(&graph, &AudioPlayOptions::default()).unwrap();
     audio
         .set_graph_value(voice, "speed", GraphValue::Float(0.9), frames as u64 / 2)
         .unwrap();
@@ -416,7 +416,7 @@ fn rendering_allocates_nothing() {
     assert_eq!((operations.allocations, operations.deallocations), (0, 0));
 
     let (mut audio, mut mixer, rx) = engine();
-    audio.play(&graph, &PlayOptions::default()).unwrap();
+    audio.play(&graph, &AudioPlayOptions::default()).unwrap();
     apply(&mut mixer, &rx);
     let mut output = vec![0.0; 4_800];
     let operations = measure_memory_operations(|| mix(&mut mixer, &mut output, 64));
@@ -434,7 +434,7 @@ fn a_graph_holding_wind_is_replaced_on_its_exact_sample() {
     let new = prepared(&driven(seeded(4), 0.5, 1.0), 0.0);
     let alone = |graph: &SourceGraph| {
         let (mut audio, mut mixer, rx) = engine();
-        audio.play(graph, &PlayOptions::default()).unwrap();
+        audio.play(graph, &AudioPlayOptions::default()).unwrap();
         apply(&mut mixer, &rx);
         let mut output = vec![0.0; 4_000];
         mix(&mut mixer, &mut output, 64);
@@ -442,7 +442,7 @@ fn a_graph_holding_wind_is_replaced_on_its_exact_sample() {
     };
 
     let (mut audio, mut mixer, rx) = engine();
-    let voice = audio.play(&old, &PlayOptions::default()).unwrap();
+    let voice = audio.play(&old, &AudioPlayOptions::default()).unwrap();
     audio.replace_graph(voice, &new, 1_000, Fade::NONE).unwrap();
     apply(&mut mixer, &rx);
     let mut output = vec![0.0; 4_000];
@@ -475,7 +475,7 @@ fn a_crossfaded_replacement_completes_with_wind_on_both_sides() {
         0.05,
     );
     let (mut audio, mut mixer, rx) = engine();
-    let voice = audio.play(&old, &PlayOptions::default()).unwrap();
+    let voice = audio.play(&old, &AudioPlayOptions::default()).unwrap();
     audio.replace_graph(voice, &new, 480, Fade::linear(0.01)).unwrap();
     apply(&mut mixer, &rx);
     let mut output = vec![0.0; 9_600];

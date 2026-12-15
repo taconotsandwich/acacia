@@ -5,7 +5,7 @@ use acacia_audio_core::BusId;
 use acacia_audio_event_model::AudioEventDefinition;
 use acacia_audio_event_model::Instrument;
 use acacia_audio_mixer::event::snapshot::SnapshotData;
-use acacia_audio_mixer::state::options::PlayOptions;
+use acacia_audio_mixer::state::options::AudioPlayOptions;
 
 #[path = "snapshots/musical.rs"]
 mod musical;
@@ -43,7 +43,7 @@ fn begin(h: &mut Harness, duration: Option<f32>) -> AudioEventId {
 fn tone(h: &mut Harness) {
     h.clip("tone", 96_000);
     h.audio
-        .play(&h.clips["tone"].get().unwrap(), &PlayOptions::default())
+        .play(&h.clips["tone"].get().unwrap(), &AudioPlayOptions::default())
         .unwrap();
     h.render(1);
 }

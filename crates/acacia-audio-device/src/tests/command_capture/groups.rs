@@ -6,7 +6,7 @@ use acacia_audio_core::clip::AudioClip;
 use acacia_audio_core::clip::Waveform;
 use acacia_audio_mixer::command::VoiceGroupStorageInternal;
 use acacia_audio_mixer::config::AudioConfig;
-use acacia_audio_mixer::state::options::PlayOptions;
+use acacia_audio_mixer::state::options::AudioPlayOptions;
 use acacia_audio_voice::voice::group::GroupStart;
 use acacia_audio_voice::voice::oscillator::OscillatorOptions;
 use std::sync::{
@@ -61,7 +61,7 @@ fn command_capture_replay_keeps_event_layers_in_one_group() {
     let capture = run.audio.capture_commands(Default::default()).unwrap();
     let first = clip();
     let second = AudioClip::generated(Waveform::Triangle, 257.0, 0.1, 48000);
-    let options = PlayOptions {
+    let options = AudioPlayOptions {
         looping: true,
         ..Default::default()
     };
@@ -71,12 +71,12 @@ fn command_capture_replay_keeps_event_layers_in_one_group() {
             &[
                 (
                     &first,
-                    PlayOptions {
+                    AudioPlayOptions {
                         pan: -0.7,
                         ..options.clone()
                     },
                 ),
-                (&second, PlayOptions { pan: 0.6, ..options }),
+                (&second, AudioPlayOptions { pan: 0.6, ..options }),
             ],
             false,
             acacia_audio_mixer::command::DuckingRamp::default(),

@@ -29,9 +29,9 @@ impl EventInstance {
             .or(self.placement)
             .and_then(|placement| match placement {
                 #[cfg(feature = "dimension-3d")]
-                acacia_audio_mixer::state::options::Placement::At3D(position) => Some(position),
+                acacia_audio_mixer::state::options::AudioPlacement::At3D(position) => Some(position),
                 #[cfg(feature = "dimension-2d")]
-                acacia_audio_mixer::state::options::Placement::At2D(position) => Some(position.extend(0.0)),
+                acacia_audio_mixer::state::options::AudioPlacement::At2D(position) => Some(position.extend(0.0)),
                 _ => self.position,
             })
     }

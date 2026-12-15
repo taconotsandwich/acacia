@@ -2,7 +2,7 @@ use super::*;
 use acacia_audio_core::clip::AudioClip;
 use acacia_audio_device::AudioState;
 use acacia_audio_mixer::command::AudioCommand;
-use acacia_audio_mixer::state::options::PlayOptions;
+use acacia_audio_mixer::state::options::AudioPlayOptions;
 use acacia_audio_voice::voice::modulation::ModulatorAction;
 
 #[test]
@@ -11,7 +11,7 @@ fn modulator_ffi_controls_preserve_identity_and_queue_order() {
     let clip = AudioClip::buffered(Arc::from([1.0; 128]), 48_000, 1, 128, 128.0 / 48_000.0);
     let voice = world
         .resource_mut::<AudioState>()
-        .play(&clip, &PlayOptions::default())
+        .play(&clip, &AudioPlayOptions::default())
         .unwrap();
     receiver.recv().unwrap();
     let input = FfiAudioModulator {

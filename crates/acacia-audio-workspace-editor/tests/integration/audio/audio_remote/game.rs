@@ -6,8 +6,8 @@ use std::net::SocketAddr;
 use std::sync::Arc;
 
 use acacia_audio::{
-    AudioClip, AudioEventDefinition, AudioEventId, AudioEvents, AudioInspection, AudioMixer, AudioPlugin, AudioState,
-    PlayOptions, VoiceId,
+    AudioClip, AudioEventDefinition, AudioEventId, AudioEvents, AudioInspection, AudioMixer, AudioPlayOptions,
+    AudioPlugin, AudioState, VoiceId,
 };
 use acacia_audio_session_editor::catalog::load_mixer;
 use acacia_audio_session_editor::document::parse_document;
@@ -110,7 +110,7 @@ impl Game {
         let samples: Arc<[f32]> = vec![0.25; frames].into();
         let seconds = frames as f64 / RATE as f64;
         let clip = AudioClip::buffered(samples, RATE as u32, 1, frames as u64, seconds);
-        let options = PlayOptions {
+        let options = AudioPlayOptions {
             looping: true,
             ..Default::default()
         };

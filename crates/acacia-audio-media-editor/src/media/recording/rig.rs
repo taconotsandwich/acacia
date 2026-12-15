@@ -14,7 +14,7 @@ use std::time::Instant;
 use acacia_app::App;
 use acacia_audio::{
     AudioCaptureFormat, AudioCaptureOptions, AudioCaptureStatus, AudioClip, AudioClipLoadType, AudioConfig, AudioMixer,
-    AudioPcmFormat, AudioState, BusId, PlayOptions,
+    AudioPcmFormat, AudioPlayOptions, AudioState, BusId,
 };
 
 use super::take::{FinishedTake, discard};
@@ -155,9 +155,9 @@ impl Take {
             .map_err(|error| format!("The take cannot be written to {}: {error}", file.display()))?;
         let played = self.app.world.resource_mut::<AudioState>().play(
             clip,
-            &PlayOptions {
+            &AudioPlayOptions {
                 bus: self.bus,
-                ..PlayOptions::default()
+                ..AudioPlayOptions::default()
             },
         );
         if let Err(error) = played {

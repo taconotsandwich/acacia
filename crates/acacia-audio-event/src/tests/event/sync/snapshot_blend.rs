@@ -4,7 +4,7 @@ use acacia_audio_effects::dsp::DspEffectConfig;
 use acacia_audio_mixer::event::snapshot::ActiveSnapshot;
 use acacia_audio_mixer::event::snapshot::SnapshotData;
 use acacia_audio_mixer::event::snapshot::blend;
-use acacia_audio_mixer::state::options::PlayOptions;
+use acacia_audio_mixer::state::options::AudioPlayOptions;
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
 const FADE_SECONDS: f32 = 1.0;
@@ -120,7 +120,7 @@ fn rendered_pcm_follows_the_crossfade_and_keeps_an_equal_level() {
     h.audio
         .play(
             &constant_audio(480_000),
-            &PlayOptions {
+            &AudioPlayOptions {
                 looping: true,
                 ..Default::default()
             },
@@ -243,7 +243,7 @@ fn blending_overlapping_layers_costs_the_callback_no_allocation() {
     h.audio
         .play(
             &constant_audio(480_000),
-            &PlayOptions {
+            &AudioPlayOptions {
                 looping: true,
                 ..Default::default()
             },

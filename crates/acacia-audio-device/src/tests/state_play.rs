@@ -1,7 +1,7 @@
 use super::*;
 #[cfg(feature = "dimension-3d")]
-use acacia_audio_mixer::state::options::Placement;
-use acacia_audio_mixer::state::options::PlayOptions;
+use acacia_audio_mixer::state::options::AudioPlacement;
+use acacia_audio_mixer::state::options::AudioPlayOptions;
 use std::sync::Arc;
 
 #[cfg(feature = "dimension-3d")]
@@ -33,8 +33,8 @@ fn moving_active_and_scheduled_voices_preserves_spatial_settings_without_callbac
         let voice = audio
             .play(
                 &clip,
-                &PlayOptions {
-                    placement: Some(Placement::At3D(Vec3::Z)),
+                &AudioPlayOptions {
+                    placement: Some(AudioPlacement::At3D(Vec3::Z)),
                     cone: Some(cone),
                     occlusion,
                     attenuation: Some(attenuation.clone()),
@@ -44,7 +44,7 @@ fn moving_active_and_scheduled_voices_preserves_spatial_settings_without_callbac
             )
             .unwrap();
         mixer.apply_command(receiver.recv().unwrap()).unwrap();
-        audio.set_placement(voice, Placement::At3D(Vec3::X)).unwrap();
+        audio.set_placement(voice, AudioPlacement::At3D(Vec3::X)).unwrap();
         let command = receiver.recv().unwrap();
         let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
             mixer.apply_command(command).unwrap();
@@ -105,7 +105,7 @@ fn spatial_controls_reject_invalid_values_and_report_backpressure() {
     let (sender, receiver) = crossbeam_channel::bounded(1);
     let mut audio = AudioState::new(sender, &config);
     let clip = AudioClip::buffered(Arc::from([0.25; 480]), 48_000, 1, 480, 0.01);
-    let voice = audio.play(&clip, &PlayOptions::default()).unwrap();
+    let voice = audio.play(&clip, &AudioPlayOptions::default()).unwrap();
     assert!(matches!(audio.set_cone(voice, None), Err(AudioError::CommandQueueFull)));
     receiver.recv().unwrap();
     assert!(
@@ -151,7 +151,7 @@ fn play_rejects_sources_above_the_channel_limit_before_enqueueing() {
     let mut state = AudioState::new(sender, &config);
     let clip = AudioClip::buffered(vec![0.0; 65].into(), 48_000, 65, 1, 0.0);
 
-    let error = state.play(&clip, &PlayOptions::default()).unwrap_err();
+    let error = state.play(&clip, &AudioPlayOptions::default()).unwrap_err();
 
     assert!(matches!(
         error,
@@ -171,7 +171,7 @@ fn play_rejects_five_times_source_rate_before_enqueueing() {
     let mut state = AudioState::new(sender, &config);
     let clip = AudioClip::buffered(vec![0.0].into(), 240_000, 1, 1, 0.0);
 
-    let error = state.play(&clip, &PlayOptions::default()).unwrap_err();
+    let error = state.play(&clip, &AudioPlayOptions::default()).unwrap_err();
 
     assert!(matches!(
         error,
@@ -190,7 +190,7 @@ fn stop_at_sends_the_clock_sample_and_leaves_the_mirror_playing() {
     let (sender, receiver) = crossbeam_channel::bounded(8);
     let mut state = AudioState::new(sender, &config);
     let clip = AudioClip::buffered(Arc::from([0.25; 480]), 48_000, 1, 480, 0.01);
-    let voice = state.play(&clip, &PlayOptions::default()).unwrap();
+    let voice = state.play(&clip, &AudioPlayOptions::default()).unwrap();
     while receiver.try_recv().is_ok() {}
 
     state.stop_at(voice, (96_000).into(), Fade::linear(0.5)).unwrap();

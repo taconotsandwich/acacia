@@ -1,7 +1,7 @@
 use super::*;
 use crate::device::options::{FfiAudioPlayOptions, resolve_play_options};
 use acacia_audio_core::AudioClip;
-use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::PlayOptions};
+use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::AudioPlayOptions};
 use acacia_audio_voice::voice::time_stretch::TimeStretchOptions;
 use acacia_audio_voice::voice::time_stretch::TimeStretchQuality;
 use acacia_ecs::world::World;
@@ -14,7 +14,7 @@ fn time_stretch_ffi_validates_options_and_preserves_state_on_queue_failure() {
     let (tx, rx) = crossbeam_channel::bounded(1);
     let mut state = AudioState::new(tx, &config);
     let clip = AudioClip::buffered(vec![0.0; 48_000].into(), 48_000, 1, 48_000, 1.0);
-    let voice = state.play(&clip, &PlayOptions::default()).unwrap();
+    let voice = state.play(&clip, &AudioPlayOptions::default()).unwrap();
     rx.try_recv().unwrap();
     let mut world = World::new();
     world.insert_resource(state);

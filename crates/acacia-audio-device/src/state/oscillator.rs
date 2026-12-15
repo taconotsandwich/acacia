@@ -1,7 +1,7 @@
 use super::AudioState;
 use acacia_audio_core::{AudioClip, AudioClipData, AudioError, VoiceId};
 use acacia_audio_midi::sampler::options::MidiSamplerOptionsInternal;
-use acacia_audio_mixer::{command::AudioCommand, state::options::PlayOptions};
+use acacia_audio_mixer::{command::AudioCommand, state::options::AudioPlayOptions};
 use acacia_audio_voice::voice::oscillator::OscillatorInternal;
 use acacia_audio_voice::voice::oscillator::OscillatorOptions;
 #[derive(Clone, Copy)]
@@ -34,7 +34,7 @@ impl<'a> StartSource<'a> {
                 .expect("prepared graph has an audio output"),
         }
     }
-    pub(super) fn validate(self, output_rate: u32, options: &PlayOptions) -> Result<(), AudioError> {
+    pub(super) fn validate(self, output_rate: u32, options: &AudioPlayOptions) -> Result<(), AudioError> {
         match self {
             Self::Clip(clip) => acacia_audio_core::validate_clip(clip, output_rate),
             Self::Midi(_, timeline, sampler) => {
@@ -114,7 +114,7 @@ impl AudioState {
     pub fn play_oscillator(
         &mut self,
         oscillator: OscillatorOptions,
-        options: &PlayOptions,
+        options: &AudioPlayOptions,
     ) -> Result<VoiceId, AudioError> {
         self.play_source(StartSource::Oscillator(oscillator), options)
     }

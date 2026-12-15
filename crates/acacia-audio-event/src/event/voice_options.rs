@@ -4,11 +4,11 @@ use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_audio_core::memory::MemoryReservation;
 use acacia_audio_core::{AudioClip, AudioError, AudioMemory, AudioMemoryCategory, BusId};
 use acacia_audio_event_model::EventLayer;
-use acacia_audio_mixer::state::options::PlayOptions;
+use acacia_audio_mixer::state::options::AudioPlayOptions;
 use acacia_audio_voice::voice::preset::EffectDefinitionInternal;
 
 pub(super) struct PreparedEventVoiceOptions {
-    options: PlayOptions,
+    options: AudioPlayOptions,
     parameters: acacia_audio_core::memory::buffer::DspBuffer<acacia_audio_source_graph::PresetParameters>,
     virtualization: acacia_audio_mixer::event::virtual_behavior::VirtualSettings,
     _storage: MemoryReservation,
@@ -24,20 +24,20 @@ impl acacia_audio_mixer_control::preset::PlayPresetOptions for PreparedEventVoic
 }
 
 impl std::ops::Deref for PreparedEventVoiceOptions {
-    type Target = PlayOptions;
-    fn deref(&self) -> &PlayOptions {
+    type Target = AudioPlayOptions;
+    fn deref(&self) -> &AudioPlayOptions {
         &self.options
     }
 }
 
 impl std::ops::DerefMut for PreparedEventVoiceOptions {
-    fn deref_mut(&mut self) -> &mut PlayOptions {
+    fn deref_mut(&mut self) -> &mut AudioPlayOptions {
         &mut self.options
     }
 }
 
-impl std::borrow::Borrow<PlayOptions> for PreparedEventVoiceOptions {
-    fn borrow(&self) -> &PlayOptions {
+impl std::borrow::Borrow<AudioPlayOptions> for PreparedEventVoiceOptions {
+    fn borrow(&self) -> &AudioPlayOptions {
         &self.options
     }
 }
@@ -107,7 +107,7 @@ impl EventVoiceOptions {
         let playback_rate =
             (self.playback_rate * layer.map_or(1.0, |layer| layer.playback_rate)).clamp(1.0 / 16.0, 4.0);
         let time_stretch = self.time_stretch;
-        let options = PlayOptions {
+        let options = AudioPlayOptions {
             listeners: instance.effective_listeners(),
             concurrency: Default::default(),
             time_stretch,

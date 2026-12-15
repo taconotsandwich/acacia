@@ -6,7 +6,7 @@ use acacia_audio_core::AudioRenderState;
 use acacia_audio_core::{AudioError, channels::SpeakerLayout, clip::AudioClip};
 use acacia_audio_effects::dsp::DspEffectConfig;
 use acacia_audio_mixer::{
-    command::AudioCommand, config::AudioConfig, event::TransitionLatePolicy, state::options::PlayOptions,
+    command::AudioCommand, config::AudioConfig, event::TransitionLatePolicy, state::options::AudioPlayOptions,
 };
 use acacia_audio_mixer_control::control::EffectLoadState;
 use acacia_audio_voice::{voice::monitor::VoiceMonitor, voice::preset::AudioPreset};
@@ -27,8 +27,8 @@ fn fixture() -> (AudioState, MixerEngine, crossbeam_channel::Receiver<AudioComma
     )
 }
 
-fn options(names: &[&str]) -> PlayOptions {
-    PlayOptions {
+fn options(names: &[&str]) -> AudioPlayOptions {
+    AudioPlayOptions {
         looping: true,
         marker_positions: vec![0.001],
         preset: Some(AudioPreset {
@@ -244,7 +244,7 @@ fn transitions_keep_the_outgoing_audio_until_destination_presets_are_ready() {
     let old = audio
         .play(
             &clip,
-            &PlayOptions {
+            &AudioPlayOptions {
                 looping: true,
                 ..Default::default()
             },
@@ -323,7 +323,7 @@ fn invalid_initial_impulse_references_restore_the_previous_voice_allocation() {
     let old = audio
         .play(
             &super::clip(),
-            &PlayOptions {
+            &AudioPlayOptions {
                 looping: true,
                 priority: 1,
                 ..Default::default()

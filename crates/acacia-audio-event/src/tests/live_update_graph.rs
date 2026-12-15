@@ -8,7 +8,7 @@ use acacia_audio_device::AudioState;
 use acacia_audio_device::source_graph::SourceGraphDefinition;
 use acacia_audio_device::source_graph::SourceGraphNodeKind;
 use acacia_audio_mixer::config::AudioConfig;
-use acacia_audio_mixer::state::options::PlayOptions;
+use acacia_audio_mixer::state::options::AudioPlayOptions;
 use acacia_audio_source_graph::GraphPin;
 use acacia_audio_source_graph::GraphSignal;
 use acacia_audio_source_graph::GraphValue;
@@ -109,7 +109,7 @@ fn graph_edits_reject_replaced_identity_and_follow_rejection_back_to_active_cont
     let mut renderer = acacia_audio_mixer::mixer::state::MixerEngine::new_from_config(&config);
     let old = graph(&audio.memory(), 0.125);
     let new = graph(&audio.memory(), 0.5);
-    let voice = audio.play(&old, &PlayOptions::default()).unwrap();
+    let voice = audio.play(&old, &AudioPlayOptions::default()).unwrap();
     let mut context = AudioLiveContext {
         audio: &mut audio,
         mixer: &mut mixer,
@@ -202,7 +202,7 @@ fn graph_definition_edit_prepares_bank_assets_and_preserves_audio_on_refusal() {
             },
         )
         .output("audio", GraphPin::new(1, "audio"));
-    let voice = audio.play(&old, &PlayOptions::default()).unwrap();
+    let voice = audio.play(&old, &AudioPlayOptions::default()).unwrap();
     let mut context = AudioLiveContext {
         audio: &mut audio,
         mixer: &mut mixer,

@@ -13,13 +13,13 @@ fn cancelling_a_transition_refuses_while_the_pool_cannot_take_its_sources_back()
     let mut state = AudioState::new(tx, &config);
     let clip = AudioClip::buffered(Arc::from([0.25; 480]), 48_000, 1, 480, 0.01);
     let old = [
-        state.play(&clip, &PlayOptions::default()).unwrap(),
-        state.play(&clip, &PlayOptions::default()).unwrap(),
+        state.play(&clip, &AudioPlayOptions::default()).unwrap(),
+        state.play(&clip, &AudioPlayOptions::default()).unwrap(),
     ];
     let (replacements, progress) = state
         .transition_event_group(
             &old,
-            &[(&clip, PlayOptions::default())],
+            &[(&clip, AudioPlayOptions::default())],
             false,
             false,
             Fade::NONE,
@@ -29,7 +29,7 @@ fn cancelling_a_transition_refuses_while_the_pool_cannot_take_its_sources_back()
             None,
         )
         .unwrap();
-    let other = state.play(&clip, &PlayOptions::default()).unwrap();
+    let other = state.play(&clip, &AudioPlayOptions::default()).unwrap();
     assert_eq!(state.voice_pool.virtual_count(), 2);
 
     assert!(matches!(

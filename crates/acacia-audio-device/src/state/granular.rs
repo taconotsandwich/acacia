@@ -1,6 +1,6 @@
 use super::{AudioState, oscillator::StartSource};
 use acacia_audio_core::{AudioClip, AudioError, VoiceId};
-use acacia_audio_mixer::{command::AudioCommand, state::options::PlayOptions};
+use acacia_audio_mixer::{command::AudioCommand, state::options::AudioPlayOptions};
 use acacia_audio_voice::voice::granular::invalid;
 use acacia_audio_voice::{voice::granular::GranularMonitor, voice::granular::GranularOptions};
 
@@ -18,7 +18,7 @@ impl AudioState {
         &mut self,
         clip: &AudioClip,
         granular: GranularOptions,
-        options: &PlayOptions,
+        options: &AudioPlayOptions,
     ) -> Result<VoiceId, AudioError> {
         self.play_source(StartSource::Granular(clip, granular), options)
     }

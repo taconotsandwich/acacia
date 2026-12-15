@@ -13,7 +13,7 @@ use acacia_audio_event_model::parameter_value::invalid;
 use acacia_audio_event_model::selection::{Random, Selections};
 use acacia_audio_event_model::{AudioEventDefinition, Instrument};
 use acacia_audio_mixer::event::parameter::ParameterFlags;
-use acacia_audio_mixer::state::options::Placement;
+use acacia_audio_mixer::state::options::AudioPlacement;
 use std::sync::Arc;
 
 pub struct AudioEvents {
@@ -248,17 +248,17 @@ impl AudioEvents {
         self.instance_mut(id)?.playback_rate = playback_rate.clamp(1.0 / 16.0, 4.0);
         Ok(())
     }
-    pub fn set_placement(&mut self, id: AudioEventId, placement: Placement) -> Result<(), AudioError> {
+    pub fn set_placement(&mut self, id: AudioEventId, placement: AudioPlacement) -> Result<(), AudioError> {
         #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
         let valid = match placement {
             #[cfg(feature = "dimension-3d")]
-            Placement::At3D(position) => position.is_finite(),
+            AudioPlacement::At3D(position) => position.is_finite(),
             #[cfg(feature = "dimension-2d")]
-            Placement::At2D(position) => position.is_finite(),
+            AudioPlacement::At2D(position) => position.is_finite(),
             #[cfg(feature = "dimension-3d")]
-            Placement::Attached3D(_) => true,
+            AudioPlacement::Attached3D(_) => true,
             #[cfg(feature = "dimension-2d")]
-            Placement::Attached2D(_) => true,
+            AudioPlacement::Attached2D(_) => true,
         };
         #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
         if !valid {

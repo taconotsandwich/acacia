@@ -15,7 +15,7 @@ use acacia_audio_mixer::mixer::{
     graph::BusGraph,
     snapshot_ramp::{SnapshotLayer, SnapshotMix, SnapshotRamp},
 };
-use acacia_audio_mixer::state::options::PlayOptions;
+use acacia_audio_mixer::state::options::AudioPlayOptions;
 use acacia_audio_voice::voice::modulation::LfoWaveform;
 use acacia_audio_voice::voice::modulation::ModulationCombination;
 use acacia_audio_voice::voice::modulation::ModulationTarget;
@@ -282,7 +282,7 @@ fn command_capture_replays_graph_with_preexisting_history_and_later_runtime_edit
     run.audio
         .play(
             &clip(),
-            &PlayOptions {
+            &AudioPlayOptions {
                 bus: BusId(41),
                 looping: true,
                 ..Default::default()

@@ -12,7 +12,7 @@ use acacia_audio_core::AudioError;
 use acacia_audio_core::AudioEventId;
 use acacia_audio_event_model::parameter_value::invalid;
 use acacia_audio_event_model::{AudioEventDefinition, Instrument};
-use acacia_audio_mixer::state::options::Placement;
+use acacia_audio_mixer::state::options::AudioPlacement;
 
 mod layers;
 pub(super) mod parameters;
@@ -88,7 +88,7 @@ pub(super) struct InheritedControls {
     pub tempo: f32,
     pub transpose_semitones: f32,
     pub paused: bool,
-    pub placement: Option<Placement>,
+    pub placement: Option<AudioPlacement>,
 }
 
 impl Default for InheritedControls {

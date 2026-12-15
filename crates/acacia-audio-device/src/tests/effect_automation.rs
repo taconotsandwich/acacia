@@ -7,7 +7,7 @@ use acacia_audio_clock::{AutomationHandle, AutomationPoint, ClockAutomationTarge
 use acacia_audio_core::{AudioError, BusId, VoiceId, clip::AudioClip};
 use acacia_audio_effects::{dsp::DspEffectConfig, dsp::DspEffectKind};
 use acacia_audio_mixer::mixer::state::MixerEngineInternal;
-use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::PlayOptions};
+use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::AudioPlayOptions};
 use acacia_audio_voice::{voice::modulation::Modulator, voice::modulation::ModulatorSource};
 use std::sync::Arc;
 
@@ -69,7 +69,7 @@ impl Harness {
         let voice = audio
             .play(
                 &clip,
-                &PlayOptions {
+                &AudioPlayOptions {
                     looping,
                     ..Default::default()
                 },

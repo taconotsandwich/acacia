@@ -6,7 +6,7 @@ use acacia_audio_core::AudioEventId;
 use acacia_audio_device::AudioNotice;
 use acacia_audio_device::state::internal::AudioStateInternal as _;
 use acacia_audio_mixer::event::TransitionLatePolicy;
-use acacia_audio_mixer::state::options::PlayOptions;
+use acacia_audio_mixer::state::options::AudioPlayOptions;
 
 fn boundary(h: &Harness, id: AudioEventId) -> acacia_audio_clock::ScheduledTime {
     h.events
@@ -139,7 +139,7 @@ fn independent_clock_deadlines_can_change_which_layer_controls_the_group_boundar
     let mut h = Harness::new(16);
     h.clip("tone", 48_000);
     let clip = h.clips["tone"].get().unwrap();
-    let old = h.audio.play(&clip, &PlayOptions::default()).unwrap();
+    let old = h.audio.play(&clip, &AudioPlayOptions::default()).unwrap();
     h.render(16);
     let mut second = BeatClock::new(h.audio.clock_handle());
     let first_time = h.beat.schedule_beat(&h.audio, 1.0).unwrap();
@@ -147,14 +147,14 @@ fn independent_clock_deadlines_can_change_which_layer_controls_the_group_boundar
     let layers = [
         (
             &*clip,
-            PlayOptions {
+            AudioPlayOptions {
                 start_at: Some(first_time.clone()),
                 ..Default::default()
             },
         ),
         (
             &*clip,
-            PlayOptions {
+            AudioPlayOptions {
                 start_at: Some(second_time.clone()),
                 ..Default::default()
             },

@@ -2,7 +2,7 @@ use acacia_audio_core::clip::AudioClip;
 use acacia_audio_device::AudioState;
 use acacia_audio_mixer::config::AudioConfig;
 use acacia_audio_mixer::mixer::state::MixerEngine;
-use acacia_audio_mixer::state::options::PlayOptions;
+use acacia_audio_mixer::state::options::AudioPlayOptions;
 use acacia_audio_pcm::managed::ManagedSubscriptions;
 use std::sync::Arc;
 
@@ -24,7 +24,7 @@ fn managed_voice_subscriptions_share_the_reader_abi() {
     let voice = audio
         .play(
             &AudioClip::buffered(Arc::from(vec![1.0; 4]), 1000, 1, 4, 4.0 / 1000.0),
-            &PlayOptions::default(),
+            &AudioPlayOptions::default(),
         )
         .unwrap();
     let mut world = acacia_ecs::World::new();

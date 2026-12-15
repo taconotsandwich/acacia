@@ -16,7 +16,7 @@ use super::playback_common::Playback;
 use super::status_from_audio_error;
 use crate::value;
 use acacia_audio_core::VoiceId;
-use acacia_audio_mixer::state::options::Placement;
+use acacia_audio_mixer::state::options::AudioPlacement;
 use acacia_audio_source_graph::{GraphValue, SourceGraph, SourceGraphOptions};
 
 const MAX_INPUT_NAME: u32 = 128;
@@ -145,7 +145,12 @@ pub extern "C" fn acacia_audio_graph_replacement_state(voice: u32, out: Out<'_, 
 /// # Safety
 ///
 /// The slice and nested array contracts documented on [`acacia_audio_play_source_graph`].
-unsafe fn play(handle: u64, playback: Playback<'_>, placement: Option<Placement>, out: Out<'_, u32>) -> StatusCode {
+unsafe fn play(
+    handle: u64,
+    playback: Playback<'_>,
+    placement: Option<AudioPlacement>,
+    out: Out<'_, u32>,
+) -> StatusCode {
     let out = match value::output(out) {
         Ok(out) => out,
         Err(status) => return status,

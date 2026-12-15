@@ -1,7 +1,7 @@
 use super::evidence::{cleanup, describe, failure};
 use acacia_audio::{
     AudioCaptureFormat, AudioCaptureOptions, AudioClip, AudioMixer, AudioState, BusId,
-    ChannelMixMatrix, PlayOptions, VoiceId,
+    ChannelMixMatrix, AudioPlayOptions, VoiceId,
 };
 use acacia_script_rs::ScriptCtx;
 use acacia_test::native::{Expect, ScriptTest, TestContext, TestStep};
@@ -16,7 +16,7 @@ pub(super) fn play(cx: &mut ScriptCtx<'_>) -> Result<VoiceId, TestFailure> {
         .ok_or_else(|| failure("missing AudioState"))?
         .play(
             &clip,
-            &PlayOptions {
+            &AudioPlayOptions {
                 looping: true,
                 mix_matrix: Some(
                     ChannelMixMatrix::new(2, 2, vec![1.0, 0.0, 0.0, 1.0]).map_err(failure)?,

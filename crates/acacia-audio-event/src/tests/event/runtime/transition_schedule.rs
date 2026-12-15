@@ -1,7 +1,7 @@
 use acacia_audio_core::VoiceId;
 use acacia_audio_core::clip::AudioClip;
 use acacia_audio_mixer::event::TransitionLatePolicy;
-use acacia_audio_mixer::state::options::PlayOptions;
+use acacia_audio_mixer::state::options::AudioPlayOptions;
 use acacia_audio_voice::voice::time_stretch::TimeStretchOptions;
 use acacia_audio_voice::voice::time_stretch::TimeStretchQuality;
 
@@ -21,7 +21,7 @@ fn replace(
     Arc<acacia_audio_voice::voice::group::GroupStart>,
 ) {
     let clip = AudioClip::buffered(vec![0.25; 4800].into(), 48_000, 1, 4800, 0.1);
-    let options = PlayOptions {
+    let options = AudioPlayOptions {
         start_at: Some((at).into()),
         fade_in: fade,
         ..Default::default()

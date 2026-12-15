@@ -1,7 +1,7 @@
 use crate::AudioState;
 use acacia_audio_core::AudioClip;
 use acacia_audio_mixer::mixer::state::MixerEngine;
-use acacia_audio_mixer::{config::AudioConfig, state::options::PlayOptions};
+use acacia_audio_mixer::{config::AudioConfig, state::options::AudioPlayOptions};
 use acacia_audio_voice::{voice::time_stretch::TimeStretchOptions, voice::time_stretch::TimeStretchQuality};
 
 #[derive(Clone, Copy)]
@@ -94,7 +94,7 @@ fn validate(clip: &AudioClip, case: Case) {
         let voice = state
             .play(
                 clip,
-                &PlayOptions {
+                &AudioPlayOptions {
                     looping: true,
                     volume: 1.0 / voices as f32,
                     time_stretch: TimeStretchOptions {

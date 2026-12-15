@@ -68,13 +68,13 @@ fn placement_refusal_preserves_attachment_and_submits_no_command() {
     let mut state = AudioState::new(tx, &acacia_audio_mixer::config::AudioConfig::default());
     let clip = acacia_audio_core::AudioClip::buffered(std::sync::Arc::from([0.25; 480]), 48_000, 1, 480, 0.01);
     let voice = state
-        .play(&clip, &acacia_audio_mixer::state::options::PlayOptions::default())
+        .play(&clip, &acacia_audio_mixer::state::options::AudioPlayOptions::default())
         .unwrap();
     rx.recv().unwrap();
     let memory = state.memory();
     let before = memory.usage(None).reserved_bytes;
     memory.set_limit(None, before).unwrap();
-    let placement = acacia_audio_mixer::state::options::Placement::Attached3D(key(1).entity);
+    let placement = acacia_audio_mixer::state::options::AudioPlacement::Attached3D(key(1).entity);
     assert!(matches!(
         state.set_placement(voice, placement),
         Err(AudioError::MemoryBudget { .. })
@@ -92,7 +92,7 @@ fn placement_refusal_preserves_attachment_and_submits_no_command() {
     assert!(matches!(
         state.set_placement(
             voice,
-            acacia_audio_mixer::state::options::Placement::Attached3D(key(2).entity)
+            acacia_audio_mixer::state::options::AudioPlacement::Attached3D(key(2).entity)
         ),
         Err(AudioError::MemoryBudget { .. })
     ));
@@ -106,8 +106,10 @@ fn stopping_a_source_reports_whether_every_attached_voice_stopped() {
     let (tx, rx) = crossbeam_channel::bounded(2);
     let mut state = AudioState::new(tx, &acacia_audio_mixer::config::AudioConfig::default());
     let clip = acacia_audio_core::AudioClip::buffered(std::sync::Arc::from([0.25; 480]), 48_000, 1, 480, 0.01);
-    let options = acacia_audio_mixer::state::options::PlayOptions {
-        placement: Some(acacia_audio_mixer::state::options::Placement::Attached3D(key(1).entity)),
+    let options = acacia_audio_mixer::state::options::AudioPlayOptions {
+        placement: Some(acacia_audio_mixer::state::options::AudioPlacement::Attached3D(
+            key(1).entity,
+        )),
         ..Default::default()
     };
     let voices = [
@@ -143,8 +145,8 @@ fn source_admission_covers_single_grouped_and_transition_starts() {
             .map(|index| {
                 (
                     &clip,
-                    acacia_audio_mixer::state::options::PlayOptions {
-                        placement: Some(acacia_audio_mixer::state::options::Placement::Attached3D(
+                    acacia_audio_mixer::state::options::AudioPlayOptions {
+                        placement: Some(acacia_audio_mixer::state::options::AudioPlacement::Attached3D(
                             key(1 + (index % 2) as u32).entity,
                         )),
                         ..Default::default()

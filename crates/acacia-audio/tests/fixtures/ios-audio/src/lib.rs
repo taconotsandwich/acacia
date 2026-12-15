@@ -1,7 +1,7 @@
 use acacia_app::App;
 use acacia_audio::{
     AudioBackend, AudioClip, AudioClock, AudioConfig, AudioInput, AudioInputOptions,
-    AudioInputSession, AudioPlugin, AudioState, PlayOptions, VoiceId,
+    AudioInputSession, AudioPlugin, AudioState, AudioPlayOptions, VoiceId,
 };
 use acacia_loader::AssetLoaderPlugin;
 
@@ -161,7 +161,7 @@ pub extern "C" fn audio_probe_create() -> *mut Probe {
         .resource_mut::<AudioState>()
         .play(
             &clip,
-            &PlayOptions {
+            &AudioPlayOptions {
                 looping: true,
                 ..Default::default()
             },

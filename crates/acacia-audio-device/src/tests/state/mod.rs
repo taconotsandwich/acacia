@@ -1,7 +1,7 @@
 use super::*;
 use acacia_audio_clock::DspClock;
 use acacia_audio_mixer::mixer::reclaim::reclaim_channel;
-use acacia_audio_mixer::state::options::PlayOptions;
+use acacia_audio_mixer::state::options::AudioPlayOptions;
 
 #[test]
 fn audio_state_construction() {
@@ -172,7 +172,7 @@ fn replacing_a_disabled_runtime_resets_unplayed_voice_state() {
     let (old_tx, _old_rx) = crossbeam_channel::bounded(config.command_queue_capacity);
     let mut state = AudioState::new(old_tx, &config);
     let clip = acacia_audio_core::AudioClip::buffered(std::sync::Arc::from([0.25]), 48_000, 1, 1, 0.0);
-    let voice_id = state.play(&clip, &PlayOptions::default()).unwrap();
+    let voice_id = state.play(&clip, &AudioPlayOptions::default()).unwrap();
     crate::state::track_source(
         &mut state,
         AudioSourceKey {
@@ -234,7 +234,7 @@ fn play_rejects_a_buffer_with_a_partial_interleaved_frame() {
     let mut state = AudioState::new(tx, &config);
     let clip = acacia_audio_core::AudioClip::buffered(std::sync::Arc::from([0.0, 0.0, 0.0]), 48_000, 2, 1, 0.0);
 
-    let error = state.play(&clip, &PlayOptions::default()).unwrap_err();
+    let error = state.play(&clip, &AudioPlayOptions::default()).unwrap_err();
 
     assert!(matches!(error, acacia_audio_core::AudioError::InvalidClipMetadata));
     assert!(rx.is_empty());
@@ -252,18 +252,18 @@ fn queue_full_play_restores_the_voice_selected_for_eviction() {
     let (tx, rx) = crossbeam_channel::bounded(1);
     let mut state = AudioState::new(tx, &config);
     let clip = acacia_audio_core::AudioClip::buffered(std::sync::Arc::from([0.25]), 48_000, 1, 1, 0.0);
-    let low_priority = PlayOptions {
+    let low_priority = AudioPlayOptions {
         priority: 10,
-        ..PlayOptions::default()
+        ..AudioPlayOptions::default()
     };
     let original = state.play(&clip, &low_priority).expect("first voice");
     rx.try_recv().expect("drain the first play command");
     state
         .try_send(AudioCommand::SetMasterVolume { volume: 0.5 })
         .expect("fill the queue");
-    let high_priority = PlayOptions {
+    let high_priority = AudioPlayOptions {
         priority: 20,
-        ..PlayOptions::default()
+        ..AudioPlayOptions::default()
     };
 
     let error = state.play(&clip, &high_priority).unwrap_err();

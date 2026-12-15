@@ -1,7 +1,7 @@
 use crate::*;
 use acacia_audio_clock::Fade;
 use acacia_audio_core::{VoiceId, clip::AudioClip};
-use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::PlayOptions};
+use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::AudioPlayOptions};
 use acacia_audio_spatial::{
     geometry::GeometryDimension, geometry::GeometryOcclusionOptions, geometry::GeometryOcclusionState,
     geometry::GeometryOcclusionStatus, spatial::ListenerState, spatial::listeners::AudioListener,
@@ -57,7 +57,7 @@ impl Harness {
         let voice = audio
             .play(
                 &clip,
-                &PlayOptions {
+                &AudioPlayOptions {
                     listeners: ListenerSelection {
                         mask: 0x81,
                         blend: ListenerBlend::Weighted,

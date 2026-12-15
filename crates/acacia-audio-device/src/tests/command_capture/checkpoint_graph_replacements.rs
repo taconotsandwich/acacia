@@ -8,7 +8,7 @@ use acacia_audio_capture_api::AudioCheckpointStatus;
 use acacia_audio_capture_api::AudioCommandCaptureOptions;
 use acacia_audio_core::clip::AudioClip;
 use acacia_audio_core::clip::Waveform;
-use acacia_audio_mixer::state::options::PlayOptions;
+use acacia_audio_mixer::state::options::AudioPlayOptions;
 use acacia_audio_source_graph::GraphReplacementState;
 use acacia_audio_source_graph::GraphValue;
 use acacia_audio_voice::voice::oscillator::OscillatorOptions;
@@ -76,7 +76,7 @@ fn command_capture_checkpoint_preserves_pending_crossfading_and_draining_graph_r
                     .audio
                     .play(
                         &old,
-                        &PlayOptions {
+                        &AudioPlayOptions {
                             playback_rate: 0.713,
                             ..Default::default()
                         },
@@ -211,7 +211,7 @@ fn command_capture_checkpoint_preserves_replacements_on_scheduled_and_released_v
             .audio
             .play(
                 &old,
-                &PlayOptions {
+                &AudioPlayOptions {
                     start_at: scheduled.then_some(211.into()),
                     ..Default::default()
                 },
@@ -263,7 +263,7 @@ fn command_capture_checkpoint_accounts_for_both_graph_assets_and_retains_them_un
     );
     let voice = run
         .audio
-        .play(&graphs::graph(0.5, "gain", 8), &PlayOptions::default())
+        .play(&graphs::graph(0.5, "gain", 8), &AudioPlayOptions::default())
         .unwrap();
     run.audio
         .replace_graph(voice, &large, 100, Fade::linear(3.0 / 48000.0))
@@ -313,7 +313,7 @@ fn command_capture_checkpoint_rejects_inconsistent_graph_replacement_state() {
         let mut run = Run::new();
         let voice = run
             .audio
-            .play(&graphs::graph(0.5, "gain", 4), &PlayOptions::default())
+            .play(&graphs::graph(0.5, "gain", 4), &AudioPlayOptions::default())
             .unwrap();
         run.audio
             .replace_graph(

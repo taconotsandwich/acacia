@@ -5,7 +5,7 @@ use acacia_audio_core::clip::AudioClip;
 use acacia_audio_core::{PreparedResampleHistory, VoiceId};
 use acacia_audio_mixer::command::VoiceStart;
 use acacia_audio_mixer::config::AudioConfig;
-use acacia_audio_mixer::state::options::PlayOptions;
+use acacia_audio_mixer::state::options::AudioPlayOptions;
 use acacia_audio_pcm::push::AudioPcmStreamOptions;
 use acacia_audio_voice::voice::source::VoiceSource;
 use acacia_audio_voice::voice::time_stretch::TimeStretchOptions;
@@ -63,7 +63,7 @@ fn signal(channels: u16, frames: usize) -> Vec<f32> {
         .collect()
 }
 
-fn play_buffer(h: &mut Harness, data: Vec<f32>, rate: u32, options: &PlayOptions) -> VoiceId {
+fn play_buffer(h: &mut Harness, data: Vec<f32>, rate: u32, options: &AudioPlayOptions) -> VoiceId {
     let frames = data.len() / h.channels;
     let source = AudioClip::buffered(
         data.into(),
@@ -80,7 +80,7 @@ fn wide_clip_channels_match_independent_mono_resampling_and_time_stretch() {
     for channels in [12, 64] {
         for (rate, tempo) in [(48_000, 1.0), (32_000, 1.0), (32_000, 1.25)] {
             let pcm = signal(channels, 512);
-            let options = PlayOptions {
+            let options = AudioPlayOptions {
                 looping: true,
                 loop_region: Some(37..479),
                 playback_rate: 1.137,
@@ -142,7 +142,7 @@ fn wide_pcm_keeps_history_during_virtualization_and_resets_it_on_flush() {
             &mut actual,
             vec![0.0; usize::from(channels) * 256],
             48_000,
-            &PlayOptions {
+            &AudioPlayOptions {
                 priority: 255,
                 looping: true,
                 ..Default::default()

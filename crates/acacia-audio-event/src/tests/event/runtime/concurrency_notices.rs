@@ -12,7 +12,7 @@ use acacia_audio_device::ConcurrencyScope;
 use acacia_audio_event_model::StealingMode;
 use acacia_audio_mixer::event::concurrency::ConcurrencyRule;
 use acacia_audio_mixer::event::concurrency::ConcurrencySettings;
-use acacia_audio_mixer::state::options::PlayOptions;
+use acacia_audio_mixer::state::options::AudioPlayOptions;
 
 #[test]
 fn rejection_notices_identify_the_policy_and_attempt_without_mutating_playback() {
@@ -29,7 +29,7 @@ fn rejection_notices_identify_the_policy_and_attempt_without_mutating_playback()
             .audio
             .play(
                 &*clip,
-                &PlayOptions {
+                &AudioPlayOptions {
                     priority: 200,
                     concurrency: ConcurrencyOptions {
                         groups: vec!["shared".into()],
@@ -81,7 +81,7 @@ fn stealing_notices_are_committed_once_and_keep_the_victims_owner() {
     h.events.set_concurrency_owner(first, 42).unwrap();
     start(&mut h, first);
     let clip = h.clips["tone"].get().unwrap();
-    let options = PlayOptions {
+    let options = AudioPlayOptions {
         concurrency: ConcurrencyOptions {
             groups: vec!["shared".into()],
             owner: 99,

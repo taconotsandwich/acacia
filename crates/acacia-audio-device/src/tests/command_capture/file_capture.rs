@@ -12,7 +12,7 @@ use acacia_audio_core::channels::SpeakerLayout;
 use acacia_audio_mixer::config::AudioConfig;
 #[cfg(feature = "wav")]
 use acacia_audio_mixer::mixer::capture::AudioCaptureOptions;
-use acacia_audio_mixer::state::options::PlayOptions;
+use acacia_audio_mixer::state::options::AudioPlayOptions;
 #[cfg(feature = "wav")]
 use acacia_audio_pcm::AudioCaptureFormat;
 use std::path::PathBuf;
@@ -105,7 +105,7 @@ fn command_capture_replays_file_pcm_pauses_drops_encoding_and_speaker_order() {
             run.audio
                 .play(
                     &clip(),
-                    &PlayOptions {
+                    &AudioPlayOptions {
                         pan: 0.6,
                         volume: 3.0,
                         looping: true,
@@ -175,7 +175,7 @@ fn command_capture_replays_empty_stopped_paused_and_mismatched_file_taps() {
                 analyzer: Some(Box::new(tap)),
             })
             .unwrap();
-        run.audio.play(&clip(), &PlayOptions::default()).unwrap();
+        run.audio.play(&clip(), &AudioPlayOptions::default()).unwrap();
         let mut handle = Some(handle);
         let early = if mode == 0 {
             Some(handle.take().unwrap().finish())
@@ -376,7 +376,7 @@ fn command_capture_checkpoint_exports_existing_file_taps_without_their_earlier_p
         run.audio
             .play(
                 &clip(),
-                &PlayOptions {
+                &AudioPlayOptions {
                     looping: true,
                     pan: 0.6,
                     ..Default::default()

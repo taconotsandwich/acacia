@@ -6,7 +6,7 @@ use acacia_audio_spatial::SpatialParams;
 
 #[cfg(test)]
 use acacia_audio_mixer::mixer::state::MixerEngine;
-use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::PlayOptions};
+use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::AudioPlayOptions};
 use acacia_audio_spatial::{
     spatial::ListenerState, spatial::hrtf::Spatializer, spatial::listeners::AudioListener,
     spatial::listeners::ListenerBlend, spatial::listeners::ListenerSelection,
@@ -39,7 +39,7 @@ impl Harness {
         let voice = audio
             .play(
                 &clip,
-                &PlayOptions {
+                &AudioPlayOptions {
                     spatializer: named.then(|| "panning".to_owned()),
                     ..Default::default()
                 },

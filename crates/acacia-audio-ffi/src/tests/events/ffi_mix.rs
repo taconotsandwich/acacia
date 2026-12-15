@@ -2,7 +2,7 @@ use super::*;
 use acacia_audio_device::AudioState;
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::mixer::state::delivery::MixerDeliveryInternal;
-use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::PlayOptions};
+use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::AudioPlayOptions};
 use acacia_audio_voice::voice::oscillator::OscillatorOptions;
 use acacia_ecs::world::World;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
@@ -41,7 +41,7 @@ impl Session {
                     frequency: 300.0,
                     ..Default::default()
                 },
-                &PlayOptions {
+                &AudioPlayOptions {
                     volume: 1.0,
                     ..Default::default()
                 },

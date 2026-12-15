@@ -13,7 +13,7 @@ use acacia_audio_core::RenderLimits;
 use acacia_audio_core::{AudioClip, AudioClipData, AudioMemory, AudioMemoryCategory};
 use acacia_audio_mixer::mixer::reclaim::reclaim_channel;
 use acacia_audio_mixer::mixer::state::MixerEngine;
-use acacia_audio_mixer::{config::AudioConfig, state::options::PlayOptions};
+use acacia_audio_mixer::{config::AudioConfig, state::options::AudioPlayOptions};
 use acacia_audio_voice::stream::diagnostics::AudioDiagnostics;
 use acacia_audio_voice::stream::prefetch::AudioStreamPrefetchInternal;
 use acacia_audio_voice::stream::prefetch::{AudioStreamPrefetch, fill};
@@ -306,7 +306,7 @@ impl Render {
     /// Start `clip` and render it. Everything here is what the audio thread does
     /// with the voice, and the whole of it stays inside one measurement.
     fn start(&mut self, clip: &AudioClip, callbacks: usize) -> Vec<f32> {
-        self.audio.play(clip, &PlayOptions::default()).unwrap();
+        self.audio.play(clip, &AudioPlayOptions::default()).unwrap();
         let mut commands: Vec<_> = self.receiver.try_iter().collect();
         let mut output = vec![0.0; 256 * 2 * callbacks];
         let engine = &mut self.engine;

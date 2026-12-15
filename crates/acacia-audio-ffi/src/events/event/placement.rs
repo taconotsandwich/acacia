@@ -5,7 +5,7 @@ use crate::value;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use acacia_audio_core::AudioEventId;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
-use acacia_audio_mixer::state::options::Placement;
+use acacia_audio_mixer::state::options::AudioPlacement;
 use acacia_scripting_core::{FfiEntity, StatusCode};
 
 #[cfg(feature = "dimension-3d")]
@@ -15,7 +15,7 @@ pub extern "C" fn acacia_audio_event_set_position3d(id: u32, position: acacia_sc
     mutate(|events| {
         events.set_placement(
             AudioEventId(id),
-            Placement::At3D(glam::Vec3::new(position.x, position.y, position.z)),
+            AudioPlacement::At3D(glam::Vec3::new(position.x, position.y, position.z)),
         )
     })
 }
@@ -27,7 +27,7 @@ pub extern "C" fn acacia_audio_event_set_position2d(id: u32, position: acacia_sc
     mutate(|events| {
         events.set_placement(
             AudioEventId(id),
-            Placement::At2D(glam::Vec2::new(position.x, position.y)),
+            AudioPlacement::At2D(glam::Vec2::new(position.x, position.y)),
         )
     })
 }

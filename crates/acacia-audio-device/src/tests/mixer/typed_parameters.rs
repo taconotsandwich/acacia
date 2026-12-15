@@ -1,7 +1,7 @@
 use super::*;
 use acacia_audio_core::clip::AudioClip;
 use acacia_audio_effects::{dsp::DspParamKind, dsp::DspValue};
-use acacia_audio_mixer::{command::AudioCommand, state::options::PlayOptions};
+use acacia_audio_mixer::{command::AudioCommand, state::options::AudioPlayOptions};
 
 use acacia_audio_mixer_control::test_effect::TypedEffect;
 
@@ -123,7 +123,7 @@ fn a_data_command_for_a_finished_voice_is_still_reclaimed_off_thread() {
     let mut audio = AudioState::new(sender, &config);
     let mut engine = MixerEngine::new_from_config(&config);
     let clip = AudioClip::buffered(Arc::from([1.0]), 1_000, 1, 1, 0.001);
-    let voice = audio.play(&clip, &PlayOptions::default()).unwrap();
+    let voice = audio.play(&clip, &AudioPlayOptions::default()).unwrap();
     let effect = audio
         .add_custom_effect(voice, |_, _, _| Box::new(TypedEffect::new()))
         .unwrap();

@@ -8,7 +8,7 @@ use acacia_audio_core::{AudioError, SpeakerLayout, clip::AudioClip};
 use acacia_audio_effects::dsp::DspParam;
 use acacia_audio_mixer::config::AudioConfig;
 use acacia_audio_mixer::mixer::state::MixerEngine;
-use acacia_audio_mixer::state::options::PlayOptions;
+use acacia_audio_mixer::state::options::AudioPlayOptions;
 use acacia_audio_mixer_control::control::custom_effect_workload::{Harness, MASTER, config, override_gain};
 use acacia_benchmark_support::counting_alloc::{MemoryOperations, measure_memory_operations};
 use std::sync::Arc;
@@ -28,7 +28,7 @@ fn harness(layout: SpeakerLayout) -> (Harness<DeviceHost>, AudioState) {
     let mut audio = AudioState::new(sender, &config);
     let mut harness = Harness::from_parts(audio.mixer_parts(), receiver, &config);
     let clip = AudioClip::buffered(Arc::from([1.0; 4]), 1_000, 1, 4, 0.004);
-    let looping = PlayOptions {
+    let looping = AudioPlayOptions {
         looping: true,
         ..Default::default()
     };

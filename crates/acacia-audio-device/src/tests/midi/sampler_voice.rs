@@ -15,7 +15,7 @@ use acacia_audio_midi::file::MidiFileOptions;
 use acacia_audio_midi::file::MidiFileTimeline;
 use acacia_audio_midi::message::MidiMessage;
 use acacia_audio_mixer::mixer::state::MixerEngine;
-use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::PlayOptions};
+use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::AudioPlayOptions};
 
 fn controls() -> (AudioState, MixerEngine, crossbeam_channel::Receiver<AudioCommand>) {
     let config = AudioConfig {
@@ -65,7 +65,7 @@ fn sampler_voice_scheduling_pause_message_retirement_and_key_off_do_not_allocate
                 max_voices: 4,
                 ..Default::default()
             },
-            &PlayOptions {
+            &AudioPlayOptions {
                 start_at: Some(10.into()),
                 ..Default::default()
             },
@@ -137,7 +137,7 @@ fn sampler_queue_count_and_bytes_reject_without_retiring_payloads_on_callback() 
                     queue,
                     ..Default::default()
                 },
-                &PlayOptions::default(),
+                &AudioPlayOptions::default(),
             )
             .unwrap();
         let monitor = audio.midi_sampler_monitor(voice).unwrap();
@@ -178,7 +178,7 @@ fn sampler_musical_deadlines_move_with_tempo_and_keep_deadline_order() {
                 max_voices: 2,
                 ..Default::default()
             },
-            &PlayOptions::default(),
+            &AudioPlayOptions::default(),
         )
         .unwrap();
     let mut beats = BeatClock::new(audio.clock_handle());
@@ -209,7 +209,7 @@ fn rendered_midi_freezes_shared_deadlines_before_a_delayed_tempo_edit_is_applied
                 max_voices: 2,
                 ..Default::default()
             },
-            &PlayOptions::default(),
+            &AudioPlayOptions::default(),
         )
         .unwrap();
     let mut beats = BeatClock::new(audio.clock_handle());
@@ -261,7 +261,7 @@ fn file_end_clears_live_input_without_allowing_queued_notes_to_revive_playback()
                 max_voices: 2,
                 ..Default::default()
             },
-            &PlayOptions::default(),
+            &AudioPlayOptions::default(),
         )
         .unwrap();
     let monitor = audio.midi_sampler_monitor(voice).unwrap();
@@ -292,7 +292,7 @@ fn paused_file_seek_chases_notes_and_reclaims_replaced_sampler_off_callback() {
                 looping: true,
                 ..Default::default()
             },
-            &PlayOptions::default(),
+            &AudioPlayOptions::default(),
         )
         .unwrap();
     let monitor = audio.midi_sampler_monitor(voice).unwrap();
@@ -334,7 +334,7 @@ fn file_voice_renders_exact_events_loops_and_live_controls_override_equal_file_d
                 looping: true,
                 ..Default::default()
             },
-            &PlayOptions::default(),
+            &AudioPlayOptions::default(),
         )
         .unwrap();
     send(&audio, voice, &[0xb0, 7, 0], 0);
@@ -377,7 +377,11 @@ fn sampler_rejects_foreign_clocks_bad_limits_and_clip_transport_options_before_e
             ..Default::default()
         },
     ] {
-        assert!(audio.play_midi(&bank, None, sampler, &PlayOptions::default()).is_err());
+        assert!(
+            audio
+                .play_midi(&bank, None, sampler, &AudioPlayOptions::default())
+                .is_err()
+        );
     }
     assert!(
         audio
@@ -385,7 +389,7 @@ fn sampler_rejects_foreign_clocks_bad_limits_and_clip_transport_options_before_e
                 &bank,
                 Some(&short_file()),
                 Default::default(),
-                &PlayOptions {
+                &AudioPlayOptions {
                     start_seconds: 1.0,
                     ..Default::default()
                 }
@@ -401,7 +405,7 @@ fn sampler_rejects_foreign_clocks_bad_limits_and_clip_transport_options_before_e
                 max_voices: 2,
                 ..Default::default()
             },
-            &PlayOptions::default(),
+            &AudioPlayOptions::default(),
         )
         .unwrap();
     drop(rx.recv().unwrap());
@@ -438,7 +442,7 @@ fn sampler_messages_at_each_byte_budget_are_sent_and_one_byte_over_is_refused() 
                     max_message_bytes,
                     ..Default::default()
                 },
-                &PlayOptions::default(),
+                &AudioPlayOptions::default(),
             )
             .unwrap();
         drop(rx.recv().unwrap());
@@ -455,7 +459,7 @@ fn sampler_messages_at_each_byte_budget_are_sent_and_one_byte_over_is_refused() 
 fn sampler_borrowed_messages_reserve_before_copying_and_release_failed_commands() {
     let (mut audio, mut mixer, rx) = controls();
     let voice = audio
-        .play_midi(&instrument(), None, Default::default(), &PlayOptions::default())
+        .play_midi(&instrument(), None, Default::default(), &AudioPlayOptions::default())
         .unwrap();
     apply(&mut mixer, &rx);
     let memory = audio.memory();

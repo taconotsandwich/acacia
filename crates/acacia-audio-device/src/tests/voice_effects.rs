@@ -6,7 +6,7 @@ use acacia_audio_clock::EffectTarget;
 use acacia_audio_core::{AudioError, BusId, VoiceId, channels::SpeakerLayout, clip::AudioClip};
 use acacia_audio_effects::cost::CpuCost;
 use acacia_audio_effects::dsp::DspEffectConfig;
-use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::PlayOptions};
+use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::AudioPlayOptions};
 use acacia_audio_voice::{voice::monitor::VoiceStatus, voice::stream::streaming_voice_with_latency};
 use acacia_benchmark_support::counting_alloc::{MemoryOperations, measure_memory_operations};
 use std::sync::Arc;
@@ -61,7 +61,7 @@ impl Harness {
         self.audio
             .play(
                 &clip(samples),
-                &PlayOptions {
+                &AudioPlayOptions {
                     looping,
                     ..Default::default()
                 },
@@ -224,7 +224,7 @@ fn scheduled_voices_accept_effects_before_their_first_sample() {
         .audio
         .play(
             &clip(&[1.0]),
-            &PlayOptions {
+            &AudioPlayOptions {
                 start_at: Some((3).into()),
                 ..Default::default()
             },

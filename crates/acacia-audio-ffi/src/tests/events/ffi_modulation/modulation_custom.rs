@@ -5,7 +5,7 @@ use acacia_audio_core::clip::AudioClip;
 use acacia_audio_device::AudioMixer;
 use acacia_audio_device::AudioState;
 use acacia_audio_effects::dsp::DspEffectKind;
-use acacia_audio_mixer::state::options::PlayOptions;
+use acacia_audio_mixer::state::options::AudioPlayOptions;
 
 use acacia_audio_mixer_control::test_effect as fixture;
 
@@ -15,7 +15,7 @@ fn custom_modulation_ffi_validates_live_descriptors_and_roundtrips_both_owners()
     let clip = AudioClip::buffered(Arc::from([1.0; 4]), 48_000, 1, 4, 4.0 / 48_000.0);
     let voice = world
         .resource_mut::<AudioState>()
-        .play(&clip, &PlayOptions::default())
+        .play(&clip, &AudioPlayOptions::default())
         .unwrap();
     enter_world(&mut world, |scope| {
         for bus in [false, true] {

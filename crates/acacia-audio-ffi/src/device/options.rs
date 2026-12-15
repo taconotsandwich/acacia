@@ -1,6 +1,6 @@
 use crate::conversions::fade::resolve_fade;
 use acacia_audio_mixer::components::AudioSourceSettings;
-use acacia_audio_mixer::state::options::PlayOptions;
+use acacia_audio_mixer::state::options::AudioPlayOptions;
 
 use crate::ffi_types::FfiAudioAttenuationPoint;
 use acacia_scripting_core::StatusCode;
@@ -86,13 +86,13 @@ pub unsafe fn marker_positions<'a>(positions: *const f32, count: u32) -> Result<
 /// Play options resolved for one voice, with the storage their attenuation
 /// curve reserves until the voice is prepared.
 pub struct ResolvedPlayOptions {
-    options: PlayOptions,
+    options: AudioPlayOptions,
     _attenuation_storage: Option<acacia_audio_core::memory::MemoryReservation>,
     _preset_storage: Option<acacia_audio_core::memory::MemoryReservation>,
 }
 
 impl std::ops::Deref for ResolvedPlayOptions {
-    type Target = PlayOptions;
+    type Target = AudioPlayOptions;
     fn deref(&self) -> &Self::Target {
         &self.options
     }
@@ -149,7 +149,7 @@ pub fn resolve_play_options(
 ) -> Result<ResolvedPlayOptions, acacia_audio_core::AudioError> {
     let (attenuation, storage) = super::attenuation::resolve(options, curve, defaults.as_ref(), force_spatial, memory)?;
     let mut resolved = ResolvedPlayOptions {
-        options: PlayOptions {
+        options: AudioPlayOptions {
             attenuation,
             ..Default::default()
         },

@@ -12,7 +12,7 @@ use acacia_audio_core::AudioMemory;
 use acacia_audio_device::{source_graph::SourceGraphDefinition, source_graph::SourceGraphNodeKind};
 use acacia_audio_effects::dsp::DspEffectKind;
 use acacia_audio_effects::{dsp::DspEffectConfig, dsp::DynamicsBandConfig};
-use acacia_audio_mixer::state::options::PlayOptions;
+use acacia_audio_mixer::state::options::AudioPlayOptions;
 use acacia_audio_source_graph::{
     GraphPin, GraphSignal, GraphValue, ModalMode, ModalOptions, SourceGraph, SourceGraphOptions, WindOptions,
 };
@@ -239,7 +239,7 @@ fn prepare(graph: &SourceGraphDefinition) -> SourceGraph {
 #[test]
 fn wind_the_game_speeds_up_gets_louder_by_the_authored_amount() {
     let mut h = Harness::new(256);
-    let gale = h.audio.play(&wind(), &PlayOptions::default()).unwrap();
+    let gale = h.audio.play(&wind(), &AudioPlayOptions::default()).unwrap();
     let storm = GraphValue::Float(1.0);
     h.audio.set_graph_value(gale, "speed", storm, STORM).unwrap();
     let heard = left(&play(&mut h, 2 * STORM as usize, 480));
@@ -286,7 +286,7 @@ fn impact() -> SourceGraph {
 #[test]
 fn an_impact_the_game_strikes_rings_from_its_sample_at_its_mode_and_decays_as_authored() {
     let mut h = Harness::new(256);
-    let bell = h.audio.play(&impact(), &PlayOptions::default()).unwrap();
+    let bell = h.audio.play(&impact(), &AudioPlayOptions::default()).unwrap();
     h.audio.trigger_graph(bell, "strike", STRIKE).unwrap();
     let heard = left(&play(&mut h, STRIKE as usize + 48_000, 480));
 

@@ -2,7 +2,7 @@ use crate::AudioState;
 use acacia_audio_clock::Fade;
 use acacia_audio_core::AudioClip;
 use acacia_audio_mixer::mixer::state::MixerEngine;
-use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::PlayOptions};
+use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::AudioPlayOptions};
 use acacia_audio_voice::voice::granular::engine::GranulatorInternal;
 use acacia_audio_voice::{
     voice::granular::GrainEnvelope, voice::granular::GranularOptions, voice::granular::Granulator,
@@ -194,7 +194,7 @@ fn scheduled_pause_seek_key_off_and_reclaim_allocate_nothing_on_callback() {
                 grains_per_second: 1000.0,
                 ..Default::default()
             },
-            &PlayOptions {
+            &AudioPlayOptions {
                 start_at: Some((10).into()),
                 ..Default::default()
             },
@@ -255,7 +255,9 @@ fn live_edits_do_not_rewindow_existing_grains_and_invalid_edits_do_not_queue() {
         assert_eq!(a.sample(1000, 1.0), b.sample(1000, 1.0));
     }
     let (mut audio, _, rx) = controls();
-    let voice = audio.play_granular(&source, options, &PlayOptions::default()).unwrap();
+    let voice = audio
+        .play_granular(&source, options, &AudioPlayOptions::default())
+        .unwrap();
     drop(rx.recv().unwrap());
     for invalid in [
         GranularOptions {

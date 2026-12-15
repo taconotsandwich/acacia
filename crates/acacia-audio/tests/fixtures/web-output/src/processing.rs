@@ -1,7 +1,7 @@
 use std::cell::Cell;
 
 use acacia_audio::{
-    AudioClip, AudioState, DspEffectConfig, EffectHandle, Fade, PlayOptions, TimeStretchOptions,
+    AudioClip, AudioState, DspEffectConfig, EffectHandle, Fade, AudioPlayOptions, TimeStretchOptions,
     TimeStretchQuality, VoiceId,
 };
 use wasm_bindgen::prelude::*;
@@ -45,7 +45,7 @@ pub fn start_processing(quality: u8, effect: bool) -> Result<u32, JsValue> {
         let voice = state
             .play(
                 &clip,
-                &PlayOptions {
+                &AudioPlayOptions {
                     looping: true,
                     time_stretch: if effect {
                         TimeStretchOptions::default()

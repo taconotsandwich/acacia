@@ -16,7 +16,7 @@ use acacia_audio_mixer::components::AudioSource2D;
 #[cfg(feature = "dimension-3d")]
 use acacia_audio_mixer::components::AudioSource3D;
 use acacia_audio_mixer::components::AudioSourceSettings;
-use acacia_audio_mixer::{state::options::Placement, state::options::PlayOptions};
+use acacia_audio_mixer::{state::options::AudioPlacement, state::options::AudioPlayOptions};
 use acacia_audio_spatial::spatial::attenuation::Attenuation;
 
 #[derive(Default)]
@@ -153,9 +153,9 @@ fn update_source(
     }
     let placement = match key.domain {
         #[cfg(feature = "dimension-3d")]
-        AudioSourceDomain::Source3D => Some(Placement::Attached3D(key.entity)),
+        AudioSourceDomain::Source3D => Some(AudioPlacement::Attached3D(key.entity)),
         #[cfg(feature = "dimension-2d")]
-        AudioSourceDomain::Source2D => Some(Placement::Attached2D(key.entity)),
+        AudioSourceDomain::Source2D => Some(AudioPlacement::Attached2D(key.entity)),
         #[allow(unreachable_patterns)]
         _ => None,
     };
@@ -164,7 +164,7 @@ fn update_source(
             acacia_audio_core::AudioMemoryCategory::Dsp,
             source.attenuation_model.copy_storage_bytes() as u64,
         )?;
-        let options = PlayOptions {
+        let options = AudioPlayOptions {
             listeners: source.listeners,
             bus: source.bus,
             volume: source.volume,
@@ -180,7 +180,7 @@ fn update_source(
             cone: source.cone,
             occlusion: source.occlusion,
             placement,
-            ..PlayOptions::default()
+            ..AudioPlayOptions::default()
         };
         state.play(&clip, &options)
     })();

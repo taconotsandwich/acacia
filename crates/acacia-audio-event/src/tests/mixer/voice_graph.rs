@@ -11,9 +11,9 @@ use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::mixer::state::MixerEngineInternal;
 use acacia_audio_mixer::mixer::state::delivery::MixerDeliveryInternal;
 #[cfg(feature = "dimension-3d")]
-use acacia_audio_mixer::state::options::Placement;
+use acacia_audio_mixer::state::options::AudioPlacement;
 use acacia_audio_mixer::{
-    config::AudioConfig, schema::hdr::HdrConfig, schema::hdr::HdrReleaseMode, state::options::PlayOptions,
+    config::AudioConfig, schema::hdr::HdrConfig, schema::hdr::HdrReleaseMode, state::options::AudioPlayOptions,
 };
 #[cfg(feature = "dimension-3d")]
 use acacia_audio_spatial::{
@@ -85,7 +85,7 @@ impl Mix {
         self.engine.advance_clock(BLOCK as u64);
     }
 
-    fn hold(&mut self, options: PlayOptions) -> VoiceId {
+    fn hold(&mut self, options: AudioPlayOptions) -> VoiceId {
         let clip = AudioClip::buffered(
             Arc::from([0.5; BLOCK]),
             48_000,
@@ -96,7 +96,7 @@ impl Mix {
         self.audio
             .play(
                 &clip,
-                &PlayOptions {
+                &AudioPlayOptions {
                     looping: true,
                     ..options
                 },
@@ -212,8 +212,8 @@ fn a_voice_heard_through_a_door_reads_its_route() {
     );
 
     let mut mix = Mix::new();
-    let voice = mix.hold(PlayOptions {
-        placement: Some(Placement::At3D(Vec3::ZERO)),
+    let voice = mix.hold(AudioPlayOptions {
+        placement: Some(AudioPlacement::At3D(Vec3::ZERO)),
         ..Default::default()
     });
     mix.audio

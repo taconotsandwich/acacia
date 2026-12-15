@@ -10,7 +10,7 @@ use acacia_audio_mixer::event::automation::AutomationTarget;
 use acacia_audio_mixer::event::bus_bindings::AudioBusBindings;
 use acacia_audio_mixer::event::parameter::ParameterDefinition;
 use acacia_audio_mixer::event::parameter::ParameterFlags;
-use acacia_audio_mixer::state::options::PlayOptions;
+use acacia_audio_mixer::state::options::AudioPlayOptions;
 
 use super::*;
 use crate::live_update::AudioLiveEdit;
@@ -43,7 +43,7 @@ pub(super) fn play_on(h: &mut Harness, bus: &str) {
     h.audio
         .play(
             &constant_audio(480_000),
-            &PlayOptions {
+            &AudioPlayOptions {
                 bus,
                 looping: true,
                 ..Default::default()

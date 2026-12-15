@@ -12,7 +12,7 @@ use acacia_audio_mixer::event::parameter::ParameterDefinition;
 use acacia_audio_mixer::event::parameter::ParameterFlags;
 use acacia_audio_mixer::event::parameter::ParameterKind;
 use acacia_audio_mixer::event::transition_status::TransitionPhase;
-use acacia_audio_mixer::state::options::PlayOptions;
+use acacia_audio_mixer::state::options::AudioPlayOptions;
 use acacia_audio_voice::voice::modulation::Modulator;
 use acacia_audio_voice::voice::modulation::ModulatorSource;
 use acacia_audio_voice::voice::stream::StreamingVoiceConsumerInternal;
@@ -140,7 +140,7 @@ fn crossfade_keeps_its_deadline_when_a_destination_must_be_virtual() {
         .audio
         .play(
             &*clip,
-            &PlayOptions {
+            &AudioPlayOptions {
                 volume: 0.0,
                 priority: 255,
                 ..Default::default()
@@ -338,7 +338,7 @@ fn prepared_groups_share_virtual_capacity_without_blocking_an_existing_event() {
     let id = begin(&mut h, with_transition(false));
     let original = h.events.instance(id).unwrap().voices[0].id;
     let clip = h.clips["short"].get().unwrap();
-    let future = PlayOptions {
+    let future = AudioPlayOptions {
         start_at: Some(96_000.into()),
         ..Default::default()
     };

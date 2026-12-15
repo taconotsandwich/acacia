@@ -3,7 +3,7 @@ use crate::command_capture::AudioCommandReplay;
 use crate::command_capture::RecordedSource;
 use acacia_audio_core::clip::Waveform;
 use acacia_audio_mixer::config::AudioConfig;
-use acacia_audio_mixer::state::options::PlayOptions;
+use acacia_audio_mixer::state::options::AudioPlayOptions;
 use acacia_audio_voice::voice::granular::GrainEnvelope;
 use acacia_audio_voice::voice::granular::GranularOptions;
 use acacia_audio_voice::voice::oscillator::OscillatorOptions;
@@ -28,7 +28,7 @@ fn command_capture_checkpoint_preserves_generator_phase_random_state_and_live_co
                 .audio
                 .play_oscillator(
                     options,
-                    &PlayOptions {
+                    &AudioPlayOptions {
                         playback_rate: 0.731,
                         start_at: scheduled.then(|| 277.into()),
                         fade_in: Fade::linear(0.013),
@@ -90,7 +90,7 @@ fn command_capture_checkpoint_preserves_paused_and_virtual_generator_voices() {
                         noise_seed: 919 + index,
                         ..Default::default()
                     },
-                    &PlayOptions {
+                    &AudioPlayOptions {
                         volume: (index + 1) as f32 / 5.0,
                         ..Default::default()
                     },
@@ -147,7 +147,7 @@ fn command_capture_checkpoint_preserves_live_grains_seek_and_key_off_tails() {
                 .play_granular(
                     &clip(),
                     options,
-                    &PlayOptions {
+                    &AudioPlayOptions {
                         volume: 0.31,
                         playback_rate: 1.31,
                         ..Default::default()
@@ -192,11 +192,15 @@ fn command_capture_checkpoint_rejects_missing_mismatched_or_corrupt_generator_hi
         let mut run = Run::new();
         if granular {
             run.audio
-                .play_granular(&clip(), granular_options(GrainEnvelope::Hann), &PlayOptions::default())
+                .play_granular(
+                    &clip(),
+                    granular_options(GrainEnvelope::Hann),
+                    &AudioPlayOptions::default(),
+                )
                 .unwrap();
         } else {
             run.audio
-                .play_oscillator(OscillatorOptions::default(), &PlayOptions::default())
+                .play_oscillator(OscillatorOptions::default(), &AudioPlayOptions::default())
                 .unwrap();
         }
         run.render(311);

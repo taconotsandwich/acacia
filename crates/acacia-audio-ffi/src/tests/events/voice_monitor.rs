@@ -2,7 +2,7 @@ use acacia_audio_core::AudioClip;
 use acacia_audio_device::AudioState;
 use acacia_audio_mixer::config::AudioConfig;
 use acacia_audio_mixer::mixer::state::MixerEngine;
-use acacia_audio_mixer::state::options::PlayOptions;
+use acacia_audio_mixer::state::options::AudioPlayOptions;
 use std::sync::Arc;
 
 #[test]
@@ -15,7 +15,7 @@ fn managed_position_survives_completion_until_game_side_reconciliation() {
     let (sender, receiver) = crossbeam_channel::bounded(8);
     let mut state = AudioState::new(sender, &config);
     let clip = AudioClip::buffered(Arc::from([0.0; 2]), 48_000, 1, 2, 0.0);
-    let voice = state.play(&clip, &PlayOptions::default()).unwrap();
+    let voice = state.play(&clip, &AudioPlayOptions::default()).unwrap();
     let mut world = acacia_ecs::world::World::new();
     world.insert_resource(state);
     enter_world(&mut world, |scope| {

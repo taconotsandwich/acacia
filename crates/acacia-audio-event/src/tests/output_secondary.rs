@@ -9,7 +9,7 @@ use acacia_audio_pcm::{AudioPcmOptions, AudioPcmStatus};
 
 use crate::{AudioInspection, AudioLiveContext, AudioLiveEdit, AudioPlugin};
 use acacia_audio_core::{AudioClip, ChannelMixMatrix, SpeakerLayout};
-use acacia_audio_mixer::{backend::AudioBackend, state::options::PlayOptions};
+use acacia_audio_mixer::{backend::AudioBackend, state::options::AudioPlayOptions};
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
 const FRAMES: usize = 256;
@@ -44,7 +44,7 @@ fn play_on(app: &mut App, bus: &str, clip: &AudioClip) {
         .resource_mut::<AudioState>()
         .play(
             clip,
-            &PlayOptions {
+            &AudioPlayOptions {
                 bus,
                 looping: true,
                 ..Default::default()

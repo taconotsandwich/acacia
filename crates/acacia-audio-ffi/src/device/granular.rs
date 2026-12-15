@@ -15,7 +15,7 @@ use super::status_from_audio_error;
 use crate::value;
 use acacia_audio_core::VoiceId;
 use acacia_audio_device::AudioState;
-use acacia_audio_mixer::state::options::Placement;
+use acacia_audio_mixer::state::options::AudioPlacement;
 use acacia_audio_voice::{voice::granular::GrainEnvelope, voice::granular::GranularOptions};
 /// The grain configuration a script passed as `arg`, refused when null or
 /// out of range.
@@ -63,7 +63,7 @@ unsafe fn play(
     handle: u64,
     granular: In<'_, FfiAudioGranularOptions>,
     playback: Playback<'_>,
-    placement: Option<Placement>,
+    placement: Option<AudioPlacement>,
     out: Out<'_, u32>,
 ) -> StatusCode {
     let granular = match resolve("granular", granular) {

@@ -3,7 +3,7 @@ use std::sync::Arc;
 use crate::AudioState;
 use acacia_audio_core::{AudioClip, AudioError, VoiceId};
 use acacia_audio_mixer::command::AudioCommand;
-use acacia_audio_mixer::{config::AudioConfig, state::options::PlayOptions};
+use acacia_audio_mixer::{config::AudioConfig, state::options::AudioPlayOptions};
 
 fn playing_voice() -> (AudioState, crossbeam_channel::Receiver<AudioCommand>, VoiceId) {
     let config = AudioConfig::default();
@@ -11,7 +11,7 @@ fn playing_voice() -> (AudioState, crossbeam_channel::Receiver<AudioCommand>, Vo
     let mut audio = AudioState::new(sender, &config);
     let data: Arc<[f32]> = vec![0.0f32; 48_000].into();
     let clip = AudioClip::buffered(data, 48_000, 1, 48_000, 1.0);
-    let voice = audio.play(&clip, &PlayOptions::default()).unwrap();
+    let voice = audio.play(&clip, &AudioPlayOptions::default()).unwrap();
     while receiver.try_recv().is_ok() {}
     (audio, receiver, voice)
 }
@@ -156,7 +156,7 @@ mod streamed {
     fn streaming_voice(config: AudioConfig) -> (AudioState, Receiver<AudioCommand>, VoiceId, AudioCommand) {
         let (sender, receiver) = crossbeam_channel::bounded(8);
         let mut audio = AudioState::new(sender, &config);
-        let voice = audio.play(&streamed_clip(), &PlayOptions::default()).unwrap();
+        let voice = audio.play(&streamed_clip(), &AudioPlayOptions::default()).unwrap();
         let play = receiver.recv().unwrap();
         assert!(matches!(play, AudioCommand::PlayStream { .. }));
         (audio, receiver, voice, play)

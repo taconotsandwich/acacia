@@ -13,7 +13,7 @@ use crate::AudioState;
 use acacia_audio_core::{AudioClip, AudioClipData, AudioMemory, VoiceId};
 use acacia_audio_mixer::input::AudioInputOptionsInternal as _;
 use acacia_audio_mixer::mixer::state::MixerEngine;
-use acacia_audio_mixer::{config::AudioConfig, state::options::PlayOptions};
+use acacia_audio_mixer::{config::AudioConfig, state::options::AudioPlayOptions};
 use acacia_audio_voice::voice::time_stretch::TimeStretchOptions;
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
@@ -73,7 +73,7 @@ impl Session {
             .audio
             .play(
                 &clip,
-                &PlayOptions {
+                &AudioPlayOptions {
                     pan: -1.0,
                     looping: true,
                     loop_region: Some(12_000..84_000),

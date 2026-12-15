@@ -1,5 +1,5 @@
 use super::*;
-use acacia_audio_mixer::state::options::PlayOptions;
+use acacia_audio_mixer::state::options::AudioPlayOptions;
 use std::f64::consts::PI;
 
 #[test]
@@ -73,7 +73,7 @@ fn mixer_block_boundaries_do_not_change_bandlimited_waveforms() {
             frequency: 9000.0,
             ..Default::default()
         };
-        audio.play_oscillator(options, &PlayOptions::default()).unwrap();
+        audio.play_oscillator(options, &AudioPlayOptions::default()).unwrap();
         apply(&mut mixer, &rx);
         let mut reference = Oscillator::new(options);
         for frames in [1, 17, 256, 31, 13, 512] {

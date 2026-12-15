@@ -3,7 +3,7 @@ use crate::AudioState;
 use crate::source_graph::SourceGraphDefinition;
 #[cfg(test)]
 use crate::source_graph::SourceGraphNodeKind as Kind;
-use acacia_audio_mixer::{config::AudioConfig, state::options::PlayOptions};
+use acacia_audio_mixer::{config::AudioConfig, state::options::AudioPlayOptions};
 #[cfg(test)]
 use acacia_audio_source_graph::GraphPin;
 #[cfg(test)]
@@ -109,7 +109,7 @@ fn repeated_composition_keeps_presets_and_delay_state_independent() {
     let (tx, rx) = crossbeam_channel::bounded(8);
     let mut audio = AudioState::new(tx, &config);
     let mut mixer = acacia_audio_mixer::mixer::state::MixerEngine::new_from_config(&config);
-    let voice = audio.play(&graph, &PlayOptions::default()).unwrap();
+    let voice = audio.play(&graph, &AudioPlayOptions::default()).unwrap();
     audio
         .set_graph_value(voice, "first.gain", GraphValue::Float(0.0), 4)
         .unwrap();

@@ -3,7 +3,7 @@ use acacia_audio_capture_api::AudioCheckpointStatus;
 use acacia_audio_capture_api::AudioCommandCaptureOptions;
 use acacia_audio_core::AudioMemoryCategory;
 use acacia_audio_core::clip::AudioClip;
-use acacia_audio_mixer::state::options::PlayOptions;
+use acacia_audio_mixer::state::options::AudioPlayOptions;
 use acacia_audio_voice::voice::granular::GranularOptions;
 
 fn source() -> (AudioClip, std::sync::Weak<[f32]>) {
@@ -23,13 +23,13 @@ fn command_capture_checkpoint_retains_pcm_after_voice_and_asset_release() {
         let (clip, weak) = source();
         let voice = if granular {
             run.audio
-                .play_granular(&clip, GranularOptions::default(), &PlayOptions::default())
+                .play_granular(&clip, GranularOptions::default(), &AudioPlayOptions::default())
                 .unwrap()
         } else {
             run.audio
                 .play(
                     &clip,
-                    &PlayOptions {
+                    &AudioPlayOptions {
                         looping: true,
                         ..Default::default()
                     },
@@ -92,7 +92,7 @@ fn command_capture_checkpoint_charges_all_pcm_against_its_capacity_before_render
         run.audio
             .play(
                 &clip,
-                &PlayOptions {
+                &AudioPlayOptions {
                     looping: true,
                     ..Default::default()
                 },

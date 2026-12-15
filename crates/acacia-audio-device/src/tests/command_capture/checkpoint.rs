@@ -20,13 +20,13 @@ use acacia_audio_spatial::{
 #[cfg(feature = "dimension-3d")]
 use acacia_zone::{PlacedZone3D, ZoneLayerMask};
 
-use acacia_audio_mixer::state::options::PlayOptions;
+use acacia_audio_mixer::state::options::AudioPlayOptions;
 
 fn voice(run: &mut Run, volume: f32, at: Option<ScheduledTime>) -> VoiceId {
     run.audio
         .play(
             &clip(),
-            &PlayOptions {
+            &AudioPlayOptions {
                 volume,
                 looping: true,
                 start_at: at,
@@ -242,7 +242,7 @@ fn command_capture_checkpoint_preserves_spatial_filters_crossfades_and_processed
                 .audio
                 .play(
                     &clip(),
-                    &PlayOptions {
+                    &AudioPlayOptions {
                         looping: true,
                         spatializer: named.then(|| {
                             match kind {

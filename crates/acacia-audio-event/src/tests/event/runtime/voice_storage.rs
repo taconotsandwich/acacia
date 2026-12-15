@@ -8,14 +8,14 @@ use acacia_audio_event_model::Instrument;
 use acacia_audio_event_model::Marker;
 use acacia_audio_event_model::TransitionDestination;
 use acacia_audio_mixer::event::TransitionLatePolicy;
-use acacia_audio_mixer::state::options::PlayOptions;
+use acacia_audio_mixer::state::options::AudioPlayOptions;
 
 #[test]
 fn event_voice_admission_refuses_without_playing_and_queue_retry_releases_preparation() {
     let mut h = Harness::new(1);
     h.clip("tone", 48_000);
     let clip = h.clips["tone"].get().unwrap();
-    h.audio.play(clip.as_ref(), &PlayOptions::default()).unwrap();
+    h.audio.play(clip.as_ref(), &AudioPlayOptions::default()).unwrap();
     h.render(1);
     let id = h
         .events

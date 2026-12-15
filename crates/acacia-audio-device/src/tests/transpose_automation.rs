@@ -5,7 +5,7 @@ use acacia_audio_core::AudioRenderState;
 use acacia_audio_clock::{AutomationHandle, AutomationPoint, ClockAutomationTarget};
 use acacia_audio_core::{AudioError, VoiceId, clip::AudioClip};
 use acacia_audio_mixer::mixer::state::MixerEngineInternal;
-use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::PlayOptions};
+use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::AudioPlayOptions};
 use acacia_audio_pcm::push::AudioPcmStreamOptions;
 use acacia_audio_voice::{
     voice::oscillator::OscillatorOptions, voice::preset::AudioPreset, voice::time_stretch::TimeStretchOptions,
@@ -60,7 +60,7 @@ impl Fixture {
         let voice = audio
             .play(
                 &AudioClip::buffered(samples, RATE, 1, length as u64, length as f64 / f64::from(RATE)),
-                &PlayOptions {
+                &AudioPlayOptions {
                     preset,
                     start_at: Some((ORIGIN + start).into()),
                     time_stretch: TimeStretchOptions {
@@ -261,7 +261,7 @@ fn transpose_curves_reject_generators_and_unknown_voices_before_queueing() {
     let mut f = Fixture::new(4, 0, 1);
     let oscillator = f
         .audio
-        .play_oscillator(OscillatorOptions::default(), &PlayOptions::default())
+        .play_oscillator(OscillatorOptions::default(), &AudioPlayOptions::default())
         .unwrap();
     let queued = f.commands.len();
     for voice in [oscillator, VoiceId(u32::MAX)] {

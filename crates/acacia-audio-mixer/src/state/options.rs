@@ -9,7 +9,7 @@ use glam::Vec2;
 use glam::Vec3;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub enum Placement {
+pub enum AudioPlacement {
     #[cfg(feature = "dimension-3d")]
     At3D(Vec3),
     #[cfg(feature = "dimension-3d")]
@@ -21,7 +21,7 @@ pub enum Placement {
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub struct PlayOptions {
+pub struct AudioPlayOptions {
     pub ambisonic: Option<acacia_audio_spatial::AmbisonicOptions>,
     pub mix_matrix: Option<acacia_audio_core::ChannelMixMatrix>,
     pub concurrency: acacia_audio_core::ConcurrencyOptions,
@@ -46,11 +46,11 @@ pub struct PlayOptions {
     pub attenuation: Option<Attenuation>,
     pub cone: Option<acacia_audio_spatial::DirectionalCone>,
     pub occlusion: acacia_audio_spatial::OcclusionParams,
-    pub placement: Option<Placement>,
+    pub placement: Option<AudioPlacement>,
     pub start_at: Option<acacia_audio_clock::ScheduledTime>,
 }
 
-impl Default for PlayOptions {
+impl Default for AudioPlayOptions {
     fn default() -> Self {
         Self {
             ambisonic: None,

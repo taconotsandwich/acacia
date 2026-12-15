@@ -6,7 +6,7 @@ use acacia_audio_event_model::AudioEventDefinition;
 use acacia_audio_event_model::Region;
 use acacia_audio_mixer::config::AudioConfig;
 use acacia_audio_mixer::event::transition_status::TransitionPhase;
-use acacia_audio_mixer::state::options::PlayOptions;
+use acacia_audio_mixer::state::options::AudioPlayOptions;
 use acacia_audio_voice::voice::source::VoiceState;
 
 fn phase(h: &Harness, id: AudioEventId) -> TransitionPhase {
@@ -159,7 +159,7 @@ fn superseded_queued_requests_cancel_after_install_without_touching_unrelated_ad
         assert_eq!(phase(&h, id), TransitionPhase::Preparing);
         h.render(1);
         let clip = h.clips["short"].get().unwrap();
-        let unrelated = h.audio.play(&*clip, &PlayOptions::default()).unwrap();
+        let unrelated = h.audio.play(&*clip, &AudioPlayOptions::default()).unwrap();
         h.tick();
         assert_eq!(phase(&h, id), TransitionPhase::Cancelled);
         assert_eq!(h.audio.voice_pool.virtual_count(), 3);
@@ -224,7 +224,7 @@ fn stealing_a_destination_cancels_it_when_cancellation_cannot_restore_capacity()
         .audio
         .play(
             &*clip,
-            &PlayOptions {
+            &AudioPlayOptions {
                 priority: 255,
                 ..Default::default()
             },
@@ -269,7 +269,7 @@ fn a_cancellation_retries_when_voice_capacity_becomes_available() {
         .audio
         .play(
             &*clip,
-            &PlayOptions {
+            &AudioPlayOptions {
                 priority: 255,
                 ..Default::default()
             },

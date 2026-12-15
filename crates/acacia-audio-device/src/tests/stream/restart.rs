@@ -2,7 +2,7 @@ use crate::{AudioState, source_graph::SourceGraphDefinition, source_graph::Sourc
 use acacia_audio_clock::Fade;
 use acacia_audio_codec::stream::buffers::StreamBufferOptions;
 use acacia_audio_core::{AudioError, clip::AudioClip, clip::AudioClipData};
-use acacia_audio_mixer::{config::AudioConfig, state::options::PlayOptions};
+use acacia_audio_mixer::{config::AudioConfig, state::options::AudioPlayOptions};
 use acacia_audio_source_graph::{GraphPin, GraphReplacementState, SourceGraphOptions};
 use acacia_audio_voice::stream::restart::GraphStream;
 use acacia_audio_voice::stream::restart::GraphStreamContext;
@@ -261,9 +261,9 @@ fn graph_stream_nodes_share_the_global_stream_limit_and_drop_without_callback_de
     let (tx, rx) = crossbeam_channel::bounded(16);
     let mut audio = AudioState::new(tx, &config);
     let mut mixer = acacia_audio_mixer::mixer::state::MixerEngine::new_from_config(&config);
-    let voice = audio.play(&graph, &PlayOptions::default()).unwrap();
+    let voice = audio.play(&graph, &AudioPlayOptions::default()).unwrap();
     assert!(matches!(
-        audio.play(&graph, &PlayOptions::default()),
+        audio.play(&graph, &AudioPlayOptions::default()),
         Err(AudioError::NoVoiceSlot)
     ));
     let mut output = [0.0; 32];
@@ -412,7 +412,7 @@ fn full_stream_pool_rejects_graph_replacement_without_stopping_the_original() {
     let (tx, rx) = crossbeam_channel::bounded(8);
     let mut audio = AudioState::new(tx, &config);
     let mut mixer = acacia_audio_mixer::mixer::state::MixerEngine::new_from_config(&config);
-    let voice = audio.play(&graph, &PlayOptions::default()).unwrap();
+    let voice = audio.play(&graph, &AudioPlayOptions::default()).unwrap();
     assert!(matches!(
         audio.replace_graph(voice, &graph, 0, Fade::NONE),
         Err(AudioError::NoVoiceSlot)

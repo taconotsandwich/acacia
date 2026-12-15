@@ -4,7 +4,7 @@ use acacia_audio_core::BusId;
 use acacia_audio_device::{AudioCommandCaptureLog, AudioMixer, RecordedAudioCommand};
 use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_mixer::config::AudioConfig;
-use acacia_audio_mixer::state::options::PlayOptions;
+use acacia_audio_mixer::state::options::AudioPlayOptions;
 
 #[cfg(feature = "analysis")]
 #[path = "ffi_command_results/analysis.rs"]
@@ -60,7 +60,7 @@ impl Run {
         self.audio
             .play(
                 &clip,
-                &PlayOptions {
+                &AudioPlayOptions {
                     looping: true,
                     ..Default::default()
                 },

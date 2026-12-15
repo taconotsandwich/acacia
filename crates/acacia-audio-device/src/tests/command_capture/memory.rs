@@ -8,7 +8,7 @@ use acacia_audio_core::clip::AudioClipData;
 use acacia_audio_core::{AudioMemory, AudioMemoryCategory};
 use acacia_audio_effects::dsp::DspValue;
 use acacia_audio_mixer::config::AudioConfig;
-use acacia_audio_mixer::state::options::PlayOptions;
+use acacia_audio_mixer::state::options::AudioPlayOptions;
 use acacia_audio_pcm::recording::AudioRecordingOptions;
 
 #[test]
@@ -71,7 +71,7 @@ fn captured_envelope(initial: bool) -> (AudioCommandCaptureLog, Vec<f32>) {
     if !initial {
         control.start_envelope(BusId(0), &EnvelopeOptions::default()).unwrap();
     }
-    run.audio.play(&clip(), &PlayOptions::default()).unwrap();
+    run.audio.play(&clip(), &AudioPlayOptions::default()).unwrap();
     run.render(32);
     capture.stop();
     (capture.snapshot(), run.samples)
@@ -163,7 +163,7 @@ fn replay_recording_exports_keep_the_original_budget_until_the_clip_is_released(
     let recording = control
         .start_recording(BusId(0), AudioRecordingOptions { max_frames: 16 })
         .unwrap();
-    run.audio.play(&clip(), &PlayOptions::default()).unwrap();
+    run.audio.play(&clip(), &AudioPlayOptions::default()).unwrap();
     run.render(32);
     let original = recording.finish();
     capture.stop();
@@ -203,7 +203,7 @@ fn replay_buffered_and_granular_samples_admit_before_conversion_and_release_afte
             let mut run = Run::new();
             let source = clip();
             let start = |run: &mut Run| {
-                let options = PlayOptions {
+                let options = AudioPlayOptions {
                     looping: !granular,
                     ..Default::default()
                 };

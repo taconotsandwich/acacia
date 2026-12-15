@@ -9,7 +9,7 @@ use acacia_audio_event_model::EventLayer;
 use acacia_audio_event_model::Instrument;
 use acacia_audio_event_model::Marker;
 use acacia_audio_mixer::config::AudioConfig;
-use acacia_audio_mixer::state::options::PlayOptions;
+use acacia_audio_mixer::state::options::AudioPlayOptions;
 
 pub(super) fn layered() -> AudioEventDefinition {
     let mut data = definition(Instrument::Layered {
@@ -213,7 +213,7 @@ fn pending_transitions_retire_with_scheduled_voices_even_when_reclaims_are_full(
         h.audio
             .play(
                 &h.clips["short"].get().unwrap(),
-                &PlayOptions {
+                &AudioPlayOptions {
                     start_at: Some((144).into()),
                     ..Default::default()
                 },

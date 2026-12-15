@@ -18,13 +18,13 @@ fn scalar(name: &str, end: f32) -> TweenClip {
 fn audio_preview_resolves_one_live_source_voice_and_rejects_ambiguity() {
     crate::initialize_editor_registry();
     use acacia_audio::state::track_source;
-    use acacia_audio::{AudioClip, AudioConfig, AudioSourceDomain, AudioSourceKey, AudioState, PlayOptions};
+    use acacia_audio::{AudioClip, AudioConfig, AudioPlayOptions, AudioSourceDomain, AudioSourceKey, AudioState};
     let mut world = World::new();
     let node = world.spawn();
     let (tx, _rx) = crossbeam_channel::bounded(4096);
     let mut audio = AudioState::new(tx, &AudioConfig::default());
     let source = AudioClip::buffered(vec![0.; 64].into(), 48_000, 1, 64, 64. / 48_000.);
-    let voice = audio.play(&source, &PlayOptions::default()).unwrap();
+    let voice = audio.play(&source, &AudioPlayOptions::default()).unwrap();
     let key = AudioSourceKey {
         entity: node,
         domain: AudioSourceDomain::Source3D,
@@ -47,7 +47,7 @@ fn audio_preview_resolves_one_live_source_voice_and_rejects_ambiguity() {
     let audio = world.get_resource_mut::<AudioState>().unwrap();
     assert_eq!(audio.voice_volume(voice), Some(1.));
     assert_eq!(audio.voice_playback_rate(voice), Some(1.));
-    let other = audio.play(&source, &PlayOptions::default()).unwrap();
+    let other = audio.play(&source, &AudioPlayOptions::default()).unwrap();
     track_source(audio, key, vec![other]);
     assert!(resolve_bindings(&world, &descriptions, |_| Some(node)).is_err());
 }

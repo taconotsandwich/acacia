@@ -1,6 +1,6 @@
 use crate::*;
 use acacia_audio_core::{VoiceId, clip::AudioClip};
-use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::PlayOptions};
+use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::AudioPlayOptions};
 #[cfg(feature = "dimension-2d")]
 use acacia_audio_spatial::spatial::rooms::RoomGraph2D;
 #[cfg(feature = "dimension-3d")]
@@ -76,7 +76,7 @@ impl Harness {
         let voice = audio
             .play(
                 &clip,
-                &PlayOptions {
+                &AudioPlayOptions {
                     listeners: ListenerSelection {
                         mask: 0x81,
                         blend: ListenerBlend::Weighted,

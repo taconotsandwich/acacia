@@ -4,7 +4,9 @@ use acacia_audio_core::{BusId, VoiceId, clip::AudioClip};
 use acacia_audio_effects::{dsp::DspEffectConfig, dsp::DspEffectKind};
 #[cfg(test)]
 use acacia_audio_mixer::mixer::state::MixerEngine;
-use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, config::BusConfig, state::options::PlayOptions};
+use acacia_audio_mixer::{
+    command::AudioCommand, config::AudioConfig, config::BusConfig, state::options::AudioPlayOptions,
+};
 use acacia_audio_voice::{
     voice::modulation::ModulationCombination, voice::modulation::ModulationTarget, voice::modulation::Modulator,
     voice::modulation::ModulatorSource, voice::preset::AudioPreset, voice::routing::VoiceSend,
@@ -33,7 +35,7 @@ struct Harness {
 }
 
 impl Harness {
-    fn new(mut options: PlayOptions, signal: &[f32]) -> Self {
+    fn new(mut options: AudioPlayOptions, signal: &[f32]) -> Self {
         let config = AudioConfig {
             mix_layout: Some(acacia_audio_core::SpeakerLayout::mono()),
             sample_rate: 1000,
@@ -72,7 +74,7 @@ impl Harness {
         let key = audio
             .play(
                 &clip,
-                &PlayOptions {
+                &AudioPlayOptions {
                     bus: BusId(9),
                     looping: true,
                     ..Default::default()
@@ -100,8 +102,8 @@ impl Harness {
     }
 }
 
-fn options(target: ModulationTarget, source: ModulatorSource) -> PlayOptions {
-    PlayOptions {
+fn options(target: ModulationTarget, source: ModulatorSource) -> AudioPlayOptions {
+    AudioPlayOptions {
         preset: Some(AudioPreset {
             modulators: vec![Some(Modulator {
                 target,

@@ -31,7 +31,7 @@ mod syncs;
 
 use std::sync::Arc;
 
-use acacia_audio::{AudioClip, AudioConfig, AudioMixer, AudioState, PlayOptions};
+use acacia_audio::{AudioClip, AudioConfig, AudioMixer, AudioPlayOptions, AudioState};
 use acacia_audio_session_editor::catalog::load_mixer;
 use acacia_audio_session_editor::output::{PreviewOutput, set_preview_output};
 
@@ -131,7 +131,7 @@ fn bus(stage: &Stage, name: &str) -> acacia_audio::BusId {
 /// Play the stage's sound `name` on `bus`, looping, as a game plays a clip.
 fn play_on(stage: &mut Stage, name: &str, on: &str) {
     let (sound, bus) = (clip(stage, name), bus(stage, on));
-    let options = PlayOptions {
+    let options = AudioPlayOptions {
         bus,
         looping: true,
         ..Default::default()

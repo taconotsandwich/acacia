@@ -11,7 +11,7 @@ use std::time::{Duration, Instant};
 
 use acacia_app::App;
 use acacia_audio::{
-    AudioClip, AudioClock, AudioDeviceKind, AudioDevices, AudioPlugin, AudioState, PlayOptions,
+    AudioClip, AudioClock, AudioDeviceKind, AudioDevices, AudioPlayOptions, AudioPlugin, AudioState,
     switch_audio_output_device,
 };
 use acacia_loader::AssetLoaderPlugin;
@@ -85,9 +85,9 @@ fn play_tone(app: &mut App, sample_rate: u32) {
         .map(|frame| 0.2 * (2.0 * std::f32::consts::PI * 440.0 * frame as f32 / sample_rate as f32).sin())
         .collect();
     let clip = AudioClip::buffered(data, sample_rate, 1, frames, frames as f64 / f64::from(sample_rate));
-    let options = PlayOptions {
+    let options = AudioPlayOptions {
         looping: true,
-        ..PlayOptions::default()
+        ..AudioPlayOptions::default()
     };
     match app.world.resource_mut::<AudioState>().play(&clip, &options) {
         Ok(voice) => println!("tone playing as {voice}"),

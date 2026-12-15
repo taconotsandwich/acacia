@@ -12,10 +12,10 @@ use acacia_audio_core::RenderLimits;
 use acacia_audio_effects::dsp::DspEffectConfig;
 use acacia_audio_mixer::mixer::state::MixerEngineInternal;
 #[cfg(feature = "dimension-3d")]
-use acacia_audio_mixer::state::options::Placement;
+use acacia_audio_mixer::state::options::AudioPlacement;
 use acacia_audio_mixer::{
     command::AudioCommand, config::AudioConfig, config::BusConfig, mixer::compensation::LatencyCompensationState,
-    mixer::compensation::LatencyCompensationStatus, state::options::PlayOptions,
+    mixer::compensation::LatencyCompensationStatus, state::options::AudioPlayOptions,
 };
 use acacia_audio_mixer_control::control::internal::AudioMixerInternal;
 #[cfg(feature = "dimension-3d")]
@@ -65,7 +65,7 @@ fn compensation_uses_installed_voice_capacity_when_app_configuration_differs() {
     mixer.set_latency_compensation(8).unwrap();
     let clip = AudioClip::buffered(std::sync::Arc::from([0.25; 32]), 1_000, 1, 32, 0.032);
     for _ in 0..3 {
-        audio.play(&clip, &PlayOptions::default()).unwrap();
+        audio.play(&clip, &AudioPlayOptions::default()).unwrap();
     }
     while let Ok(command) = receiver.pop() {
         engine.apply_command(command.command).unwrap();
@@ -146,7 +146,7 @@ impl Harness {
         self.audio
             .play(
                 &clip,
-                &PlayOptions {
+                &AudioPlayOptions {
                     bus: BusId(bus),
                     looping,
                     ..Default::default()
@@ -274,7 +274,7 @@ fn compensation_tracks_physical_slots_when_retained_voice_indices_exceed_the_bud
             h.audio
                 .play(
                     &clip,
-                    &PlayOptions {
+                    &AudioPlayOptions {
                         priority: 255,
                         looping: true,
                         ..Default::default()
@@ -466,9 +466,9 @@ fn spatial_compensation_keeps_impulses_aligned_for_speaker_layouts() {
             h.audio
                 .play(
                     &clip,
-                    &PlayOptions {
+                    &AudioPlayOptions {
                         spatializer: Some(spatializer.into()),
-                        placement: Some(Placement::At3D(glam::Vec3::Z)),
+                        placement: Some(AudioPlacement::At3D(glam::Vec3::Z)),
                         ..Default::default()
                     },
                 )
@@ -527,10 +527,10 @@ fn compensation_aligns_native_spatializer_and_source_effect_delays() {
             .audio
             .play(
                 &clip,
-                &PlayOptions {
+                &AudioPlayOptions {
                     bus: BusId(11),
                     spatializer: Some(name.into()),
-                    placement: Some(Placement::At3D(glam::Vec3::Z)),
+                    placement: Some(AudioPlacement::At3D(glam::Vec3::Z)),
                     ..Default::default()
                 },
             )

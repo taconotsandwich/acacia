@@ -26,7 +26,7 @@ use acacia_audio_midi::message::MidiMessage;
 use acacia_audio_midi::sampler::MidiSamplerOptions;
 use acacia_audio_midi::sampler::SamplerInternal;
 use acacia_audio_mixer::config::AudioConfig;
-use acacia_audio_mixer::state::options::PlayOptions;
+use acacia_audio_mixer::state::options::AudioPlayOptions;
 
 fn bank() -> MidiSampleBank {
     let sample = clip();
@@ -107,7 +107,7 @@ fn play(run: &mut Run, at: Option<ScheduledTime>) -> VoiceId {
                 looping: true,
                 ..Default::default()
             },
-            &PlayOptions {
+            &AudioPlayOptions {
                 volume: 0.37,
                 start_at: at,
                 ..Default::default()
@@ -267,7 +267,7 @@ fn midi_checkpoint_live_queue_shares_retimed_and_frozen_musical_deadlines() {
                 max_voices: 4,
                 ..Default::default()
             },
-            &PlayOptions::default(),
+            &AudioPlayOptions::default(),
         )
         .unwrap();
     let mut beats = BeatClock::new(run.audio.clock_handle());
@@ -381,7 +381,7 @@ fn midi_checkpoint_retains_shared_pcm_once_and_enforces_its_memory_budget() {
                 looping: true,
                 ..Default::default()
             },
-            &PlayOptions::default(),
+            &AudioPlayOptions::default(),
         )
         .unwrap();
     run.render(91);

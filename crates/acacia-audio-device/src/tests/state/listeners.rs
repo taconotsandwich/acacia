@@ -12,10 +12,10 @@ use acacia_audio_spatial::{
 use acacia_audio_clock::ScheduledTime;
 #[cfg(feature = "dimension-3d")]
 use acacia_audio_core::ConcurrencyOptions;
-use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::PlayOptions};
+use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::AudioPlayOptions};
 #[cfg(feature = "dimension-3d")]
 use acacia_audio_mixer::{
-    event::concurrency::ConcurrencyRule, event::concurrency::ConcurrencySettings, state::options::Placement,
+    event::concurrency::ConcurrencyRule, event::concurrency::ConcurrencySettings, state::options::AudioPlacement,
 };
 
 fn listener(x: f32) -> AudioListener {
@@ -75,7 +75,7 @@ fn scheduled_voice_selection_is_transactional_and_stale_handles_are_rejected() {
     let voice = state
         .play(
             &clip(),
-            &PlayOptions {
+            &AudioPlayOptions {
                 listeners: selection,
                 start_at: Some(ScheduledTime::DspSample(100)),
                 ..Default::default()
@@ -159,16 +159,16 @@ fn farthest_admission_uses_each_voice_selection_and_tracks_live_changes() {
         )
         .unwrap();
     state.set_listener(7, Some(listener(100.0))).unwrap();
-    let mut options = PlayOptions {
+    let mut options = AudioPlayOptions {
         concurrency: ConcurrencyOptions {
             groups: vec!["space".into()],
             ..Default::default()
         },
-        placement: Some(Placement::At3D(glam::Vec3::X * 99.0)),
+        placement: Some(AudioPlacement::At3D(glam::Vec3::X * 99.0)),
         ..Default::default()
     };
     let retained = state.play(&clip(), &options).unwrap();
-    options.placement = Some(Placement::At3D(glam::Vec3::X * 3.0));
+    options.placement = Some(AudioPlacement::At3D(glam::Vec3::X * 3.0));
     assert!(state.play(&clip(), &options).is_err());
     state
         .set_voice_listeners(
@@ -198,12 +198,12 @@ fn source_component_updates_refresh_group_distance_and_nonspatial_priority() {
             },
         )
         .unwrap();
-    let mut options = PlayOptions {
+    let mut options = AudioPlayOptions {
         concurrency: ConcurrencyOptions {
             groups: vec!["space".into()],
             ..Default::default()
         },
-        placement: Some(Placement::At3D(glam::Vec3::X * 12.0)),
+        placement: Some(AudioPlacement::At3D(glam::Vec3::X * 12.0)),
         ..Default::default()
     };
     let voice = state.play(&clip(), &options).unwrap();
@@ -218,7 +218,7 @@ fn source_component_updates_refresh_group_distance_and_nonspatial_priority() {
             spatial: None,
         })
         .unwrap();
-    options.placement = Some(Placement::At3D(glam::Vec3::X));
+    options.placement = Some(AudioPlacement::At3D(glam::Vec3::X));
     assert!(state.play(&clip(), &options).is_err());
     for mask in [0x80, 1] {
         let selection = ListenerSelection {

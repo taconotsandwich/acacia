@@ -1,6 +1,6 @@
 use crate::source_graph::SourceGraphDefinition;
 use crate::source_graph::SourceGraphNodeKind;
-use acacia_audio_mixer::state::options::PlayOptions;
+use acacia_audio_mixer::state::options::AudioPlayOptions;
 use acacia_audio_source_graph::GraphMath;
 use acacia_audio_source_graph::GraphSignal;
 use acacia_audio_source_graph::GraphValue;
@@ -72,7 +72,7 @@ fn graph_start_interval_merge_gate_and_sample_hold_retrigger_on_exact_frames() {
         )
         .unwrap();
     let (mut audio, mut mixer, rx) = engine();
-    let voice = audio.play(&program, &PlayOptions::default()).unwrap();
+    let voice = audio.play(&program, &AudioPlayOptions::default()).unwrap();
     audio.set_graph_value(voice, "gain", GraphValue::Float(0.5), 3).unwrap();
     audio
         .set_graph_value(voice, "enabled", GraphValue::Boolean(false), 5)
@@ -159,7 +159,7 @@ fn graph_math_comparison_and_select_keep_types_and_sanitize_overflow() {
             )
             .unwrap();
         let (mut audio, mut mixer, rx) = engine();
-        audio.play(&program, &PlayOptions::default()).unwrap();
+        audio.play(&program, &AudioPlayOptions::default()).unwrap();
         apply(&mut mixer, &rx);
         let mut output = [0.0; 4];
         render(&mut mixer, &mut output);

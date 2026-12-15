@@ -12,7 +12,7 @@ use acacia_editor_runtime::RuntimePlayBackend;
 
 use super::{enter, output_turn, write_manifest};
 
-use acacia_audio::{AudioClip, AudioMixer, AudioOutputMode, AudioState, EnvelopeOptions, PlayOptions};
+use acacia_audio::{AudioClip, AudioMixer, AudioOutputMode, AudioPlayOptions, AudioState, EnvelopeOptions};
 use acacia_input::control_path::DeviceId;
 use acacia_input::provider::{DeviceInfo, RawInputEvent};
 use acacia_input::raw::TextInputEvent;
@@ -140,7 +140,7 @@ fn play_moves_a_pad_with_a_bus_envelope_and_stopping_the_bus_stops_it() {
         state
             .play(
                 &clip,
-                &PlayOptions {
+                &AudioPlayOptions {
                     bus,
                     looping: true,
                     ..Default::default()

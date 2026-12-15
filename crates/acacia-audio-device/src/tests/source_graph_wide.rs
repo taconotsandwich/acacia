@@ -1,6 +1,6 @@
 use crate::source_graph::SourceGraphDefinition;
 use crate::source_graph::SourceGraphNodeKind;
-use acacia_audio_mixer::state::options::PlayOptions;
+use acacia_audio_mixer::state::options::AudioPlayOptions;
 use acacia_audio_source_graph::GraphReplacementState;
 use acacia_audio_source_graph::GraphSignal;
 use acacia_audio_source_graph::GraphValue;
@@ -54,7 +54,7 @@ fn wide_gain_mix_select_and_delay_keep_channel_values_and_exact_timing() {
             )
             .unwrap();
         let (mut audio, mut mixer, rx) = engine_channels(channels);
-        audio.play(&graph, &PlayOptions::default()).unwrap();
+        audio.play(&graph, &AudioPlayOptions::default()).unwrap();
         let mut output = vec![0.0; 16 * width];
         let memory = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
             apply(&mut mixer, &rx);
@@ -112,7 +112,9 @@ fn wide_graph_replacement_crossfades_every_channel_and_reclaims_off_thread() {
     for channels in [12, 64] {
         let width = usize::from(channels);
         let (mut audio, mut mixer, rx) = engine_channels(channels);
-        let voice = audio.play(&constant(channels, 0.25), &PlayOptions::default()).unwrap();
+        let voice = audio
+            .play(&constant(channels, 0.25), &AudioPlayOptions::default())
+            .unwrap();
         audio
             .replace_graph(voice, &constant(channels, 0.75), 3, Fade::linear(0.00009))
             .unwrap();

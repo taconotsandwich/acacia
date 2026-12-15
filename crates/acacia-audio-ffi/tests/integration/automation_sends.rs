@@ -52,7 +52,7 @@ fn send_automation_targets_round_trip_and_route_removal_invalidates_handles() {
     let voice = state
         .play(
             &AudioClip::buffered(std::sync::Arc::from([0.25; 4]), 48_000, 1, 4, 4.0 / 48_000.0),
-            &PlayOptions::default(),
+            &AudioPlayOptions::default(),
         )
         .unwrap();
     rx.recv().unwrap();

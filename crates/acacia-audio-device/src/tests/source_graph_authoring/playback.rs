@@ -11,7 +11,7 @@ use super::*;
 use crate::AudioState;
 use acacia_audio_core::{AudioClip, AudioMemory};
 use acacia_audio_mixer::mixer::state::MixerEngine;
-use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::PlayOptions};
+use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::AudioPlayOptions};
 use acacia_audio_source_graph::SourceGraphOptions;
 
 mod sources;
@@ -57,7 +57,7 @@ fn render(
     let (tx, rx) = crossbeam_channel::bounded::<AudioCommand>(64);
     let mut audio = AudioState::new(tx, &config);
     let mut mixer = MixerEngine::new_from_config(&config);
-    let voice = audio.play(&prepared, &PlayOptions::default()).unwrap();
+    let voice = audio.play(&prepared, &AudioPlayOptions::default()).unwrap();
     control(&mut audio, voice);
     while let Ok(command) = rx.try_recv() {
         mixer.apply_command(command).unwrap();

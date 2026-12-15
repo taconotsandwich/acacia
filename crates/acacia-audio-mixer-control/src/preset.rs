@@ -7,7 +7,7 @@ use acacia_audio_voice::voice::modulation::ModulatorInternal;
 use acacia_audio_voice::voice::routing::{MAX_VOICE_SENDS, update_send};
 use acacia_audio_voice::{voice::modulation::Modulator, voice::preset::AudioPreset, voice::routing::VoiceSend};
 
-pub trait PlayPresetOptions: std::borrow::Borrow<acacia_audio_mixer::state::options::PlayOptions> {
+pub trait PlayPresetOptions: std::borrow::Borrow<acacia_audio_mixer::state::options::AudioPlayOptions> {
     fn preset_parameters(&self) -> Option<&[acacia_audio_source_graph::PresetParameters]> {
         None
     }
@@ -16,7 +16,7 @@ pub trait PlayPresetOptions: std::borrow::Borrow<acacia_audio_mixer::state::opti
     }
 }
 
-impl PlayPresetOptions for acacia_audio_mixer::state::options::PlayOptions {}
+impl PlayPresetOptions for acacia_audio_mixer::state::options::AudioPlayOptions {}
 
 #[cfg(feature = "convolution")]
 pub mod assets;

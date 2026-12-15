@@ -1,7 +1,7 @@
 use super::*;
 use acacia_audio_core::{AudioMemory, AudioMemoryCategory, clip::AudioClip};
 use acacia_audio_effects::dsp::DspValue;
-use acacia_audio_mixer::{command::AudioCommand, state::options::PlayOptions};
+use acacia_audio_mixer::{command::AudioCommand, state::options::AudioPlayOptions};
 use acacia_audio_mixer_control::test_effect::TypedEffect;
 
 #[test]
@@ -12,7 +12,7 @@ fn effect_data_budget_refusal_preserves_bus_and_voice_values_without_copying() {
         .add_custom_effect(MASTER, |_, _, _| Box::new(TypedEffect::new()))
         .unwrap();
     let clip = AudioClip::buffered(Arc::from([1.0; 4]), 1_000, 1, 4, 0.004);
-    let voice = audio.play(&clip, &PlayOptions::default()).unwrap();
+    let voice = audio.play(&clip, &AudioPlayOptions::default()).unwrap();
     let voice_effect = audio
         .add_custom_effect(voice, |_, _, _| Box::new(TypedEffect::new()))
         .unwrap();

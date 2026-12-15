@@ -70,7 +70,7 @@ fn graph_on(flow: &Flow, on: &str) -> Vec<f32> {
             )
             .unwrap()
     };
-    let options = PlayOptions {
+    let options = AudioPlayOptions {
         bus,
         ..Default::default()
     };

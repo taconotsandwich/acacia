@@ -238,31 +238,31 @@ impl AudioEvents {
 }
 
 pub(super) fn offset_placement(
-    placement: Option<acacia_audio_mixer::state::options::Placement>,
+    placement: Option<acacia_audio_mixer::state::options::AudioPlacement>,
     position: Option<glam::Vec3>,
     offset: glam::Vec3,
-) -> Option<acacia_audio_mixer::state::options::Placement> {
+) -> Option<acacia_audio_mixer::state::options::AudioPlacement> {
     #[cfg(not(any(feature = "dimension-2d", feature = "dimension-3d")))]
     let _ = (offset, position);
     placement.map(|placement| match placement {
         #[cfg(feature = "dimension-3d")]
-        acacia_audio_mixer::state::options::Placement::At3D(position) => {
-            acacia_audio_mixer::state::options::Placement::At3D(position + offset)
+        acacia_audio_mixer::state::options::AudioPlacement::At3D(position) => {
+            acacia_audio_mixer::state::options::AudioPlacement::At3D(position + offset)
         }
         #[cfg(feature = "dimension-2d")]
-        acacia_audio_mixer::state::options::Placement::At2D(position) => {
-            acacia_audio_mixer::state::options::Placement::At2D(position + glam::Vec2::new(offset.x, offset.z))
+        acacia_audio_mixer::state::options::AudioPlacement::At2D(position) => {
+            acacia_audio_mixer::state::options::AudioPlacement::At2D(position + glam::Vec2::new(offset.x, offset.z))
         }
         #[cfg(feature = "dimension-3d")]
-        acacia_audio_mixer::state::options::Placement::Attached3D(entity) => position.map_or(
-            acacia_audio_mixer::state::options::Placement::Attached3D(entity),
-            |position| acacia_audio_mixer::state::options::Placement::At3D(position + offset),
+        acacia_audio_mixer::state::options::AudioPlacement::Attached3D(entity) => position.map_or(
+            acacia_audio_mixer::state::options::AudioPlacement::Attached3D(entity),
+            |position| acacia_audio_mixer::state::options::AudioPlacement::At3D(position + offset),
         ),
         #[cfg(feature = "dimension-2d")]
-        acacia_audio_mixer::state::options::Placement::Attached2D(entity) => position.map_or(
-            acacia_audio_mixer::state::options::Placement::Attached2D(entity),
+        acacia_audio_mixer::state::options::AudioPlacement::Attached2D(entity) => position.map_or(
+            acacia_audio_mixer::state::options::AudioPlacement::Attached2D(entity),
             |position| {
-                acacia_audio_mixer::state::options::Placement::At2D(
+                acacia_audio_mixer::state::options::AudioPlacement::At2D(
                     position.truncate() + glam::Vec2::new(offset.x, offset.z),
                 )
             },

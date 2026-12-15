@@ -10,7 +10,7 @@ use acacia_audio_core::RenderLimits;
 use acacia_audio_effects::dsp::DspEffectConfig;
 use acacia_audio_effects::dsp::DspEffectKind;
 use acacia_audio_mixer::config::AudioConfig;
-use acacia_audio_mixer::state::options::PlayOptions;
+use acacia_audio_mixer::state::options::AudioPlayOptions;
 use acacia_audio_voice::voice::modulation::Modulator;
 use acacia_audio_voice::voice::modulation::ModulatorSource;
 use acacia_audio_voice::voice::oscillator::OscillatorOptions;
@@ -40,7 +40,9 @@ fn bus_presets_capture_and_replay_effects_sends_modulation_and_removal() {
     let dry = mixer.find_bus("dry").unwrap();
     let wet = mixer.find_bus("wet").unwrap();
     let capture = run.audio.capture_commands(Default::default()).unwrap();
-    run.audio.play(&clip(), &PlayOptions { bus: dry, ..looping() }).unwrap();
+    run.audio
+        .play(&clip(), &AudioPlayOptions { bus: dry, ..looping() })
+        .unwrap();
     run.render(39);
     mixer
         .apply_preset(
@@ -121,8 +123,8 @@ fn replay_effect_preparation_uses_supplied_memory_and_releases_refused_work() {
     assert_eq!(memory.usage(None).reserved_bytes, 0);
 }
 
-fn looping() -> PlayOptions {
-    PlayOptions {
+fn looping() -> AudioPlayOptions {
+    AudioPlayOptions {
         looping: true,
         ..Default::default()
     }
@@ -164,7 +166,7 @@ fn command_capture_replay_rebuilds_every_builtin_voice_effect_and_parameter_edit
             .audio
             .play(
                 &clip(),
-                &PlayOptions {
+                &AudioPlayOptions {
                     preset: Some(AudioPreset {
                         effects: vec![config.clone().into()],
                         ..Default::default()

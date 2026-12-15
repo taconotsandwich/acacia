@@ -424,7 +424,7 @@ pub fn start_output_tone() -> Result<(), JsValue> {
             .resource_mut::<acacia_audio::AudioState>()
             .play(
                 &clip,
-                &acacia_audio::PlayOptions {
+                &acacia_audio::AudioPlayOptions {
                     looping: true,
                     ..Default::default()
                 },

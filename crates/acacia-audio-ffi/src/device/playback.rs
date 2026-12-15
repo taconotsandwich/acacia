@@ -3,7 +3,7 @@ use crate::ffi_types::{
     FfiAudioAmbisonicOptions, FfiAudioAttenuationPoint, FfiAudioConcurrencyOptions, FfiAudioMixMatrix,
 };
 use acacia_audio_device::AudioState;
-use acacia_audio_mixer::state::options::Placement;
+use acacia_audio_mixer::state::options::AudioPlacement;
 #[cfg(feature = "dimension-2d")]
 use acacia_scripting_core::FfiVec2;
 #[cfg(feature = "dimension-3d")]
@@ -22,7 +22,7 @@ use super::{resolve_audio_clip_handle, status_from_audio_error};
 /// The slice and nested array contracts documented on [`acacia_audio_play`].
 unsafe fn play_with_placement(
     asset_handle: u64,
-    placement: Option<Placement>,
+    placement: Option<AudioPlacement>,
     playback: Playback<'_>,
     check_out_first: bool,
     out_voice_id: Out<'_, u32>,
@@ -168,7 +168,9 @@ pub unsafe extern "C" fn acacia_audio_play_at(
     unsafe {
         play_with_placement(
             asset_handle,
-            Some(Placement::At3D(glam::Vec3::new(position.x, position.y, position.z))),
+            Some(AudioPlacement::At3D(glam::Vec3::new(
+                position.x, position.y, position.z,
+            ))),
             playback,
             false,
             out_voice_id,
@@ -227,7 +229,7 @@ pub unsafe extern "C" fn acacia_audio_play_at_2d(
     unsafe {
         play_with_placement(
             asset_handle,
-            Some(Placement::At2D(glam::Vec2::new(position.x, position.y))),
+            Some(AudioPlacement::At2D(glam::Vec2::new(position.x, position.y))),
             playback,
             false,
             out_voice_id,
