@@ -83,6 +83,9 @@ pub enum BuildError {
     ZeroHostHeap { profile: String },
 
     #[error("{0}")]
+    EngineSource(#[source] Box<acacia_project::native_plugins::EngineSourceError>),
+
+    #[error("{0}")]
     Other(String),
 }
 
@@ -126,6 +129,7 @@ impl From<acacia_project::native_plugins::play_image::PlayImageBuildError> for B
             PlayImageBuildError::Process(error) => Self::Process(error),
             PlayImageBuildError::Capture(error) => Self::Other(error.to_string()),
             PlayImageBuildError::Toolchain(error) => Self::Other(error.to_string()),
+            PlayImageBuildError::EngineSource(error) => Self::EngineSource(error),
             PlayImageBuildError::Other(message) => Self::Other(message),
         }
     }
