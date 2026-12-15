@@ -1,7 +1,7 @@
 use super::*;
 use acacia_ecs::WorldTransform3D;
 use acacia_render::{CurrentRenderView, RenderViewSpace};
-use acacia_render3d::{Camera3D, current_render_view_from_camera3d};
+use acacia_render3d::{Camera3D, current_render_view_from_camera_3d};
 use glam::{Quat, Vec2};
 
 fn fixture() -> (World, acacia_core::Entity, CurrentRenderView) {
@@ -15,7 +15,7 @@ fn fixture() -> (World, acacia_core::Entity, CurrentRenderView) {
         rotation: Quat::from_rotation_y(0.37),
         ..Default::default()
     };
-    let mut actual = current_render_view_from_camera3d(entity, &camera, &pose);
+    let mut actual = current_render_view_from_camera_3d(entity, &camera, &pose);
     actual.entity = None;
     actual.jitter = Vec2::new(0.0013, -0.0021);
     actual.view_projection = actual.jitter_projection(actual.unjittered_view_projection);

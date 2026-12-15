@@ -8,7 +8,7 @@ use acacia_gpu::{
     TextureStore,
 };
 use acacia_render::{CameraClearMode, FrameTarget, FrameTargetKind, RenderGraph, RenderTargetSettings};
-use acacia_render2d::{Camera2D, render2d_pipeline_system};
+use acacia_render2d::{Camera2D, render_2d_pipeline_system};
 use acacia_rhi::TextureFormat;
 use acacia_tilemap::Tilemap2D;
 use glam::Vec2;
@@ -39,7 +39,7 @@ fn camera_app_with_format(gpu: &GpuDevice, format: TextureFormat) -> (App, GpuTe
 /// `format`.
 fn camera_app_from(gpu: &GpuDevice, app: App, format: TextureFormat) -> (App, GpuTextureId) {
     let (mut app, output) = window_app(gpu, app, format);
-    app.add_exclusive_system(Phase::Render, render2d_pipeline_system);
+    app.add_exclusive_system(Phase::Render, render_2d_pipeline_system);
     (app, output)
 }
 

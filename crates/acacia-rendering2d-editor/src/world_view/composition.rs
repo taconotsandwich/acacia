@@ -120,7 +120,7 @@ fn place_camera2d_layer(pipeline: &mut RenderPipeline, project_root: &Path) {
     } else {
         (tonemap + 1, "ldr")
     };
-    pipeline.insert_feature(index, Box::new(SpritesFeature::camera2d_layer(target)));
+    pipeline.insert_feature(index, Box::new(SpritesFeature::camera_2d_layer(target)));
     pipeline.set_feature_enabled(SPRITES_FEATURE_ID, enabled);
 }
 

@@ -129,7 +129,7 @@ pub(crate) fn plan_probe_face(
         zone_anchor: None,
         is_main: false,
     };
-    let view = acacia_render3d::current_render_view_from_camera3d(entity, &job.camera, &job.transform);
+    let view = acacia_render3d::current_render_view_from_camera_3d(entity, &job.camera, &job.transform);
     ProbeFace {
         face,
         job,

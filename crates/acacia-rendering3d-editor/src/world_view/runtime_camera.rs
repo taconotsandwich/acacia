@@ -15,7 +15,7 @@ pub(super) fn active(world: &World, editor_camera: Entity) -> Option<(Entity, Ca
             cameras.push((entity, camera.clone(), ()));
         }
     });
-    acacia_render3d::select_main_camera3d(cameras).map(|(entity, camera, ())| (entity, camera))
+    acacia_render3d::select_main_camera_3d(cameras).map(|(entity, camera, ())| (entity, camera))
 }
 
 pub(super) fn status(world: &World, editor_camera: Entity, [width, height]: [u32; 2], output: &str) -> Option<String> {

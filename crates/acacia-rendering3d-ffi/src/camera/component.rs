@@ -192,7 +192,7 @@ pub extern "C" fn acacia_camera3d_get_main(out: Out<'_, FfiEntity>) -> StatusCod
         return report("out", ArgError::Null { len: None });
     }
 
-    match with_world(|world| match acacia_render3d::main_camera3d(world) {
+    match with_world(|world| match acacia_render3d::main_camera_3d(world) {
         Some((entity, _, _)) => {
             out.write(FfiEntity::from(entity));
             StatusCode::Ok
@@ -228,7 +228,7 @@ pub extern "C" fn acacia_camera3d_get_exposure_ev100(entity: FfiEntity, out: Out
         }
         match world.get_component::<acacia_render3d::Camera3D>(e) {
             Some(camera) => {
-                let exposure = acacia_render3d::camera3d_exposure(world, e, &camera);
+                let exposure = acacia_render3d::camera_3d_exposure(world, e, &camera);
                 out.write(exposure.ev100);
                 StatusCode::Ok
             }

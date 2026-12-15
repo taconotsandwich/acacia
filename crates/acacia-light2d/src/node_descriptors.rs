@@ -14,6 +14,6 @@ pub mod lights;
 pub(crate) mod shadowcaster2d;
 
 pub use lights::{
-    register_ambient_light2d_descriptor, register_directional_light2d_descriptor, register_point_light2d_descriptor,
+    register_ambient_light_2d_descriptor, register_directional_light_2d_descriptor, register_point_light_2d_descriptor,
 };
-pub use shadowcaster2d::register_shadow_caster2d_descriptor;
+pub use shadowcaster2d::register_shadow_caster_2d_descriptor;

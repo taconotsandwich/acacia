@@ -89,7 +89,7 @@ pub fn upload_output_camera_uniforms(world: &mut acacia_ecs::World) {
         .get_resource::<CurrentViewHistory>()
         .map_or(0, |history| history.frame_index());
     let uniforms = {
-        let Some((resolved, camera, transform)) = acacia_render3d::render_camera3d(world) else {
+        let Some((resolved, camera, transform)) = acacia_render3d::render_camera_3d(world) else {
             return;
         };
         if resolved != entity {

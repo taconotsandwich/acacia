@@ -5,7 +5,7 @@ use super::animation::TileAnimations;
 use super::*;
 use crate::camera_viewport::camera_viewport;
 use acacia_ecs::{Active, RenderLayers, With};
-use acacia_render2d::{RenderCamera2D, active_render_camera2d};
+use acacia_render2d::{RenderCamera2D, active_render_camera_2d};
 
 /// Per-frame collected output: every visible tilemap layer ready to draw,
 /// sorted ascending by `sort_key` so the consuming render feature can walk
@@ -212,7 +212,7 @@ impl TilemapFramePrepScratch {
 /// (see [`TileDef::animation`](crate::tileset::TileDef::animation)); a frame
 /// change swaps only the per-tile UV and geometry tables.
 pub fn prepare_tilemap_frame_system(world: &mut World) {
-    let camera = active_render_camera2d(world);
+    let camera = active_render_camera_2d(world);
     prepare_tilemap_frame(world, camera.as_ref());
 }
 

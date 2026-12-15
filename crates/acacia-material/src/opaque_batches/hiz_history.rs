@@ -130,7 +130,7 @@ pub(crate) fn active_view_projection(world: &World) -> Mat4 {
     {
         return view.view_projection;
     }
-    acacia_render3d::render_camera3d_frustum(world).1
+    acacia_render3d::render_camera_3d_frustum(world).1
 }
 
 #[derive(Default)]

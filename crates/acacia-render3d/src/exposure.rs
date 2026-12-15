@@ -17,7 +17,7 @@ use crate::camera3d::{Camera3D, shutter_frame_interval};
 
 mod zone;
 
-pub use zone::{ExposureOverride, camera3d_zone_query};
+pub use zone::{ExposureOverride, camera_3d_zone_query};
 
 /// Bright outdoor daylight exposure, chosen to correctly render the default
 /// 100,000 lux directional light. Node files written before exposure existed
@@ -354,7 +354,7 @@ pub fn project_exposure_mode(world: &World) -> ExposureMode {
 }
 
 /// The mode `camera` exposes in: its own, else the project's default.
-pub fn camera3d_exposure_mode(world: &World, camera: &Camera3D) -> ExposureMode {
+pub fn camera_3d_exposure_mode(world: &World, camera: &Camera3D) -> ExposureMode {
     camera.exposure.mode.unwrap_or_else(|| project_exposure_mode(world))
 }
 
@@ -378,7 +378,7 @@ pub fn adapt_automatic_exposure(world: &mut World, mut metered: impl FnMut(Entit
     {
         let previous = world.get_resource::<AutomaticExposure>();
         for (entity, camera) in cameras {
-            let (query, _) = zone::camera3d_zone_query(world, entity, &camera, None);
+            let (query, _) = zone::camera_3d_zone_query(world, entity, &camera, None);
             let settings = camera.exposure_settings(query.as_ref());
             let current = previous.as_ref().and_then(|previous| previous.ev100(entity));
             let ev100 = match (metered(entity, &settings), dt) {
@@ -403,20 +403,20 @@ pub fn adapt_automatic_exposure(world: &mut World, mut metered: impl FnMut(Entit
 /// EV100; Physical takes the one the lens and shutter give, cut to the frame
 /// the world's clock measured; Automatic takes the one the camera adapted to,
 /// or their EV100 until it has measured its view.
-pub fn camera3d_exposure(world: &World, entity: Entity, camera: &Camera3D) -> CameraExposure {
-    let (query, _) = zone::camera3d_zone_query(world, entity, camera, None);
-    camera3d_exposure_for_query(world, entity, camera, query.as_ref())
+pub fn camera_3d_exposure(world: &World, entity: Entity, camera: &Camera3D) -> CameraExposure {
+    let (query, _) = zone::camera_3d_zone_query(world, entity, camera, None);
+    camera_3d_exposure_for_query(world, entity, camera, query.as_ref())
 }
 
 /// Resolves exposure for `camera` using a precomputed zone query when the caller
 /// has already evaluated the camera's zones for this frame.
-pub fn camera3d_exposure_for_query(
+pub fn camera_3d_exposure_for_query(
     world: &World,
     entity: Entity,
     camera: &Camera3D,
     query: Option<&acacia_zone::ZoneQuery>,
 ) -> CameraExposure {
-    let mode = camera3d_exposure_mode(world, camera);
+    let mode = camera_3d_exposure_mode(world, camera);
     let settings = camera.exposure_settings(query);
     let ev100 = match mode {
         ExposureMode::Fixed => None,

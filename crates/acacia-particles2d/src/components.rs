@@ -32,7 +32,7 @@ pub(crate) fn node_pose_2d(world: &acacia_ecs::world::World, entity: acacia_ecs:
 }
 
 pub(crate) fn camera_mask_2d(world: &acacia_ecs::world::World) -> u32 {
-    let cameras = acacia_render2d::camera2d_render_jobs(world);
+    let cameras = acacia_render2d::camera_2d_render_jobs(world);
     if cameras.is_empty() {
         u32::MAX
     } else {

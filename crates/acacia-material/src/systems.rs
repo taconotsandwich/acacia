@@ -61,7 +61,7 @@ pub(crate) fn warm_outputs(world: &acacia_ecs::World) -> Vec<acacia_render::Rend
             .get_component::<WorldTransform3D>(entity)
             .map(|transform| *transform)
             .unwrap_or_default();
-        let view = acacia_render3d::current_render_view_from_camera3d(entity, camera, &transform);
+        let view = acacia_render3d::current_render_view_from_camera_3d(entity, camera, &transform);
         let job = CameraRenderJob {
             entity,
             camera: camera.clone(),
@@ -83,7 +83,7 @@ pub(crate) fn warm_outputs(world: &acacia_ecs::World) -> Vec<acacia_render::Rend
 /// the jobs of the camera kind [`acacia_render::InterleavedCameraJobs`]
 /// renders among them, or the pipeline once with the active camera's
 /// settings when there is no Camera3D job.
-pub fn render3d_pipeline_system(world: &mut acacia_ecs::World) {
+pub fn render_3d_pipeline_system(world: &mut acacia_ecs::World) {
     acacia_render::drive_render_pipeline(world, frame_plan::prepare, frame_plan::render);
 }
 

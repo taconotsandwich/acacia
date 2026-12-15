@@ -24,7 +24,7 @@ Package: `acacia-lighting2d`. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `src/lib.rs` | `LightPlugin2D`, `add_light2d_render_features` |
+| `src/lib.rs` | `LightPlugin2D`, `add_light_2d_render_features` |
 | `components` | The light and caster components, `LightActive2D`, `LightViewport2D` |
 | `node_descriptors` | Node descriptors; the colour and direction key groups (`src/node_descriptors/lights.rs`) and the caster's shape key |
 | `light_buffer`, `frame_prep` | `GpuLight2D`, `LightBuffer2D`; `prepare_lights_2d` and point-light culling |
@@ -116,6 +116,6 @@ Package: `acacia-lighting2d`. Zone: runtime.
 
 - `LightPlugin2D`, added by `acacia-runtime` for the `acacia-lighting2d`
   package and by `acacia-editor-manifest`.
-- `add_light2d_render_features`, called by `acacia-render2d`'s
+- `add_light_2d_render_features`, called by `acacia-render2d`'s
   `InterleavedCamera2DPlugin`.
 - `prepare_lights_2d`, called by `acacia-render2d` per output.

@@ -39,7 +39,7 @@ Package: `acacia-rendering2d`. Zone: runtime.
 | `gpu_table`, `gpu_cull` | Persistent `SpriteGpuTable` (`GpuSpriteRecord`) with incremental ECS sync in `gpu_table::sync`; `SpriteGpuCuller`, indirect slice schedule and bindless draw buffers |
 | `frame_prep`, `atlas_index`, `atlas_upload`, `instance`, `view_uniform` | `SpritePreparedFrame`, `SpriteInstanceBuffer`, UUID-ordered `SpriteAtlasIndex`, `SpriteNormalIndex`, atlas textures, `SpriteInstance`, `SpriteViewBuffer` |
 | `pipeline`, `render_resources` | Sprite shaders and pipelines (`src/shaders/`), AOT variant sets in `pipeline::shader_variants`; `SpriteRenderResources` with bundle caching in `render_resources::pipelines` |
-| `camera_jobs` | `render2d_pipeline_system`, Camera2D jobs and output preparation |
+| `camera_jobs` | `render_2d_pipeline_system`, Camera2D jobs and output preparation |
 | `plugin`, `render_plugin` | `SpritePlugin`; `RenderPlugin2D`, `SpriteRenderPrepPlugin`, `InterleavedCamera2DPlugin` |
 | `light2d_viewport`, `ui_integration` | `LightViewport2D` updates (`lighting-2d`); sprites as UI images (`ui-integration`) |
 
@@ -68,7 +68,7 @@ Package: `acacia-rendering2d`. Zone: runtime.
    once a device exists, uploads the view uniform and atlas textures,
    and incrementally syncs changed sprites into `SpriteGpuTable`,
    uploading dirty slot ranges to the GPU.
-2. `render2d_pipeline_system` renders each active `Camera2D` as its own
+2. `render_2d_pipeline_system` renders each active `Camera2D` as its own
    job, lowest priority first; output preparation updates the view's
    table metadata without walking unchanged entities.
 3. `SpritesFeature::build` schedules `sprite_cull` (`sprite_world_cull`
@@ -141,4 +141,4 @@ Package: `acacia-rendering2d`. Zone: runtime.
 
 - `SpritePlugin`, `RenderPlugin2D` and `InterleavedCamera2DPlugin`, added
   by `acacia-runtime` for the `acacia-rendering2d` package.
-- `register_authored_feature_constructors` and `render2d_pipeline_system`.
+- `register_authored_feature_constructors` and `render_2d_pipeline_system`.

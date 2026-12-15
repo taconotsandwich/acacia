@@ -1,5 +1,5 @@
 use acacia_ecs::world::World;
-use acacia_render2d::{Camera2D, PixelsPerUnit, ScreenSize, active_camera2d_with_transform, build_view_projection};
+use acacia_render2d::{Camera2D, PixelsPerUnit, ScreenSize, active_camera_2d_with_transform, build_view_projection};
 use glam::{Vec2, Vec3};
 
 use super::{CpuParticleSystem2D, GpuParticleSystem2D};
@@ -50,12 +50,12 @@ pub(crate) fn camera_mask(world: &World) -> u32 {
 
 fn active_camera(world: &World) -> Option<(Camera2D, Vec2)> {
     if world.get_resource::<acacia_render::CurrentRenderCamera>().is_some() {
-        return match acacia_render2d::render2d_view(world) {
+        return match acacia_render2d::render_2d_view(world) {
             Some(acacia_render2d::Render2DView::Camera2D(camera)) => Some((camera.camera, camera.transform.position)),
             _ => None,
         };
     }
-    active_camera2d_with_transform(world).map(|(_, camera, transform)| (camera, transform.position))
+    active_camera_2d_with_transform(world).map(|(_, camera, transform)| (camera, transform.position))
 }
 
 pub(crate) fn camera_position(world: &World) -> Option<Vec3> {
@@ -64,7 +64,7 @@ pub(crate) fn camera_position(world: &World) -> Option<Vec3> {
 
 fn output_view_uniform(world: &World) -> Option<VfxViewUniform> {
     let (camera, position) = active_camera(world)?;
-    let screen = acacia_render2d::camera2d_target_size(world, &camera);
+    let screen = acacia_render2d::camera_2d_target_size(world, &camera);
     let ppu = world
         .get_resource::<PixelsPerUnit>()
         .as_deref()

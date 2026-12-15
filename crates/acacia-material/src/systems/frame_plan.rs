@@ -56,7 +56,7 @@ pub(super) fn prepare(world: &mut acacia_ecs::World) -> Result<FramePlan, String
     for job in selected {
         let output = match (&job, interleaved) {
             (FrameJob::Camera3D(job), _) => {
-                let view = acacia_render3d::current_render_view_from_camera3d(job.entity, &job.camera, &job.transform);
+                let view = acacia_render3d::current_render_view_from_camera_3d(job.entity, &job.camera, &job.transform);
                 let output = job.render_output(Some(view));
                 let (width, height) = acacia_render::output_render_extent(world, &output)
                     .ok_or("planned camera render target is unavailable")?;

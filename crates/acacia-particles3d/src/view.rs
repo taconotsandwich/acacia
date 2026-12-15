@@ -1,5 +1,5 @@
 use acacia_ecs::{WorldTransform3D, world::World};
-use acacia_render3d::{Camera3D, main_camera3d};
+use acacia_render3d::{Camera3D, main_camera_3d};
 use glam::Vec3;
 
 use crate::{CpuParticleSystem3D, GpuParticleSystem3D};
@@ -10,7 +10,9 @@ pub(crate) fn register(world: &mut World) {
         world,
         VfxViewDescriptor {
             camera,
-            uniform: |world| main_camera3d(world).map(|(_, camera, transform)| build_view_uniform(&camera, &transform)),
+            uniform: |world| {
+                main_camera_3d(world).map(|(_, camera, transform)| build_view_uniform(&camera, &transform))
+            },
             output_rect: |_, native, _, _| Some(native),
             emitter_position: |world, entity| {
                 world
@@ -23,7 +25,7 @@ pub(crate) fn register(world: &mut World) {
 }
 
 pub(crate) fn camera_mask(world: &World) -> u32 {
-    main_camera3d(world).map_or(u32::MAX, |(_, camera, _)| camera.culling_mask)
+    main_camera_3d(world).map_or(u32::MAX, |(_, camera, _)| camera.culling_mask)
 }
 
 fn camera(world: &World) -> VfxViewCamera {
@@ -35,7 +37,7 @@ fn camera(world: &World) -> VfxViewCamera {
     } else {
         camera_mask(world)
     };
-    main_camera3d(world).map_or(
+    main_camera_3d(world).map_or(
         VfxViewCamera {
             position: Vec3::ZERO,
             facing: Vec3::Z,

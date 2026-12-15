@@ -90,7 +90,7 @@ fn render3d_pipeline_system_noop_without_gpu() {
     world.insert_resource(RenderGraph::new(64, 64));
     world.insert_resource(RenderPipeline::new());
 
-    render3d_pipeline_system(&mut world);
+    render_3d_pipeline_system(&mut world);
 
     let graph = world.resource::<RenderGraph>();
     assert_eq!(graph.pass_count(), 0);
@@ -406,7 +406,7 @@ fn camera_uniforms_computation() {
     };
 
     let pre_exposure = camera.exposure.exposure_multiplier_at(camera.exposure.ev100);
-    let view = acacia_render3d::current_render_view_from_camera3d(Entity::new(1, 0), &camera, &transform);
+    let view = acacia_render3d::current_render_view_from_camera_3d(Entity::new(1, 0), &camera, &transform);
     let uniforms = camera_uniforms(&camera, &transform, pre_exposure, &view, 0);
 
     assert_eq!(uniforms.camera_position, [0.0, 5.0, 10.0]);
@@ -444,7 +444,7 @@ fn camera_uniforms_draw_through_the_jittered_view_and_keep_the_previous_frame() 
         previous_view_projection: previous,
         jitter,
         previous_jitter: Vec2::new(-0.03, 0.04),
-        ..acacia_render3d::current_render_view_from_camera3d(Entity::new(1, 0), &camera, &transform)
+        ..acacia_render3d::current_render_view_from_camera_3d(Entity::new(1, 0), &camera, &transform)
     };
 
     let uniforms = camera_uniforms(&camera, &transform, 1.0, &view, 5);

@@ -9,7 +9,7 @@ use acacia_ecs::world::World;
 use acacia_gpu::{GpuDevice, GpuTextureId};
 
 use crate::atlas_index::{SpriteAtlasIndex, SpriteNormalIndex};
-use crate::camera_selection::{Render2DView, active_render_camera2d};
+use crate::camera_selection::{Render2DView, active_render_camera_2d};
 use crate::gpu_cull::SpriteGpuCullerResource;
 use crate::gpu_table::SpriteGpuTable;
 use crate::render_feature::CollectedSprite;
@@ -143,7 +143,7 @@ pub fn prepare_sprite_frame_system(world: &mut World) {
     if let Some(frame) = world.get_resource_mut::<SpritePreparedFrame>() {
         frame.frame_sprites = 0;
     }
-    let view = active_render_camera2d(world).map(Render2DView::Camera2D);
+    let view = active_render_camera_2d(world).map(Render2DView::Camera2D);
     if let Some(Render2DView::Camera2D(camera)) = view {
         crate::parallax::prepare_parallax(world, camera.transform.position);
     }

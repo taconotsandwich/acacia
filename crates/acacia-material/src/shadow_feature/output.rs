@@ -32,7 +32,7 @@ pub(crate) fn prepare_shadow_output(world: &mut World) {
         .get_resource::<CurrentRenderView>()
         .filter(|view| view.space == RenderViewSpace::World3D)
         .and_then(|view| {
-            let (entity, camera, _) = acacia_render3d::render_camera3d(world)?;
+            let (entity, camera, _) = acacia_render3d::render_camera_3d(world)?;
             (Some(entity) == view.entity).then_some((camera, view.view_projection))
         });
     let mut state = world.remove_resource::<ShadowState>().unwrap();

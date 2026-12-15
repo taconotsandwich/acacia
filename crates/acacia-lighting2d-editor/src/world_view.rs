@@ -92,9 +92,9 @@ pub(crate) fn register_lights(app: &mut App) {
     app.world.register_component::<DirectionalLight2D>("DirectionalLight2D");
     app.world.register_component::<AmbientLight2D>("AmbientLight2D");
     let registry = app.world.resource_mut::<NodeComponentRegistry>();
-    acacia_light2d::register_point_light2d_descriptor(registry);
-    acacia_light2d::register_directional_light2d_descriptor(registry);
-    acacia_light2d::register_ambient_light2d_descriptor(registry);
+    acacia_light2d::register_point_light_2d_descriptor(registry);
+    acacia_light2d::register_directional_light_2d_descriptor(registry);
+    acacia_light2d::register_ambient_light_2d_descriptor(registry);
 }
 
 const LIGHTS_APP: WorldViewAppStage = WorldViewAppStage(WorldViewStage {

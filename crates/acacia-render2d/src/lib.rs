@@ -77,16 +77,16 @@ pub use atlas_loader::{TextureAtlasLoader, decode_stored, register_texture_atlas
 #[cfg(feature = "render")]
 pub use atlas_upload::{SpriteAtlasTextures, SpriteAtlasUploadPlugin, upload_sprite_atlas_textures_system};
 #[cfg(feature = "render")]
-pub use camera_jobs::{camera2d_render_jobs, prepare_camera2d_job, render2d_pipeline_system};
+pub use camera_jobs::{camera_2d_render_jobs, prepare_camera_2d_job, render_2d_pipeline_system};
 #[cfg(feature = "render")]
 pub use camera_selection::{
-    ExclusiveCamera2D, Render2DView, RenderCamera2D, active_camera2d, active_camera2d_with_transform,
-    active_render_camera2d, render2d_view, select_active_camera2d,
+    ExclusiveCamera2D, Render2DView, RenderCamera2D, active_camera_2d, active_camera_2d_with_transform,
+    active_render_camera_2d, render_2d_view, select_active_camera_2d,
 };
 #[cfg(feature = "render")]
 pub use camera2d::{
-    Camera2D, DEFAULT_FAR, DEFAULT_NEAR, DEFAULT_ZOOM, ScreenSize, active_camera2d_background,
-    active_camera2d_clear_color, camera2d_target_size, screen_to_world, viewport_rect, viewport_rect_from_transform,
+    Camera2D, DEFAULT_FAR, DEFAULT_NEAR, DEFAULT_ZOOM, ScreenSize, active_camera_2d_background,
+    active_camera_2d_clear_color, camera_2d_target_size, screen_to_world, viewport_rect, viewport_rect_from_transform,
     world_to_screen,
 };
 #[cfg(feature = "render")]

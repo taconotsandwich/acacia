@@ -9,8 +9,8 @@ use glam::Vec2;
 
 use crate::atlas_index::{SpriteAtlasIndex, SpriteNormalIndex};
 use crate::camera_jobs::camera2d_clears_color;
-use crate::camera_selection::{Render2DView, current_camera2d_job, render2d_view};
-use crate::camera2d::{PixelsPerUnit, camera2d_clear_color, camera2d_target_size, viewport_rect};
+use crate::camera_selection::{Render2DView, current_camera2d_job, render_2d_view};
+use crate::camera2d::{PixelsPerUnit, camera_2d_target_size, camera2d_clear_color, viewport_rect};
 use crate::gpu_cull::{
     NonSpriteDraw, NonSpriteDrawKind, PreparedGpuView, SpriteGpuCullerResource, build_slice_schedule, can_use_bindless,
     can_use_gpu_indirect,
@@ -90,7 +90,7 @@ impl SpritesFeature {
 
     /// Draws a `Camera2D`'s view into `target`, in a 3D chain where
     /// [`Self::world_sprites`] draws the 3D cameras' sprites.
-    pub fn camera2d_layer(target: impl Into<std::borrow::Cow<'static, str>>) -> Self {
+    pub fn camera_2d_layer(target: impl Into<std::borrow::Cow<'static, str>>) -> Self {
         Self {
             target: target.into(),
             layer: Render2DLayer::Camera2D,
@@ -162,7 +162,7 @@ pub(crate) fn build_cull_params(
         .unwrap_or(Vec2::ONE);
     let (viewport_min, viewport_max, cull_bounds, culling_mask) = match view {
         Render2DView::Camera2D(camera) => {
-            let screen = camera2d_target_size(world, &camera.camera);
+            let screen = camera_2d_target_size(world, &camera.camera);
             let rect = viewport_rect(&camera.camera, camera.transform.position, &screen, &ppu);
             (rect.min, rect.max, 1u32, camera.camera.culling_mask)
         }
@@ -255,7 +255,7 @@ impl RenderFeature for SpritesFeature {
     }
 
     fn draws_in_output(&self, world: &World) -> bool {
-        self.layer == Render2DLayer::All || render2d_view(world).is_some_and(|view| self.layer.draws(&view))
+        self.layer == Render2DLayer::All || render_2d_view(world).is_some_and(|view| self.layer.draws(&view))
     }
 
     fn build(&self, graph: &mut RenderGraph, world: &World) {
@@ -263,7 +263,7 @@ impl RenderFeature for SpritesFeature {
             .get_resource::<RenderTargetSettings>()
             .map(|settings| *settings)
             .unwrap_or_default();
-        let view = render2d_view(world).filter(|view| self.layer.draws(view));
+        let view = render_2d_view(world).filter(|view| self.layer.draws(view));
         if self.layer != Render2DLayer::All && view.is_none() {
             return;
         }

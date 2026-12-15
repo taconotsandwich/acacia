@@ -6,7 +6,7 @@ use acacia_gpu::{GpuDevice, TextureStore, api::RenderPass};
 use acacia_render::sort_key;
 use acacia_render2d::{
     PixelsPerUnit, RenderCamera2D, RenderDraw2D, RenderDrawContributor2D, RenderDrawRegistry2D, RenderPassTarget2D,
-    SpriteViewBuffer, active_render_camera2d, camera2d_target_size, viewport_rect_from_transform,
+    SpriteViewBuffer, active_render_camera_2d, camera_2d_target_size, viewport_rect_from_transform,
 };
 use acacia_shader::ShaderVariantCache;
 use glam::Vec2;
@@ -42,7 +42,7 @@ pub(super) struct ShapeRenderFrame {
 impl Resource for ShapeRenderFrame {}
 
 fn prepare_terrain_frame_system(world: &mut World) {
-    if let Some(camera) = active_render_camera2d(world) {
+    if let Some(camera) = active_render_camera_2d(world) {
         prepare_terrain_camera(world, &camera);
     } else {
         world.insert_resource(ShapeRenderFrame::default());
@@ -51,7 +51,7 @@ fn prepare_terrain_frame_system(world: &mut World) {
 }
 
 fn prepare_terrain_camera(world: &mut World, camera: &RenderCamera2D) {
-    let size = camera2d_target_size(world, &camera.camera);
+    let size = camera_2d_target_size(world, &camera.camera);
     let ppu = world
         .get_resource::<PixelsPerUnit>()
         .map(|ppu| *ppu)

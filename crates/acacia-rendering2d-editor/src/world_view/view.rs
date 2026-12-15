@@ -66,7 +66,7 @@ impl Editor2dView {
                 cameras.push((entity, *camera, ()));
             }
         });
-        let (entity, camera, ()) = acacia_render2d::select_active_camera2d(cameras)?;
+        let (entity, camera, ()) = acacia_render2d::select_active_camera_2d(cameras)?;
         Some((entity, camera, camera_position(world, entity)))
     }
 

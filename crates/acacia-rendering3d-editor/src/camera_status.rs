@@ -24,7 +24,7 @@ fn describe(world: &World, width: u32, height: u32) -> Option<String> {
     world.for_each_instance::<Camera3D>(Active, |entity, camera| {
         cameras.push((entity, camera.clone(), ()));
     });
-    let (_, camera, ()) = acacia_render3d::select_main_camera3d(cameras)?;
+    let (_, camera, ()) = acacia_render3d::select_main_camera_3d(cameras)?;
     let rect = camera.viewport.pixel_rect(width, height);
     Some(format!(
         "Camera3D | priority {} | {} | viewport {}x{}",

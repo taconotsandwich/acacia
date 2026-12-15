@@ -61,8 +61,8 @@ Package: `acacia-rendering`. Zone: runtime.
    loaders. `EarlyUpdate` prepares the depth resolve, filter and
    immediate GPU state once a device exists; `PreRender` begins the
    frame target and prepares zones after `PropagateTransforms`.
-2. A render system (`render_pipeline_system`, `render2d_pipeline_system`
-   in `acacia-render2d`, `render3d_pipeline_system` in `acacia-material`)
+2. A render system (`render_pipeline_system`, `render_2d_pipeline_system`
+   in `acacia-render2d`, `render_3d_pipeline_system` in `acacia-material`)
    calls `drive_render_pipeline` (skips without `FrameTarget`; records if
    missing device/graph/pipeline), runs the prepare step, then calls
    `RenderPipelineFrame::begin` to run every pipeline's frame passes once.

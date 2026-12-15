@@ -146,7 +146,7 @@ fn render3d_pipeline_builds_each_camera_with_its_renderer() {
         },
     );
 
-    render3d_pipeline_system(&mut world);
+    render_3d_pipeline_system(&mut world);
 
     // A camera naming a renderer the build did not bake falls back to the
     // project default rather than drawing nothing.

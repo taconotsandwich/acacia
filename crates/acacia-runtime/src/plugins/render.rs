@@ -34,7 +34,7 @@ pub(crate) fn add_core_render_pipeline(app: &mut App, config: &RuntimeConfig) {
     #[cfg(feature = "acacia-rendering2d")]
     if config.has_package("acacia-rendering2d") {
         app.schedule
-            .add_exclusive_system(acacia_ecs::Phase::Render, acacia_render2d::render2d_pipeline_system);
+            .add_exclusive_system(acacia_ecs::Phase::Render, acacia_render2d::render_2d_pipeline_system);
         return;
     }
     app.schedule

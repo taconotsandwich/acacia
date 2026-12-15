@@ -176,7 +176,7 @@ fn preparing_a_camera_job_recomputes_offsets_for_that_camera() {
         world.get_component::<ParallaxOffset>(sprite).unwrap().0,
         Vec2::new(50.0, 100.0)
     );
-    crate::prepare_camera2d_job(
+    crate::prepare_camera_2d_job(
         &mut world,
         &crate::RenderCamera2D {
             entity: first,

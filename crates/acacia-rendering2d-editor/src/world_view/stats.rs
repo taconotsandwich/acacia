@@ -10,7 +10,7 @@ use acacia_editor_host::world_view::extensions::{
 };
 use acacia_gpu::{GpuTextureId, TextureStore};
 use acacia_loader::AssetServer;
-use acacia_render2d::camera_selection::render2d_view;
+use acacia_render2d::camera_selection::render_2d_view;
 use acacia_render2d::{Camera2D, Sprite, SpritePreparedFrame, SpriteRenderer};
 
 /// What the sprite output prepared this frame.
@@ -42,7 +42,7 @@ fn reset(world: &mut World) {
 }
 
 fn collect(world: &mut World) {
-    if render2d_view(world).is_none() {
+    if render_2d_view(world).is_none() {
         return;
     }
     let output = {

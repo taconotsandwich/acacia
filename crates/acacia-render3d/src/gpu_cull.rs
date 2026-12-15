@@ -418,7 +418,7 @@ impl RenderFeature for GpuCullFeature {
                 }
                 ctx.write_buffer(instance_buffer, 0, instance_bytes);
 
-                let (frustum, view_proj) = crate::render_camera3d_frustum(world);
+                let (frustum, view_proj) = crate::render_camera_3d_frustum(world);
                 let mut frustum_planes = [[0.0f32; 4]; 6];
                 for (i, plane) in frustum.planes.iter().enumerate() {
                     frustum_planes[i] = [plane.normal.x, plane.normal.y, plane.normal.z, -plane.d];

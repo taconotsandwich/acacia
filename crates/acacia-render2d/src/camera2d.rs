@@ -12,7 +12,7 @@ use acacia_render::camera::{CameraClearMode, Renderer2DId};
 use acacia_rhi::Handle;
 use glam::Vec2;
 
-use crate::camera_selection::active_camera2d;
+use crate::camera_selection::active_camera_2d;
 use crate::pipeline::SpriteTargetSpace;
 pub use crate::units::{DEFAULT_PIXELS_PER_UNIT, PixelsPerUnit};
 
@@ -151,7 +151,7 @@ pub(crate) fn clear_mode_to_raw(mode: CameraClearMode) -> u8 {
 
 /// The size of the target `camera` renders into: its target texture's, or the
 /// screen's when it has none.
-pub fn camera2d_target_size(world: &World, camera: &Camera2D) -> ScreenSize {
+pub fn camera_2d_target_size(world: &World, camera: &Camera2D) -> ScreenSize {
     let screen = world
         .get_resource::<ScreenSize>()
         .map(|screen| *screen)
@@ -267,8 +267,8 @@ pub fn viewport_rect_from_transform(
 /// Used by 2D render features writing directly to the swapchain to drive the
 /// graph clear color from the active 2D camera. The shared render driver starts
 /// with a black target; the 2D feature overrides that clear from Camera2D.
-pub fn active_camera2d_background(world: &acacia_ecs::world::World) -> Option<[f32; 4]> {
-    active_camera2d(world).map(|(_, camera)| camera.background_color)
+pub fn active_camera_2d_background(world: &acacia_ecs::world::World) -> Option<[f32; 4]> {
+    active_camera_2d(world).map(|(_, camera)| camera.background_color)
 }
 
 /// Build a wgpu clear color matching the active `Camera2D.background_color`,
@@ -278,8 +278,8 @@ pub fn active_camera2d_background(world: &acacia_ecs::world::World) -> Option<[f
 /// Returns `None` when no `Camera2D` exists — callers should leave the graph's
 /// `color_clear` untouched in that case so the surrounding pipeline keeps its
 /// default.
-pub fn active_camera2d_clear_color(world: &acacia_ecs::world::World) -> Option<acacia_rhi::Color> {
-    let bg = active_camera2d_background(world)?;
+pub fn active_camera_2d_clear_color(world: &acacia_ecs::world::World) -> Option<acacia_rhi::Color> {
+    let bg = active_camera_2d_background(world)?;
     let linear = acacia_core::Color::new(bg[0], bg[1], bg[2], bg[3]).to_linear();
     Some(acacia_rhi::Color {
         r: linear.x as f64,

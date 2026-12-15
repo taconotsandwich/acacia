@@ -155,7 +155,7 @@ pub(crate) fn active_camera_position(
     cameras: acacia_ecs::Query<(Entity, &acacia_render3d::Camera3D, &WorldTransform3D), Active>,
     exclusive: Option<&acacia_render3d::ExclusiveCamera3D>,
 ) -> Vec3 {
-    acacia_render3d::select_main_camera3d(
+    acacia_render3d::select_main_camera_3d(
         cameras
             .iter()
             .filter(|(entity, _, _)| acacia_render3d::ExclusiveCamera3D::admits(exclusive, *entity))

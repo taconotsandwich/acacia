@@ -39,7 +39,7 @@ use crate::scene_color::{SceneColorCopyFeature, prepare_scene_color_target};
 use crate::shadow_feature::{ShadowFeature, prepare_shadow_output, prepare_shadows};
 use crate::sky_feature::SkyFeature;
 use crate::systems::{
-    collect_draw_lists, prepare_camera_uniforms, prepare_instance_table, render3d_pipeline_system,
+    collect_draw_lists, prepare_camera_uniforms, prepare_instance_table, render_3d_pipeline_system,
     sync_referenced_material_assets, upload_output_camera_uniforms,
 };
 
@@ -232,7 +232,7 @@ impl Plugin for UnlitPlugin {
 
         // Register the exclusive render pipeline system in the Render phase
         app.schedule
-            .add_exclusive_system(Phase::Render, render3d_pipeline_system);
+            .add_exclusive_system(Phase::Render, render_3d_pipeline_system);
         // Each output a Camera3D draws uploads the camera's uniforms once the
         // driver has resolved its view against the view's history.
         let mut preparers = app.world.remove_resource::<RenderOutputPreparers>().unwrap_or_default();

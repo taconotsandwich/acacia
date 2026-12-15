@@ -40,13 +40,13 @@ pub mod visibility;
 pub use camera_effects::CameraEffects;
 pub use camera_lens::CameraLens;
 pub use camera_selection3d::{
-    CaptureCamera3D, ExclusiveCamera3D, active_camera_frustum, main_camera3d, render_camera3d, render_camera3d_frustum,
-    select_main_camera3d,
+    CaptureCamera3D, ExclusiveCamera3D, active_camera_frustum, main_camera_3d, render_camera_3d,
+    render_camera_3d_frustum, select_main_camera_3d,
 };
 pub use camera_serde::register_camera_descriptor;
 pub use camera3d::{
-    Camera3D, CameraOverlayStack, Projection, camera3d_viewports_into, current_render_view_from_camera3d,
-    is_camera3d_target, shutter_frame_interval,
+    Camera3D, CameraOverlayStack, Projection, camera_3d_viewports_into, current_render_view_from_camera_3d,
+    is_camera_3d_target, shutter_frame_interval,
 };
 mod global_illumination;
 pub use global_illumination::GlobalIllumination;
@@ -58,7 +58,8 @@ pub use environment_passes::{
 };
 pub use exposure::{
     AutomaticExposure, CameraExposure, ExposureMetering, ExposureOverride, ExposureSettings, adapt_automatic_exposure,
-    camera3d_exposure, camera3d_exposure_for_query, camera3d_exposure_mode, camera3d_zone_query, project_exposure_mode,
+    camera_3d_exposure, camera_3d_exposure_for_query, camera_3d_exposure_mode, camera_3d_zone_query,
+    project_exposure_mode,
 };
 pub use gpu_cull::{GpuCullFeature, MultiBatchArgs, MultiBatchCull, TwoPhaseCull};
 pub use gpu_mesh::{GpuMesh, MeshGpuStore, MeshVertexOverrideStore, invalidate_mesh_gpu_cache_system};

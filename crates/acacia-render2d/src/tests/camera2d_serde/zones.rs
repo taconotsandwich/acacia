@@ -5,7 +5,7 @@ fn camera_zone_layers_default_to_all_and_round_trip() {
     let mut world = World::new();
     world.register_component::<Camera2D>("Camera2D");
     let mut registry = NodeComponentRegistry::new();
-    register_camera2d_descriptor(&mut registry);
+    register_camera_2d_descriptor(&mut registry);
     let descriptor = registry.get_by_name("Camera2D").unwrap();
     let omitted = world.spawn();
     (descriptor.deserialize_fn)(
@@ -49,7 +49,7 @@ fn camera_zone_anchor_round_trips_via_node_uuid() {
     let mut world = World::new();
     world.register_component::<Camera2D>("Camera2D");
     let mut registry = NodeComponentRegistry::new();
-    register_camera2d_descriptor(&mut registry);
+    register_camera_2d_descriptor(&mut registry);
     let descriptor = registry.get_by_name("Camera2D").unwrap();
 
     let anchor = world.spawn();

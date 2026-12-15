@@ -76,7 +76,7 @@ fn decode_point(component: &str, value: &Value, index: usize) -> Result<Vec2, No
     Ok(Vec2::new(x, y))
 }
 
-pub fn register_shadow_caster2d_descriptor(registry: &mut NodeComponentRegistry) {
+pub fn register_shadow_caster_2d_descriptor(registry: &mut NodeComponentRegistry) {
     registry.register_custom(ShadowCaster2D::node_component_registration());
 }
 

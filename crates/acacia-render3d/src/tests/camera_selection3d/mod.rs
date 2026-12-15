@@ -22,11 +22,11 @@ fn spawn_camera(world: &mut World, priority: i32) -> Entity {
 }
 
 fn main_entity(world: &World) -> Option<Entity> {
-    main_camera3d(world).map(|(entity, _, _)| entity)
+    main_camera_3d(world).map(|(entity, _, _)| entity)
 }
 
 fn render_entity(world: &World) -> Option<Entity> {
-    render_camera3d(world).map(|(entity, _, _)| entity)
+    render_camera_3d(world).map(|(entity, _, _)| entity)
 }
 
 fn draw(world: &mut World, entity: Entity) {
@@ -104,7 +104,7 @@ fn select_main_camera_applies_the_main_camera_rule_to_given_candidates() {
         (Entity::new(1, 0), base, ()),
     ];
 
-    let selected = select_main_camera3d(candidates).map(|(entity, _, ())| entity);
+    let selected = select_main_camera_3d(candidates).map(|(entity, _, ())| entity);
 
     assert_eq!(selected, Some(Entity::new(1, 0)));
 }
@@ -174,7 +174,7 @@ fn probe_snapshot_is_scoped_and_missing_or_mismatched_faces_never_use_primary() 
         position: glam::Vec3::new(2.0, 3.0, 4.0),
         ..Default::default()
     };
-    let view = crate::current_render_view_from_camera3d(probe, &camera, &transform);
+    let view = crate::current_render_view_from_camera_3d(probe, &camera, &transform);
     world.resource_mut::<CurrentRenderCamera>().target_texture = Some(7);
     world.insert_resource(view);
     world.insert_resource(CaptureCamera3D {
@@ -182,7 +182,7 @@ fn probe_snapshot_is_scoped_and_missing_or_mismatched_faces_never_use_primary() 
         camera,
         transform,
     });
-    let (entity, camera, got_transform) = render_camera3d(&world).unwrap();
+    let (entity, camera, got_transform) = render_camera_3d(&world).unwrap();
     assert_eq!(entity, probe);
     assert_eq!(got_transform, transform);
     assert_eq!(camera.target_texture, 7);
@@ -221,14 +221,14 @@ fn active_camera_frustum_uses_current_3d_view_and_rejects_2d() {
     let camera = world.get_component::<Camera3D>(entity).unwrap().clone();
     let transform = *world.get_component::<WorldTransform3D>(entity).unwrap();
 
-    // Without CurrentRenderView, falls back to canonical render_camera3d.
-    let (render_frustum, view_proj) = render_camera3d_frustum(&world);
+    // Without CurrentRenderView, falls back to canonical render_camera_3d.
+    let (render_frustum, view_proj) = render_camera_3d_frustum(&world);
     assert_eq!(view_proj, camera.projection_matrix() * camera.view_matrix(&transform));
     assert_eq!(render_frustum.planes, camera.frustum(&transform).planes);
     assert_eq!(active_camera_frustum(&world).unwrap().planes, render_frustum.planes);
 
     // With World3D view, uses unjittered_view_projection.
-    let mut view = crate::current_render_view_from_camera3d(entity, &camera, &transform);
+    let mut view = crate::current_render_view_from_camera_3d(entity, &camera, &transform);
     view.jitter = glam::Vec2::new(0.01, -0.02);
     view.view_projection = view.jitter_projection(camera.projection_matrix()) * camera.view_matrix(&transform);
     world.insert_resource(view);

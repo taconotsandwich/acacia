@@ -25,8 +25,8 @@ pub fn prepare_camera_uniforms(world: &mut acacia_ecs::World) {
         ) else {
             return;
         };
-        let pre_exposure = acacia_render3d::camera3d_exposure(world, entity, &camera).pre_exposure;
-        let view = acacia_render3d::current_render_view_from_camera3d(entity, &camera, &transform);
+        let pre_exposure = acacia_render3d::camera_3d_exposure(world, entity, &camera).pre_exposure;
+        let view = acacia_render3d::current_render_view_from_camera_3d(entity, &camera, &transform);
         camera_uniforms(&camera, &transform, pre_exposure, &view, 0)
     };
     queue_camera_uniforms(world, &uniforms);

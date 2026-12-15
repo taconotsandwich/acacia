@@ -26,7 +26,7 @@ Package: `acacia-rendering3d`. Zone: runtime.
 | `material`, `loader`, `unlit`, `lit`, `pbr`, `stylized` | `Material`, `MaterialStore`, `MaterialPassInfo` routing, `MaterialGpuSignature`; each kind's uniforms, pipeline resources and `.acaciadata` loader |
 | `project_material` | Authored materials over `MaterialShader` and `MaterialInstance`: stores, runtime overrides, GPU bind groups and pipelines |
 | `draw`, `sort_key` | `DrawCommand`, `DrawLists`, `MaterialBindGroupStore`; the 64-bit `SortKey` |
-| `systems` | PreRender systems (material sync, camera uniforms, draw collection, static instance draws) and `render3d_pipeline_system` with its frame plan and probe-face capture |
+| `systems` | PreRender systems (material sync, camera uniforms, draw collection, static instance draws) and `render_3d_pipeline_system` with its frame plan and probe-face capture |
 | `features`, `pbr_features` | `OpaqueUnlitFeature` (unlit, lit, stylized, authored opaque), `TransparentFeature` (GPU cull, `KeyedSort` back-to-front sort, compaction); `GBufferFeature`, phase-1 depth copy, phase-2 G-buffer, `DeferredLightingFeature`, depth-normal, forward opaque, forward HiZ, transmissive PBR |
 | `opaque_batches`, `bindless` | `OpaqueBatches`, `OpaqueCompactionFeature`, transparent cull/sort planning, per-view HiZ history and two-phase HiZ culling, indirect multi-draw helpers, and the bindless texture array |
 | `light_buffer`, `light_clusters`, `lighting_group`, `shadow_feature` | `LightBuffer3D` and `GpuLight3D`, clustered light lists, bind group 1 of every lit pass, shadow maps and casters |
@@ -55,7 +55,7 @@ Package: `acacia-rendering3d`. Zone: runtime.
    `PrepareShadows`, `PrepareLights`, `PrepareBakedIndirect` and
    `BuildOpaqueBatches`. Exclusive systems size the scene-color pyramid and
    prepare reflections and the sky.
-2. Render: `render3d_pipeline_system` hands `acacia-render` a frame plan:
+2. Render: `render_3d_pipeline_system` hands `acacia-render` a frame plan:
    one output per `Camera3D` job, the jobs `InterleavedCameraJobs` adds or
    one default output, plus the realtime reflection captures; the views go
    to `FrameRenderViews`. Each output runs its `RenderOutputPreparers`
