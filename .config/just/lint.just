@@ -335,6 +335,7 @@ _lint-runtime *args:
         --features acacia-model-import/mesh \
         --features acacia-navigation2d/physics-2d \
         --features acacia-navigation3d-ffi/test-fixtures \
+        --features acacia-net/ffi-quic \
         --features acacia-net/insecure-skip-verify \
         --features acacia-net/native-script-replication \
         --features acacia-node/authoring \
@@ -368,6 +369,9 @@ _lint-runtime *args:
         --features acacia-render2d/render \
         --features acacia-render2d/shader-authoring \
         --features acacia-render3d/shader-authoring \
+        --features acacia-runtime/acacia-persistence \
+        --features acacia-runtime/scripting-rs \
+        --features acacia-script-cs/test-harness \
         --features acacia-script-rs/plugin \
         --features acacia-script-rs/std \
         --features acacia-shader/authoring \
