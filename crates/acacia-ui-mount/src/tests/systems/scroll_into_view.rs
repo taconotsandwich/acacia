@@ -102,3 +102,34 @@ fn each_box_that_moved_publishes_the_pixels_it_took() {
         "a box that scrolled reports it, in the order the boxes were scrolled"
     );
 }
+
+#[test]
+fn nearest_alignment_scrolls_only_when_the_element_crosses_an_edge() {
+    let (mut world, entity) = scroll_canvas("", INTO_VIEW_CONTENT);
+
+    let (moved, _) = show_element(
+        &mut world,
+        entity,
+        "far",
+        UiScrollAlignment::Nearest,
+        UiScrollAlignment::Nearest,
+    );
+    assert!(moved);
+    assert_eq!(offset_of(&world, entity, "#viewport"), [0.0, 90.0]);
+
+    let viewport = node_index(&world, entity, "#viewport");
+    {
+        let store = world.resource_mut::<UiDocumentStore>();
+        let state = store.get_mut(entity).unwrap();
+        crate::systems::scroll::scroll_to(state, viewport, [0.0, 100.0]).unwrap();
+    }
+    let (moved_inside, _) = show_element(
+        &mut world,
+        entity,
+        "far",
+        UiScrollAlignment::Nearest,
+        UiScrollAlignment::Nearest,
+    );
+    assert!(!moved_inside, "an element already inside the snapport does not scroll");
+    assert_eq!(offset_of(&world, entity, "#viewport"), [0.0, 100.0]);
+}

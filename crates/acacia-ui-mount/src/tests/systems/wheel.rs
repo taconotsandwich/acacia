@@ -67,3 +67,37 @@ fn a_box_that_contains_only_its_vertical_overscroll_hands_a_sideways_wheel_on() 
     );
     assert_eq!(offset_of(&world, entity, "#viewport"), [30.0, 0.0]);
 }
+
+#[test]
+fn a_wheel_glide_ends_and_settles_at_its_exact_duration() {
+    let (mut world, entity) = scroll_canvas(
+        "",
+        r#"<div id="wide" style="top: 0; width: 400px; height: 50px;"></div>"#,
+    );
+    let viewport = node_index(&world, entity, "#viewport");
+    crate::systems::scroll::wheel::turn(
+        world.resource_mut::<UiDocumentStore>(),
+        &[Reach {
+            canvas: entity,
+            node: viewport,
+            position: [20.0, 20.0],
+        }],
+        None,
+        WheelTurn {
+            phase: WindowWheelPhase::Moved,
+            travel: [-30.0, 0.0],
+        },
+        [-30.0, 0.0],
+        0.0,
+    );
+    let store = world.resource_mut::<UiDocumentStore>();
+    let state = store.get_mut(entity).unwrap();
+    assert!(crate::systems::scroll::wheel::moving(state, 0.09));
+    let first = crate::systems::scroll::wheel::tick(state, 0.09);
+    assert_eq!(first.len(), 1);
+    crate::systems::scroll::wheel::rest::moved(state, viewport);
+    let second = crate::systems::scroll::wheel::tick(state, 0.18);
+    assert_eq!(second.len(), 1);
+    assert!(!crate::systems::scroll::wheel::moving(state, 0.0));
+    assert_eq!(crate::systems::scroll::wheel::rest::settle(state), vec![viewport]);
+}

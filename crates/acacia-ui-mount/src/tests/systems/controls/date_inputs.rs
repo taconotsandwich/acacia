@@ -559,3 +559,52 @@ html, body { margin: 0; padding: 0; width: 300px; height: 100px; }
     );
     assert!(paint(bare, false).is_empty(), "`content: none` draws no icon");
 }
+
+#[test]
+fn clock_picker_enables_hours_inside_min_max_range() {
+    let html = concat!(
+        r#"<html><body>"#,
+        r#"<input type="time" id="bounded" value="10:00" min="10:00" max="12:00">"#,
+        r#"</body></html>"#,
+    );
+    let (mut world, canvas) = input_canvas(html, 300, 300);
+    let bounded = node_index(&world, canvas, "#bounded");
+    let state = state(&mut world, canvas);
+    let modifiers = UiActionModifiers::default();
+    assert!(picker::open(state, None, canvas, bounded, modifiers));
+    let clock = state
+        .input_picker
+        .as_ref()
+        .unwrap()
+        .section(picker::PickerSection::Clock)
+        .to_vec();
+    let view = state.view();
+    let hours = 1;
+    assert_eq!(view.value(clock[hours + 1 + 9], "aria-disabled"), Some("true"));
+    assert_eq!(view.value(clock[hours + 1 + 11], "aria-disabled"), None);
+}
+
+#[test]
+fn clock_picker_enables_minutes_inside_min_max_range_of_the_held_hour() {
+    let html = concat!(
+        r#"<html><body>"#,
+        r#"<input type="time" id="bounded" value="10:30" min="10:20" max="10:40">"#,
+        r#"</body></html>"#,
+    );
+    let (mut world, canvas) = input_canvas(html, 300, 300);
+    let bounded = node_index(&world, canvas, "#bounded");
+    let state = state(&mut world, canvas);
+    let modifiers = UiActionModifiers::default();
+    assert!(picker::open(state, None, canvas, bounded, modifiers));
+    let clock = state
+        .input_picker
+        .as_ref()
+        .unwrap()
+        .section(picker::PickerSection::Clock)
+        .to_vec();
+    let view = state.view();
+    let minutes = 26;
+    assert_eq!(view.value(clock[minutes + 1 + 10], "aria-disabled"), Some("true"));
+    assert_eq!(view.value(clock[minutes + 1 + 30], "aria-disabled"), None);
+    assert_eq!(view.value(clock[minutes + 1 + 50], "aria-disabled"), Some("true"));
+}

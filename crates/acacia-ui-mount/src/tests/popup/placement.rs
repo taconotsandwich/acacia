@@ -313,3 +313,38 @@ fn a_popup_is_kept_inside_a_viewport_that_starts_before_the_canvas() {
          of the canvas's own origin"
     );
 }
+
+#[test]
+fn an_arrow_at_its_parents_vertical_midpoint_reads_the_bottom_corner_radii() {
+    let html = concat!(
+        r#"<html><head><style>"#,
+        r#"html, body { margin: 0; padding: 0; width: 200px; height: 200px; position: relative; }"#,
+        r#"#anchor { position: absolute; left: 0; top: 100px; width: 20px; height: 20px; }"#,
+        r#"#pop { width: 100px; height: 40px; }"#,
+        r#"#panel { position: relative; width: 100px; height: 40px; border-top-left-radius: 20px; }"#,
+        r#"#arrow { position: absolute; left: 0; top: 15px; width: 10px; height: 10px; }"#,
+        r#"</style></head><body><div id="anchor"></div>"#,
+        r#"<div id="pop" popover="auto"><div id="panel"><div id="arrow" acacia-popover-arrow></div></div></div>"#,
+        r#"</body></html>"#,
+    );
+    let (mut world, entity) = crate::test_support::systems::input_canvas(html, 200, 200);
+    let anchor = crate::test_support::systems::node_index(&world, entity, "#anchor");
+    let pop = crate::test_support::systems::node_index(&world, entity, "#pop");
+    let arrow = crate::test_support::systems::node_index(&world, entity, "#arrow");
+    {
+        let store = world.resource_mut::<crate::UiDocumentStore>();
+        let state = store.get_mut(entity).unwrap();
+        assert!(state.open_popup(
+            pop,
+            UiPopupAnchor::Element(anchor),
+            placement(UiPopupSide::Bottom, UiPopupAlignment::Start),
+            plain(),
+        ));
+    }
+    crate::test_support::systems::settle_documents(&mut world);
+    crate::systems::ui_popup_placement_system(&mut world);
+
+    let store = world.resource::<crate::UiDocumentStore>();
+    let state = store.get(entity).unwrap();
+    assert_eq!(state.popups.nudge(arrow), Some([5.0, 0.0]));
+}

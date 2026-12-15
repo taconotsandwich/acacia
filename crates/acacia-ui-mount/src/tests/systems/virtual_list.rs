@@ -150,4 +150,27 @@ fn a_virtual_list_of_fractional_rows_rests_exactly_at_its_end() {
     assert_eq!(state.view().live_node(list).unwrap().state().scroll_offset[1], limit);
 }
 
+#[test]
+fn virtual_list_template_root_matches_default_pseudo_class() {
+    let html = concat!(
+        r#"<html><head><style>"#,
+        r#"acacia-list-view { width: 200px; height: 100px; }"#,
+        r#"input { height: 24px; } input:default { height: 48px; }"#,
+        r#"</style><template name="row"><input id="row" type="checkbox" checked acacia-item-key="$key">"#,
+        r#"</template></head><body>"#,
+        r#"<acacia-list-view id="list" acacia-items="rows" acacia-item-template="row" acacia-overscan="1">"#,
+        r#"</acacia-list-view></body></html>"#,
+    );
+    let (world, entity) = input_canvas(html, 300, 200);
+    let store = world.resource::<UiDocumentStore>();
+    let state = store.get(entity).unwrap();
+    assert_eq!(
+        state.virtual_list_layout(0, list(state)),
+        Some(acacia_ui_core::compiled::collection::CompiledListLayout::Fixed {
+            height: 48.0,
+            overscan: 1,
+        })
+    );
+}
+
 use crate::test_support::systems::virtual_list::{fill, key, list, markup};

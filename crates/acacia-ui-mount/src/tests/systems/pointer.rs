@@ -179,3 +179,29 @@ fn screen_camera_runtime_pointer_maps_camera_viewport_to_canvas_layout() {
         "pointer outside runtime camera viewport should not hit the canvas"
     );
 }
+
+#[test]
+fn window_position_from_canvas_inverts_scaled_overlay_and_rejects_world_space() {
+    let state = scaled_overlay_state([1344.0, 768.0]);
+    let mut sizes = HashMap::new();
+    sizes.insert(PRIMARY_WINDOW_ID, (1024.0, 768.0));
+    let (layout_width, layout_height) = canvas_layout_size(&state, 1024.0, 768.0);
+
+    let mapped = crate::systems::hit_test::window_position_from_canvas(
+        &state,
+        [layout_width * 0.5, layout_height * 0.5],
+        &sizes,
+        None,
+        None,
+    )
+    .expect("overlay canvas maps to window coordinates");
+    assert!((mapped[0] - 512.0).abs() < 0.001);
+    assert!((mapped[1] - 384.0).abs() < 0.001);
+
+    let mut world_space = state;
+    world_space.render_mode = crate::canvas::RenderMode::WorldSpace;
+    assert_eq!(
+        crate::systems::hit_test::window_position_from_canvas(&world_space, [10.0, 10.0], &sizes, None, None),
+        None
+    );
+}

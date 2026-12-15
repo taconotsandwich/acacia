@@ -213,3 +213,26 @@ fn a_link_takes_focus_and_an_anchor_without_an_href_does_not() {
         assert_eq!(crate::systems::focus::is_focusable(view, node), link, "{selector}");
     }
 }
+
+#[test]
+fn spatial_left_ignores_elements_to_the_right() {
+    let (mut world, canvas) = navigation_world(
+        r#"<html><head><style>
+html, body { margin: 0; padding: 0; position: relative; width: 200px; height: 100px; }
+#left { position: absolute; left: 20px; top: 0; width: 40px; height: 20px; }
+#right { position: absolute; left: 80px; top: 0; width: 40px; height: 20px; }
+</style></head><body><div id="left" tabindex="0"></div><div id="right" tabindex="0"></div></body></html>"#,
+    );
+    let left = node_index(&world, canvas, "#left");
+    let right = node_index(&world, canvas, "#right");
+
+    assert!(move_focus(&mut world, canvas, acacia_ui_api::UiFocusDirection::Next).is_some());
+    assert_eq!(focused(&world, canvas), Some(left));
+    assert!(move_focus(&mut world, canvas, acacia_ui_api::UiFocusDirection::Left).is_none());
+    assert_eq!(focused(&world, canvas), Some(left));
+
+    assert!(move_focus(&mut world, canvas, acacia_ui_api::UiFocusDirection::Right).is_some());
+    assert_eq!(focused(&world, canvas), Some(right));
+    assert!(move_focus(&mut world, canvas, acacia_ui_api::UiFocusDirection::Left).is_some());
+    assert_eq!(focused(&world, canvas), Some(left));
+}

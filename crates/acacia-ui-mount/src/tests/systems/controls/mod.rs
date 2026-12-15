@@ -260,4 +260,33 @@ fn label_activatable_target_skips_nested_controls_and_command_elements() {
     assert_eq!(label::activatable_target(view, id("outside")), None);
 }
 
+#[test]
+fn indeterminate_checkbox_centers_its_dash_vertically() {
+    let html = r#"<html><body><input id="mix" type="checkbox" checked="mixed"></body></html>"#;
+    let (world, entity) = crate::test_support::systems::input_canvas(html, 100, 100);
+    let state = crate::test_support::systems::canvas(&world, entity);
+    let mix = crate::test_support::systems::node_index(&world, entity, "#mix");
+    let rect = acacia_core::Rect {
+        x: 0.0,
+        y: 0.0,
+        width: 16.0,
+        height: 16.0,
+    };
+    let mut geo = crate::geometry_cache::NodeGeometry::default();
+    let paint_state = TextInputPaintState {
+        shaped: None,
+        display_shaped: None,
+        text: "",
+        focused: false,
+        caret: 0,
+        caret_shown: false,
+        selection: 0..0,
+        composition_range: None,
+        clip: None,
+    };
+    append_control_parts(&mut geo, state.view(), mix, &rect, &rect, paint_state, 1.0);
+    assert_eq!(geo.control_rects.len(), 1);
+    assert!((geo.control_rects[0].position[1] - 6.72).abs() < 1e-4);
+}
+
 use crate::test_support::systems::controls::{CONTROL, mounted};
