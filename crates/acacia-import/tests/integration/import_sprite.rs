@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use acacia_animation3d::AnimationClip3D;
+use acacia_animation3d::AnimationClip;
 use acacia_asset::{
     AssetKey, ImportAnalyzeRequest, ImportExecuteRequest, ImportManifest, ImportRole, ImportTarget,
     ImporterSettingValue, ImporterSettings,

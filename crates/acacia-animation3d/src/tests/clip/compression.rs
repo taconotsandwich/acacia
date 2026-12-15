@@ -8,8 +8,8 @@ use crate::clip::acl_curve::AclCurveValue;
 use crate::morph::scoped_morph_target_name;
 use crate::{ClipCompressionSettings, ClipSamplingScratch, LoadedClipSource, MorphTrack};
 
-fn source_clip() -> AnimationClip3D {
-    let mut clip = AnimationClip3D::new(AssetId::new(), 127.0 / 30.0, 30.0);
+fn source_clip() -> AnimationClip {
+    let mut clip = AnimationClip::new(AssetId::new(), 127.0 / 30.0, 30.0);
     let translations = Curve::new(
         (0..128)
             .map(|i| {

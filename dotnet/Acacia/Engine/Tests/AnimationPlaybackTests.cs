@@ -112,7 +112,7 @@ public class AnimationPlaybackTests
     [Fact]
     public void AddStateNamesItsChannelAndIndexInAuthoringOrder()
     {
-        var clip = AssetRef<AnimationClip3D>.From(AssetId.FromStableName("clip:idle"));
+        var clip = AssetRef<AnimationClipAsset>.From(AssetId.FromStableName("clip:idle"));
         var graph = AnimationGraph.Create(
             "Played", AssetRef<SkeletonAsset>.From(AssetId.FromStableName("skeleton:hero")));
         var pose = graph.Clip(clip);
@@ -138,7 +138,7 @@ public class AnimationPlaybackTests
     {
         AnimationGraphDescriptor Build(bool addState)
         {
-            var clip = AssetRef<AnimationClip3D>.From(AssetId.FromStableName("clip:idle"));
+            var clip = AssetRef<AnimationClipAsset>.From(AssetId.FromStableName("clip:idle"));
             var graph = AnimationGraph.Create(
                 "Ids", AssetRef<SkeletonAsset>.From(AssetId.FromStableName("skeleton:hero")));
             var pose = graph.Clip(clip);

@@ -16,7 +16,7 @@ fn segment_clip(app: &mut App, entity: Entity) -> SegmentedClip {
     let handle = app
         .world
         .resource::<AssetServer>()
-        .get_handle::<AnimationClip3D>(id)
+        .get_handle::<AnimationClip>(id)
         .unwrap();
     let baked = handle.get().unwrap().segmented(id, "", 0.5).unwrap();
     assert!(handle.reload_with(baked.clip.clone()));
@@ -133,7 +133,7 @@ fn reloaded_clip_rejects_restore_before_any_world_mutation() {
     let clip = app
         .world
         .resource::<AssetServer>()
-        .get_handle::<AnimationClip3D>(id)
+        .get_handle::<AnimationClip>(id)
         .unwrap();
     let mut changed = clip.get().unwrap().as_ref().clone();
     changed.sample_rate = 60.0;

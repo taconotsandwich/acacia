@@ -55,7 +55,7 @@ impl TypedDataImporter for MontageImporter {
         let montage = descriptor
             .compile(|clip| {
                 let bytes = ctx.read_asset_dependency(clip.clip_id).ok()?;
-                let clip: acacia_animation3d::clip::AnimationClip3D =
+                let clip: acacia_animation3d::clip::AnimationClip =
                     acacia_animation3d::asset_codec::decode(&bytes).ok()?;
                 Some(clip.duration)
             })

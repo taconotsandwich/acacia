@@ -34,7 +34,7 @@ fn invalid_glb_is_rejected() {
 #[test]
 #[cfg(feature = "animation")]
 fn unskinned_node_animation_emits_controller_clip_and_target() {
-    use acacia_animation3d::{AnimationClip3D, Skeleton};
+    use acacia_animation3d::{AnimationClip, Skeleton};
 
     let imported = import_bytes("unskinned.glb", &unskinned_translation_glb());
     let skeleton_output = imported
@@ -50,7 +50,7 @@ fn unskinned_node_animation_emits_controller_clip_and_target() {
     assert_eq!(skeleton.rest_pose[0].translation.to_array(), [1.0, 2.0, 3.0]);
     assert_eq!(skeleton.rest_pose[0].scale.to_array(), [2.0, 3.0, 4.0]);
 
-    let clip: AnimationClip3D = acacia_animation3d::asset_codec::decode(
+    let clip: AnimationClip = acacia_animation3d::asset_codec::decode(
         &fs::read(&by_subasset(&imported.result, "animation/0.acaciadata").output_path).unwrap(),
     )
     .unwrap();
@@ -452,7 +452,7 @@ mod mesh_feature {
     #[test]
     #[cfg(feature = "animation")]
     fn unskinned_morph_animation_emits_controller_and_morph_track() {
-        use acacia_animation3d::{AnimationClip3D, parse_scoped_morph_target_name};
+        use acacia_animation3d::{AnimationClip, parse_scoped_morph_target_name};
 
         let imported = import_bytes("morph.glb", &unskinned_morph_animation_glb());
         let skeleton: Skeleton = acacia_animation3d::asset_codec::decode(
@@ -461,7 +461,7 @@ mod mesh_feature {
         .unwrap();
         assert_eq!(skeleton.bone_count, 1);
 
-        let clip: AnimationClip3D = acacia_animation3d::asset_codec::decode(
+        let clip: AnimationClip = acacia_animation3d::asset_codec::decode(
             &fs::read(&by_subasset(&imported.result, "animation/0.acaciadata").output_path).unwrap(),
         )
         .unwrap();
@@ -487,10 +487,10 @@ mod mesh_feature {
     #[test]
     #[cfg(feature = "animation")]
     fn same_named_morphs_on_two_nodes_emit_distinct_scopes() {
-        use acacia_animation3d::{AnimationClip3D, parse_scoped_morph_target_name};
+        use acacia_animation3d::{AnimationClip, parse_scoped_morph_target_name};
 
         let imported = import_bytes("two-faces.glb", &same_named_morphs_on_two_nodes_glb());
-        let clip: AnimationClip3D = acacia_animation3d::asset_codec::decode(
+        let clip: AnimationClip = acacia_animation3d::asset_codec::decode(
             &fs::read(&by_subasset(&imported.result, "animation/0.acaciadata").output_path).unwrap(),
         )
         .unwrap();

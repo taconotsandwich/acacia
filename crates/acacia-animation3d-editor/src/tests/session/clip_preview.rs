@@ -1,4 +1,4 @@
-use acacia_animation3d::{AnimationClip3D, Skeleton};
+use acacia_animation3d::{AnimationClip, Skeleton};
 use acacia_core::{Asset, AssetId};
 
 use crate::clip_preview::ClipPreviewSnapshot;
@@ -25,7 +25,7 @@ pub(super) fn import_rig(session: &mut EditorSession, project_dir: &std::path::P
             .unwrap();
         asset.id.parse::<AssetId>().unwrap()
     };
-    (id_of(AnimationClip3D::TYPE_NAME), id_of(Skeleton::TYPE_NAME))
+    (id_of(AnimationClip::TYPE_NAME), id_of(Skeleton::TYPE_NAME))
 }
 
 pub(super) fn open_clip(session: &mut EditorSession, clip: AssetId) {

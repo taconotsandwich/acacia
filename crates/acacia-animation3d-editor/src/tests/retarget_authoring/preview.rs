@@ -7,7 +7,7 @@ use acacia_animation3d::clip::BoneTrack;
 use acacia_curve::{Curve, CurveInterpolation, CurveKey};
 use glam::Quat;
 
-fn fixture() -> (RetargetMapDocument, Skeleton, Skeleton, AnimationClip3D) {
+fn fixture() -> (RetargetMapDocument, Skeleton, Skeleton, AnimationClip) {
     let source = Skeleton::new(
         vec!["root".into()],
         vec![-1],
@@ -45,7 +45,7 @@ fn fixture() -> (RetargetMapDocument, Skeleton, Skeleton, AnimationClip3D) {
         translation_scale: 2.0,
         root_motion: None,
     };
-    let mut clip = AnimationClip3D::new(descriptor.source_skeleton, 1.0, 30.0);
+    let mut clip = AnimationClip::new(descriptor.source_skeleton, 1.0, 30.0);
     clip.tracks.resident_mut().unwrap().bones.push(BoneTrack {
         bone_index: 0,
         translations: Curve::new(

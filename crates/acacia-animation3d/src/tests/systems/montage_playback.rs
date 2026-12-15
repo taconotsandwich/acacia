@@ -72,7 +72,7 @@ fn montage_scene(blend_in: f32, blend_out: f32) -> MontageScene {
     );
     for (id, x) in [(attack_clip, 4.0), (block_clip, -4.0)] {
         let bytes = crate::asset_codec::encode(&make_translation_clip(AssetId::NIL, x)).unwrap();
-        server.load_from_bytes::<AnimationClip3D>(id, &bytes);
+        server.load_from_bytes::<AnimationClip>(id, &bytes);
     }
     for (id, montage) in [(attack_id, &attack), (block_id, &block)] {
         let bytes = crate::asset_codec::encode(montage).unwrap();

@@ -6,7 +6,7 @@ fn seek_releases_segments_without_invalidating_another_sampler() {
     let id = AssetId::new();
     let baked = moving(id);
     let server = moving_server(id, &baked);
-    let header = server.get_handle::<AnimationClip3D>(id).unwrap();
+    let header = server.get_handle::<AnimationClip>(id).unwrap();
     let ClipTrackStorage::Segmented(index) = &baked.clip.tracks else {
         panic!()
     };

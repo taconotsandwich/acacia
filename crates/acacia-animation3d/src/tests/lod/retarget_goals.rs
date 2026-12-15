@@ -106,7 +106,7 @@ fn retarget_goal_chain_the_level_omits_reaches_its_goal() {
         &descriptor.compile(&source, &target).unwrap(),
     );
     // The source chain bends at c0 and back at c1.
-    let mut clip = AnimationClip3D::new(source_id, 2.0, 30.0);
+    let mut clip = AnimationClip::new(source_id, 2.0, 30.0);
     for (bone, angle) in [(2, 0.4), (3, -1.2)] {
         clip.tracks.resident_mut().unwrap().bones.push(BoneTrack {
             bone_index: bone,

@@ -256,8 +256,8 @@ fn import_animation_clip_3d(
     source: AcaciaDataSource<'_>,
 ) -> Result<ImportResult, AssetRegistryError> {
     let file: AnimationClip3DDocument = source.deserialize()?;
-    if file.type_name != <acacia_animation3d::AnimationClip3D as acacia_core::Asset>::TYPE_NAME {
-        return Err(field_error("type", "must be AnimationClip3D"));
+    if file.type_name != <acacia_animation3d::AnimationClip as acacia_core::Asset>::TYPE_NAME {
+        return Err(field_error("type", "must be AnimationClip"));
     }
     if file.schema != ANIMATION_CLIP_3D_SCHEMA {
         return Err(field_error("schema", format!("must be {ANIMATION_CLIP_3D_SCHEMA}")));
@@ -269,11 +269,8 @@ fn import_animation_clip_3d(
         return Err(field_error("sample_rate", "must be finite and > 0"));
     }
 
-    let mut clip = acacia_animation3d::AnimationClip3D::new(
-        file.skeleton.unwrap_or(AssetId::NIL),
-        file.duration,
-        file.sample_rate,
-    );
+    let mut clip =
+        acacia_animation3d::AnimationClip::new(file.skeleton.unwrap_or(AssetId::NIL), file.duration, file.sample_rate);
     clip.loop_mode = file.loop_mode;
     for (index, track) in file.tracks.into_iter().enumerate() {
         let prefix = format!("tracks[{index}]");
@@ -356,7 +353,7 @@ fn import_animation_clip_3d(
         (clip, Vec::new())
     };
     let bytes = acacia_animation3d::asset_codec::encode(&clip)
-        .map_err(|err| AssetRegistryError::Import(format!("failed to encode AnimationClip3D: {err}")))?;
+        .map_err(|err| AssetRegistryError::Import(format!("failed to encode AnimationClip: {err}")))?;
     let dependencies = ctx
         .asset_dependencies()
         .iter()
@@ -364,7 +361,7 @@ fn import_animation_clip_3d(
         .collect();
     let mut result = write_single_output(
         ctx,
-        <acacia_animation3d::AnimationClip3D as acacia_core::Asset>::TYPE_NAME,
+        <acacia_animation3d::AnimationClip as acacia_core::Asset>::TYPE_NAME,
         &bytes,
         dependencies,
     )?;

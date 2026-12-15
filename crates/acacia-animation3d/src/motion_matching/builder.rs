@@ -5,7 +5,7 @@ use std::sync::Arc;
 use acacia_core::{Asset, AssetId};
 use serde::{Deserialize, Serialize};
 
-use crate::clip::AnimationClip3D;
+use crate::clip::AnimationClip;
 use crate::clip_source::{ClipSampleError, ClipSamplingScratch, ClipSource, LoadedClipSource};
 use crate::motion_matching::database::{MotionDatabase, TagMask};
 use crate::motion_matching::features::{FeatureWeights, MotionFeatureSchema, TrajectoryPoint};
@@ -162,7 +162,7 @@ fn sample_pose(
     Ok(pose)
 }
 
-fn build_tag_mask(tag_names: &mut Vec<String>, clip: &AnimationClip3D, time: f32, sample_dt: f32) -> TagMask {
+fn build_tag_mask(tag_names: &mut Vec<String>, clip: &AnimationClip, time: f32, sample_dt: f32) -> TagMask {
     let mut mask = 0;
     for tag in &clip.tags {
         let index = match tag_names.iter().position(|name| name == &tag.name) {

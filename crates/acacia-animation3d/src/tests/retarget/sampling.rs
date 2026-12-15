@@ -1,5 +1,5 @@
 use super::*;
-use crate::clip::{AnimationClip3D, AnimationClipLoader3D, BoneTrack, LoopMode, RootMotionTrack};
+use crate::clip::{AnimationClip, AnimationClipLoader3D, BoneTrack, LoopMode, RootMotionTrack};
 #[cfg(feature = "authoring")]
 use crate::clip_source::ClipSamplingScratch;
 use crate::clip_source::{ClipSampleError, ClipSamplingContext, ClipSource};
@@ -46,7 +46,7 @@ fn fixture() -> Fixture {
     let map = descriptor.compile(&source, &target).unwrap();
     let map_id = AssetId::new();
     let clip_id = AssetId::new();
-    let mut clip = AnimationClip3D::new(descriptor.source_skeleton, 1.0, 30.0);
+    let mut clip = AnimationClip::new(descriptor.source_skeleton, 1.0, 30.0);
     clip.loop_mode = LoopMode::Once;
     clip.tracks.resident_mut().unwrap().bones.push(BoneTrack {
         bone_index: 0,
@@ -177,7 +177,7 @@ fn clips_blend_spaces_and_montages_retarget_before_blending() {
     }
     let source = fixture
         .server
-        .get_handle::<AnimationClip3D>(clip.clip_id)
+        .get_handle::<AnimationClip>(clip.clip_id)
         .unwrap()
         .get()
         .unwrap();

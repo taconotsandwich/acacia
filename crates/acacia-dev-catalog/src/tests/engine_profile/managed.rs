@@ -107,7 +107,7 @@ fn derive_profile_from_paths_reads_csharp_paths_from_the_managed_catalog() {
     let metadata = acacia_dev_support::workspace_metadata(&root).unwrap();
     let derive = |path: &str| derive_profile_from_paths(&root, &metadata, &[path.to_owned()]).unwrap();
 
-    let package = derive("dotnet/Acacia/Engine/Animation3D/AnimationClip3D.cs");
+    let package = derive("dotnet/Acacia/Engine/Animation3D/AnimationClipAsset.cs");
     assert_eq!(package.label, "derived");
     assert!(package.enabled.contains(&"acacia-animation3d".to_owned()));
     assert!(!package.enabled.contains(&"acacia-water".to_owned()));

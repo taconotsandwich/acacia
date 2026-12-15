@@ -13,7 +13,7 @@ use glam::{Mat4, Quat, Vec3};
 mod residency;
 
 fn baked() -> crate::clip::streaming::SegmentedClip {
-    AnimationClip3D::new(AssetId::NIL, 2.0, 30.0)
+    AnimationClip::new(AssetId::NIL, 2.0, 30.0)
         .segmented(AssetId::new(), "", 1.0)
         .unwrap()
 }
@@ -161,7 +161,7 @@ fn moving(owner: AssetId) -> crate::clip::streaming::SegmentedClip {
         CurveInterpolation::Linear,
     );
     let rotations = Curve::new(vec![CurveKey::new(0.0, Quat::IDENTITY)], CurveInterpolation::Linear);
-    let mut clip = AnimationClip3D::new(AssetId::NIL, 2.0, 30.0);
+    let mut clip = AnimationClip::new(AssetId::NIL, 2.0, 30.0);
     clip.tracks.resident_mut().unwrap().bones.push(BoneTrack {
         bone_index: 0,
         translations: translations.clone(),
@@ -199,7 +199,7 @@ fn moving_server(id: AssetId, baked: &crate::clip::streaming::SegmentedClip) -> 
 fn morph_weights_come_from_the_segment_the_time_falls_in() {
     use crate::morph::MorphTrack;
     let owner = AssetId::new();
-    let mut clip = AnimationClip3D::new(AssetId::NIL, 2.0, 30.0);
+    let mut clip = AnimationClip::new(AssetId::NIL, 2.0, 30.0);
     clip.tracks.resident_mut().unwrap().morphs.push(MorphTrack {
         target_name: "smile".into(),
         weights: Curve::new(
@@ -210,7 +210,7 @@ fn morph_weights_come_from_the_segment_the_time_falls_in() {
     let id = AssetId::new();
     let baked = clip.segmented(owner, "", 1.0).unwrap();
     let server = moving_server(id, &baked);
-    let handle = server.load::<AnimationClip3D>(id);
+    let handle = server.load::<AnimationClip>(id);
     assert!(handle.get().is_some());
     let mut scratch = ClipSamplingScratch::default();
     let read = |time, scratch: &mut ClipSamplingScratch| {

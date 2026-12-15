@@ -25,7 +25,7 @@ Package: `acacia-animation3d`. Zone: runtime.
 |---|---|
 | `asset_codec`, `math` | Built without `runtime`: encode and decode of every baked asset; `slerp_shortest` |
 | `skeleton`, `skinning`, `morph`, `pose`, `blend` | `Skeleton` and its LOD layouts; `Skin`, `SkinningData`; morph targets and `MorphWeights`, with `MorphTargetData` as `acacia-render3d`'s `MorphTargetSource`; `PoseBuffer`, `PoseArena`, `BoneMask`; lerp, additive and masked blends |
-| `clip`, `clip_source` | `AnimationClip3D` with ACL-compressed curves (`src/clip/acl_curve.rs`) and segmented streaming; `ClipSource` resolution through an optional retarget map, `ClipStreamCache`, `ClipStreamingBudget` |
+| `clip`, `clip_source` | `AnimationClip` with ACL-compressed curves (`src/clip/acl_curve.rs`) and segmented streaming; `ClipSource` resolution through an optional retarget map, `ClipStreamCache`, `ClipStreamingBudget` |
 | `graph` | `descriptor` (`AnimationGraphDescriptor`, `AnimationGraphLoader`), `node` (`GraphNode`, `AnimationGraph`), `eval` (`GraphInstance`, playback channels), `hot_reload`, `lod`, `parameter`; `authoring` with `graph-authoring` |
 | `components`, `update_mode`, `lod_mode` | `Animator3D`, `SkeletonRef`, `SkinRef`, `PoseOutput`, `TransformAnimationTarget3D`, `SocketAttachment`; play requests, `AnimatorState`; `AnimationUpdateMode`, `AnimationLodMode` |
 | `montage`, `sync`, `tags`, `root_motion`, `socket` | Montages, sections and `SlotReplacement`; sync markers; `AnimationTagEvent`; `RootMotionDelta`; `SocketAttachmentCache` |

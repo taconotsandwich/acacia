@@ -87,8 +87,8 @@ fn linear<T>(from: T, to: T) -> Curve<T> {
 
 /// A clip whose root travels `travel` and turns `turn` radians about +Y over
 /// its duration while each foot slides between two local positions.
-fn clip(skeleton_id: AssetId, travel: Vec3, turn: f32, feet: [(Vec3, Vec3); 2]) -> AnimationClip3D {
-    let mut clip = AnimationClip3D::new(skeleton_id, DURATION, 30.0);
+fn clip(skeleton_id: AssetId, travel: Vec3, turn: f32, feet: [(Vec3, Vec3); 2]) -> AnimationClip {
+    let mut clip = AnimationClip::new(skeleton_id, DURATION, 30.0);
     let tracks = &mut clip.tracks.resident_mut().unwrap().bones;
     for (bone_index, (from, to)) in [LEFT_FOOT, RIGHT_FOOT].into_iter().zip(feet) {
         tracks.push(BoneTrack {
@@ -125,7 +125,7 @@ fn fixture() -> Fixture {
 
 /// A database baked from `clips`, in clip index order, for the test skeleton
 /// registered as `skeleton_id`.
-fn fixture_of(skeleton_id: AssetId, clips: impl IntoIterator<Item = AnimationClip3D>) -> Fixture {
+fn fixture_of(skeleton_id: AssetId, clips: impl IntoIterator<Item = AnimationClip>) -> Fixture {
     let skeleton = skeleton();
     let mut server = AssetServer::new();
     server.register_loader(AnimationClipLoader3D);

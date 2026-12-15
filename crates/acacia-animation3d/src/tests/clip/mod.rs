@@ -18,8 +18,8 @@ fn make_skeleton(bone_count: u16) -> Skeleton {
     )
 }
 
-fn make_clip(duration: f32, loop_mode: LoopMode) -> AnimationClip3D {
-    let mut clip = AnimationClip3D::new(AssetId::default(), duration, 30.0);
+fn make_clip(duration: f32, loop_mode: LoopMode) -> AnimationClip {
+    let mut clip = AnimationClip::new(AssetId::default(), duration, 30.0);
     clip.loop_mode = loop_mode;
     clip
 }
@@ -220,8 +220,8 @@ fn test_animation_clip_loads_from_bytes_without_its_skeleton() {
     // for the skeleton, so a clip must not wait for it.
     let mut server = acacia_loader::AssetServer::new();
     server.register_loader(AnimationClipLoader3D);
-    let clip = AnimationClip3D::new(AssetId::new(), 1.0, 30.0);
-    let handle = server.load_from_bytes::<AnimationClip3D>(AssetId::new(), &crate::asset_codec::encode(&clip).unwrap());
+    let clip = AnimationClip::new(AssetId::new(), 1.0, 30.0);
+    let handle = server.load_from_bytes::<AnimationClip>(AssetId::new(), &crate::asset_codec::encode(&clip).unwrap());
     server.process_dependencies();
     assert_eq!(handle.state(), acacia_core::AssetState::Loaded, "{:?}", handle.error());
 }

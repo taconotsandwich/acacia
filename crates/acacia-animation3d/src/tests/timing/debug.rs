@@ -48,7 +48,7 @@ fn blend_scene() -> (App, Entity, SceneIds, AssetId) {
     let (mut app, entity) = scene_with(AnimationUpdateMode::Frame, ids);
     let other = AssetId::new();
     let server = app.world.resource_mut::<AssetServer>();
-    let source = server.get_handle::<AnimationClip3D>(ids.clip).unwrap();
+    let source = server.get_handle::<AnimationClip>(ids.clip).unwrap();
     crate::test_assets::load(server, other, source.get().unwrap().as_ref());
     let parameter_layout = ParameterLayout {
         float_names: HashMap::from([("mix".into(), 0), ("speed".into(), 1)]),
@@ -287,7 +287,7 @@ fn replay_scene(ids: SceneIds, late: AssetId, database: AssetId, debug: bool) ->
     let (mut app, entity) = scene_with(AnimationUpdateMode::Frame, ids);
     let skeleton = app.world.get::<SkeletonRef>(entity).unwrap().skeleton.get().unwrap();
     let server = app.world.resource_mut::<AssetServer>();
-    let source = server.get_handle::<AnimationClip3D>(ids.clip).unwrap();
+    let source = server.get_handle::<AnimationClip>(ids.clip).unwrap();
     let mut clip = source.get().unwrap().as_ref().clone();
     clip.tags = vec![AnimationTag {
         name: "late".into(),

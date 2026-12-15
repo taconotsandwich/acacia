@@ -11,7 +11,7 @@ use acacia_loader::catalog::TOML_CATALOG_SCHEMA as FIXTURE_CATALOG_SCHEMA;
 use acacia_render3d::{MeshFilter3D, MorphTargetSet, MorphWeight, SkinnedMeshRenderer3D};
 use glam::{Mat4, Vec3};
 
-use crate::clip::{AnimationClip3D, LoopMode};
+use crate::clip::{AnimationClip, LoopMode};
 use crate::components::{Animator3D, PoseOutput, SkeletonRef, SkinRef, SocketAttachment, TransformAnimationTarget3D};
 use crate::graph::eval::SampledClipRange;
 use crate::graph::node::AnimationGraph;

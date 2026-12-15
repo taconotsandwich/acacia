@@ -2,7 +2,7 @@
 //! enters it.
 
 use super::*;
-use crate::clip::{AnimationClip3D, AnimationClipLoader3D, BoneTrack, LoopMode};
+use crate::clip::{AnimationClip, AnimationClipLoader3D, BoneTrack, LoopMode};
 use crate::graph::descriptor::*;
 use crate::graph::eval::{ChannelCommand, FollowOnOptions, PlayStateOptions};
 use acacia_core::playback::PlaybackHandle;
@@ -30,7 +30,7 @@ pub(super) fn ramp(
     height: f32,
 ) -> AssetId {
     let id = AssetId::new();
-    let mut clip = AnimationClip3D::new(skeleton_id, duration, 30.0);
+    let mut clip = AnimationClip::new(skeleton_id, duration, 30.0);
     clip.loop_mode = loop_mode;
     clip.tracks.resident_mut().unwrap().bones.push(BoneTrack {
         bone_index: 0,

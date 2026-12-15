@@ -146,8 +146,8 @@ pub(super) fn sample_synced_entries_2d(
 pub(super) fn synced_follower_cursor(
     previous_cursor: f32,
     leader_time: f32,
-    leader_clip: &AnimationClip3D,
-    follower_clip: &AnimationClip3D,
+    leader_clip: &AnimationClip,
+    follower_clip: &AnimationClip,
     sync: &SyncGroupConfig,
 ) -> f32 {
     let local_time = compute_sync_time(

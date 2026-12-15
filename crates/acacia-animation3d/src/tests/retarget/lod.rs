@@ -1,5 +1,5 @@
 use super::*;
-use crate::clip::{AnimationClip3D, BoneTrack};
+use crate::clip::{AnimationClip, BoneTrack};
 use crate::clip_source::LoadedClipSource;
 use crate::pose::PoseBuffer;
 use crate::skeleton::SkeletonLod;
@@ -22,7 +22,7 @@ fn compact_retarget_preserves_ancestor_rotations_rest_offsets_and_scale() {
         mapping.relative_scale = true;
     }
     let map = Arc::new(descriptor.compile(&source, &target).unwrap());
-    let mut clip = AnimationClip3D::new(descriptor.source_skeleton, 1.0, 30.0);
+    let mut clip = AnimationClip::new(descriptor.source_skeleton, 1.0, 30.0);
     for bone in 0..3 {
         clip.tracks.resident_mut().unwrap().bones.push(BoneTrack {
             bone_index: bone,
@@ -79,7 +79,7 @@ fn unmapped_or_empty_target_lod_uses_rest_without_retargeting_unused_source_bone
     descriptor.unmapped_bones = UnmappedBonePolicy::RestPose;
     let map = Arc::new(descriptor.compile(&source, &target).unwrap());
     let loaded = LoadedClipSource::from_assets(
-        Arc::new(AnimationClip3D::new(descriptor.source_skeleton, 1.0, 30.0)),
+        Arc::new(AnimationClip::new(descriptor.source_skeleton, 1.0, 30.0)),
         descriptor.target_skeleton,
         Some((map, source)),
     )

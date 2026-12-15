@@ -398,7 +398,7 @@ fn a_cadenced_animator_reports_every_crossed_tag_in_order() {
     let clip = app
         .world
         .resource::<AssetServer>()
-        .get_handle::<AnimationClip3D>(ids.clip)
+        .get_handle::<AnimationClip>(ids.clip)
         .unwrap();
     let mut points = clip.get().unwrap().as_ref().clone();
     points.tags = (0..10)

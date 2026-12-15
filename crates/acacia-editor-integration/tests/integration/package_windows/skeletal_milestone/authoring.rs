@@ -5,7 +5,7 @@ use acacia_graph_editor::session::GraphEditing;
 use std::path::{Path, PathBuf};
 
 use acacia_animation3d::SlotReplacement;
-use acacia_animation3d::clip::AnimationClip3D;
+use acacia_animation3d::clip::AnimationClip;
 use acacia_animation3d::graph::authoring::AnimationGraphDescriptorKeys as AnimationKeys;
 use acacia_animation3d::montage::{BlendParams, MontageInterruption};
 use acacia_animation3d::skeleton::Skeleton;
@@ -191,13 +191,13 @@ pub(super) fn import_character(session: &mut EditorSession, project: &Path) -> C
     let clip = |index: usize| -> AssetId {
         let path = format!("{CHARACTER}#animation/{index}.acaciadata");
         let asset = at(path);
-        assert_eq!(asset.kind, AnimationClip3D::TYPE_NAME);
+        assert_eq!(asset.kind, AnimationClip::TYPE_NAME);
         asset.id.parse().unwrap()
     };
     let [skeleton] = of_kind(Skeleton::TYPE_NAME)[..] else {
         panic!("one skeleton in {:#?}", shown());
     };
-    assert_eq!(of_kind(AnimationClip3D::TYPE_NAME).len(), CLIPS.len());
+    assert_eq!(of_kind(AnimationClip::TYPE_NAME).len(), CLIPS.len());
     // Its node asset is what placing the model in a world makes.
     at(format!("{CHARACTER}#node.acacia"));
     Character {

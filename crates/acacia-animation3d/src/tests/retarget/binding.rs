@@ -1,5 +1,5 @@
 use super::*;
-use crate::clip::AnimationClip3D;
+use crate::clip::AnimationClip;
 use crate::clip_source::{ClipSampleError, ClipSamplingScratch, LoadedClipSource};
 use crate::pose::PoseBuffer;
 use crate::skeleton::SkeletonLod;
@@ -12,7 +12,7 @@ fn samples_validate_each_map_and_skeleton_identity_once() {
     let descriptor = descriptor();
     let map = Arc::new(descriptor.compile(&source, &target).unwrap());
     let loaded = LoadedClipSource::from_assets(
-        Arc::new(AnimationClip3D::new(descriptor.source_skeleton, 1.0, 30.0)),
+        Arc::new(AnimationClip::new(descriptor.source_skeleton, 1.0, 30.0)),
         descriptor.target_skeleton,
         Some((map, source)),
     )

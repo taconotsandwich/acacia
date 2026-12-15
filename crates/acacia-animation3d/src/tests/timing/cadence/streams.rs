@@ -7,7 +7,7 @@ use acacia_loader::MemoryProvider;
 
 /// Replace the loaded clip `clip` with its `seconds`-long pose segments.
 fn segment(server: &AssetServer, clip: AssetId, seconds: f32) -> SegmentedClip {
-    let handle = server.get_handle::<AnimationClip3D>(clip).unwrap();
+    let handle = server.get_handle::<AnimationClip>(clip).unwrap();
     let baked = handle.get().unwrap().segmented(clip, "", seconds).unwrap();
     assert!(handle.reload_with(baked.clip.clone()));
     baked

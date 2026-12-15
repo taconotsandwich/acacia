@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use crate::{
     presentation::retarget::{path_label, stamp},
-    retarget_authoring::{AnimationClip3D, BonePath, RetargetEditorSnapshot, RetargetMapEdit, Skeleton},
+    retarget_authoring::{AnimationClip, BonePath, RetargetEditorSnapshot, RetargetMapEdit, Skeleton},
     session::RetargetEditing,
 };
 use acacia_core::{Asset, AssetId};
@@ -220,7 +220,7 @@ pub(in crate::shell::animation) fn reference_field(
     let view = snapshot.extensions.get::<RetargetEditorSnapshot>()?;
     let (kind, filter) = match slot {
         Slot::SourceSkeleton | Slot::TargetSkeleton => ("asset", Skeleton::TYPE_NAME),
-        Slot::PreviewClip => ("asset", AnimationClip3D::TYPE_NAME),
+        Slot::PreviewClip => ("asset", AnimationClip::TYPE_NAME),
         _ => ("list", ""),
     };
     let field = ReferenceField {

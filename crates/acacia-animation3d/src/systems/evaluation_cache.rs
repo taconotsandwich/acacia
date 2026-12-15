@@ -6,7 +6,7 @@ use acacia_core::playback::PlaybackResult;
 use acacia_loader::AssetServer;
 use glam::Mat4;
 
-use crate::clip::AnimationClip3D;
+use crate::clip::AnimationClip;
 use crate::components::Animator3D;
 use crate::graph::eval::ActiveMontageSample;
 use crate::graph::node::AnimationGraph;
@@ -28,7 +28,7 @@ pub(super) struct AnimationEntityEvaluationScratch {
     pub(super) model_space: Vec<Mat4>,
     pub(super) active_montages: HashMap<String, Vec<ActiveMontageSample>>,
     pub(super) ended_montages: Vec<(String, PlaybackResult)>,
-    pub(super) sampled_assets: Vec<(Arc<AnimationClip3D>, f32, f32)>,
+    pub(super) sampled_assets: Vec<(Arc<AnimationClip>, f32, f32)>,
     pub(super) sampled_sections: Vec<SampledSection>,
     pub(super) combined_morph_weights: HashMap<String, f32>,
     pub(super) last_seen_frame: u64,

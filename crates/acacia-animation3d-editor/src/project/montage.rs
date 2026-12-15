@@ -6,7 +6,7 @@ use acacia_animation3d::clip::ClipTrackStorage;
 use acacia_animation3d::clip::streaming::ClipSegment;
 use acacia_animation3d::clip_source::ClipSource;
 use acacia_animation3d::montage::{BlendParams, MontageDescriptor, MontageInterruption, MontageSectionDescriptor};
-use acacia_animation3d::{AnimationClip3D, RetargetMap, Skeleton};
+use acacia_animation3d::{AnimationClip, RetargetMap, Skeleton};
 use acacia_asset::{ImportTarget, ProjectImportStore};
 use acacia_core::{Asset, AssetId};
 use acacia_import::ProjectImportService;
@@ -48,7 +48,7 @@ pub(crate) fn create_montage_asset(
     name: &str,
     clip: AssetId,
 ) -> Result<AssetId, MontageAuthoringError> {
-    let (path, relative_path, imported): (PathBuf, String, AnimationClip3D) =
+    let (path, relative_path, imported): (PathBuf, String, AnimationClip) =
         prepare_animation_draft_creation(state, service.target(), name, clip, MontageAuthoringError::Source)?;
     let document = MontageDocument::new(MontageDescriptor {
         slot: DEFAULT_SLOT.into(),
@@ -88,13 +88,13 @@ pub(crate) fn read_montage_player(
         let bound_to = |error: MontageAuthoringError| {
             MontageAuthoringError::Source(format!("section {:?}: {error}", section.name))
         };
-        let clip: AnimationClip3D = read_imported(state, &store, target, source.clip_id).map_err(bound_to)?;
+        let clip: AnimationClip = read_imported(state, &store, target, source.clip_id).map_err(bound_to)?;
         if let ClipTrackStorage::Segmented(index) = &clip.tracks {
             for segment in index.segments() {
                 load::<ClipSegment>(state, &mut server, &store, target, segment.id).map_err(bound_to)?;
             }
         }
-        load::<AnimationClip3D>(state, &mut server, &store, target, source.clip_id).map_err(bound_to)?;
+        load::<AnimationClip>(state, &mut server, &store, target, source.clip_id).map_err(bound_to)?;
         let target_skeleton = match source.retarget_map {
             Some(map_id) => {
                 let map: RetargetMap = read_imported(state, &store, target, map_id).map_err(bound_to)?;

@@ -256,7 +256,7 @@ duration = 0.25
     fs::remove_dir_all(&project).ok();
 }
 
-/// `AnimationClip3D` `.acaciadata` bakes authored bone and morph curves into
+/// `AnimationClip` `.acaciadata` bakes authored bone and morph curves into
 /// the runtime `.acaciadata` cache format.
 #[test]
 fn animation_clip3d_acaciadata_bakes_curve_tracks() {
@@ -347,8 +347,8 @@ value = 1.0
         .expect("resolve 3D animation output")
         .expect("3D animation manifest output");
     let bytes = fs::read(animation_output).expect("read animation clip");
-    let clip: AnimationClip3D =
-        acacia_animation3d::asset_codec::decode(&bytes).expect("decode AnimationClip3D");
+    let clip: AnimationClip =
+        acacia_animation3d::asset_codec::decode(&bytes).expect("decode AnimationClip");
 
     assert_eq!(clip.duration, 1.0);
     assert_eq!(clip.sample_rate, 30.0);

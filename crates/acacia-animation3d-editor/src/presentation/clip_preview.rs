@@ -1,4 +1,4 @@
-use acacia_animation3d::{AnimationClip3D, BoneTransform};
+use acacia_animation3d::{AnimationClip, BoneTransform};
 use acacia_core::{Asset, AssetId};
 
 use super::skeleton::selected_bone;
@@ -20,9 +20,8 @@ pub fn clip_preview_stale(snapshot: &EditorPanelSnapshot) -> bool {
         Some(preview) => playing || preview.asset_id != snapshot.selected_asset_id,
         None => {
             !playing
-                && selected_asset(snapshot).is_some_and(|asset| {
-                    asset.kind == AnimationClip3D::TYPE_NAME && asset.id.parse::<AssetId>().is_ok()
-                })
+                && selected_asset(snapshot)
+                    .is_some_and(|asset| asset.kind == AnimationClip::TYPE_NAME && asset.id.parse::<AssetId>().is_ok())
         }
     }
 }

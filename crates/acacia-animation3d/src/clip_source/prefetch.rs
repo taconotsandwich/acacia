@@ -293,14 +293,14 @@ fn graph_starts(graph: &AnimationGraph) -> Vec<(AssetId, f32)> {
 /// The segment a streamed clip's playback from `start` begins in. Only an
 /// already loaded clip header is read; nothing is loaded for it.
 fn start_segment(server: &AssetServer, clip: AssetId, start: f32) -> Option<AssetId> {
-    let clip = server.get_handle::<AnimationClip3D>(clip)?.get()?;
+    let clip = server.get_handle::<AnimationClip>(clip)?.get()?;
     match &clip.tracks {
         ClipTrackStorage::Segmented(index) => index.at(clip.wrap_time(start)).map(|segment| segment.id),
         ClipTrackStorage::Resident(_) => None,
     }
 }
 
-impl AnimationClip3D {
+impl AnimationClip {
     /// Append the segments a cursor at `cursor` enters when it moves on by
     /// `distance`, nearest first, leaving out the segment it is in.
     pub(super) fn travel_segments(&self, cursor: f32, forward: bool, distance: f32, out: &mut Vec<AssetId>) {

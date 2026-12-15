@@ -66,7 +66,7 @@ public static partial class Assets
         RegisterCatalogType<ParameterLayoutAsset>("acacia.animation3d.parameterlayout");
         RegisterCatalogType<SkinAsset>("acacia.animation3d.skin");
         RegisterCatalogType<RetargetMapAsset>("acacia.animation3d.retargetmap");
-        RegisterAssetServerAsset<AnimationClip3D>("acacia.animation3d.animationclip3d", static (id, handle) => new AnimationClip3D(id, handle));
+        RegisterAssetServerAsset<AnimationClipAsset>("acacia.animation3d.animationclip3d", static (id, handle) => new AnimationClipAsset(id, handle));
         RegisterAssetServerAsset<MontageAsset>("acacia.animation3d.montage", static (id, handle) => new MontageAsset(id, handle));
         RegisterAssetServerAsset<MorphTargetDataAsset>("acacia.animation3d.morphtargetdata", static (id, handle) => new MorphTargetDataAsset(id, handle));
 #endif

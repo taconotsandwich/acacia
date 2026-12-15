@@ -3,7 +3,7 @@
 use crate::{
     motion_database_authoring::{FeatureWeights, MotionDatabaseEdit, MotionSearchSettings},
     presentation::motion_database::stamp,
-    retarget_authoring::AnimationClip3D,
+    retarget_authoring::AnimationClip,
     session::MotionDatabaseEditing,
 };
 use acacia_core::Asset;
@@ -60,12 +60,12 @@ pub(super) fn command(
         let clip = snapshot
             .assets
             .iter()
-            .find(|asset| asset.id == snapshot.selected_asset_id && asset.kind == AnimationClip3D::TYPE_NAME)
+            .find(|asset| asset.id == snapshot.selected_asset_id && asset.kind == AnimationClip::TYPE_NAME)
             .or_else(|| {
                 snapshot
                     .assets
                     .iter()
-                    .find(|asset| asset.kind == AnimationClip3D::TYPE_NAME)
+                    .find(|asset| asset.kind == AnimationClip::TYPE_NAME)
             })
             .ok_or("Import an animation clip before creating a motion database.")?
             .id

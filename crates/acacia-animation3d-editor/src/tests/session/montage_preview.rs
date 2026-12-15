@@ -8,7 +8,7 @@ use crate::montage_authoring::{
     MontagePreviewSnapshot, MontageSectionDescriptor, PlaybackContribution, PlaybackResult, PlaybackStop,
     SlotReplacement,
 };
-use crate::retarget_authoring::{AnimationClip3D, Skeleton};
+use crate::retarget_authoring::{AnimationClip, Skeleton};
 
 use super::*;
 use crate::retarget_authoring::RetargetEditorSnapshot;
@@ -50,7 +50,7 @@ impl Project {
         Self {
             _temp: temp,
             skeleton: artifact(Skeleton::TYPE_NAME),
-            clip: artifact(AnimationClip3D::TYPE_NAME),
+            clip: artifact(AnimationClip::TYPE_NAME),
             session,
             project_dir,
         }

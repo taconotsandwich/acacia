@@ -1,4 +1,4 @@
-use acacia_animation3d::{AnimationClip3D, LoopMode, Skeleton};
+use acacia_animation3d::{AnimationClip, LoopMode, Skeleton};
 use acacia_core::{Asset, AssetId};
 
 use crate::clip_preview::{ClipPreviewFacts, ClipPreviewFrame, ClipPreviewPlayer, ClipPreviewSnapshot};
@@ -219,7 +219,7 @@ impl ClipPreviewing for EditorSession {
         let wanted = self
             .editor_state()
             .selected_asset()
-            .filter(|asset| asset.kind == AnimationClip3D::TYPE_NAME)
+            .filter(|asset| asset.kind == AnimationClip::TYPE_NAME)
             .filter(|_| !self.play_session_state().is_active())
             .and_then(|asset| Some((asset.id.clone(), asset.id.parse::<AssetId>().ok()?)));
         if let Some((owner, preview)) = self.preview::<ClipPreview>() {

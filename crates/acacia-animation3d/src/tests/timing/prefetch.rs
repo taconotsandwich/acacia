@@ -367,7 +367,7 @@ fn passed_and_reimported_segments_stay_evictable() {
     let (mut app, _) = scene_with(AnimationUpdateMode::Frame, ids);
     let server = app.world.resource_mut::<AssetServer>();
     // Held so that eviction cannot remove the clip header itself.
-    let header = server.get_handle::<AnimationClip3D>(ids.clip).unwrap();
+    let header = server.get_handle::<AnimationClip>(ids.clip).unwrap();
     let resident = header.get().unwrap();
     let old = resident.segmented(ids.clip, "", 0.25).unwrap();
     let new = resident.segmented(ids.clip, "reimport", 0.25).unwrap();

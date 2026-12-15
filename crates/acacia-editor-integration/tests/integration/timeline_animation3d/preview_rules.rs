@@ -4,7 +4,7 @@
 
 use std::path::Path;
 
-use acacia_animation3d::{AnimationClip3D, Skeleton};
+use acacia_animation3d::{AnimationClip, Skeleton};
 use acacia_animation3d_editor::clip_preview::ClipPreviewSnapshot;
 use acacia_animation3d_editor::montage_authoring::MontageEditorSnapshot;
 use acacia_animation3d_editor::session::{AnimationEditing, ClipPreviewing, MontageEditing};
@@ -44,7 +44,7 @@ fn import_rig(session: &mut EditorSession, project_dir: &Path, name: &str) -> (A
             .unwrap();
         asset.id.parse::<AssetId>().unwrap()
     };
-    (id_of(AnimationClip3D::TYPE_NAME), id_of(Skeleton::TYPE_NAME))
+    (id_of(AnimationClip::TYPE_NAME), id_of(Skeleton::TYPE_NAME))
 }
 
 fn open_clip(session: &mut EditorSession, clip: AssetId) {

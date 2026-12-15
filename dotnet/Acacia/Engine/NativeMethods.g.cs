@@ -2846,7 +2846,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D
-    /// <summary>Duration of a loaded AnimationClip3D.</summary>
+    /// <summary>Duration of a loaded AnimationClip.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_animation_clip_duration")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial float acacia_animation_clip_duration_native(ulong handle);
@@ -2870,7 +2870,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D
-    /// <summary>Sample rate of a loaded AnimationClip3D.</summary>
+    /// <summary>Sample rate of a loaded AnimationClip.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_animation_clip_sample_rate")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial float acacia_animation_clip_sample_rate_native(ulong handle);
@@ -2894,7 +2894,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D
-    /// <summary>Track count of a loaded AnimationClip3D.</summary>
+    /// <summary>Track count of a loaded AnimationClip.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_animation_clip_track_count")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial int acacia_animation_clip_track_count_native(ulong handle);

@@ -14,7 +14,7 @@ const TURN_RATE: f32 = 2.5;
 
 /// A clip that walks at `SPEED` along an arc turning toward +X at `TURN_RATE`,
 /// keyed at every database frame so each baked root-motion delta lies on the arc.
-fn turning_clip(skeleton_id: AssetId) -> AnimationClip3D {
+fn turning_clip(skeleton_id: AssetId) -> AnimationClip {
     let mut clip = clip(skeleton_id, Vec3::ZERO, 0.0, STRIDE);
     let (translations, rotations) = (0..=(DURATION * SAMPLE_RATE) as u32)
         .map(|frame| {

@@ -18,7 +18,7 @@ fn tag_events_encode_supported_payloads_and_reject_unsupported_ones() {
     let clip_handle = app
         .world
         .resource::<AssetServer>()
-        .get_handle::<AnimationClip3D>(ids.clip)
+        .get_handle::<AnimationClip>(ids.clip)
         .unwrap();
     let mut clip = clip_handle.get().unwrap().as_ref().clone();
     clip.tags = vec![
@@ -123,7 +123,7 @@ fn asset_tag_payload_rolls_back_when_arena_exhausted_before_uuid_bytes() {
     let clip_handle = app
         .world
         .resource::<AssetServer>()
-        .get_handle::<AnimationClip3D>(ids.clip)
+        .get_handle::<AnimationClip>(ids.clip)
         .unwrap();
     let mut clip = clip_handle.get().unwrap().as_ref().clone();
     clip.tags = vec![AnimationTag {

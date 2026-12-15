@@ -148,7 +148,7 @@ keys = ["project://assets/clips/walk.acaciadata"]
     assert_eq!(pose_output.local_transforms, skeleton.rest_pose);
 
     let handle = server
-        .get_handle::<AnimationClip3D>(clip_id)
+        .get_handle::<AnimationClip>(clip_id)
         .expect("catalog clip should create an AssetServer handle");
     assert_ne!(
         handle.state(),
@@ -160,7 +160,7 @@ keys = ["project://assets/clips/walk.acaciadata"]
     // `acacia-loader/async-loading`, so withholding the provider until here is
     // what makes the rest-pose fallback above observable under either build.
     server.add_provider(provider);
-    let handle = server.retry::<AnimationClip3D>(clip_id);
+    let handle = server.retry::<AnimationClip>(clip_id);
     let start = std::time::Instant::now();
     while handle.state() != AssetState::Loaded {
         if handle.state() == AssetState::Failed {

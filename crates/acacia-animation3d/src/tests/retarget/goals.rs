@@ -1,6 +1,6 @@
 use super::chains::{chain_descriptor, joint, keys, model_rotations, retarget, same_rotation};
 use super::*;
-use crate::clip::{AnimationClip3D, BoneTrack};
+use crate::clip::{AnimationClip, BoneTrack};
 use crate::clip_source::LoadedClipSource;
 use crate::pose::PoseBuffer;
 use crate::retarget::RetargetGoalSpace::{ChainRoot, Model};
@@ -101,7 +101,7 @@ fn bits(pose: &PoseBuffer) -> Vec<u32> {
 /// Samples a clip that bends every source bone through `map` at three times,
 /// in full and on the target LOD that requires bone `required`.
 fn sampled(map: &RetargetMap, source: &Skeleton, target: &Skeleton, required: u16) -> Vec<(PoseBuffer, PoseBuffer)> {
-    let mut clip = AnimationClip3D::new(map.source_skeleton(), 1.0, 30.0);
+    let mut clip = AnimationClip::new(map.source_skeleton(), 1.0, 30.0);
     for bone in 0..source.bone_count {
         let translation = source.rest_pose[bone as usize].translation;
         let bend = if bone % 2 == 0 { 0.6 } else { -1.2 };
