@@ -92,7 +92,9 @@ fn parses_packaging_flags() {
 
 #[test]
 fn rejects_lone_hyphen_as_an_option() {
-    let err = BuildBundleOptions::parse(vec!["-".to_string()]).unwrap_err().to_string();
+    let err = BuildBundleOptions::parse(vec!["-".to_string()])
+        .unwrap_err()
+        .to_string();
 
     assert!(err.contains("bundle build: unexpected argument '-'"), "{err}");
     assert!(!err.contains("Usage:"), "{err}");

@@ -229,11 +229,9 @@ impl Receipt {
                 reason: "invalid application ownership receipt",
             });
         }
-        let identity = value["inode"]
-            .as_u64()
-            .ok_or(InstallError::InvalidApplicationReceipt {
-                reason: "application receipt has no inode identity",
-            })?;
+        let identity = value["inode"].as_u64().ok_or(InstallError::InvalidApplicationReceipt {
+            reason: "application receipt has no inode identity",
+        })?;
         let desktop = match &value["desktop"] {
             serde_json::Value::Null => None,
             serde_json::Value::String(value) => Some(value.clone()),

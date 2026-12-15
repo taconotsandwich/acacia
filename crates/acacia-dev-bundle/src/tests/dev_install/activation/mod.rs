@@ -106,7 +106,10 @@ fn reactivating_an_already_active_slot_validates_command_links() {
 
     fs::remove_file(layout.bin_dir.join("acacia")).unwrap();
     let error = activate_bundle(&layout, &slot.id, InstallPlatform::Ubuntu).unwrap_err();
-    assert!(error.to_string().contains("active command link is inconsistent"), "{error}");
+    assert!(
+        error.to_string().contains("active command link is inconsistent"),
+        "{error}"
+    );
 }
 
 #[cfg(unix)]

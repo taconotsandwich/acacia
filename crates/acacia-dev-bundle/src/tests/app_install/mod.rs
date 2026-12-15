@@ -232,7 +232,9 @@ fn a_replaced_application_stays_refused_on_the_same_device() {
     .unwrap();
 
     for refusal in [
-        transaction::install(&source, &layout, |_| Ok(())).unwrap_err().to_string(),
+        transaction::install(&source, &layout, |_| Ok(()))
+            .unwrap_err()
+            .to_string(),
         transaction::uninstall(&layout).unwrap_err().to_string(),
     ] {
         assert!(refusal.contains("ownership receipt"), "{refusal}");
@@ -381,9 +383,7 @@ fn metadata_symlinks_fail_regular_file_check() {
         Err(error) => error,
     };
     assert!(
-        error
-            .to_string()
-            .contains("application metadata is not a regular file"),
+        error.to_string().contains("application metadata is not a regular file"),
         "{error}"
     );
 }

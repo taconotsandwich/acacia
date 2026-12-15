@@ -1,10 +1,10 @@
 use std::path::{Path, PathBuf};
 
+use super::BundleError;
 use acacia_build::{
     build::{BuildOptions, ImportRole, build_project},
     platform::{BuildProfile, TargetPlatform},
 };
-use super::BundleError;
 
 pub(super) struct BuiltApplication {
     pub executable: PathBuf,

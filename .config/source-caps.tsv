@@ -160,7 +160,6 @@ crates/acacia-bench/src/bench/options.rs	-	1
 crates/acacia-bench/src/bench/registry/managed_discovery.rs	-	4
 crates/acacia-bench/src/bench/registry/rust_discovery.rs	-	1
 crates/acacia-bench/src/bench/registry/source.rs	-	1
-crates/acacia-bench/src/registry/validation.rs	-	1
 crates/acacia-bench/src/tests/bench/prepare/workloads.rs	-	1
 crates/acacia-bench/src/tests/bench/registry/managed_discovery/mod.rs	-	1
 crates/acacia-bench/src/tests/bench/registry/rust_discovery/mod.rs	-	1
@@ -534,7 +533,6 @@ crates/acacia-play-child/tests/integration/main.rs	-	1
 crates/acacia-project/src/manifest/build_config.rs	-	1
 crates/acacia-project/src/native_plugins.rs	-	1
 crates/acacia-project/src/native_plugins/editor_image.rs	-	2
-crates/acacia-project/src/native_plugins/engine_source.rs	-	4
 crates/acacia-project/src/tests/cargo_workspace.rs	-	1
 crates/acacia-project/src/tests/cargo_workspace/builds.rs	-	1
 crates/acacia-project/src/tests/manifest/mod.rs	-	1

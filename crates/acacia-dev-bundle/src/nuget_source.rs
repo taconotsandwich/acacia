@@ -166,7 +166,10 @@ fn upsert_source_in_config(config: &str, source_dir: &Path) -> Result<String, In
     Err(InstallError::NugetConfigMissingClosingTag)
 }
 
-fn remove_matching_source_from_config(config: &str, expected_source_dir: &Path) -> Result<Option<String>, InstallError> {
+fn remove_matching_source_from_config(
+    config: &str,
+    expected_source_dir: &Path,
+) -> Result<Option<String>, InstallError> {
     let Some((body_start, body_end)) = find_package_sources_body(config) else {
         return Ok(None);
     };

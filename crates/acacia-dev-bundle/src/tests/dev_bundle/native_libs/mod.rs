@@ -208,7 +208,10 @@ fn two_dylibs_with_one_file_name_are_refused() {
 
     let error = plan_macho(&[(tool, "@loader_path".to_string())], temp.path()).unwrap_err();
 
-    assert!(error.to_string().contains("two dylibs are named libz.1.dylib"), "{error}");
+    assert!(
+        error.to_string().contains("two dylibs are named libz.1.dylib"),
+        "{error}"
+    );
 }
 
 #[test]

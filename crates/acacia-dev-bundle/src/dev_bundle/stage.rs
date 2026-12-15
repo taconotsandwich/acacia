@@ -48,10 +48,12 @@ fn stage_editor_package_manifest(resources_dir: &Path, manifest_path: &Path) -> 
         path: resources_dir.to_path_buf(),
         source,
     })?;
-    std::fs::copy(manifest_path, resources_dir.join("editor-package-build.json")).map_err(|source| BundleError::Io {
-        action: "copy",
-        path: manifest_path.to_path_buf(),
-        source,
+    std::fs::copy(manifest_path, resources_dir.join("editor-package-build.json")).map_err(|source| {
+        BundleError::Io {
+            action: "copy",
+            path: manifest_path.to_path_buf(),
+            source,
+        }
     })?;
     Ok(())
 }

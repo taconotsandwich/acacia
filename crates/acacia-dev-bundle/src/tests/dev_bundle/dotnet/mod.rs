@@ -238,10 +238,13 @@ mod launcher {
         let blocked = tempfile::tempdir().unwrap();
         write_file(blocked.path(), "target/dotnet", "a file where the root belongs");
         let error = run_dotnet_status(&fake_dotnet(&log, 0), blocked.path(), &WHOLE_ENGINE, &args).unwrap_err();
-        assert!(error.to_string().contains("prepare the managed build output"), "{error}");
+        assert!(
+            error.to_string().contains("prepare the managed build output"),
+            "{error}"
+        );
 
-        let error = run_dotnet_status(&|_| Err(BundleError::DesktopHostRequired), root, &WHOLE_ENGINE, &args)
-            .unwrap_err();
+        let error =
+            run_dotnet_status(&|_| Err(BundleError::DesktopHostRequired), root, &WHOLE_ENGINE, &args).unwrap_err();
         assert!(matches!(error, BundleError::DesktopHostRequired), "{error}");
     }
 

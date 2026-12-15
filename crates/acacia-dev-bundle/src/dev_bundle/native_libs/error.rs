@@ -77,7 +77,12 @@ impl fmt::Display for NativeLibsError {
                 source_path,
                 destination,
                 source,
-            } => write!(f, "copy {} to {}: {source}", source_path.display(), destination.display()),
+            } => write!(
+                f,
+                "copy {} to {}: {source}",
+                source_path.display(),
+                destination.display()
+            ),
             Self::StartCommand { program, source } => write!(f, "failed to start {program}: {source}"),
             Self::CommandFailed { program, args, status } => {
                 write!(f, "{program} {} failed with ", args.join(" "))?;
@@ -118,7 +123,11 @@ impl fmt::Display for NativeLibsError {
                 )
             }
             Self::BuildMachineDependencies { problems } => {
-                write!(f, "the bundle still depends on its build machine:\n{}", problems.join("\n"))
+                write!(
+                    f,
+                    "the bundle still depends on its build machine:\n{}",
+                    problems.join("\n")
+                )
             }
         }
     }
@@ -129,9 +138,7 @@ impl std::error::Error for NativeLibsError {
         match self {
             Self::ToolRequirement(error) => Some(error),
             Self::NativeLibrary(error) => Some(error),
-            Self::Io { source, .. } | Self::CopyPath { source, .. } | Self::StartCommand { source, .. } => {
-                Some(source)
-            }
+            Self::Io { source, .. } | Self::CopyPath { source, .. } | Self::StartCommand { source, .. } => Some(source),
             Self::ParseBinary { source, .. } => Some(source),
             Self::CommandFailed { .. }
             | Self::ToolIsSymlink { .. }

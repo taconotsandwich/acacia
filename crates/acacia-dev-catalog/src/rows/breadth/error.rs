@@ -181,10 +181,16 @@ impl fmt::Display for BreadthPolicyError {
             Self::MissingTrailingNewline => f.write_str("breadth policy must end with one newline"),
             Self::InvalidHeader => f.write_str("breadth policy must start with the exact schema header"),
             Self::MalformedLine { line } => {
-                write!(f, "breadth policy line {line} must be nonempty with no surrounding whitespace")
+                write!(
+                    f,
+                    "breadth policy line {line} must be nonempty with no surrounding whitespace"
+                )
             }
             Self::FieldCount { line } => {
-                write!(f, "breadth policy line {line} must contain exactly 9 tab-separated fields")
+                write!(
+                    f,
+                    "breadth policy line {line} must contain exactly 9 tab-separated fields"
+                )
             }
             Self::InvalidPackage { line, package } => {
                 write!(f, "breadth policy line {line} has invalid package `{package}`")
@@ -193,7 +199,10 @@ impl fmt::Display for BreadthPolicyError {
                 write!(f, "breadth policy line {line} has invalid timeout `{value}`")
             }
             Self::TimeoutOutOfRange { line } => {
-                write!(f, "breadth policy line {line} timeout must be between 30 and 1800 seconds")
+                write!(
+                    f,
+                    "breadth policy line {line} timeout must be between 30 and 1800 seconds"
+                )
             }
             Self::UnknownKind { line, kind } => write!(f, "breadth policy line {line} has unknown kind `{kind}`"),
             Self::InvalidStepId { line, step_id } => {
@@ -207,13 +216,19 @@ impl fmt::Display for BreadthPolicyError {
                 write!(f, "breadth policy line {line} has noncanonical Cargo arguments")
             }
             Self::PackageSelectionCount { line, package } => {
-                write!(f, "breadth policy line {line} must select package `{package}` exactly once")
+                write!(
+                    f,
+                    "breadth policy line {line} must select package `{package}` exactly once"
+                )
             }
             Self::MissingExplicitTargets { line } => {
                 write!(f, "breadth policy line {line} explicit targets must be declared")
             }
             Self::UnsortedTargets { line } => {
-                write!(f, "breadth policy line {line} targets must be strictly sorted and unique")
+                write!(
+                    f,
+                    "breadth policy line {line} targets must be strictly sorted and unique"
+                )
             }
             Self::InvalidTarget { line, value } => {
                 write!(f, "breadth policy line {line} has invalid target `{value}`")
@@ -244,7 +259,10 @@ impl fmt::Display for BreadthPolicyError {
             }
             Self::DuplicateStepId { step_id } => write!(f, "breadth policy has duplicate step ID `{step_id}`"),
             Self::DefaultPackageAbsent { package } => {
-                write!(f, "breadth default policy names package `{package}` absent from Cargo metadata")
+                write!(
+                    f,
+                    "breadth default policy names package `{package}` absent from Cargo metadata"
+                )
             }
             Self::DefaultPackageNotBreadth { package } => write!(
                 f,

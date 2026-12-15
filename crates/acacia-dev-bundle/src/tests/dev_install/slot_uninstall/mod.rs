@@ -131,7 +131,8 @@ fn restore_payload_error_restores_payload_and_reports_ownership_error() {
     let rollback_error = restore_payload_error(InstallError::ApplicationReceiptMismatch, &trash, &slot).unwrap_err();
     assert!(
         rollback_error.to_string().contains(
-            "bundle ownership changed during uninstall: installed application does not match its ownership receipt; rollback failed:"
+            "bundle ownership changed during uninstall: \
+             installed application does not match its ownership receipt; rollback failed:"
         ),
         "{rollback_error}"
     );

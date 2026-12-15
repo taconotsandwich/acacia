@@ -80,7 +80,10 @@ impl fmt::Display for RecipeError {
             Self::UnknownMetadataKey { recipe, key } => write!(f, "{recipe}: unknown metadata key `{key}`"),
             Self::DuplicateMetadataKey { recipe, key } => write!(f, "{recipe}: metadata key `{key}` is given twice"),
             Self::InvalidEnvValue { recipe, key } => {
-                write!(f, "{recipe}: env `{key}` is neither a literal nor a path under the workspace")
+                write!(
+                    f,
+                    "{recipe}: env `{key}` is neither a literal nor a path under the workspace"
+                )
             }
             Self::InvalidStepId { recipe, id } => write!(f, "{recipe}: `{id}` is not a step id"),
             Self::ConflictingRecipeKind { recipe, other } => {
@@ -132,11 +135,15 @@ impl fmt::Display for RecipeError {
             Self::MissingProgram { recipe } => write!(f, "{recipe}: a step line runs a program"),
             Self::InvalidProgramToken { recipe, token } => write!(
                 f,
-                "{recipe}: `{token}`: a step sets its environment with env attributes and only unsets names with `env -u`"
+                "{recipe}: `{token}`: a step sets its environment with env attributes \
+                 and only unsets names with `env -u`"
             ),
             Self::IgnoredLineFailure { recipe } => write!(f, "{recipe}: a step line may not ignore its failure"),
             Self::UnsupportedShellChar { recipe, character } => {
-                write!(f, "{recipe}: `{character}` outside single quotes is not supported in a step line")
+                write!(
+                    f,
+                    "{recipe}: `{character}` outside single quotes is not supported in a step line"
+                )
             }
             Self::UnclosedSingleQuote { recipe } => write!(f, "{recipe}: a single quote is not closed"),
             Self::ExtraRowsMetadata { recipe, key } => {
@@ -150,7 +157,10 @@ impl fmt::Display for RecipeError {
                 write!(f, "{recipe}: a groups recipe has only `groups` metadata, not `{key}`")
             }
             Self::UnknownGroupsSource { recipe, source } => {
-                write!(f, "{recipe}: `groups={source}` names no groups; the catalog has `groups=build`")
+                write!(
+                    f,
+                    "{recipe}: `groups={source}` names no groups; the catalog has `groups=build`"
+                )
             }
             Self::GroupsRecipeHasTier { recipe, tier } => {
                 write!(f, "{recipe}: a groups recipe is no step, so it has no tier `{tier}`")

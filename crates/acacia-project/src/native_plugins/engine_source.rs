@@ -270,7 +270,11 @@ fn select_root(metadata: &Metadata, editor: &Path) -> Result<PathBuf, String> {
             ));
         }
         if selected.as_ref().is_some_and(|previous| previous != &root) {
-            return Err("project script dependencies resolve to multiple Acacia engine sources; align their Cargo dependencies before building".to_owned());
+            return Err(
+                "project script dependencies resolve to multiple Acacia engine sources; \
+                 align their Cargo dependencies before building"
+                    .to_owned(),
+            );
         }
         selected = Some(root);
     }
@@ -284,7 +288,8 @@ fn select_root(metadata: &Metadata, editor: &Path) -> Result<PathBuf, String> {
         let actual = package.manifest_path.as_std_path();
         if actual != expected {
             return Err(format!(
-                "project script dependency '{}' comes from {}, but its engine requires {}; align the project's Cargo dependencies before building",
+                "project script dependency '{}' comes from {}, but its engine requires {}; \
+                 align the project's Cargo dependencies before building",
                 package.name,
                 actual.display(),
                 expected.display()

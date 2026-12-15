@@ -187,12 +187,13 @@ fn validate_policy(
     }
     let mut default_packages = BTreeSet::new();
     for entry in &catalog.defaults {
-        let package = inventory
-            .packages
-            .get(entry.package)
-            .ok_or_else(|| BreadthPolicyError::DefaultPackageAbsent {
-                package: entry.package.to_owned(),
-            })?;
+        let package =
+            inventory
+                .packages
+                .get(entry.package)
+                .ok_or_else(|| BreadthPolicyError::DefaultPackageAbsent {
+                    package: entry.package.to_owned(),
+                })?;
         if !breadth_packages.contains(entry.package) {
             return Err(BreadthPolicyError::DefaultPackageNotBreadth {
                 package: entry.package.to_owned(),
@@ -355,12 +356,13 @@ fn push_default_rows(
         .map(|entry| entry.package)
         .collect::<BTreeSet<_>>();
     for package_name in breadth_packages {
-        let package = inventory
-            .packages
-            .get(package_name.as_str())
-            .ok_or_else(|| BreadthPolicyError::BreadthPackageAbsent {
-                package: package_name.clone(),
-            })?;
+        let package =
+            inventory
+                .packages
+                .get(package_name.as_str())
+                .ok_or_else(|| BreadthPolicyError::BreadthPackageAbsent {
+                    package: package_name.clone(),
+                })?;
         let has_library = package
             .targets
             .iter()

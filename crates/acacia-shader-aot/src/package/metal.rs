@@ -98,9 +98,16 @@ pub enum MetalEmitError {
     UnsupportedStage {
         stage: naga::ShaderStage,
     },
-    EntryPointCountChanged { shader: String },
-    UnboundSizedArray { shader: String },
-    OmittedBinding { group: u32, binding: u32 },
+    EntryPointCountChanged {
+        shader: String,
+    },
+    UnboundSizedArray {
+        shader: String,
+    },
+    OmittedBinding {
+        group: u32,
+        binding: u32,
+    },
     InlineSamplerUnsupported,
     ExternalTextureUnsupported,
     ThreadgroupAllocationOverflow,

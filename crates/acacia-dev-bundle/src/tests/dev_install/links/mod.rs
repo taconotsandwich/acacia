@@ -49,13 +49,17 @@ fn link_state_tells_missing_links_from_paths_that_cannot_be_inspected() {
     let link = temp.path().join("link");
     std::os::unix::fs::symlink(&target, &link).unwrap();
 
-    assert_eq!(read_link_state(&temp.path().join("absent")).unwrap(), LinkState::Missing);
+    assert_eq!(
+        read_link_state(&temp.path().join("absent")).unwrap(),
+        LinkState::Missing
+    );
     assert_eq!(read_link_state(&file).unwrap(), LinkState::Other);
     assert_eq!(read_link_state(&link).unwrap(), LinkState::Symlink(target));
     let under_file = file.join("acacia");
     let err = read_link_state(&under_file).unwrap_err();
     assert!(
-        err.to_string().starts_with(&format!("inspect {}: ", under_file.display())),
+        err.to_string()
+            .starts_with(&format!("inspect {}: ", under_file.display())),
         "{err}"
     );
 }

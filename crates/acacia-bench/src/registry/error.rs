@@ -103,7 +103,10 @@ impl fmt::Display for TargetValidationError {
                 metric,
             } => write!(f, "{target_id}: runner {runner} cannot produce {metric:?}"),
             Self::MixedInstructionModes { target_id } => {
-                write!(f, "{target_id}: every case must use the same instruction collection mode")
+                write!(
+                    f,
+                    "{target_id}: every case must use the same instruction collection mode"
+                )
             }
             Self::CounterRequiresSingleCase { target_id } => {
                 write!(f, "{target_id}: cargo-counter requires one case prefix")
@@ -112,7 +115,10 @@ impl fmt::Display for TargetValidationError {
                 write!(f, "{target_id}: timing_source = workload requires a time metric")
             }
             Self::WorkloadTimingRequiresMeasurementRunner { target_id } => {
-                write!(f, "{target_id}: timing_source = workload requires a measurement-protocol runner")
+                write!(
+                    f,
+                    "{target_id}: timing_source = workload requires a measurement-protocol runner"
+                )
             }
             Self::UnsupportedRequiredOutputMetric { target_id, metric } => {
                 write!(f, "{target_id}: unsupported required output metric {metric:?}")

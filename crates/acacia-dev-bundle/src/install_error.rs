@@ -300,7 +300,11 @@ impl fmt::Display for InstallError {
                 after.display()
             ),
             Self::PathInsideDevSlot { path } => {
-                write!(f, "normal installation cannot modify a development slot: {}", path.display())
+                write!(
+                    f,
+                    "normal installation cannot modify a development slot: {}",
+                    path.display()
+                )
             }
             Self::InvalidPathKind { reason, path } => write!(f, "{reason}: {}", path.display()),
             Self::PathMissingComponent { label, missing, path } => {
@@ -319,7 +323,11 @@ impl fmt::Display for InstallError {
             Self::InvalidApplicationReceipt { reason } => f.write_str(reason),
             Self::MissingStagedArtifact { label, path } => write!(f, "{label} {}", path.display()),
             Self::CommandLinkChanged { path } => {
-                write!(f, "refusing to remove {}; it changed during the operation", path.display())
+                write!(
+                    f,
+                    "refusing to remove {}; it changed during the operation",
+                    path.display()
+                )
             }
             Self::DestinationInsideSource {
                 destination,
@@ -330,9 +338,7 @@ impl fmt::Display for InstallError {
                 destination.display(),
                 source_path.display()
             ),
-            Self::NugetConfigMissingClosingTag => {
-                f.write_str("NuGet.Config is missing a </configuration> closing tag")
-            }
+            Self::NugetConfigMissingClosingTag => f.write_str("NuGet.Config is missing a </configuration> closing tag"),
             Self::InvalidBundleShape { value } => write!(f, "invalid development bundle shape '{value}'"),
             Self::AppShapeRequiresMacos => f.write_str("only a macOS bundle may use the app shape"),
             Self::BundleNotInstalled { id } => write!(f, "bundle '{id}' is not installed"),
@@ -370,7 +376,11 @@ impl fmt::Display for InstallError {
                 field: None,
             } => write!(f, "{reason} {}", path.display()),
             Self::UnownedPayload { payload, reason } => {
-                write!(f, "refusing to alter unowned bundle payload {}; {reason}", payload.display())
+                write!(
+                    f,
+                    "refusing to alter unowned bundle payload {}; {reason}",
+                    payload.display()
+                )
             }
             Self::UnownedSlot { path } => write!(f, "refusing to replace unowned bundle slot {}", path.display()),
             Self::BundlePlatformMismatch {
@@ -414,7 +424,11 @@ impl fmt::Display for InstallError {
                 quarantine.display()
             ),
             Self::InspectQuarantinedEntry { quarantine, source } => {
-                write!(f, "inspect quarantined command entry {}: {source}", quarantine.display())
+                write!(
+                    f,
+                    "inspect quarantined command entry {}: {source}",
+                    quarantine.display()
+                )
             }
             Self::OwnershipChangedDuringUninstall {
                 source,
@@ -467,7 +481,9 @@ impl std::error::Error for InstallError {
             | Self::InspectQuarantinedEntry { source, .. }
             | Self::OwnershipChangedDuringUninstall { source, .. } => Some(source.as_ref()),
             Self::RollbackFailed { primary, .. } => Some(primary.as_ref()),
-            Self::MultipleLinkRestoreFailures { errors } => errors.first().map(|e| e as &(dyn std::error::Error + 'static)),
+            Self::MultipleLinkRestoreFailures { errors } => {
+                errors.first().map(|e| e as &(dyn std::error::Error + 'static))
+            }
             _ => None,
         }
     }

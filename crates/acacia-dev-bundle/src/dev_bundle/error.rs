@@ -172,7 +172,12 @@ impl fmt::Display for BundleError {
                 source_path,
                 destination,
                 source,
-            } => write!(f, "copy {} to {}: {source}", source_path.display(), destination.display()),
+            } => write!(
+                f,
+                "copy {} to {}: {source}",
+                source_path.display(),
+                destination.display()
+            ),
             Self::SymlinkPath { link, target, source } => {
                 write!(f, "symlink {} to {}: {source}", link.display(), target.display())
             }
