@@ -56,3 +56,27 @@ fn named_bundle_lock_rejects_directory_at_lock_path() {
         "{error}"
     );
 }
+
+#[test]
+fn canonicalize_available_path_pops_resolved_and_unresolved_parents() {
+    let temp = tempfile::tempdir().unwrap();
+    let real = temp.path().join("real");
+    fs::create_dir(&real).unwrap();
+    let expected = fs::canonicalize(&real).unwrap().join("prefix");
+
+    let via_resolved = real.join("../real/prefix");
+    assert_eq!(
+        canonicalize_available_path(&via_resolved, "--prefix").unwrap(),
+        expected
+    );
+    assert_eq!(
+        BundleLayout::resolve(Some(&via_resolved), None).unwrap().prefix,
+        expected
+    );
+
+    let via_unresolved = real.join("missing/../prefix");
+    assert_eq!(
+        canonicalize_available_path(&via_unresolved, "--prefix").unwrap(),
+        expected
+    );
+}

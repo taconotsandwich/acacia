@@ -49,3 +49,21 @@ fn the_same_letter_again_moves_on_to_the_next_option_it_starts() {
         );
     }
 }
+
+#[test]
+fn arrow_up_with_no_initial_selection_moves_to_the_last_option() {
+    let multiple = PAGE.replace("<select id=\"pick\">", "<select id=\"pick\" multiple>");
+    let (mut world, canvas) = navigation_world(&multiple);
+    tab_key(&mut world);
+    assert_eq!(chosen(&world, canvas), None);
+
+    tap_key(&mut world, &[], "ArrowUp");
+    let store = world.resource::<UiDocumentStore>();
+    let state = store.get(canvas).unwrap();
+    let select = state.find_authored_node("pick").unwrap();
+    let active = state
+        .view()
+        .live_node(select)
+        .and_then(|node| node.state().select.active.as_ref());
+    assert_eq!(active, Some(&acacia_ui_mount::UiSelectionKey::Text("apricot".into())));
+}

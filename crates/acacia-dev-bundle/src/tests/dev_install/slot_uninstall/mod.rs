@@ -107,3 +107,27 @@ fn rollback_restores_payload_and_returns_original_error() {
         slot.payload_dir.join("bin/acacia")
     );
 }
+
+#[cfg(unix)]
+#[test]
+fn restore_payload_error_restores_payload_and_reports_ownership_error() {
+    let temp = tempfile::tempdir().unwrap();
+    let layout = BundleLayout::resolve(Some(&temp.path().join("prefix")), None).unwrap();
+    let slot = layout.slot(&BundleId::parse("dev").unwrap());
+    let source = stage(temp.path(), b"cli");
+    install_bundle_slot(&source, "core", InstallPlatform::Ubuntu, &layout, &slot, |_, _| Ok(())).unwrap();
+    let token = transaction_token();
+    let trash = sibling_transaction_path(&slot.payload_dir, "remove", &token).unwrap();
+    fs::rename(&slot.payload_dir, &trash).unwrap();
+
+    let error = restore_payload_error(String::from("mismatch"), &trash, &slot).unwrap_err();
+    assert_eq!(error, "bundle ownership changed during uninstall: mismatch");
+    assert!(slot.payload_dir.exists());
+    assert!(!trash.exists());
+
+    let rollback_error = restore_payload_error(String::from("mismatch"), &trash, &slot).unwrap_err();
+    assert!(
+        rollback_error.contains("bundle ownership changed during uninstall: mismatch; rollback failed:"),
+        "{rollback_error}"
+    );
+}

@@ -93,19 +93,26 @@ fn detect_codesigning_identities() -> Vec<String> {
     parse_codesigning_identities(&String::from_utf8_lossy(&output.stdout))
 }
 
+/// The warning for an ambiguous choice: with no override, two or more
+/// detected identities leave signing skipped until one is picked.
+pub(super) fn ambiguous_identity_warning(env_override: Option<&str>, detected: &[String]) -> Option<String> {
+    (env_override.is_none() && detected.len() >= 2).then(|| {
+        format!(
+            "dev signing: {} codesigning identities found; set {IDENTITY_ENV} to pick one (skipping)",
+            detected.len()
+        )
+    })
+}
+
 /// Resolve the dev-signing identity from the environment and keychain, warning
 /// once when the choice is ambiguous.
 fn dev_signing_identity() -> Option<String> {
     let env_override = env::var(IDENTITY_ENV).ok();
     let detected = detect_codesigning_identities();
-    let resolved = resolve_signing_identity(env_override.as_deref(), &detected);
-    if resolved.is_none() && env_override.is_none() && detected.len() >= 2 {
-        println!(
-            "dev signing: {} codesigning identities found; set {IDENTITY_ENV} to pick one (skipping)",
-            detected.len()
-        );
+    if let Some(warning) = ambiguous_identity_warning(env_override.as_deref(), &detected) {
+        println!("{warning}");
     }
-    resolved
+    resolve_signing_identity(env_override.as_deref(), &detected)
 }
 
 /// The stable dev signing identifier of each tool, which macOS keys TCC grants

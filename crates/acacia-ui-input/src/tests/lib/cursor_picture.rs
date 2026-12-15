@@ -222,3 +222,23 @@ fn a_picture_shown_again_is_not_converted_again() {
         "a picture is converted once per texture, not once per frame it shows"
     );
 }
+
+#[test]
+fn a_picture_at_the_maximum_cursor_size_reaches_the_window() {
+    let pixels = vec![255u8; 256 * 256 * 4];
+    let texture = atex(256, 256, acacia_image::ImageFormat::Rgba8, &pixels);
+    let mut world = picture_canvas(true, Some(&texture));
+
+    cursor_frame(&mut world, [40.0, 40.0], false);
+
+    let expected = acacia_window::WindowCommand::SetCursorImage {
+        id: PRIMARY_WINDOW_ID,
+        image: acacia_window::WindowCursorImage::new(pixels.into(), 256, 256, [1, 1])
+            .expect("256x256 is within the maximum cursor size"),
+    };
+    assert_eq!(
+        pointer_commands(&world),
+        vec![expected],
+        "a 256x256 picture is within the maximum cursor size and reaches the window"
+    );
+}

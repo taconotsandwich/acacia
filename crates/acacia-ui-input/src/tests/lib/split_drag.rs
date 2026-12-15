@@ -40,3 +40,49 @@ fn a_press_anywhere_along_the_separator_drags_it() {
         );
     }
 }
+
+#[test]
+fn non_split_containers_and_disabled_splits_do_not_start_a_separator_drag() {
+    let non_split = r#"<html><head><style>
+html, body { width: 100%; height: 100%; margin: 0; padding: 0; }
+#pair { display: flex; gap: 6px; width: 200px; height: 80px; }
+#first, #second { width: 97px; height: 80px; }
+</style></head><body><div id="pair"><div id="first"></div><div id="second"></div></div></body></html>"#;
+    let (mut world, entity) = navigation_world(non_split);
+    assert_eq!(first_width(&world, entity), 97.0);
+    let x = 97.0 + controls::split::THICKNESS / 2.0;
+    report_pointer(&mut world, PRIMARY_WINDOW_ID, [x, 40.0], &["LeftButton"]);
+    report_pointer(&mut world, PRIMARY_WINDOW_ID, [x + 10.0, 40.0], &["LeftButton"]);
+    assert!(
+        addressed(&world, (UiEventId::Input, UiEventPhase::End)).is_empty(),
+        "a non-split container must not emit Input from a gap drag"
+    );
+    report_pointer(&mut world, PRIMARY_WINDOW_ID, [x + 10.0, 40.0], &[]);
+    assert!(
+        addressed_change(&world, UiPropertyId::VALUE).is_empty(),
+        "a non-split container must not emit Change on release"
+    );
+
+    let (mut world, entity) = navigation_world(PAGE);
+    let set_enabled = |world: &mut World, enabled: bool| {
+        let handle = canvas(world, entity).element_handle("split").unwrap();
+        let store = world.resource_mut::<UiDocumentStore>();
+        let state = store.get_mut(entity).unwrap();
+        assert_eq!(
+            acacia_ui_mount::set_presentation_enabled(state, handle, enabled),
+            Ok(true)
+        );
+        settle_documents(world);
+    };
+    set_enabled(&mut world, false);
+    report_pointer(&mut world, PRIMARY_WINDOW_ID, [x, 40.0], &["LeftButton"]);
+    set_enabled(&mut world, true);
+    report_pointer(&mut world, PRIMARY_WINDOW_ID, [x + 10.0, 40.0], &["LeftButton"]);
+    assert!(
+        addressed(&world, (UiEventId::Input, UiEventPhase::End)).is_empty(),
+        "re-enabling a split mid-hold must not revive a press that happened while disabled"
+    );
+    report_pointer(&mut world, PRIMARY_WINDOW_ID, [x + 10.0, 40.0], &[]);
+    settle_documents(&mut world);
+    assert_eq!(first_width(&world, entity), 97.0);
+}

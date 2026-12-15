@@ -724,3 +724,28 @@ fn signs_headless_tools_only_for_macos() {
         assert!(!signs_headless_tools(target));
     }
 }
+
+#[test]
+fn cargo_packages_for_artifacts_maps_cli_and_editor_artifacts() {
+    assert!(cargo_packages_for_artifacts(&[]).is_empty());
+    assert!(
+        cargo_packages_for_artifacts(&[
+            BundleArtifact::ManagedEngine,
+            BundleArtifact::ManagedEditor,
+            BundleArtifact::Launcher,
+        ])
+        .is_empty()
+    );
+    assert_eq!(
+        cargo_packages_for_artifacts(&[BundleArtifact::Cli]),
+        vec!["acacia-cli", "acacia-import"]
+    );
+    assert_eq!(
+        cargo_packages_for_artifacts(&[BundleArtifact::EditorApp]),
+        vec!["acacia-play-child", "acacia-import"]
+    );
+    assert_eq!(
+        cargo_packages_for_artifacts(&[BundleArtifact::EditorApp, BundleArtifact::Cli]),
+        vec!["acacia-play-child", "acacia-cli", "acacia-import"]
+    );
+}

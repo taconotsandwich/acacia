@@ -39,3 +39,34 @@ fn restore_links_reverts_added_and_replaced_links_and_rejects_incomplete_state()
     restore_links(&[snapshot], &[LinkState::Symlink(current)], "1-2").unwrap();
     assert_eq!(fs::read_link(&link).unwrap(), previous);
 }
+
+#[test]
+fn link_state_tells_missing_links_from_paths_that_cannot_be_inspected() {
+    let temp = tempfile::tempdir().unwrap();
+    let file = temp.path().join("file");
+    fs::write(&file, b"not a directory").unwrap();
+    let target = temp.path().join("target");
+    let link = temp.path().join("link");
+    std::os::unix::fs::symlink(&target, &link).unwrap();
+
+    assert_eq!(read_link_state(&temp.path().join("absent")), Ok(LinkState::Missing));
+    assert_eq!(read_link_state(&file), Ok(LinkState::Other));
+    assert_eq!(read_link_state(&link), Ok(LinkState::Symlink(target)));
+    let under_file = file.join("acacia");
+    let err = read_link_state(&under_file).unwrap_err();
+    assert!(err.starts_with(&format!("inspect {}: ", under_file.display())), "{err}");
+}
+
+#[test]
+fn create_symlink_links_a_new_path_and_refuses_an_existing_one() {
+    let temp = tempfile::tempdir().unwrap();
+    let target = temp.path().join("target");
+    let link = temp.path().join("acacia");
+
+    create_symlink(&target, &link).unwrap();
+    assert_eq!(fs::read_link(&link).unwrap(), target);
+
+    let err = create_symlink(&temp.path().join("other"), &link).unwrap_err();
+    assert!(err.starts_with(&format!("link {} to ", link.display())), "{err}");
+    assert_eq!(fs::read_link(&link).unwrap(), target);
+}
