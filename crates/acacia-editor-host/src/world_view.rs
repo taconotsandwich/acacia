@@ -31,8 +31,8 @@ pub mod light_handles;
 pub mod plugins;
 pub mod stages;
 mod unavailable;
-pub mod view_2d;
-pub mod view_3d;
+pub mod view2d;
+pub mod view3d;
 
 pub use error::WorldViewError;
 

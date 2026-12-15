@@ -144,7 +144,7 @@ pub(super) fn install_test_view_3d_with_hydrated_materials(
     hydrated_materials: usize,
 ) -> std::rc::Rc<std::cell::RefCell<Vec<Entity>>> {
     use acacia_editor_host::world_view::extensions::{WorldViewGuidePainter, WorldViewImportStore};
-    use acacia_editor_host::world_view::view_3d::{EditorFrame3d, ViewPose, WorldView3d};
+    use acacia_editor_host::world_view::view3d::{EditorFrame3d, ViewPose, WorldView3d};
     use glam::Mat4;
     use std::cell::RefCell;
     use std::collections::HashSet;

@@ -23,7 +23,7 @@ acacia-cli	integration	persistence	all(+acacia-persistence,+build,+scripting-rs)
 acacia-cli	integration	project_test_process	all(+scripting-rs,+test)
 acacia-cli	integration	web_export	+build
 acacia-dylib	integration	native_importer_provenance	+native-importer
-acacia-ecs	integration	transform_2d	+dimension-2d
+acacia-ecs	integration	transform2d	+dimension-2d
 acacia-editor	integration	authored_renderer	+import-worker-fixtures
 acacia-editor	integration	control_parity	+import-worker-fixtures
 acacia-editor-host	integration	editor_ui_play_imports	all(+import-worker-fixtures,+test-support)

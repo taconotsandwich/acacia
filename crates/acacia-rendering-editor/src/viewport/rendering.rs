@@ -6,7 +6,7 @@ use super::camera::{EDITOR_CAMERA_CLEAR_COLOR, RenderSurface, perspective_pose};
 use super::readback::{opaque_black, poll_readback, start_texture_readback};
 use super::{ViewportError, ViewportGpuState, ViewportRenderer};
 use acacia_editor_host::world_view::FrameOverrideError;
-use acacia_editor_host::world_view::view_3d::{EditorFrame3d, ViewPose};
+use acacia_editor_host::world_view::view3d::{EditorFrame3d, ViewPose};
 
 #[derive(Clone, Debug)]
 enum SurfaceUpdate {

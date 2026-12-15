@@ -48,9 +48,9 @@ pub(crate) mod frame_slots;
 #[path = "viewport/gizmo.rs"]
 #[doc(hidden)]
 pub(crate) mod gizmo;
-#[path = "viewport/gizmo_2d.rs"]
+#[path = "viewport/gizmo2d.rs"]
 #[doc(hidden)]
-pub mod gizmo_2d;
+pub mod gizmo2d;
 #[path = "viewport/gizmo_anchor.rs"]
 #[doc(hidden)]
 pub(crate) mod gizmo_anchor;
@@ -164,8 +164,8 @@ use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 
 use acacia_editor_host::world_view::extensions::WorldViewImportStore;
-use acacia_editor_host::world_view::view_2d::WorldView2d;
-use acacia_editor_host::world_view::view_3d::WorldView3d;
+use acacia_editor_host::world_view::view2d::WorldView2d;
+use acacia_editor_host::world_view::view3d::WorldView3d;
 use acacia_core::{Entity, GizmoPivotMode, GizmoTool, TransformSpace};
 #[cfg(any(test, feature = "test-support"))]
 use acacia_core::NodePose3D;

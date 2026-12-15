@@ -78,7 +78,7 @@ fn canvas2d_rect_rotates_corners_using_cosine_on_y() {
 #[test]
 fn set_view_mode_keeps_2d_camera_active_until_switching_to_3d() {
     use acacia_editor_host::viewport_contract::ViewportViewMode;
-    use acacia_editor_host::world_view::view_2d::WorldView2d;
+    use acacia_editor_host::world_view::view2d::WorldView2d;
     use std::cell::Cell;
     use std::rc::Rc;
 
@@ -186,7 +186,7 @@ fn world_view_guides_2d_picking_bounds_and_trait_delegates() {
     use acacia_editor_host::viewport_contract::ViewportViewMode;
     use acacia_editor_host::world_view::WorldView;
     use acacia_editor_host::world_view::extensions::{WorldViewContext, WorldViewExtension, WorldViewGuidePainter};
-    use acacia_editor_host::world_view::view_2d::WorldView2d;
+    use acacia_editor_host::world_view::view2d::WorldView2d;
     use std::cell::RefCell;
     use std::rc::Rc;
 
@@ -339,7 +339,7 @@ struct CameraGuideView2d {
 }
 
 #[cfg(test)]
-impl acacia_editor_host::world_view::view_2d::WorldView2d for CameraGuideView2d {
+impl acacia_editor_host::world_view::view2d::WorldView2d for CameraGuideView2d {
     fn camera(&self) -> Entity {
         self.camera
     }

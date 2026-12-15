@@ -143,7 +143,7 @@ impl GizmoCamera {
                 height,
                 scale_factor,
                 ..
-            } => super::gizmo_2d::EDITOR_GIZMO_2D_LENGTH_PX * scale_factor * rect.height() / height.max(1) as f32,
+            } => super::gizmo2d::EDITOR_GIZMO_2D_LENGTH_PX * scale_factor * rect.height() / height.max(1) as f32,
         }
     }
 

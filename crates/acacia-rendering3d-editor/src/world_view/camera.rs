@@ -2,7 +2,7 @@
 
 use acacia_core::Aabb2D;
 use acacia_ecs::WorldTransform3D;
-use acacia_editor_host::world_view::view_3d::ViewPose;
+use acacia_editor_host::world_view::view3d::ViewPose;
 use acacia_render3d::{Camera3D, Projection};
 use glam::{Mat4, Quat, Vec3};
 

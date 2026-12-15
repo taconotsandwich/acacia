@@ -1,7 +1,7 @@
 use std::f32::consts::TAU;
 
 use acacia_core::{AssetId, Color, NodePose3D};
-use acacia_editor_host::world_view::{geometry::tool_shape_wireframe, view_3d::WorldView3d};
+use acacia_editor_host::world_view::{geometry::tool_shape_wireframe, view3d::WorldView3d};
 use acacia_editor_protocol::viewport::{ToolShape, ToolView};
 use acacia_gizmos::{GizmoDepthMode, GizmoGroup, Gizmos3D};
 use glam::{Mat4, Vec3};

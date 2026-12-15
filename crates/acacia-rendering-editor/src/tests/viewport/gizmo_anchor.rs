@@ -14,7 +14,7 @@ use glam::Vec2;
 
 use super::*;
 use crate::viewport::drawing::{OverlayMarks, world_point_to_screen_2d};
-use crate::viewport::gizmo_2d::{EDITOR_GIZMO_2D_LENGTH_PX, EDITOR_GIZMO_2D_ORIGIN, EDITOR_GIZMO_2D_X};
+use crate::viewport::gizmo2d::{EDITOR_GIZMO_2D_LENGTH_PX, EDITOR_GIZMO_2D_ORIGIN, EDITOR_GIZMO_2D_X};
 use crate::viewport::test_support::gizmo::node_at;
 use crate::viewport::test_support::install_test_view_3d;
 

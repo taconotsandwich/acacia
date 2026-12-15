@@ -4,7 +4,7 @@ mod change_detection;
 mod component_diagnostics;
 mod phase_gate;
 #[cfg(feature = "dimension-2d")]
-mod transform_2d;
+mod transform2d;
 
 #[cfg(not(feature = "std"))]
 static TEST_CONTEXT: std::sync::Mutex<()> = std::sync::Mutex::new(());
