@@ -198,7 +198,7 @@ namespace Acacia.Analyzers
                 if (!matchedAnyNew)
                 {
                     bool canMatchStructLiteral = !rustType.HasNewMethod
-                        && rustType.Kind == "struct"
+                        && rustType.EffectiveKind == "struct"
                         && rustType.OrderedPublicFields.Count > 0;
                     foreach (IMethodSymbol ctor in ctors)
                     {
@@ -451,7 +451,7 @@ namespace Acacia.Analyzers
             RustApiCatalog.RustTypeInfo rustType,
             HashSet<string> matchedRustVariants)
         {
-            if (rustType.Kind != "data_enum")
+            if (rustType.EffectiveKind != "data_enum")
             {
                 return false;
             }
@@ -556,7 +556,7 @@ namespace Acacia.Analyzers
             {
                 string traitName = csType.Name.Substring(1);
                 if (catalog.TypesByName.TryGetValue(traitName, out RustApiCatalog.RustTypeInfo? traitTwin)
-                    && traitTwin.Kind == "trait")
+                    && traitTwin.EffectiveKind == "trait")
                 {
                     return traitTwin;
                 }

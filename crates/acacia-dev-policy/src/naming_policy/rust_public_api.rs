@@ -9,6 +9,7 @@ use std::process::Command;
 use super::derive_attributes::{self, DeriveAttributeCatalog};
 use super::script_crates::{features_for_crate, target_assembly_for_crate};
 use super::script_module;
+use super::type_alias;
 
 /// Checked-in Rust public API list consumed by `Acacia.Analyzers`.
 pub const RUST_PUBLIC_API_PATH: &str = ".config/rust-public-api.tsv";
@@ -96,12 +97,18 @@ pub fn generate_tsv(root: &Path) -> Result<String, String> {
     let attr_catalog = derive_attributes::collect_attribute_catalog(root)?;
     let target_dir = root.join("target/acacia-dev/public-api");
     let mut entries = BTreeSet::new();
+    let mut crate_cache: BTreeMap<String, Vec<RustApiEntry>> = BTreeMap::new();
+    let total = script_crates.len();
 
-    for info in &script_crates {
+    for (idx, info) in script_crates.iter().enumerate() {
+        eprintln!("rust-public-api: [{}/{}] {}", idx + 1, total, info.package);
         let target_assembly = target_assembly_for_crate(&info.package);
         let features = features_for_crate(&info.package);
         let raw = run_cargo_public_api(root, &target_dir, &pins.miri_toolchain, &info.package, features)?;
         let pub_structs = derive_attributes::collect_pub_struct_field_order(root, &info.package)?;
+        let all_crate_entries =
+            parse_public_api_output_with_structs(&info.package, target_assembly, &raw, &pub_structs);
+        crate_cache.insert(info.package.clone(), all_crate_entries);
         for entry in parse_script_api_output_with_structs(
             &info.package,
             target_assembly,
@@ -114,6 +121,8 @@ pub fn generate_tsv(root: &Path) -> Result<String, String> {
         }
     }
 
+    expand_workspace_type_aliases(root, &target_dir, &pins.miri_toolchain, &mut crate_cache, &mut entries)?;
+
     Ok(render_tsv(&pins, &entries))
 }
 
@@ -125,23 +134,55 @@ pub fn generate_all_public_seed_tsv(root: &Path, packages: &[&str]) -> Result<St
 
     let target_dir = root.join("target/acacia-dev/public-api");
     let mut entries = BTreeSet::new();
+    let mut crate_cache: BTreeMap<String, Vec<RustApiEntry>> = BTreeMap::new();
+    let total = packages.len();
 
-    for &package in packages {
+    for (idx, &package) in packages.iter().enumerate() {
+        eprintln!("rust-public-api (seed): [{}/{}] {}", idx + 1, total, package);
         let target_assembly = target_assembly_for_crate(package);
         let features = features_for_crate(package);
         let raw = run_cargo_public_api(root, &target_dir, &pins.miri_toolchain, package, features)?;
         let pub_structs = derive_attributes::collect_pub_struct_field_order(root, package)?;
-        for mut item in parse_public_api_output_with_structs(package, target_assembly, &raw, &pub_structs) {
+        let all_crate_entries = parse_public_api_output_with_structs(package, target_assembly, &raw, &pub_structs);
+        crate_cache.insert(package.to_owned(), all_crate_entries.clone());
+        for mut item in all_crate_entries {
             item.is_script_api = true;
             entries.insert(item);
         }
     }
+
+    expand_workspace_type_aliases(root, &target_dir, &pins.miri_toolchain, &mut crate_cache, &mut entries)?;
 
     for attr_entry in derive_attributes::collect_workspace_attributes(root)? {
         entries.insert(attr_entry);
     }
 
     Ok(render_tsv(&pins, &entries))
+}
+
+fn expand_workspace_type_aliases(
+    root: &Path,
+    target_dir: &Path,
+    toolchain: &str,
+    crate_cache: &mut BTreeMap<String, Vec<RustApiEntry>>,
+    entries: &mut BTreeSet<RustApiEntry>,
+) -> Result<(), String> {
+    type_alias::expand_type_aliases_with_provider(entries, |pkg| {
+        if let Some(cached) = crate_cache.get(pkg) {
+            return Ok(Some(cached.clone()));
+        }
+        if !root.join("crates").join(pkg).join("src/lib.rs").is_file() {
+            return Ok(None);
+        }
+        eprintln!("rust-public-api: [alias-target] {pkg}");
+        let target_assembly = target_assembly_for_crate(pkg);
+        let features = features_for_crate(pkg);
+        let raw = run_cargo_public_api(root, target_dir, toolchain, pkg, features)?;
+        let pub_structs = derive_attributes::collect_pub_struct_field_order(root, pkg)?;
+        let parsed = parse_public_api_output_with_structs(pkg, target_assembly, &raw, &pub_structs);
+        crate_cache.insert(pkg.to_owned(), parsed.clone());
+        Ok(Some(parsed))
+    })
 }
 
 /// Render normalized entries to deterministic TSV text.
@@ -321,7 +362,6 @@ pub fn parse_public_api_output_with_structs(
     let mut script_statics: BTreeSet<String> = BTreeSet::new();
     let mut script_macros: BTreeSet<String> = BTreeSet::new();
     let mut in_trait_impl = false;
-    let mut in_inherent_impl = false;
     let mut in_trait_def = false;
     let mut current_enum: Option<String> = None;
 
@@ -334,19 +374,12 @@ pub fn parse_public_api_output_with_structs(
         if line.starts_with("impl") || line.starts_with("unsafe impl") {
             current_enum = None;
             in_trait_def = false;
-            if is_trait_impl_header(line) {
-                in_trait_impl = true;
-                in_inherent_impl = false;
-            } else {
-                in_trait_impl = false;
-                in_inherent_impl = true;
-            }
+            in_trait_impl = is_trait_impl_header(line);
             continue;
         }
 
         if line.starts_with("pub mod ") {
             in_trait_impl = false;
-            in_inherent_impl = false;
             in_trait_def = false;
             current_enum = None;
             continue;
@@ -354,7 +387,6 @@ pub fn parse_public_api_output_with_structs(
 
         if let Some(rest) = line.strip_prefix("pub struct ") {
             in_trait_impl = false;
-            in_inherent_impl = false;
             in_trait_def = false;
             current_enum = None;
             if let Some(type_name) = last_type_ident(rest)
@@ -375,7 +407,6 @@ pub fn parse_public_api_output_with_structs(
 
         if let Some(rest) = line.strip_prefix("pub enum ") {
             in_trait_impl = false;
-            in_inherent_impl = false;
             in_trait_def = false;
             if let Some(type_name) = last_type_ident(rest) {
                 if !is_excluded_type(&type_name) {
@@ -396,7 +427,6 @@ pub fn parse_public_api_output_with_structs(
             .or_else(|| line.strip_prefix("pub unsafe trait "))
         {
             in_trait_impl = false;
-            in_inherent_impl = false;
             in_trait_def = true;
             current_enum = None;
             if let Some(type_name) = last_type_ident(rest)
@@ -412,7 +442,6 @@ pub fn parse_public_api_output_with_structs(
 
         if let Some(rest) = line.strip_prefix("pub union ") {
             in_trait_impl = false;
-            in_inherent_impl = false;
             in_trait_def = false;
             current_enum = None;
             if let Some(type_name) = last_type_ident(rest)
@@ -427,27 +456,42 @@ pub fn parse_public_api_output_with_structs(
         }
 
         if let Some(rest) = line.strip_prefix("pub type ") {
-            if in_trait_impl {
+            let (path_part, rhs_opt) = match rest.split_once('=') {
+                Some((lhs, rhs)) => (lhs.trim(), Some(rhs.trim())),
+                None => (rest.trim(), None),
+            };
+            // Associated types (`Trait::Item` / `Type::Item`) have an uppercase owner
+            // segment; module-level `pub type` aliases do not and can appear directly
+            // after an `impl` or `trait` block in `cargo-public-api` output.
+            if split_owner_and_member(path_part).is_some() {
                 continue;
             }
-            let path_part = rest.split('=').next().unwrap_or(rest).trim();
-            if !in_inherent_impl
-                && !in_trait_def
-                && let Some(type_name) = last_type_ident(path_part)
+            in_trait_impl = false;
+            in_trait_def = false;
+            current_enum = None;
+            if let Some(type_name) = last_type_ident(path_part)
                 && !is_excluded_type(&type_name)
             {
                 if is_script_module_path(path_part) {
                     script_types.insert(type_name.clone());
                 }
-                raw_entries.push(entry(crate_name, target_assembly, "type_alias", &type_name, "", ""));
+                let detail = rhs_opt
+                    .and_then(type_alias::parse_alias_target)
+                    .map(|(pkg, ty)| format!("alias_of={pkg}::{ty}"))
+                    .unwrap_or_default();
+                raw_entries.push(entry(
+                    crate_name,
+                    target_assembly,
+                    "type_alias",
+                    &type_name,
+                    "",
+                    &detail,
+                ));
             }
             continue;
         }
 
         if let Some(rest) = strip_fn_prefix(line) {
-            if in_trait_impl {
-                continue;
-            }
             let (path_part, params_part) = split_fn_signature(rest);
             let is_self = params_part.trim_start().starts_with("&self")
                 || params_part.trim_start().starts_with("&mut self")
@@ -455,6 +499,9 @@ pub fn parse_public_api_output_with_structs(
                 || params_part.trim_start().starts_with("mut self");
             let fallible = returns_option_or_result(rest);
             if let Some((owner, member)) = split_owner_and_member(path_part) {
+                if in_trait_impl {
+                    continue;
+                }
                 if !is_excluded_type(&owner) {
                     let base = if in_trait_def {
                         "trait"
@@ -471,6 +518,9 @@ pub fn parse_public_api_output_with_structs(
                     raw_entries.push(entry(crate_name, target_assembly, "method", &owner, &member, &detail));
                 }
             } else if let Some(fn_name) = last_ident(path_part) {
+                in_trait_impl = false;
+                in_trait_def = false;
+                current_enum = None;
                 if is_script_module_path(path_part) {
                     script_free_fns.insert(fn_name.clone());
                 }
@@ -486,16 +536,19 @@ pub fn parse_public_api_output_with_structs(
         }
 
         if let Some(rest) = line.strip_prefix("pub const ") {
-            if in_trait_impl {
-                continue;
-            }
             let end = find_single_colon(rest).unwrap_or(rest.len());
             let path_part = rest[..end].trim();
             if let Some((owner, member)) = split_owner_and_member(path_part) {
+                if in_trait_impl {
+                    continue;
+                }
                 if !is_excluded_type(&owner) {
                     raw_entries.push(entry(crate_name, target_assembly, "const", &owner, &member, ""));
                 }
             } else if let Some(const_name) = last_ident(path_part) {
+                in_trait_impl = false;
+                in_trait_def = false;
+                current_enum = None;
                 if is_script_module_path(path_part) {
                     script_free_consts.insert(const_name.clone());
                 }
@@ -508,9 +561,9 @@ pub fn parse_public_api_output_with_structs(
         }
 
         if let Some(rest) = line.strip_prefix("pub static ") {
-            if in_trait_impl {
-                continue;
-            }
+            in_trait_impl = false;
+            in_trait_def = false;
+            current_enum = None;
             let rest = rest.strip_prefix("mut ").unwrap_or(rest);
             let end = find_single_colon(rest).unwrap_or(rest.len());
             let path_part = rest[..end].trim();
@@ -525,7 +578,7 @@ pub fn parse_public_api_output_with_structs(
 
         if let Some(rest) = line.strip_prefix("pub macro ") {
             in_trait_impl = false;
-            in_inherent_impl = false;
+            in_trait_def = false;
             current_enum = None;
             let path_part = rest.split('!').next().unwrap_or(rest).trim();
             if let Some(macro_name) = last_ident(path_part) {
@@ -864,7 +917,7 @@ fn strip_generics(segment: &str) -> &str {
     segment.split('<').next().unwrap_or(segment).trim()
 }
 
-fn split_path_segments(path: &str) -> Vec<&str> {
+pub(super) fn split_path_segments(path: &str) -> Vec<&str> {
     let mut segments = Vec::new();
     let mut depth = 0usize;
     let mut start = 0usize;

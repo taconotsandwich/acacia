@@ -437,4 +437,39 @@ public sealed class TwinCheckTests
             },
             seedLines);
     }
+
+    [Fact]
+    public async Task TypeAliasMatchesCSharpTwinLikeAliasedType()
+    {
+        string rustApi = string.Join(
+            "\n",
+            "acacia-physics2d\tAcacia.Engine\tfield\tJoint2D\tbody_a\t\tscript",
+            "acacia-physics2d\tAcacia.Engine\tfield\tJoint2D\tbody_b\t\tscript",
+            "acacia-physics2d\tAcacia.Engine\tmethod\tJoint2D\tis_broken\tself\tscript",
+            "acacia-physics2d\tAcacia.Engine\ttype_alias\tJoint2D\t\t"
+                + "alias_of=acacia-physics-core::Joint|alias_kind=struct|pub_fields=body_a,body_b\tscript",
+            "acacia-navigation2d\tAcacia.Engine\ttype_alias\tUnmatchedAlias2D\t\t"
+                + "alias_of=acacia-navigation::NavPath|alias_kind=struct\tscript");
+
+        string source = """
+            namespace Acacia.Engine;
+            public readonly struct Joint2D
+            {
+                public uint BodyA { get; }
+                public uint BodyB { get; }
+                public Joint2D(uint bodyA, uint bodyB) { BodyA = bodyA; BodyB = bodyB; }
+                public bool IsBroken() => false;
+            }
+            """;
+
+        ImmutableArray<Diagnostic> diags = await AnalyzerTestHarness.RunAsync(
+            new TwinCheckAnalyzer(),
+            [("/repo/dotnet/Acacia/Engine/JointAlias.cs", source)],
+            assemblyName: "Acacia.Engine",
+            rustPublicApiTsv: rustApi);
+
+        Assert.Single(diags);
+        Assert.Equal("ACAAPI008", diags[0].Id);
+        Assert.Contains("type_alias 'UnmatchedAlias2D'", diags[0].GetMessage());
+    }
 }

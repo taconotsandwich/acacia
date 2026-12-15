@@ -12,6 +12,7 @@ use super::rust_public_api::{
 use super::script_crates::target_assembly_for_crate;
 use super::script_module::inspect_script_module_source;
 use super::script_seed::{SeedRow, parse_seed_diagnostics};
+use super::type_alias::{expand_type_aliases_with_provider, parse_alias_target};
 use super::vague_error_variant;
 
 #[test]
@@ -595,4 +596,90 @@ fn reexported_proc_macros_resolve_through_host_crates_script_modules() {
             "missing re-exported attribute `{expected}` on acacia-test"
         );
     }
+}
+
+#[test]
+fn type_aliases_after_trait_impls_emit_and_expand_aliased_type_members() {
+    assert_eq!(
+        parse_alias_target("acacia_physics_core::joint::Joint<glam::f32::vec2::Vec2, JointType2D>"),
+        Some(("acacia-physics-core".to_owned(), "Joint".to_owned()))
+    );
+    assert_eq!(parse_alias_target("&'static str"), None);
+
+    let physics2d_sample = concat!(
+        "pub struct acacia_physics2d::script::TriggerEvent2D\n",
+        "impl acacia_ecs::event::Event for acacia_physics2d::events::TriggerEvent2D\n",
+        "pub type acacia_physics2d::script::Joint2D = ",
+        "acacia_physics_core::joint::Joint<glam::f32::vec2::Vec2, acacia_physics2d::components::joint::JointType2D>\n",
+        "pub type acacia_physics2d::script::CharacterController2D = ",
+        "acacia_physics_core::character::CharacterController<glam::f32::vec2::Vec2>\n",
+        "pub trait acacia_physics2d::MyTrait\n",
+        "pub type acacia_physics2d::MyTrait::Item\n",
+    );
+    let physics_core_sample = r#"
+pub struct acacia_physics_core::joint::Joint<V, T>
+pub acacia_physics_core::joint::Joint::body_a: u32
+pub acacia_physics_core::joint::Joint::body_b: u32
+impl<V, T> acacia_physics_core::joint::Joint<V, T>
+pub fn acacia_physics_core::joint::Joint::is_broken(&self) -> bool
+pub struct acacia_physics_core::character::CharacterController<V>
+impl<V> acacia_physics_core::character::CharacterController<V>
+pub fn acacia_physics_core::character::CharacterController::move_by(&mut self, V)
+"#;
+
+    let mut core_structs = BTreeMap::new();
+    core_structs.insert("Joint".to_owned(), vec!["body_a".to_owned(), "body_b".to_owned()]);
+    let core_entries = parse_public_api_output_with_structs(
+        "acacia-physics-core",
+        "Acacia.Engine",
+        physics_core_sample,
+        &core_structs,
+    );
+
+    let mut script_entries: BTreeSet<_> = parse_script_api_output_with_structs(
+        "acacia-physics2d",
+        "Acacia.Engine",
+        physics2d_sample,
+        &BTreeMap::new(),
+        &BTreeSet::from(["Joint2D".to_owned(), "CharacterController2D".to_owned()]),
+        &DeriveAttributeCatalog::default(),
+    )
+    .into_iter()
+    .collect();
+
+    expand_type_aliases_with_provider(&mut script_entries, |pkg| {
+        if pkg == "acacia-physics-core" {
+            Ok(Some(core_entries.clone()))
+        } else {
+            Ok(None)
+        }
+    })
+    .expect("expand type aliases");
+
+    assert!(script_entries.iter().any(|e| {
+        e.kind == "type_alias"
+            && e.type_name == "Joint2D"
+            && e.detail.contains("alias_of=acacia-physics-core::Joint")
+            && e.detail.contains("alias_kind=struct")
+            && e.detail.contains("pub_fields=body_a,body_b")
+            && e.is_script_api
+    }));
+    assert!(
+        script_entries
+            .iter()
+            .any(|e| { e.kind == "field" && e.type_name == "Joint2D" && e.member_name == "body_a" && e.is_script_api })
+    );
+    assert!(script_entries.iter().any(|e| {
+        e.kind == "method" && e.type_name == "Joint2D" && e.member_name == "is_broken" && e.is_script_api
+    }));
+    assert!(script_entries.iter().any(|e| {
+        e.kind == "type_alias"
+            && e.type_name == "CharacterController2D"
+            && e.detail.contains("alias_kind=struct")
+            && e.is_script_api
+    }));
+    assert!(script_entries.iter().any(|e| {
+        e.kind == "method" && e.type_name == "CharacterController2D" && e.member_name == "move_by" && e.is_script_api
+    }));
+    assert!(!script_entries.iter().any(|e| e.type_name == "Item"));
 }

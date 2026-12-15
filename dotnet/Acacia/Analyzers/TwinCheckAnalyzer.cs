@@ -119,7 +119,7 @@ namespace Acacia.Analyzers
                 {
                     string ownerName = type.Name.Substring(0, type.Name.Length - "Kind".Length);
                     if (catalog.TypesByName.TryGetValue(ownerName, out RustApiCatalog.RustTypeInfo? rustInfo)
-                        && rustInfo.Kind == "data_enum"
+                        && rustInfo.EffectiveKind == "data_enum"
                         && typesByName.TryGetValue(ownerName, out List<INamedTypeSymbol>? owners))
                     {
                         INamedTypeSymbol? readonlyStruct = owners.FirstOrDefault(
@@ -136,7 +136,7 @@ namespace Acacia.Analyzers
                 {
                     INamedTypeSymbol owner = type.BaseType;
                     if (catalog.TypesByName.TryGetValue(owner.Name, out RustApiCatalog.RustTypeInfo? rustInfo)
-                        && rustInfo.Kind == "data_enum")
+                        && rustInfo.EffectiveKind == "data_enum")
                     {
                         recordVariantOwners[type] = owner;
                         if (!recordVariantsByOwner.TryGetValue(owner, out List<INamedTypeSymbol>? variants))

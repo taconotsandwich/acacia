@@ -67,6 +67,7 @@ namespace Acacia.Analyzers
                 Kind = kind;
                 Name = name;
                 IsPlaceholder = isPlaceholder;
+                AliasTargetKind = ParseAliasTargetKind(detail);
                 OrderedPublicFields = ParseOrderedPublicFields(detail);
             }
 
@@ -74,6 +75,8 @@ namespace Acacia.Analyzers
             public string Kind { get; set; }
             public string Name { get; }
             public bool IsPlaceholder { get; set; }
+            public string? AliasTargetKind { get; set; }
+            public string EffectiveKind => AliasTargetKind ?? Kind;
             public List<string> OrderedPublicFields { get; set; }
             public List<RustMember> Members { get; } = new List<RustMember>();
             public List<RustMember> Variants { get; } = new List<RustMember>();
@@ -82,6 +85,28 @@ namespace Acacia.Analyzers
 
             public bool HasNewMethod =>
                 Members.Any(m => m.Kind == "method" && string.Equals(m.Name, "new", StringComparison.Ordinal));
+
+            internal static string? ParseAliasTargetKind(string detail)
+            {
+                if (string.IsNullOrEmpty(detail))
+                {
+                    return null;
+                }
+
+                foreach (string tok in detail.Split('|'))
+                {
+                    if (tok.StartsWith("alias_kind=", StringComparison.Ordinal))
+                    {
+                        string val = tok.Substring("alias_kind=".Length);
+                        if (val.Length > 0)
+                        {
+                            return val;
+                        }
+                    }
+                }
+
+                return null;
+            }
 
             internal static List<string> ParseOrderedPublicFields(string detail)
             {
@@ -176,6 +201,11 @@ namespace Acacia.Analyzers
                             else if (kind == "data_enum")
                             {
                                 info.Kind = "data_enum";
+                            }
+
+                            if (info.AliasTargetKind == null && !string.IsNullOrEmpty(detail))
+                            {
+                                info.AliasTargetKind = RustTypeInfo.ParseAliasTargetKind(detail);
                             }
 
                             if (info.OrderedPublicFields.Count == 0 && !string.IsNullOrEmpty(detail))
