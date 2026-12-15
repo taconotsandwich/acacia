@@ -2,7 +2,6 @@
 
 pub use crate::ActivityPolicy;
 pub use crate::CollisionFilter;
-pub use crate::Component;
 pub use crate::EnableableComponent;
 pub use crate::Events;
 pub use crate::Phase;
@@ -14,3 +13,4 @@ pub use crate::Transform2D;
 #[cfg(feature = "dimension-3d")]
 pub use crate::Transform3D;
 pub use crate::World;
+pub use crate::component::Component;
