@@ -103,24 +103,35 @@ fn a_failed_restore_names_the_path_and_leaves_the_window_as_it_was() {
     let cases = [
         (
             tree_of(&[("count", Value::Integer(9)), ("removed", Value::Integer(1))]),
-            "removed: unknown key.",
+            "removed",
+            Some("unknown key."),
         ),
         (
             tree_of(&[
                 ("count", Value::Integer(9)),
                 ("nested", Value::String("old shape".into())),
             ]),
-            "nested: ",
+            "nested",
+            None,
         ),
         (
             tree_of(&[("count", Value::Integer(9)), ("mode", Value::String("Gone".into()))]),
-            "mode: ",
+            "mode",
+            None,
         ),
     ];
-    for (bytes, path) in cases {
+    for (bytes, expected_path, expected_detail) in cases {
         let mut window = saved();
         let error = window.restore_fields(&bytes).unwrap_err();
-        assert!(error.to_string().starts_with(path), "{error}");
+        assert!(
+            matches!(
+                error.downcast_ref::<crate::WindowStateError>(),
+                Some(crate::WindowStateError::Tree(tree))
+                    if tree.path() == expected_path
+                        && expected_detail.is_none_or(|detail| tree.detail() == detail)
+            ),
+            "{error}"
+        );
         assert_eq!(window.count, 42, "{error}");
         assert_eq!(window.mode, Mode::Named, "{error}");
     }
@@ -139,11 +150,15 @@ fn a_window_without_fields_stores_an_empty_tree() {
     let bytes = quiet.capture_fields().unwrap();
     assert_eq!(decode_table(&bytes).unwrap(), Table::new());
     quiet.restore_fields(&bytes).unwrap();
-    assert_eq!(
-        quiet
-            .restore_fields(&tree_of(&[("count", Value::Integer(1))]))
-            .unwrap_err()
-            .to_string(),
-        "count: unknown key."
+    let error = quiet
+        .restore_fields(&tree_of(&[("count", Value::Integer(1))]))
+        .unwrap_err();
+    assert!(
+        matches!(
+            error.downcast_ref::<crate::WindowStateError>(),
+            Some(crate::WindowStateError::Tree(tree))
+                if tree.path() == "count" && tree.detail() == "unknown key."
+        ),
+        "{error}"
     );
 }

@@ -67,8 +67,10 @@ fn a_failed_emission_leaves_no_file_behind() {
     let error =
         emit_script_manifests(&blocker.join("scripts.json")).expect_err("a directory cannot be created inside a file");
 
-    let message = error.to_string();
-    assert!(message.contains("blocker"), "{message}");
+    assert!(
+        matches!(&error, crate::emit::EmitError::Directory { path, .. } if path == &blocker),
+        "{error}"
+    );
     assert_eq!(entries(dir.path()), vec!["blocker".to_owned()]);
 }
 

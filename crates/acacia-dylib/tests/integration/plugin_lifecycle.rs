@@ -222,9 +222,13 @@ fn a_loaded_plugins_exports_can_be_found_by_name_until_it_unloads() {
 
     registry.unload("lifecycle_plugin").unwrap();
     drop(library);
-    let missing = acacia_dylib::plugin_function("lifecycle_plugin", EXPORT, "i32()").unwrap_err();
-    assert!(matches!(missing, acacia_dylib::PluginFunctionError::Missing { .. }));
-    assert!(missing.to_string().contains(EXPORT));
+    assert_eq!(
+        acacia_dylib::plugin_function("lifecycle_plugin", EXPORT, "i32()"),
+        Err(acacia_dylib::PluginFunctionError::Missing {
+            plugin: "lifecycle_plugin".into(),
+            function: EXPORT.into(),
+        })
+    );
 }
 
 #[test]
