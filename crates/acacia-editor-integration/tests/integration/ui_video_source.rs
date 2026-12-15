@@ -152,7 +152,7 @@ fn scopes_of(document: &CompiledUiDocument, name: &str) -> Vec<Vec<u32>> {
             document
                 .instance_path(local.element)
                 .iter()
-                .map(|instance| instance.index())
+                .map(|instance| instance.value())
                 .collect()
         })
         .collect()
