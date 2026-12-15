@@ -458,15 +458,3 @@ internal sealed partial class ManagedEditorWindowHost
         EditorWindowDescriptor Descriptor,
         Func<EditorWindow> Factory);
 }
-
-/// <summary>The document an open editor window presents, and the number of repaints it requested.</summary>
-internal sealed record EditorWindowContent(string DeclarationId, string? Document, ulong Repaints, ulong Instance);
-
-internal sealed record ClosedEditorWindow(string Id, string DeclarationId, EditorWindow Window);
-
-internal sealed record EditorWindowSnapshot(
-    IReadOnlyList<EditorWindowDeclaration> Registered,
-    IReadOnlyDictionary<string, EditorWindowContent> Open,
-    IReadOnlyList<EditorWindowClosePrompt> ClosePrompts);
-
-internal sealed record EditorWindowClosePrompt(string Id, ulong Instance, ulong Request, string Title, string Message);
