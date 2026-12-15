@@ -31,24 +31,20 @@ fn context_selection_belongs_to_its_request_and_window() {
     assert!(menus.take_context_requests().is_empty());
     let second = menus.open_context(WindowId(2), [7.0, 11.0], menu(), false).unwrap();
     assert_ne!(first, second);
-    assert_eq!(
-        menus.take_context_results(WindowId(2)),
-        vec![WindowContextMenuResult {
-            id: first,
-            result: Ok(None)
-        }]
-    );
+    let results = menus.take_context_results(WindowId(2));
+    assert!(matches!(
+        results.as_slice(),
+        [WindowContextMenuResult { id, result: Ok(None) }] if *id == first
+    ));
     assert!(!menus.finish_context(WindowId(2), first, Ok(Some("open".into()))));
     assert!(!menus.finish_context(WindowId(0), second, Ok(Some("open".into()))));
     assert!(menus.finish_context(WindowId(2), second, Ok(Some("open".into()))));
     assert!(!menus.finish_context(WindowId(2), second, Ok(Some("open".into()))));
-    assert_eq!(
-        menus.take_context_results(WindowId(2)),
-        vec![WindowContextMenuResult {
-            id: second,
-            result: Ok(Some("open".into()))
-        }]
-    );
+    let results = menus.take_context_results(WindowId(2));
+    assert!(matches!(
+        results.as_slice(),
+        [WindowContextMenuResult { id, result: Ok(Some(command)) }] if *id == second && command == "open"
+    ));
 }
 
 #[test]
@@ -60,10 +56,11 @@ fn context_selection_rejects_disabled_commands_and_closed_windows() {
         assert!(!menus.finish_context(WindowId(2), id, Ok(Some(command.into()))));
     }
     assert!(menus.finish_context(WindowId(2), id, Ok(None)));
-    assert_eq!(
-        menus.take_context_results(WindowId(2)),
-        vec![WindowContextMenuResult { id, result: Ok(None) }]
-    );
+    let results = menus.take_context_results(WindowId(2));
+    assert!(matches!(
+        results.as_slice(),
+        [WindowContextMenuResult { id: result_id, result: Ok(None) }] if *result_id == id
+    ));
     let id = menus.open_context(WindowId(2), [0.0, 0.0], menu(), false).unwrap();
     menus.remove(WindowId(2));
     assert!(!menus.finish_context(WindowId(2), id, Ok(Some("open".into()))));
@@ -101,21 +98,34 @@ fn targeted_result_take_preserves_other_context_menu_results() {
     assert!(menus.has_context(WindowId(2), second));
     assert!(menus.finish_context(WindowId(2), second, Ok(Some("open".into()))));
 
-    assert_eq!(
+    assert!(matches!(
         menus.take_context_result(WindowId(2), first),
-        Some(WindowContextMenuResult {
-            id: first,
-            result: Ok(None),
-        })
-    );
+        Some(WindowContextMenuResult { id, result: Ok(None) }) if id == first
+    ));
     assert!(!menus.has_context(WindowId(2), first));
     assert!(menus.has_context(WindowId(2), second));
-    assert_eq!(
-        menus.take_context_results(WindowId(2)),
-        vec![WindowContextMenuResult {
-            id: second,
-            result: Ok(Some("open".into())),
-        }]
-    );
+    let results = menus.take_context_results(WindowId(2));
+    assert!(matches!(
+        results.as_slice(),
+        [WindowContextMenuResult { id, result: Ok(Some(command)) }] if *id == second && command == "open"
+    ));
     assert!(!menus.has_context(WindowId(2), second));
+}
+
+#[test]
+fn context_menu_errors_preserve_dependency_sources() {
+    let io_error = std::io::Error::other("handle unavailable");
+    let handle_error = WindowContextMenuError::WindowHandle(Arc::new(io_error));
+    assert_eq!(handle_error.to_string(), "handle unavailable");
+    let handle_source = std::error::Error::source(&handle_error).expect("WindowHandle exposes source");
+    assert!(handle_source.is::<std::io::Error>());
+
+    let build_io = std::io::Error::other("menu cycle");
+    let build_error = WindowContextMenuError::MenuBuild(Arc::new(build_io));
+    assert_eq!(build_error.to_string(), "menu cycle");
+    let build_source = std::error::Error::source(&build_error).expect("MenuBuild exposes source");
+    assert!(build_source.is::<std::io::Error>());
+
+    assert!(std::error::Error::source(&WindowContextMenuError::WindowClosed).is_none());
+    assert!(std::error::Error::source(&WindowContextMenuError::UnsupportedPlatformWindow).is_none());
 }

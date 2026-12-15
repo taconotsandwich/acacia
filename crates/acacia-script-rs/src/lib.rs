@@ -269,6 +269,8 @@ pub use acacia_curve::{Curve, CurveInterpolation, CurveKey, Ease, EaseDirection,
 // never a second copy.
 pub use acacia_scripting_core::ScriptTypeId;
 
+pub use acacia_script_fields::ScriptFieldAccessError;
+
 #[cfg(feature = "std")]
 pub use acacia_input_core::Key;
 

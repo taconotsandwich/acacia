@@ -1,5 +1,7 @@
 #[cfg(target_os = "macos")]
 use std::collections::HashMap;
+#[cfg(target_os = "macos")]
+use std::sync::Arc;
 
 #[cfg(target_os = "macos")]
 use acacia_window::{
@@ -49,13 +51,13 @@ impl AcaciaApp {
             .clone();
         let handle = window
             .window_handle()
-            .map_err(|error| WindowContextMenuError::WindowHandle(error.to_string()))?;
+            .map_err(|error| WindowContextMenuError::WindowHandle(Arc::new(error)))?;
         let RawWindowHandle::AppKit(handle) = handle.as_raw() else {
             return Err(WindowContextMenuError::UnsupportedPlatformWindow);
         };
         let mut actions = HashMap::new();
         let menu = super::macos::submenu(&request.menu, request.window, request.text_focused, &mut actions)
-            .map_err(|error| WindowContextMenuError::MenuBuild(error.to_string()))?;
+            .map_err(|error| WindowContextMenuError::MenuBuild(Arc::new(error)))?;
         self.native_menu.context_actions.extend(
             actions
                 .into_iter()
