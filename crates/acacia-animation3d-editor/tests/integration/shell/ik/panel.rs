@@ -15,8 +15,7 @@ use acacia_graph::{
 };
 #[cfg(feature = "graph")]
 use acacia_graph_editor::session::GraphEditing;
-use acacia_graph_editor::session::schemas::GraphConnectionProposal;
-use acacia_graph_editor::session::schemas::GraphSchemaHooks;
+use acacia_graph_editor::session::schemas::{GraphConnectionProposal, GraphSchemaHookError, GraphSchemaHooks};
 use acacia_ui_api::UiElementId;
 use acacia_ui_script::UiPresentationCommands;
 
@@ -31,7 +30,7 @@ impl GraphSchemaHooks for AnimationHooks {
         &self,
         graph: &GraphDocument,
         proposals: &[GraphConnectionProposal<'_>],
-    ) -> Result<Vec<ConnectionDecision>, String> {
+    ) -> Result<Vec<ConnectionDecision>, GraphSchemaHookError> {
         let schema = AnimationGraphSchema::new();
         Ok(proposals
             .iter()
@@ -39,7 +38,7 @@ impl GraphSchemaHooks for AnimationHooks {
             .collect())
     }
 
-    fn validate(&self, _domain: &str, graph: &GraphDocument) -> Result<Vec<GraphDiagnostic>, String> {
+    fn validate(&self, _domain: &str, graph: &GraphDocument) -> Result<Vec<GraphDiagnostic>, GraphSchemaHookError> {
         let mut diagnostics = GraphDiagnostics::new();
         AnimationGraphSchema::new().validate(graph, &mut diagnostics);
         Ok(diagnostics.as_slice().to_vec())

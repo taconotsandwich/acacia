@@ -166,7 +166,7 @@ impl Graph {
             }
             Err(error) => {
                 self.panel = None;
-                self.error = error;
+                self.error = error.to_string();
             }
         }
     }

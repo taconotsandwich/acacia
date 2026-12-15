@@ -23,14 +23,14 @@ Package: `acacia-graph`. Zone: tooling.
 | Module | Responsibility |
 |---|---|
 | `graph_authoring` | `GraphEditorSnapshot`, `GraphViewState`, `GraphImportState`, `GraphEditOutcome`, palette and template options, `GraphAuthoringError`; the open graph's source, view, diagnostics and import feedback |
-| `session` | `GraphEditing` and `GraphSession` on `EditorSession`: open, reload, close, `apply_graph_commands`, nodes, edges, regions, lists, references, clipboard; `session::schemas` holds the declared domains |
+| `session` | `GraphEditing` and `GraphSession` on `EditorSession`: open, reload, close, `apply_graph_commands`, nodes, edges, regions, lists, references, clipboard; `session::schemas` holds the declared domains and `GraphSchemaHookError` |
 | `project` | `open_graph_asset_source`, `create_graph_asset`, `commit_graph_edit_journaled` |
 | `graph_projection` | `GraphProjector`: nodes, ports, wires, groups, notes, hit rects and `GraphPropertyProjection` rows |
-| `graph_surface`, `frame`, `snapshot` | `GraphSurfaceState`, gestures, menus and `GraphPanel`; `GraphFrame` through `GraphSessionHandle`; `GraphPanelSnapshot` |
+| `graph_surface`, `frame`, `snapshot` | `GraphSurfaceState`, gestures, menus, `GraphPanel` and `GraphProjectionError`; `GraphFrame` through `GraphSessionHandle`; `GraphPanelSnapshot` |
 | `routes`, `host` | `ROUTES` (`GraphRoute`), in a shader group and a package group; the `acacia-graph` package route handler |
 | `extension_hooks` | Installs the schemas running Rust editors declare, with hooks for connections and validation |
 | `shader`, `animation`, `behavior` | `ShaderGraphSchema`, `AnimationGraph`, `BehaviorGraph`: `graph_schema` providers for `acacia.shader`, `acacia.animation3d` and `acacia.behavior` |
-| `animation_inspector`, `behavior_inspector`, `inspector_lines` | The inspector windows and their models; documents in `editor-assets/`, compiled by `build.rs` |
+| `animation_inspector`, `behavior_inspector`, `inspector_lines` | The inspector windows, models and errors (`AnimationInspectorError`, `BehaviorInspectorError`, `InspectorRouteError`); documents in `editor-assets/`, compiled by `build.rs` |
 | `shell` (private) | `GRAPH_PANEL` in `SHELL_PANELS`, `GRAPH_ASSETS` in `ASSET_CREATE_ITEMS` |
 
 ## Key types

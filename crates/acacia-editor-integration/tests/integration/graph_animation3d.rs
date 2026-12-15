@@ -10,8 +10,7 @@ use acacia_graph::{
     GraphSchemaProvider, GraphSourceDocument, GraphValue, NodeId, PortId, VariableId,
 };
 use acacia_graph_editor::session::GraphEditing;
-use acacia_graph_editor::session::schemas::GraphConnectionProposal;
-use acacia_graph_editor::session::schemas::GraphSchemaHooks;
+use acacia_graph_editor::session::schemas::{GraphConnectionProposal, GraphSchemaHookError, GraphSchemaHooks};
 use acacia_ui_mount::UiDocumentStore;
 
 use crate::editor_driver::{run_until_idle, wait};
@@ -38,7 +37,7 @@ impl GraphSchemaHooks for AnimationHooks {
         &self,
         graph: &GraphDocument,
         proposals: &[GraphConnectionProposal<'_>],
-    ) -> Result<Vec<ConnectionDecision>, String> {
+    ) -> Result<Vec<ConnectionDecision>, GraphSchemaHookError> {
         let schema = AnimationGraphSchema::new();
         Ok(proposals
             .iter()
@@ -46,7 +45,7 @@ impl GraphSchemaHooks for AnimationHooks {
             .collect())
     }
 
-    fn validate(&self, _domain: &str, graph: &GraphDocument) -> Result<Vec<GraphDiagnostic>, String> {
+    fn validate(&self, _domain: &str, graph: &GraphDocument) -> Result<Vec<GraphDiagnostic>, GraphSchemaHookError> {
         let mut out = GraphDiagnostics::new();
         AnimationGraphSchema::new().validate(graph, &mut out);
         Ok(out.as_slice().to_vec())

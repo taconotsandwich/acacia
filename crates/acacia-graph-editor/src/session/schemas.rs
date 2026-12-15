@@ -17,6 +17,21 @@ use crate::graph_authoring::GraphTemplateOption;
 
 type Hooks = Box<dyn GraphSchemaHooks + Send>;
 
+/// Failure running a graph domain editor's schema hooks.
+#[derive(Debug, thiserror::Error)]
+pub enum GraphSchemaHookError {
+    #[error("no editor reads choices for the graph domain '{domain}'")]
+    UnsupportedChoiceDomain { domain: String },
+    #[error("No running editor declares the graph domain '{domain}'")]
+    DomainUnavailable { domain: String },
+    #[error("it decided {decided} of {expected} connections")]
+    ConnectionCountMismatch { decided: usize, expected: usize },
+    #[error("{0}")]
+    EditorCall(String),
+    #[error("{0}")]
+    DecodeReply(#[from] serde_json::Error),
+}
+
 /// Runs what a graph domain's editor decides beyond its schema.
 pub trait GraphSchemaHooks: std::fmt::Debug {
     /// The domain's decision on each proposed connection of `graph`, in
@@ -25,17 +40,16 @@ pub trait GraphSchemaHooks: std::fmt::Debug {
         &self,
         graph: &GraphDocument,
         proposals: &[GraphConnectionProposal<'_>],
-    ) -> Result<Vec<ConnectionDecision>, String>;
+    ) -> Result<Vec<ConnectionDecision>, GraphSchemaHookError>;
 
     /// What the domain finds wrong with `graph`.
-    fn validate(&self, domain: &str, graph: &GraphDocument) -> Result<Vec<GraphDiagnostic>, String>;
+    fn validate(&self, domain: &str, graph: &GraphDocument) -> Result<Vec<GraphDiagnostic>, GraphSchemaHookError>;
 
     /// What a domain's editor reads from assets for a sourced property.
-    fn property_choices(&self, request: &GraphChoiceRequest) -> Result<Vec<GraphChoice>, String> {
-        Err(format!(
-            "no editor reads choices for the graph domain '{}'",
-            request.domain
-        ))
+    fn property_choices(&self, request: &GraphChoiceRequest) -> Result<Vec<GraphChoice>, GraphSchemaHookError> {
+        Err(GraphSchemaHookError::UnsupportedChoiceDomain {
+            domain: request.domain.clone(),
+        })
     }
 }
 
@@ -145,11 +159,10 @@ impl GraphSchemas {
                 if decisions.len() == proposals.len() {
                     Ok(decisions)
                 } else {
-                    Err(format!(
-                        "it decided {} of {} connections",
-                        decisions.len(),
-                        proposals.len()
-                    ))
+                    Err(GraphSchemaHookError::ConnectionCountMismatch {
+                        decided: decisions.len(),
+                        expected: proposals.len(),
+                    })
                 }
             })
         });
@@ -170,7 +183,10 @@ impl GraphSchemas {
     }
 
     /// What the editor of the asked domain reads, when one is installed.
-    pub(super) fn property_choices(&self, request: &GraphChoiceRequest) -> Option<Result<Vec<GraphChoice>, String>> {
+    pub(super) fn property_choices(
+        &self,
+        request: &GraphChoiceRequest,
+    ) -> Option<Result<Vec<GraphChoice>, GraphSchemaHookError>> {
         let domain = DescriptorKey::new(&request.domain).ok()?;
         self.get(&domain)?;
         Some(self.hooks.as_ref()?.property_choices(request))

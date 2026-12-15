@@ -14,7 +14,7 @@ use acacia_graph::{
     PortOrientation, PropertyDescriptor, descriptor,
 };
 use acacia_graph_editor::session::schemas::GraphConnectionProposal;
-use acacia_graph_editor::session::schemas::GraphSchemaHooks;
+use acacia_graph_editor::session::schemas::{GraphSchemaHookError, GraphSchemaHooks};
 use acacia_window::WindowInputFrames;
 
 use super::editing::type_at;
@@ -107,11 +107,11 @@ impl GraphSchemaHooks for AllowsAnything {
         &self,
         _graph: &GraphDocument,
         proposals: &[GraphConnectionProposal<'_>],
-    ) -> Result<Vec<ConnectionDecision>, String> {
+    ) -> Result<Vec<ConnectionDecision>, GraphSchemaHookError> {
         Ok(vec![ConnectionDecision::Allowed; proposals.len()])
     }
 
-    fn validate(&self, _domain: &str, _graph: &GraphDocument) -> Result<Vec<GraphDiagnostic>, String> {
+    fn validate(&self, _domain: &str, _graph: &GraphDocument) -> Result<Vec<GraphDiagnostic>, GraphSchemaHookError> {
         Ok(Vec::new())
     }
 }

@@ -71,7 +71,7 @@ impl Sliders {
                 .as_ref()
                 .filter(|graph| graph.asset_id == active.target.asset)
                 .and_then(|graph| {
-                    let projection = crate::graph_surface::project_graph_snapshot(graph).ok()?;
+                    let projection = crate::graph_surface::project_graph_snapshot(graph);
                     let row = projection.properties.iter().find(|row| {
                         row.owner_id() == active.target.owner
                             && row.property == active.target.property
@@ -124,7 +124,7 @@ impl Sliders {
                 return Some(Ok(()));
             }
             let (owner, property) = key.strip_prefix("property:")?.split_once(':')?;
-            let projection = crate::graph_surface::project_graph_snapshot(graph).ok()?;
+            let projection = crate::graph_surface::project_graph_snapshot(graph);
             let row = projection
                 .properties
                 .iter()

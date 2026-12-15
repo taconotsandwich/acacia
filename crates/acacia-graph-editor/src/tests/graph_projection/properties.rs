@@ -331,7 +331,7 @@ fn projection_property_rows_span_every_node_in_ascending_node_order() {
         node.properties
             .insert(DescriptorKey::new("k.value").unwrap(), GraphValue::F64(0.5));
     }
-    let projection = GraphProjector::default().project(&graph, &HashSet::new()).unwrap();
+    let projection = GraphProjector::default().project(&graph, &HashSet::new());
     // One row per node property, ordered ascending by node id (nodes are
     // id-sorted before projection) then property index -- the same ordering the
     // other row vectors carry.
@@ -361,7 +361,7 @@ fn node_projection_slices_partition_the_port_and_property_vectors() {
         node.properties
             .insert(DescriptorKey::new("k.value").unwrap(), GraphValue::F64(0.5));
     }
-    let projection = GraphProjector::default().project(&graph, &HashSet::new()).unwrap();
+    let projection = GraphProjector::default().project(&graph, &HashSet::new());
 
     // The per-node port/property slices tile each flat vector exactly -- the
     // contract the Slint node subtree relies on to render exactly its own rows by

@@ -203,14 +203,14 @@ fn a_compiled_child_answers_the_inspector_and_its_rows_lead_to_what_was_authored
 
     // Selecting a row of the child stands the view on the authored node, or selects the asset.
     let node = row(inspection.pose_graph(), "node ").clone();
-    assert_eq!(inspection.select(&node, &routes), Ok(EntrySelection::Shown));
+    assert_eq!(inspection.select(&node, &routes).unwrap(), EntrySelection::Shown);
     assert_eq!(selection(), BTreeSet::from([imported.node_of(&node)]));
     assert_eq!(graph_of(&services.session().borrow()).id, imported.authored.graph.id);
-    assert_eq!(inspection.select(&sprite, &routes), Ok(EntrySelection::Shown));
+    assert_eq!(inspection.select(&sprite, &routes).unwrap(), EntrySelection::Shown);
     assert_eq!(selected_asset(), sprite_clip.to_string());
-    assert_eq!(inspection.select(&blended, &routes), Ok(EntrySelection::Shown));
+    assert_eq!(inspection.select(&blended, &routes).unwrap(), EntrySelection::Shown);
     assert_eq!(selected_asset(), imported.clip.to_string());
-    assert_eq!(inspection.select(&node, &routes), Ok(EntrySelection::Shown));
+    assert_eq!(inspection.select(&node, &routes).unwrap(), EntrySelection::Shown);
     assert_eq!(selection(), BTreeSet::from([imported.node_of(&node)]));
 
     // Editing the authored graph leaves the running revision behind: its node is refused, and
@@ -221,7 +221,7 @@ fn a_compiled_child_answers_the_inspector_and_its_rows_lead_to_what_was_authored
         Some(asset_value(imported.skeleton)),
     );
     assert!(edited.is_success(), "{edited:?}");
-    assert_eq!(inspection.select(&node, &routes), Ok(EntrySelection::OldRevision));
+    assert_eq!(inspection.select(&node, &routes).unwrap(), EntrySelection::OldRevision);
     assert_eq!(
         inspection.notice(),
         "This entry is from an older revision of its graph. Run it again to see the current one."
@@ -232,12 +232,12 @@ fn a_compiled_child_answers_the_inspector_and_its_rows_lead_to_what_was_authored
     assert!(inspection.status().starts_with("Playing"), "{}", inspection.status());
     assert_eq!(inspection.notice(), "a preview cannot open while Play runs");
 
-    assert_eq!(inspection.select(&sprite, &routes), Ok(EntrySelection::Shown));
+    assert_eq!(inspection.select(&sprite, &routes).unwrap(), EntrySelection::Shown);
 
     // What a game showed ends with it.
     let exited = services.session().borrow_mut().exit_play_mode().unwrap();
     assert!(exited.is_success(), "{exited:?}");
-    assert_eq!(inspection.select(&sprite, &routes), Ok(EntrySelection::OldSession));
+    assert_eq!(inspection.select(&sprite, &routes).unwrap(), EntrySelection::OldSession);
     inspection.refresh(&routes).unwrap();
     assert_eq!(inspection.status(), NOTHING);
     assert_eq!(inspection.notice(), "");

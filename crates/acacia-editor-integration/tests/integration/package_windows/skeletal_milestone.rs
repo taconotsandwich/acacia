@@ -129,7 +129,7 @@ impl Inspectors<'_> {
         let services = self.services;
         let routes = |route: &str, arguments: Value| routed(route, arguments, &mut services.session().borrow_mut());
         let row = animation_row(self.animation.blending(), holding).clone();
-        assert_eq!(self.animation.select(&row, &routes), Ok(EntrySelection::Shown));
+        assert_eq!(self.animation.select(&row, &routes).unwrap(), EntrySelection::Shown);
     }
 }
 
@@ -297,7 +297,7 @@ fn an_imported_character_blends_runs_its_behavior_and_shows_an_interrupted_monta
     // The pose rows lead to what was authored: the blend's node, and the clips it holds.
     let nodes: Vec<AnimationRow> = inspectors.animation.pose_graph().to_vec();
     let leads_to_the_blend = nodes.iter().filter(|row| row.text.contains(" node ")).any(|row| {
-        inspectors.animation.select(row, &routes) == Ok(EntrySelection::Shown)
+        matches!(inspectors.animation.select(row, &routes), Ok(EntrySelection::Shown))
             && selection() == BTreeSet::from([GraphElementId::Node(locomotion.blend)])
     });
     assert!(leads_to_the_blend, "{}", inspectors.said());
@@ -363,7 +363,7 @@ fn an_imported_character_blends_runs_its_behavior_and_shows_an_interrupted_monta
         walking.execution,
         "the other machine goes on undisturbed"
     );
-    assert_eq!(inspectors.behavior.select(&left, &routes), Ok(RowSelection::Shown));
+    assert_eq!(inspectors.behavior.select(&left, &routes).unwrap(), RowSelection::Shown);
     assert_eq!(selection(), BTreeSet::from([GraphElementId::Node(behavior.strike)]));
 
     // The animation side of it.

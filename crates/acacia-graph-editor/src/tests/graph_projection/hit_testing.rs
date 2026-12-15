@@ -3,7 +3,7 @@ use super::*;
 #[test]
 fn graph_hit_at_orders_port_over_node_over_wire_and_reports_empty() {
     let graph = rich_graph();
-    let projection = GraphProjector::default().project(&graph, &HashSet::new()).unwrap();
+    let projection = GraphProjector::default().project(&graph, &HashSet::new());
     let mut rects = projection.element_rects.clone();
     let wires = projection.wires.clone();
 

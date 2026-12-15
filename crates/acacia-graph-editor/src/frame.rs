@@ -2,10 +2,12 @@ use crate::session::GraphEditing;
 use acacia_editor::dock::controller::DockWindow;
 use acacia_editor_host::session_thread::SessionHandle;
 
-use crate::graph_surface::{GraphMenuView, GraphPanel, GraphSurfaceState, GraphView, project_node_preview};
+use crate::graph_surface::{
+    GraphMenuView, GraphPanel, GraphProjectionError, GraphSurfaceState, GraphView, project_node_preview,
+};
 
 pub struct GraphFrame {
-    pub panel: Result<Option<GraphPanel>, String>,
+    pub panel: Result<Option<GraphPanel>, GraphProjectionError>,
     pub view: GraphView,
     pub menus: Option<GraphMenuView>,
     pub clipboard: bool,
@@ -39,20 +41,29 @@ impl GraphSessionHandle for SessionHandle {
             let surface = services.domain::<GraphSurfaceState>();
             let mut session = services.session().borrow_mut();
             let previous_pan = session.graphs().graph_snapshot().map(|graph| graph.view.pan);
-            let panel = surface.project_session(&mut session).and_then(|mut panel| {
-                if panel.as_ref().is_some_and(|panel| Some(panel.pan) != previous_pan) {
-                    session.publish_snapshot();
-                }
-                if let (Some(panel), Some(preview), Some(snapshot)) =
-                    (panel.as_mut(), preview, session.graphs().graph_snapshot())
-                    && preview.asset == snapshot.asset_id
-                    && preview.revision == snapshot.revision
+            let mut panel = surface.project_session(&mut session);
+            if panel.as_ref().is_some_and(|panel| Some(panel.pan) != previous_pan) {
+                session.publish_snapshot();
+            }
+            let panel = match (panel.as_mut(), preview, session.graphs().graph_snapshot()) {
+                (Some(open_panel), Some(preview), Some(snapshot))
+                    if preview.asset == snapshot.asset_id && preview.revision == snapshot.revision =>
                 {
-                    panel.projection =
-                        project_node_preview(&snapshot, panel.projection.origin, &preview.node, preview.position)?;
+                    match project_node_preview(
+                        &snapshot,
+                        open_panel.projection.origin,
+                        &preview.node,
+                        preview.position,
+                    ) {
+                        Ok(projection) => {
+                            open_panel.projection = projection;
+                            Ok(panel)
+                        }
+                        Err(error) => Err(error),
+                    }
                 }
-                Ok(panel)
-            });
+                _ => Ok(panel),
+            };
             let compatible_ports = wire_source
                 .as_ref()
                 .and_then(|source| {

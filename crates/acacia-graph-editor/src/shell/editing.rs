@@ -169,7 +169,7 @@ impl Editing {
 
 /// The text a property's field shows for `component` in `snapshot`.
 fn shown(snapshot: &GraphEditorSnapshot, owner: &str, property: &str, component: i32) -> Option<String> {
-    let projection = crate::graph_surface::project_graph_snapshot(snapshot).ok()?;
+    let projection = crate::graph_surface::project_graph_snapshot(snapshot);
     let row = projection
         .properties
         .into_iter()

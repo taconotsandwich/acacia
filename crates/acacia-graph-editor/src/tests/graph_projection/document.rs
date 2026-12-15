@@ -179,7 +179,7 @@ fn a_document_projects_rows_for_its_settings_and_variables_in_order() {
     graph
         .settings
         .insert(DescriptorKey::new(SPEED).unwrap(), GraphValue::F64(3.0));
-    let mut projection = GraphProjector::default().project(&graph, &HashSet::new()).unwrap();
+    let mut projection = GraphProjector::default().project(&graph, &HashSet::new());
     assert!(projection.properties.is_empty());
 
     projection.add_document_rows(&graph, Some(&schema()));
@@ -217,7 +217,7 @@ fn a_document_projects_rows_for_its_settings_and_variables_in_order() {
 #[test]
 fn a_document_without_a_schema_projects_no_document_rows() {
     let graph = document(Vec::new(), vec![variable("Float", FLOAT, 0, Some(0.0))]);
-    let mut projection = GraphProjector::default().project(&graph, &HashSet::new()).unwrap();
+    let mut projection = GraphProjector::default().project(&graph, &HashSet::new());
     projection.add_document_rows(&graph, None);
     assert!(projection.properties.is_empty());
     assert!(projection.settings.is_empty() && projection.variables.is_empty());

@@ -224,11 +224,7 @@ impl<'a> GraphProjector<'a> {
         Self { schema }
     }
 
-    pub fn project(
-        &self,
-        graph: &GraphDocument,
-        selected: &HashSet<GraphElementId>,
-    ) -> Result<GraphProjection, String> {
+    pub fn project(&self, graph: &GraphDocument, selected: &HashSet<GraphElementId>) -> GraphProjection {
         let bounds = graph_bounds(graph, self.schema);
         let origin = [GRAPH_MARGIN - bounds.x, GRAPH_MARGIN - bounds.y];
         self.project_at_origin(graph, selected, origin)
@@ -239,7 +235,7 @@ impl<'a> GraphProjector<'a> {
         graph: &GraphDocument,
         selected: &HashSet<GraphElementId>,
         origin: [f32; 2],
-    ) -> Result<GraphProjection, String> {
+    ) -> GraphProjection {
         let bounds = graph_bounds(graph, self.schema);
         let surface_width = (bounds.width + GRAPH_MARGIN * 2.0)
             .clamp(MIN_SURFACE_WIDTH, MAX_SURFACE_EXTENT)
@@ -360,7 +356,7 @@ impl<'a> GraphProjector<'a> {
         }
         .project(&mut element_rects, &mut property_views);
 
-        Ok(GraphProjection {
+        GraphProjection {
             surface_size: [surface_width, surface_height],
             origin,
             element_rects,
@@ -375,7 +371,7 @@ impl<'a> GraphProjector<'a> {
             edge_panels,
             settings: 0..0,
             variables: 0..0,
-        })
+        }
     }
 }
 

@@ -8,12 +8,12 @@ use acacia_graph::{
     PropertyDescriptor,
 };
 
-use super::schemas::GraphChoiceRequest;
+use super::schemas::{GraphChoiceRequest, GraphSchemaHookError};
 use super::*;
 use acacia_editor::presentation::options::asset_matches_kind;
 use acacia_editor::state::AssetEntry;
 
-type Answer = Option<Result<Vec<GraphChoice>, String>>;
+type Answer = Option<Result<Vec<GraphChoice>, GraphSchemaHookError>>;
 
 impl<S: Borrow<EditorSession>> GraphSession<S> {
     /// The options of a sourced property: what the assets its node references

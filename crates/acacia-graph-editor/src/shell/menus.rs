@@ -222,7 +222,7 @@ impl Menus {
                 let point = session.with_services(move |services| {
                     let session = services.session().borrow();
                     let snapshot = session.graphs().graph_snapshot()?;
-                    let projection = crate::graph_surface::project_graph_snapshot(&snapshot).ok()?;
+                    let projection = crate::graph_surface::project_graph_snapshot(&snapshot);
                     let row = projection
                         .properties
                         .iter()

@@ -209,7 +209,10 @@ pub mod gesture;
 mod menus;
 pub use menus::{ContextAction, GraphMenuView};
 mod project;
-pub use project::{GraphCrumb, GraphPanel, project_graph_snapshot, project_node_preview, reconcile_graph_origin_shift};
+pub use project::{
+    GraphCrumb, GraphPanel, GraphProjectionError, project_graph_snapshot, project_node_preview,
+    reconcile_graph_origin_shift,
+};
 
 #[cfg(test)]
 #[path = "tests/graph_surface/mod.rs"]

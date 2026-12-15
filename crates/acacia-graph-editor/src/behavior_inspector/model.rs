@@ -10,7 +10,49 @@ use acacia_editor_rs::{Value, json};
 use acacia_graph::GraphDocument;
 use base64::{Engine, engine::general_purpose::STANDARD};
 
-use crate::inspector_lines::{InspectorLine, InspectorRoutes};
+use crate::inspector_lines::{InspectorLine, InspectorRouteError, InspectorRoutes};
+
+/// Failure inspecting or driving behavior state through editor routes.
+#[derive(Debug)]
+pub enum BehaviorInspectorError {
+    Route(InspectorRouteError),
+    MissingPayload,
+    DecodeBase64(base64::DecodeError),
+    DecodeRecord(acacia_binary::BinaryError),
+    EncodeCommand(acacia_binary::BinaryError),
+    DecodeDocument(serde_json::Error),
+}
+
+impl std::fmt::Display for BehaviorInspectorError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Route(source) => write!(f, "{source}"),
+            Self::MissingPayload => write!(f, "A record has no payload"),
+            Self::DecodeBase64(source) => write!(f, "{source}"),
+            Self::DecodeRecord(source) => write!(f, "{source}"),
+            Self::EncodeCommand(source) => write!(f, "{source}"),
+            Self::DecodeDocument(source) => write!(f, "{source}"),
+        }
+    }
+}
+
+impl std::error::Error for BehaviorInspectorError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Route(source) => Some(source),
+            Self::DecodeBase64(source) => Some(source),
+            Self::DecodeRecord(source) | Self::EncodeCommand(source) => Some(source),
+            Self::DecodeDocument(source) => Some(source),
+            Self::MissingPayload => None,
+        }
+    }
+}
+
+impl From<InspectorRouteError> for BehaviorInspectorError {
+    fn from(source: InspectorRouteError) -> Self {
+        Self::Route(source)
+    }
+}
 
 const PLAY_INSPECTION_SESSION: &str = "Acacia.Editor.Inspection.Play.Session";
 const PLAY_INSPECT: &str = "Acacia.Editor.Inspection.Play.Inspect";
@@ -141,7 +183,7 @@ impl BehaviorInspection {
 
     /// Read the running session. Whatever an earlier session showed goes, so nothing on screen is
     /// older than the session in play.
-    pub fn refresh(&mut self, routes: InspectorRoutes<'_>) -> Result<(), String> {
+    pub fn refresh(&mut self, routes: InspectorRoutes<'_>) -> Result<(), BehaviorInspectorError> {
         let running = routes(PLAY_INSPECTION_SESSION, json!({}))?;
         let Some(session) = running["session"].as_str() else {
             self.forget(NOT_PLAYING.to_owned());
@@ -163,7 +205,11 @@ impl BehaviorInspection {
 
     /// Show the authored node of a row, if the row still describes the document and session it
     /// came from. A row that does not is refused, and the graph view stays where it is.
-    pub fn select(&mut self, row: &InspectorRow, routes: InspectorRoutes<'_>) -> Result<RowSelection, String> {
+    pub fn select(
+        &mut self,
+        row: &InspectorRow,
+        routes: InspectorRoutes<'_>,
+    ) -> Result<RowSelection, BehaviorInspectorError> {
         self.brain = Some(row.brain.clone());
         let selection = reveal(row, routes)?;
         self.notice = selection.notice().to_owned();
@@ -171,7 +217,7 @@ impl BehaviorInspection {
     }
 
     /// Move a condition on: live, then forced true, then forced false, then live again.
-    pub fn toggle_condition(&mut self, index: usize, routes: InspectorRoutes<'_>) -> Result<(), String> {
+    pub fn toggle_condition(&mut self, index: usize, routes: InspectorRoutes<'_>) -> Result<(), BehaviorInspectorError> {
         let Some(condition) = self.conditions.get(index).cloned() else {
             return Ok(());
         };
@@ -187,7 +233,8 @@ impl BehaviorInspection {
             leaf: condition.leaf,
             value,
         };
-        let command = typed_payload::encode(BEHAVIOR_COMMAND_PAYLOAD, &command).map_err(|error| error.to_string())?;
+        let command =
+            typed_payload::encode(BEHAVIOR_COMMAND_PAYLOAD, &command).map_err(BehaviorInspectorError::EncodeCommand)?;
         let answer = routes(
             PLAY_INSPECTION_COMMAND,
             json!({
@@ -211,16 +258,20 @@ impl BehaviorInspection {
         };
     }
 
-    fn read(&mut self, session: &str, answer: &Value) -> Result<(), String> {
+    fn read(&mut self, session: &str, answer: &Value) -> Result<(), BehaviorInspectorError> {
         let mut rows = Vec::new();
         let mut history = Vec::new();
         let mut brains = Vec::new();
         for record in answer["records"].as_array().into_iter().flatten() {
             let identity = Identity::of(session, record);
-            let payload = record["payload"].as_str().ok_or("A record has no payload")?;
-            let payload = STANDARD.decode(payload).map_err(|error| error.to_string())?;
-            let payload: BehaviorRecord =
-                typed_payload::decode(BEHAVIOR_RECORD_PAYLOAD, &payload).map_err(|error| error.to_string())?;
+            let payload = record["payload"]
+                .as_str()
+                .ok_or(BehaviorInspectorError::MissingPayload)?;
+            let payload = STANDARD
+                .decode(payload)
+                .map_err(BehaviorInspectorError::DecodeBase64)?;
+            let payload: BehaviorRecord = typed_payload::decode(BEHAVIOR_RECORD_PAYLOAD, &payload)
+                .map_err(BehaviorInspectorError::DecodeRecord)?;
             let (instance, text) = line(&payload);
             let row = identity.row(instance, text);
             match payload {
@@ -359,7 +410,7 @@ fn unavailable(answer: &Value) -> String {
         .to_owned()
 }
 
-fn reveal(row: &InspectorRow, routes: InspectorRoutes<'_>) -> Result<RowSelection, String> {
+fn reveal(row: &InspectorRow, routes: InspectorRoutes<'_>) -> Result<RowSelection, BehaviorInspectorError> {
     let (Some(graph), Some(revision), Some(node)) = (row.graph.as_deref(), row.revision, row.source_node.as_deref())
     else {
         return Ok(RowSelection::NoSource);
@@ -373,7 +424,7 @@ fn reveal(row: &InspectorRow, routes: InspectorRoutes<'_>) -> Result<RowSelectio
         return Ok(RowSelection::NoDocument);
     }
     let document: GraphDocument =
-        serde_json::from_value(found["document"].clone()).map_err(|error| error.to_string())?;
+        serde_json::from_value(found["document"].clone()).map_err(BehaviorInspectorError::DecodeDocument)?;
     if authored_revision(&document) != Some(revision) {
         return Ok(RowSelection::OldRevision);
     }

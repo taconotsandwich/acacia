@@ -348,7 +348,6 @@ pub(super) fn row(session: &EditorSession, node: NodeId, property: &str) -> Grap
     let selected = HashSet::from([GraphElementId::Node(node)]);
     GraphProjector::new(snapshot.schema.as_deref())
         .project(&snapshot.region_document(), &selected)
-        .unwrap()
         .properties
         .into_iter()
         .find(|row| row.owner == node.uuid() && row.property == field(property))

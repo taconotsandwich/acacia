@@ -18,7 +18,7 @@ use acacia_editor::presentation::{asset_structure::AssetStructurePanel, inspecto
 use acacia_editor::session::{AssetCreation, EditorSession};
 use acacia_editor_protocol::{EditorHostRequest, EditorHostValue};
 use acacia_graph::{GraphElementId, GraphNode, GraphValue, NodeId};
-use acacia_graph_editor::{BehaviorInspection, InspectorRow, RowSelection};
+use acacia_graph_editor::{BehaviorInspection, InspectorRouteError, InspectorRow, RowSelection};
 use serde_json::{Value, json};
 
 use super::behavior_graphs::{connect, enter, errors, imported, named, property_key, set_text};
@@ -86,12 +86,13 @@ fn play_child() -> PathBuf {
 }
 
 /// Answer the inspector as the window's editor context does, by dispatching each route.
-fn routed(request: EditorHostRequest, session: &mut EditorSession) -> Result<Value, String> {
+fn routed(request: EditorHostRequest, session: &mut EditorSession) -> Result<Value, InspectorRouteError> {
     let response = EditorHost::new().dispatch(session, request);
     if let Some(error) = response.error {
-        return Err(error.message);
+        return Err(InspectorRouteError::Invoke(error.message));
     }
-    serde_json::to_value(response.value.unwrap_or(EditorHostValue::Null)).map_err(|error| error.to_string())
+    serde_json::to_value(response.value.unwrap_or(EditorHostValue::Null))
+        .map_err(|error| InspectorRouteError::Invoke(error.to_string()))
 }
 
 fn request(route: &str, arguments: Value) -> EditorHostRequest {
@@ -307,12 +308,12 @@ _graph = "{}"
     let started = row(inspection.history(), "task_started MovingTree: Walk").clone();
 
     // Selecting a row stands the graph view where it was authored.
-    assert_eq!(inspection.select(&strike, &routes), Ok(RowSelection::Shown));
+    assert_eq!(inspection.select(&strike, &routes).unwrap(), RowSelection::Shown);
     assert_eq!(
         view().selection,
         BTreeSet::from([GraphElementId::Node(authored.strike)])
     );
-    assert_eq!(inspection.select(&started, &routes), Ok(RowSelection::Shown));
+    assert_eq!(inspection.select(&started, &routes).unwrap(), RowSelection::Shown);
     assert_eq!(view().selection, BTreeSet::from([GraphElementId::Node(authored.walk)]));
 
     // Forcing the condition takes the transition the brain's own answer never would.
@@ -336,7 +337,7 @@ _graph = "{}"
     // The other machine went on undisturbed.
     assert_eq!(row(inspection.rows(), "Walk running").execution, walk.execution);
 
-    assert_eq!(inspection.select(&attacking, &routes), Ok(RowSelection::Shown));
+    assert_eq!(inspection.select(&attacking, &routes).unwrap(), RowSelection::Shown);
     assert_eq!(view().region.last(), Some(&authored.gameplay));
     assert_eq!(
         view().selection,
@@ -356,14 +357,14 @@ _graph = "{}"
         );
     }
     let stood_at = view();
-    assert_eq!(inspection.select(&idle, &routes), Ok(RowSelection::OldRevision));
+    assert_eq!(inspection.select(&idle, &routes).unwrap(), RowSelection::OldRevision);
     assert_eq!(view().selection, stood_at.selection);
     {
         let mut session = services.session().borrow_mut();
         set_text(&mut session, authored.attacking, Keys::PROPERTY_NAME, "Attacking");
         imported(&session);
     }
-    assert_eq!(inspection.select(&idle, &routes), Ok(RowSelection::Shown));
+    assert_eq!(inspection.select(&idle, &routes).unwrap(), RowSelection::Shown);
 
     // A new session makes everything read from the old one stale, at the route and in the panel,
     // and starts clean: nothing it forced carries over.
@@ -384,7 +385,7 @@ _graph = "{}"
         );
         enter_paused(&mut session);
     }
-    assert_eq!(inspection.select(&idle, &routes), Ok(RowSelection::OldSession));
+    assert_eq!(inspection.select(&idle, &routes).unwrap(), RowSelection::OldSession);
     let stale = routes(
         PLAY_INSPECT,
         json!({ "session": old, "domain": BEHAVIOR_INSPECTION_DOMAIN }),

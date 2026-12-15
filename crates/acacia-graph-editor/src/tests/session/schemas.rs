@@ -9,7 +9,7 @@ use acacia_graph::{
 };
 
 use super::*;
-use crate::session::schemas::{GraphConnectionProposal, GraphSchemaHooks};
+use crate::session::schemas::{GraphConnectionProposal, GraphSchemaHookError, GraphSchemaHooks};
 use acacia_editor::session::AssetCreation;
 
 const DOMAIN: &str = "test.editor.graph";
@@ -184,7 +184,7 @@ impl GraphSchemaHooks for Wires {
         &self,
         graph: &GraphDocument,
         proposals: &[GraphConnectionProposal<'_>],
-    ) -> Result<Vec<ConnectionDecision>, String> {
+    ) -> Result<Vec<ConnectionDecision>, GraphSchemaHookError> {
         assert_eq!(graph.domain.key.as_str(), DOMAIN);
         self.batches.lock().unwrap().push(proposals.len());
         Ok(proposals
@@ -199,7 +199,7 @@ impl GraphSchemaHooks for Wires {
             .collect())
     }
 
-    fn validate(&self, _domain: &str, graph: &GraphDocument) -> Result<Vec<GraphDiagnostic>, String> {
+    fn validate(&self, _domain: &str, graph: &GraphDocument) -> Result<Vec<GraphDiagnostic>, GraphSchemaHookError> {
         let prints = graph.nodes.iter().any(|node| node.kind.key.as_str() == PRINT);
         Ok((!prints)
             .then(|| GraphDiagnostic::warning("wires.no_print", "nothing prints"))
@@ -217,12 +217,12 @@ impl GraphSchemaHooks for Unloaded {
         &self,
         _graph: &GraphDocument,
         _proposals: &[GraphConnectionProposal<'_>],
-    ) -> Result<Vec<ConnectionDecision>, String> {
-        Err("its code has unloaded".into())
+    ) -> Result<Vec<ConnectionDecision>, GraphSchemaHookError> {
+        Err(GraphSchemaHookError::EditorCall("its code has unloaded".into()))
     }
 
-    fn validate(&self, _domain: &str, _graph: &GraphDocument) -> Result<Vec<GraphDiagnostic>, String> {
-        Err("its code has unloaded".into())
+    fn validate(&self, _domain: &str, _graph: &GraphDocument) -> Result<Vec<GraphDiagnostic>, GraphSchemaHookError> {
+        Err(GraphSchemaHookError::EditorCall("its code has unloaded".into()))
     }
 }
 

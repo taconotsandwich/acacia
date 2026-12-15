@@ -64,9 +64,7 @@ fn midpoint(wire: &GraphWireProjection) -> [f32; 2] {
 fn parallel_wires_fan_apart_and_each_takes_its_own_press() {
     let (a, b) = (node([0.0, 0.0]), node([600.0, 0.0]));
     let edges = vec![transition(&a, &b), transition(&a, &b), transition(&a, &b)];
-    let projection = GraphProjector::default()
-        .project(&graph(vec![a, b], edges), &HashSet::new())
-        .unwrap();
+    let projection = GraphProjector::default().project(&graph(vec![a, b], edges), &HashSet::new());
     let paths = projection
         .wires
         .iter()
@@ -83,9 +81,7 @@ fn parallel_wires_fan_apart_and_each_takes_its_own_press() {
 fn a_lone_wire_keeps_the_plain_curve_a_drawn_wire_runs() {
     let (a, b) = (node([0.0, 0.0]), node([600.0, 0.0]));
     let edges = vec![transition(&a, &b)];
-    let projection = GraphProjector::default()
-        .project(&graph(vec![a, b], edges), &HashSet::new())
-        .unwrap();
+    let projection = GraphProjector::default().project(&graph(vec![a, b], edges), &HashSet::new());
     let wire = &projection.wires[0];
     assert_eq!(wire.path, graph_wire_segment(wire.start, wire.end));
 }
@@ -95,9 +91,7 @@ fn a_wire_to_its_own_node_loops_above_it_and_takes_a_press_there() {
     let state = node([0.0, 300.0]);
     let id = state.id;
     let edges = vec![transition(&state, &state), transition(&state, &state)];
-    let projection = GraphProjector::default()
-        .project(&graph(vec![state], edges), &HashSet::new())
-        .unwrap();
+    let projection = GraphProjector::default().project(&graph(vec![state], edges), &HashSet::new());
     let top = projection.element_rects[&GraphElementId::Node(id)].y;
     let mut heights = Vec::new();
     for wire in &projection.wires {
@@ -146,12 +140,12 @@ fn a_selected_edge_shows_the_fields_its_schema_declares_on_a_card_of_its_own() {
     };
     let projector = GraphProjector::new(Some(&schema));
 
-    let bare = projector.project(&source, &HashSet::new()).unwrap();
+    let bare = projector.project(&source, &HashSet::new());
     assert!(bare.edge_panels.is_empty());
     assert!(bare.properties.iter().all(|row| row.owner != id.uuid()));
 
     let selected = HashSet::from([GraphElementId::Edge(id)]);
-    let projection = projector.project(&source, &selected).unwrap();
+    let projection = projector.project(&source, &selected);
     let [card] = projection.edge_panels.as_slice() else {
         panic!("one selected edge shows one card");
     };
@@ -170,13 +164,13 @@ fn a_selected_edge_shows_the_fields_its_schema_declares_on_a_card_of_its_own() {
     // Either wire's card leaves both wires free to take presses.
     for edge in [id, other_id] {
         let selected = HashSet::from([GraphElementId::Edge(edge)]);
-        let projection = projector.project(&source, &selected).unwrap();
+        let projection = projector.project(&source, &selected);
         let card = projection.edge_panels[0].rect;
         assert!(projection.wires.iter().all(|wire| midpoint(wire)[1] < card.y));
     }
 
     // An edge kind with nothing to edit shows no card.
-    let plain = GraphProjector::default().project(&source, &selected).unwrap();
+    let plain = GraphProjector::default().project(&source, &selected);
     assert!(plain.edge_panels.is_empty());
 }
 
@@ -192,7 +186,7 @@ fn an_ordered_child_shows_its_rank_and_a_child_without_order_does_not() {
     let (first, second, loose) = (child(Some(5), 0.0), child(Some(9), 200.0), child(None, 400.0));
     let (first_id, second_id, loose_id) = (first.id, second.id, loose.id);
     let source = graph(vec![parent, second, first, loose], Vec::new());
-    let projection = GraphProjector::default().project(&source, &HashSet::new()).unwrap();
+    let projection = GraphProjector::default().project(&source, &HashSet::new());
     let title = |id: NodeId| {
         projection
             .nodes

@@ -17,7 +17,7 @@ use acacia_editor::host::EditorHost;
 use acacia_editor::session::EditorSession;
 use acacia_editor_protocol::{EditorHostRequest, EditorHostValue};
 use acacia_graph::{GraphElementId, GraphSourceDocument};
-use acacia_graph_editor::{AnimationInspection, AnimationRow, EntrySelection};
+use acacia_graph_editor::{AnimationInspection, AnimationRow, EntrySelection, InspectorRouteError};
 use serde_json::Value;
 
 use super::graph_schemas::{GRAPH_EDITOR, services};
@@ -74,7 +74,7 @@ fn the_inspector_opens_on_the_document_its_package_embeds() {
 }
 
 /// Answer the inspector as the window's editor context does, by dispatching each route.
-pub(super) fn routed(route: &str, arguments: Value, session: &mut EditorSession) -> Result<Value, String> {
+pub(super) fn routed(route: &str, arguments: Value, session: &mut EditorSession) -> Result<Value, InspectorRouteError> {
     let Value::Object(fields) = arguments else {
         panic!("route arguments are an object");
     };
@@ -85,9 +85,10 @@ pub(super) fn routed(route: &str, arguments: Value, session: &mut EditorSession)
         });
     let response = EditorHost::new().dispatch(session, request);
     if let Some(error) = response.error {
-        return Err(error.message);
+        return Err(InspectorRouteError::Invoke(error.message));
     }
-    serde_json::to_value(response.value.unwrap_or(EditorHostValue::Null)).map_err(|error| error.to_string())
+    serde_json::to_value(response.value.unwrap_or(EditorHostValue::Null))
+        .map_err(|error| InspectorRouteError::Invoke(error.to_string()))
 }
 
 /// A project's rig and the authored graph that plays its clip, both through their real imports.
@@ -214,26 +215,26 @@ fn a_preview_answers_the_inspector_and_its_rows_lead_to_what_was_authored() {
     row(inspection.history(), ": Idle to Jump");
 
     // Selecting a row stands the graph view where it was authored.
-    assert_eq!(inspection.select(&playback, &routes), Ok(EntrySelection::Shown));
+    assert_eq!(inspection.select(&playback, &routes).unwrap(), EntrySelection::Shown);
     assert_eq!(
         selection(),
         BTreeSet::from([GraphElementId::Node(imported.authored.jump)])
     );
     let node = row(inspection.pose_graph(), "node ").clone();
-    assert_eq!(inspection.select(&node, &routes), Ok(EntrySelection::Shown));
+    assert_eq!(inspection.select(&node, &routes).unwrap(), EntrySelection::Shown);
     assert_eq!(selection(), BTreeSet::from([imported.node_of(&node)]));
 
     // A row of nothing authored stays where it is.
     let speed = row(inspection.pose_graph(), "speed ").clone();
-    assert_eq!(inspection.select(&speed, &routes), Ok(EntrySelection::NoTarget));
+    assert_eq!(inspection.select(&speed, &routes).unwrap(), EntrySelection::NoTarget);
 
     // A clip it blends leads to the clip.
     let blended = row(inspection.blending(), &format!("clip {clip}")).clone();
-    assert_eq!(inspection.select(&blended, &routes), Ok(EntrySelection::Shown));
+    assert_eq!(inspection.select(&blended, &routes).unwrap(), EntrySelection::Shown);
     assert_eq!(selected_asset(), imported.clip.to_string());
 
     // Going back to a node opens its graph again.
-    assert_eq!(inspection.select(&node, &routes), Ok(EntrySelection::Shown));
+    assert_eq!(inspection.select(&node, &routes).unwrap(), EntrySelection::Shown);
     assert_eq!(selection(), BTreeSet::from([imported.node_of(&node)]));
 
     // An edit ends the preview, so what it showed leads nowhere. The window says why.
@@ -243,7 +244,7 @@ fn a_preview_answers_the_inspector_and_its_rows_lead_to_what_was_authored() {
         Some(asset_value(imported.skeleton)),
     );
     assert!(edited.is_success(), "{edited:?}");
-    assert_eq!(inspection.select(&playback, &routes), Ok(EntrySelection::OldSession));
+    assert_eq!(inspection.select(&playback, &routes).unwrap(), EntrySelection::OldSession);
     assert_eq!(inspection.notice(), "This entry is from a session that has ended.");
     inspection.refresh(&routes).unwrap();
     assert_eq!(inspection.status(), NOTHING);
@@ -273,13 +274,13 @@ fn closing_the_preview_from_the_inspector_ends_it() {
     inspection.close_preview(&routes).unwrap();
 
     assert_eq!(inspection.status(), NOTHING);
-    assert_eq!(inspection.select(&held, &routes), Ok(EntrySelection::OldSession));
+    assert_eq!(inspection.select(&held, &routes).unwrap(), EntrySelection::OldSession);
     assert!(services.session().borrow().preview_owners().is_empty());
 
     // Another preview of the same graph is not the one the row was read from.
     inspection.open_preview(&routes).unwrap();
     assert!(inspection.status().starts_with("Previewing"));
-    assert_eq!(inspection.select(&held, &routes), Ok(EntrySelection::OldSession));
+    assert_eq!(inspection.select(&held, &routes).unwrap(), EntrySelection::OldSession);
 }
 
 #[cfg(any(feature = "inspection-test-support", feature = "acacia-behavior"))]

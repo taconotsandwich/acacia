@@ -17,13 +17,13 @@ use super::fixture::open_graph_pan_fixture;
 /// sync feeds `reconcile_graph_origin_shift`).
 fn graph_projection_origin(session: &EditorSession) -> [f32; 2] {
     let snapshot = session.graphs().graph_snapshot().unwrap();
-    project_graph_snapshot(&snapshot).unwrap().origin
+    project_graph_snapshot(&snapshot).origin
 }
 
 /// The surface-space rect of `node` in the current projection.
 fn graph_node_rect(session: &EditorSession, node: acacia_graph::NodeId) -> (f32, f32) {
     let snapshot = session.graphs().graph_snapshot().unwrap();
-    let projection = project_graph_snapshot(&snapshot).unwrap();
+    let projection = project_graph_snapshot(&snapshot);
     let rect = projection
         .nodes
         .into_iter()
@@ -175,7 +175,7 @@ fn graph_panel_prepares_content_and_clears_geometry_without_losing_view_preferen
     let surface = GraphSurfaceState::new();
     surface.set_snap_enabled(false);
     surface.set_minimap_visible(false);
-    let panel = surface.project_session(&mut session).unwrap().unwrap();
+    let panel = surface.project_session(&mut session).unwrap();
     assert_eq!(panel.name, "panel-view.acaciadata");
     assert!(panel.content.width > 0.0);
     assert!(panel.content.height > 0.0);
@@ -188,10 +188,10 @@ fn graph_panel_prepares_content_and_clears_geometry_without_losing_view_preferen
             .position,
         desired
     );
-    let again = surface.project_session(&mut session).unwrap().unwrap();
+    let again = surface.project_session(&mut session).unwrap();
     assert_eq!(again.pan, before.pan);
     session.clear_selection();
-    assert!(surface.project_session(&mut session).unwrap().is_none());
+    assert!(surface.project_session(&mut session).is_none());
     assert!(surface.selectable_elements().is_empty());
     assert!(surface.ranked_create_options("").is_empty());
     assert!(!surface.view().snap_enabled);
@@ -202,12 +202,12 @@ fn graph_panel_prepares_content_and_clears_geometry_without_losing_view_preferen
 fn port_gesture_connects_cancels_and_rejects_missing_ports() {
     let (mut session, _temp, _, _) = open_graph_pan_fixture("ports", [0.0, 0.0], [240.0, 160.0]);
     let surface = GraphSurfaceState::new();
-    surface.project_session(&mut session).unwrap();
+    surface.project_session(&mut session);
     let graph = session.graphs().graph_snapshot().unwrap().document;
     let output = graph.nodes[0].ports[1].id.to_string();
     let input = graph.nodes[1].ports[0].id.to_string();
     assert!(surface.select_port(&mut session, &output).is_success());
-    surface.project_session(&mut session).unwrap();
+    surface.project_session(&mut session);
     assert_eq!(surface.view().pending_port, output);
     assert!(!surface.select_port(&mut session, "missing").is_success());
     assert_eq!(surface.view().pending_port, output);
@@ -222,7 +222,7 @@ fn port_gesture_connects_cancels_and_rejects_missing_ports() {
     let result = surface.select_port(&mut session, &input);
     assert!(result.is_success(), "{result:?}");
     session.clear_selection();
-    surface.project_session(&mut session).unwrap();
+    surface.project_session(&mut session);
     assert!(surface.view().pending_port.is_empty());
 }
 
@@ -230,7 +230,7 @@ fn port_gesture_connects_cancels_and_rejects_missing_ports() {
 fn paste_at_maps_surface_point_by_subtracting_projection_origin() {
     let (mut session, _temp, _, _) = open_graph_pan_fixture("paste", [100.0, 100.0], [500.0, 400.0]);
     let surface = GraphSurfaceState::new();
-    surface.project_session(&mut session).unwrap();
+    surface.project_session(&mut session);
     let origin = surface.origin();
     assert_ne!(origin, [0.0, 0.0]);
     let first_id = session.graphs().graph_snapshot().unwrap().document.nodes[0].id;
