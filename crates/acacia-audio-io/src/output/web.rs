@@ -329,7 +329,10 @@ impl WebOutput {
             let selection = self.selection.as_ref().ok_or("browser selection is unavailable")?;
             let (device, name) = selection.recovery_target();
             selection.retire();
-            let format = self.output.reopen_web(&self.config).map_err(|error| error.to_string())?;
+            let format = self
+                .output
+                .reopen_web(&self.config)
+                .map_err(|error| error.to_string())?;
             let stream = self.output._stream.as_ref().expect("opened browser stream").stream();
             let selection = selection::Selection::new(
                 stream.context().clone(),
