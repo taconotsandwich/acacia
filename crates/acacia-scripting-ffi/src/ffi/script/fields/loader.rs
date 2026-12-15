@@ -146,7 +146,7 @@ pub(in crate::ffi::script) fn commit_registration_with_installed_field_map(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_script_field_map_load(path_ptr: *const u8, path_len: i32) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if path_ptr.is_null() || path_len < 0 {
             abort_registration_set();
             set_last_error("invalid path pointer or length");
@@ -154,7 +154,7 @@ pub unsafe extern "C" fn acacia_script_field_map_load(path_ptr: *const u8, path_
         }
 
         // SAFETY: `# Safety` guarantees `path_ptr` points to `path_len` readable bytes for this call.
-        let path_str = match unsafe { acacia_scripting_core::abi::utf8(path_ptr, path_len) } {
+        let path_str = match unsafe { acacia_ffi_abi::utf8(path_ptr, path_len) } {
             Ok(s) => s,
             Err(_) => {
                 abort_registration_set();

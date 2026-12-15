@@ -122,8 +122,8 @@ fn managed_shutdown_releases_world_context_and_allows_another_session() {
 
 #[cfg(not(target_arch = "wasm32"))]
 fn gameplay_zone_binding_status(world: &mut acacia_ecs::World) -> acacia_script_cs::StatusCode {
+    use acacia_ffi_abi::Out;
     use acacia_script_cs::ffi::zone_schema::{acacia_zone_registry_bind, acacia_zone_type_release};
-    use acacia_scripting_core::abi::Out;
 
     acacia_script_cs::ffi::world_ptr::enter_world(world, |_| {
         let name = b"acacia.tests.GameplayShutdownOverride";

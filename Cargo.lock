@@ -5107,6 +5107,7 @@ dependencies = [
  "acacia-ecs",
  "acacia-environment3d-ffi",
  "acacia-events",
+ "acacia-ffi-abi",
  "acacia-gizmos-ffi",
  "acacia-http-server-ffi",
  "acacia-input-ffi",

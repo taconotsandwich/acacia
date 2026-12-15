@@ -11,7 +11,7 @@ pub extern "C" fn acacia_script_register_network_contract(
     script_type: FfiScriptTypeId,
     network_type: u64,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         match write_resource_optional::<ScriptTypeMap, _>(|types| {
             types.register_network_contract(
                 acacia_scripting_core::ScriptTypeId::from_raw_unchecked(script_type.0),
@@ -39,7 +39,7 @@ pub extern "C" fn acacia_script_register_rpc(
     require_owner: u8,
     predict: u8,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let direction = match direction {
             0 => ScriptRpcDirection::Server,
             1 => ScriptRpcDirection::Client,

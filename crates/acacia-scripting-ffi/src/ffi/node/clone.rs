@@ -1,4 +1,4 @@
-use acacia_scripting_core::abi::{ArgError, Out};
+use acacia_ffi_abi::{ArgError, Out};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::report;
@@ -32,7 +32,7 @@ pub extern "C" fn acacia_node_clone(
     has_transform_3d: u8,
     out_entity: Out<'_, acacia_scripting_core::FfiEntity>,
 ) -> acacia_scripting_core::StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         use acacia_core::Entity;
         use acacia_scripting_core::{FfiEntity, StatusCode};
 

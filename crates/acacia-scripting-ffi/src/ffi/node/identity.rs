@@ -1,4 +1,4 @@
-use acacia_scripting_core::abi::{ArgError, IdOut, Out};
+use acacia_ffi_abi::{ArgError, IdOut, Out};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
 use acacia_scripting_core::report;
@@ -13,7 +13,7 @@ use acacia_scripting_core::{FfiBool, FfiEntity, StatusCode};
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_node_create_with_dimension(dimension: u8) -> FfiEntity {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let Some(dimension) = acacia_node::NodeDimension::from_u8(dimension) else {
             set_last_error(&format!("invalid node dimension code: {dimension}"));
             return FfiEntity(0);
@@ -37,7 +37,7 @@ pub extern "C" fn acacia_node_create_with_dimension(dimension: u8) -> FfiEntity 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_node_get_dimension(entity: FfiEntity, out_dimension: Out<'_, u8>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out_dimension.is_null() {
             return report("out_dimension", ArgError::Null { len: None });
         }
@@ -73,7 +73,7 @@ pub extern "C" fn acacia_node_get_dimension(entity: FfiEntity, out_dimension: Ou
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_node_is_node(entity: FfiEntity) -> FfiBool {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         match with_world(|world| {
             let entity = acacia_core::Entity::from(entity);
             FfiBool::from(acacia_node::is_node_entity(world, entity))
@@ -88,7 +88,7 @@ pub extern "C" fn acacia_node_is_node(entity: FfiEntity) -> FfiBool {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_node_is_loaded_root(entity: FfiEntity) -> FfiBool {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         match with_world(|world| {
             let entity = acacia_core::Entity::from(entity);
             FfiBool::from(acacia_node::loaded_node_id_for_root(world, entity).is_some())
@@ -103,7 +103,7 @@ pub extern "C" fn acacia_node_is_loaded_root(entity: FfiEntity) -> FfiBool {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_node_get_loaded_root_id(entity: FfiEntity, out_node_id: IdOut<'_>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out_node_id.is_null() {
             return report("out_node_id", ArgError::Null { len: None });
         }
@@ -140,7 +140,7 @@ pub extern "C" fn acacia_node_get_loaded_root_id(entity: FfiEntity, out_node_id:
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_node_get_id(entity: FfiEntity, out_node_id: IdOut<'_>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out_node_id.is_null() {
             return report("out_node_id", ArgError::Null { len: None });
         }

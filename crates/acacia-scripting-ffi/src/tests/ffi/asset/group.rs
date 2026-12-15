@@ -1,10 +1,10 @@
 use acacia_core::{AssetId, PackCompression};
 use acacia_ecs::World;
+use acacia_ffi_abi::Out;
 use acacia_loader::AssetServer;
 use acacia_loader::binary_catalog::BinaryCatalog;
 use acacia_loader::catalog::{CatalogEntry, GroupDescriptor, GroupId};
 use acacia_scripting_core::StatusCode;
-use acacia_scripting_core::abi::Out;
 
 use super::support::with_bound_world;
 
@@ -14,7 +14,7 @@ use crate::ffi::asset::{
     acacia_asset_group_is_complete, acacia_asset_group_loaded_count, acacia_asset_group_total_count,
     acacia_asset_load_group, acacia_asset_load_label, acacia_asset_preload,
 };
-use acacia_scripting_core::abi::out_value;
+use acacia_ffi_abi::out_value;
 
 /// Call the by-label load entry point for `label`.
 fn load_label(label: &str, out: Out<'_, u64>) -> StatusCode {

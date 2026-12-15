@@ -1,7 +1,7 @@
 //! Rust script method tables for the managed timeline binder: name lookup and
 //! invoke over the world's [`NativeScriptMethods`].
 
-use acacia_scripting_core::abi::{Out, utf8};
+use acacia_ffi_abi::{Out, utf8};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world, write_world};
 use acacia_scripting_core::native_script_methods::{NativeMethodFailure, NativeScriptMethods, ScriptMethodMatch};
@@ -31,7 +31,7 @@ pub unsafe extern "C" fn acacia_native_script_method_lookup(
     mut out_script_type: Out<'_, u64>,
     mut out_has_method: Out<'_, u8>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         out_match.reborrow().write(ScriptMethodMatch::None as u32);
         out_script_type.reborrow().write(0);
         out_has_method.reborrow().write(0);
@@ -76,7 +76,7 @@ pub unsafe extern "C" fn acacia_native_script_invoke_method(
     method_ptr: *const u8,
     method_len: i32,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: C# passes `method_ptr` as `method_len` readable UTF-8 bytes.
         let method = match unsafe { utf8(method_ptr, method_len) } {
             Ok(name) => name,

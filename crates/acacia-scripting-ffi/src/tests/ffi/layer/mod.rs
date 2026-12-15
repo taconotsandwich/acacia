@@ -1,6 +1,6 @@
 use super::*;
 use acacia_ecs::World;
-use acacia_scripting_core::abi::Out;
+use acacia_ffi_abi::Out;
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 

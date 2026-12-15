@@ -664,6 +664,7 @@ acacia-post = { path = "../acacia-post", optional = true }
 acacia-render = { path = "../acacia-render", optional = true }
 acacia-shader = { path = "../acacia-shader", optional = true }
 acacia-script-cs = { path = "../acacia-script-cs", optional = true }
+acacia-ffi-abi = { path = "../acacia-ffi-abi" }
 acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, features = ["std"], optional = true }
 acacia-script-fields = { path = "../acacia-script-fields", default-features = false, features = ["std"], optional = true }
 acacia-script-time = { path = "../acacia-script-time", default-features = false, features = ["std", "host-time"], optional = true }
@@ -758,9 +759,6 @@ tempfile.workspace = true
 
 [lints]
 workspace = true
-
-[target.'cfg(all(windows, target_env = "msvc"))'.dependencies]
-acacia-ffi-abi = { path = "../acacia-ffi-abi" }
 
 [[test]]
 name = "persistence_interop"

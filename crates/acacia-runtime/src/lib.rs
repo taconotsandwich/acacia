@@ -469,7 +469,7 @@ fn process_overrides() -> EnvOverrides {
 #[unsafe(no_mangle)]
 #[cfg(not(target_arch = "wasm32"))]
 pub extern "C" fn acacia_runtime_entry() -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         init_logging();
         match run_headless_once(AppBoot::default().overrides(process_overrides())) {
             Ok(exit_code) => exit_code,
@@ -485,7 +485,7 @@ pub extern "C" fn acacia_runtime_entry() -> i32 {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_runtime_run_native() -> i32 {
-    acacia_scripting_core::abi::guard(|| match run_native(AppBoot::default().overrides(process_overrides())) {
+    acacia_ffi_abi::guard(|| match run_native(AppBoot::default().overrides(process_overrides())) {
         Ok(exit_code) => exit_code,
         Err(error) => {
             tracing::error!("acacia runtime failed: {error}");

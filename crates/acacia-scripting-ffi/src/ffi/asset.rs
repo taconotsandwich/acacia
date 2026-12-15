@@ -1,7 +1,7 @@
 use acacia_core::AssetId;
 use acacia_ecs::World;
 
-use acacia_scripting_core::abi::{IdIn, required};
+use acacia_ffi_abi::{IdIn, required};
 use acacia_scripting_core::assets::AssetOpError;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world, write_world};

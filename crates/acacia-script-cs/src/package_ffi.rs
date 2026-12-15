@@ -74,8 +74,8 @@ pub fn register() {
 /// [`crate::ScriptingPlugin`]. The managed engine tests load the runtime
 /// library without building an app, so they call this once on load.
 #[cfg(feature = "test-fixtures")]
-#[cfg_attr(all(windows, target_env = "msvc"), acacia_scripting_core::abi::native_export)]
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_test_package_ffi_register() {
-    acacia_scripting_core::abi::guard(register);
+    acacia_ffi_abi::guard(register);
 }

@@ -5,7 +5,7 @@ use crate::ffi::asset::{
     acacia_asset_dependency_count_ref, acacia_asset_dependency_ref, acacia_asset_handle_error, acacia_asset_load_label,
     acacia_asset_unload_label,
 };
-use acacia_scripting_core::abi::{Out, out_value};
+use acacia_ffi_abi::{Out, out_value};
 
 /// A null label that claims bytes used to be read as a slice; it is now
 /// refused with the export's old failure value and names the argument.

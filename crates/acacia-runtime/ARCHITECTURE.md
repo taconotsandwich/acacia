@@ -88,11 +88,11 @@ an app that recorded a `StartupFailure` and returns the error.
 
 ## Dependencies
 
-- The core tier (`acacia-app`, `acacia-ecs`, `acacia-node`,
-  `acacia-loader`, ...); per package feature, the crates whose plugins it
-  adds (and `acacia-video-vulkan` on Linux); `acacia-script-cs`,
-  `acacia-script-rs`, `acacia-dylib`; `acacia-window` and `acacia-winit`
-  under `internal-window`.
+- The core tier (`acacia-app`, `acacia-ecs`, `acacia-ffi-abi`,
+  `acacia-node`, `acacia-loader`, ...); per package feature, the crates
+  whose plugins it adds (and `acacia-video-vulkan` on Linux);
+  `acacia-script-cs`, `acacia-script-rs`, `acacia-dylib`; `acacia-window`
+  and `acacia-winit` under `internal-window`.
 - Dependents: `acacia-runtime-cdylib`, `acacia-play-child`, `acacia-test-host`,
   `acacia-editor-runtime`, `acacia-editor-host`, `acacia-editor-app` and
   `acacia-launcher-app`; editor crates, most in tests.

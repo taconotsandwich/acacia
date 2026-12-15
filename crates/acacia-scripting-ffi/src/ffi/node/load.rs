@@ -1,5 +1,5 @@
+use acacia_ffi_abi::{ArgError, IdIn, IdOut, Out, SyncHandleTable, out_slice, required, utf8};
 use acacia_node::{NodeError, NodeLoadOperation};
-use acacia_scripting_core::abi::{ArgError, IdIn, IdOut, Out, SyncHandleTable, out_slice, required, utf8};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::report;
@@ -25,7 +25,7 @@ pub unsafe extern "C" fn acacia_node_load(
     out_root_entity: Out<'_, FfiEntity>,
     out_node_id: IdOut<'_>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: C# passes `path_ptr` as `path_len` readable bytes.
         let path_str = match unsafe { utf8(path_ptr, path_len) } {
             Ok(path) => path,
@@ -93,7 +93,7 @@ pub unsafe extern "C" fn acacia_node_load(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_node_load_async(path_ptr: *const u8, path_len: i32) -> u64 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: C# passes `path_ptr` as `path_len` readable bytes.
         let path_str = match unsafe { utf8(path_ptr, path_len) } {
             Ok(path) => path,
@@ -125,7 +125,7 @@ pub unsafe extern "C" fn acacia_node_load_async(path_ptr: *const u8, path_len: i
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_node_unload(node_id_ptr: IdIn<'_>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let node_id_ptr = match required(node_id_ptr) {
             Ok(bytes) => bytes,
             Err(err) => return report("node_id_ptr", err),
@@ -156,7 +156,7 @@ pub extern "C" fn acacia_node_unload(node_id_ptr: IdIn<'_>) -> StatusCode {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_node_get_loaded_count() -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         with_world_mut(|world| {
             let manager = world.resource::<acacia_node::LoadedNodeRegistry>();
             manager.loaded_nodes().len() as i32
@@ -175,7 +175,7 @@ pub extern "C" fn acacia_node_get_loaded_count() -> i32 {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_node_get_loaded_ids(out_buf: *mut u8, buf_capacity: i32) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: C# passes `out_buf` as `buf_capacity` writable bytes.
         let out = match unsafe { out_slice(out_buf, buf_capacity) } {
             Ok(out) => out,
@@ -209,7 +209,7 @@ pub unsafe extern "C" fn acacia_node_get_loaded_ids(out_buf: *mut u8, buf_capaci
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_node_load_get_node_id(handle: u64, out: IdOut<'_>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out.is_null() {
             return report("out", ArgError::Null { len: None });
         }
@@ -235,7 +235,7 @@ pub extern "C" fn acacia_node_load_get_node_id(handle: u64, out: IdOut<'_>) -> S
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_node_load_get_root(node_id_ptr: IdIn<'_>, out_root_entity: Out<'_, FfiEntity>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let node_id_ptr = match required(node_id_ptr) {
             Ok(bytes) => bytes,
             Err(err) => return report("node_id_ptr", err),
@@ -274,7 +274,7 @@ pub extern "C" fn acacia_node_load_get_root(node_id_ptr: IdIn<'_>, out_root_enti
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_node_load_progress(handle: u64) -> f32 {
-    acacia_scripting_core::abi::guard(|| NODE_LOAD_OPS.with(handle, NodeLoadOperation::progress).unwrap_or(0.0))
+    acacia_ffi_abi::guard(|| NODE_LOAD_OPS.with(handle, NodeLoadOperation::progress).unwrap_or(0.0))
 }
 
 /// Check if a node load operation is ready for activation.
@@ -282,7 +282,7 @@ pub extern "C" fn acacia_node_load_progress(handle: u64) -> f32 {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_node_load_is_ready(handle: u64) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         NODE_LOAD_OPS
             .with(handle, |op| if op.is_ready() { 1 } else { 0 })
             .unwrap_or(0)
@@ -294,7 +294,7 @@ pub extern "C" fn acacia_node_load_is_ready(handle: u64) -> i32 {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_node_load_is_complete(handle: u64) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         NODE_LOAD_OPS
             .with(handle, |op| if op.is_complete() { 1 } else { 0 })
             .unwrap_or(0)
@@ -306,7 +306,7 @@ pub extern "C" fn acacia_node_load_is_complete(handle: u64) -> i32 {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_node_load_allow_activation(handle: u64) -> StatusCode {
-    acacia_scripting_core::abi::guard(
+    acacia_ffi_abi::guard(
         || match NODE_LOAD_OPS.with(handle, NodeLoadOperation::allow_activation) {
             Some(true) => StatusCode::Ok,
             Some(false) => {
@@ -326,7 +326,7 @@ pub extern "C" fn acacia_node_load_allow_activation(handle: u64) -> StatusCode {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_node_load_cancel(handle: u64) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| match NODE_LOAD_OPS.remove(handle) {
+    acacia_ffi_abi::guard(|| match NODE_LOAD_OPS.remove(handle) {
         Some(op) => {
             op.cancel();
             StatusCode::Ok
@@ -342,7 +342,7 @@ pub extern "C" fn acacia_node_load_cancel(handle: u64) -> StatusCode {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_node_load_dispose(handle: u64) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| match NODE_LOAD_OPS.remove(handle) {
+    acacia_ffi_abi::guard(|| match NODE_LOAD_OPS.remove(handle) {
         Some(_) => StatusCode::Ok,
         None => {
             set_last_error("invalid node load operation handle");

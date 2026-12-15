@@ -1,4 +1,4 @@
-use acacia_scripting_core::abi::{guard, utf8};
+use acacia_ffi_abi::{guard, utf8};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::{StatusCode, report};
 

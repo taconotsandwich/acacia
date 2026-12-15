@@ -1,6 +1,6 @@
 use acacia_ecs::tags::Name;
 use acacia_ecs::{ActivityPolicyKind, Parent};
-use acacia_scripting_core::abi::{ArgError, IdIn, Out, query_out_slice, required, utf8};
+use acacia_ffi_abi::{ArgError, IdIn, Out, query_out_slice, required, utf8};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::read_world as with_world;
 use acacia_scripting_core::report;
@@ -20,7 +20,7 @@ use super::{parse_node_id, require_non_blank};
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_node_find_by_name(name_ptr: *const u8, name_len: i32, activity: u8) -> FfiEntity {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: C# passes `name_ptr` as `name_len` readable bytes.
         let name = match unsafe { utf8(name_ptr, name_len) } {
             Ok(name) => name,
@@ -63,7 +63,7 @@ pub unsafe extern "C" fn acacia_node_find_by_name(name_ptr: *const u8, name_len:
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_node_find_by_id(node_id_ptr: IdIn<'_>, out_entity: Out<'_, FfiEntity>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let node_id_ptr = match required(node_id_ptr) {
             Ok(bytes) => bytes,
             Err(err) => return report("node_id_ptr", err),
@@ -102,7 +102,7 @@ pub extern "C" fn acacia_node_find_by_id(node_id_ptr: IdIn<'_>, out_entity: Out<
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_node_get_root_count() -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         with_world(|world| {
             world
                 .entities()
@@ -126,7 +126,7 @@ pub extern "C" fn acacia_node_get_root_count() -> i32 {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_node_get_roots(out_buf: *mut FfiEntity, buf_len: i32) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: C# passes `out_buf` as `buf_len` writable entity slots, or null to count roots.
         let out = match unsafe { query_out_slice(out_buf, buf_len) } {
             Ok(out) => out,

@@ -3,7 +3,7 @@ use acacia_loader::AssetServer;
 use acacia_loader::handle::UntypedHandle;
 use glam::{Quat, Vec2, Vec3};
 
-use acacia_scripting_core::abi::{ArgError, IdIn, Out, required};
+use acacia_ffi_abi::{ArgError, IdIn, Out, required};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_resource_optional, write_world as with_world_mut};
 use acacia_scripting_core::script_commands::{DeferredWorldScope, flush_core_commands, is_deferred};
@@ -16,7 +16,7 @@ use crate::script_spawn::{enqueue_node_asset, loaded_node_asset};
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_node_asset_load_ref(asset_id_ptr: IdIn<'_>) -> u64 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let bytes = match required(asset_id_ptr) {
             Ok(bytes) => bytes,
             Err(err) => {
@@ -48,7 +48,7 @@ pub extern "C" fn acacia_node_asset_load_ref(asset_id_ptr: IdIn<'_>) -> u64 {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_node_asset_unload(handle: u64) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if handle == 0 {
             set_last_error("invalid node asset handle");
             return StatusCode::InvalidArgument;
@@ -67,7 +67,7 @@ pub extern "C" fn acacia_node_asset_unload(handle: u64) -> StatusCode {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_node_asset_root_dimension(handle: u64, out_dimension: Out<'_, u8>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out_dimension.is_null() {
             return report("out_dimension", ArgError::Null { len: None });
         }
@@ -98,7 +98,7 @@ pub extern "C" fn acacia_node_asset_root_dimension(handle: u64, out_dimension: O
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_node_asset_instantiate(handle: u64, options: FfiNodeSpawnOptions) -> FfiEntity {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let placement = match options.placement {
             0 => None,
             1 => Some(SpawnPlacement::D2(NodePose2D::new(

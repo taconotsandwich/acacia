@@ -10,7 +10,7 @@ const RENDER_LAYERS_KEY: &str = "acacia.entity.render_layers";
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_entity_get_render_layers(entity: FfiEntity) -> u32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let entity = entity.into();
         script_commands::overlay_get_value::<u32>(entity, RENDER_LAYERS_KEY)
             .unwrap_or_else(|| read_component::<acacia_ecs::RenderLayers, _>(entity, |layers| layers.0).unwrap_or(1))
@@ -20,7 +20,7 @@ pub extern "C" fn acacia_entity_get_render_layers(entity: FfiEntity) -> u32 {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_entity_set_render_layers(entity: FfiEntity, mask: u32) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         with_world_mut(|world| {
             let entity = entity.into();
             if !world.is_alive(entity) {
@@ -55,7 +55,7 @@ pub extern "C" fn acacia_entity_set_render_layers(entity: FfiEntity, mask: u32) 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_entity_destroy_deferred(entity: FfiEntity, delay_seconds: f32) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if delay_seconds > 0.0 {
             match with_world_mut(|world| {
                 let e = acacia_core::Entity::from(entity);

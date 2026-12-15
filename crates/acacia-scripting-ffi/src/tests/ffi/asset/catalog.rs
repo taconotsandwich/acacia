@@ -1,15 +1,15 @@
 use acacia_core::AssetId;
 use acacia_ecs::World;
+use acacia_ffi_abi::IdOut;
 use acacia_loader::AssetServer;
 use acacia_scripting_core::StatusCode;
-use acacia_scripting_core::abi::IdOut;
 
 use super::support::with_bound_world;
 use crate::ffi::asset::{
     acacia_asset_add_catalog, acacia_asset_resident_count, acacia_asset_resolve_key, acacia_asset_type_compatible_ref,
     acacia_asset_type_name_ref, acacia_asset_unload_label,
 };
-use acacia_scripting_core::abi::Out;
+use acacia_ffi_abi::Out;
 
 /// Call the resident-count entry point for a catalog type name (lives outside
 /// any world borrow so a body can mutate the server between counts).

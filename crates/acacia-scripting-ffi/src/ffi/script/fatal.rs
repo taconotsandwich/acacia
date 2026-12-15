@@ -34,13 +34,13 @@ pub unsafe extern "C" fn acacia_script_report_engine_access_fatal(
     message_ptr: *const u8,
     message_len: i32,
 ) {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let message = if message_ptr.is_null() || message_len <= 0 {
             String::new()
         } else {
             // SAFETY: `# Safety` guarantees `message_ptr` points to `message_len` readable bytes
             // kept alive for this call.
-            match unsafe { acacia_scripting_core::abi::slice(message_ptr, message_len) } {
+            match unsafe { acacia_ffi_abi::slice(message_ptr, message_len) } {
                 Ok(bytes) => String::from_utf8_lossy(bytes).into_owned(),
                 Err(_) => String::new(),
             }

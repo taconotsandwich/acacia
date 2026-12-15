@@ -1,5 +1,5 @@
+use acacia_ffi_abi::{ArgError, IdIn, IdOut, copy_truncating, query_out_slice, slice, utf8};
 use acacia_loader::binary_catalog::BinaryCatalog;
-use acacia_scripting_core::abi::{ArgError, IdIn, IdOut, copy_truncating, query_out_slice, slice, utf8};
 use acacia_scripting_core::assets::{
     add_catalog, asset_path, dependency_at, dependency_count, dependent_at, dependent_count, id_for_key,
     resident_count, type_name_for_id, unload_label,
@@ -78,7 +78,7 @@ pub unsafe extern "C" fn acacia_asset_resolve_key(
     key_len: i32,
     out_asset_id_ptr: IdOut<'_>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: C# passes `key_ptr` as `key_len` readable UTF-8 bytes.
         let key = match unsafe { utf8(key_ptr, key_len) } {
             Ok(key) => key,
@@ -112,7 +112,7 @@ pub unsafe extern "C" fn acacia_asset_resolve_key(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_asset_type_name_ref(asset_id_ptr: IdIn<'_>, out_ptr: *mut u8, out_len: i32) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: C# passes `out_ptr` as `out_len` writable bytes, or null to query the length.
         let out = match unsafe { query_out_slice(out_ptr, out_len) } {
             Ok(out) => out,
@@ -149,7 +149,7 @@ pub unsafe extern "C" fn acacia_asset_type_compatible_ref(
     type_name_ptr: *const u8,
     type_name_len: i32,
 ) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: C# passes `type_name_ptr` as `type_name_len` readable UTF-8 bytes.
         let requested_type = match unsafe { utf8(type_name_ptr, type_name_len) } {
             Ok(text) => text,
@@ -195,7 +195,7 @@ pub unsafe extern "C" fn acacia_asset_type_compatible_ref(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_asset_resident_count(type_name_ptr: *const u8, type_name_len: i32) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: C# passes `type_name_ptr` as `type_name_len` readable UTF-8 bytes.
         let requested_type = match unsafe { utf8(type_name_ptr, type_name_len) } {
             Ok(text) => text,
@@ -227,7 +227,7 @@ pub unsafe extern "C" fn acacia_asset_resident_count(type_name_ptr: *const u8, t
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_asset_path_ref(asset_id_ptr: IdIn<'_>, out_ptr: *mut u8, out_len: i32) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let Some(id) = required_asset_id(asset_id_ptr, "asset_id_ptr") else {
             return FFI_ERROR_I32;
         };
@@ -251,7 +251,7 @@ pub unsafe extern "C" fn acacia_asset_path_ref(asset_id_ptr: IdIn<'_>, out_ptr: 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_asset_dependency_count_ref(asset_id_ptr: IdIn<'_>) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let Some(id) = required_asset_id(asset_id_ptr, "asset_id_ptr") else {
             return FFI_ERROR_I32;
         };
@@ -271,7 +271,7 @@ pub extern "C" fn acacia_asset_dependency_ref(
     index: i32,
     out_asset_id_ptr: IdOut<'_>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out_asset_id_ptr.is_null() {
             return report("out_asset_id_ptr", ArgError::Null { len: None });
         }
@@ -297,7 +297,7 @@ pub extern "C" fn acacia_asset_dependency_ref(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_asset_dependent_count_ref(asset_id_ptr: IdIn<'_>) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let Some(id) = required_asset_id(asset_id_ptr, "asset_id_ptr") else {
             return FFI_ERROR_I32;
         };
@@ -317,7 +317,7 @@ pub extern "C" fn acacia_asset_dependent_ref(
     index: i32,
     out_asset_id_ptr: IdOut<'_>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out_asset_id_ptr.is_null() {
             return report("out_asset_id_ptr", ArgError::Null { len: None });
         }
@@ -347,7 +347,7 @@ pub extern "C" fn acacia_asset_dependent_ref(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_asset_add_catalog(data_ptr: *const u8, data_len: i32) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: C# passes `data_ptr` as `data_len` readable catalog bytes.
         let data = match unsafe { slice(data_ptr, data_len) } {
             Ok(data) => data,
@@ -382,7 +382,7 @@ pub unsafe extern "C" fn acacia_asset_add_catalog(data_ptr: *const u8, data_len:
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_asset_unload_label(label_ptr: *const u8, label_len: i32) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: C# passes `label_ptr` as `label_len` readable UTF-8 bytes.
         let label = match unsafe { utf8(label_ptr, label_len) } {
             Ok(label) => label,

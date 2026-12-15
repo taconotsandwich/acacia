@@ -1,10 +1,10 @@
 //! Generation-checked, world-scoped prepared zone geometry handles across FFI.
 
 use acacia_ecs::Resource;
-use acacia_scripting_core::StatusCode;
-use acacia_scripting_core::abi::HandleTable;
+use acacia_ffi_abi::HandleTable;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
-use acacia_scripting_core::abi::{ArgError, Out, slice};
+use acacia_ffi_abi::{ArgError, Out, slice};
+use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::set_last_error;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use acacia_scripting_core::ffi::access::{read_world, write_world};
@@ -117,7 +117,7 @@ pub unsafe extern "C" fn acacia_zone_geometry2d_prepare(
     scale: Vec2,
     out: Out<'_, u64>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out.is_null() {
             return report("out", ArgError::Null { len: None });
         }
@@ -158,7 +158,7 @@ pub extern "C" fn acacia_zone_geometry2d_project(
     point: Vec2,
     out: Out<'_, FfiZoneProjection2D>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out.is_null() {
             return report("out", ArgError::Null { len: None });
         }
@@ -195,7 +195,7 @@ pub extern "C" fn acacia_zone_geometry2d_bounds(
     out_has_bounds: Out<'_, u8>,
     out_bounds: Out<'_, FfiZoneBounds2D>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out_has_bounds.is_null() {
             return report("out_has_bounds", ArgError::Null { len: None });
         }
@@ -232,12 +232,12 @@ pub extern "C" fn acacia_zone_geometry2d_bounds(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_zone_geometry2d_release(geometry: u64) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
-        match with_host_write(|host| Ok(remove_geometry(&mut host.geom_2d, geometry))) {
+    acacia_ffi_abi::guard(
+        || match with_host_write(|host| Ok(remove_geometry(&mut host.geom_2d, geometry))) {
             Ok(status) => status,
             Err(status) => status,
-        }
-    })
+        },
+    )
 }
 
 /// Prepare a 3D zone shape under the given placement into a reusable native handle.
@@ -259,7 +259,7 @@ pub unsafe extern "C" fn acacia_zone_geometry3d_prepare(
     scale: Vec3,
     out: Out<'_, u64>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out.is_null() {
             return report("out", ArgError::Null { len: None });
         }
@@ -300,7 +300,7 @@ pub extern "C" fn acacia_zone_geometry3d_project(
     point: Vec3,
     out: Out<'_, FfiZoneProjection3D>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out.is_null() {
             return report("out", ArgError::Null { len: None });
         }
@@ -337,7 +337,7 @@ pub extern "C" fn acacia_zone_geometry3d_bounds(
     out_has_bounds: Out<'_, u8>,
     out_bounds: Out<'_, FfiZoneBounds3D>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out_has_bounds.is_null() {
             return report("out_has_bounds", ArgError::Null { len: None });
         }
@@ -374,12 +374,12 @@ pub extern "C" fn acacia_zone_geometry3d_bounds(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_zone_geometry3d_release(geometry: u64) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
-        match with_host_write(|host| Ok(remove_geometry(&mut host.geom_3d, geometry))) {
+    acacia_ffi_abi::guard(
+        || match with_host_write(|host| Ok(remove_geometry(&mut host.geom_3d, geometry))) {
             Ok(status) => status,
             Err(status) => status,
-        }
-    })
+        },
+    )
 }
 
 #[cfg(test)]

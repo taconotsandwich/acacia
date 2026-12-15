@@ -3,7 +3,7 @@ use acacia_curve::{
     Curve, CurveError, CurveInterpolation, CurveKey, CurveValue, Ease, EaseWire, MAX_CURVE_KEYS, find_segment_by,
     sample_segment, step_index_by,
 };
-use acacia_scripting_core::abi::{ArgError, Out, guard, slice};
+use acacia_ffi_abi::{ArgError, Out, guard, slice};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::{StatusCode, report};
 use acacia_value::ValueShape;

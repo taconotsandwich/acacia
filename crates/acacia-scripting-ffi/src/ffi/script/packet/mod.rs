@@ -13,7 +13,7 @@ mod transaction;
 #[path = "../../../tests/ffi/script/packet/mod.rs"]
 mod tests;
 
-use acacia_scripting_core::abi::guard_or;
+use acacia_ffi_abi::guard_or;
 use acacia_scripting_core::ffi::access::write_world;
 use acacia_scripting_core::script_fatal::{self, EngineAccessFatal, EngineAccessViolation};
 use acacia_scripting_core::script_packet::ScriptStorageEpoch;
@@ -47,7 +47,7 @@ pub unsafe extern "C" fn acacia_script_exchange(packet_ptr: *mut u8, packet_len:
             }
             // SAFETY: the `# Safety` contract gives `packet_len` readable and writable bytes pinned
             // exclusively by the managed caller for the duration of this synchronous call.
-            let Ok(packet) = (unsafe { acacia_scripting_core::abi::slice_mut(packet_ptr, packet_len) }) else {
+            let Ok(packet) = (unsafe { acacia_ffi_abi::slice_mut(packet_ptr, packet_len) }) else {
                 return PacketStatus::InvalidPacket.into();
             };
             let fallback = fallback_request(packet);

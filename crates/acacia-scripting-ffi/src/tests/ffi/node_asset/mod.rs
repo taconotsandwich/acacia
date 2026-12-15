@@ -8,8 +8,8 @@ use super::{
 use acacia_core::AssetId;
 use acacia_core::AssetState;
 use acacia_ecs::World;
+use acacia_ffi_abi::Out;
 use acacia_loader::AssetServer;
-use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::{FfiEntity, FfiQuat, FfiTransform3D, FfiVec3, StatusCode};
 

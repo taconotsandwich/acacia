@@ -2,8 +2,8 @@ use acacia_core::AssetId;
 use acacia_scripting_core::StatusCode;
 
 use crate::ffi::asset::{acacia_asset_load, acacia_asset_load_ref, acacia_asset_reload_ref};
-use acacia_scripting_core::abi::Out;
-use acacia_scripting_core::abi::out_value;
+use acacia_ffi_abi::Out;
+use acacia_ffi_abi::out_value;
 
 /// Load `key` through the by-key entry point into a fresh handle slot.
 fn load(key: &[u8]) -> StatusCode {

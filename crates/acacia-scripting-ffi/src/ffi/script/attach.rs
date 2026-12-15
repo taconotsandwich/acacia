@@ -310,7 +310,7 @@ pub extern "C" fn acacia_script_attach(
     type_id: FfiScriptTypeId,
     gc_handle: FfiGCHandle,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         CommandStatusScope::capture(|| {
             tracing::trace!("acacia_script_attach called entity={:?} type_id={:?}", entity, type_id);
             with_active_world(|world| {
