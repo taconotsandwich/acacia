@@ -30,7 +30,7 @@ pub enum WasmBindgenError {
         source: io::Error,
     },
     InstallSpawn(io::Error),
-    InstallFailed {
+    InstallNonZeroExit {
         version: String,
         status: ExitStatus,
     },
@@ -42,9 +42,12 @@ pub enum WasmBindgenError {
         path: PathBuf,
     },
     VersionSpawn(io::Error),
+    VersionNonZeroExit {
+        status: ExitStatus,
+        stderr: String,
+    },
     VersionMismatch {
         version: String,
-        status: ExitStatus,
         stdout: String,
         stderr: String,
     },
@@ -68,7 +71,7 @@ impl fmt::Display for WasmBindgenError {
                 write!(f, "create wasm-bindgen installation root {}: {source}", path.display())
             }
             Self::InstallSpawn(error) => write!(f, "start locked wasm-bindgen installation: {error}"),
-            Self::InstallFailed { version, status } => {
+            Self::InstallNonZeroExit { version, status } => {
                 write!(f, "install wasm-bindgen-cli {version} failed with {status}")
             }
             Self::InspectInstalled { path, source } => {
@@ -82,15 +85,18 @@ impl fmt::Display for WasmBindgenError {
                 )
             }
             Self::VersionSpawn(error) => write!(f, "run installed wasm-bindgen --version: {error}"),
+            Self::VersionNonZeroExit { status, stderr } => write!(
+                f,
+                "installed wasm-bindgen --version failed with {status}: stderr={stderr:?}"
+            ),
             Self::VersionMismatch {
                 version,
-                status,
                 stdout,
                 stderr,
             } => write!(
                 f,
                 "installed wasm-bindgen did not report exact version {version}: \
-                 status={status}, stdout={stdout:?}, stderr={stderr:?}"
+                 stdout={stdout:?}, stderr={stderr:?}"
             ),
         }
     }
@@ -107,8 +113,9 @@ impl std::error::Error for WasmBindgenError {
             Self::UnexpectedArgs { .. }
             | Self::MissingLockPackageInventory
             | Self::InvalidWasmBindgenVersionCount
-            | Self::InstallFailed { .. }
+            | Self::InstallNonZeroExit { .. }
             | Self::InvalidInstalledFile { .. }
+            | Self::VersionNonZeroExit { .. }
             | Self::VersionMismatch { .. } => None,
         }
     }
@@ -180,7 +187,7 @@ fn install_wasm_bindgen(root: &Path, version: &str) -> Result<(), WasmBindgenErr
     if status.success() {
         Ok(())
     } else {
-        Err(WasmBindgenError::InstallFailed {
+        Err(WasmBindgenError::InstallNonZeroExit {
             version: version.to_owned(),
             status,
         })
@@ -233,13 +240,18 @@ fn validate_wasm_bindgen(executable: &Path, version: &str) -> Result<(), WasmBin
         .arg("--version")
         .output()
         .map_err(WasmBindgenError::VersionSpawn)?;
+    if !output.status.success() {
+        return Err(WasmBindgenError::VersionNonZeroExit {
+            status: output.status,
+            stderr: String::from_utf8_lossy(&output.stderr).into_owned(),
+        });
+    }
     let expected = format!("wasm-bindgen {version}\n");
-    if output.status.success() && output.stdout == expected.as_bytes() && output.stderr.is_empty() {
+    if output.stdout == expected.as_bytes() && output.stderr.is_empty() {
         Ok(())
     } else {
         Err(WasmBindgenError::VersionMismatch {
             version: version.to_owned(),
-            status: output.status,
             stdout: String::from_utf8_lossy(&output.stdout).into_owned(),
             stderr: String::from_utf8_lossy(&output.stderr).into_owned(),
         })

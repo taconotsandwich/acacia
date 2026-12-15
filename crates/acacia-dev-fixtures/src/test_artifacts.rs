@@ -26,7 +26,7 @@ pub enum ArtifactError {
         label: String,
         source: io::Error,
     },
-    BuildFailed {
+    BuildNonZeroExit {
         label: String,
         status: ExitStatus,
     },
@@ -139,7 +139,7 @@ impl fmt::Display for ArtifactError {
             Self::MissingStdoutPipe { label } => write!(f, "{label} build has no stdout pipe"),
             Self::ReadBuildOutput { label, source } => write!(f, "read {label} build output: {source}"),
             Self::WaitBuild { label, source } => write!(f, "wait for {label} build: {source}"),
-            Self::BuildFailed { label, status } => write!(f, "{label} build failed with {status}"),
+            Self::BuildNonZeroExit { label, status } => write!(f, "{label} build failed with {status}"),
             Self::MissingBuildFinished { label, observed } => {
                 write!(
                     f,
@@ -224,7 +224,7 @@ impl std::error::Error for ArtifactError {
             | Self::CanonicalizeRoot { source, .. } => Some(source),
             Self::PersistExecutable { source, .. } => Some(source),
             Self::MissingStdoutPipe { .. }
-            | Self::BuildFailed { .. }
+            | Self::BuildNonZeroExit { .. }
             | Self::MissingBuildFinished { .. }
             | Self::MissingArtifactExecutable { .. }
             | Self::MissingBuildFinishedSuccess
@@ -301,7 +301,7 @@ pub fn capture_cargo_artifacts(
         source,
     })?;
     if !status.success() {
-        return Err(ArtifactError::BuildFailed {
+        return Err(ArtifactError::BuildNonZeroExit {
             label: build_label.to_owned(),
             status,
         });
