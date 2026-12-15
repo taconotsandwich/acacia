@@ -184,7 +184,7 @@ impl NavigationWorld3D {
     /// memory footprint. When a carved variant is installed, stats reflect
     /// the carved mesh so the displayed counts match what the runtime
     /// queries against.
-    pub fn navmesh_stats(&self, agent_type_id: u32) -> Option<crate::navmesh::NavMeshStats3D> {
+    pub fn navmesh_stats(&self, agent_type_id: u32) -> Option<crate::navmesh::NavMeshStats> {
         let query = self.queries.get(&agent_type_id)?;
         let mesh = query.navmesh();
         let vertex_count = mesh.vertices().len() as u32;
@@ -206,7 +206,7 @@ impl NavigationWorld3D {
         let estimated_bytes =
             vertex_bytes + polygon_bytes + area_bytes + detail_vertex_bytes + detail_triangle_bytes + off_mesh_bytes;
         let (bmin, bmax) = mesh.bounds();
-        Some(crate::navmesh::NavMeshStats3D {
+        Some(crate::navmesh::NavMeshStats {
             vertex_count,
             polygon_count,
             off_mesh_link_count,

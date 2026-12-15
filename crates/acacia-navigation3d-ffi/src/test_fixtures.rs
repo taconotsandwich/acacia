@@ -12,7 +12,7 @@ use acacia_navigation3d::NavigationWorld3D;
 /// grid below maps cleanly to integer tile coordinates.
 const TEST_GRID_TILE_CELLS: usize = 10;
 /// Tile_size argument the test-grid bake helper expects callers to pass to
-/// `acacia_tiled_nav_create`. Hard-coded so the parent grid below covers the
+/// `acacia_nav3d_tiled_create`. Hard-coded so the parent grid below covers the
 /// full coordinate range without overflow.
 const TEST_GRID_TILE_SIZE: f32 = 10.0;
 /// Number of tile slots along each axis covered by the parent grid the bake

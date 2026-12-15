@@ -11,7 +11,7 @@ namespace Acacia.Engine.Tests;
 /// Tests for <see cref="TiledNavMesh"/>. Mirrors the convention used by
 /// <see cref="CollectionsSpatialMapTests"/>: argument-validation and
 /// reflective shape checks always run, but anything that reaches the
-/// <c>acacia_tiled_nav_*</c> FFI is gated behind
+/// <c>acacia_nav3d_tiled_*</c> FFI is gated behind
 /// <see cref="TiledNavMeshFfiAvailability.TiledIsAvailable"/> so optional local
 /// runs stay green when the native library is not loaded into the test host. The
 /// cross-crate Phase 9 integration suite hosts the FFI and exercises the
@@ -417,7 +417,7 @@ public class TiledNavMeshTests
 }
 
 /// <summary>
-/// Probe whether the <c>acacia_tiled_nav_*</c> FFI exports are loadable from
+/// Probe whether the <c>acacia_nav3d_tiled_*</c> FFI exports are loadable from
 /// the current process. <see cref="NativeFfiFixture"/> tries to load
 /// <c>libacacia_runtime</c> at module-initialiser time; when that succeeds
 /// the probe below reports <c>true</c> and the gated tests exercise the FFI
@@ -428,17 +428,17 @@ internal static class TiledNavMeshFfiAvailability
 {
     public static bool TiledIsAvailable => NativeFfiFixture.IsAvailable(
         "tiled-navmesh",
-        "acacia_tiled_nav_create",
-        "acacia_tiled_nav_destroy",
-        "acacia_tiled_nav_load_tile_from_bytes",
-        "acacia_tiled_nav_unload_tile",
-        "acacia_tiled_nav_find_path",
-        "acacia_nav_world_register_tiled",
-        "acacia_nav_world_unregister_tiled",
-        "acacia_tiled_nav_set_streaming_policy",
-        "acacia_tiled_nav_set_streaming_policy_with_retry",
-        "acacia_tiled_nav_set_filesystem_source",
-        "acacia_tiled_nav_tick_streaming",
+        "acacia_nav3d_tiled_create",
+        "acacia_nav3d_tiled_destroy",
+        "acacia_nav3d_tiled_load_tile_from_bytes",
+        "acacia_nav3d_tiled_unload_tile",
+        "acacia_nav3d_tiled_find_path",
+        "acacia_nav3d_world_register_tiled",
+        "acacia_nav3d_world_unregister_tiled",
+        "acacia_nav3d_tiled_set_streaming_policy",
+        "acacia_nav3d_tiled_set_streaming_policy_with_retry",
+        "acacia_nav3d_tiled_set_filesystem_source",
+        "acacia_nav3d_tiled_tick_streaming",
         "acacia_tiled_nav_bake_test_grid_tile",
         "acacia_tiled_nav_free_test_bytes",
         "acacia_error_get_last",
@@ -455,14 +455,14 @@ internal static class TiledNavMeshFfiAvailability
         "acacia_nav3d_builder_add_area_modifier",
         "acacia_nav3d_builder_add_off_mesh_link",
         "acacia_nav3d_builder_bake_tiled",
-        "acacia_nav_bake_tiled_count",
-        "acacia_nav_bake_tiled_get_tile",
-        "acacia_nav_bake_tiled_copy_bytes",
-        "acacia_nav_bake_tiled_destroy",
-        "acacia_tiled_nav_create",
-        "acacia_tiled_nav_load_tile_from_bytes",
-        "acacia_tiled_nav_destroy",
-        "acacia_tiled_nav_find_path",
+        "acacia_nav3d_bake_tiled_count",
+        "acacia_nav3d_bake_tiled_get_tile",
+        "acacia_nav3d_bake_tiled_copy_bytes",
+        "acacia_nav3d_bake_tiled_destroy",
+        "acacia_nav3d_tiled_create",
+        "acacia_nav3d_tiled_load_tile_from_bytes",
+        "acacia_nav3d_tiled_destroy",
+        "acacia_nav3d_tiled_find_path",
         "acacia_error_get_last",
         "acacia_error_clear");
 

@@ -15,7 +15,7 @@ use acacia_navigation3d::NavigationWorld3D;
 /// `NavigationWorld3D` resource is available in the world.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_nav_world_register_tiled(agent_type_id: u32, tiled_handle: u64) -> u8 {
+pub extern "C" fn acacia_nav3d_world_register_tiled(agent_type_id: u32, tiled_handle: u64) -> u8 {
     if tiled_handle == 0 {
         set_last_error("tiled_handle must not be zero");
         return FFI_ERROR;
@@ -43,12 +43,12 @@ pub extern "C" fn acacia_nav_world_register_tiled(agent_type_id: u32, tiled_hand
 }
 
 /// Unregister the tiled navmesh previously registered for `agent_type_id`
-/// via [`acacia_nav_world_register_tiled`]. Returns `true` if an entry was
+/// via [`acacia_nav3d_world_register_tiled`]. Returns `true` if an entry was
 /// removed, `false` if no tiled navmesh was registered for that agent type
 /// or no `NavigationWorld3D` is available.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_nav_world_unregister_tiled(agent_type_id: u32) -> u8 {
+pub extern "C" fn acacia_nav3d_world_unregister_tiled(agent_type_id: u32) -> u8 {
     match with_world_mut(|world| match world.get_resource_mut::<NavigationWorld3D>() {
         Some(nav) => ffi_bool(nav.unregister_tiled_navmesh(agent_type_id).is_some()),
         None => {

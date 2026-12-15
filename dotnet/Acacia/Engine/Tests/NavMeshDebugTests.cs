@@ -39,7 +39,7 @@ public class NavMeshDebugTests
     [Fact]
     public void NavMeshStats_Constructor_Roundtrip()
     {
-        var stats = new NavMeshStats3D(
+        var stats = new NavMeshStats(
             estimatedBytes: 1024,
             vertexCount: 10,
             polygonCount: 4,
@@ -55,21 +55,21 @@ public class NavMeshDebugTests
     }
 
     [Fact]
-    public void FfiNavMeshStats3D_Layout_Is_48_Bytes()
+    public void FfiNavMeshStats_Layout_Is_48_Bytes()
     {
-        Assert.Equal(48, Marshal.SizeOf<FfiNavMeshStats3D>());
+        Assert.Equal(48, Marshal.SizeOf<FfiNavMeshStats>());
     }
 
     [Fact]
-    public void FfiNavMeshStats3D_EstimatedBytes_Offset_Is_0()
+    public void FfiNavMeshStats_EstimatedBytes_Offset_Is_0()
     {
-        Assert.Equal(0, Marshal.OffsetOf<FfiNavMeshStats3D>("EstimatedBytes").ToInt32());
+        Assert.Equal(0, Marshal.OffsetOf<FfiNavMeshStats>("EstimatedBytes").ToInt32());
     }
 
     [Fact]
-    public void FfiNavMeshStats3D_VertexCount_Offset_Is_8()
+    public void FfiNavMeshStats_VertexCount_Offset_Is_8()
     {
-        Assert.Equal(8, Marshal.OffsetOf<FfiNavMeshStats3D>("VertexCount").ToInt32());
+        Assert.Equal(8, Marshal.OffsetOf<FfiNavMeshStats>("VertexCount").ToInt32());
     }
 
     [Fact]

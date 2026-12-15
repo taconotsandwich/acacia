@@ -38,7 +38,7 @@ pub extern "C" fn acacia_nav_agent2d_reset_path(entity: FfiEntity) -> StatusCode
 /// Move the entity by a relative 2D offset without touching destination state.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_nav_agent2d_move(entity: FfiEntity, offset: FfiVec2) -> StatusCode {
+pub extern "C" fn acacia_nav_agent2d_move_by(entity: FfiEntity, offset: FfiVec2) -> StatusCode {
     let off = vec2_from_ffi(offset);
     agent_move::<NavMeshAgent2D, Transform2D>(entity, MISSING_AGENT, "entity has no Transform2D", |local| {
         local.position += off;

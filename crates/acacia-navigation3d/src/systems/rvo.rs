@@ -30,6 +30,11 @@ pub fn rvo_system_3d(
 /// Integrate 3D agent transforms from an already-stepped RVO simulation.
 pub fn integrate_rvo_agents_3d(mut agents: RvoAgentQuery3D<'_>, rvo: &RvoSimulation, dt: f32) {
     for (entity, agent, transform) in agents.iter_mut() {
+        let pending_move = agent.state.take_pending_move();
+        if pending_move != Vec3::ZERO {
+            transform.position += pending_move;
+        }
+
         if agent.on_off_mesh_link || agent.state.has_reached {
             agent.state.velocity = Vec3::ZERO;
             continue;

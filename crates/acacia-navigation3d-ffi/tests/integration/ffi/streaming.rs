@@ -1,15 +1,15 @@
 //! Streaming policy, tile source installation and the streaming tick.
 
 use acacia_navigation3d_ffi::{
-    acacia_tiled_nav_create, acacia_tiled_nav_destroy, acacia_tiled_nav_set_filesystem_source,
-    acacia_tiled_nav_set_streaming_policy, acacia_tiled_nav_tick_streaming,
+    acacia_nav3d_tiled_create, acacia_nav3d_tiled_destroy, acacia_nav3d_tiled_set_filesystem_source,
+    acacia_nav3d_tiled_set_streaming_policy, acacia_nav3d_tiled_tick_streaming,
 };
 use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::error_buffer::peek_last_error;
 
 use super::grid_tile_bytes;
 
-/// The five counters `acacia_tiled_nav_tick_streaming` reports.
+/// The five counters `acacia_nav3d_tiled_tick_streaming` reports.
 #[derive(Debug, PartialEq)]
 struct TickCounts {
     loaded: u32,
@@ -29,7 +29,7 @@ fn tick(handle: u64) -> Option<TickCounts> {
         failed: u32::MAX,
         excess_in_range: u32::MAX,
     };
-    if !acacia_tiled_nav_tick_streaming(
+    if !acacia_nav3d_tiled_tick_streaming(
         handle,
         Out::from(&mut counts.loaded),
         Out::from(&mut counts.unloaded),
@@ -44,23 +44,30 @@ fn tick(handle: u64) -> Option<TickCounts> {
 
 #[test]
 fn set_streaming_policy_rejects_invalid_handle() {
-    assert!(!acacia_tiled_nav_set_streaming_policy(0, 0.0, 0.0, 0.0, 5.0, 4));
-    assert!(!acacia_tiled_nav_set_streaming_policy(u64::MAX, 0.0, 0.0, 0.0, 5.0, 4));
+    assert!(!acacia_nav3d_tiled_set_streaming_policy(0, 0.0, 0.0, 0.0, 5.0, 4));
+    assert!(!acacia_nav3d_tiled_set_streaming_policy(
+        u64::MAX,
+        0.0,
+        0.0,
+        0.0,
+        5.0,
+        4
+    ));
 }
 
 #[test]
 fn set_streaming_policy_rejects_non_finite_args() {
-    let h = acacia_tiled_nav_create(10.0, 0);
-    assert!(!acacia_tiled_nav_set_streaming_policy(h, f32::NAN, 0.0, 0.0, 5.0, 4));
-    assert!(!acacia_tiled_nav_set_streaming_policy(h, 0.0, 0.0, 0.0, -1.0, 4));
-    acacia_tiled_nav_destroy(h);
+    let h = acacia_nav3d_tiled_create(10.0, 0);
+    assert!(!acacia_nav3d_tiled_set_streaming_policy(h, f32::NAN, 0.0, 0.0, 5.0, 4));
+    assert!(!acacia_nav3d_tiled_set_streaming_policy(h, 0.0, 0.0, 0.0, -1.0, 4));
+    acacia_nav3d_tiled_destroy(h);
 }
 
 #[test]
 fn set_streaming_policy_accepts_valid_args() {
-    let h = acacia_tiled_nav_create(10.0, 0);
-    assert!(acacia_tiled_nav_set_streaming_policy(h, 0.0, 0.0, 0.0, 5.0, 4));
-    acacia_tiled_nav_destroy(h);
+    let h = acacia_nav3d_tiled_create(10.0, 0);
+    assert!(acacia_nav3d_tiled_set_streaming_policy(h, 0.0, 0.0, 0.0, 5.0, 4));
+    acacia_nav3d_tiled_destroy(h);
 }
 
 #[test]
@@ -69,23 +76,23 @@ fn set_filesystem_source_round_trip() {
 
     let dir = std::env::temp_dir();
     let path = CString::new(dir.to_string_lossy().as_bytes()).unwrap();
-    let h = acacia_tiled_nav_create(10.0, 0);
+    let h = acacia_nav3d_tiled_create(10.0, 0);
     // SAFETY: `path` is a NUL-terminated string that outlives the calls, and
     // a null path is refused before any read.
     unsafe {
-        assert!(acacia_tiled_nav_set_filesystem_source(h, path.as_ptr()));
+        assert!(acacia_nav3d_tiled_set_filesystem_source(h, path.as_ptr()));
         // Invalid handle returns false.
-        assert!(!acacia_tiled_nav_set_filesystem_source(0, path.as_ptr()));
+        assert!(!acacia_nav3d_tiled_set_filesystem_source(0, path.as_ptr()));
         // Null path returns false.
-        assert!(!acacia_tiled_nav_set_filesystem_source(h, std::ptr::null()));
+        assert!(!acacia_nav3d_tiled_set_filesystem_source(h, std::ptr::null()));
     }
     assert_eq!(peek_last_error(), "tile_dir: null pointer");
-    acacia_tiled_nav_destroy(h);
+    acacia_nav3d_tiled_destroy(h);
 }
 
 #[test]
 fn tick_streaming_reports_zeros_without_policy() {
-    let h = acacia_tiled_nav_create(10.0, 0);
+    let h = acacia_nav3d_tiled_create(10.0, 0);
     assert_eq!(
         tick(h),
         Some(TickCounts {
@@ -96,12 +103,12 @@ fn tick_streaming_reports_zeros_without_policy() {
             excess_in_range: 0,
         })
     );
-    acacia_tiled_nav_destroy(h);
+    acacia_nav3d_tiled_destroy(h);
 }
 
 #[test]
 fn tick_streaming_rejects_invalid_handle() {
-    assert!(!acacia_tiled_nav_tick_streaming(
+    assert!(!acacia_nav3d_tiled_tick_streaming(
         0,
         Out::null(),
         Out::null(),
@@ -125,14 +132,14 @@ fn tick_streaming_loads_tile_via_filesystem_source() {
     std::fs::write(&tile_path, &bytes).expect("write tile bytes");
 
     let dir_cstr = CString::new(dir.path().to_string_lossy().as_bytes()).unwrap();
-    let h = acacia_tiled_nav_create(10.0, 0);
+    let h = acacia_nav3d_tiled_create(10.0, 0);
     assert_ne!(h, 0);
     // SAFETY: `dir_cstr` is a NUL-terminated string that outlives the call.
     unsafe {
-        assert!(acacia_tiled_nav_set_filesystem_source(h, dir_cstr.as_ptr()));
+        assert!(acacia_nav3d_tiled_set_filesystem_source(h, dir_cstr.as_ptr()));
     }
     // Anchor inside tile (0, 0).
-    assert!(acacia_tiled_nav_set_streaming_policy(h, 5.0, 0.0, 5.0, 2.0, 16));
+    assert!(acacia_nav3d_tiled_set_streaming_policy(h, 5.0, 0.0, 5.0, 2.0, 16));
 
     // Tick until at least one tile loads, with a modest timeout.
     let mut total_loaded = 0_u32;
@@ -149,5 +156,5 @@ fn tick_streaming_loads_tile_via_filesystem_source() {
         "expected the central tile to load, got total_loaded={}",
         total_loaded
     );
-    acacia_tiled_nav_destroy(h);
+    acacia_nav3d_tiled_destroy(h);
 }

@@ -198,7 +198,7 @@ public class NavMeshTests
             (typeof(NavDebugFlags), "Acacia.Engine.Navigation"),
             (typeof(NavDebugConfig), "Acacia.Engine.Navigation"),
             (typeof(NavMeshBakeSettings3D), "Acacia.Engine.Navigation"),
-            (typeof(NavMeshStats3D), "Acacia.Engine.Navigation"),
+            (typeof(NavMeshStats), "Acacia.Engine.Navigation"),
             (typeof(NavMeshHit3D), "Acacia.Engine.Navigation"),
             (typeof(NavMeshHit2D), "Acacia.Engine.Navigation"),
             (typeof(NavPath3D), "Acacia.Engine.Navigation"),
@@ -249,7 +249,7 @@ public class NavMeshTests
         Assert.NotNull(t.GetMethod("ResetPath"));
         Assert.NotNull(t.GetMethod("Warp"));
         Assert.NotNull(t.GetMethod("CompleteOffMeshLink"));
-        Assert.NotNull(t.GetMethod("Move"));
+        Assert.NotNull(t.GetMethod("MoveBy"));
         Assert.NotNull(t.GetProperty("Velocity"));
         Assert.NotNull(t.GetProperty("DesiredVelocity"));
         Assert.NotNull(t.GetProperty("Radius"));
@@ -335,15 +335,16 @@ public class NavMeshTests
     }
 
     [Fact]
-    public void NavMeshAgent3D_Move_Method_Is_Distinct_From_Warp()
+    public void NavMeshAgent3D_MoveBy_Method_Is_Distinct_From_Warp()
     {
-        // Reflect that Move and Warp remain independent behaviours.
+        // Reflect that MoveBy and Warp remain independent behaviours.
         var t = typeof(NavMeshAgent3D);
-        var move = t.GetMethod("Move");
+        var moveBy = t.GetMethod("MoveBy");
         var warp = t.GetMethod("Warp");
-        Assert.NotNull(move);
+        Assert.NotNull(moveBy);
         Assert.NotNull(warp);
-        Assert.NotEqual(move!.MetadataToken, warp!.MetadataToken);
+        Assert.NotEqual(moveBy!.MetadataToken, warp!.MetadataToken);
+        Assert.NotNull(typeof(NavMeshAgent2D).GetMethod("MoveBy"));
     }
 
     [Fact]

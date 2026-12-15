@@ -129,3 +129,23 @@ fn path_state_methods_follow_destination_and_path() {
     agent.state.has_reached = true;
     assert!(!agent.path_pending());
 }
+
+#[test]
+fn move_by_queues_offset_without_clearing_destination_or_path() {
+    let mut agent = NavMeshAgent3D::default();
+    agent.set_destination(Vec3::new(10.0, 0.0, 4.0));
+    agent.state.path = NavPath3D::new(vec![Vec3::ZERO, Vec3::new(10.0, 0.0, 4.0)], true, 10.77);
+
+    agent.move_by(Vec3::new(1.0, 0.5, -2.0));
+    agent.move_by(Vec3::new(0.5, -0.5, 3.0));
+    agent.move_by(Vec3::new(0.0, f32::NAN, 0.0));
+
+    assert_eq!(agent.destination(), Some(Vec3::new(10.0, 0.0, 4.0)));
+    assert!(agent.has_path());
+    assert_eq!(agent.state.take_pending_move(), Vec3::new(1.5, 0.0, 1.0));
+    assert_eq!(agent.state.take_pending_move(), Vec3::ZERO);
+
+    agent.move_by(Vec3::new(2.0, 0.0, 0.0));
+    agent.warp(Vec3::ZERO);
+    assert_eq!(agent.state.take_pending_move(), Vec3::ZERO);
+}

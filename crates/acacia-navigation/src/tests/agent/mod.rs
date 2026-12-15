@@ -49,3 +49,20 @@ fn shortest_angle_delta_and_step_wrap_across_pi() {
     let stepped = step_angle_toward(current, target, 0.2);
     assert!((stepped - (current + 0.2)).abs() < 1e-5);
 }
+
+#[test]
+fn move_by_accumulates_finite_deltas_without_clearing_path() {
+    let mut state = NavAgentState::<Vec3>::default();
+    state.set_destination(Vec3::new(10.0, 0.0, 0.0));
+    state.path = NavPath::new(vec![Vec3::ZERO, Vec3::new(10.0, 0.0, 0.0)], true, 10.0);
+
+    state.move_by(Vec3::new(1.0, 0.0, -2.0));
+    state.move_by(Vec3::new(0.5, 2.0, 1.0));
+    state.move_by(Vec3::new(f32::NAN, 0.0, 0.0));
+    state.move_by(Vec3::new(0.0, f32::INFINITY, 0.0));
+
+    assert_eq!(state.destination(), Some(Vec3::new(10.0, 0.0, 0.0)));
+    assert!(state.has_path());
+    assert_eq!(state.take_pending_move(), Vec3::new(1.5, 2.0, -1.0));
+    assert_eq!(state.take_pending_move(), Vec3::ZERO);
+}

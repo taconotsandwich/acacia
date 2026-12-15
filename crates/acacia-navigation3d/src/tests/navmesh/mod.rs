@@ -2,7 +2,7 @@ use super::*;
 
 #[test]
 fn nav_mesh_stats_fields_round_trip() {
-    let stats = NavMeshStats3D {
+    let stats = NavMeshStats {
         vertex_count: 10,
         polygon_count: 4,
         off_mesh_link_count: 1,

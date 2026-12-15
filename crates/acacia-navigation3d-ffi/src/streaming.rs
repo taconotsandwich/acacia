@@ -41,11 +41,11 @@ fn streaming_runtime() -> &'static tokio::runtime::Runtime {
 
 /// Install a [`TileStreamingPolicy`] on the tiled navmesh `handle` with
 /// default retry behaviour. The policy is consulted on each
-/// [`acacia_tiled_nav_tick_streaming`] call. Returns `false` on invalid
+/// [`acacia_nav3d_tiled_tick_streaming`] call. Returns `false` on invalid
 /// handle or non-finite arguments.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_tiled_nav_set_streaming_policy(
+pub extern "C" fn acacia_nav3d_tiled_set_streaming_policy(
     handle: u64,
     anchor_x: f32,
     anchor_y: f32,
@@ -65,13 +65,13 @@ pub extern "C" fn acacia_tiled_nav_set_streaming_policy(
 }
 
 /// Install a [`TileStreamingPolicy`] with an explicit retry policy. Mirrors
-/// [`acacia_tiled_nav_set_streaming_policy`] but exposes the retry fields
+/// [`acacia_nav3d_tiled_set_streaming_policy`] but exposes the retry fields
 /// so host code can opt into exponential-backoff retries on transient
 /// [`acacia_navigation3d::TileSource`] failures. Returns `false` on invalid
 /// handle, non-finite arguments, or `backoff_multiplier < 1.0`.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_tiled_nav_set_streaming_policy_with_retry(
+pub extern "C" fn acacia_nav3d_tiled_set_streaming_policy_with_retry(
     handle: u64,
     anchor_x: f32,
     anchor_y: f32,
@@ -131,7 +131,7 @@ fn set_streaming_policy_impl(
 /// `tile_dir` must point to a NUL-terminated UTF-8 string.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_tiled_nav_set_filesystem_source(handle: u64, tile_dir: *const c_char) -> bool {
+pub unsafe extern "C" fn acacia_nav3d_tiled_set_filesystem_source(handle: u64, tile_dir: *const c_char) -> bool {
     #[cfg(target_arch = "wasm32")]
     {
         let _ = handle;
@@ -171,7 +171,7 @@ pub unsafe extern "C" fn acacia_tiled_nav_set_filesystem_source(handle: u64, til
 /// sphere.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_tiled_nav_tick_streaming(
+pub extern "C" fn acacia_nav3d_tiled_tick_streaming(
     handle: u64,
     out_loaded: Out<'_, u32>,
     out_unloaded: Out<'_, u32>,

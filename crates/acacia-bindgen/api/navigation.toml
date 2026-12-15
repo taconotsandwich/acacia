@@ -253,7 +253,7 @@ params = [
 doc = "Teleport the entity's NavMeshAgent3D and invalidate its cached path."
 
 [[functions]]
-name = "acacia_nav_agent3d_move"
+name = "acacia_nav_agent3d_move_by"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -395,7 +395,7 @@ params = [
 doc = "Teleport the entity's NavMeshAgent2D and invalidate its cached path."
 
 [[functions]]
-name = "acacia_nav_agent2d_move"
+name = "acacia_nav_agent2d_move_by"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -583,7 +583,7 @@ doc = "Whether goal is reachable from start on the 2D navmesh for the given agen
 # ---------------------------------------------------------------------------
 
 [[functions]]
-name = "acacia_tiled_nav_create"
+name = "acacia_nav3d_tiled_create"
 returns = "u64"
 params = [
     { name = "tile_size", type = "f32" },
@@ -592,7 +592,7 @@ params = [
 doc = "Allocate a new tiled navmesh and return an opaque handle (0 on error)."
 
 [[functions]]
-name = "acacia_tiled_nav_destroy"
+name = "acacia_nav3d_tiled_destroy"
 returns = "void"
 params = [
     { name = "handle", type = "u64" },
@@ -600,7 +600,7 @@ params = [
 doc = "Release a tiled navmesh handle. No-op on invalid handles."
 
 [[functions]]
-name = "acacia_tiled_nav_load_tile_from_bytes"
+name = "acacia_nav3d_tiled_load_tile_from_bytes"
 returns = "i32"
 params = [
     { name = "handle", type = "u64" },
@@ -610,7 +610,7 @@ params = [
 doc = "Load an ATIL-encoded tile blob into the tiled navmesh. Returns the loaded tile's x coordinate on success, or a negative status code on error."
 
 [[functions]]
-name = "acacia_tiled_nav_unload_tile"
+name = "acacia_nav3d_tiled_unload_tile"
 returns = "u8"
 params = [
     { name = "handle", type = "u64" },
@@ -620,7 +620,7 @@ params = [
 doc = "Unload the tile at (x, z). Returns 1 when the tile was loaded and is now removed, 0 when absent, 255 for invalid handle."
 
 [[functions]]
-name = "acacia_tiled_nav_find_path"
+name = "acacia_nav3d_tiled_find_path"
 returns = "i32"
 params = [
     { name = "handle", type = "u64" },
@@ -635,7 +635,7 @@ params = [
 doc = "Synchronously compute a path across the tiled navmesh. Follows the same return-code conventions as acacia_nav3d_find_path."
 
 [[functions]]
-name = "acacia_nav_world_register_tiled"
+name = "acacia_nav3d_world_register_tiled"
 returns = "u8"
 params = [
     { name = "agent_type_id", type = "u32" },
@@ -644,7 +644,7 @@ params = [
 doc = "Register the tiled navmesh identified by `tiled_handle` with the world's NavigationWorld so spawned navigation agents of `agent_type_id` path against it. Returns 1 on success, 255 on invalid handle or missing world."
 
 [[functions]]
-name = "acacia_nav_world_unregister_tiled"
+name = "acacia_nav3d_world_unregister_tiled"
 returns = "u8"
 params = [
     { name = "agent_type_id", type = "u32" },
@@ -682,7 +682,7 @@ fields = [
 ]
 
 [[functions]]
-name = "acacia_nav_bake_tiled_count"
+name = "acacia_nav3d_bake_tiled_count"
 returns = "i32"
 params = [
     { name = "handle", type = "u64" },
@@ -690,7 +690,7 @@ params = [
 doc = "Number of tiles produced by a bake_tiled handle, or -1 when the handle is invalid."
 
 [[functions]]
-name = "acacia_nav_bake_tiled_get_tile"
+name = "acacia_nav3d_bake_tiled_get_tile"
 returns = "bool"
 params = [
     { name = "handle", type = "u64" },
@@ -702,7 +702,7 @@ params = [
 doc = "Fetch the tile coordinate and required buffer length for the tile at iterator slot `index`. Returns false when the handle is invalid or the index is out of range."
 
 [[functions]]
-name = "acacia_nav_bake_tiled_copy_bytes"
+name = "acacia_nav3d_bake_tiled_copy_bytes"
 returns = "i32"
 params = [
     { name = "handle", type = "u64" },
@@ -713,7 +713,7 @@ params = [
 doc = "Copy the ATIL bytes for the tile at iterator slot `index` into the caller buffer. Returns the number of bytes written, or a negative status code (-1 truncated, -2 invalid handle / index)."
 
 [[functions]]
-name = "acacia_nav_bake_tiled_destroy"
+name = "acacia_nav3d_bake_tiled_destroy"
 returns = "bool"
 params = [
     { name = "handle", type = "u64" },
@@ -725,7 +725,7 @@ doc = "Release the iterator slab entry identified by `handle`. Returns true when
 # (multiple surfaces, obstacles, area modifiers, off-mesh links) before
 # driving bake_tiled. Builder handles are tracked in their own registry;
 # bake_tiled returns an iterator handle compatible with the
-# acacia_nav_bake_tiled_* helpers above.
+# acacia_nav3d_bake_tiled_* helpers above.
 # ---------------------------------------------------------------------------
 
 [[functions]]
@@ -818,14 +818,14 @@ params = [
     { name = "tile_size", type = "f32" },
     { name = "agent_type_id", type = "u32" },
 ]
-doc = "Bake a tile-aware navmesh through the builder. Returns an iterator handle compatible with acacia_nav_bake_tiled_count / _get_tile / _copy_bytes / _destroy. Returns 0 on error."
+doc = "Bake a tile-aware navmesh through the builder. Returns an iterator handle compatible with acacia_nav3d_bake_tiled_count / _get_tile / _copy_bytes / _destroy. Returns 0 on error."
 
 # ---------------------------------------------------------------------------
 # Async tile streaming (LRU + distance-based prefetch).
 # ---------------------------------------------------------------------------
 
 [[functions]]
-name = "acacia_tiled_nav_set_streaming_policy"
+name = "acacia_nav3d_tiled_set_streaming_policy"
 returns = "bool"
 params = [
     { name = "handle", type = "u64" },
@@ -835,10 +835,10 @@ params = [
     { name = "radius", type = "f32" },
     { name = "max_tiles", type = "u32" },
 ]
-doc = "Install a streaming policy (anchor, prefetch radius, max loaded tile count) on the tiled navmesh `handle` with default retry behaviour (no retries). The policy is consulted on each acacia_tiled_nav_tick_streaming call. Returns false on invalid handle or non-finite arguments."
+doc = "Install a streaming policy (anchor, prefetch radius, max loaded tile count) on the tiled navmesh `handle` with default retry behaviour (no retries). The policy is consulted on each acacia_nav3d_tiled_tick_streaming call. Returns false on invalid handle or non-finite arguments."
 
 [[functions]]
-name = "acacia_tiled_nav_set_streaming_policy_with_retry"
+name = "acacia_nav3d_tiled_set_streaming_policy_with_retry"
 returns = "bool"
 params = [
     { name = "handle", type = "u64" },
@@ -852,10 +852,10 @@ params = [
     { name = "backoff_multiplier", type = "f32" },
     { name = "max_backoff_ms", type = "u32" },
 ]
-doc = "Install a streaming policy with an explicit retry policy. Mirrors acacia_tiled_nav_set_streaming_policy but exposes exponential-backoff retry fields. Returns false on invalid handle, non-finite arguments, or backoff_multiplier below 1.0."
+doc = "Install a streaming policy with an explicit retry policy. Mirrors acacia_nav3d_tiled_set_streaming_policy but exposes exponential-backoff retry fields. Returns false on invalid handle, non-finite arguments, or backoff_multiplier below 1.0."
 
 [[functions]]
-name = "acacia_tiled_nav_set_filesystem_source"
+name = "acacia_nav3d_tiled_set_filesystem_source"
 returns = "bool"
 params = [
     { name = "handle", type = "u64" },
@@ -864,7 +864,7 @@ params = [
 doc = "Install a filesystem-backed TileSource on the tiled navmesh `handle`. Tiles are looked up under `tile_dir/tile_{x}_{z}.atil`. `tile_dir` must be a NUL-terminated UTF-8 string (passed as a C-style `*const c_char`, marshalled here as `*const u8`). Returns false on invalid handle or invalid path."
 
 [[functions]]
-name = "acacia_tiled_nav_tick_streaming"
+name = "acacia_nav3d_tiled_tick_streaming"
 returns = "bool"
 params = [
     { name = "handle", type = "u64" },

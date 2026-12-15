@@ -146,7 +146,7 @@ fn full_api_outputs_after_a_buffer_length_are_one_value() {
         ("acacia_nav3d_path_handle_try_take", "out_count"),
         ("acacia_nav_agent3d_get_path", "out_total_length"),
         ("acacia_nav_agent2d_get_path", "out_total_length"),
-        ("acacia_tiled_nav_find_path", "out_total_length"),
+        ("acacia_nav3d_tiled_find_path", "out_total_length"),
         ("acacia_entity_add_instance", "out_index"),
         ("acacia_compute_buffer_create", "out_handle"),
         ("acacia_particle_system3d_get_particles", "out_count"),
@@ -208,7 +208,7 @@ fn full_api_capacity_buffers_cover_their_capacity() {
     let model = ApiModel::load_workspace(&root).unwrap();
     for (function, parameter, capacity, element_size) in [
         ("acacia_shadow_caster_get", "buf", "cap", 8),
-        ("acacia_nav_bake_tiled_copy_bytes", "out_buf", "buf_cap", 1),
+        ("acacia_nav3d_bake_tiled_copy_bytes", "out_buf", "buf_cap", 1),
         ("acacia_terrain3d_sample_splat", "out_weights", "max_weights", 4),
     ] {
         let func = model

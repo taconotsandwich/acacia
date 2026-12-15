@@ -627,7 +627,7 @@
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D;'))))">
     <Compile Include="Navigation/NavMeshBuilder3D.cs" />
-    <Compile Include="Navigation/NavMeshStats3D.cs" />
+    <Compile Include="Navigation/NavMeshStats.cs" />
     <Compile Include="Navigation/TiledNavMesh.cs" />
     <Compile Include="Navigation3D/NavigationWorld3D.cs" />
     <Compile Include="Navigation3D/NavMeshAgent3D.cs" />

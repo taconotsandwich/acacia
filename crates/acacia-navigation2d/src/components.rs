@@ -78,6 +78,14 @@ impl NavMeshAgent2D {
 
     pub fn warp(&mut self, _position: Vec2) {
         self.state.reset_path();
+        let _ = self.state.take_pending_move();
+    }
+
+    /// Move the agent by a relative 2D offset on the next navigation
+    /// integration tick without touching its destination or cached path.
+    /// Non-finite deltas are ignored.
+    pub fn move_by(&mut self, delta: Vec2) {
+        self.state.move_by(delta);
     }
 
     pub fn destination(&self) -> Option<Vec2> {

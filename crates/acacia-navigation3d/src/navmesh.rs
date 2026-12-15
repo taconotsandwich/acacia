@@ -305,7 +305,7 @@ fn compute_bounds(vertices: &[Vec3]) -> (Vec3, Vec3) {
 /// [`crate::NavigationWorld3D::navmesh_stats`] for the editor's Navigation
 /// window to display "X vertices, Y polygons, Z bytes".
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub struct NavMeshStats3D {
+pub struct NavMeshStats {
     pub vertex_count: u32,
     pub polygon_count: u32,
     pub off_mesh_link_count: u32,

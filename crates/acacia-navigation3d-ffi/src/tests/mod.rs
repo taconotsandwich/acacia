@@ -39,7 +39,7 @@ fn destination_and_move_update_a_3d_agent() {
         );
         assert_eq!((destination.x, destination.y, destination.z), (3.0, 0.0, 4.0));
         assert_eq!(
-            acacia_nav_agent3d_move(
+            acacia_nav_agent3d_move_by(
                 entity,
                 FfiVec3 {
                     x: 1.0,
@@ -149,7 +149,7 @@ fn move_offsets_local_transform_without_clearing_destination() {
 
     enter_world(&mut world, |scope| {
         assert_eq!(
-            acacia_nav_agent3d_move(ffi_entity, FfiVec3 { x: 1.0, y: 0.0, z: 0.0 }),
+            acacia_nav_agent3d_move_by(ffi_entity, FfiVec3 { x: 1.0, y: 0.0, z: 0.0 }),
             StatusCode::Ok
         );
         scope.with_mut(|world| {
@@ -222,11 +222,11 @@ fn move_reports_dead_entities_and_missing_agents() {
 
     enter_world(&mut world, |_| {
         assert_eq!(
-            acacia_nav_agent3d_move(dead, ffi_vec3(0.0, 0.0, 0.0)),
+            acacia_nav_agent3d_move_by(dead, ffi_vec3(0.0, 0.0, 0.0)),
             StatusCode::EntityDead
         );
         assert_eq!(
-            acacia_nav_agent3d_move(live, ffi_vec3(0.0, 0.0, 0.0)),
+            acacia_nav_agent3d_move_by(live, ffi_vec3(0.0, 0.0, 0.0)),
             StatusCode::ComponentNotFound
         );
     })

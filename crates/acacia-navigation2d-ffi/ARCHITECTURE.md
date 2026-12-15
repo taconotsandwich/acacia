@@ -16,7 +16,7 @@ Package: `acacia-navigation2d`. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `agent` | `acacia_nav_agent2d_*`: destination, move, warp, velocities, path state |
+| `agent` | `acacia_nav_agent2d_*`: destination, `move_by`, warp, velocities, path state |
 | `query` | `acacia_nav2d_find_path`, the async path handles over `AsyncPathTable`, `FfiNavMeshHit2D`, sampling, raycast, reachability |
 | `builder` | `acacia_nav2d_builder_*` over handle-keyed `NavMeshBuilder2D`s, `FfiNavMeshBakeSettings2D`, `acacia_nav2d_bake_scene` |
 | `component_probe` | Kinds 62 to 64 for the agent, surface and obstacle components |

@@ -30,7 +30,7 @@ pub use bake::{
 };
 pub use bvh::{NavBvh, NavBvhNode};
 pub use events::OffMeshLinkTraversal;
-pub use navmesh::{ClusterId, ClusterPortal, NavMesh3D, NavMeshPolygon3D, NavMeshStats3D};
+pub use navmesh::{ClusterId, ClusterPortal, NavMesh3D, NavMeshPolygon3D, NavMeshStats};
 pub use obstacle::{NavigationObstacleObservations, ObstacleShape3D, ObstacleVolume, update_nav_mesh_obstacles_3d};
 pub use off_mesh_link::{OffMeshLink, OffMeshLinkData};
 pub type NavPath3D = acacia_navigation::path::NavPath<glam::Vec3>;

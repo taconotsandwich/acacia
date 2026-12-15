@@ -8,7 +8,7 @@ use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::{FfiVec3, StatusCode};
 use glam::Vec3;
 
-use crate::navigation_debug::{FfiNavMeshStats3D, acacia_nav3d_debug_get_stats, acacia_nav3d_debug_loaded_agent_types};
+use crate::navigation_debug::{FfiNavMeshStats, acacia_nav_debug_get_stats, acacia_nav_debug_loaded_agent_types};
 use acacia_scripting_core::abi::{Out, out_value};
 
 fn simple_navmesh() -> NavMesh3D {
@@ -46,7 +46,7 @@ fn loaded_agent_types_returns_count_and_writes_buffer() {
         let mut buf = [0u32; 4];
         // SAFETY: `buf` holds 4 writable `u32` slots.
         let (status, required) =
-            out_value(|out| unsafe { acacia_nav3d_debug_loaded_agent_types(buf.as_mut_ptr(), 4, out) });
+            out_value(|out| unsafe { acacia_nav_debug_loaded_agent_types(buf.as_mut_ptr(), 4, out) });
         assert_eq!(status, StatusCode::Ok);
         assert_eq!(required, 1);
         assert_eq!(buf[0], 7);
@@ -67,7 +67,7 @@ fn loaded_agent_types_truncated_reports_the_total_and_succeeds() {
         let mut buf = [0u32; 1];
         // SAFETY: `buf` holds 1 writable `u32` slot.
         let (status, required) =
-            out_value(|out| unsafe { acacia_nav3d_debug_loaded_agent_types(buf.as_mut_ptr(), 1, out) });
+            out_value(|out| unsafe { acacia_nav_debug_loaded_agent_types(buf.as_mut_ptr(), 1, out) });
         assert_eq!(status, StatusCode::Ok, "truncation is not an error");
         assert_eq!(required, 2);
     })
@@ -79,7 +79,7 @@ fn loaded_agent_types_null_required_reports_the_argument() {
     let mut world = world_with_nav(7);
     enter_world(&mut world, |_| {
         // SAFETY: a null buffer is a size query and is never written.
-        let status = unsafe { acacia_nav3d_debug_loaded_agent_types(std::ptr::null_mut(), 0, Out::null()) };
+        let status = unsafe { acacia_nav_debug_loaded_agent_types(std::ptr::null_mut(), 0, Out::null()) };
         assert_eq!(status, StatusCode::InvalidArgument);
         assert_eq!(peek_last_error(), "out_required: null pointer");
     })
@@ -87,8 +87,8 @@ fn loaded_agent_types_null_required_reports_the_argument() {
 }
 
 /// Stats no export writes: `vertex_count` is 99 and every other field is zero.
-fn unwritten_stats() -> FfiNavMeshStats3D {
-    FfiNavMeshStats3D {
+fn unwritten_stats() -> FfiNavMeshStats {
+    FfiNavMeshStats {
         estimated_bytes: 0,
         vertex_count: 99,
         polygon_count: 0,
@@ -104,7 +104,7 @@ fn get_stats_populates_struct() {
     let mut world = world_with_nav(0);
     enter_world(&mut world, |_| {
         let mut stats = unwritten_stats();
-        let ok = acacia_nav3d_debug_get_stats(0, Out::from(&mut stats));
+        let ok = acacia_nav_debug_get_stats(0, Out::from(&mut stats));
         assert_eq!(ok, 1);
         assert_eq!(stats.polygon_count, 1);
         assert_eq!(stats.vertex_count, 3);
@@ -117,7 +117,7 @@ fn get_stats_unknown_agent_returns_zero() {
     let mut world = world_with_nav(0);
     enter_world(&mut world, |_| {
         let mut stats = unwritten_stats();
-        let ok = acacia_nav3d_debug_get_stats(99, Out::from(&mut stats));
+        let ok = acacia_nav_debug_get_stats(99, Out::from(&mut stats));
         assert_eq!(ok, 0);
         assert_eq!(stats.vertex_count, 99);
     })
@@ -131,7 +131,7 @@ fn loaded_agent_types_null_buffer_reports_the_count() {
         for capacity in [0, 4] {
             // SAFETY: a null buffer is a size query and is never written.
             let (status, required) =
-                out_value(|out| unsafe { acacia_nav3d_debug_loaded_agent_types(std::ptr::null_mut(), capacity, out) });
+                out_value(|out| unsafe { acacia_nav_debug_loaded_agent_types(std::ptr::null_mut(), capacity, out) });
             assert_eq!(status, StatusCode::Ok);
             assert_eq!(required, 1);
         }
@@ -141,6 +141,6 @@ fn loaded_agent_types_null_buffer_reports_the_count() {
 
 #[test]
 fn ffi_nav_mesh_stats_layout_matches_bindgen() {
-    assert_eq!(std::mem::size_of::<FfiNavMeshStats3D>(), 48);
-    assert_eq!(std::mem::align_of::<FfiNavMeshStats3D>(), 8);
+    assert_eq!(std::mem::size_of::<FfiNavMeshStats>(), 48);
+    assert_eq!(std::mem::align_of::<FfiNavMeshStats>(), 8);
 }

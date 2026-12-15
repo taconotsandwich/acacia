@@ -22,6 +22,8 @@ pub trait NavPoint: Copy + PartialEq + Default {
     fn length(self) -> f32;
     /// Returns a unit vector in the direction of `self`, or zero when too short.
     fn normalized_or_zero(self) -> Self;
+    /// Returns whether every coordinate of `self` is finite.
+    fn is_finite(self) -> bool;
     /// Converts `self` into a 3D debug-draw world point (XY -> `(x, y, 0)`).
     fn to_debug_vec3(self) -> Vec3;
     /// Projects `self` onto the 2D RVO avoidance plane.
@@ -55,6 +57,10 @@ impl NavPoint for Vec2 {
 
     fn normalized_or_zero(self) -> Self {
         Vec2::normalize_or_zero(self)
+    }
+
+    fn is_finite(self) -> bool {
+        Vec2::is_finite(self)
     }
 
     fn to_debug_vec3(self) -> Vec3 {
@@ -93,6 +99,10 @@ impl NavPoint for Vec3 {
 
     fn normalized_or_zero(self) -> Self {
         Vec3::normalize_or_zero(self)
+    }
+
+    fn is_finite(self) -> bool {
+        Vec3::is_finite(self)
     }
 
     fn to_debug_vec3(self) -> Vec3 {

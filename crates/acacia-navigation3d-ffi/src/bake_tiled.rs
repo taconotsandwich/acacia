@@ -73,7 +73,7 @@ pub(crate) fn insert_bake_tiled_output_for_builder(output: TiledBakeOutput) -> u
 /// invalid.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_nav_bake_tiled_count(handle: u64) -> i32 {
+pub extern "C" fn acacia_nav3d_bake_tiled_count(handle: u64) -> i32 {
     if handle == 0 {
         return -1;
     }
@@ -88,7 +88,7 @@ pub extern "C" fn acacia_nav_bake_tiled_count(handle: u64) -> i32 {
 /// skips that value.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_nav_bake_tiled_get_tile(
+pub extern "C" fn acacia_nav3d_bake_tiled_get_tile(
     handle: u64,
     index: u32,
     out_x: Out<'_, i32>,
@@ -122,7 +122,7 @@ pub extern "C" fn acacia_nav_bake_tiled_get_tile(
 /// the byte count.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_nav_bake_tiled_copy_bytes(
+pub unsafe extern "C" fn acacia_nav3d_bake_tiled_copy_bytes(
     handle: u64,
     index: u32,
     out_buf: *mut u8,
@@ -156,7 +156,7 @@ pub unsafe extern "C" fn acacia_nav_bake_tiled_copy_bytes(
 /// when an entry was removed; `false` for handle 0 / unknown ids.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_nav_bake_tiled_destroy(handle: u64) -> bool {
+pub extern "C" fn acacia_nav3d_bake_tiled_destroy(handle: u64) -> bool {
     if handle == 0 {
         return false;
     }

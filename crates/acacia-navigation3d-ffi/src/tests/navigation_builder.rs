@@ -168,7 +168,7 @@ fn bake_tiled_rejects_bad_tile_size() {
 /// expect a non-zero iterator handle with a positive tile count.
 #[test]
 fn bake_tiled_round_trip() {
-    use crate::bake_tiled::{acacia_nav_bake_tiled_count, acacia_nav_bake_tiled_destroy};
+    use crate::bake_tiled::{acacia_nav3d_bake_tiled_count, acacia_nav3d_bake_tiled_destroy};
     let h = acacia_nav3d_builder_create();
     let verts = [
         FfiVec3 { x: 0.0, y: 0.0, z: 0.0 },
@@ -202,9 +202,9 @@ fn bake_tiled_round_trip() {
     }
     let iter_handle = acacia_nav3d_builder_bake_tiled(h, default_settings(), 16.0, 0);
     assert_ne!(iter_handle, 0);
-    let count = acacia_nav_bake_tiled_count(iter_handle);
+    let count = acacia_nav3d_bake_tiled_count(iter_handle);
     assert!(count > 0, "expected positive tile count, got {count}");
-    assert!(acacia_nav_bake_tiled_destroy(iter_handle));
+    assert!(acacia_nav3d_bake_tiled_destroy(iter_handle));
     assert!(acacia_nav3d_builder_destroy(h));
 }
 
