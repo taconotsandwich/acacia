@@ -85,7 +85,9 @@ fn managed_session_preserves_commands_clocks_and_cleanup_errors() {
         replies: [
             Ok(r#"{"status":"running","commands":[{"op":"observe","name":"score","value":42}]}"#.into()),
             Ok(r#"{"status":"passed"}"#.into()),
-            Err(HostError::ManagedDispatch("managed cleanup dispatcher failed".into())),
+            Err(HostError::managed_dispatch(std::io::Error::other(
+                "managed cleanup dispatcher failed",
+            ))),
         ]
         .into(),
     };
@@ -105,8 +107,7 @@ fn managed_session_preserves_commands_clocks_and_cleanup_errors() {
     assert_eq!(backend.requests[1]["fixed_tick"], 2);
     assert!(matches!(
         cancel(&mut backend, 4, 2),
-        Err(ManagedTestError::Host(HostError::ManagedDispatch(ref message)))
-            if message == "managed cleanup dispatcher failed"
+        Err(ManagedTestError::Host(HostError::ManagedDispatch(ref source))) if source.is::<std::io::Error>()
     ));
     assert_eq!(backend.requests[2]["op"], "cancel");
 }

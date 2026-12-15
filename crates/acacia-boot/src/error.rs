@@ -8,7 +8,7 @@ pub enum BootError {
     Manifest(acacia_loader::AssetError),
     Settings(String),
     Scripts(String),
-    Node(String),
+    Node(acacia_node::NodeError),
     StartupNodeMissing(String),
     SettingMissing(String),
 }
@@ -31,7 +31,16 @@ impl fmt::Display for BootError {
     }
 }
 
-impl core::error::Error for BootError {}
+impl core::error::Error for BootError {
+    fn source(&self) -> Option<&(dyn core::error::Error + 'static)> {
+        match self {
+            Self::Image(error) => Some(error),
+            Self::Manifest(error) => Some(error),
+            Self::Node(error) => Some(error),
+            Self::Settings(_) | Self::Scripts(_) | Self::StartupNodeMissing(_) | Self::SettingMissing(_) => None,
+        }
+    }
+}
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum TickError {
@@ -57,7 +66,7 @@ impl fmt::Display for TickError {
 impl core::error::Error for TickError {}
 
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub struct ShutdownError(pub String);
+pub struct ShutdownError(pub acacia_app::ShutdownFailure);
 
 impl fmt::Display for ShutdownError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -65,7 +74,11 @@ impl fmt::Display for ShutdownError {
     }
 }
 
-impl core::error::Error for ShutdownError {}
+impl core::error::Error for ShutdownError {
+    fn source(&self) -> Option<&(dyn core::error::Error + 'static)> {
+        Some(&self.0)
+    }
+}
 
 #[derive(Debug)]
 pub enum RunError {
@@ -84,7 +97,15 @@ impl fmt::Display for RunError {
     }
 }
 
-impl core::error::Error for RunError {}
+impl core::error::Error for RunError {
+    fn source(&self) -> Option<&(dyn core::error::Error + 'static)> {
+        match self {
+            Self::Boot(error) => Some(error),
+            Self::Tick(error) => Some(error),
+            Self::Shutdown(error) => Some(error),
+        }
+    }
+}
 
 impl From<BootError> for RunError {
     fn from(error: BootError) -> Self {

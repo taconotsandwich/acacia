@@ -36,11 +36,15 @@ pub enum HostError {
     NoManagedRuntime,
     Step(acacia_app::TickPanic),
     Shutdown(acacia_app::ShutdownFailure),
-    ManagedDispatch(String),
+    ManagedDispatch(Box<dyn std::error::Error + Send + Sync>),
     Backend(Box<dyn std::error::Error + Send + Sync>),
 }
 
 impl HostError {
+    pub fn managed_dispatch(error: impl std::error::Error + Send + Sync + 'static) -> Self {
+        Self::ManagedDispatch(Box::new(error))
+    }
+
     pub fn backend(error: impl std::error::Error + Send + Sync + 'static) -> Self {
         Self::Backend(Box::new(error))
     }
@@ -54,7 +58,7 @@ impl fmt::Display for HostError {
             Self::NoManagedRuntime => f.write_str("application has no managed script runtime"),
             Self::Step(source) => fmt::Display::fmt(source, f),
             Self::Shutdown(source) => fmt::Display::fmt(source, f),
-            Self::ManagedDispatch(message) => f.write_str(message),
+            Self::ManagedDispatch(source) => fmt::Display::fmt(source, f),
             Self::Backend(source) => fmt::Display::fmt(source, f),
         }
     }
@@ -65,8 +69,9 @@ impl std::error::Error for HostError {
         match self {
             Self::Step(source) => Some(source),
             Self::Shutdown(source) => Some(source),
+            Self::ManagedDispatch(source) => Some(source.as_ref()),
             Self::Backend(source) => Some(source.as_ref()),
-            Self::NotActive | Self::ClockNotInstalled | Self::NoManagedRuntime | Self::ManagedDispatch(_) => None,
+            Self::NotActive | Self::ClockNotInstalled | Self::NoManagedRuntime => None,
         }
     }
 }

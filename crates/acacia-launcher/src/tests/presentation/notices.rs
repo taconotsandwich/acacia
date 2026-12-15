@@ -41,7 +41,9 @@ fn a_missing_editor_stays_while_an_unreadable_package_list_can_be_dismissed() {
     );
     assert!(!missing.dismissable);
 
-    let unreadable = editor_problem(&LauncherError::RevealFailed("bad".into()));
+    let unreadable = editor_problem(&LauncherError::RevealFailed(opener::OpenError::Io(
+        std::io::Error::other("bad"),
+    )));
     assert_eq!(unreadable.tone, NoticeTone::Warn);
     assert!(unreadable.text.ends_with("Package checks are off."));
     assert!(unreadable.dismissable);
@@ -59,7 +61,7 @@ fn a_missing_projects_folder_offers_to_change_it_until_it_is_back() {
 #[test]
 fn a_folder_without_a_manifest_is_not_a_project() {
     let folder = tempfile::tempdir().unwrap();
-    let error = LauncherError::RevealFailed("unused".into());
+    let error = LauncherError::RevealFailed(opener::OpenError::Io(std::io::Error::other("unused")));
 
     let notice = import_failed(folder.path(), &error);
     assert_eq!(

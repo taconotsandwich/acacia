@@ -65,7 +65,7 @@ pub enum UIDocumentError {
     #[error("{0}")]
     Compile(acacia_ui_compiler::UICompileErrors),
     #[error("the authoring manifest does not assemble: {0}")]
-    Manifest(String),
+    Manifest(#[from] acacia_ui_api::UIAuthoringMergeError),
     #[error("UI HTML document must contain a body element")]
     MissingBody,
     #[error("UI element '{0}' does not exist")]

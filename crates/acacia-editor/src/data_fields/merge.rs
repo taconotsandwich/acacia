@@ -26,10 +26,10 @@ fn load_optional(
         Err(error) if error.kind() == ErrorKind::NotFound => {
             return Ok(DataAssetManifest::default());
         }
-        Err(error) => {
+        Err(source) => {
             return Err(DataManifestError::Io {
                 path: path.display().to_string(),
-                message: error.to_string(),
+                source,
             });
         }
     };

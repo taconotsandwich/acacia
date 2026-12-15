@@ -90,9 +90,7 @@ pub fn authoring_manifest() -> Result<Arc<UIAuthoringManifest>, UIDocumentError>
     {
         return Ok(Arc::clone(manifest));
     }
-    let manifest = Arc::new(
-        assemble_authoring_manifest(&fragments).map_err(|error| UIDocumentError::Manifest(error.to_string()))?,
-    );
+    let manifest = Arc::new(assemble_authoring_manifest(&fragments)?);
     *cache = Some((fragments, Arc::clone(&manifest)));
     Ok(manifest)
 }

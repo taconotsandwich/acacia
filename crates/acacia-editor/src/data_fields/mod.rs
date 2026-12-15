@@ -114,11 +114,19 @@ impl DataAssetManifest {
 /// back to its graceful-degradation hint.
 #[derive(Debug, thiserror::Error)]
 pub enum DataManifestError {
-    #[error("failed to read data manifest {path}: {message}")]
-    Io { path: String, message: String },
+    #[error("failed to read data manifest {path}: {source}")]
+    Io {
+        path: String,
+        #[source]
+        source: std::io::Error,
+    },
 
-    #[error("data manifest `{manifest}` is invalid: {message}")]
-    Parse { manifest: &'static str, message: String },
+    #[error("data manifest `{manifest}` is invalid: {source}")]
+    Parse {
+        manifest: &'static str,
+        #[source]
+        source: serde_json::Error,
+    },
 
     #[error("data manifest `{manifest}`: unsupported version {found}; expected {expected}")]
     UnsupportedVersion {

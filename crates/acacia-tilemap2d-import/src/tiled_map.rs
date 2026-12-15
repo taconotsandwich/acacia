@@ -101,7 +101,7 @@ pub enum TiledParseError {
     #[error("zlib/gzip decode error: {0}")]
     Compression(String),
     #[error("zstd decode error: {0}")]
-    Zstd(String),
+    Zstd(#[source] std::io::Error),
     #[error("unsupported feature: {0}")]
     Unsupported(String),
     #[error("invalid value for {field}: {value}")]

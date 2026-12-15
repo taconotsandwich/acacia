@@ -20,11 +20,12 @@ pub enum ProjectReplacementError {
     #[error(transparent)]
     Project(Box<EditorProjectError>),
     #[error("component manifest resolution failed: {0}")]
-    ComponentManifest(String),
+    ComponentManifest(#[from] ComponentManifestRefreshError),
     #[error("project replacement rollback failed after {cause}: {cleanup}")]
     Rollback {
+        #[source]
         cause: Box<ProjectReplacementError>,
-        cleanup: String,
+        cleanup: std::io::Error,
     },
 }
 
@@ -248,7 +249,7 @@ impl EditorSession {
                 {
                     return Err(ProjectReplacementError::Rollback {
                         cause: Box::new(cause),
-                        cleanup: cleanup.to_string(),
+                        cleanup,
                     });
                 }
                 Err(cause)
@@ -266,9 +267,7 @@ impl EditorSession {
         candidate_state.set_settings_categories(self.workspace.state.settings_categories().to_vec());
         candidate_state.set_settings_pages(self.workspace.state.settings_pages().to_vec());
         candidate_state.set_user_paths(self.workspace.state.user_paths().cloned());
-        let candidate_manifest = self
-            .resolved_component_manifest(&project.project_dir)
-            .map_err(|error| ProjectReplacementError::ComponentManifest(error.to_string()))?;
+        let candidate_manifest = self.resolved_component_manifest(&project.project_dir)?;
         if let Some(manifest) = &candidate_manifest {
             candidate_state.set_component_manifest(manifest.clone());
         }

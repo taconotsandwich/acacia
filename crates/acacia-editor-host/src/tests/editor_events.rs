@@ -236,7 +236,7 @@ fn preprocess_fails_with_the_first_processor_that_threw() {
     events.connect(code.clone(), &session.borrow());
     assert!(matches!(
         events.preprocess_build(&web_build()),
-        Err(crate::editor_events::BuildPreprocessError::ProcessorFailed(ref message)) if message == "first"
+        Err(crate::editor_events::BuildPreprocessError::Processor(ref message)) if message == "first"
     ));
     let heard: serde_json::Value = serde_json::from_str(&code.take()[0]).unwrap();
     assert_eq!(

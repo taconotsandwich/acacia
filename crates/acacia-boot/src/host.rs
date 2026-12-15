@@ -1,4 +1,3 @@
-use alloc::string::ToString;
 use core::time::Duration;
 
 use acacia_app::{App, AppExit, DefaultPlugins, Time};
@@ -87,7 +86,7 @@ impl Host {
     }
 
     pub fn shutdown(mut self) -> Result<(), ShutdownError> {
-        self.app.shutdown().map_err(|error| ShutdownError(error.to_string()))
+        self.app.shutdown().map_err(ShutdownError)
     }
 }
 

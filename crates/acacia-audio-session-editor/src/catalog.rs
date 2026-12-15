@@ -2,7 +2,7 @@
 
 use std::fmt;
 
-use acacia_app::{SettingsError, SettingsProvider};
+use acacia_app::{SettingsDecodeError, SettingsError, SettingsProvider};
 use acacia_audio::{AudioConfig, AudioEvent, AudioStateGroup};
 use acacia_editor_rs::{EditorContext, EditorContextError};
 
@@ -15,7 +15,7 @@ pub enum CatalogError {
     NoProjectOpen,
     Document(DocumentError),
     Io { path: String, source: std::io::Error },
-    SettingsTable(String),
+    SettingsTable(SettingsDecodeError),
     Settings(SettingsError),
 }
 
@@ -31,6 +31,12 @@ impl From<DocumentError> for CatalogError {
     }
 }
 
+impl From<SettingsDecodeError> for CatalogError {
+    fn from(error: SettingsDecodeError) -> Self {
+        Self::SettingsTable(error)
+    }
+}
+
 impl From<SettingsError> for CatalogError {
     fn from(error: SettingsError) -> Self {
         Self::Settings(error)
@@ -41,7 +47,7 @@ impl fmt::Display for CatalogError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::EditorContext(error) => write!(f, "{error}"),
-            Self::SettingsTable(message) => write!(f, "{message}"),
+            Self::SettingsTable(error) => write!(f, "{error}"),
             Self::NoProjectOpen => write!(f, "No project is open"),
             Self::Document(error) => write!(f, "{error}"),
             Self::Io { source, .. } => write!(f, "{source}"),
@@ -56,6 +62,7 @@ impl std::error::Error for CatalogError {
             Self::EditorContext(error) => Some(error),
             Self::Document(error) => Some(error),
             Self::Io { source, .. } => Some(source),
+            Self::SettingsTable(error) => Some(error),
             Self::Settings(error) => Some(error),
             _ => None,
         }
@@ -72,8 +79,7 @@ pub const MIXER_CATEGORY: &str = "audio_mixer";
 /// The mixer `text` declares. A missing file reads as an empty text, and means
 /// the engine's default mixer.
 pub fn load_mixer(text: &str) -> Result<AudioConfig, CatalogError> {
-    let table = acacia_app::decode_authored_settings_table(text.as_bytes())
-        .map_err(|error| CatalogError::SettingsTable(error.to_string()))?;
+    let table = acacia_app::decode_authored_settings_table(text.as_bytes())?;
     Ok(AudioConfig::from_settings_table(&table)?)
 }
 
@@ -136,8 +142,7 @@ pub fn project_mixer() -> Result<AudioConfig, CatalogError> {
     let root = context.project_root().ok_or(CatalogError::NoProjectOpen)?;
     match std::fs::read(root.join(MIXER_SETTINGS_PATH)) {
         Ok(bytes) => {
-            let table = acacia_app::decode_authored_settings_table(&bytes)
-                .map_err(|error| CatalogError::SettingsTable(error.to_string()))?;
+            let table = acacia_app::decode_authored_settings_table(&bytes)?;
             Ok(AudioConfig::from_settings_table(&table)?)
         }
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(AudioConfig::default()),

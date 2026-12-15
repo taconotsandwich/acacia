@@ -5,8 +5,9 @@ use acacia_binary::{Table, Value};
 use acacia_ecs::{Entity, World};
 use acacia_script_fields::field_map::{
     AggregateLeaf, DYNAMIC_TAG_AGGREGATE, DYNAMIC_TAG_STRING, DynamicFieldDefault, DynamicFieldEntry, DynamicFieldKind,
-    FieldBlobEntry, FieldEntry, blob_to_value_table, dynamic_binary_to_value, dynamic_value_to_binary,
-    element_fixed_size, reflection::seal_script_layout_fingerprint, try_apply_value_table_to_blob,
+    FieldBlobEntry, FieldEntry, FieldMapLayoutError, FixedBlobApplyError, blob_to_value_table, dynamic_binary_to_value,
+    dynamic_value_to_binary, element_fixed_size, reflection::seal_script_layout_fingerprint,
+    try_apply_value_table_to_blob,
 };
 use acacia_script_fields::{DynamicFieldValue, DynamicScriptFields, ReplicationPolicy, ScriptFieldAccessError};
 use acacia_script_manifest::{FieldContainer, FieldKind};
@@ -24,7 +25,7 @@ pub enum ScriptFieldReplicationError {
     UnsupportedFieldTag { tag: u8 },
     LayoutOffsetOverflow,
     LayoutSizeOverflow,
-    SealFingerprint(String),
+    SealFingerprint(FieldMapLayoutError),
     NoFieldAccess,
     ColumnNotRegistered,
     CaptureFailed(ScriptFieldAccessError),
@@ -33,7 +34,7 @@ pub enum ScriptFieldReplicationError {
     MissingDynamicField { field: String },
     InvalidDynamicField { field: String },
     EncodeDynamicField { field: String },
-    ApplyFixedFields(String),
+    ApplyFixedFields(FixedBlobApplyError),
     EncodeTable(acacia_binary::BinaryError),
 }
 
@@ -46,7 +47,7 @@ impl core::fmt::Display for ScriptFieldReplicationError {
             Self::UnsupportedFieldTag { tag } => write!(f, "unsupported field tag {tag}"),
             Self::LayoutOffsetOverflow => f.write_str("native script field layout exceeds u16 offsets"),
             Self::LayoutSizeOverflow => f.write_str("native script field layout overflows u32"),
-            Self::SealFingerprint(detail) => f.write_str(detail),
+            Self::SealFingerprint(source) => write!(f, "{source}"),
             Self::NoFieldAccess => f.write_str("native script has no field access bindings"),
             Self::ColumnNotRegistered => f.write_str("native script column is not registered"),
             Self::CaptureFailed(source) => write!(f, "native field capture failed: {source}"),
@@ -60,7 +61,7 @@ impl core::fmt::Display for ScriptFieldReplicationError {
             Self::MissingDynamicField { field } => write!(f, "missing dynamic field {field}"),
             Self::InvalidDynamicField { field } => write!(f, "invalid dynamic field {field}"),
             Self::EncodeDynamicField { field } => write!(f, "cannot encode native field {field}"),
-            Self::ApplyFixedFields(detail) => f.write_str(detail),
+            Self::ApplyFixedFields(source) => write!(f, "{source}"),
             Self::EncodeTable(source) => write!(f, "native fields cannot be encoded: {source}"),
         }
     }
@@ -69,7 +70,9 @@ impl core::fmt::Display for ScriptFieldReplicationError {
 impl core::error::Error for ScriptFieldReplicationError {
     fn source(&self) -> Option<&(dyn core::error::Error + 'static)> {
         match self {
+            Self::SealFingerprint(source) => Some(source),
             Self::CaptureFailed(source) | Self::PrepareFailed(source) => Some(source),
+            Self::ApplyFixedFields(source) => Some(source),
             Self::EncodeTable(source) => Some(source),
             _ => None,
         }
@@ -112,8 +115,7 @@ pub fn script_field_metadata(entry: &ScriptTypeEntry) -> Result<FieldBlobEntry, 
                 })
         })
         .collect();
-    seal_script_layout_fingerprint(metadata)
-        .map_err(|error| ScriptFieldReplicationError::SealFingerprint(error.to_string()))
+    seal_script_layout_fingerprint(metadata).map_err(ScriptFieldReplicationError::SealFingerprint)
 }
 
 /// Add one authored field to the canonical metadata. A struct field adds each
@@ -284,7 +286,7 @@ fn encode_field_values(
     let values: Table = values.into_iter().collect();
     let mut fixed = vec![0; metadata.blob_size as usize];
     try_apply_value_table_to_blob(&values, &metadata.fields, &mut fixed)
-        .map_err(|error| ScriptFieldReplicationError::ApplyFixedFields(error.to_string()))?;
+        .map_err(ScriptFieldReplicationError::ApplyFixedFields)?;
     let mut dynamic = DynamicScriptFields::default();
     for field in &metadata.dynamic_fields {
         if let Some(value) = dotted_value(&values, &field.name) {

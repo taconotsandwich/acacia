@@ -79,7 +79,7 @@ pub enum LauncherError {
     TrashFailed(String),
 
     #[error("failed to reveal project: {0}")]
-    RevealFailed(String),
+    RevealFailed(#[source] opener::OpenError),
 }
 
 pub mod config;

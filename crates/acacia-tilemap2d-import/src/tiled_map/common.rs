@@ -106,7 +106,7 @@ pub(super) fn decode_base64_tile_data(
         }
         "zstd" => {
             let mut out = Vec::new();
-            zstd::stream::copy_decode(raw.as_slice(), &mut out).map_err(|e| TiledParseError::Zstd(e.to_string()))?;
+            zstd::stream::copy_decode(raw.as_slice(), &mut out).map_err(TiledParseError::Zstd)?;
             out
         }
         other => {

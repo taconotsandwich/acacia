@@ -23,7 +23,7 @@ pub const NORMAL_MAP_BYTES_PER_TEXEL: usize = 4;
 #[derive(Debug, thiserror::Error)]
 pub enum TileBlobError {
     #[error("{0}")]
-    Deserialize(String),
+    Deserialize(#[source] acacia_binary::BinaryError),
     #[error(transparent)]
     Encode(#[from] acacia_binary::BinaryError),
     #[error("splatmap count {0} exceeds the 4-splatmap budget")]
@@ -176,8 +176,7 @@ pub fn encode_tile(tile: &TerrainTileData, heightmap_format: HeightmapFormat) ->
 }
 
 pub fn decode_tile(bytes: &[u8]) -> Result<TerrainTileData, TileBlobError> {
-    acacia_binary::typed_payload::decode(TerrainTileData::TYPE_NAME, bytes)
-        .map_err(|error| TileBlobError::Deserialize(error.to_string()))
+    acacia_binary::typed_payload::decode(TerrainTileData::TYPE_NAME, bytes).map_err(TileBlobError::Deserialize)
 }
 
 fn validate_tile_data(tile: &TerrainTileData, heightmap_format: HeightmapFormat) -> Result<(), TileBlobError> {
