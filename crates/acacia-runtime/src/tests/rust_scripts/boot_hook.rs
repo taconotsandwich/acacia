@@ -13,8 +13,8 @@ struct BootService(usize);
 impl acacia_ecs::Resource for BootService {}
 
 #[cfg(feature = "application")]
-#[crate::application::linkme::distributed_slice(crate::application::APPLICATION_PLUGINS)]
-#[linkme(crate = crate::application::linkme)]
+#[crate::__private::linkme::distributed_slice(crate::application::APPLICATION_PLUGINS)]
+#[linkme(crate = crate::__private::linkme)]
 static BOOT_SERVICE: crate::application::ApplicationPlugin = crate::application::ApplicationPlugin {
     name: "boot-service",
     install: |app, info| {
