@@ -36,7 +36,7 @@ Package: none. Zone: tooling.
 | `linked`, `linked_editors`, `plugins` | In-process sessions and the plugin scope a session runs |
 | `native` | `HostRequest`, `GuiTarget`, `ABI_VERSION`, `export_editor_plugin!`, `dispatch` |
 | `host` | `LoadedEditorImage`, `EditorHostCallback` |
-| `agentic`, `assets`, `build`, `context`, `lighting` | Agentic tools, `AssetPostprocessor`, `BuildProcessor` and `BuildPipeline`, `EditorContext` and events, `EditorLighting` |
+| `agentic`, `assets`, `build`, `context`, `lighting`, `persistence` | Agentic tools, `AssetPostprocessor`, `BuildProcessor` and `BuildPipeline`, `EditorContext` and events, `EditorLighting`, `OptionsSection`/`SaveBrowserEntry`/`OptionsProjectSettings`/`SaveBrowser` |
 | `package_assets`, `graph_schemas` | Embedded package assets; graph schemas behind `graph` |
 
 ## Key types

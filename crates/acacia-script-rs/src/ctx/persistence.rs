@@ -332,6 +332,17 @@ impl PersistenceSeam {
     ) -> Result<(), PersistenceError> {
         (self.get_save_schemas)(world, out)
     }
+
+    /// Run `f` with typed [`SaveSystem`], [`Options`], and [`PersistenceRegistry`]
+    /// views bound to this seam over a standalone empty world.
+    pub fn with_views<R>(self, f: impl FnOnce(SaveSystem<'_>, Options<'_>, PersistenceRegistry<'_>) -> R) -> R {
+        let world = World::new();
+        f(
+            SaveSystem::new(self, &world),
+            Options::new(self, &world),
+            PersistenceRegistry::new(self, &world),
+        )
+    }
 }
 
 impl Default for PersistenceSeam {
