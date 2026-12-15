@@ -39,8 +39,8 @@ pub use navigation_debug::{FfiNavMeshStats, acacia_nav_debug_get_stats, acacia_n
 mod handle;
 mod registry;
 pub use handle::{
-    acacia_nav3d_tiled_create, acacia_nav3d_tiled_destroy, acacia_nav3d_tiled_find_path,
-    acacia_nav3d_tiled_load_tile_from_bytes, acacia_nav3d_tiled_unload_tile,
+    acacia_nav3d_tile_destroy, acacia_nav3d_tile_from_bytes, acacia_nav3d_tiled_create, acacia_nav3d_tiled_destroy,
+    acacia_nav3d_tiled_find_path, acacia_nav3d_tiled_load_tile, acacia_nav3d_tiled_unload_tile,
 };
 
 mod streaming;
@@ -123,12 +123,14 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_test_world_uninstall,
         #[cfg(feature = "test-fixtures")]
         acacia_nav3d_tiled_bake_test_grid_tile,
+        acacia_nav3d_tile_from_bytes,
+        acacia_nav3d_tile_destroy,
         acacia_nav3d_tiled_create,
         acacia_nav3d_tiled_destroy,
         acacia_nav3d_tiled_find_path,
         #[cfg(feature = "test-fixtures")]
         acacia_nav3d_tiled_free_test_bytes,
-        acacia_nav3d_tiled_load_tile_from_bytes,
+        acacia_nav3d_tiled_load_tile,
         acacia_nav3d_tiled_set_filesystem_source,
         acacia_nav3d_tiled_set_streaming_policy,
         acacia_nav3d_tiled_set_streaming_policy_with_retry,

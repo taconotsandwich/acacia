@@ -77,14 +77,32 @@ fn set_filesystem_source_round_trip() {
     let dir = std::env::temp_dir();
     let path = CString::new(dir.to_string_lossy().as_bytes()).unwrap();
     let h = acacia_nav3d_tiled_create(10.0, 0);
-    // SAFETY: `path` is a NUL-terminated string that outlives the calls, and
+    let pattern = CString::new("custom_{x}_{z}.atil").unwrap();
+    // SAFETY: `path` and `pattern` are NUL-terminated strings that outlive the calls, and
     // a null path is refused before any read.
     unsafe {
-        assert!(acacia_nav3d_tiled_set_filesystem_source(h, path.as_ptr()));
+        assert!(acacia_nav3d_tiled_set_filesystem_source(
+            h,
+            path.as_ptr(),
+            std::ptr::null()
+        ));
+        assert!(acacia_nav3d_tiled_set_filesystem_source(
+            h,
+            path.as_ptr(),
+            pattern.as_ptr()
+        ));
         // Invalid handle returns false.
-        assert!(!acacia_nav3d_tiled_set_filesystem_source(0, path.as_ptr()));
+        assert!(!acacia_nav3d_tiled_set_filesystem_source(
+            0,
+            path.as_ptr(),
+            std::ptr::null()
+        ));
         // Null path returns false.
-        assert!(!acacia_nav3d_tiled_set_filesystem_source(h, std::ptr::null()));
+        assert!(!acacia_nav3d_tiled_set_filesystem_source(
+            h,
+            std::ptr::null(),
+            std::ptr::null()
+        ));
     }
     assert_eq!(peek_last_error(), "tile_dir: null pointer");
     acacia_nav3d_tiled_destroy(h);
@@ -136,7 +154,11 @@ fn tick_streaming_loads_tile_via_filesystem_source() {
     assert_ne!(h, 0);
     // SAFETY: `dir_cstr` is a NUL-terminated string that outlives the call.
     unsafe {
-        assert!(acacia_nav3d_tiled_set_filesystem_source(h, dir_cstr.as_ptr()));
+        assert!(acacia_nav3d_tiled_set_filesystem_source(
+            h,
+            dir_cstr.as_ptr(),
+            std::ptr::null()
+        ));
     }
     // Anchor inside tile (0, 0).
     assert!(acacia_nav3d_tiled_set_streaming_policy(h, 5.0, 0.0, 5.0, 2.0, 16));

@@ -179,8 +179,9 @@ public class NavMeshBuilderTests
 
         using var mesh = builder.BakeTiled(32f, 0u, settings);
         Assert.NotNull(mesh);
+        var query = new TiledNavMeshQuery(mesh);
 
-        bool ok = mesh.TryFindPath(
+        bool ok = query.TryFindPath(
             new Vector3(2f, 0f, 2f),
             new Vector3(60f, 0f, 60f),
             out NavPath3D path);
@@ -217,18 +218,21 @@ public class NavMeshBuilderTests
         carved.AddObstacleBox(new Vector3(32f, 1f, 32f), new Vector3(6f, 2f, 6f), 0f);
         using var carvedMesh = carved.BakeTiled(32f, 0u, settings);
 
-        bool foundPathToObstacleCenter = carvedMesh.TryFindPath(
+        var controlQuery = new TiledNavMeshQuery(controlMesh);
+        var carvedQuery = new TiledNavMeshQuery(carvedMesh);
+
+        bool foundPathToObstacleCenter = carvedQuery.TryFindPath(
             new Vector3(2f, 0f, 2f),
             new Vector3(32f, 0f, 32f),
             out _);
-        bool controlOk = controlMesh.TryFindPath(
+        bool controlOk = controlQuery.TryFindPath(
             new Vector3(2f, 0f, 2f),
             new Vector3(32f, 0f, 32f),
             out NavPath3D controlPath);
         Assert.True(controlOk, "control bake (no obstacle) must reach the surface center");
         if (foundPathToObstacleCenter)
         {
-            carvedMesh.TryFindPath(
+            carvedQuery.TryFindPath(
                 new Vector3(2f, 0f, 2f),
                 new Vector3(32f, 0f, 32f),
                 out NavPath3D carvedPath);

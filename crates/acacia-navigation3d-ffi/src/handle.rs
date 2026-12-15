@@ -1,10 +1,74 @@
 use crate::agent::{vec3_from_ffi, vec3_to_ffi};
 use crate::registry;
 use acacia_navigation_ffi::query::write_path_into_buffer;
-use acacia_navigation_ffi::status::{ERROR_INVALID_ARG, ERROR_INVALID_HANDLE, FFI_ERROR, ffi_bool};
+use acacia_navigation_ffi::status::{ERROR_INVALID_ARG, ERROR_INVALID_HANDLE, FFI_ERROR, FFI_TRUE, ffi_bool};
+use acacia_navigation3d::TileCoord;
+use acacia_navigation3d::tiled::format::read_tile;
 use acacia_scripting_core::abi::{Out, out_slice, slice};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::{FfiVec3, report};
+
+/// Decode an ATIL-encoded tile blob into a handle-owned [`NavMeshTile`].
+/// Writes the decoded tile coordinate and polygon count into the non-null out
+/// parameters and returns a non-zero handle, or `0` on error.
+///
+/// # Safety
+///
+/// Unless `len` is zero, `bytes` must point to `len` readable bytes.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn acacia_nav3d_tile_from_bytes(
+    bytes: *const u8,
+    len: u32,
+    out_x: Out<'_, i32>,
+    out_z: Out<'_, i32>,
+    out_polygon_count: Out<'_, u32>,
+) -> u64 {
+    acacia_scripting_core::abi::guard(|| {
+        // SAFETY: C# passes `bytes` as `len` readable bytes of the tile blob.
+        let blob = match unsafe { slice(bytes, len) } {
+            Ok(blob) => blob,
+            Err(err) => {
+                report("bytes", err);
+                return 0;
+            }
+        };
+        if blob.is_empty() {
+            set_last_error("tile blob must not be empty");
+            return 0;
+        }
+        let tile = match read_tile(blob) {
+            Ok(tile) => tile,
+            Err(err) => {
+                set_last_error(&format!("failed to decode tile blob: {err}"));
+                return 0;
+            }
+        };
+        let coord = tile.coord();
+        let polygon_count = tile.polygon_count() as u32;
+        let handle = registry::insert_tile(tile);
+        if handle == 0 {
+            set_last_error("failed to register decoded navmesh tile");
+            return 0;
+        }
+        out_x.write(coord.x);
+        out_z.write(coord.z);
+        out_polygon_count.write(polygon_count);
+        handle
+    })
+}
+
+/// Release a decoded [`NavMeshTile`] handle. No-op when the handle is invalid.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_nav3d_tile_destroy(handle: u64) {
+    acacia_scripting_core::abi::guard(|| {
+        if handle == 0 {
+            return;
+        }
+        registry::remove_tile(handle);
+    });
+}
 
 /// Allocate a new tiled navmesh and return its opaque handle. Returns 0 if
 /// `tile_size` is not strictly positive.
@@ -33,40 +97,35 @@ pub extern "C" fn acacia_nav3d_tiled_destroy(handle: u64) {
     })
 }
 
-/// Load an ATIL-encoded tile blob into the tiled navmesh `handle`. The tile
-/// coordinate is taken from the blob. Returns the tile's x coord on success
-/// or a negative status code on error (the z coord is recovered by the
-/// caller via a separate API if needed; v1 keeps the surface minimal).
-///
-/// # Safety
-///
-/// Unless `len` is zero, `bytes` must point to `len` readable bytes.
+/// Load a decoded [`NavMeshTile`] handle into the tiled navmesh `handle`.
+/// When `use_coord_override` is non-zero, loads the tile at
+/// `(override_x, override_z)` instead of its embedded coordinate.
+/// Returns `1` on success, `255` on invalid handle.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_nav3d_tiled_load_tile_from_bytes(handle: u64, bytes: *const u8, len: u32) -> i32 {
+pub extern "C" fn acacia_nav3d_tiled_load_tile(
+    handle: u64,
+    tile_handle: u64,
+    use_coord_override: u8,
+    override_x: i32,
+    override_z: i32,
+) -> u8 {
     acacia_scripting_core::abi::guard(|| {
         if handle == 0 {
-            return ERROR_INVALID_ARG;
+            set_last_error("tiled navmesh handle must not be zero");
+            return FFI_ERROR;
         }
-        // SAFETY: C# passes `bytes` as `len` readable bytes of the tile blob.
-        let blob = match unsafe { slice(bytes, len) } {
-            Ok(blob) => blob,
-            Err(err) => {
-                report("bytes", err);
-                return ERROR_INVALID_ARG;
-            }
-        };
-        if blob.is_empty() {
-            set_last_error("tile blob must not be empty");
-            return ERROR_INVALID_ARG;
+        if tile_handle == 0 {
+            set_last_error("navmesh tile handle must not be zero");
+            return FFI_ERROR;
         }
-        match registry::load_tile_from_bytes(handle, blob) {
-            Some(Ok(coord)) => coord.x,
-            Some(Err(_)) => {
-                set_last_error("failed to decode tile blob");
-                ERROR_INVALID_ARG
+        let coord_override = (use_coord_override != 0).then(|| TileCoord::new(override_x, override_z));
+        match registry::load_tile(handle, tile_handle, coord_override) {
+            Some(_) => FFI_TRUE,
+            None => {
+                set_last_error("tiled navmesh or tile handle not found");
+                FFI_ERROR
             }
-            None => ERROR_INVALID_HANDLE,
         }
     })
 }
@@ -93,10 +152,9 @@ pub extern "C" fn acacia_nav3d_tiled_unload_tile(handle: u64, x: i32, z: i32) ->
 }
 
 /// Compute a cross-tile path. Mirrors the contract of the single-mesh
-/// `acacia_nav3d_find_path`: returns the number of
-/// waypoints written, [`TRUNCATED`] when the buffer is too small (the slot
-/// out_count is still set to the full waypoint count), or a negative status
-/// code on error.
+/// `acacia_nav3d_find_path`: returns the number of waypoints written,
+/// [`TRUNCATED`] when the buffer is too small (`out_count` is still set to the
+/// full waypoint count), or a negative status code on error.
 ///
 /// # Safety
 ///

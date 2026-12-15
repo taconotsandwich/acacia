@@ -2398,13 +2398,17 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-navigation3d")]
         fn acacia_nav3d_sample_position();
         #[cfg(feature = "acacia-navigation3d")]
+        fn acacia_nav3d_tile_destroy();
+        #[cfg(feature = "acacia-navigation3d")]
+        fn acacia_nav3d_tile_from_bytes();
+        #[cfg(feature = "acacia-navigation3d")]
         fn acacia_nav3d_tiled_create();
         #[cfg(feature = "acacia-navigation3d")]
         fn acacia_nav3d_tiled_destroy();
         #[cfg(feature = "acacia-navigation3d")]
         fn acacia_nav3d_tiled_find_path();
         #[cfg(feature = "acacia-navigation3d")]
-        fn acacia_nav3d_tiled_load_tile_from_bytes();
+        fn acacia_nav3d_tiled_load_tile();
         #[cfg(feature = "acacia-navigation3d")]
         fn acacia_nav3d_tiled_set_filesystem_source();
         #[cfg(feature = "acacia-navigation3d")]
@@ -6176,13 +6180,17 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-navigation3d")]
     black_box(acacia_nav3d_sample_position as *const () as usize);
     #[cfg(feature = "acacia-navigation3d")]
+    black_box(acacia_nav3d_tile_destroy as *const () as usize);
+    #[cfg(feature = "acacia-navigation3d")]
+    black_box(acacia_nav3d_tile_from_bytes as *const () as usize);
+    #[cfg(feature = "acacia-navigation3d")]
     black_box(acacia_nav3d_tiled_create as *const () as usize);
     #[cfg(feature = "acacia-navigation3d")]
     black_box(acacia_nav3d_tiled_destroy as *const () as usize);
     #[cfg(feature = "acacia-navigation3d")]
     black_box(acacia_nav3d_tiled_find_path as *const () as usize);
     #[cfg(feature = "acacia-navigation3d")]
-    black_box(acacia_nav3d_tiled_load_tile_from_bytes as *const () as usize);
+    black_box(acacia_nav3d_tiled_load_tile as *const () as usize);
     #[cfg(feature = "acacia-navigation3d")]
     black_box(acacia_nav3d_tiled_set_filesystem_source as *const () as usize);
     #[cfg(feature = "acacia-navigation3d")]

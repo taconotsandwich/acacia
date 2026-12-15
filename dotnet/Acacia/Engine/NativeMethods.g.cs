@@ -30500,25 +30500,74 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
-    /// <summary>Load an ATIL-encoded tile blob into the tiled navmesh. Returns the loaded tile's x coordinate on success, or a negative status code on error.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav3d_tiled_load_tile_from_bytes")]
+    /// <summary>Decode an ATIL-encoded tile blob into a handle-owned NavMeshTile. Returns a non-zero handle on success or 0 on error.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav3d_tile_from_bytes")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial int acacia_nav3d_tiled_load_tile_from_bytes_native(ulong handle, IntPtr bytes, uint len);
+    private static partial ulong acacia_nav3d_tile_from_bytes_native(IntPtr bytes, uint len, IntPtr out_x, IntPtr out_z, IntPtr out_polygon_count);
 
-    internal static int acacia_nav3d_tiled_load_tile_from_bytes(ulong handle, IntPtr bytes, uint len)
+    internal static ulong acacia_nav3d_tile_from_bytes(IntPtr bytes, uint len, IntPtr out_x, IntPtr out_z, IntPtr out_polygon_count)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_nav3d_tiled_load_tile_from_bytes_native(handle, bytes, len);
+            return acacia_nav3d_tile_from_bytes_native(bytes, len, out_x, out_z, out_polygon_count);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_nav3d_tiled_load_tile_from_bytes_native(handle, bytes, len);
+            return acacia_nav3d_tile_from_bytes_native(bytes, len, out_x, out_z, out_polygon_count);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_nav3d_tiled_load_tile_from_bytes", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_nav3d_tile_from_bytes", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
+    /// <summary>Release a decoded NavMeshTile handle. No-op on invalid handles.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav3d_tile_destroy")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial void acacia_nav3d_tile_destroy_native(ulong handle);
+
+    internal static void acacia_nav3d_tile_destroy(ulong handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            acacia_nav3d_tile_destroy_native(handle);
+            return;
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            acacia_nav3d_tile_destroy_native(handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_nav3d_tile_destroy", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
+    /// <summary>Load a decoded NavMeshTile handle into the tiled navmesh. Returns 1 on success, 255 on invalid handle.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav3d_tiled_load_tile")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial byte acacia_nav3d_tiled_load_tile_native(ulong handle, ulong tile_handle, byte use_coord_override, int override_x, int override_z);
+
+    internal static byte acacia_nav3d_tiled_load_tile(ulong handle, ulong tile_handle, byte use_coord_override, int override_x, int override_z)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_nav3d_tiled_load_tile_native(handle, tile_handle, use_coord_override, override_x, override_z);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_nav3d_tiled_load_tile_native(handle, tile_handle, use_coord_override, override_x, override_z);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_nav3d_tiled_load_tile", __ffiStart);
         }
     }
 
@@ -31028,21 +31077,21 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
-    /// <summary>Install a filesystem-backed TileSource on the tiled navmesh `handle`. Tiles are looked up under `tile_dir/tile_{x}_{z}.atil`. `tile_dir` must be a NUL-terminated UTF-8 string (passed as a C-style `*const c_char`, marshalled here as `*const u8`). Returns false on invalid handle or invalid path.</summary>
+    /// <summary>Install a filesystem-backed TileSource on the tiled navmesh `handle`. `tile_dir` is a NUL-terminated UTF-8 path; optional `name_pattern` (null for default `tile_{x}_{z}.atil`) is a NUL-terminated UTF-8 filename pattern. Returns false on invalid handle or invalid path.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav3d_tiled_set_filesystem_source")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial byte acacia_nav3d_tiled_set_filesystem_source_native(ulong handle, IntPtr tile_dir);
+    private static partial byte acacia_nav3d_tiled_set_filesystem_source_native(ulong handle, IntPtr tile_dir, IntPtr name_pattern);
 
-    internal static byte acacia_nav3d_tiled_set_filesystem_source(ulong handle, IntPtr tile_dir)
+    internal static byte acacia_nav3d_tiled_set_filesystem_source(ulong handle, IntPtr tile_dir, IntPtr name_pattern)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_nav3d_tiled_set_filesystem_source_native(handle, tile_dir);
+            return acacia_nav3d_tiled_set_filesystem_source_native(handle, tile_dir, name_pattern);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_nav3d_tiled_set_filesystem_source_native(handle, tile_dir);
+            return acacia_nav3d_tiled_set_filesystem_source_native(handle, tile_dir, name_pattern);
         }
         finally
         {

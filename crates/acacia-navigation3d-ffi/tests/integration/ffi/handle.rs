@@ -1,9 +1,9 @@
-//! Handle lifetime, tile load/unload and cross-tile pathfinding.
+//! Handle lifetime, tile decode/load/unload and cross-tile pathfinding.
 
-use super::{ERROR_INVALID_ARG, ERROR_INVALID_HANDLE, FFI_FALSE, FFI_TRUE};
+use super::{ERROR_INVALID_ARG, ERROR_INVALID_HANDLE, FFI_ERROR, FFI_FALSE, FFI_TRUE};
 use acacia_navigation3d_ffi::{
-    acacia_nav3d_tiled_create, acacia_nav3d_tiled_destroy, acacia_nav3d_tiled_find_path,
-    acacia_nav3d_tiled_load_tile_from_bytes, acacia_nav3d_tiled_unload_tile,
+    acacia_nav3d_tile_destroy, acacia_nav3d_tile_from_bytes, acacia_nav3d_tiled_create, acacia_nav3d_tiled_destroy,
+    acacia_nav3d_tiled_find_path, acacia_nav3d_tiled_load_tile, acacia_nav3d_tiled_unload_tile,
 };
 use acacia_scripting_core::FfiVec3;
 use acacia_scripting_core::error_buffer::peek_last_error;
@@ -32,6 +32,8 @@ fn create_rejects_bad_tile_size() {
 fn destroy_invalid_handle_is_noop() {
     acacia_nav3d_tiled_destroy(0);
     acacia_nav3d_tiled_destroy(u64::MAX);
+    acacia_nav3d_tile_destroy(0);
+    acacia_nav3d_tile_destroy(u64::MAX);
 }
 
 #[test]
@@ -43,16 +45,18 @@ fn unload_missing_tile_returns_false() {
 }
 
 #[test]
-fn load_tile_refuses_null_and_empty_blobs() {
-    let h = acacia_nav3d_tiled_create(10.0, 0);
+fn tile_from_bytes_refuses_null_and_empty_blobs() {
     // SAFETY: a null pointer with length 4 is refused before any read.
-    let rc = unsafe { acacia_nav3d_tiled_load_tile_from_bytes(h, std::ptr::null(), 4) };
-    assert_eq!(rc, ERROR_INVALID_ARG);
+    let tile = unsafe { acacia_nav3d_tile_from_bytes(std::ptr::null(), 4, Out::null(), Out::null(), Out::null()) };
+    assert_eq!(tile, 0);
     assert_eq!(peek_last_error(), "bytes: null pointer with length 4");
     // SAFETY: a null pointer with length zero is an empty buffer.
-    let rc = unsafe { acacia_nav3d_tiled_load_tile_from_bytes(h, std::ptr::null(), 0) };
-    assert_eq!(rc, ERROR_INVALID_ARG);
+    let tile = unsafe { acacia_nav3d_tile_from_bytes(std::ptr::null(), 0, Out::null(), Out::null(), Out::null()) };
+    assert_eq!(tile, 0);
     assert_eq!(peek_last_error(), "tile blob must not be empty");
+    let h = acacia_nav3d_tiled_create(10.0, 0);
+    assert_eq!(acacia_nav3d_tiled_load_tile(h, 0, 0, 0, 0), FFI_ERROR);
+    assert_eq!(acacia_nav3d_tiled_load_tile(0, 1, 0, 0, 0), FFI_ERROR);
     acacia_nav3d_tiled_destroy(h);
 }
 
@@ -79,12 +83,21 @@ fn find_path_refuses_null_waypoints_with_capacity() {
     let bytes = grid_tile_bytes();
     let h = acacia_nav3d_tiled_create(10.0, 0);
     // SAFETY: `bytes` holds `bytes.len()` readable bytes.
-    let rc = unsafe { acacia_nav3d_tiled_load_tile_from_bytes(h, bytes.as_ptr(), bytes.len() as u32) };
-    assert!(rc >= 0, "load failed: {rc}");
+    let tile = unsafe {
+        acacia_nav3d_tile_from_bytes(
+            bytes.as_ptr(),
+            bytes.len() as u32,
+            Out::null(),
+            Out::null(),
+            Out::null(),
+        )
+    };
+    assert_ne!(tile, 0);
+    assert_eq!(acacia_nav3d_tiled_load_tile(h, tile, 0, 0, 0), FFI_TRUE);
+    acacia_nav3d_tile_destroy(tile);
 
     let mut count = u32::MAX;
-    // SAFETY: a null waypoint buffer with capacity 8 is refused before any
-    // write.
+    // SAFETY: a null waypoint buffer with capacity 8 is refused before any write.
     let rc = unsafe {
         acacia_nav3d_tiled_find_path(
             h,
@@ -103,17 +116,33 @@ fn find_path_refuses_null_waypoints_with_capacity() {
     acacia_nav3d_tiled_destroy(h);
 }
 
-/// End-to-end smoke test: build a small grid mesh as one tile, serialize,
-/// load via the FFI bytes path, then pathfind.
+/// End-to-end smoke test: build a small grid mesh as one tile, decode via
+/// `acacia_nav3d_tile_from_bytes`, load via `acacia_nav3d_tiled_load_tile`,
+/// then pathfind.
 #[test]
 fn load_then_find_path_via_ffi() {
     let bytes = grid_tile_bytes();
 
     let h = acacia_nav3d_tiled_create(10.0, 0);
     assert_ne!(h, 0);
+    let mut x = i32::MIN;
+    let mut z = i32::MIN;
+    let mut polys = 0_u32;
     // SAFETY: `bytes` holds `bytes.len()` readable bytes.
-    let rc = unsafe { acacia_nav3d_tiled_load_tile_from_bytes(h, bytes.as_ptr(), bytes.len() as u32) };
-    assert!(rc >= 0, "load failed: {}", rc);
+    let tile = unsafe {
+        acacia_nav3d_tile_from_bytes(
+            bytes.as_ptr(),
+            bytes.len() as u32,
+            Out::from(&mut x),
+            Out::from(&mut z),
+            Out::from(&mut polys),
+        )
+    };
+    assert_ne!(tile, 0);
+    assert_eq!((x, z), (0, 0));
+    assert!(polys > 0);
+    assert_eq!(acacia_nav3d_tiled_load_tile(h, tile, 0, 0, 0), FFI_TRUE);
+    acacia_nav3d_tile_destroy(tile);
 
     let mut waypoints = [ZERO; 8];
     let mut count = 0_u32;

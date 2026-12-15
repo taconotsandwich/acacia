@@ -126,21 +126,25 @@ fn set_streaming_policy_impl(
 }
 
 /// Install a [`FilesystemTileSource`] on the tiled navmesh `handle` rooted
-/// at `tile_dir` (UTF-8 C string). Tiles are looked up as
-/// `tile_dir/tile_<x>_<z>.atil`. Returns `false` on invalid handle or
-/// invalid UTF-8 path.
+/// at `tile_dir` (UTF-8 C string). When `name_pattern` is non-null, it sets
+/// the filename pattern (e.g. `"tile_{x}_{z}.atil"`); otherwise the default
+/// pattern is used. Returns `false` on invalid handle or invalid UTF-8 string.
 ///
 /// # Safety
 ///
-/// `tile_dir` must point to a NUL-terminated UTF-8 string.
+/// `tile_dir` must point to a NUL-terminated UTF-8 string. `name_pattern`,
+/// when non-null, must point to a NUL-terminated UTF-8 string.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_nav3d_tiled_set_filesystem_source(handle: u64, tile_dir: *const c_char) -> bool {
+pub unsafe extern "C" fn acacia_nav3d_tiled_set_filesystem_source(
+    handle: u64,
+    tile_dir: *const c_char,
+    name_pattern: *const c_char,
+) -> bool {
     acacia_scripting_core::abi::guard(|| {
         #[cfg(target_arch = "wasm32")]
         {
-            let _ = handle;
-            let _ = tile_dir;
+            let _ = (handle, tile_dir, name_pattern);
             set_last_error("filesystem tile sources are not available on web");
             return false;
         }
@@ -158,8 +162,24 @@ pub unsafe extern "C" fn acacia_nav3d_tiled_set_filesystem_source(handle: u64, t
                     return false;
                 }
             };
-            let source = std::sync::Arc::new(FilesystemTileSource::new(path));
-            registry::set_streaming_source(handle, source)
+            let source = if name_pattern.is_null() {
+                FilesystemTileSource::new(path)
+            } else {
+                // SAFETY: C# passes non-null `name_pattern` as a NUL-terminated UTF-8 string.
+                let pattern = match unsafe { c_str(name_pattern) } {
+                    Ok(pattern) if !pattern.trim().is_empty() => pattern,
+                    Ok(_) => {
+                        set_last_error("name_pattern must not be empty");
+                        return false;
+                    }
+                    Err(err) => {
+                        report("name_pattern", err);
+                        return false;
+                    }
+                };
+                FilesystemTileSource::with_pattern(path, pattern)
+            };
+            registry::set_streaming_source(handle, std::sync::Arc::new(source))
         }
     })
 }

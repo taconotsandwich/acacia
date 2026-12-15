@@ -630,7 +630,10 @@
     <Compile Include="Navigation3D/BakeSurface.cs" />
     <Compile Include="Navigation3D/NavMeshBuilder3D.cs" />
     <Compile Include="Navigation3D/NavMeshStats.cs" />
+    <Compile Include="Navigation3D/NavMeshTile.cs" />
+    <Compile Include="Navigation3D/TileSource.cs" />
     <Compile Include="Navigation3D/TiledNavMesh.cs" />
+    <Compile Include="Navigation3D/TiledNavMeshQuery.cs" />
     <Compile Include="Navigation3D/NavigationWorld3D.cs" />
     <Compile Include="Navigation3D/NavMeshAgent3D.cs" />
     <Compile Include="Enablement/NavMeshAgent3D.g.cs" />

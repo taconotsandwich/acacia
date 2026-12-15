@@ -265,7 +265,8 @@ public sealed class NavMeshBuilder3D : IDisposable
                         NativeErrors.Describe(
                             $"acacia_nav3d_bake_tiled_copy_bytes failed at index {i} (rc={written})"));
 
-                mesh.LoadTileFromBytes(buffer);
+                using var tile = NavMeshTile.FromBytes(buffer);
+                mesh.LoadTile(tile);
             }
 
             var result = mesh;

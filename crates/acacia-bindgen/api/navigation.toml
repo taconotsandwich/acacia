@@ -627,14 +627,36 @@ params = [
 doc = "Release a tiled navmesh handle. No-op on invalid handles."
 
 [[functions]]
-name = "acacia_nav3d_tiled_load_tile_from_bytes"
-returns = "i32"
+name = "acacia_nav3d_tile_from_bytes"
+returns = "u64"
 params = [
-    { name = "handle", type = "u64" },
     { name = "bytes", type = "*const u8" },
     { name = "len", type = "u32" },
+    { name = "out_x", type = "*mut i32" },
+    { name = "out_z", type = "*mut i32" },
+    { name = "out_polygon_count", type = "*mut u32" },
 ]
-doc = "Load an ATIL-encoded tile blob into the tiled navmesh. Returns the loaded tile's x coordinate on success, or a negative status code on error."
+doc = "Decode an ATIL-encoded tile blob into a handle-owned NavMeshTile. Returns a non-zero handle on success or 0 on error."
+
+[[functions]]
+name = "acacia_nav3d_tile_destroy"
+returns = "void"
+params = [
+    { name = "handle", type = "u64" },
+]
+doc = "Release a decoded NavMeshTile handle. No-op on invalid handles."
+
+[[functions]]
+name = "acacia_nav3d_tiled_load_tile"
+returns = "u8"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "tile_handle", type = "u64" },
+    { name = "use_coord_override", type = "u8" },
+    { name = "override_x", type = "i32" },
+    { name = "override_z", type = "i32" },
+]
+doc = "Load a decoded NavMeshTile handle into the tiled navmesh. Returns 1 on success, 255 on invalid handle."
 
 [[functions]]
 name = "acacia_nav3d_tiled_unload_tile"
@@ -914,8 +936,9 @@ returns = "bool"
 params = [
     { name = "handle", type = "u64" },
     { name = "tile_dir", type = "*const u8" },
+    { name = "name_pattern", type = "*const u8" },
 ]
-doc = "Install a filesystem-backed TileSource on the tiled navmesh `handle`. Tiles are looked up under `tile_dir/tile_{x}_{z}.atil`. `tile_dir` must be a NUL-terminated UTF-8 string (passed as a C-style `*const c_char`, marshalled here as `*const u8`). Returns false on invalid handle or invalid path."
+doc = "Install a filesystem-backed TileSource on the tiled navmesh `handle`. `tile_dir` is a NUL-terminated UTF-8 path; optional `name_pattern` (null for default `tile_{x}_{z}.atil`) is a NUL-terminated UTF-8 filename pattern. Returns false on invalid handle or invalid path."
 
 [[functions]]
 name = "acacia_nav3d_tiled_tick_streaming"

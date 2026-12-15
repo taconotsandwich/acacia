@@ -4281,7 +4281,9 @@ uint8_t acacia_nav2d_raycast(acacia_vec2 start, acacia_vec2 end, uint32_t agent_
 uint8_t acacia_nav2d_is_reachable(acacia_vec2 start, acacia_vec2 goal, uint32_t agent_type_id);
 uint64_t acacia_nav3d_tiled_create(float tile_size, uint32_t agent_type_id);
 void acacia_nav3d_tiled_destroy(uint64_t handle);
-int32_t acacia_nav3d_tiled_load_tile_from_bytes(uint64_t handle, const uint8_t* bytes, uint32_t len);
+uint64_t acacia_nav3d_tile_from_bytes(const uint8_t* bytes, uint32_t len, int32_t* out_x, int32_t* out_z, uint32_t* out_polygon_count);
+void acacia_nav3d_tile_destroy(uint64_t handle);
+uint8_t acacia_nav3d_tiled_load_tile(uint64_t handle, uint64_t tile_handle, uint8_t use_coord_override, int32_t override_x, int32_t override_z);
 uint8_t acacia_nav3d_tiled_unload_tile(uint64_t handle, int32_t x, int32_t z);
 int32_t acacia_nav3d_tiled_find_path(uint64_t handle, acacia_vec3 start, acacia_vec3 goal, acacia_vec3* out_waypoints, uint32_t out_capacity, uint32_t* out_count, uint8_t* out_is_complete, float* out_total_length);
 uint8_t acacia_nav3d_world_register_tiled(uint32_t agent_type_id, uint64_t tiled_handle);
@@ -4303,7 +4305,7 @@ acacia_status_code acacia_nav3d_builder_rebake_region(uint64_t handle, acacia_na
 uint64_t acacia_nav3d_builder_bake_tiled(uint64_t handle, acacia_nav_mesh_bake_settings_ffi settings, float tile_size, uint32_t agent_type_id);
 uint8_t acacia_nav3d_tiled_set_streaming_policy(uint64_t handle, float anchor_x, float anchor_y, float anchor_z, float radius, uint32_t max_tiles);
 uint8_t acacia_nav3d_tiled_set_streaming_policy_with_retry(uint64_t handle, float anchor_x, float anchor_y, float anchor_z, float radius, uint32_t max_tiles, uint32_t max_retries, uint32_t initial_backoff_ms, float backoff_multiplier, uint32_t max_backoff_ms);
-uint8_t acacia_nav3d_tiled_set_filesystem_source(uint64_t handle, const uint8_t* tile_dir);
+uint8_t acacia_nav3d_tiled_set_filesystem_source(uint64_t handle, const uint8_t* tile_dir, const uint8_t* name_pattern);
 uint8_t acacia_nav3d_tiled_tick_streaming(uint64_t handle, uint32_t* out_loaded, uint32_t* out_unloaded, uint32_t* out_pending, uint32_t* out_failed, uint32_t* out_excess_in_range);
 acacia_status_code acacia_nav_debug_set_enabled(uint8_t enabled);
 acacia_status_code acacia_nav_debug_set_flags(uint32_t flags);

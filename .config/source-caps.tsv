@@ -1431,7 +1431,6 @@ dotnet/Acacia/Engine/Tests/SourceGeneratorTests.TypeIdShapes.cs	-	6
 dotnet/Acacia/Engine/Tests/SourceGeneratorTests.WindowSerialization.cs	-	12
 dotnet/Acacia/Engine/Tests/SourceGeneratorTests.cs	-	1
 dotnet/Acacia/Engine/Tests/TextInputSessionTests.cs	-	2
-dotnet/Acacia/Engine/Tests/TiledNavMeshTests.cs	-	2
 dotnet/Acacia/Engine/Tests/Tilemap3DApiTests.cs	-	2
 dotnet/Acacia/Engine/Tests/TimelineAnimationOverrideTests.cs	-	1
 dotnet/Acacia/Engine/Tests/TimelineAudioClipTests.cs	-	3
