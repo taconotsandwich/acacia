@@ -275,3 +275,48 @@ fn step_variables_need_a_name_and_a_check() {
     assert_exit(&plan, 2);
     assert!(stderr(&plan).starts_with("usage: run-steps"), "{}", stderr(&plan));
 }
+
+#[test]
+fn plan_json_includes_recipe_env_attributes_over_fixture_bindings() {
+    let catalog = Catalog::new();
+    let directory = catalog.root();
+    fs::write(
+        directory.as_path().join("justfile"),
+        r#"[private]
+[group("gpu")]
+[metadata("id=gpu.sample", "host=any", "timeout=30", "fixtures=import-worker")]
+[env("ACACIA_REQUIRE_GPU", "1")]
+[env("ACACIA_GPU_TEST_ADAPTER", "any")]
+[env("SAMPLE_DIR", justfile_directory() / "target/sample")]
+[env("SAMPLE_OS", if os() == "macos" { "macos" } else if os() == "windows" { "windows" } else { "linux" })]
+sample:
+    @true
+"#,
+    )
+    .unwrap();
+    let output = catalog.run(&["plan", "gpu", "--json"]);
+    assert_exit(&output, 0);
+    let plan: Value = serde_json::from_slice(&output.stdout).unwrap();
+    let root = fs::canonicalize(directory.as_path()).unwrap();
+    let expected_os = if cfg!(target_os = "macos") {
+        "macos"
+    } else if cfg!(target_os = "windows") {
+        "windows"
+    } else {
+        "linux"
+    };
+    let worker = format!(
+        "{}/target/acacia-dev/import-fixture-worker/debug/acacia-import-worker",
+        root.display()
+    );
+    assert_eq!(
+        plan["steps"][0]["env"],
+        json!({
+            "ACACIA_IMPORT_FIXTURE_WORKER_PATH": worker,
+            "ACACIA_REQUIRE_GPU": "1",
+            "ACACIA_GPU_TEST_ADAPTER": "any",
+            "SAMPLE_DIR": format!("{}/target/sample", root.display()),
+            "SAMPLE_OS": expected_os,
+        })
+    );
+}

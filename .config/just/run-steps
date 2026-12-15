@@ -132,14 +132,33 @@ def fields($what):
 def is_dotnet_body:
   any(.body[]?; (map(strings) | join("") | sub("^@"; "")) | test("^dotnet (build|test)( |$)"));
 
-def recipe_step($steps):
+def eval_env($root; $just_os):
+  if type == "string" then .
+  elif type == "array" and .[0] == "join" and .[1] == ["call", "justfile_directory"] and (.[2] | type == "string") then
+    "\($root)/\(.[2])"
+  elif type == "array" and .[0] == "if" and (.[1] | type == "array") and (.[1][1] == ["call", "os"]) and (.[1][2] | type == "string") then
+    if (.[1][0] == "==" and $just_os == .[1][2]) or (.[1][0] == "!=" and $just_os != .[1][2]) then
+      .[2] | eval_env($root; $just_os)
+    else
+      .[3] | eval_env($root; $just_os)
+    end
+  else null end;
+
+def recipe_env($root; $just_os):
+  [.attributes[]? | objects | .env?
+   | select(type == "array" and length == 2 and (.[0] | type == "string"))
+   | (.[1] | eval_env($root; $just_os)) as $val
+   | select($val != null)
+   | {key: .[0], value: $val}] | from_entries;
+
+def recipe_step($steps; $root; $just_os):
   .namepath as $namepath | "recipe `\($namepath)`" as $what
   | fields($what) as $meta | $meta.fields as $m
   | [.dependencies[].recipe | resolve($namepath)] as $deps
   | {
       id: $m.id, name: (.doc // $namepath), recipe: $namepath, command: null, lines: null, family: null,
       timeout: (($m.timeout // "") | if test("^(0|[1-9][0-9]*)$") then tonumber else null end),
-      tiers: ((groups + ($m.host | list | map(host_tier))) | unique), env: ([($m.fixtures | list)[] as $name | fixture_envs[$name] // {}] | add // {}), unset: [], host: ($m.host | list), probe: ($m.probe | list), needs: ($m.needs | if . == null then [] else split(",") end),
+      tiers: ((groups + ($m.host | list | map(host_tier))) | unique), env: (([($m.fixtures | list)[] as $name | fixture_envs[$name] // {}] | add // {}) + recipe_env($root; $just_os)), unset: [], host: ($m.host | list), probe: ($m.probe | list), needs: ($m.needs | if . == null then [] else split(",") end),
       resource: ($m.resource | list), kind: $m.kind, optional: ($m.optional == "true"),
       profile: ($m.profile // null), profile_reason: null,
       dotnet: ((($m.kind // "") == "dotnet") or is_dotnet_body),
@@ -257,7 +276,7 @@ def generators($dump; $summary):
   $summary | splits("\\s+") | select(. != "")
   | select(. as $namepath | $dump | recipe_at($namepath) | marked("rows") or marked("groups"));
 
-def catalog($dump; $summary; $rows):
+def catalog($dump; $summary; $rows; $root; $just_os):
   [$summary | splits("\\s+") | select(. != "")] as $order
   | [$dump | all_recipes | select(marked("id") or marked("rows") or marked("groups"))] as $marked
   | ([$marked[] | select(marked("id"))
@@ -266,7 +285,7 @@ def catalog($dump; $summary; $rows):
   | [($marked[] | select(.namepath as $name | $order | index($name) | not)
       | {errors: ["recipe `\(.namepath)` was not found in source order"]}),
      ($order[] as $namepath | $dump | recipe_at($namepath) | select(. != null)
-      | if marked("id") then recipe_step($steps) elif marked("rows") then family_steps($rows)
+      | if marked("id") then recipe_step($steps; $root; $just_os) elif marked("rows") then family_steps($rows)
         elif marked("groups") then members($rows) else empty end)
     ] as $entries
   | [$entries[] | select(has("id"))] as $all
@@ -502,6 +521,12 @@ die() {
 
 host_os=$(uname -s)
 host_arch=$(uname -m)
+case "$host_os" in
+Darwin) just_os=macos ;;
+Linux) just_os=linux ;;
+MINGW* | MSYS* | CYGWIN*) just_os=windows ;;
+*) just_os= ;;
+esac
 gate_holds() {
     case "$1" in
     any | per-host) ;;
@@ -827,7 +852,8 @@ for generator in $generators; do
     i=$((i + 1))
 done
 jq --binary -n --slurpfile dump "$tmp/dump.json" --rawfile summary "$tmp/summary.txt" --slurpfile rows "$tmp/rows.jsonl" \
-    "$jq_defs"' catalog($dump[0]; $summary; $rows)' >"$tmp/catalog.json" || die "cannot build the step catalog"
+    --arg root "$root" --arg just_os "$just_os" \
+    "$jq_defs"' catalog($dump[0]; $summary; $rows; $root; $just_os)' >"$tmp/catalog.json" || die "cannot build the step catalog"
 if ! jq --binary -e '.errors == []' "$tmp/catalog.json" >/dev/null; then
     jq --binary -r '.errors[] | "run-steps: \(.)"' "$tmp/catalog.json" >&2
     exit 2
