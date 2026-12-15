@@ -4,7 +4,7 @@
 use std::collections::{HashMap, VecDeque};
 use std::sync::Arc;
 
-use acacia_audio::{AudioEventInspection, AudioLiveEdit};
+use acacia_audio::AudioLiveEdit;
 use acacia_inspection::{InspectToken, RemoteEndpoint};
 
 use crate::live::views::status_line;
@@ -12,7 +12,7 @@ use acacia_audio_session_editor::live::{LiveClient, LiveCommandId, LiveCommandSt
 
 use super::changes::{RemoteChange, Standing, keep};
 use super::error::RemoteMixError;
-use super::mapping::{Mapped, RemoteHome, map_edit};
+use super::mapping::{EventAssetLookup, Mapped, RemoteHome, map_edit};
 
 const KEPT_NOTES: usize = 8;
 
@@ -147,11 +147,7 @@ impl RemoteSession {
 
     /// Play `edit`, made from the newest report. A change is kept only once the
     /// game has taken it, so nothing it refused can reach the project.
-    pub fn play(
-        &mut self,
-        edit: AudioLiveEdit,
-        event_asset: &dyn Fn(&AudioEventInspection) -> Result<String, RemoteMixError>,
-    ) -> Result<(), RemoteMixError> {
+    pub fn play(&mut self, edit: AudioLiveEdit, event_asset: &EventAssetLookup) -> Result<(), RemoteMixError> {
         let client = self.client.as_mut().ok_or(RemoteMixError::NotConnected)?;
         let observation = client.observation().ok_or(RemoteMixError::NotInspected)?.clone();
         let mapped = map_edit(&edit, &observation.snapshot, event_asset);

@@ -184,9 +184,7 @@ impl LiveSource for Frozen {
     }
 
     fn send(&mut self, _: AudioLiveEdit) -> Result<LiveCommandId, LiveSourceError> {
-        Err(LiveSourceError::Scripted(
-            "the benchmark observation is read-only".into(),
-        ))
+        Err(LiveSourceError::ReadOnly)
     }
 
     fn command(&self, _: LiveCommandId) -> Option<LiveCommandState> {

@@ -92,7 +92,7 @@ impl AudioRemoteWindow {
         let control = control.ok_or_else(|| format!("The game has no control '{key}'."))?;
         let edit = control.edit(&self.value).map_err(|error| error.to_string())?;
         self.session
-            .play(edit, &event_asset)
+            .play(edit, &|instance| Ok(event_asset(instance)?))
             .map_err(|error| error.to_string())?;
         Ok(format!("Played {key}."))
     }

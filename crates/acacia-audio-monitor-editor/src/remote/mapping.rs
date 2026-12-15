@@ -12,7 +12,6 @@ use serde_json::Value;
 use acacia_audio_mixer_editor::mixer::{ParamPlace, param_place};
 
 use super::controls::gain_db;
-use super::error::RemoteMixError;
 
 /// The file a target lives in.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -137,13 +136,12 @@ fn transient(reason: impl Into<String>) -> Mapped {
     Mapped::Transient(reason.into())
 }
 
+/// Lookup mapping a live event instance to the id of its authored asset.
+pub type EventAssetLookup = dyn Fn(&AudioEventInspection) -> Result<String, Box<dyn std::error::Error + Send + Sync>>;
+
 /// Where `edit`, made from the snapshot `mix`, can be saved. `event_asset` names
 /// the asset an event instance was made from.
-pub fn map_edit(
-    edit: &AudioLiveEdit,
-    mix: &AudioInspection,
-    event_asset: &dyn Fn(&AudioEventInspection) -> Result<String, RemoteMixError>,
-) -> Mapped {
+pub fn map_edit(edit: &AudioLiveEdit, mix: &AudioInspection, event_asset: &EventAssetLookup) -> Mapped {
     use AudioLiveEdit as Edit;
     match edit {
         Edit::BusVolume { bus, volume, .. } => bus_target(mix, *bus, |bus| {
@@ -277,7 +275,7 @@ fn map_event(
     mix: &AudioInspection,
     event: AudioEventId,
     name: &str,
-    event_asset: &dyn Fn(&AudioEventInspection) -> Result<String, RemoteMixError>,
+    event_asset: &EventAssetLookup,
     value: impl FnOnce(&ParameterKind) -> Option<f64>,
 ) -> Mapped {
     let instance = mix

@@ -14,7 +14,7 @@ use acacia_audio_session_editor::live::{
 pub enum LiveSourceError {
     Live(LiveError),
     InvalidEdit(serde_json::Error),
-    Scripted(String),
+    ReadOnly,
 }
 
 impl From<LiveError> for LiveSourceError {
@@ -34,7 +34,7 @@ impl fmt::Display for LiveSourceError {
         match self {
             Self::Live(error) => write!(f, "{error}"),
             Self::InvalidEdit(error) => write!(f, "{error}"),
-            Self::Scripted(message) => write!(f, "{message}"),
+            Self::ReadOnly => write!(f, "The live audio source is read-only."),
         }
     }
 }
@@ -44,7 +44,7 @@ impl std::error::Error for LiveSourceError {
         match self {
             Self::Live(error) => Some(error),
             Self::InvalidEdit(error) => Some(error),
-            Self::Scripted(_) => None,
+            Self::ReadOnly => None,
         }
     }
 }

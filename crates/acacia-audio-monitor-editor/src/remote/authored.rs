@@ -42,7 +42,12 @@ pub fn authored(target: &RemoteTarget, text: &str) -> Result<Option<RemoteValue>
                 .find(|send| send.source == *source && send.target == *target && send.tap == *tap)
                 .map(|send| RemoteValue::Number(number(send.level))))
         }
-        RemoteTarget::EffectParameter { .. } => effect_value(target, text),
+        RemoteTarget::EffectParameter {
+            bus,
+            chain,
+            position,
+            name,
+        } => effect_value(bus, chain, *position, name, text),
         RemoteTarget::BusWindow { bus } => {
             let window = window_of(&load_mixer(text)?, bus)?;
             Ok(Some(RemoteValue::Window(window)))
@@ -72,16 +77,13 @@ pub fn authored(target: &RemoteTarget, text: &str) -> Result<Option<RemoteValue>
     }
 }
 
-fn effect_value(target: &RemoteTarget, text: &str) -> Result<Option<RemoteValue>, RemoteMixError> {
-    let RemoteTarget::EffectParameter {
-        bus,
-        chain,
-        position,
-        name,
-    } = target
-    else {
-        return Err(RemoteMixError::UnexpectedTarget("This is not an effect.".to_owned()));
-    };
+fn effect_value(
+    bus: &str,
+    chain: &[acacia_audio::AudioEffectKind],
+    position: usize,
+    name: &str,
+    text: &str,
+) -> Result<Option<RemoteValue>, RemoteMixError> {
     let held = bus_chain(text, bus)?;
     let same_shape = held
         .effects
@@ -89,17 +91,17 @@ fn effect_value(target: &RemoteTarget, text: &str) -> Result<Option<RemoteValue>
         .map(|effect| effect.get("type").and_then(toml::Value::as_str).unwrap_or(""))
         .eq(chain.iter().map(|kind| kind.name()));
     if !same_shape {
-        return Err(RemoteMixError::ChainMismatch { bus: bus.clone() });
+        return Err(RemoteMixError::ChainMismatch { bus: bus.to_owned() });
     }
-    let effect = &held.effects[*position];
-    let value = match param_place(chain[*position], name) {
+    let effect = &held.effects[position];
+    let value = match param_place(chain[position], name) {
         ParamPlace::Key(key) => effect.get(&key),
         ParamPlace::Band(band, key) => effect
             .get("bands")
             .and_then(|bands| bands.get(band))
             .and_then(|band| band.get(&key)),
         ParamPlace::TopBand(key) => effect.get("top_band").and_then(|band| band.get(&key)),
-        ParamPlace::NotStored => return Err(RemoteMixError::UnstoredParameter { name: name.clone() }),
+        ParamPlace::NotStored => return Err(RemoteMixError::UnstoredParameter { name: name.to_owned() }),
     };
     Ok(value.and_then(toml_number).map(RemoteValue::Number))
 }

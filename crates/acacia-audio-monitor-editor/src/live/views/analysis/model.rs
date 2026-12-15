@@ -27,6 +27,12 @@ pub enum SpectrumAnalysisError {
     SpawnWorker(io::Error),
 }
 
+impl From<io::Error> for SpectrumAnalysisError {
+    fn from(error: io::Error) -> Self {
+        Self::SpawnWorker(error)
+    }
+}
+
 impl fmt::Display for SpectrumAnalysisError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {

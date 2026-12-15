@@ -45,7 +45,6 @@ pub enum RemoteMixError {
     AssetNotRead { id: String },
     ReadAsset { id: String, reason: String },
     MixerPlan(MixerPlanError),
-    UnexpectedTarget(String),
 }
 
 impl From<MixerPlanError> for RemoteMixError {
@@ -117,7 +116,7 @@ impl fmt::Display for RemoteMixError {
             ),
             Self::UnsupportedDataControl => write!(f, "This holds data no control here plays."),
             Self::MixerPlan(error) => write!(f, "{error}"),
-            Self::UnexpectedTarget(message) | Self::ReadAsset { reason: message, .. } => write!(f, "{message}"),
+            Self::ReadAsset { reason, .. } => write!(f, "{reason}"),
             Self::MissingBus { bus } => write!(f, "The mixer declares no bus '{bus}'."),
             Self::MissingVca { vca } => write!(f, "The mixer declares no VCA '{vca}'."),
             Self::MissingSecondaryOutput { name } => write!(f, "The mixer has no output '{name}'."),

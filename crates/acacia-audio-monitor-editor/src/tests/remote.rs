@@ -155,8 +155,8 @@ fn texts() -> Texts {
     }
 }
 
-fn no_asset(_: &AudioEventInspection) -> Result<String, RemoteMixError> {
-    Err(RemoteMixError::UnexpectedTarget("No such asset here.".to_owned()))
+fn no_asset(_: &AudioEventInspection) -> Result<String, Box<dyn std::error::Error + Send + Sync>> {
+    Err("No such asset here.".into())
 }
 
 pub(super) fn run_until(
