@@ -72,8 +72,8 @@ Package: `acacia-ui`. Zone: runtime.
 6. Scene asset collection is dependency metadata only; loading and
    activation belong to the node barrier.
 7. A `UICanvas` refuses to decode unless its target camera is an
-   enabled camera, its world placement has a transform of an enabled
-   dimension and its target window exists.
+   enabled camera, its world placement is a 2D or 3D node
+   (`acacia_node::node_dimension`) and its target window exists.
 
 ## Dependencies
 
@@ -95,9 +95,9 @@ Package: `acacia-ui`. Zone: runtime.
 
 ## Features
 
-- `dimension-2d`, `dimension-3d`: accept world placements with 2D or 3D
-  transforms and turn on the same features in `acacia-ecs`,
-  `acacia-node` and `acacia-ui-paint`. Turned on by the
+- `dimension-2d`, `dimension-3d`: turn on the same features in
+  `acacia-ecs`, `acacia-node` and `acacia-ui-paint` so world-space
+  canvases resolve 2D or 3D placement transforms. Turned on by the
   dimension features of `acacia-runtime` and by the 2D and 3D physics,
   navigation and rendering features of `acacia`.
 - `authoring`: encodes `UICanvas` and `TextRenderer` components and

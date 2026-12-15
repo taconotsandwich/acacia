@@ -635,3 +635,89 @@ anisotropy = 0.35
         "invalid VolumetricFog field must fail validation: {invalid_issues:?}"
     );
 }
+
+#[cfg(feature = "acacia-ui")]
+#[test]
+fn validator_validates_world_space_ui_canvas_placement() {
+    fn world_space_canvas_node_file(placement_dimension: &str, transform_section: &str) -> acacia_node::NodeFile {
+        let authored = format!(
+            r#"[node_file]
+id = "f3a214e9-4c28-4e6a-a264-2e65efaaf920"
+name = "ui-world-space"
+format_version = {format}
+
+[[node]]
+id = "b2f0380c-e332-437f-b66c-6d9a77e050a3"
+name = "Placement"
+order = 0
+dimension = "{placement_dimension}"
+{transform_section}
+[[node]]
+id = "b2f0380c-e332-437f-b66c-6d9a77e050a4"
+name = "WorldCanvas"
+order = 1
+dimension = "general"
+
+[node.components.UICanvas]
+Document = "00000000-0000-0000-0000-000000000000"
+RenderMode = "WorldSpace"
+ScaleMode = "ConstantPixelSize"
+TargetWindow = 0
+SortLayer = 1
+SortOrder = 0
+TargetCamera = ""
+WorldPlacement = "b2f0380c-e332-437f-b66c-6d9a77e050a3"
+ReferenceResolution = [960.0, 540.0]
+ScreenMatchMode = "MatchWidthOrHeight"
+MatchWidthOrHeight = 0.5
+PixelsPerUnit = 100.0
+WorldSize = [1.0, 1.0]
+DepthTest = true
+FaceCamera = false
+Clock = ""
+"#,
+            format = acacia_node::NODE_FILE_FORMAT
+        );
+        acacia_node::parse_node_file(&authored).unwrap()
+    }
+
+    let validator = super::super::node_validation::NodeComponentValidator::new();
+    let enabled = vec![
+        "acacia-core".to_string(),
+        "acacia-input".to_string(),
+        "acacia-rendering".to_string(),
+        "acacia-window".to_string(),
+        "acacia-ui".to_string(),
+    ];
+
+    let placement_2d = world_space_canvas_node_file(
+        "2d",
+        "\n[node.transform_2d]\nposition = [0.0, 0.0]\nrotation = 0.0\nscale = [1.0, 1.0]\n",
+    );
+    let issues_2d = validator.validate_node_file(&placement_2d, None, Some(&enabled));
+    assert!(
+        issues_2d.is_empty(),
+        "world-space UICanvas placed on a 2D node must pass: {issues_2d:?}"
+    );
+
+    let placement_3d = world_space_canvas_node_file(
+        "3d",
+        "\n[node.transform_3d]\nposition = [0.0, 0.0, 0.0]\n\
+         rotation = [0.0, 0.0, 0.0, 1.0]\nscale = [1.0, 1.0, 1.0]\n",
+    );
+    let issues_3d = validator.validate_node_file(&placement_3d, None, Some(&enabled));
+    assert!(
+        issues_3d.is_empty(),
+        "world-space UICanvas placed on a 3D node must pass: {issues_3d:?}"
+    );
+
+    let placement_general = world_space_canvas_node_file("general", "");
+    let issues_general = validator.validate_node_file(&placement_general, None, Some(&enabled));
+    assert_eq!(issues_general.len(), 1, "{issues_general:?}");
+    assert!(
+        issues_general[0].contains("node 'WorldCanvas'")
+            && issues_general[0].contains("UICanvas")
+            && issues_general[0].contains("WorldPlacement must reference a 2D or 3D node"),
+        "world-space UICanvas placed on a general node must fail validation: {issues_general:?}"
+    );
+}

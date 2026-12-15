@@ -124,7 +124,7 @@ fn a_target_window_must_be_a_window_the_world_has() {
 }
 
 #[test]
-fn a_world_space_canvas_refuses_a_placement_without_a_transform() {
+fn a_world_space_canvas_refuses_a_non_dimensional_placement() {
     let (mut app, registry) = canvas_app();
     let placement = app.world.spawn();
     let placement_id = app.world.assign_id(placement);
@@ -137,7 +137,7 @@ fn a_world_space_canvas_refuses_a_placement_without_a_transform() {
         ],
     );
     assert!(
-        error.contains("WorldPlacement must reference a node in an enabled dimension"),
+        error.contains("WorldPlacement must reference a 2D or 3D node"),
         "{error}"
     );
 }

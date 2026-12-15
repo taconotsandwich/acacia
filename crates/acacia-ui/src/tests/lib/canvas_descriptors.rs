@@ -1,7 +1,8 @@
 #[cfg(feature = "dimension-2d")]
 use acacia_loader::AssetServer;
+use acacia_node::NodeDimension;
 #[cfg(feature = "dimension-2d")]
-use acacia_node::{NodeDimension, load_node, save_world_node, to_toml_string};
+use acacia_node::{load_node, save_world_node, to_toml_string};
 #[cfg(feature = "dimension-2d")]
 use uuid::Uuid;
 
@@ -96,19 +97,18 @@ fn ui_canvas_descriptor_rejects_world_space_without_world_placement() {
     );
 }
 
-#[cfg(feature = "dimension-2d")]
-#[test]
-fn ui_canvas_descriptor_accepts_world_space_with_node2d_placement() {
+fn decode_world_space_canvas_with_placement(
+    dimension: Option<NodeDimension>,
+) -> (App, acacia_core::Entity, acacia_core::Entity, Result<(), acacia_node::NodeError>) {
     let mut app = App::new();
     app.add_plugin(NodePlugin);
     app.add_plugin(UiPlugin);
 
     let placement = app.world.spawn();
     let placement_id = app.world.assign_id(placement);
-    app.world.add_component(
-        placement,
-        acacia_ecs::transform2d::LocalTransform2D::default(),
-    );
+    if let Some(dimension) = dimension {
+        app.world.add_component(placement, dimension);
+    }
 
     let registry = app
         .world
@@ -127,10 +127,61 @@ fn ui_canvas_descriptor_accepts_world_space_with_node2d_placement() {
         acacia_binary::Value::String(placement_id.to_string()),
     );
 
-    (descriptor.deserialize_fn)(&mut app.world, entity, &value).unwrap();
+    let result = (descriptor.deserialize_fn)(&mut app.world, entity, &value);
+    (app, entity, placement, result)
+}
+
+#[test]
+fn ui_canvas_descriptor_accepts_world_space_with_node2d_placement() {
+    let (app, entity, placement, result) =
+        decode_world_space_canvas_with_placement(Some(NodeDimension::D2));
+    result.unwrap();
     let canvas = app.world.get_component::<UICanvas>(entity).unwrap();
     assert_eq!(canvas.mode, RenderMode::WorldSpace);
     assert_eq!(canvas.world_placement, Some(placement));
+}
+
+#[test]
+fn ui_canvas_descriptor_accepts_world_space_with_node3d_placement() {
+    let (app, entity, placement, result) =
+        decode_world_space_canvas_with_placement(Some(NodeDimension::D3));
+    result.unwrap();
+    let canvas = app.world.get_component::<UICanvas>(entity).unwrap();
+    assert_eq!(canvas.mode, RenderMode::WorldSpace);
+    assert_eq!(canvas.world_placement, Some(placement));
+}
+
+#[test]
+fn ui_canvas_descriptor_rejects_world_space_with_general_node_placement() {
+    let (app, entity, _placement, result) =
+        decode_world_space_canvas_with_placement(Some(NodeDimension::General));
+    let err = result.unwrap_err();
+    assert!(
+        matches!(
+            &err,
+            acacia_node::NodeError::ComponentDeserialize { component, message }
+                if component == "UICanvas"
+                    && message.contains("WorldPlacement must reference a 2D or 3D node")
+        ),
+        "unexpected error: {err}"
+    );
+    assert!(app.world.get_component::<UICanvas>(entity).is_none());
+}
+
+#[test]
+fn ui_canvas_descriptor_rejects_world_space_with_non_node_placement() {
+    let (app, entity, _placement, result) = decode_world_space_canvas_with_placement(None);
+    let err = result.unwrap_err();
+    assert!(
+        matches!(
+            &err,
+            acacia_node::NodeError::ComponentDeserialize { component, message }
+                if component == "UICanvas"
+                    && message.contains("WorldPlacement must reference a 2D or 3D node")
+        ),
+        "unexpected error: {err}"
+    );
+    assert!(app.world.get_component::<UICanvas>(entity).is_none());
 }
 
 #[cfg(feature = "dimension-2d")]
