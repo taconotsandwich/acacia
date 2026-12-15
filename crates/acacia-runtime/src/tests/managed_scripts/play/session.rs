@@ -285,7 +285,7 @@ fn failed_begin_generation_uses_loader_cleanup_and_allows_retry() {
     let error = activate_prepared_test_generation(&mut world).unwrap_err();
     assert!(matches!(
         error,
-        crate::managed_scripts::play::session::BeginGenerationError::Failed { code: 47 }
+        crate::managed_scripts::play::session::BeginGenerationError::BeginGenerationFailed { code: 47 }
     ));
     assert_eq!(error.to_string(), "managed play begin-generation failed with code 47");
     assert_eq!(world.resource::<ManagedPlaySessionOwner>().0, failed_owner);

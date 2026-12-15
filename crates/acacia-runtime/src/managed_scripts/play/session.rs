@@ -48,7 +48,7 @@ pub(crate) enum BeginGenerationError {
     #[error("managed play session has no administrative dispatcher")]
     MissingAdminDispatcher,
     #[error("managed play begin-generation failed with code {code}")]
-    Failed { code: i32 },
+    BeginGenerationFailed { code: i32 },
 }
 
 pub(crate) fn activate_managed_play_generation(
@@ -177,7 +177,7 @@ fn invoke_managed_play_begin_generation(
     if status == 0 {
         Ok(())
     } else {
-        Err(BeginGenerationError::Failed { code: status })
+        Err(BeginGenerationError::BeginGenerationFailed { code: status })
     }
 }
 

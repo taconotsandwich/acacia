@@ -176,7 +176,9 @@ pub fn reload_managed_play(app: &mut App) -> Result<ManagedPlayScriptReloadRepor
                 .ok_or(ManagedPlayReloadError::ActivateWorldContextUnavailable)?
                 .map_err(|error| match error {
                     BeginGenerationError::MissingAdminDispatcher => ManagedPlayReloadError::MissingAdminDispatcher,
-                    BeginGenerationError::Failed { code } => ManagedPlayReloadError::BeginGenerationFailed { code },
+                    BeginGenerationError::BeginGenerationFailed { code } => {
+                        ManagedPlayReloadError::BeginGenerationFailed { code }
+                    }
                 })?;
 
             super::cache_play_data(world).map_err(ManagedPlayReloadError::CachePlayData)?;
