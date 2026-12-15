@@ -20,8 +20,8 @@ pub const MAX_WEIGHT: u8 = 12;
 pub struct OpeningPanel {
     /// "Opening <project>" while the start is under way, or what went wrong.
     pub heading: String,
-    /// How long the start has taken, or took until it ended.
-    pub elapsed: String,
+    /// How long the start has taken, or took until it ended, in milliseconds.
+    pub elapsed_ms: u64,
     /// How far the whole start has got, from 0 to 1.
     pub overall: f32,
     /// One segment of the bar per step, in the order of [`StartupStep::ALL`].
@@ -59,15 +59,29 @@ pub struct Segment {
     pub state: StepState,
 }
 
+/// Item progress for a step that counts completed items out of a total.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ItemCount {
+    pub done: u64,
+    pub total: u64,
+}
+
+impl ItemCount {
+    /// Format as `"done / total"` with thousands grouped.
+    pub fn display(self) -> String {
+        format!("{} / {}", grouped(self.done), grouped(self.total))
+    }
+}
+
 /// The step under way.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct CurrentStep {
     pub title: &'static str,
     /// What the step said it is doing, or empty.
     pub detail: String,
-    /// How many items it has done, out of how many, or empty when it counts
+    /// How many items it has done, out of how many, or `None` when it counts
     /// none.
-    pub count: String,
+    pub count: Option<ItemCount>,
     /// The item it works on, or empty.
     pub item: String,
     /// How far it has got, when it can tell.
@@ -78,8 +92,9 @@ pub struct CurrentStep {
 pub struct StepRow {
     pub title: &'static str,
     pub state: StepState,
-    /// How long the step took, or has taken so far; empty before it began.
-    pub elapsed: String,
+    /// How long the step took, or has taken so far, in milliseconds; `None`
+    /// before it began.
+    pub elapsed_ms: Option<u64>,
 }
 
 /// How a start that did not open went wrong, and what can be done about it.
@@ -158,10 +173,9 @@ pub fn opening_panel(name: &str, progress: &OpeningProgress, history: &[StepDura
     let row = match (running.zip(current.as_ref()), &progress.outcome) {
         (Some((index, current)), None) => {
             let step = format!("Step {}/{count} · {}", index + 1, current.title);
-            if current.count.is_empty() {
-                step
-            } else {
-                format!("{step} {}", current.count)
+            match current.count {
+                None => step,
+                Some(count) => format!("{step} {}", count.display()),
             }
         }
         (None, None) => "Starting the editor".to_string(),
@@ -173,7 +187,7 @@ pub fn opening_panel(name: &str, progress: &OpeningProgress, history: &[StepDura
             None => format!("Opening {name}"),
             Some(outcome) => failed_heading(progress, outcome),
         },
-        elapsed: clock(progress.elapsed_ms(now_ms)),
+        elapsed_ms: progress.elapsed_ms(now_ms),
         overall: progress_fraction(progress, history, now_ms),
         segments: segments(&steps, history),
         summary,
@@ -183,10 +197,9 @@ pub fn opening_panel(name: &str, progress: &OpeningProgress, history: &[StepDura
             .map(|step| StepRow {
                 title: step_title(step.step),
                 state: step.state,
-                elapsed: step
+                elapsed_ms: step
                     .started_ms
-                    .map(|started| duration(step.ended_ms.unwrap_or(now_ms).saturating_sub(started)))
-                    .unwrap_or_default(),
+                    .map(|started| step.ended_ms.unwrap_or(now_ms).saturating_sub(started)),
             })
             .collect(),
         quiet: (under_way && quiet >= QUIET_AFTER_MS)
@@ -205,9 +218,12 @@ fn current_step(progress: &OpeningProgress, step: &StepProgress, history: &[Step
     CurrentStep {
         title: step_title(step.step),
         detail: step.detail.clone(),
-        count: item
-            .and_then(|item| Some(format!("{} / {}", grouped(item.done), grouped(item.total?))))
-            .unwrap_or_default(),
+        count: item.and_then(|item| {
+            Some(ItemCount {
+                done: item.done,
+                total: item.total?,
+            })
+        }),
         item: item.map(|item| item.label.clone()).unwrap_or_default(),
         fraction: step_fraction(progress, history, now_ms),
     }

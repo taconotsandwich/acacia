@@ -3,7 +3,7 @@
 //! start is under way, and after it went wrong.
 
 use acacia_launcher::launch::progress::StepState;
-use acacia_launcher::presentation::opening::{OpeningPanel, opening_panel, shows_opening};
+use acacia_launcher::presentation::opening::{ItemCount, OpeningPanel, clock, duration, opening_panel, shows_opening};
 use acacia_launcher::project::ProjectInfo;
 use acacia_ui_script::UiCollectionRow;
 
@@ -38,7 +38,7 @@ pub(super) fn show(view: &mut View, state: &LauncherState, now_ms: u64) {
     };
     view.text("opening-heading", panel.heading);
     view.flag("opening-started", panel.started);
-    view.text("opening-elapsed", panel.elapsed);
+    view.text("opening-elapsed", clock(panel.elapsed_ms));
     view.flag("opening-under-way", panel.failure.is_none());
     view.text("opening-summary", panel.summary);
     view.flag("opening-attached", panel.attached);
@@ -52,11 +52,11 @@ pub(super) fn show(view: &mut View, state: &LauncherState, now_ms: u64) {
     view.number("current-fraction", current.fraction.unwrap_or(0.0).into());
     view.text("current-title", current.title);
     view.text("current-detail", current.detail);
-    view.flag(
-        "current-has-item",
-        !current.count.is_empty() || !current.item.is_empty(),
+    view.flag("current-has-item", current.count.is_some() || !current.item.is_empty());
+    view.text(
+        "current-count",
+        current.count.map(ItemCount::display).unwrap_or_default(),
     );
-    view.text("current-count", current.count);
     view.text("current-item", current.item);
     let failure = panel.failure;
     view.flag("opening-failed", failure.is_some());
@@ -99,7 +99,7 @@ pub(super) fn show(view: &mut View, state: &LauncherState, now_ms: u64) {
             .map(|(index, row)| {
                 UiCollectionRow::new(format!("step:{index}"))
                     .text("title", row.title)
-                    .text("elapsed", row.elapsed)
+                    .text("elapsed", row.elapsed_ms.map(duration).unwrap_or_default())
                     .text("state", state_class(row.state))
                     .text("glyph", step_glyph(row.state))
                     .flag("running", row.state == StepState::Running)
