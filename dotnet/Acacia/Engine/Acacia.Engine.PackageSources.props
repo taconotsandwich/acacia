@@ -775,6 +775,7 @@
     <Compile Include="PhysicsQueryFilter3D.cs" />
     <Compile Include="PhysicsSettings3D.cs" />
     <Compile Include="PrismaticJoint3D.cs" />
+    <Compile Include="QueryShape3D.cs" />
     <Compile Include="RevoluteJoint3D.cs" />
     <Compile Include="Rigidbody3D.cs" />
     <Compile Include="Enablement/Rigidbody3D.g.cs" />

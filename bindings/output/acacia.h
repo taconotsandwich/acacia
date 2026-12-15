@@ -214,6 +214,7 @@ typedef struct acacia_particle acacia_particle;
 typedef struct acacia_particle_parameter_value acacia_particle_parameter_value;
 typedef struct acacia_physics_query_ffi acacia_physics_query_ffi;
 typedef struct acacia_raycast_hit_ffi acacia_raycast_hit_ffi;
+typedef struct acacia_query_shape3_d_ffi acacia_query_shape3_d_ffi;
 typedef struct acacia_physics_query2_d_ffi acacia_physics_query2_d_ffi;
 typedef struct acacia_raycast_hit2_d_ffi acacia_raycast_hit2_d_ffi;
 typedef struct acacia_probe_volume acacia_probe_volume;
@@ -613,6 +614,16 @@ typedef uint8_t (ACACIA_CALL *acacia_audio_plugin_create_spatializer)(acacia_aud
 struct acacia_nav_mesh_bake_settings2_d_ffi {
     uint8_t max_verts_per_poly;
     uint8_t pad[3];
+};
+
+struct acacia_query_shape3_d_ffi {
+    uint8_t kind;
+    uint8_t pad0;
+    uint8_t pad1;
+    uint8_t pad2;
+    float a;
+    float b;
+    float c;
 };
 
 struct acacia_b_vec3 {
@@ -4498,6 +4509,7 @@ uint8_t acacia_physics3d_capsulecast(acacia_vec3 point_a, acacia_vec3 point_b, f
 int32_t acacia_physics3d_overlap_box(acacia_vec3 center, acacia_vec3 half_extents, acacia_quat rotation, acacia_physics_query_ffi query, acacia_entity* out_buf, int32_t buf_len);
 int32_t acacia_physics3d_overlap_capsule(acacia_vec3 point_a, acacia_vec3 point_b, float radius, acacia_physics_query_ffi query, acacia_entity* out_buf, int32_t buf_len);
 int32_t acacia_physics3d_point_inside(acacia_vec3 point, acacia_physics_query_ffi query, acacia_entity* out_buf, int32_t buf_len);
+acacia_status_code acacia_physics3d_depenetration(acacia_query_shape3_d_ffi shape, acacia_vec3 origin, acacia_quat rotation, float skin_width, acacia_physics_query_ffi query, acacia_vec3* out_push);
 acacia_status_code acacia_physics2d_get_gravity(uint32_t world_id, acacia_vec2* out_gravity);
 acacia_status_code acacia_physics2d_set_gravity(uint32_t world_id, const acacia_vec2* gravity);
 uint8_t acacia_physics2d_raycast(uint32_t world_id, acacia_vec2 origin, acacia_vec2 direction, float max_dist, acacia_physics_query2_d_ffi query, acacia_raycast_hit2_d_ffi* out_hit);

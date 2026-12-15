@@ -121,3 +121,6 @@ pub use overlap::{
     acacia_physics3d_overlap_box, acacia_physics3d_overlap_capsule, acacia_physics3d_overlap_sphere,
     acacia_physics3d_point_inside,
 };
+
+mod depenetration;
+pub use depenetration::acacia_physics3d_depenetration;

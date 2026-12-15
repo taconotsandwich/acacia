@@ -275,6 +275,39 @@ impl PhysicsWorld2D {
         self.backend.shapecast(shape, origin, angle, dir, max_distance, query)
     }
 
+    /// Cast a circle along a direction and return the first hit.
+    pub fn circle_cast(
+        &self,
+        origin: Vec2,
+        radius: f32,
+        dir: Vec2,
+        max_distance: f32,
+        query: PhysicsQueryFilter2D,
+    ) -> Option<PhysicsHit2D> {
+        self.shapecast(QueryShape2D::Circle { radius }, origin, 0.0, dir, max_distance, query)
+    }
+
+    /// Cast a rotated box along a direction and return the first hit.
+    #[allow(clippy::too_many_arguments)]
+    pub fn box_cast(
+        &self,
+        center: Vec2,
+        half_extents: Vec2,
+        angle: f32,
+        dir: Vec2,
+        max_distance: f32,
+        query: PhysicsQueryFilter2D,
+    ) -> Option<PhysicsHit2D> {
+        self.shapecast(
+            QueryShape2D::Box { half_extents },
+            center,
+            angle,
+            dir,
+            max_distance,
+            query,
+        )
+    }
+
     /// Compute the minimal translation that pushes a query shape out of any
     /// colliders it currently overlaps.
     pub fn depenetration(
@@ -286,6 +319,21 @@ impl PhysicsWorld2D {
         query: PhysicsQueryFilter2D,
     ) -> Vec2 {
         self.backend.depenetration(shape, origin, angle, skin_width, query)
+    }
+
+    /// Return `true` when any collider overlaps a circle, with a query filter.
+    pub fn check_circle(&self, center: Vec2, radius: f32, query: PhysicsQueryFilter2D) -> bool {
+        !self.overlap_circle(center, radius, query).is_empty()
+    }
+
+    /// Return `true` when any collider overlaps a rotated box, with a query filter.
+    pub fn check_box(&self, center: Vec2, half_extents: Vec2, angle: f32, query: PhysicsQueryFilter2D) -> bool {
+        !self.overlap_box(center, half_extents, angle, query).is_empty()
+    }
+
+    /// Return `true` when any collider contains a point, with a query filter.
+    pub fn check_point(&self, point: Vec2, query: PhysicsQueryFilter2D) -> bool {
+        !self.point_inside(point, query).is_empty()
     }
 
     pub fn overlap_circle(&self, center: Vec2, radius: f32, query: PhysicsQueryFilter2D) -> Vec<PhysicsOverlap2D> {

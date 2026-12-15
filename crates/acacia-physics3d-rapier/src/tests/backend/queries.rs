@@ -587,3 +587,52 @@
         );
         assert_ne!(collided, Vec3::ZERO);
     }
+
+    #[test]
+    fn physics_world_3d_cast_and_check_query_twins() {
+        let mut backend = RapierBackend3D::new();
+        let target = Entity::new(80, 1);
+        let handle = backend.insert_body(
+            target,
+            RigidBodyBuilder::fixed()
+                .translation(Vector::new(0.0, 0.0, 5.0))
+                .build(),
+        );
+        backend.insert_collider(target, ColliderBuilder::cuboid(1.0, 1.0, 1.0).build(), handle);
+        step_world(&mut backend, 1);
+
+        let world = acacia_physics3d::PhysicsWorld3D::from_backend(Box::new(backend));
+        let filter = PhysicsQueryFilter3D::default();
+
+        let sphere_hit = world
+            .sphere_cast(Vec3::ZERO, 0.5, Vec3::Z, 10.0, filter)
+            .expect("sphere_cast should hit target");
+        assert_eq!(sphere_hit.entity, target);
+
+        let box_hit = world
+            .box_cast(Vec3::ZERO, Vec3::splat(0.5), Quat::IDENTITY, Vec3::Z, 10.0, filter)
+            .expect("box_cast should hit target");
+        assert_eq!(box_hit.entity, target);
+
+        let capsule_hit = world
+            .capsule_cast(Vec3::ZERO, 0.5, 0.25, Quat::IDENTITY, Vec3::Z, 10.0, filter)
+            .expect("capsule_cast should hit target");
+        assert_eq!(capsule_hit.entity, target);
+
+        assert!(world.check_sphere(Vec3::new(0.0, 0.0, 5.0), 0.5, filter));
+        assert!(!world.check_sphere(Vec3::new(20.0, 0.0, 0.0), 0.5, filter));
+
+        assert!(world.check_box(Vec3::new(0.0, 0.0, 5.0), Vec3::splat(0.5), Quat::IDENTITY, filter));
+        assert!(!world.check_box(
+            Vec3::new(20.0, 0.0, 0.0),
+            Vec3::splat(0.5),
+            Quat::IDENTITY,
+            filter
+        ));
+
+        assert!(world.check_capsule(Vec3::new(0.0, 0.0, 5.0), 0.5, 0.25, Quat::IDENTITY, filter));
+        assert!(!world.check_capsule(Vec3::new(20.0, 0.0, 0.0), 0.5, 0.25, Quat::IDENTITY, filter));
+
+        assert!(world.check_point(Vec3::new(0.0, 0.0, 5.0), filter));
+        assert!(!world.check_point(Vec3::new(20.0, 0.0, 0.0), filter));
+    }

@@ -398,6 +398,46 @@ fn queries_honors_trigger_mode_only_skipping_solids() {
     assert_eq!(point_sensor[0].entity, sensor);
 }
 
+#[test]
+fn physics_world_2d_cast_and_check_query_twins() {
+    let mut app = make_app();
+    let target = app.world.spawn();
+    app.world.insert(
+        target,
+        Rigidbody2D {
+            body_type: BodyType::Static,
+            ..Default::default()
+        },
+    );
+    app.world.insert(target, Collider2D::rect(Vec2::new(1.0, 1.0)));
+    app.world.insert(target, local(Vec2::new(5.0, 0.0)));
+    app.world.insert(target, global(Vec2::new(5.0, 0.0)));
+    app.update();
+
+    let worlds = app.world.resource::<PhysicsWorlds2D>();
+    let world = worlds.get(WorldId2D(0)).expect("world 0 should exist");
+    let filter = PhysicsQueryFilter2D::default();
+
+    let circle_hit = world
+        .circle_cast(Vec2::ZERO, 0.5, Vec2::X, 10.0, filter)
+        .expect("circle_cast should hit target");
+    assert_eq!(circle_hit.entity, target);
+
+    let box_hit = world
+        .box_cast(Vec2::ZERO, Vec2::splat(0.5), 0.0, Vec2::X, 10.0, filter)
+        .expect("box_cast should hit target");
+    assert_eq!(box_hit.entity, target);
+
+    assert!(world.check_circle(Vec2::new(5.0, 0.0), 0.5, filter));
+    assert!(!world.check_circle(Vec2::new(20.0, 0.0), 0.5, filter));
+
+    assert!(world.check_box(Vec2::new(5.0, 0.0), Vec2::splat(0.5), 0.0, filter));
+    assert!(!world.check_box(Vec2::new(20.0, 0.0), Vec2::splat(0.5), 0.0, filter));
+
+    assert!(world.check_point(Vec2::new(5.0, 0.0), filter));
+    assert!(!world.check_point(Vec2::new(20.0, 0.0), filter));
+}
+
 // ---------------------------------------------------------------------
 // Slice B1 — Layers
 // ---------------------------------------------------------------------

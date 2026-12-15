@@ -2782,6 +2782,8 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-physics3d")]
         fn acacia_physics3d_capsulecast();
         #[cfg(feature = "acacia-physics3d")]
+        fn acacia_physics3d_depenetration();
+        #[cfg(feature = "acacia-physics3d")]
         fn acacia_physics3d_get_gravity();
         #[cfg(feature = "acacia-physics3d")]
         fn acacia_physics3d_overlap_box();
@@ -6607,6 +6609,8 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_physics3d_boxcast as *const () as usize);
     #[cfg(feature = "acacia-physics3d")]
     black_box(acacia_physics3d_capsulecast as *const () as usize);
+    #[cfg(feature = "acacia-physics3d")]
+    black_box(acacia_physics3d_depenetration as *const () as usize);
     #[cfg(feature = "acacia-physics3d")]
     black_box(acacia_physics3d_get_gravity as *const () as usize);
     #[cfg(feature = "acacia-physics3d")]

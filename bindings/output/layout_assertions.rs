@@ -1195,6 +1195,14 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiRaycastHitFfi, normal) == 12);
     assert!(std::mem::offset_of!(FfiRaycastHitFfi, distance) == 24);
     assert!(std::mem::offset_of!(FfiRaycastHitFfi, entity) == 32);
+    assert!(std::mem::size_of::<FfiQueryShape3DFfi>() == 16);
+    assert!(std::mem::offset_of!(FfiQueryShape3DFfi, kind) == 0);
+    assert!(std::mem::offset_of!(FfiQueryShape3DFfi, pad0) == 1);
+    assert!(std::mem::offset_of!(FfiQueryShape3DFfi, pad1) == 2);
+    assert!(std::mem::offset_of!(FfiQueryShape3DFfi, pad2) == 3);
+    assert!(std::mem::offset_of!(FfiQueryShape3DFfi, a) == 4);
+    assert!(std::mem::offset_of!(FfiQueryShape3DFfi, b) == 8);
+    assert!(std::mem::offset_of!(FfiQueryShape3DFfi, c) == 12);
     assert!(std::mem::size_of::<FfiPhysicsQuery2DFfi>() == 16);
     assert!(std::mem::offset_of!(FfiPhysicsQuery2DFfi, layer_mask) == 0);
     assert!(std::mem::offset_of!(FfiPhysicsQuery2DFfi, trigger_mode) == 4);

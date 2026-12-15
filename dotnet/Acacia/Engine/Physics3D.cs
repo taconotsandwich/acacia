@@ -303,6 +303,31 @@ public static class Physics3D
         PhysicsQueryFilter3D query = default) =>
         FillOverlaps(results, RawPointInside(point, ToFfiQuery(query), results.Length));
 
+    /// <summary>Compute the minimal translation that pushes a query shape out of any colliders it currently overlaps.</summary>
+    public static unsafe Vector3 Depenetration(
+        QueryShape3D shape,
+        Vector3 origin,
+        Quaternion rotation = default,
+        float skinWidth = 0f,
+        PhysicsQueryFilter3D query = default)
+    {
+        FfiQueryShape3D ffiShape = shape.ToFfi(nameof(shape));
+        Vec3 ffiOrigin = ToVec3(origin);
+        Quat ffiRotation = ToQuat(rotation);
+        float nativeSkinWidth = PhysicsGuards.RequireNonNegative(skinWidth, nameof(skinWidth));
+        FfiPhysicsQuery nativeQuery = ToFfiQuery(query);
+        Vec3 push;
+        StatusCode status = NativeMethods.acacia_physics3d_depenetration(
+            ffiShape,
+            ffiOrigin,
+            ffiRotation,
+            nativeSkinWidth,
+            nativeQuery,
+            (IntPtr)(&push));
+        PhysicsGuards.ThrowIfFailed(status, nameof(Depenetration));
+        return new Vector3(push.X, push.Y, push.Z);
+    }
+
     /// <summary>Enable or disable physics debug visualization.</summary>
     public static bool DebugDraw
     {

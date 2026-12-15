@@ -35262,6 +35262,30 @@ internal static partial class NativeMethods
     }
 
 #endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
+    /// <summary>Compute the minimal translation pushing a 3D query shape out of overlapping colliders.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_physics3d_depenetration")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_physics3d_depenetration_native(FfiQueryShape3D shape, Vec3 origin, Quat rotation, float skin_width, FfiPhysicsQuery query, IntPtr out_push);
+
+    internal static StatusCode acacia_physics3d_depenetration(FfiQueryShape3D shape, Vec3 origin, Quat rotation, float skin_width, FfiPhysicsQuery query, IntPtr out_push)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_physics3d_depenetration_native(shape, origin, rotation, skin_width, query, out_push);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_physics3d_depenetration_native(shape, origin, rotation, skin_width, query, out_push);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_physics3d_depenetration", __ffiStart);
+        }
+    }
+
+#endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
     /// <summary>Get the current physics gravity vector for the given world id (0 = default world).</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_physics2d_get_gravity")]

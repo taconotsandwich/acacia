@@ -296,6 +296,68 @@ impl PhysicsWorld3D {
             .shapecast(shape, origin, rotation, direction, max_distance, query)
     }
 
+    /// Cast a sphere along a direction and return the first hit.
+    pub fn sphere_cast(
+        &self,
+        origin: Vec3,
+        radius: f32,
+        direction: Vec3,
+        max_distance: f32,
+        query: PhysicsQueryFilter3D,
+    ) -> Option<PhysicsHit3D> {
+        self.shapecast(
+            &QueryShape3D::Sphere { radius },
+            origin,
+            Quat::IDENTITY,
+            direction,
+            max_distance,
+            query,
+        )
+    }
+
+    /// Cast a rotated box along a direction and return the first hit.
+    #[allow(clippy::too_many_arguments)]
+    pub fn box_cast(
+        &self,
+        center: Vec3,
+        half_extents: Vec3,
+        rotation: Quat,
+        direction: Vec3,
+        max_distance: f32,
+        query: PhysicsQueryFilter3D,
+    ) -> Option<PhysicsHit3D> {
+        self.shapecast(
+            &QueryShape3D::Box { half_extents },
+            center,
+            rotation,
+            direction,
+            max_distance,
+            query,
+        )
+    }
+
+    /// Cast a rotated capsule along a direction and return the first hit.
+    #[allow(clippy::too_many_arguments)]
+    pub fn capsule_cast(
+        &self,
+        center: Vec3,
+        half_height: f32,
+        radius: f32,
+        rotation: Quat,
+        direction: Vec3,
+        max_distance: f32,
+        query: PhysicsQueryFilter3D,
+    ) -> Option<PhysicsHit3D> {
+        self.shapecast(
+            &QueryShape3D::Capsule { half_height, radius },
+            center,
+            rotation,
+            direction,
+            max_distance,
+            query,
+        )
+    }
+
     /// Compute the minimal translation that pushes a query shape out of any
     /// colliders it currently overlaps.
     pub fn depenetration(
@@ -307,6 +369,35 @@ impl PhysicsWorld3D {
         query: PhysicsQueryFilter3D,
     ) -> Vec3 {
         self.backend.depenetration(shape, origin, rotation, skin_width, query)
+    }
+
+    /// Return `true` when any collider overlaps a sphere, with a query filter.
+    pub fn check_sphere(&self, center: Vec3, radius: f32, query: PhysicsQueryFilter3D) -> bool {
+        !self.overlap_sphere(center, radius, query).is_empty()
+    }
+
+    /// Return `true` when any collider overlaps a box, with a query filter.
+    pub fn check_box(&self, center: Vec3, half_extents: Vec3, rotation: Quat, query: PhysicsQueryFilter3D) -> bool {
+        !self.overlap_box(center, half_extents, rotation, query).is_empty()
+    }
+
+    /// Return `true` when any collider overlaps a capsule, with a query filter.
+    pub fn check_capsule(
+        &self,
+        center: Vec3,
+        half_height: f32,
+        radius: f32,
+        rotation: Quat,
+        query: PhysicsQueryFilter3D,
+    ) -> bool {
+        !self
+            .overlap_capsule(center, half_height, radius, rotation, query)
+            .is_empty()
+    }
+
+    /// Return `true` when any collider contains a point, with a query filter.
+    pub fn check_point(&self, point: Vec3, query: PhysicsQueryFilter3D) -> bool {
+        !self.point_inside(point, query).is_empty()
     }
 
     /// Find all colliders overlapping a sphere, with a query filter.

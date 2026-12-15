@@ -193,6 +193,31 @@ public class PhysicsApiTests
             typeof(bool),
             typeof(Vector3),
             typeof(PhysicsQueryFilter3D));
+
+        AssertPublicStaticMethod(
+            typeof(Physics3D),
+            nameof(Physics3D.Depenetration),
+            typeof(Vector3),
+            typeof(QueryShape3D),
+            typeof(Vector3),
+            typeof(Quaternion),
+            typeof(float),
+            typeof(PhysicsQueryFilter3D));
+    }
+
+    [Fact]
+    public void QueryShape3D_Validates_Dimensions_And_Equality()
+    {
+        Assert.Equal(QueryShape3D.Sphere(0.5f), QueryShape3D.Sphere(0.5f));
+        Assert.NotEqual(QueryShape3D.Sphere(0.5f), QueryShape3D.Sphere(1.0f));
+        Assert.Equal(QueryShape3D.Box(Vector3.One), QueryShape3D.Box(Vector3.One));
+        Assert.Equal(QueryShape3D.Capsule(0.5f, 0.25f), QueryShape3D.Capsule(0.5f, 0.25f));
+        Assert.NotEqual(QueryShape3D.Sphere(0.5f), QueryShape3D.Box(Vector3.One));
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => QueryShape3D.Sphere(0f));
+        Assert.Throws<ArgumentOutOfRangeException>(() => QueryShape3D.Box(new Vector3(1f, 0f, 1f)));
+        Assert.Throws<ArgumentOutOfRangeException>(() => QueryShape3D.Capsule(-0.1f, 0.5f));
+        Assert.Throws<ArgumentOutOfRangeException>(() => QueryShape3D.Capsule(0.5f, 0f));
     }
 
     [Fact]
@@ -395,6 +420,17 @@ public class PhysicsApiTests
             () => Physics3D.CheckPoint(new Vector3(float.NaN, 0f, 0f)));
         Assert.Throws<ArgumentOutOfRangeException>(
             () => Physics3D.PointInside(new Vector3(0f, float.PositiveInfinity, 0f)));
+        Assert.Throws<ArgumentException>(
+            () => Physics3D.Depenetration(default, Vector3.Zero));
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => Physics3D.Depenetration(QueryShape3D.Sphere(0.5f), new Vector3(float.NaN, 0f, 0f)));
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => Physics3D.Depenetration(QueryShape3D.Sphere(0.5f), Vector3.Zero, skinWidth: -0.1f));
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => Physics3D.Depenetration(
+                QueryShape3D.Sphere(0.5f),
+                Vector3.Zero,
+                query: new PhysicsQueryFilter3D(TriggerMode: (QueryTriggerMode3D)255)));
     }
 
     [Fact]
