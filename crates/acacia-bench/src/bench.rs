@@ -50,12 +50,13 @@ pub(super) fn execute(action: &str, args: Vec<String>) -> Result<bool, String> {
     let registry = registry::load(&root)?;
     if action == "check" {
         for set in registry.public_sets() {
-            println!("{set}: {} cases", registry.select(set)?.case_count());
+            let selection = registry.select(set).map_err(|error| error.to_string())?;
+            println!("{set}: {} cases", selection.case_count());
         }
         println!("benchmark registry is valid");
         return Ok(false);
     }
-    let selection = registry.select(&options.set)?;
+    let selection = registry.select(&options.set).map_err(|error| error.to_string())?;
     if matches!(action, "build" | "run") {
         let home = storage::namespace::Namespace::open(&storage::home()?, &root, action)?.directory;
         let _reservation = storage::retention::reserve(&home)?;

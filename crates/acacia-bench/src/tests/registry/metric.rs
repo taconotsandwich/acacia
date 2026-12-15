@@ -69,12 +69,10 @@ relative_threshold = 0.15
     let restored: Metric = serde_json::from_str(&persisted).unwrap();
     assert_eq!(restored, resolved);
     assert_eq!(restored.definition(), resolved.definition());
-    assert!(
-        Metric::from("unknown")
-            .resolve(&metrics)
-            .unwrap_err()
-            .contains("unknown")
-    );
+    assert!(matches!(
+        Metric::from("unknown").resolve(&metrics).unwrap_err(),
+        MetricError::UnknownMetric { metric } if metric == "unknown"
+    ));
 }
 
 #[test]
@@ -86,7 +84,10 @@ fn metric_definitions_reject_invalid_thresholds_and_units() {
             relative_threshold: threshold,
             ..Default::default()
         };
-        assert!(definition.validate().unwrap_err().contains("relative_threshold"));
+        assert!(matches!(
+            definition.validate().unwrap_err(),
+            MetricError::InvalidRelativeThreshold
+        ));
     }
     for unit in ["", " ", "ns\n"] {
         let definition = MetricDefinition {
@@ -95,7 +96,7 @@ fn metric_definitions_reject_invalid_thresholds_and_units() {
             relative_threshold: 0.0,
             ..Default::default()
         };
-        assert!(definition.validate().unwrap_err().contains("unit"));
+        assert!(matches!(definition.validate().unwrap_err(), MetricError::InvalidUnit));
     }
 }
 
@@ -169,7 +170,10 @@ fn metric_policy_rejects_invalid_scale_noise_and_repetition() {
             scale,
             ..Default::default()
         };
-        assert!(definition.validate().unwrap_err().contains("scale"));
+        assert!(matches!(
+            definition.validate().unwrap_err(),
+            MetricError::InvalidScale
+        ));
     }
     for noise in [-0.01, f64::NAN, f64::INFINITY] {
         let definition = MetricDefinition {
@@ -177,7 +181,10 @@ fn metric_policy_rejects_invalid_scale_noise_and_repetition() {
             noise: Some(noise),
             ..Default::default()
         };
-        assert!(definition.validate().unwrap_err().contains("noise"));
+        assert!(matches!(
+            definition.validate().unwrap_err(),
+            MetricError::InvalidNoise
+        ));
     }
     for (paired, minimum_repeats) in [(false, 0), (true, 1), (true, 4)] {
         let definition = MetricDefinition {
@@ -186,7 +193,10 @@ fn metric_policy_rejects_invalid_scale_noise_and_repetition() {
             minimum_repeats,
             ..Default::default()
         };
-        assert!(definition.validate().unwrap_err().contains("minimum_repeats"));
+        assert!(matches!(
+            definition.validate().unwrap_err(),
+            MetricError::InvalidMinimumRepeats
+        ));
     }
     for counter_fields in [vec!["".into()], vec!["bytes".into(), "bytes".into()]] {
         let definition = MetricDefinition {
@@ -194,6 +204,9 @@ fn metric_policy_rejects_invalid_scale_noise_and_repetition() {
             counter_fields,
             ..Default::default()
         };
-        assert!(definition.validate().unwrap_err().contains("counter_fields"));
+        assert!(matches!(
+            definition.validate().unwrap_err(),
+            MetricError::InvalidCounterFields
+        ));
     }
 }

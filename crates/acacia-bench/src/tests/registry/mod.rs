@@ -38,7 +38,7 @@ environment = "{environment}"
     ] {
         let error = BenchmarkRegistry::parse(&text).unwrap_err();
         assert!(
-            error.contains("build, output, destination and environment are required"),
+            matches!(&error, RegistryError::IncompleteFixture { id } if id == "helper"),
             "{name}: {error}"
         );
     }

@@ -149,7 +149,10 @@ fn callgrind(target: &BenchmarkTarget, raw: &Path, executable: &Path) -> Command
 
 fn normalize(target: &BenchmarkTarget, batch: &mut Batch) -> Result<(), String> {
     for sample in &mut batch.samples {
-        sample.metric = sample.metric.resolve(&target.metrics)?;
+        sample.metric = sample
+            .metric
+            .resolve(&target.metrics)
+            .map_err(|error| error.to_string())?;
         for value in &mut sample.values {
             *value /= sample.metric.scale();
         }
@@ -297,7 +300,7 @@ fn counter_metric(target: &BenchmarkTarget, case: &str, unit: &str, fallback: &M
     if let Some(metric) = declared {
         return Ok(metric.clone());
     }
-    fallback.resolve(&target.metrics)
+    fallback.resolve(&target.metrics).map_err(|error| error.to_string())
 }
 
 fn row(batch: &mut Batch, id: String, metric: Metric, value: f64) -> Result<(), String> {

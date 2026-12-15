@@ -77,9 +77,11 @@ impl std::fmt::Display for Runner {
 }
 pub mod cargo;
 mod cases;
+mod error;
 mod metric;
-pub use cases::Cases;
-pub use metric::{Direction, Meaning, Metric, MetricDefinition, MetricTable};
+pub use cases::{Cases, CasesError};
+pub use error::RegistryError;
+pub use metric::{Direction, Meaning, Metric, MetricDefinition, MetricError, MetricTable};
 
 /// An extra measurement that must be present even without an absolute limit.
 #[derive(Clone, Debug, Deserialize, Serialize)]
@@ -350,10 +352,9 @@ impl BenchmarkSelection {
 }
 
 impl BenchmarkRegistry {
-    pub fn load(root: &Path) -> Result<Self, String> {
+    pub fn load(root: &Path) -> Result<Self, RegistryError> {
         let path = root.join("benchmarks.toml");
-        let text =
-            fs::read_to_string(&path).map_err(|err| format!("read benchmark registry {}: {err}", path.display()))?;
+        let text = fs::read_to_string(&path).map_err(|source| RegistryError::ReadManifest { path, source })?;
         let mut registry = Self::parse(&text)?;
         registry.cargo = if root.join("Cargo.toml").is_file() {
             cargo::CargoWorkspace::load(root)?
@@ -364,28 +365,33 @@ impl BenchmarkRegistry {
         Ok(registry)
     }
 
-    pub fn parse(text: &str) -> Result<Self, String> {
-        let file: RegistryFile = toml::from_str(text).map_err(|err| format!("parse benchmarks.toml: {err}"))?;
+    pub fn parse(text: &str) -> Result<Self, RegistryError> {
+        let file: RegistryFile = toml::from_str(text).map_err(RegistryError::ParseManifest)?;
         if file.schema_version != BENCHMARK_MANIFEST_SCHEMA {
-            return Err(format!(
-                "benchmark registry: unsupported version {}; expected {BENCHMARK_MANIFEST_SCHEMA}",
-                file.schema_version
-            ));
+            return Err(RegistryError::UnsupportedSchemaVersion {
+                found: file.schema_version,
+                expected: BENCHMARK_MANIFEST_SCHEMA,
+            });
         }
         let mut targets = collect_unique(file.targets, |target| &target.id, "target")?;
         for (name, definition) in &file.metrics {
             validate_id("metric", name.as_str())?;
             definition
                 .validate()
-                .map_err(|error| format!("metric {name}: {error}"))?;
+                .map_err(|source| RegistryError::MetricDefinition {
+                    metric: name.to_string(),
+                    source,
+                })?;
         }
         let mut counter_fields = BTreeMap::new();
         for (metric, definition) in &file.metrics {
             for field in &definition.counter_fields {
                 if let Some(previous) = counter_fields.insert(field, metric) {
-                    return Err(format!(
-                        "counter field {field} is mapped by both metrics {previous} and {metric}"
-                    ));
+                    return Err(RegistryError::DuplicateCounterField {
+                        field: field.clone(),
+                        first: previous.to_string(),
+                        second: metric.to_string(),
+                    });
                 }
             }
         }
@@ -400,10 +406,9 @@ impl BenchmarkRegistry {
                         | Runner::CargoExample
                 )
             {
-                return Err(format!(
-                    "{}: Cargo project is derived from its package manifest; remove project",
-                    target.id
-                ));
+                return Err(RegistryError::CargoProjectDerived {
+                    target_id: target.id.clone(),
+                });
             }
             target.required_outputs = target
                 .required_outputs
@@ -425,9 +430,10 @@ impl BenchmarkRegistry {
                 .collect();
             target.metrics = file.metrics.clone();
             let resolve = |metric: &Metric| {
-                metric
-                    .resolve(&file.metrics)
-                    .map_err(|error| format!("{}: {error}", target.id))
+                metric.resolve(&file.metrics).map_err(|source| RegistryError::TargetMetric {
+                    target_id: target.id.clone(),
+                    source,
+                })
             };
             target.metric = resolve(&target.metric)?;
             for metric in target.case_metrics.values_mut() {
@@ -442,7 +448,7 @@ impl BenchmarkRegistry {
         }
         let mut sets = file.sets.iter().cloned().collect::<BTreeSet<_>>();
         if sets.len() != file.sets.len() {
-            return Err("duplicate set declaration".into());
+            return Err(RegistryError::DuplicateSetDeclaration);
         }
         for set in &sets {
             validate_id("set", set)?;
@@ -465,7 +471,7 @@ impl BenchmarkRegistry {
         self.sets.iter().map(String::as_str)
     }
 
-    pub fn select(&self, set: &str) -> Result<BenchmarkSelection, String> {
+    pub fn select(&self, set: &str) -> Result<BenchmarkSelection, RegistryError> {
         if !self.sets.contains(set)
             && let Some(target) = self.targets.get(set)
         {
@@ -476,7 +482,7 @@ impl BenchmarkRegistry {
             });
         }
         if !self.sets.contains(set) {
-            return Err(format!("unknown benchmark set '{set}'"));
+            return Err(RegistryError::UnknownSet { set: set.to_owned() });
         }
         let chosen = self
             .targets
@@ -493,7 +499,7 @@ impl BenchmarkRegistry {
         })
     }
 
-    fn validate(&self) -> Result<(), String> {
+    fn validate(&self) -> Result<(), RegistryError> {
         for (id, fixture) in &self.fixtures {
             validate_id("fixture", id)?;
             if fixture.build.is_empty()
@@ -501,9 +507,7 @@ impl BenchmarkRegistry {
                 || fixture.destination.is_empty()
                 || fixture.environment.is_empty()
             {
-                return Err(format!(
-                    "fixture {id}: build, output, destination and environment are required"
-                ));
+                return Err(RegistryError::IncompleteFixture { id: id.clone() });
             }
         }
         for (id, capability) in &self.capabilities {
@@ -513,30 +517,44 @@ impl BenchmarkRegistry {
                     .iter()
                     .any(|known| known.name() == probe)
             {
-                return Err(format!("capability {id}: unknown probe {probe}"));
+                return Err(RegistryError::UnknownProbe {
+                    capability: id.clone(),
+                    probe: probe.clone(),
+                });
             }
             if capability.tools.keys().any(|program| program.trim().is_empty()) {
-                return Err(format!("capability {id}: empty tool program"));
+                return Err(RegistryError::EmptyToolProgram { capability: id.clone() });
             }
         }
         let mut cases = BTreeSet::new();
         for target in self.targets.values() {
             if self.sets.contains(&target.id) {
-                return Err(format!("target '{}' conflicts with a set id", target.id));
+                return Err(RegistryError::TargetConflictsWithSet {
+                    target_id: target.id.clone(),
+                });
             }
             for set in &target.sets {
                 if !self.sets.contains(set) {
-                    return Err(format!("{}: unknown set {set}", target.id));
+                    return Err(RegistryError::TargetUnknownSet {
+                        target_id: target.id.clone(),
+                        set: set.clone(),
+                    });
                 }
             }
             for capability in &target.capabilities {
                 if !self.capabilities.contains_key(capability) {
-                    return Err(format!("{}: unknown capability {capability}", target.id));
+                    return Err(RegistryError::TargetUnknownCapability {
+                        target_id: target.id.clone(),
+                        capability: capability.clone(),
+                    });
                 }
             }
             for fixture in &target.fixtures {
                 if !self.fixtures.contains_key(fixture) {
-                    return Err(format!("{}: unknown fixture {fixture}", target.id));
+                    return Err(RegistryError::TargetUnknownFixture {
+                        target_id: target.id.clone(),
+                        fixture: fixture.clone(),
+                    });
                 }
             }
             validate_target(target, &mut cases)?;
@@ -550,10 +568,10 @@ impl BenchmarkRegistry {
                 || !experiment.rationale.contains(&experiment.package)
                 || !experiment.rationale.contains(&experiment.bench)
             {
-                return Err(format!(
-                    "manual benchmark '{}:{}' requires a subject-specific rationale",
-                    experiment.package, experiment.bench
-                ));
+                return Err(RegistryError::ManualRationale {
+                    package: experiment.package.clone(),
+                    bench: experiment.bench.clone(),
+                });
             }
             if !experiments.insert((&experiment.package, &experiment.bench))
                 || self.targets.values().any(|target| {
@@ -561,10 +579,10 @@ impl BenchmarkRegistry {
                         && target.bench.as_ref() == Some(&experiment.bench)
                 })
             {
-                return Err(format!(
-                    "benchmark '{}:{}' must have exactly one classification",
-                    experiment.package, experiment.bench
-                ));
+                return Err(RegistryError::DuplicateClassification {
+                    package: experiment.package.clone(),
+                    bench: experiment.bench.clone(),
+                });
             }
         }
         Ok(())

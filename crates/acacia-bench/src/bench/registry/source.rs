@@ -282,7 +282,7 @@ impl Contract {
                     Ok(()) => {
                         self.metrics.insert(value);
                     }
-                    Err(error) => self.errors.push(error),
+                    Err(error) => self.errors.push(error.to_string()),
                 }
             } else if key == "case" {
                 self.dynamic_cases = true;

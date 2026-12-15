@@ -40,7 +40,7 @@ fn one(target: BenchmarkTarget) -> BTreeMap<String, BenchmarkTarget> {
     BTreeMap::from([(target.id.clone(), target)])
 }
 
-fn hydrate_workspace(root: &Path, targets: &mut BTreeMap<String, BenchmarkTarget>) -> Result<(), String> {
+fn hydrate_workspace(root: &Path, targets: &mut BTreeMap<String, BenchmarkTarget>) -> Result<(), CargoRegistryError> {
     let workspace = CargoWorkspace::load(root)?;
     hydrate(root, &workspace, targets)
 }
@@ -136,9 +136,10 @@ fn missing_packages_benches_and_examples_have_target_and_manifest_context() {
         let mut target = target(runner, field, "absent");
         target.package = Some(package.into());
         let error = hydrate(directory.path(), &workspace, &mut one(target)).unwrap_err();
-        assert!(error.contains("fixture-target"), "{error}");
-        assert!(error.contains("Cargo.toml"), "{error}");
-        assert!(error.contains(expected), "{error}");
+        let message = error.to_string();
+        assert!(message.contains("fixture-target"), "{error}");
+        assert!(message.contains("Cargo.toml"), "{error}");
+        assert!(message.contains(expected), "{error}");
     }
 }
 
@@ -215,9 +216,10 @@ fn derived_features_are_validated_after_loading_metadata() {
             .required_features = features.into_iter().map(str::to_owned).collect();
         let mut targets = one(target("cargo-instructions", "bench", "fixture-bench"));
         let error = hydrate(directory.path(), &workspace, &mut targets).unwrap_err();
-        assert!(error.contains("fixture-target"), "{error}");
-        assert!(error.contains("Cargo.toml"), "{error}");
-        assert!(error.contains(expected), "{error}");
+        let message = error.to_string();
+        assert!(message.contains("fixture-target"), "{error}");
+        assert!(message.contains("Cargo.toml"), "{error}");
+        assert!(message.contains(expected), "{error}");
     }
 }
 
@@ -226,6 +228,8 @@ fn invalid_package_manifests_return_context_instead_of_panicking() {
     let directory = workspace(&["missing-package"]);
     write(&directory.path().join("missing-package/Cargo.toml"), "[workspace]\n");
     let error = CargoWorkspace::load(directory.path()).unwrap_err();
-    assert!(error.contains("Cargo.toml"), "{error}");
-    assert!(error.contains("metadata"), "{error}");
+    assert!(matches!(error, CargoRegistryError::WorkspaceMetadata { .. }), "{error}");
+    let message = error.to_string();
+    assert!(message.contains("Cargo.toml"), "{error}");
+    assert!(message.contains("metadata"), "{error}");
 }

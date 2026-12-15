@@ -112,8 +112,13 @@ fn registry_rejects_an_unsupported_manifest_schema() {
     let unsupported = BENCHMARK_MANIFEST_SCHEMA + 1;
     document["schema_version"] = i64::from(unsupported).into();
     let error = BenchmarkRegistry::parse(&toml::to_string(&document).unwrap()).unwrap_err();
+    assert!(matches!(
+        &error,
+        acacia_bench::registry::RegistryError::UnsupportedSchemaVersion { found, expected }
+            if *found == unsupported && *expected == BENCHMARK_MANIFEST_SCHEMA
+    ));
     assert_eq!(
-        error,
+        error.to_string(),
         format!("benchmark registry: unsupported version {unsupported}; expected {BENCHMARK_MANIFEST_SCHEMA}")
     );
 }
@@ -188,6 +193,7 @@ fn time_only_adapters_reject_counter_bounds() {
     assert!(
         acacia_bench::registry::validation::validate_target(&target, &mut BTreeSet::new())
             .unwrap_err()
+            .to_string()
             .contains("unsupported bound metric")
     );
 }
@@ -196,11 +202,10 @@ fn time_only_adapters_reject_counter_bounds() {
 fn bound_subcase_and_set_typos_are_errors() {
     let mut value: toml::Table = toml::from_str(&text()).unwrap();
     value["targets"].as_array_mut().unwrap()[0]["sets"] = vec!["typo-set"].into();
-    assert!(
-        BenchmarkRegistry::parse(&toml::to_string(&value).unwrap())
-            .unwrap_err()
-            .contains("unknown set")
-    );
+    assert!(matches!(
+        BenchmarkRegistry::parse(&toml::to_string(&value).unwrap()).unwrap_err(),
+        acacia_bench::registry::RegistryError::TargetUnknownSet { set, .. } if set == "typo-set"
+    ));
     let registry = BenchmarkRegistry::parse(&text()).unwrap();
     let mut target = registry
         .targets
@@ -212,6 +217,7 @@ fn bound_subcase_and_set_typos_are_errors() {
     assert!(
         acacia_bench::registry::validation::validate_target(&target, &mut BTreeSet::new())
             .unwrap_err()
+            .to_string()
             .contains("invalid metric bounds")
     );
 }
@@ -231,6 +237,7 @@ fn cargo_arguments_are_passed_only_to_cargo_workloads() {
     assert!(
         acacia_bench::registry::validation::validate_target(&target, &mut BTreeSet::new())
             .unwrap_err()
+            .to_string()
             .contains("args requires a Cargo workload")
     );
 }
@@ -286,7 +293,13 @@ fn unknown_capability_probe_is_rejected_before_preparation() {
         .unwrap();
     capability["probe"] = "misspelled-probe".into();
     let error = BenchmarkRegistry::parse(&toml::to_string(&registry).unwrap()).unwrap_err();
-    assert!(error.contains("unknown probe misspelled-probe"), "{error}");
+    assert!(
+        matches!(
+            &error,
+            acacia_bench::registry::RegistryError::UnknownProbe { probe, .. } if probe == "misspelled-probe"
+        ),
+        "{error}"
+    );
 }
 
 #[test]
