@@ -39,6 +39,7 @@ Package: `acacia-cloth`. Zone: runtime.
 | `mesh_source` | `resolve_cloth_geometry`, `ClothGeometryCache`, `cloth_geometry_system`; built with `runtime-render` |
 | `mesh_output` | `ClothMeshOutput`, `cloth_mesh_output_sync_system`, `cloth_mesh_output_upload_system`; built with `runtime-render` |
 | `plugin` | `ClothPlugin`; built with `runtime-render` |
+| `src/script.rs` | Explicit opt-in script API re-exports |
 
 ## Key types
 
@@ -142,9 +143,6 @@ Package: `acacia-cloth`. Zone: runtime.
 
 ## Entry points
 
-- `ClothPlugin`, added by `acacia-runtime` when the project has the
-  `acacia-cloth` package and by `acacia-editor-manifest`;
-  `ClothSimulationPlugin` in its place under `internal-server-cloth`
-  without `acacia-cloth`.
-- `register_cloth_descriptor`, called by `acacia-build`.
-- `apply_pinning` and the collider types, used by `acacia-cloth-ffi`.
+- `ClothPlugin` (`acacia-runtime`, `acacia-editor-manifest`); `ClothSimulationPlugin` under `internal-server-cloth`.
+- `register_cloth_descriptor` (`acacia-build`); `apply_pinning` and collider types (`acacia-cloth-ffi`).
+- `script`: opt-in script surface re-exporting `ClothSkinningCoefficient` under `runtime`.

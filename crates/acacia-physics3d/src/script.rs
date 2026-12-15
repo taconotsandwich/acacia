@@ -1,0 +1,14 @@
+//! Script-facing API re-exports.
+
+pub use crate::Collider3D;
+pub use crate::CollisionEvent3D;
+pub use crate::JointBrokenEvent3D;
+pub use crate::JointType3D;
+pub use crate::PhysicsDebugFlags;
+pub use crate::PhysicsHit3D;
+pub use crate::PhysicsOverlap3D;
+pub use crate::PhysicsQueryFilter3D;
+pub use crate::QueryShape3D;
+pub use crate::QueryTriggerMode3D;
+pub use crate::Rigidbody3D;
+pub use crate::TriggerEvent3D;

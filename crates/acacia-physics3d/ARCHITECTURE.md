@@ -28,6 +28,7 @@ Package: `acacia-physics3d`. Zone: runtime.
 | `resources` | `PhysicsWorld3D`, `PhysicsConfig3D`, `ForceBuffer3D`, `PhysicsParentTransformCache3D`, `PhysicsDebugConfig` and `DebugDrawBuffer`, `register_physics_3d_inspection` |
 | `systems` | cleanup, sync, step, joints, writeback, publish, character, debug draw |
 | `node_descriptors` | `register_rigidbody_descriptor_3d`, `register_collider_descriptor_3d`, `register_collider_props_descriptor_3d`, `register_character_controller_descriptor_3d` |
+| `src/script.rs` | Explicit opt-in script API re-exports |
 
 ## Key types
 
@@ -113,3 +114,4 @@ Package: `acacia-physics3d`. Zone: runtime.
   `acacia-physics3d-rapier`.
 - The four descriptor functions listed under Layout, for a node
   component registry.
+- `script`: opt-in script surface re-exporting 3D physics components, events, queries and debug flags.

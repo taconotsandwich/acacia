@@ -57,3 +57,5 @@ pub use node_descriptors::{
 pub use plugin::{NavigationPlugin3D, register_navigation_3d_components, register_navigation_3d_node_descriptors};
 pub use resources::bake_all_from_world;
 pub use systems::{nav_mesh_agent_system_3d, nav_mesh_obstacle_system_3d, rvo_system_3d};
+
+pub mod script;

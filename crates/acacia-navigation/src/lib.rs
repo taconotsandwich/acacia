@@ -17,3 +17,5 @@ pub mod geometry;
 pub mod path;
 pub mod runtime;
 pub mod rvo;
+
+pub mod script;

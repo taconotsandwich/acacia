@@ -37,3 +37,5 @@ pub use systems::{
     sync_area_costs_system_2d, update_nav_mesh_agents_2d, update_nav_mesh_obstacles_2d,
 };
 pub use world::{Avoidance2D, NavigationWorld2D, PathHandle2D};
+
+pub mod script;
