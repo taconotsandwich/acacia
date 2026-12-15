@@ -20,10 +20,16 @@ public readonly struct NavMeshHit3D
     /// <summary>The distance from the query origin to the hit point.</summary>
     public float Distance { get; }
 
+    /// <summary>
+    /// The navmesh polygon at the hit point, or <see cref="uint.MaxValue"/>
+    /// when the query does not name one (a raycast exit point).
+    /// </summary>
+    public uint PolygonIndex { get; }
+
     /// <summary>The navmesh area at the hit point.</summary>
     public int Area { get; }
 
-    internal NavMeshHit3D(Vector3 position, Vector3 normal, float distance, int area)
+    internal NavMeshHit3D(Vector3 position, Vector3 normal, float distance, uint polygonIndex, int area)
     {
         NavigationGuards.RequireFinite(position, nameof(position));
         NavigationGuards.RequireFinite(normal, nameof(normal));
@@ -32,6 +38,7 @@ public readonly struct NavMeshHit3D
         Position = position;
         Normal = normal;
         Distance = distance;
+        PolygonIndex = polygonIndex;
         Area = area;
     }
 }

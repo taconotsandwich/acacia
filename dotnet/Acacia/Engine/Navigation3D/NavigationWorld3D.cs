@@ -257,5 +257,6 @@ public static class NavigationWorld3D
             new Vector3(hit.Position.X, hit.Position.Y, hit.Position.Z),
             new Vector3(hit.Normal.X, hit.Normal.Y, hit.Normal.Z),
             hit.Distance,
+            hit.PolygonIndex,
             (int)hit.Area);
 }

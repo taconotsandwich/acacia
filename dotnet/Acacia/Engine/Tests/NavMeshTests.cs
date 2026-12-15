@@ -70,10 +70,11 @@ public class NavMeshTests
     [Fact]
     public void NavMeshHit3D_Constructor_Roundtrip()
     {
-        var hit = new NavMeshHit3D(new Vector3(1, 2, 3), Vector3.UnitY, 4.5f, 7);
+        var hit = new NavMeshHit3D(new Vector3(1, 2, 3), Vector3.UnitY, 4.5f, 12u, 7);
         Assert.Equal(new Vector3(1, 2, 3), hit.Position);
         Assert.Equal(Vector3.UnitY, hit.Normal);
         Assert.Equal(4.5f, hit.Distance);
+        Assert.Equal(12u, hit.PolygonIndex);
         Assert.Equal(7, hit.Area);
     }
 
