@@ -8401,14 +8401,11 @@ acacia-core	Acacia.Engine	method	AssetId	from_uuid	assoc
 acacia-core	Acacia.Engine	method	AssetId	new	assoc
 acacia-core	Acacia.Engine	method	AssetId	subasset	assoc
 acacia-core	Acacia.Engine	method	AssetId	value	self
-acacia-core	Acacia.Engine	method	AssetRef	from_bytes	assoc
 acacia-core	Acacia.Engine	method	AssetRef	from_uuid	assoc
 acacia-core	Acacia.Engine	method	AssetRef	id	self
 acacia-core	Acacia.Engine	method	AssetRef	is_nil	self
 acacia-core	Acacia.Engine	method	AssetRef	new	assoc
 acacia-core	Acacia.Engine	method	AssetRef	nil	assoc
-acacia-core	Acacia.Engine	method	AssetRef	to_bytes	self
-acacia-core	Acacia.Engine	method	AssetRef	uuid	self
 acacia-core	Acacia.Engine	method	AssetState	from_u8	assoc
 acacia-core	Acacia.Engine	method	AssetTypeId	of	assoc
 acacia-core	Acacia.Engine	method	AutoSaveConfig	new	assoc
@@ -8485,9 +8482,7 @@ acacia-core	Acacia.Engine	method	Plane	from_normal_and_point	assoc
 acacia-core	Acacia.Engine	method	Plane	new	assoc
 acacia-core	Acacia.Engine	method	Plane	normalized	self
 acacia-core	Acacia.Engine	method	Plane	signed_distance	self
-acacia-core	Acacia.Engine	method	PlaybackHandle	from_raw	assoc
 acacia-core	Acacia.Engine	method	PlaybackHandle	is_valid	self
-acacia-core	Acacia.Engine	method	PlaybackHandle	value	self
 acacia-core	Acacia.Engine	method	PlaybackHistory	entries	self
 acacia-core	Acacia.Engine	method	PlaybackHistory	observe	self
 acacia-core	Acacia.Engine	method	PlaybackHistory	observe_gone	self
