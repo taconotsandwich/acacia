@@ -115,7 +115,7 @@ rayon = { workspace = true }
 acacia-scripting-core = { path = "../acacia-scripting-core" }
 acacia-script-fields = { path = "../acacia-script-fields" }
 toml = { workspace = true, features = ["parse", "display"] }
-# The tree interop tests mirror the managed fixture types, math leaves and serde types.
+# The tree interop tests declare serde types for their `#[via_serde]` fields.
 serde = { version = "=1.0.230", default-features = false, features = ["alloc", "derive"] }
 
 [[test]]
