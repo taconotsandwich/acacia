@@ -62,7 +62,7 @@ impl CharacterWorldQuery<Vec3> for WorldQuery3D<'_> {
         &self,
         shape: &CharacterShape3D,
         origin: Vec3,
-        dir: Vec3,
+        direction: Vec3,
         max_distance: f32,
         layers: u32,
         ignore: Option<Entity>,
@@ -72,7 +72,7 @@ impl CharacterWorldQuery<Vec3> for WorldQuery3D<'_> {
                 shape_to_query(shape),
                 origin,
                 Quat::IDENTITY,
-                dir,
+                direction,
                 max_distance,
                 Self::make_query(layers, ignore),
             )

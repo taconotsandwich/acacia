@@ -122,7 +122,7 @@ fn collider_props_2d_null_arguments_report_their_name() {
 #[test]
 fn invalid_query_2d_values_set_last_error_and_return_empty() {
     let zero = FfiVec2 { x: 0.0, y: 0.0 };
-    let dir = FfiVec2 { x: 1.0, y: 0.0 };
+    let direction = FfiVec2 { x: 1.0, y: 0.0 };
     let mut hit = FfiRaycastHit2D {
         point: Vec2::ZERO,
         normal: Vec2::ZERO,
@@ -134,19 +134,19 @@ fn invalid_query_2d_values_set_last_error_and_return_empty() {
     acacia_scripting_core::error_buffer::acacia_error_clear();
     let mut invalid_query = query_2d();
     invalid_query.trigger_mode = 255;
-    let result = acacia_physics2d_raycast(0, zero, dir, 1.0, invalid_query, Out::from(&mut hit));
+    let result = acacia_physics2d_raycast(0, zero, direction, 1.0, invalid_query, Out::from(&mut hit));
     assert_eq!(result, FfiBool::FALSE);
     assert!(peek_last_error().contains("invalid QueryTriggerMode2D"));
 
     acacia_scripting_core::error_buffer::acacia_error_clear();
     invalid_query = query_2d();
     invalid_query.trigger_mode = 4;
-    let result = acacia_physics2d_raycast(0, zero, dir, 1.0, invalid_query, Out::from(&mut hit));
+    let result = acacia_physics2d_raycast(0, zero, direction, 1.0, invalid_query, Out::from(&mut hit));
     assert_eq!(result, FfiBool::FALSE);
     assert!(peek_last_error().contains("invalid QueryTriggerMode2D"));
 
     acacia_scripting_core::error_buffer::acacia_error_clear();
-    let result = acacia_physics2d_circlecast(0, zero, 0.0, dir, 1.0, query_2d(), Out::from(&mut hit));
+    let result = acacia_physics2d_circlecast(0, zero, 0.0, direction, 1.0, query_2d(), Out::from(&mut hit));
     assert_eq!(result, FfiBool::FALSE);
     assert!(peek_last_error().contains("circlecast radius"));
 
@@ -156,7 +156,7 @@ fn invalid_query_2d_values_set_last_error_and_return_empty() {
         FfiVec2 { x: f32::NAN, y: 0.0 },
         FfiVec2 { x: 1.0, y: 1.0 },
         0.0,
-        dir,
+        direction,
         1.0,
         query_2d(),
         Out::from(&mut hit),

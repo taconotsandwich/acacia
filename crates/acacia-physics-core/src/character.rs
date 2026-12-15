@@ -168,7 +168,7 @@ pub trait CharacterWorldQuery<V: PhysicsVector> {
         &self,
         shape: &CharacterShape<V>,
         origin: V,
-        dir: V,
+        direction: V,
         max_distance: f32,
         layers: u32,
         ignore: Option<Entity>,
@@ -208,19 +208,19 @@ pub fn resolve_character_motion<V: PhysicsVector, W: CharacterWorldQuery<V> + ?S
             break;
         }
 
-        let dir = remaining.normalize_or_zero();
+        let direction = remaining.normalize_or_zero();
         let dist = remaining.length();
 
         if let Some(hit) = world.shape_cast(
             &controller.shape,
             position,
-            dir,
+            direction,
             dist + controller.skin_width,
             controller.layers,
             ignore,
         ) {
             let safe_dist = (hit.distance - controller.skin_width).max(0.0);
-            position += dir * safe_dist;
+            position += direction * safe_dist;
 
             let up_dot = hit.normal.dot(V::UP);
             if up_dot > 0.7 {
@@ -236,7 +236,7 @@ pub fn resolve_character_motion<V: PhysicsVector, W: CharacterWorldQuery<V> + ?S
                 let slide = remaining - hit.normal * remaining.dot(hit.normal);
                 remaining = slide;
             } else {
-                let moved = dir * safe_dist;
+                let moved = direction * safe_dist;
                 remaining -= moved;
                 let slide = remaining - hit.normal * remaining.dot(hit.normal);
                 remaining = slide;
@@ -247,13 +247,13 @@ pub fn resolve_character_motion<V: PhysicsVector, W: CharacterWorldQuery<V> + ?S
                 let step_hit = world.shape_cast(
                     &controller.shape,
                     position + step_up,
-                    dir,
+                    direction,
                     dist,
                     controller.layers,
                     ignore,
                 );
                 if step_hit.is_none() || step_hit.as_ref().is_some_and(|h| h.distance > safe_dist + 0.01) {
-                    let step_forward = position + step_up + dir * dist.min(0.5);
+                    let step_forward = position + step_up + direction * dist.min(0.5);
                     let ground_check = world.shape_cast(
                         &controller.shape,
                         step_forward,
