@@ -10,12 +10,12 @@ fn editor_viewport_app_registers_ui_preview_path() {
     let app = build_editor_viewport_app();
     let registry = app.world.get_resource::<NodeComponentRegistry>().unwrap();
     assert!(
-        registry.get_by_name("UICanvas").is_some(),
-        "Viewport must preserve UICanvas instead of dropping it as unknown"
+        registry.get_by_name("UiCanvas").is_some(),
+        "Viewport must preserve UiCanvas instead of dropping it as unknown"
     );
     assert!(
         app.world.get_resource::<acacia_ui_mount::UiDocumentAssets>().is_some(),
-        "Viewport must provide the UI document cache used by UICanvas"
+        "Viewport must provide the UI document cache used by UiCanvas"
     );
     let pipeline = app.world.get_resource::<RenderPipeline>().unwrap();
     assert!(
@@ -43,7 +43,7 @@ fn styled_ui_canvas_produces_overlay_draw_entries() {
     let entity = app.world.spawn();
     app.world.add_component(
         entity,
-        acacia_ui_mount::UICanvas {
+        acacia_ui_mount::UiCanvas {
             document: Handle::new(document_id),
             mode: acacia_ui_mount::RenderMode::ScreenSpaceOverlay,
             scale_mode: acacia_ui_mount::CanvasScaleMode::ConstantPixelSize,
@@ -86,7 +86,7 @@ fn styled_ui_canvas_produces_overlay_draw_entries() {
         .resource::<acacia_loader::AssetServer>()
         .load_from_bytes::<acacia_ui_core::CompiledUiDocument>(document_id, &markup);
     app.world
-        .get_component_mut::<acacia_ui_mount::UICanvas>(entity)
+        .get_component_mut::<acacia_ui_mount::UiCanvas>(entity)
         .unwrap()
         .document = document;
 

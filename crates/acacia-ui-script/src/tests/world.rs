@@ -36,7 +36,7 @@ fn add_canvas(world: &mut World, html: &str, window: WindowId, sort_order: i16) 
     let state = build_canvas_state_from_doc(
         &document,
         None,
-        UICanvasBuildConfig {
+        UiCanvasBuildConfig {
             mode: RenderMode::ScreenSpaceOverlay,
             scale_mode: CanvasScaleMode::ConstantPixelSize,
             target_window: window,

@@ -17,7 +17,7 @@ use acacia_ui_layout::DirtyFlags;
 use acacia_window::{PRIMARY_WINDOW_ID, WindowId};
 
 use crate::action_events::{UiActionSink, UiActionSource};
-use crate::canvas::UICanvas;
+use crate::canvas::UiCanvas;
 use crate::mounted::{MountedUiInstance, UiDocumentStore};
 use crate::systems::focus::order::focus_step;
 use crate::systems::focus::{FocusHandoff, UiFocusModality, hand_focus, is_focusable, may_take, push_focus_change};
@@ -25,7 +25,7 @@ use crate::systems::focus::{FocusHandoff, UiFocusModality, hand_focus, is_focusa
 /// Configuration for pushing or replacing a screen on [`UiScreenStack`].
 #[derive(Clone, Debug)]
 pub struct UiScreenDescriptor {
-    /// Mounted (or pending-mount) `UICanvas` entity acting as this screen.
+    /// Mounted (or pending-mount) `UiCanvas` entity acting as this screen.
     pub canvas: Entity,
     /// Modal screens block input to underlying screens and gameplay contexts.
     pub modal: bool,
@@ -37,7 +37,7 @@ pub struct UiScreenDescriptor {
     pub priority: i32,
     /// Human-readable identifier forwarded to `ContextStack`.
     pub name: Option<String>,
-    /// When `true`, pushing shows `UICanvas.visible` and popping/replacing hides the leaving canvas.
+    /// When `true`, pushing shows `UiCanvas.visible` and popping/replacing hides the leaving canvas.
     pub manage_visibility: bool,
 }
 
@@ -244,7 +244,7 @@ fn resolve_canvas_window(world: &World, canvas: Entity) -> WindowId {
     world
         .get_resource::<UiDocumentStore>()
         .and_then(|store| store.get(canvas).map(|st| st.target_window))
-        .or_else(|| world.get_component::<UICanvas>(canvas).map(|c| c.target_window))
+        .or_else(|| world.get_component::<UiCanvas>(canvas).map(|c| c.target_window))
         .unwrap_or(PRIMARY_WINDOW_ID)
 }
 

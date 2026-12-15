@@ -41,7 +41,7 @@ fn interrupted_dock_drags_cancel_once_and_late_releases_do_not_select() {
                     .dialog_open = true
             }
             _ => {
-                let handle = app.world.get_component::<UICanvas>(entity).unwrap().document.clone();
+                let handle = app.world.get_component::<UiCanvas>(entity).unwrap().document.clone();
                 assert!(handle.reload_with(edited_document()));
                 app.world
                     .send_event(acacia_loader::AssetEvent::Reloaded { id: handle.id() });
@@ -121,7 +121,7 @@ fn floating_tab_retains_its_window_and_logical_position_outside_its_bounds() {
             ..Default::default()
         },
     );
-    app.world.get_component_mut::<UICanvas>(entity).unwrap().target_window = window;
+    app.world.get_component_mut::<UiCanvas>(entity).unwrap().target_window = window;
     let mut frame = app.world.resource_mut::<EditorDock>().frames.remove(&0).unwrap();
     frame.owner = acacia_editor::dock::controller::DockWindow::Floating("log".into());
     frame

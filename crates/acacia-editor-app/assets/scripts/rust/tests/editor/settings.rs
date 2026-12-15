@@ -10,7 +10,7 @@ use acacia_editor_host::managed_editor::{
     presentation::EditorDeclarationSnapshot,
 };
 use acacia_editor_ui::authoring::EditorAuthoring;
-use acacia_ui_mount::UICanvasMount;
+use acacia_ui_mount::UiCanvasMount;
 
 #[path = "settings/failure.rs"]
 mod failure;
@@ -457,8 +457,8 @@ fn settings_gui(rust: bool) {
         let store = app.world.resource::<UiDocumentStore>();
         let shell = store.get(entity).unwrap();
         assert_eq!(
-            app.world.get_component::<UICanvasMount>(canvas).as_deref(),
-            Some(&UICanvasMount {
+            app.world.get_component::<UiCanvasMount>(canvas).as_deref(),
+            Some(&UiCanvasMount {
                 host: entity,
                 element: shell.element_handle("settings-page-content").unwrap(),
             }),

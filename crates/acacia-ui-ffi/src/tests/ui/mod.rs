@@ -18,7 +18,7 @@ fn is_test_camera_target(world: &World, target: acacia_core::Entity) -> bool {
 
 fn setup() -> World {
     let mut world = World::new();
-    world.register_component::<acacia_ui_mount::UICanvas>("UICanvas");
+    world.register_component::<acacia_ui_mount::UiCanvas>("UiCanvas");
     world.insert_resource(acacia_ui_mount::UiDocumentStore::new());
     world.insert_resource(acacia_events::EngineEventQueue::new());
     world
@@ -196,7 +196,7 @@ fn canvas_add_get_round_trips_every_setting() {
 
         scope.with_mut(|world| {
             let canvas = world
-                .get_component::<acacia_ui_mount::UICanvas>(canvas_entity)
+                .get_component::<acacia_ui_mount::UiCanvas>(canvas_entity)
                 .expect("the canvas is added");
             assert_eq!(canvas.scale_mode, acacia_ui_mount::CanvasScaleMode::ScaleWithScreenSize);
             assert_eq!(canvas.screen_match_mode, acacia_ui_mount::CanvasScreenMatchMode::Shrink);

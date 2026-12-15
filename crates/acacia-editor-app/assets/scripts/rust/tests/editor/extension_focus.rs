@@ -156,7 +156,7 @@ fn a_floating_window_uses_native_keyboard_focus_without_a_pointer_press() {
             ..Default::default()
         },
     );
-    app.world.get_component_mut::<UICanvas>(entity).unwrap().target_window = window;
+    app.world.get_component_mut::<UiCanvas>(entity).unwrap().target_window = window;
     {
         let dock = app.world.resource_mut::<EditorDock>();
         let mut frame = dock.frames.remove(&0).unwrap();
@@ -294,7 +294,7 @@ fn mounted_child_control_focus_belongs_to_its_host_window_without_declared_child
     let child = app.world.spawn();
     app.world.add_component(
         child,
-        UICanvas {
+        UiCanvas {
             document,
             mode: acacia_ui_mount::RenderMode::ScreenSpaceOverlay,
             scale_mode: acacia_ui_mount::CanvasScaleMode::ConstantPixelSize,
@@ -316,7 +316,7 @@ fn mounted_child_control_focus_belongs_to_its_host_window_without_declared_child
     acacia_ui_mount::set_canvas_mount(
         &mut app.world,
         child,
-        Some(acacia_ui_mount::UICanvasMount {
+        Some(acacia_ui_mount::UiCanvasMount {
             host: entity,
             element: window,
         }),

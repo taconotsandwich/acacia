@@ -11,13 +11,13 @@ use acacia_ui_style::{MediaEnvironment, StyleContext, StyleResolver, parse_style
 use acacia_ui_text::{FontSystem, GlyphAtlas};
 use acacia_window::{PRIMARY_WINDOW_ID, WindowState};
 
-use acacia_ui_mount::canvas::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas};
+use acacia_ui_mount::canvas::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UiCanvas};
 use acacia_ui_mount::canvas_state::UiFontAssets;
 use acacia_ui_mount::geometry_cache::NodeGeometry;
 use acacia_ui_mount::mounted::UiDocumentStore;
 use crate::plugin::UiPlugin;
 use {
-    acacia_ui_mount::systems::canvas_sync::UICanvasBuildConfig,
+    acacia_ui_mount::systems::canvas_sync::UiCanvasBuildConfig,
     acacia_ui_mount::systems::canvas_sync::build_canvas_state_from_doc,
     acacia_ui_mount::systems::canvas_sync::ui_canvas_sync_system,
     acacia_ui_mount::systems::layout::ui_layout_system,

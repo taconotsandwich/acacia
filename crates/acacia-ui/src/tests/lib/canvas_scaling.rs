@@ -15,7 +15,7 @@ fn ui_layout_recomputes_when_screen_space_viewport_changes() {
         build_canvas_state_from_doc(
             &document,
             None,
-            UICanvasBuildConfig {
+            UiCanvasBuildConfig {
                 mode: RenderMode::ScreenSpaceOverlay,
                 scale_mode: CanvasScaleMode::ConstantPixelSize,
                 target_window: PRIMARY_WINDOW_ID,
@@ -86,7 +86,7 @@ fn scale_with_screen_size_uses_reference_resolution_for_same_aspect_viewport() {
         build_canvas_state_from_doc(
             &document,
             None,
-            UICanvasBuildConfig {
+            UiCanvasBuildConfig {
                 mode: RenderMode::ScreenSpaceOverlay,
                 scale_mode: CanvasScaleMode::ScaleWithScreenSize,
                 target_window: PRIMARY_WINDOW_ID,
@@ -137,7 +137,7 @@ fn layout_size_for_screen_match_mode(
         build_canvas_state_from_doc(
             &document,
             None,
-            UICanvasBuildConfig {
+            UiCanvasBuildConfig {
                 mode: RenderMode::ScreenSpaceOverlay,
                 scale_mode: CanvasScaleMode::ScaleWithScreenSize,
                 target_window: PRIMARY_WINDOW_ID,
@@ -206,7 +206,7 @@ fn screen_space_camera_scaled_canvas_uses_full_target_without_authoring_rect() {
         build_canvas_state_from_doc(
             &document,
             None,
-            UICanvasBuildConfig {
+            UiCanvasBuildConfig {
                 mode: RenderMode::ScreenSpaceCamera,
                 scale_mode: CanvasScaleMode::ScaleWithScreenSize,
                 target_window: PRIMARY_WINDOW_ID,
@@ -261,7 +261,7 @@ fn screen_space_overlay_scaled_canvas_uses_authoring_preview_rect() {
         build_canvas_state_from_doc(
             &document,
             None,
-            UICanvasBuildConfig {
+            UiCanvasBuildConfig {
                 mode: RenderMode::ScreenSpaceOverlay,
                 scale_mode: CanvasScaleMode::ScaleWithScreenSize,
                 target_window: PRIMARY_WINDOW_ID,
@@ -325,7 +325,7 @@ fn screen_space_camera_scaled_canvas_uses_authoring_preview_rect() {
         build_canvas_state_from_doc(
             &document,
             None,
-            UICanvasBuildConfig {
+            UiCanvasBuildConfig {
                 mode: RenderMode::ScreenSpaceCamera,
                 scale_mode: CanvasScaleMode::ScaleWithScreenSize,
                 target_window: PRIMARY_WINDOW_ID,
@@ -383,7 +383,7 @@ fn screen_space_camera_authoring_preview_layout_uses_target_size() {
         build_canvas_state_from_doc(
             &document,
             None,
-            UICanvasBuildConfig {
+            UiCanvasBuildConfig {
                 mode: RenderMode::ScreenSpaceCamera,
                 scale_mode: CanvasScaleMode::ScaleWithScreenSize,
                 target_window: PRIMARY_WINDOW_ID,

@@ -28,7 +28,7 @@ pub use acacia_ui_mount::action_events::{
 };
 pub use acacia_ui_mount::audio_cue::ui_audio_cue_system;
 pub use acacia_ui_mount::canvas::{
-    CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas, UICanvasMount, UiCanvasMountRefusal,
+    CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UiCanvas, UiCanvasMount, UiCanvasMountRefusal,
     register_canvas_components, set_canvas_mount,
 };
 pub use acacia_ui_mount::canvas_state::{UiDebugHighlight, UiDocumentAssets};

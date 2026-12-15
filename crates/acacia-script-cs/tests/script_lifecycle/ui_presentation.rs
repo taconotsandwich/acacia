@@ -8,7 +8,7 @@ use acacia_loader::{
 use acacia_ui_ffi::test_support::acacia_ui_script;
 use acacia_ui_ffi::test_support::{
     CanvasScaleMode, CanvasScreenMatchMode, CompiledUiDocument, CompiledUiDocumentLoader, EngineEventQueue, RenderMode,
-    UICanvas, UiActionModifiers, UiActionPayload, UiActionPayloadData, UiActionQueueExt, UiActionSource,
+    UiActionModifiers, UiActionPayload, UiActionPayloadData, UiActionQueueExt, UiActionSource, UiCanvas,
     UiCollectionId, UiDocumentStore, UiElementId, UiEventId, UiEventPhase, UiPlugin, UiPointerButton, UiPointerButtons,
     UiPointerFacts, UiPointerId, UiPointerType, UiSelectionKey, UiUnitScalar, assemble_authoring_manifest,
     compile_ui_document, presentation_collection, presentation_element_rect, presentation_text,
@@ -69,7 +69,7 @@ fn mount(app: &mut App, document: Handle<CompiledUiDocument>, window: WindowId) 
     let entity = app.world.spawn();
     app.world.add_component(
         entity,
-        UICanvas {
+        UiCanvas {
             document,
             mode: RenderMode::ScreenSpaceOverlay,
             scale_mode: CanvasScaleMode::ConstantPixelSize,

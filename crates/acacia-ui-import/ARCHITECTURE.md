@@ -19,12 +19,12 @@ Package: `acacia-ui`. Zone: tooling.
 | Module | Responsibility |
 |---|---|
 | `src/lib.rs` | `register` (both importers) and `register_copy_importer_extensions` (`ttf`, `otf`, `css`; `svg` excluded from the copy importer) |
-| `ui_document_importer` | `UIDocumentImporter` (`ui-document`, `html`): loads the composition, compiles it against `ui_authoring_manifest`, writes `acacia.uicore.compileduidocument` |
+| `ui_document_importer` | `UiDocumentImporter` (`ui-document`, `html`): loads the composition, compiles it against `ui_authoring_manifest`, writes `acacia.uicore.compileduidocument` |
 | `vector_image_importer` | `VectorImageImporter` (`vector-image`, `svg`): `usvg` tree to solid-filled outlines |
 
 ## Key types
 
-- `UIDocumentImporter`: `analyze` declares every linked component file
+- `UiDocumentImporter`: `analyze` declares every linked component file
   as a source input, so editing a component reimports the documents
   that use it; `execute` renames each composed file to its project key.
 - `VectorImageImporter`: walks the `usvg` tree, folds group opacity

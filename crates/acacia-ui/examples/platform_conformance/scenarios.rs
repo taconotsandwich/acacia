@@ -7,7 +7,7 @@ use {
     acacia_ui_api::{
         UiActionModifiers, UiActionPayloadData, UiEventId, UiEventPhase, UiPointerId, UiPointerType, UiPropertyId,
     },
-    acacia_ui_mount::{UICanvas, UiDocumentStore},
+    acacia_ui_mount::{UiCanvas, UiDocumentStore},
 };
 
 use super::fixture::{Fixture, SECONDARY};
@@ -315,7 +315,7 @@ pub fn disposal(fixture: &mut Fixture) {
         .filter(|node| node.role != WindowAccessibilityRole::Window)
         .map(|node| node.id)
         .collect();
-    assert!(fixture.app.world.remove_component::<UICanvas>(fixture.secondary));
+    assert!(fixture.app.world.remove_component::<UiCanvas>(fixture.secondary));
     fixture.frame(&[]);
     assert!(
         !fixture

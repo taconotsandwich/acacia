@@ -9,7 +9,7 @@ use acacia_app::{App, FrameDemand};
 use acacia_ecs::{Phase, Resource, World};
 use acacia_editor::presentation::inspector::{component_gui_row_key, shown_component_editor_guis};
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui_mount::{UICanvasMount, UiDocumentStore, UiSelectionKey};
+use acacia_ui_mount::{UiCanvasMount, UiDocumentStore, UiSelectionKey};
 
 use crate::managed_windows::Mounted;
 
@@ -86,11 +86,11 @@ fn sync(world: &mut World) {
 
 /// The `field-gui` element of the Inspector row that shows section `id`'s
 /// GUI, while the row is shown.
-fn row_element(store: &UiDocumentStore, id: &str) -> Option<UICanvasMount> {
+fn row_element(store: &UiDocumentStore, id: &str) -> Option<UiCanvasMount> {
     store.iter().find_map(|(canvas, document)| {
         let view = document.element_handle("inspector-fields")?;
         let element =
             document.collection_item_handle(view, &UiSelectionKey::Text(component_gui_row_key(id)), "field-gui")?;
-        Some(UICanvasMount { host: *canvas, element })
+        Some(UiCanvasMount { host: *canvas, element })
     })
 }

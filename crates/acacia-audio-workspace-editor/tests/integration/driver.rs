@@ -14,7 +14,7 @@ use acacia_window::{
 use {
     acacia_ui::UiPlugin,
     acacia_ui_core::CompiledUiDocumentLoader,
-    acacia_ui_mount::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas, UiDocumentStore},
+    acacia_ui_mount::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UiCanvas, UiDocumentStore},
 };
 
 const FRAME_CAP: usize = 16;
@@ -354,7 +354,7 @@ fn fixture_with_document(
     let entity = app.world.spawn();
     app.world.add_component(
         entity,
-        UICanvas {
+        UiCanvas {
             document,
             mode: RenderMode::ScreenSpaceOverlay,
             scale_mode: CanvasScaleMode::ConstantPixelSize,

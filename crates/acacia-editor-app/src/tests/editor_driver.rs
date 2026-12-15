@@ -17,7 +17,7 @@ use acacia_window::{
 use {
     acacia_ui::UiPlugin,
     acacia_ui_core::CompiledUiDocumentLoader,
-    acacia_ui_mount::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas, UiDocumentStore},
+    acacia_ui_mount::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UiCanvas, UiDocumentStore},
 };
 
 /// The most frames one wake of the editor may run. An editor that draws on
@@ -432,7 +432,7 @@ pub fn fixture_with_document(
     let entity = app.world.spawn();
     app.world.add_component(
         entity,
-        UICanvas {
+        UiCanvas {
             document,
             mode: RenderMode::ScreenSpaceOverlay,
             scale_mode: CanvasScaleMode::ConstantPixelSize,

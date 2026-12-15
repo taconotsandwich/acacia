@@ -11,7 +11,7 @@ use super::hydrate_documents;
 /// A world with one screen-space canvas that names `document`.
 fn world_showing(document: AssetId) -> acacia_ecs::World {
     let mut world = acacia_ecs::World::new();
-    world.register_component::<acacia_ui_mount::UICanvas>("UICanvas");
+    world.register_component::<acacia_ui_mount::UiCanvas>("UiCanvas");
     let entity = world.spawn();
     let canvas = acacia_editor_test_support::ui_fixtures::screen_space_canvas(acacia_loader::Handle::new(document));
     world.add_component(entity, canvas);

@@ -12,7 +12,7 @@ fn mounted(html: &str) -> MountedUiInstance {
     crate::systems::build_canvas_state_from_doc(
         &document,
         None,
-        crate::systems::UICanvasBuildConfig {
+        crate::systems::UiCanvasBuildConfig {
             mode: crate::RenderMode::ScreenSpaceOverlay,
             scale_mode: crate::CanvasScaleMode::ConstantPixelSize,
             target_window: PRIMARY_WINDOW_ID,

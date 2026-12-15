@@ -2,7 +2,7 @@ use acacia_core::AssetId;
 use acacia_ecs::{Component, ComponentClone, World};
 use acacia_graph_view::{GraphView, GraphViewElementId, GraphViewer};
 use acacia_loader::Handle;
-use {acacia_ui_api::UiElementId, acacia_ui_core::CompiledUiDocument, acacia_ui_mount::UICanvas};
+use {acacia_ui_api::UiElementId, acacia_ui_core::CompiledUiDocument, acacia_ui_mount::UiCanvas};
 
 #[derive(Clone)]
 pub struct GraphViewUi {
@@ -22,7 +22,7 @@ impl GraphViewUi {
             interactive: true,
         }
     }
-    pub fn bind_canvas(&self, canvas: &mut UICanvas) {
+    pub fn bind_canvas(&self, canvas: &mut UiCanvas) {
         canvas.document = self.document.clone();
     }
     pub(crate) fn document(&self) -> &Handle<CompiledUiDocument> {
@@ -57,11 +57,11 @@ impl Component for GraphViewUi {
 pub struct GraphViewUiBundle {
     pub graph_view: GraphViewer,
     pub surface: GraphViewUi,
-    pub canvas: UICanvas,
+    pub canvas: UiCanvas,
 }
 
 impl GraphViewUiBundle {
-    pub fn new(asset: Handle<GraphView>, mut canvas: UICanvas) -> Self {
+    pub fn new(asset: Handle<GraphView>, mut canvas: UiCanvas) -> Self {
         let surface = GraphViewUi::new();
         surface.bind_canvas(&mut canvas);
         Self {

@@ -25,7 +25,7 @@ use acacia_ui_script::test_support::*;
 use acacia_ui_script::*;
 use {
     acacia_ui_input::test_support::step_ui_input, acacia_ui_input::ui_event_dispatch_system,
-    acacia_ui_mount::systems::UiFrameContext, acacia_ui_mount::systems::canvas_sync::UICanvasBuildConfig,
+    acacia_ui_mount::systems::UiFrameContext, acacia_ui_mount::systems::canvas_sync::UiCanvasBuildConfig,
     acacia_ui_mount::systems::canvas_sync::build_canvas_state_from_doc,
     acacia_ui_mount::systems::layout::ui_layout_system, acacia_ui_mount::systems::style::ui_style_resolution_system,
     acacia_ui_mount::systems::text::ui_text_shaping_system, acacia_ui_mount::systems::ui_frame_context_system,
@@ -68,7 +68,7 @@ fn bare_world(html: &str, sort_order: i16) -> (World, Entity) {
     let state = build_canvas_state_from_doc(
         &document,
         None,
-        UICanvasBuildConfig {
+        UiCanvasBuildConfig {
             mode: RenderMode::ScreenSpaceOverlay,
             scale_mode: CanvasScaleMode::ConstantPixelSize,
             target_window: PRIMARY_WINDOW_ID,
@@ -120,7 +120,7 @@ fn add_canvas(world: &mut World, html: &str, sort_order: i16) -> Entity {
     let state = build_canvas_state_from_doc(
         &document,
         None,
-        UICanvasBuildConfig {
+        UiCanvasBuildConfig {
             mode: RenderMode::ScreenSpaceOverlay,
             scale_mode: CanvasScaleMode::ConstantPixelSize,
             target_window: PRIMARY_WINDOW_ID,

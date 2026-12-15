@@ -7,7 +7,7 @@ use acacia_editor::dock::controller::{DockLeaf, DockTab, DockWindow};
 use acacia_editor_host::{dock_windows::DockSnapshot, session_thread::SessionHandle};
 use acacia_editor_ui::dock::{DockAction, DockFrame, EditorDock};
 use acacia_script_fields::PendingScriptFields;
-use acacia_ui_mount::{UICanvas, UiDocumentStore};
+use acacia_ui_mount::{UiCanvas, UiDocumentStore};
 use acacia_window::{PRIMARY_WINDOW_ID, WindowCloseRequests, WindowCommands, WindowDescriptor, WindowId, Windows};
 
 mod actions;
@@ -280,14 +280,14 @@ fn open_floating_window(world: &mut World, title: &str) -> WindowId {
 
 pub(crate) fn create_canvas_window(world: &mut World, title: &str) -> Option<(WindowId, Entity)> {
     let document = world.resource::<UiDocumentStore>().iter().find_map(|(entity, _)| {
-        let canvas = world.get_component::<UICanvas>(*entity)?;
+        let canvas = world.get_component::<UiCanvas>(*entity)?;
         (canvas.target_window == PRIMARY_WINDOW_ID).then(|| canvas.document.clone())
     })?;
     let id = open_floating_window(world, title);
     let entity = world.spawn();
     world.add_component(
         entity,
-        UICanvas {
+        UiCanvas {
             document,
             mode: acacia_ui_mount::RenderMode::ScreenSpaceOverlay,
             scale_mode: acacia_ui_mount::CanvasScaleMode::ConstantPixelSize,

@@ -9,7 +9,7 @@ use acacia_ui_api::{UiActionModifiers, UiActionMount, UiActionPayloadData, UiEve
 use acacia_ui_layout::DirtyFlags;
 use acacia_window::WindowId;
 
-use crate::canvas::{UICanvas, UICanvasMount};
+use crate::canvas::{UiCanvas, UiCanvasMount};
 use crate::canvas_state::UiDocumentAssets;
 use crate::mounted::{MountedUiInstance, UiDocumentStore};
 use crate::packages::UiPackageRegistry;
@@ -37,14 +37,14 @@ pub struct UiCanvasSyncScratch {
     /// keep a constant physical size.
     physical_scales: HashMap<WindowId, f32>,
     /// The document asset each mounted canvas mounted. A canvas whose
-    /// `UICanvas::document` names another one is unmounted and mounts that
+    /// `UiCanvas::document` names another one is unmounted and mounts that
     /// one as it would a first document.
     mounted_documents: HashMap<acacia_core::Entity, acacia_core::AssetId>,
 }
 
 impl Resource for UiCanvasSyncScratch {}
 
-pub struct UICanvasBuildConfig {
+pub struct UiCanvasBuildConfig {
     pub mode: crate::canvas::RenderMode,
     pub scale_mode: crate::canvas::CanvasScaleMode,
     pub target_window: WindowId,
@@ -62,8 +62,8 @@ pub struct UICanvasBuildConfig {
     pub clock: acacia_core::ClockId,
 }
 
-impl UICanvasBuildConfig {
-    pub fn from_canvas(canvas: &UICanvas) -> Self {
+impl UiCanvasBuildConfig {
+    pub fn from_canvas(canvas: &UiCanvas) -> Self {
         Self {
             mode: canvas.mode,
             scale_mode: canvas.scale_mode,
@@ -105,7 +105,7 @@ impl UICanvasBuildConfig {
 }
 
 // ---------------------------------------------------------------------------
-// Canvas sync: bridges UICanvas entities -> UiDocumentStore
+// Canvas sync: bridges UiCanvas entities -> UiDocumentStore
 // ---------------------------------------------------------------------------
 
 /// Says once that a canvas is waiting for a document that will not arrive.
@@ -125,7 +125,7 @@ fn report_unloadable_document(
     reported: &mut HashSet<(acacia_core::Entity, acacia_core::AssetId)>,
     server: Option<&AssetServer>,
     entity: acacia_core::Entity,
-    canvas: &UICanvas,
+    canvas: &UiCanvas,
 ) {
     let refusal = match canvas.document.state() {
         AssetState::Failed => "failed to load",
@@ -189,7 +189,7 @@ pub fn ui_canvas_sync_system(world: &mut World) {
         scratch.stale_entities.clear();
         scratch.hosts.clear();
         window_physical_size_scales_into(world, &mut scratch.physical_scales);
-        world.query_each::<(acacia_core::Entity, &UICanvas, Option<&UICanvasMount>), Active, ()>(
+        world.query_each::<(acacia_core::Entity, &UiCanvas, Option<&UiCanvasMount>), Active, ()>(
             |(entity, canvas, mount)| {
                 scratch
                     .hosts
@@ -198,7 +198,7 @@ pub fn ui_canvas_sync_system(world: &mut World) {
         );
         let refused = mount_cycles::refuse(&mut scratch.hosts, &mut scratch.reported_cycles);
 
-        world.query_each::<(acacia_core::Entity, &UICanvas, Option<&UICanvasMount>), Active, ()>(
+        world.query_each::<(acacia_core::Entity, &UiCanvas, Option<&UiCanvasMount>), Active, ()>(
             |(entity, canvas, mount)| {
                 let target_window = drawn_window(&scratch.hosts, entity).unwrap_or(canvas.target_window);
                 let mount = mount.copied().filter(|_| !refused.contains(&entity));
@@ -338,9 +338,9 @@ pub fn ui_canvas_sync_system(world: &mut World) {
                     let mut state = build_canvas_state_from_doc(
                         doc,
                         document_key.as_deref(),
-                        UICanvasBuildConfig {
+                        UiCanvasBuildConfig {
                             target_window,
-                            ..UICanvasBuildConfig::from_canvas(canvas)
+                            ..UiCanvasBuildConfig::from_canvas(canvas)
                         },
                     );
                     state.physical_size_scale = physical_size_scale;
@@ -476,7 +476,7 @@ pub fn mark_canvas_layout_dirty(state: &mut MountedUiInstance) {
 pub fn build_canvas_state_from_doc(
     doc: &acacia_ui_core::CompiledUiDocument,
     document_key: Option<&str>,
-    config: UICanvasBuildConfig,
+    config: UiCanvasBuildConfig,
 ) -> MountedUiInstance {
     build_canvas_state_from_shared(Arc::new(doc.clone()), document_key, config)
 }
@@ -485,9 +485,9 @@ pub fn build_canvas_state_from_doc(
 pub fn build_canvas_state_from_shared(
     document: Arc<acacia_ui_core::CompiledUiDocument>,
     document_key: Option<&str>,
-    config: UICanvasBuildConfig,
+    config: UiCanvasBuildConfig,
 ) -> MountedUiInstance {
-    let UICanvasBuildConfig {
+    let UiCanvasBuildConfig {
         mode,
         scale_mode,
         target_window,
@@ -582,7 +582,7 @@ pub(super) fn replace_canvas_state_document_with_key(
     if canvas_state_document_matches(state, doc, &external_css_keys) {
         return false;
     }
-    let mut replacement = build_canvas_state_from_doc(doc, document_key, UICanvasBuildConfig::from_state(state));
+    let mut replacement = build_canvas_state_from_doc(doc, document_key, UiCanvasBuildConfig::from_state(state));
     // The canvas keeps its slot range across the remount, so a handle the
     // previous mount handed out is refused as stale rather than resolving onto
     // whatever node now sits at that index.

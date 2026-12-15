@@ -47,7 +47,7 @@ pub use action_events::{
 };
 pub use audio_cue::ui_audio_cue_system;
 pub use canvas::{
-    CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas, UICanvasMount, UiCanvasMountRefusal,
+    CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UiCanvas, UiCanvasMount, UiCanvasMountRefusal,
     register_canvas_components, set_canvas_mount,
 };
 pub use canvas_state::{UiDebugHighlight, UiDocumentAssets};

@@ -8,7 +8,7 @@ use acacia_core::{AssetId, ClockId, Entity};
 use acacia_loader::Handle;
 use acacia_tween::TweenPlugin;
 use acacia_ui::UiPlugin;
-use acacia_ui_mount::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas, UiDocumentStore};
+use acacia_ui_mount::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UiCanvas, UiDocumentStore};
 use acacia_ui_style::{BackgroundPositionAxis as Axis, LengthPercentage as Length};
 use acacia_window::{PRIMARY_WINDOW_ID, WindowState};
 
@@ -34,7 +34,7 @@ impl ImageMotionHarness {
         let state = acacia_ui_mount::systems::canvas_sync::build_canvas_state_from_shared(
             Arc::new(doc),
             None,
-            acacia_ui_mount::systems::canvas_sync::UICanvasBuildConfig {
+            acacia_ui_mount::systems::canvas_sync::UiCanvasBuildConfig {
                 mode: RenderMode::ScreenSpaceOverlay,
                 scale_mode: CanvasScaleMode::ConstantPixelSize,
                 target_window: PRIMARY_WINDOW_ID,
@@ -55,7 +55,7 @@ impl ImageMotionHarness {
         let canvas = app.world.spawn();
         app.world.add_component(
             canvas,
-            UICanvas {
+            UiCanvas {
                 document: Handle::new(AssetId::new()),
                 mode: RenderMode::ScreenSpaceOverlay,
                 scale_mode: CanvasScaleMode::ConstantPixelSize,

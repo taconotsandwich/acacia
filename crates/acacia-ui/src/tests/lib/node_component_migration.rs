@@ -11,7 +11,7 @@ use acacia_loader::Handle;
 use acacia_node::node_component::equivalence::descriptor_report;
 use acacia_node::{EditorIcons, NodeComponent, NodeComponentRegistry, NodePlugin, load_node, save_world_node};
 use acacia_ui_core::CompiledUiDocument;
-use acacia_ui_mount::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, TextRenderer, UICanvas};
+use acacia_ui_mount::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, TextRenderer, UiCanvas};
 use acacia_window::{PRIMARY_WINDOW_ID, WindowId, Windows};
 use std::path::Path;
 
@@ -19,7 +19,7 @@ use crate::{UiPlugin, register_text_renderer_descriptor, register_ui_canvas_desc
 
 fn expected_ui_canvas_descriptor() -> ComponentDescriptor {
     let key = DescriptorKey::new("acacia.ui.Canvas").unwrap();
-    let mut descriptor = ComponentDescriptor::new(key, "UICanvas", ComponentDimension::Any)
+    let mut descriptor = ComponentDescriptor::new(key, "UiCanvas", ComponentDimension::Any)
         .with_authoring("UI Canvas", ComponentCategory::Ui, ComponentClassification::default())
         .with_icon(EditorIcons::RECTANGLE_GROUP);
     descriptor.fields = vec![
@@ -93,8 +93,8 @@ fn expected_text_renderer_descriptor() -> ComponentDescriptor {
     descriptor
 }
 
-fn sample_canvas() -> UICanvas {
-    UICanvas {
+fn sample_canvas() -> UiCanvas {
+    UiCanvas {
         document: Handle::<CompiledUiDocument>::new(AssetId::NIL),
         mode: RenderMode::ScreenSpaceOverlay,
         scale_mode: CanvasScaleMode::ConstantPixelSize,
@@ -164,7 +164,7 @@ fn ui_node_component_descriptors_match_expected_contracts() {
     register_ui_canvas_descriptor(&mut registry);
     register_text_renderer_descriptor(&mut registry);
 
-    let canvas_reg = registry.get_by_name("UICanvas").unwrap();
+    let canvas_reg = registry.get_by_name("UiCanvas").unwrap();
     let expected_canvas = expected_ui_canvas_descriptor();
     assert!(canvas_reg.component_descriptor.validate().is_ok());
     assert_eq!(
@@ -178,11 +178,11 @@ fn ui_node_component_descriptors_match_expected_contracts() {
     assert!(canvas_reg.serialize_fn.is_some());
     assert!(canvas_reg.default_fn.is_some());
     assert_eq!(
-        descriptor_report(&UICanvas::node_component_registration().component_descriptor),
+        descriptor_report(&UiCanvas::node_component_registration().component_descriptor),
         descriptor_report(&expected_canvas)
     );
 
-    let default_canvas = UICanvas::decode_component(&canvas_reg.default_fn.as_ref().unwrap()().unwrap()).unwrap();
+    let default_canvas = UiCanvas::decode_component(&canvas_reg.default_fn.as_ref().unwrap()().unwrap()).unwrap();
     assert_eq!(default_canvas.mode, RenderMode::ScreenSpaceOverlay);
     assert_eq!(default_canvas.scale_mode, CanvasScaleMode::ConstantPixelSize);
     assert_eq!(default_canvas.target_window, PRIMARY_WINDOW_ID);
@@ -225,7 +225,7 @@ fn ui_canvas_validation_rejects_invalid_values_without_mutating_existing() {
     app.world.add_component(entity, sample_canvas());
 
     let registry = app.world.remove_resource::<NodeComponentRegistry>().unwrap();
-    let descriptor = registry.get_by_name("UICanvas").unwrap();
+    let descriptor = registry.get_by_name("UiCanvas").unwrap();
     let base_table = match (descriptor.serialize_fn.as_ref().unwrap())(&app.world, entity)
         .unwrap()
         .unwrap()
@@ -268,9 +268,9 @@ fn ui_canvas_validation_rejects_invalid_values_without_mutating_existing() {
     for invalid in invalid_cases {
         assert!(
             (descriptor.deserialize_fn)(&mut app.world, entity, &invalid).is_err(),
-            "expected UICanvas rejection for {invalid:?}"
+            "expected UiCanvas rejection for {invalid:?}"
         );
-        let kept = app.world.get_component::<UICanvas>(entity).unwrap();
+        let kept = app.world.get_component::<UiCanvas>(entity).unwrap();
         assert_eq!(kept.sort_order, 3);
         assert_eq!(kept.reference_resolution, [1280.0, 720.0]);
     }
@@ -375,8 +375,8 @@ fn saved_acacia_scenes_with_ui_components_load_cleanly() {
             .unwrap_or_else(|error| panic!("failed to load {scene_rel}: {error}"));
         let canvas = world_app
             .world
-            .get_component::<UICanvas>(loaded.all_entities[0])
-            .expect("main.acacia should hydrate UICanvas");
+            .get_component::<UiCanvas>(loaded.all_entities[0])
+            .expect("main.acacia should hydrate UiCanvas");
         assert_eq!(canvas.mode, RenderMode::ScreenSpaceOverlay);
         assert!(!canvas.depth_test);
     }
@@ -394,7 +394,7 @@ id = "{}"
 name = "HudCanvas"
 dimension = "general"
 
-[node.components.UICanvas]
+[node.components.UiCanvas]
 Document = "{doc_id}"
 RenderMode = "ScreenSpaceOverlay"
 ScaleMode = "ScaleWithScreenSize"
@@ -424,7 +424,7 @@ MaxWidth = 12.5
 
     let loaded = load_node(&mut app.world, &registry, &scene_toml).expect("authored .acacia scene should load");
     {
-        let canvas = app.world.get_component::<UICanvas>(loaded.all_entities[0]).unwrap();
+        let canvas = app.world.get_component::<UiCanvas>(loaded.all_entities[0]).unwrap();
         assert_eq!(canvas.document.id().uuid(), doc_id);
         assert_eq!(canvas.scale_mode, CanvasScaleMode::ScaleWithScreenSize);
         assert_eq!(canvas.reference_resolution, [1920.0, 1080.0]);

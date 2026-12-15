@@ -19,7 +19,7 @@ use acacia_shader_aot::{ProjectShaderSource, build_player_shader_library};
 use acacia_ui::UiPlugin;
 use acacia_ui_api::UiElementId;
 use acacia_ui_mount::UiDocumentStore;
-use acacia_ui_mount::canvas::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas};
+use acacia_ui_mount::canvas::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UiCanvas};
 use acacia_ui_paint::UiGpuBuffers;
 use acacia_ui_paint::feature::UiOverlayFeature;
 use acacia_ui_script::UiPresentationCommands;
@@ -341,7 +341,7 @@ fn setup_app_with_motion(
     let canvas = app.world.spawn();
     app.world.add_component(
         canvas,
-        UICanvas {
+        UiCanvas {
             document: doc_handle,
             mode: RenderMode::ScreenSpaceOverlay,
             scale_mode: CanvasScaleMode::ConstantPixelSize,

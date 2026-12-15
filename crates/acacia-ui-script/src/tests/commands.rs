@@ -317,7 +317,7 @@ fn mount_at(world: &mut World, page: Entity, host: Entity, at: &str) {
         .get_mut(page)
         .expect("the page is mounted");
     state.mount = Some(acacia_ui_mount::systems::mount::CanvasMount::new(
-        acacia_ui_mount::UICanvasMount { host, element },
+        acacia_ui_mount::UiCanvasMount { host, element },
     ));
     acacia_ui_mount::systems::canvas_sync::mark_canvas_layout_dirty(state);
 }

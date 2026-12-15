@@ -28,7 +28,7 @@ use acacia_ui_api::{
 };
 use acacia_ui_mount::UiActionQueueExt;
 use acacia_ui_mount::mounted::UiDocumentStore;
-use acacia_ui_mount::systems::canvas_sync::{UICanvasBuildConfig, build_canvas_state_from_doc};
+use acacia_ui_mount::systems::canvas_sync::{UiCanvasBuildConfig, build_canvas_state_from_doc};
 use acacia_ui_mount::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode};
 use acacia_window::{PRIMARY_WINDOW_ID, WindowId, WindowState};
 

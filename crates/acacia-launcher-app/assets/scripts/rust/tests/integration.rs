@@ -42,7 +42,7 @@ use acacia_window::{
 use {
     acacia_ui::UiPlugin,
     acacia_ui_core::CompiledUiDocumentLoader,
-    acacia_ui_mount::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas, UiDocumentStore},
+    acacia_ui_mount::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UiCanvas, UiDocumentStore},
 };
 
 struct Fixture {
@@ -114,7 +114,7 @@ impl Fixture {
         let canvas = app.world.spawn();
         app.world.add_component(
             canvas,
-            UICanvas {
+            UiCanvas {
                 document: handle,
                 mode: RenderMode::ScreenSpaceOverlay,
                 scale_mode: CanvasScaleMode::ConstantPixelSize,
@@ -181,7 +181,7 @@ impl Fixture {
         let handle = self
             .app
             .world
-            .get_component::<UICanvas>(self.canvas)
+            .get_component::<UiCanvas>(self.canvas)
             .unwrap()
             .document
             .clone();

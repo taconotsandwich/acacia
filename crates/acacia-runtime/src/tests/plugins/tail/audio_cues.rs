@@ -7,7 +7,7 @@ use acacia_loader::catalog::TomlCatalog;
 use acacia_loader::loader::{AssetLoader, LoadContext};
 use acacia_ui_api::audio_cue::UiAudioCuePlayer;
 use acacia_ui_core::{CompiledUiDocument, CompiledUiDocumentLoader};
-use acacia_ui_mount::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas};
+use acacia_ui_mount::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UiCanvas};
 use acacia_window::{PRIMARY_WINDOW_ID, WindowInputFrames, WindowState};
 
 use crate::RuntimeConfig;
@@ -129,7 +129,7 @@ fn ui_hover_and_click_cues_play_through_acacia_audio_and_render_pcm_samples() {
     let entity = app.world.spawn();
     app.world.add_component(
         entity,
-        UICanvas {
+        UiCanvas {
             document: compile_doc(&markup),
             mode: RenderMode::ScreenSpaceOverlay,
             scale_mode: CanvasScaleMode::ConstantPixelSize,

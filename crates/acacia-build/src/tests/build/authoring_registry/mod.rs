@@ -55,7 +55,7 @@ fn authoring_registry_resolves_authorable_component_names() {
         #[cfg(feature = "acacia-tilemap3d")]
         "Tilemap3D",
         #[cfg(feature = "acacia-ui")]
-        "UICanvas",
+        "UiCanvas",
         #[cfg(feature = "acacia-ui")]
         "TextRenderer",
         #[cfg(feature = "acacia-audio")]
@@ -658,7 +658,7 @@ name = "WorldCanvas"
 order = 1
 dimension = "general"
 
-[node.components.UICanvas]
+[node.components.UiCanvas]
 Document = "00000000-0000-0000-0000-000000000000"
 RenderMode = "WorldSpace"
 ScaleMode = "ConstantPixelSize"
@@ -697,7 +697,7 @@ Clock = ""
     let issues_2d = validator.validate_node_file(&placement_2d, None, Some(&enabled));
     assert!(
         issues_2d.is_empty(),
-        "world-space UICanvas placed on a 2D node must pass: {issues_2d:?}"
+        "world-space UiCanvas placed on a 2D node must pass: {issues_2d:?}"
     );
 
     let placement_3d = world_space_canvas_node_file(
@@ -708,7 +708,7 @@ Clock = ""
     let issues_3d = validator.validate_node_file(&placement_3d, None, Some(&enabled));
     assert!(
         issues_3d.is_empty(),
-        "world-space UICanvas placed on a 3D node must pass: {issues_3d:?}"
+        "world-space UiCanvas placed on a 3D node must pass: {issues_3d:?}"
     );
 
     let placement_general = world_space_canvas_node_file("general", "");
@@ -716,8 +716,8 @@ Clock = ""
     assert_eq!(issues_general.len(), 1, "{issues_general:?}");
     assert!(
         issues_general[0].contains("node 'WorldCanvas'")
-            && issues_general[0].contains("UICanvas")
+            && issues_general[0].contains("UiCanvas")
             && issues_general[0].contains("WorldPlacement must reference a 2D or 3D node"),
-        "world-space UICanvas placed on a general node must fail validation: {issues_general:?}"
+        "world-space UiCanvas placed on a general node must fail validation: {issues_general:?}"
     );
 }

@@ -17,12 +17,12 @@ use acacia_ui_api::{UiActionModifiers, UiElementId};
 use acacia_ui_core::CompiledUiDocument;
 use acacia_ui_mount::action_events::{UiActionSink, UiActionSource};
 use acacia_ui_mount::canvas::{
-    CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas, register_canvas_components,
+    CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UiCanvas, register_canvas_components,
 };
 use acacia_ui_mount::canvas_state::UiDocumentAssets;
 use acacia_ui_mount::mounted::UiDocumentStore;
 use acacia_ui_mount::screen_flow::{UiKeyboardInsets, UiScreenDescriptor, UiScreenStack};
-use acacia_ui_mount::systems::canvas_sync::{UICanvasBuildConfig, build_canvas_state_from_doc};
+use acacia_ui_mount::systems::canvas_sync::{UiCanvasBuildConfig, build_canvas_state_from_doc};
 use acacia_ui_mount::systems::controls::{field_edit, field_variant};
 use acacia_ui_mount::systems::{push_text_changed, push_ui_event};
 use acacia_ui_text::{TextEditKeys, TextFieldOp};
@@ -145,7 +145,7 @@ pub fn open_for_field(
         world.insert_resource(UiOnScreenKeyboard::default());
     }
 
-    let ui_canvas = UICanvas {
+    let ui_canvas = UiCanvas {
         document: handle,
         mode: RenderMode::ScreenSpaceOverlay,
         scale_mode: CanvasScaleMode::ConstantPixelSize,
@@ -163,9 +163,9 @@ pub fn open_for_field(
         face_camera: false,
         clock: None,
     };
-    let build_cfg = UICanvasBuildConfig {
+    let build_cfg = UiCanvasBuildConfig {
         target_window: window,
-        ..UICanvasBuildConfig::from_canvas(&ui_canvas)
+        ..UiCanvasBuildConfig::from_canvas(&ui_canvas)
     };
     let osk_canvas = world.spawn();
     world.insert(osk_canvas, ui_canvas);

@@ -17,7 +17,7 @@ use acacia_ui_script::UiPresentationForwarder;
 use {
     acacia_ui_core::CompiledUiDocument,
     acacia_ui_mount::{
-        CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas, UICanvasMount, UiDocumentStore, UiSelectionKey,
+        CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UiCanvas, UiCanvasMount, UiDocumentStore, UiSelectionKey,
         systems::replace_canvas_state_document,
     },
 };
@@ -70,7 +70,7 @@ enum Surface {
 impl Surface {
     /// Where the surface's canvas mounts in the shell; `None` where the shell
     /// has no such element.
-    fn target(&self, store: &UiDocumentStore) -> Option<UICanvasMount> {
+    fn target(&self, store: &UiDocumentStore) -> Option<UiCanvasMount> {
         let (collection, key, element) = match self {
             Self::Window(id) => ("dock-extensions", id.as_str(), "dock-extension"),
             Self::Overlay { viewport, id } if viewport == VIEWPORT => {
@@ -79,7 +79,7 @@ impl Surface {
             Self::Overlay { .. } => return None,
             Self::SettingsPage { .. } => {
                 return store.iter().find_map(|(canvas, document)| {
-                    Some(UICanvasMount {
+                    Some(UiCanvasMount {
                         host: *canvas,
                         element: document.element_handle("settings-page-content")?,
                     })
@@ -89,7 +89,7 @@ impl Surface {
         store.iter().find_map(|(canvas, document)| {
             let view = document.element_handle(collection)?;
             let element = document.collection_item_handle(view, &UiSelectionKey::Text(key.to_owned()), element)?;
-            Some(UICanvasMount { host: *canvas, element })
+            Some(UiCanvasMount { host: *canvas, element })
         })
     }
 
@@ -236,7 +236,7 @@ impl<K: CanvasOwner> Mounted<K> {
         world: &mut World,
         session: &SessionHandle,
         desired: BTreeMap<K, (String, u64)>,
-        target: impl Fn(&UiDocumentStore, &K) -> Option<UICanvasMount>,
+        target: impl Fn(&UiDocumentStore, &K) -> Option<UiCanvasMount>,
     ) -> bool {
         let project = session.read().snapshot.project_path.clone();
         let mut changed = false;
@@ -293,7 +293,7 @@ impl<K: CanvasOwner> Mounted<K> {
                 _ => {}
             }
             if let (Some(mount), Some(target)) = (self.open.get(&id), target)
-                && world.get_component::<UICanvasMount>(mount.canvas).as_deref() != Some(&target)
+                && world.get_component::<UiCanvasMount>(mount.canvas).as_deref() != Some(&target)
             {
                 acacia_ui_mount::set_canvas_mount(world, mount.canvas, Some(target))
                     .expect("an editor UI document's element is a canvas mount");
@@ -320,7 +320,7 @@ fn present_document(world: &mut World, canvas: Option<Entity>, asset: AssetId, d
     assert!(handle.set_loading());
     assert!(handle.set_loaded(document));
     if let Some(canvas) = canvas {
-        let component = world.get_component_mut::<UICanvas>(canvas).unwrap();
+        let component = world.get_component_mut::<UiCanvas>(canvas).unwrap();
         let revision = component.document.id() == asset;
         component.document = handle.clone();
         if revision && let Some(state) = world.resource_mut::<UiDocumentStore>().get_mut(canvas) {
@@ -331,7 +331,7 @@ fn present_document(world: &mut World, canvas: Option<Entity>, asset: AssetId, d
     let canvas = world.spawn();
     world.add_component(
         canvas,
-        UICanvas {
+        UiCanvas {
             document: handle,
             mode: RenderMode::ScreenSpaceOverlay,
             scale_mode: CanvasScaleMode::ConstantPixelSize,

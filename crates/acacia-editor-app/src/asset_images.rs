@@ -4,7 +4,7 @@ use acacia_app::{App, FrameDemand};
 use acacia_ecs::{Phase, Resource, World};
 use acacia_editor_host::session_thread::{SessionHandle, WantedThumbnails};
 use acacia_editor_ui::thumbnails::{EditorThumbnails, ThumbnailTarget};
-use acacia_ui_mount::{UICanvas, UiDocumentStore};
+use acacia_ui_mount::{UiCanvas, UiDocumentStore};
 use acacia_ui_paint::{
     UiDynamicFrame, UiDynamicFramePayload, UiDynamicFramePumps, UiDynamicFrameSink, UiDynamicImageSources,
     UiDynamicSourceFormat, UiDynamicSourceId,
@@ -40,7 +40,7 @@ fn tick(world: &mut World) {
         .targets
         .iter()
         .filter_map(|target| {
-            let canvas = world.get_component::<UICanvas>(target.canvas)?;
+            let canvas = world.get_component::<UiCanvas>(target.canvas)?;
             let store = world.resource::<UiDocumentStore>();
             let document = store.get(target.canvas)?;
             document.resolve(target.image).ok()?;

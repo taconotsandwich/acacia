@@ -1,6 +1,6 @@
 use super::*;
 // ---------------------------------------------------------------------------
-// UICanvas CRUD
+// UiCanvas CRUD
 // ---------------------------------------------------------------------------
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -11,7 +11,7 @@ pub extern "C" fn acacia_ui_canvas_get(entity: FfiEntity, out_data: Out<'_, FfiU
     }
 
     let e = acacia_core::Entity::from(entity);
-    read_component_or_report::<acacia_ui_mount::UICanvas, _>(e, "entity has no UICanvas", |canvas| {
+    read_component_or_report::<acacia_ui_mount::UiCanvas, _>(e, "entity has no UiCanvas", |canvas| {
         let doc_id = *canvas.document.id().uuid().as_bytes();
         out_data.write(FfiUiCanvas {
             document_id: doc_id,
@@ -95,7 +95,7 @@ pub extern "C" fn acacia_ui_canvas_set(entity: FfiEntity, data: In<'_, FfiUiCanv
             return status;
         }
         let document = ui_document_handle(world, ffi.document_id);
-        match world.get_component_mut::<acacia_ui_mount::UICanvas>(e) {
+        match world.get_component_mut::<acacia_ui_mount::UiCanvas>(e) {
             Some(canvas) => {
                 canvas.document = document;
                 canvas.mode = mode;
@@ -115,7 +115,7 @@ pub extern "C" fn acacia_ui_canvas_set(entity: FfiEntity, data: In<'_, FfiUiCanv
                 StatusCode::Ok
             }
             None => {
-                set_last_error("entity has no UICanvas");
+                set_last_error("entity has no UiCanvas");
                 StatusCode::ComponentNotFound
             }
         }
@@ -142,8 +142,8 @@ pub extern "C" fn acacia_ui_canvas_add(entity: FfiEntity, data: In<'_, FfiUiCanv
             set_last_error("entity is not alive");
             return StatusCode::EntityDead;
         }
-        if world.get_component::<acacia_ui_mount::UICanvas>(e).is_some() {
-            set_last_error("entity already has a UICanvas");
+        if world.get_component::<acacia_ui_mount::UiCanvas>(e).is_some() {
+            set_last_error("entity already has a UiCanvas");
             return StatusCode::AlreadyExists;
         }
         let ffi = data;
@@ -190,7 +190,7 @@ pub extern "C" fn acacia_ui_canvas_add(entity: FfiEntity, data: In<'_, FfiUiCanv
             return status;
         }
         let document = ui_document_handle(world, ffi.document_id);
-        let canvas = acacia_ui_mount::UICanvas {
+        let canvas = acacia_ui_mount::UiCanvas {
             document,
             mode,
             scale_mode,
@@ -229,10 +229,10 @@ pub extern "C" fn acacia_ui_canvas_remove(entity: FfiEntity) -> StatusCode {
             return StatusCode::EntityDead;
         }
         // A mount places the canvas, so the world removes it with the canvas.
-        if world.remove_component::<acacia_ui_mount::UICanvas>(e) {
+        if world.remove_component::<acacia_ui_mount::UiCanvas>(e) {
             StatusCode::Ok
         } else {
-            set_last_error("entity has no UICanvas");
+            set_last_error("entity has no UiCanvas");
             StatusCode::ComponentNotFound
         }
     }) {
@@ -244,7 +244,7 @@ pub extern "C" fn acacia_ui_canvas_remove(entity: FfiEntity) -> StatusCode {
     }
 }
 
-/// Write the optional explicit clock override on this entity's `UICanvas`
+/// Write the optional explicit clock override on this entity's `UiCanvas`
 /// (`""` when unset and using the space default).
 ///
 /// # Safety
@@ -261,14 +261,14 @@ pub unsafe extern "C" fn acacia_ui_canvas_get_clock(
         return report("out_len", ArgError::Null { len: None });
     }
     let e = acacia_core::Entity::from(entity);
-    read_component_or_report::<acacia_ui_mount::UICanvas, _>(e, "entity has no UICanvas", |canvas| {
+    read_component_or_report::<acacia_ui_mount::UiCanvas, _>(e, "entity has no UiCanvas", |canvas| {
         // SAFETY: Caller guarantees `out_ptr` points to `out_cap` writable bytes.
         unsafe { acacia_scripting_core::ffi::clock::write_clock_name(canvas.clock, out_ptr, out_cap, out_len) }
     })
     .unwrap_or_else(|status| status)
 }
 
-/// Set or clear (`name_len == 0`) the optional clock override on this entity's `UICanvas`.
+/// Set or clear (`name_len == 0`) the optional clock override on this entity's `UiCanvas`.
 ///
 /// # Safety
 /// `name_ptr` must point to `name_len` readable UTF-8 bytes when `name_len > 0`.
@@ -294,13 +294,13 @@ pub unsafe extern "C" fn acacia_ui_canvas_set_clock(
             set_last_error("entity is not alive");
             return StatusCode::EntityDead;
         }
-        match world.get_component_mut::<acacia_ui_mount::UICanvas>(e) {
+        match world.get_component_mut::<acacia_ui_mount::UiCanvas>(e) {
             Some(canvas) => {
                 canvas.clock = clock;
                 StatusCode::Ok
             }
             None => {
-                set_last_error("entity has no UICanvas");
+                set_last_error("entity has no UiCanvas");
                 StatusCode::ComponentNotFound
             }
         }
@@ -313,7 +313,7 @@ pub unsafe extern "C" fn acacia_ui_canvas_set_clock(
     }
 }
 
-/// Write the resolved effective clock domain name driving this entity's `UICanvas`.
+/// Write the resolved effective clock domain name driving this entity's `UiCanvas`.
 ///
 /// # Safety
 /// `out_ptr` must point to `out_cap` writable bytes when non-empty.
@@ -329,7 +329,7 @@ pub unsafe extern "C" fn acacia_ui_canvas_get_effective_clock(
         return report("out_len", ArgError::Null { len: None });
     }
     let e = acacia_core::Entity::from(entity);
-    read_component_or_report::<acacia_ui_mount::UICanvas, _>(e, "entity has no UICanvas", |canvas| {
+    read_component_or_report::<acacia_ui_mount::UiCanvas, _>(e, "entity has no UiCanvas", |canvas| {
         // SAFETY: Caller guarantees `out_ptr` points to `out_cap` writable bytes.
         unsafe {
             acacia_scripting_core::ffi::clock::write_clock_name(

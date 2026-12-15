@@ -13,8 +13,8 @@ fn play_apps_of_a_ui_project_register_ui_canvas_descriptor() {
     RuntimePlayBackend::apply_project_engine_packages(&mut app, project.path(), &[]).unwrap();
     let registry = app.world.get_resource::<NodeComponentRegistry>().unwrap();
     assert!(
-        registry.get_by_name("UICanvas").is_some(),
-        "play simulation must preserve UICanvas when canonicalizing authoring worlds"
+        registry.get_by_name("UiCanvas").is_some(),
+        "play simulation must preserve UiCanvas when canonicalizing authoring worlds"
     );
     assert!(app.world.get_resource::<acacia_ui_mount::UiDocumentAssets>().is_some());
 }

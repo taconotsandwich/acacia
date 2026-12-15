@@ -9,7 +9,7 @@ use acacia_editor_ui::surfaces::EditorSurfaces;
 use acacia_loader::Handle;
 use acacia_ui_mount::systems::ui_canvas_sync_system;
 use acacia_ui_mount::{
-    CanvasScaleMode, CanvasScreenMatchMode, MountedUiInstance, RenderMode, UICanvas, UICanvasMount, UiDocumentStore,
+    CanvasScaleMode, CanvasScreenMatchMode, MountedUiInstance, RenderMode, UiCanvas, UiCanvasMount, UiDocumentStore,
     UiEventId, UiEventPhase,
 };
 use acacia_ui_script::{UiActionEvent, UiScriptActionCursor, ui_script_action_publish_system};
@@ -21,7 +21,7 @@ use super::{UiDesignerMount, sync_designer_canvas};
 fn sync_designer_canvas_does_not_request_frame_when_mount_has_error() {
     crate::initialize_editor_registry();
     let mut app = App::new();
-    app.world.register_component::<UICanvasMount>("UICanvasMount");
+    app.world.register_component::<UiCanvasMount>("UiCanvasMount");
     let demand = FrameDemand::new(FrameUpdateMode::OnDemand, FrameRenderMode::OnDemand);
     demand.take_work();
     app.world.insert_resource(demand);
@@ -44,7 +44,7 @@ fn sync_designer_canvas_does_not_request_frame_when_mount_has_error() {
     let alive_canvas = app.world.spawn();
     app.world.add_component(
         alive_canvas,
-        UICanvasMount {
+        UiCanvasMount {
             host,
             element: target_element,
         },
@@ -91,11 +91,11 @@ const SECOND_CSS: &str = "#second-marker { width: 20px; }";
 const SHELL: &str = r#"<html><body><div id="ui-designer-canvas"></div></body></html>"#;
 
 /// A canvas on the primary window showing `document`.
-fn shell_canvas(document: acacia_ui_core::CompiledUiDocument) -> UICanvas {
+fn shell_canvas(document: acacia_ui_core::CompiledUiDocument) -> UiCanvas {
     let handle = Handle::new(AssetId::new());
     assert!(handle.set_loading());
     assert!(handle.set_loaded(document));
-    UICanvas {
+    UiCanvas {
         document: handle,
         mode: RenderMode::ScreenSpaceOverlay,
         scale_mode: CanvasScaleMode::ConstantPixelSize,

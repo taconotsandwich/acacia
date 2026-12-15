@@ -123,7 +123,7 @@ name = "HUD Canvas"
 order = 0
 dimension = "general"
 
-[node.components.UICanvas]
+[node.components.UiCanvas]
 Document = "11111111-1111-4111-8111-111111111111"
 RenderMode = "ScreenSpaceOverlay"
 ScaleMode = "ConstantPixelSize"

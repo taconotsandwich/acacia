@@ -9,7 +9,7 @@ use acacia_input::InputPlugin;
 use acacia_inspection::InspectionProvider;
 use acacia_loader::Handle;
 use acacia_ui_core::CompiledUiDocument;
-use acacia_ui_mount::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas, UiDocumentStore};
+use acacia_ui_mount::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UiCanvas, UiDocumentStore};
 use acacia_window::{PRIMARY_WINDOW_ID, WindowInputFrames, WindowState};
 
 fn gallery_document(markup: &str) -> Handle<CompiledUiDocument> {
@@ -73,7 +73,7 @@ fn live_debugger_gallery_exposes_layout_flags_geometry_and_computed_styles() {
     let canvas_uuid = app.world.assign_id(canvas);
     app.world.add_component(
         canvas,
-        UICanvas {
+        UiCanvas {
             document: gallery_document(markup),
             mode: RenderMode::ScreenSpaceOverlay,
             scale_mode: CanvasScaleMode::ScaleWithScreenSize,

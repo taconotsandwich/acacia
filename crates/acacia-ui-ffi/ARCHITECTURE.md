@@ -7,7 +7,7 @@ Package: `acacia-ui`. Zone: runtime.
 
 ## Responsibilities
 
-- Exports `UICanvas` with its mount and clock, `TextRenderer`, element
+- Exports `UiCanvas` with its mount and clock, `TextRenderer`, element
   images, `UiScreenStack` and the presentation batch. Holds no UI logic:
   each export checks its arguments and calls in.
 
@@ -53,7 +53,7 @@ The managed listener host dispatches through the scripting command window.
 
 - The C exports, kept linked by `acacia-runtime` through
   `bindings/output/ffi_retain.rs` under its `acacia-ui` feature.
-- `register` installs the `UICanvas` and `TextRenderer` component probes;
+- `register` installs the `UiCanvas` and `TextRenderer` component probes;
   `acacia-script-cs` calls it from
   `crates/acacia-script-cs/src/package_ffi.rs`, and turns on
   `test-fixtures` and `test-support` in its test builds.

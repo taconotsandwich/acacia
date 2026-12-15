@@ -1,7 +1,7 @@
 use super::*;
 use acacia_editor::presentation::asset_structure::AssetStructurePanel;
 use acacia_editor_ui::surfaces::EditorSurfaces;
-use acacia_ui_mount::UICanvasMount;
+use acacia_ui_mount::UiCanvasMount;
 
 fn mounted_designer_canvas(app: &App, host: acacia_core::Entity) -> acacia_core::Entity {
     let surfaces = app.world.resource::<EditorSurfaces>();
@@ -21,8 +21,8 @@ fn mounted_designer_canvas(app: &App, host: acacia_core::Entity) -> acacia_core:
     });
     let mount = app
         .world
-        .get_component::<UICanvasMount>(canvas)
-        .expect("designer canvas should carry UICanvasMount");
+        .get_component::<UiCanvasMount>(canvas)
+        .expect("designer canvas should carry UiCanvasMount");
     assert_eq!(mount.host, host);
     let store = app.world.resource::<UiDocumentStore>();
     let host_doc = store.get(host).unwrap();

@@ -58,7 +58,7 @@ fn viewport_import_catalog_loads_refreshes_and_removes_sprites_and_ui_without_a_
     let mut canvas = node_2d(Uuid::new_v4(), [0.0; 2]);
     let canvas_id = canvas.id;
     canvas.components.insert(
-        "UICanvas".into(),
+        "UiCanvas".into(),
         toml::from_str(&format!(
             r#"
 Document = "{document_id}"
@@ -96,7 +96,7 @@ FaceCamera = false
     let document = renderer
         .app
         .world
-        .get_component::<acacia_ui_mount::UICanvas>(entity)
+        .get_component::<acacia_ui_mount::UiCanvas>(entity)
         .unwrap()
         .document
         .clone();

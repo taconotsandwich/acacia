@@ -9,7 +9,7 @@ use acacia_core::AssetId;
 use acacia_loader::Handle;
 use acacia_ui_api::UiElementId;
 use acacia_ui_core::CompiledUiDocument;
-use acacia_ui_mount::canvas::{RenderMode, UICanvas, UICanvasMount};
+use acacia_ui_mount::canvas::{RenderMode, UiCanvas, UiCanvasMount};
 
 /// A host with one bordered, padded panel sized as a fraction of the window
 /// and holding a menu it can open as a popup, a box drawn over part of the
@@ -46,8 +46,8 @@ fn loaded(markup: &str) -> Handle<CompiledUiDocument> {
     handle
 }
 
-fn overlay(document: Handle<CompiledUiDocument>, window: acacia_window::WindowId) -> UICanvas {
-    UICanvas {
+fn overlay(document: Handle<CompiledUiDocument>, window: acacia_window::WindowId) -> UiCanvas {
+    UiCanvas {
         document,
         mode: RenderMode::ScreenSpaceOverlay,
         scale_mode: CanvasScaleMode::ConstantPixelSize,
@@ -86,8 +86,8 @@ fn host_world() -> (World, acacia_core::Entity) {
 /// mounted and laid out.
 fn host_world_of(markup: &str) -> (World, acacia_core::Entity) {
     let mut world = World::new();
-    world.register_component::<UICanvas>("UICanvas");
-    world.register_component::<UICanvasMount>("UICanvasMount");
+    world.register_component::<UiCanvas>("UiCanvas");
+    world.register_component::<UiCanvasMount>("UiCanvasMount");
     world.insert_resource(acacia_window::Windows::from_primary(window(800, 600)));
     world.insert_resource(window(800, 600));
     world.insert_resource(UiFrameContext::default());
@@ -125,7 +125,7 @@ fn element(world: &World, canvas: acacia_core::Entity, id: &str) -> UiElementId 
 fn mount_child(world: &mut World, host: acacia_core::Entity, element: UiElementId) -> acacia_core::Entity {
     let child = world.spawn();
     world.add_component(child, overlay(loaded(CHILD_DOC), OTHER_WINDOW));
-    world.add_component(child, UICanvasMount { host, element });
+    world.add_component(child, UiCanvasMount { host, element });
     frame(world);
     child
 }

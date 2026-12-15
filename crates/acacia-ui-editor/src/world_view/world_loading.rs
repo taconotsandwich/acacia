@@ -20,7 +20,7 @@ pub(super) fn apply_runtime_ui_snapshots(
                 resolved.push((entity, snapshot));
             } else if skipped_runtime_nodes.insert(snapshot.node_id) {
                 errors.push(format!(
-                    "runtime UICanvas node {} is not present in the Game View renderer",
+                    "runtime UiCanvas node {} is not present in the Game View renderer",
                     snapshot.node_id
                 ));
             }
@@ -34,12 +34,12 @@ pub(super) fn apply_runtime_ui_snapshots(
             let restored = match store.get_mut(entity) {
                 Some(state) => acacia_ui_mount::snapshot::restore(state, &snapshot.presentation).map_err(|error| {
                     format!(
-                        "runtime UICanvas node {} has an invalid document snapshot: {error}",
+                        "runtime UiCanvas node {} has an invalid document snapshot: {error}",
                         snapshot.node_id
                     )
                 }),
                 None => Err(format!(
-                    "runtime UICanvas node {} is not mounted in the Game View renderer",
+                    "runtime UiCanvas node {} is not mounted in the Game View renderer",
                     snapshot.node_id
                 )),
             };

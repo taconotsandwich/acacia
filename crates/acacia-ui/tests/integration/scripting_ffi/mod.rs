@@ -23,7 +23,7 @@ mod render_texture;
 
 fn setup() -> World {
     let mut world = World::new();
-    world.register_component::<acacia_ui_mount::UICanvas>("UICanvas");
+    world.register_component::<acacia_ui_mount::UiCanvas>("UiCanvas");
     world.insert_resource(acacia_ui_mount::UiDocumentStore::new());
     world.insert_resource(EngineEventQueue::new());
     world
@@ -63,8 +63,8 @@ fn compiled_document(markup: &str) -> Vec<u8> {
 
 /// The canvas a test document is built for: an overlay on the primary
 /// window, at the scale the editor's own default canvas uses.
-fn canvas_build_config() -> acacia_ui_mount::systems::canvas_sync::UICanvasBuildConfig {
-    acacia_ui_mount::systems::canvas_sync::UICanvasBuildConfig {
+fn canvas_build_config() -> acacia_ui_mount::systems::canvas_sync::UiCanvasBuildConfig {
+    acacia_ui_mount::systems::canvas_sync::UiCanvasBuildConfig {
         mode: acacia_ui_mount::RenderMode::ScreenSpaceOverlay,
         scale_mode: acacia_ui_mount::CanvasScaleMode::ConstantPixelSize,
         target_window: acacia_window::PRIMARY_WINDOW_ID,
@@ -130,11 +130,11 @@ fn canvas_add_loads_document_through_asset_server() {
 
         scope.with_mut(|world| {
             let canvas = world
-                .get_component::<acacia_ui_mount::UICanvas>(canvas_entity)
+                .get_component::<acacia_ui_mount::UiCanvas>(canvas_entity)
                 .expect("canvas should be added");
             assert!(
                 canvas.document.get().is_some(),
-                "managed UICanvas document handles should use the AssetServer handle"
+                "managed UiCanvas document handles should use the AssetServer handle"
             );
         });
     })

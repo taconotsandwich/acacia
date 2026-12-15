@@ -16,7 +16,7 @@ use {
         UiPointerButton, UiPointerButtons, UiPointerFacts, UiPointerId, UiPointerType, UiUnitScalar,
     },
     acacia_ui_mount::{
-        CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas, UiActionQueueExt, UiDocumentStore,
+        CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UiActionQueueExt, UiCanvas, UiDocumentStore,
         systems::canvas_sync::ui_canvas_sync_system,
     },
 };
@@ -251,7 +251,7 @@ fn authored_scene_descriptor_restores_asset_and_surface_without_view_state() {
     register_graph_view_descriptor(&mut registry);
     let descriptor = registry.get_by_name("GraphViewer").unwrap();
     assert_eq!(descriptor.type_id, ComponentTypeId::of::<GraphViewer>());
-    assert_eq!(descriptor.requires, vec!["UICanvas"]);
+    assert_eq!(descriptor.requires, vec!["UiCanvas"]);
 
     let entity = world.spawn();
     let asset_id = AssetId::new();
@@ -277,7 +277,7 @@ fn graph_ui_world() -> World {
     let mut world = World::new();
     world.register_component::<GraphViewer>("GraphViewer");
     world.register_component::<GraphViewUi>("GraphViewUi");
-    world.register_component::<UICanvas>("UICanvas");
+    world.register_component::<UiCanvas>("UiCanvas");
     world.insert_resource(UiDocumentStore::new());
     world.insert_resource(acacia_events::EngineEventQueue::new());
     world
@@ -290,8 +290,8 @@ fn loaded_asset_handle(asset: acacia_graph_view::GraphView) -> Handle<acacia_gra
     handle
 }
 
-fn overlay_canvas() -> UICanvas {
-    UICanvas {
+fn overlay_canvas() -> UiCanvas {
+    UiCanvas {
         document: Handle::new(AssetId::NIL),
         mode: RenderMode::ScreenSpaceOverlay,
         scale_mode: CanvasScaleMode::ConstantPixelSize,

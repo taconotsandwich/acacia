@@ -9,7 +9,7 @@ use acacia_value::Value;
 
 use super::targets::{apply_property_damage, is_author_important, restore_cascaded_longhand};
 use crate::action_events::{UiActionSink, UiActionSource};
-use crate::canvas::UICanvas;
+use crate::canvas::UiCanvas;
 use crate::mounted::UiDocumentStore;
 
 pub struct MountUiPropertyBackend;
@@ -26,7 +26,7 @@ impl UiPropertyBackend for MountUiPropertyBackend {
     }
 
     fn canvas_effective_clock(&self, world: &World, canvas: Entity) -> Option<ClockId> {
-        if let Some(comp) = world.get_component::<UICanvas>(canvas) {
+        if let Some(comp) = world.get_component::<UiCanvas>(canvas) {
             return Some(comp.effective_clock());
         }
         let store = world.get_resource::<UiDocumentStore>()?;

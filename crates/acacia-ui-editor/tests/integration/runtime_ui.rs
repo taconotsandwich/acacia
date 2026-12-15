@@ -163,7 +163,7 @@ fn ui_canvas_world(document: AssetId) -> NodeFile {
     app.world.assign_id(entity);
     app.world.add_component(
         entity,
-        acacia_ui_mount::UICanvas {
+        acacia_ui_mount::UiCanvas {
             document: acacia_loader::Handle::<acacia_ui_core::CompiledUiDocument>::new(document),
             mode: acacia_ui_mount::RenderMode::ScreenSpaceOverlay,
             scale_mode: acacia_ui_mount::CanvasScaleMode::ConstantPixelSize,

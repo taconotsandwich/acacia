@@ -198,11 +198,11 @@ fn open_panel_window(
     (leaf.x, leaf.y, leaf.w, leaf.h) = (0.0, 0.0, 520.0, 620.0);
     frame.splitters.clear();
     app.world.resource_mut::<EditorDock>().frames.insert(window.0, frame);
-    let document = app.world.get_component::<UICanvas>(main).unwrap().document.clone();
+    let document = app.world.get_component::<UiCanvas>(main).unwrap().document.clone();
     let canvas = app.world.spawn();
     app.world.add_component(
         canvas,
-        UICanvas {
+        UiCanvas {
             document,
             mode: acacia_ui_mount::RenderMode::ScreenSpaceOverlay,
             scale_mode: acacia_ui_mount::CanvasScaleMode::ConstantPixelSize,

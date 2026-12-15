@@ -11,7 +11,7 @@ use acacia_audio::{AudioClock, AudioCommand, AudioConfig, AudioState, VoiceState
 use acacia_core::Asset;
 use acacia_core::PackCompression;
 use acacia_loader::{AssetLoaderPlugin, AssetServer, BinaryCatalog, Catalog, LocalProvider};
-use acacia_ui_mount::systems::canvas_sync::{UICanvasBuildConfig, build_canvas_state_from_doc};
+use acacia_ui_mount::systems::canvas_sync::{UiCanvasBuildConfig, build_canvas_state_from_doc};
 use acacia_ui_mount::{RenderMode, UiDocumentStore};
 use crossbeam_channel::Receiver;
 
@@ -471,7 +471,7 @@ fn build_canvas(markup: &str) -> acacia_ui_mount::MountedUiInstance {
     build_canvas_state_from_doc(
         &document,
         None,
-        UICanvasBuildConfig {
+        UiCanvasBuildConfig {
             mode: RenderMode::ScreenSpaceOverlay,
             scale_mode: acacia_ui_mount::CanvasScaleMode::ConstantPixelSize,
             target_window: acacia_window::WindowId::PRIMARY,

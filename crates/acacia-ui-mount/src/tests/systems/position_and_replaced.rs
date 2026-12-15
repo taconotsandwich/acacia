@@ -363,7 +363,7 @@ fn video_poster_reports_intrinsic_size_and_updates_layout() {
     let state = crate::systems::canvas_sync::build_canvas_state_from_doc(
         &doc,
         None,
-        UICanvasBuildConfig {
+        UiCanvasBuildConfig {
             mode: crate::canvas::RenderMode::ScreenSpaceOverlay,
             scale_mode: CanvasScaleMode::ConstantPixelSize,
             target_window: PRIMARY_WINDOW_ID,

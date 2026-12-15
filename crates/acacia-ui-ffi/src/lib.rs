@@ -63,7 +63,7 @@ pub fn register() {
     );
     acacia_scripting_ffi::ffi::component_probe::register_component_probe::<UiCanvas>(
         |world, entity, kind| match kind {
-            20 => acacia_scripting_ffi::component_exists!(20, world, entity, acacia_ui_mount::UICanvas),
+            20 => acacia_scripting_ffi::component_exists!(20, world, entity, acacia_ui_mount::UiCanvas),
             _ => None,
         },
     );
@@ -127,7 +127,7 @@ pub mod test_support {
     pub use acacia_ui_compiler::{assemble_authoring_manifest, compile_ui_document};
     pub use acacia_ui_core::{CompiledUiDocument, CompiledUiDocumentLoader};
     pub use acacia_ui_mount::{
-        CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas, UiActionQueueExt, UiActionSink, UiActionSource,
+        CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UiActionQueueExt, UiActionSink, UiActionSource, UiCanvas,
         UiDocumentStore, UiSelectionKey, presentation_collection, presentation_element_rect, presentation_text,
     };
     pub use acacia_ui_script;

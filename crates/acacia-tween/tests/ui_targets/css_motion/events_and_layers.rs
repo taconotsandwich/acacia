@@ -111,7 +111,7 @@ fn screen_space_ui_keeps_animating_while_world_space_ui_freezes_at_game_scale_ze
         )
     };
 
-    let make_canvas = |doc, mode, placement, clock| UICanvas {
+    let make_canvas = |doc, mode, placement, clock| UiCanvas {
         document: doc,
         mode,
         scale_mode: CanvasScaleMode::ConstantPixelSize,
@@ -215,7 +215,7 @@ fn post_input_checked_transition_paints_start_value_before_advancing() {
     let state = acacia_ui_mount::systems::canvas_sync::build_canvas_state_from_shared(
         Arc::new(doc),
         None,
-        acacia_ui_mount::systems::canvas_sync::UICanvasBuildConfig {
+        acacia_ui_mount::systems::canvas_sync::UiCanvasBuildConfig {
             mode: RenderMode::ScreenSpaceOverlay,
             scale_mode: CanvasScaleMode::ConstantPixelSize,
             target_window: PRIMARY_WINDOW_ID,
@@ -236,7 +236,7 @@ fn post_input_checked_transition_paints_start_value_before_advancing() {
     let canvas = app.world.spawn();
     app.world.add_component(
         canvas,
-        UICanvas {
+        UiCanvas {
             document: Handle::new(AssetId::new()),
             mode: RenderMode::ScreenSpaceOverlay,
             scale_mode: CanvasScaleMode::ConstantPixelSize,

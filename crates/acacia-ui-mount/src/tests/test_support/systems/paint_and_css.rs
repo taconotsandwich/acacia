@@ -93,7 +93,7 @@ pub fn input_canvas_with_mode(
     let state = build_canvas_state_from_doc(
         &doc,
         None,
-        UICanvasBuildConfig {
+        UiCanvasBuildConfig {
             mode,
             scale_mode: CanvasScaleMode::ConstantPixelSize,
             target_window: PRIMARY_WINDOW_ID,

@@ -9,7 +9,7 @@ use acacia_ui_api::input_port::{
 use acacia_ui_core::CompiledUiDocument;
 use acacia_ui_mount::screen_flow::{UiKeyboardInsets, UiScreenDescriptor, UiScreenStack};
 use acacia_ui_mount::{
-    CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas, UiDocumentAssets, UiDocumentStore,
+    CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UiCanvas, UiDocumentAssets, UiDocumentStore,
     set_presentation_class, try_presentation_focus,
 };
 use acacia_window::{PRIMARY_WINDOW_ID, TextInputPurpose, WindowState};
@@ -42,7 +42,7 @@ fn spawn_gallery_canvas(app: &mut App, markup: &str) -> acacia_core::Entity {
     let entity = app.world.spawn();
     app.world.insert(
         entity,
-        UICanvas {
+        UiCanvas {
             document: handle,
             mode: RenderMode::ScreenSpaceOverlay,
             scale_mode: CanvasScaleMode::ConstantPixelSize,

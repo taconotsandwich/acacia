@@ -74,7 +74,7 @@ fn asymmetric_windows_lay_out_and_resolve_media_queries_independently() {
         let state = build_canvas_state_from_doc(
             &doc,
             None,
-            UICanvasBuildConfig {
+            UiCanvasBuildConfig {
                 mode: crate::canvas::RenderMode::ScreenSpaceOverlay,
                 scale_mode: CanvasScaleMode::ScaleWithScreenSize,
                 target_window: window,
@@ -139,7 +139,7 @@ fn retargeting_a_live_canvas_between_windows_updates_scale_layout_and_styles() {
     let entity = world.spawn();
     world.add_component(
         entity,
-        crate::canvas::UICanvas {
+        crate::canvas::UiCanvas {
             document: handle,
             mode: crate::canvas::RenderMode::ScreenSpaceOverlay,
             scale_mode: CanvasScaleMode::ConstantPixelSize,
@@ -175,7 +175,7 @@ fn retargeting_a_live_canvas_between_windows_updates_scale_layout_and_styles() {
 
     // Move live canvas from 800x600@1x primary to 2560x1440@2x (1280x720 logical) secondary window.
     world
-        .get_component_mut::<crate::canvas::UICanvas>(entity)
+        .get_component_mut::<crate::canvas::UiCanvas>(entity)
         .unwrap()
         .target_window = SECOND_WINDOW;
     settle_all(&mut world);
@@ -186,7 +186,7 @@ fn retargeting_a_live_canvas_between_windows_updates_scale_layout_and_styles() {
 
     // Move back to primary and confirm reversal.
     world
-        .get_component_mut::<crate::canvas::UICanvas>(entity)
+        .get_component_mut::<crate::canvas::UiCanvas>(entity)
         .unwrap()
         .target_window = PRIMARY_WINDOW_ID;
     settle_all(&mut world);

@@ -10,7 +10,7 @@ pub fn build_test_state(doc: &crate::CompiledUiDocument, key: Option<&str>) -> M
     build_canvas_state_from_doc(
         doc,
         key,
-        UICanvasBuildConfig {
+        UiCanvasBuildConfig {
             mode: crate::canvas::RenderMode::ScreenSpaceOverlay,
             scale_mode: CanvasScaleMode::ConstantPixelSize,
             target_window: PRIMARY_WINDOW_ID,

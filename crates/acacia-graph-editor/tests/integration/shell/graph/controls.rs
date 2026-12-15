@@ -92,7 +92,7 @@ fn graph_slider_cancels_escape_hide_and_document_reload() {
             "escape" => viewport::keys(&mut app, &[("Escape", true), ("Escape", false)]),
             "hide" => asset_preview::show(&mut app, "graph", "viewport"),
             "reload" => {
-                let handle = app.world.get_component::<UICanvas>(entity).unwrap().document.clone();
+                let handle = app.world.get_component::<UiCanvas>(entity).unwrap().document.clone();
                 assert!(handle.reload_with(edited_document()));
                 app.world
                     .send_event(acacia_loader::AssetEvent::Reloaded { id: handle.id() });

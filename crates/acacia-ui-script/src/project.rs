@@ -40,7 +40,7 @@ pub(super) struct UiMountMark {
     generation: u32,
     revision: u64,
     focused: Option<u32>,
-    mount: Option<acacia_ui_mount::UICanvasMount>,
+    mount: Option<acacia_ui_mount::UiCanvasMount>,
     window: WindowId,
     frame: Option<([f32; 4], (f32, f32))>,
 }

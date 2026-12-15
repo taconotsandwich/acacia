@@ -36,7 +36,7 @@ fn menu_world() -> (World, acacia_core::Entity, acacia_core::Entity) {
 fn mount_doc(world: &mut World, host: acacia_core::Entity, element: UiElementId, markup: &str) -> acacia_core::Entity {
     let child = world.spawn();
     world.add_component(child, overlay(loaded(markup), OTHER_WINDOW));
-    world.add_component(child, UICanvasMount { host, element });
+    world.add_component(child, UiCanvasMount { host, element });
     settle(world);
     child
 }

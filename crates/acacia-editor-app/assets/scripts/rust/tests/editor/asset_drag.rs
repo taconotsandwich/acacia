@@ -177,7 +177,7 @@ fn canvas_field(app: &mut App, thread: &SessionThread, entity: acacia_core::Enti
         .with_session(|session| {
             assert!(session.create_node().is_success());
             let node = session.snapshot().selected_node_id;
-            let result = session.attach_component_to_node(&node, "UICanvas");
+            let result = session.attach_component_to_node(&node, "UiCanvas");
             assert!(result.is_success(), "{result:?}");
             node
         })
@@ -189,7 +189,7 @@ fn canvas_field(app: &mut App, thread: &SessionThread, entity: acacia_core::Enti
         .rows
         .into_iter()
         .enumerate()
-        .find(|(_, row)| row.editor_kind == "asset" && row.component == "UICanvas")
+        .find(|(_, row)| row.editor_kind == "asset" && row.component == "UiCanvas")
         .unwrap();
     let view = app
         .world
