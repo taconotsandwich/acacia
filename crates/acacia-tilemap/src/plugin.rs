@@ -17,15 +17,15 @@ use acacia_node::NodeComponentRegistry;
 use acacia_physics2d::{Collider2D, Rigidbody2D};
 
 #[cfg(feature = "physics-2d")]
-use crate::collision::{TilemapColliderChild, TilemapColliderState, generate_tilemap_colliders_system};
-use crate::hydration::{TilemapHydrationState, hydrate_tilemap_tiles_system};
+use crate::collision::{TilemapColliderChild, TilemapColliderState, generate_tilemap_2d_colliders_system};
+use crate::hydration::{TilemapHydrationState, hydrate_tilemap_2d_tiles_system};
 use crate::loader::Tileset2DLoader;
 use crate::tile_data::TileData2DLoader;
 use crate::tilemap::Tilemap2D;
 use crate::tilemap_animation::{TilemapAnimator, tilemap_animator_tick_system};
 use crate::tilemap_animation_loader::TilemapAnimationClipLoader;
 use crate::tilemap_animation_serde::register_tilemap_animator_descriptor;
-use crate::tilemap_serde::register_tilemap_descriptor;
+use crate::tilemap_serde::register_tilemap_2d_descriptor;
 
 pub struct TilemapPlugin2D;
 
@@ -65,7 +65,7 @@ impl Plugin for TilemapPlugin2D {
         // `NodeComponentRegistry` resource isn't present — mirrors the sprite
         // pattern for headless tests that skip node-file round trips).
         if let Some(registry) = app.world.get_resource_mut::<NodeComponentRegistry>() {
-            register_tilemap_descriptor(registry);
+            register_tilemap_2d_descriptor(registry);
             register_tilemap_animator_descriptor(registry);
         }
 
@@ -90,7 +90,7 @@ impl Plugin for TilemapPlugin2D {
         // and camera-projection sync; the prepared frame for the tilemap
         // render feature reads `Tilemap2D.tiles` after this system has filled
         // it in from the loaded `TileData2D` asset.
-        app.add_exclusive_system(Phase::PreRender, hydrate_tilemap_tiles_system);
+        app.add_exclusive_system(Phase::PreRender, hydrate_tilemap_2d_tiles_system);
         // Collision generation runs after hydration in the same phase: it
         // reads the now-populated `Tilemap2D.tiles` and emits child
         // `Collider2D` entities for tilemaps carrying a `Rigidbody2D`. The
@@ -99,7 +99,7 @@ impl Plugin for TilemapPlugin2D {
         // geometry. Only scheduled when the `physics-2d` feature brings in
         // `acacia-physics2d`.
         #[cfg(feature = "physics-2d")]
-        app.add_exclusive_system(Phase::PreRender, generate_tilemap_colliders_system);
+        app.add_exclusive_system(Phase::PreRender, generate_tilemap_2d_colliders_system);
         #[cfg(feature = "navigation-2d")]
         app.add_exclusive_system(Phase::PreRender, crate::navigation::tilemap_navigation_sources_system);
     }

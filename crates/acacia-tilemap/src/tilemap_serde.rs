@@ -33,7 +33,7 @@ const SCHEMA_NAME: &str = "Tilemap2D";
 const DESCRIPTOR_KEY: &str = "acacia.render2d.Tilemap2D";
 const FIELDS: [&str; 5] = ["Tileset", "TileData", "SortLayer", "SortOrder", "Projection"];
 
-pub fn register_tilemap_descriptor(registry: &mut NodeComponentRegistry) {
+pub fn register_tilemap_2d_descriptor(registry: &mut NodeComponentRegistry) {
     if registry.get_by_name(SCHEMA_NAME).is_some() {
         return;
     }

@@ -60,7 +60,7 @@ mod geometry;
 mod system;
 
 pub use dependencies::TilemapColliderState;
-pub use system::generate_tilemap_colliders_system;
+pub use system::generate_tilemap_2d_colliders_system;
 
 use acacia_core::Entity;
 use acacia_ecs::Component;
@@ -80,7 +80,7 @@ use crate::tilemap::{Projection, Tilemap2D};
 mod test_support;
 
 /// Marker attached to every child entity spawned by
-/// [`generate_tilemap_colliders_system`]. Identifies who to despawn when the
+/// [`generate_tilemap_2d_colliders_system`]. Identifies who to despawn when the
 /// owning chunk regenerates. A clone of the tilemap leaves these children
 /// out; the copy generates its own.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Component)]

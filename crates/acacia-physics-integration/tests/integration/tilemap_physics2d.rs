@@ -1,4 +1,4 @@
-//! Integration coverage for `generate_tilemap_colliders_system` driven through
+//! Integration coverage for `generate_tilemap_2d_colliders_system` driven through
 //! `App::run_once()`. Mirrors the structure of the tilemap crate's
 //! `end_to_end.rs` but exercises the collision-generation path rather than
 //! the render-prep path.
@@ -20,7 +20,7 @@ use acacia_physics2d_rapier::PhysicsPlugin2D;
 use acacia_render2d::TextureAtlas;
 use acacia_tilemap::{
     TileCell2D, TileCollision2D, TileData2D, TileDef2D, Tilemap2D, TilemapColliderChild, TilemapColliderState,
-    TilemapPlugin2D, Tileset2D, generate_tilemap_colliders_system,
+    TilemapPlugin2D, Tileset2D, generate_tilemap_2d_colliders_system,
 };
 use glam::{IVec2, UVec2, Vec2};
 
@@ -214,7 +214,7 @@ fn runtime_tile_edit_triggers_regeneration() {
     // Driving the system directly verifies regen without depending on the
     // App scheduler running an extra `run_once` (which would also re-run
     // hydration and could mask the test intent).
-    generate_tilemap_colliders_system(&mut app.world);
+    generate_tilemap_2d_colliders_system(&mut app.world);
 
     let after = collider_boxes(&app, entity);
     assert!(!after.is_empty(), "should still have at least one collider after edit");

@@ -22,7 +22,7 @@ const DEFAULT_PPU: f32 = 100.0;
 /// whose tile grid hasn't been hydrated (`Tilemap2D::is_empty()`) or whose
 /// `Tileset2D` asset isn't loaded yet are also skipped — both unblock once
 /// hydration finishes and the asset finishes loading.
-pub fn generate_tilemap_colliders_system(world: &mut World) {
+pub fn generate_tilemap_2d_colliders_system(world: &mut World) {
     let ppu = world
         .get_resource::<PixelsPerUnit>()
         .map(|ppu| *ppu)

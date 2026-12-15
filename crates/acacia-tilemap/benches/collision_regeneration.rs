@@ -13,7 +13,7 @@ use acacia_physics2d::{Collider2D, Rigidbody2D};
 use acacia_render2d::TextureAtlas;
 use acacia_tilemap::{
     TileCell2D, TileCollision2D, TileData2D, TileDef2D, Tilemap2D, TilemapColliderChild, TilemapColliderState,
-    Tileset2D, generate_tilemap_colliders_system,
+    Tileset2D, generate_tilemap_2d_colliders_system,
 };
 use criterion::{BatchSize, BenchmarkGroup, Criterion, Throughput, criterion_main};
 use glam::{IVec2, UVec2, Vec2};
@@ -122,7 +122,7 @@ fn bench_initial_generation(c: &mut Criterion<acacia_benchmark_support::Instruct
             b.iter_batched(
                 || fixture(side),
                 |mut fixture| {
-                    generate_tilemap_colliders_system(&mut fixture.world);
+                    generate_tilemap_2d_colliders_system(&mut fixture.world);
                     black_box(generated_revision(&fixture));
                 },
                 BatchSize::SmallInput,
@@ -146,9 +146,9 @@ fn bench_unchanged_tick(c: &mut Criterion<acacia_benchmark_support::Instructions
         },
         |b, &side| {
             let mut fixture = fixture(side);
-            generate_tilemap_colliders_system(&mut fixture.world);
+            generate_tilemap_2d_colliders_system(&mut fixture.world);
             b.iter(|| {
-                generate_tilemap_colliders_system(&mut fixture.world);
+                generate_tilemap_2d_colliders_system(&mut fixture.world);
                 black_box(generated_revision(&fixture));
             });
         },
@@ -172,7 +172,7 @@ fn bench_single_cell_edit(c: &mut Criterion<acacia_benchmark_support::Instructio
             b.iter_batched(
                 || {
                     let mut fixture = fixture(side);
-                    generate_tilemap_colliders_system(&mut fixture.world);
+                    generate_tilemap_2d_colliders_system(&mut fixture.world);
                     fixture
                 },
                 |mut fixture| {
@@ -183,7 +183,7 @@ fn bench_single_cell_edit(c: &mut Criterion<acacia_benchmark_support::Instructio
                     tilemap
                         .set_tile(IVec2::splat((side / 2) as i32), TileCell2D::new(1))
                         .expect("benchmark edit stays in bounds");
-                    generate_tilemap_colliders_system(&mut fixture.world);
+                    generate_tilemap_2d_colliders_system(&mut fixture.world);
                     black_box(generated_revision(&fixture));
                 },
                 BatchSize::SmallInput,
@@ -209,7 +209,7 @@ fn bench_bulk_tile_data(c: &mut Criterion<acacia_benchmark_support::Instructions
             b.iter_batched(
                 || {
                     let mut fixture = fixture(side);
-                    generate_tilemap_colliders_system(&mut fixture.world);
+                    generate_tilemap_2d_colliders_system(&mut fixture.world);
                     fixture
                 },
                 |mut fixture| {
@@ -218,7 +218,7 @@ fn bench_bulk_tile_data(c: &mut Criterion<acacia_benchmark_support::Instructions
                         .get_component_mut::<Tilemap2D>(fixture.tilemap)
                         .expect("fixture retains its tilemap");
                     tilemap.apply_tile_data(&fixture.replacement);
-                    generate_tilemap_colliders_system(&mut fixture.world);
+                    generate_tilemap_2d_colliders_system(&mut fixture.world);
                     black_box(generated_revision(&fixture));
                 },
                 BatchSize::SmallInput,

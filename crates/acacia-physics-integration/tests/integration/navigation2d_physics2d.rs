@@ -9,7 +9,7 @@ use acacia_physics2d::Rigidbody2D;
 use acacia_render2d::{PixelsPerUnit, TextureAtlas};
 use acacia_tilemap::{
     TileCell2D, TileCollision2D, TileData2D, TileDef2D, Tilemap2D, TilemapColliderChild, TilemapPlugin2D, Tileset2D,
-    generate_tilemap_colliders_system,
+    generate_tilemap_2d_colliders_system,
 };
 use glam::{IVec2, UVec2, Vec2};
 
@@ -76,7 +76,7 @@ fn tilemap_generated_colliders_block_the_xy_navmesh_under_their_static_parent() 
             ..Default::default()
         },
     );
-    generate_tilemap_colliders_system(&mut app.world);
+    generate_tilemap_2d_colliders_system(&mut app.world);
     app.world.propagate_transforms_2d();
     let children = app.world.collect_descendants(entity);
     assert_eq!(children.len(), 2);

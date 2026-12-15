@@ -56,7 +56,7 @@ impl HydratableTilemap for Tilemap2D {
 /// a [`TileData2D`] asset it has not applied yet, copy the asset's bounds and
 /// cells into the component. Skips entities with no tile-data asset or whose
 /// asset is missing or still loading.
-pub fn hydrate_tilemap_tiles_system(world: &mut World) {
+pub fn hydrate_tilemap_2d_tiles_system(world: &mut World) {
     hydrate_tilemaps::<Tilemap2D>(world);
 }
 

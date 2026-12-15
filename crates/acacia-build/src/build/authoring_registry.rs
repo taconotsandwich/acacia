@@ -86,7 +86,7 @@ pub(super) fn authoring_components() -> AuthoringComponents {
 
     #[cfg(feature = "acacia-tilemap")]
     register_owned(&mut registry, &mut owners, &["acacia-tilemap"], |registry| {
-        acacia_tilemap::register_tilemap_descriptor(registry);
+        acacia_tilemap::register_tilemap_2d_descriptor(registry);
         acacia_tilemap::register_tilemap_animator_descriptor(registry);
     });
 

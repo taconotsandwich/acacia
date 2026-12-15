@@ -24,10 +24,10 @@ Package: `acacia-tilemap`, `acacia-tilemap3d`. Zone: runtime.
 | `tilemap`, `tile_data` | `Tilemap2D`, `Projection` and the isometric maps (`iso_grid_to_local`); `TileCell2D`, the `TileData2D` asset and `TileData2DLoader`; revision-stamped dirty marks for collision chunks and render rows (`src/tilemap/dirty_marks.rs`), the collision chunk (`src/tilemap/collision_dirty.rs`) |
 | `tileset`, `loader` | `Tileset2D`, `TileDef2D`, `TileCollision2D`, `TileNavigation` and their `Stored*` forms; `Tileset2DLoader` |
 | `tilemap_animation`, `tilemap_animation_loader`, `tilemap_animation_serde` | `TilemapAnimationClip` (frames of `TileData2D` assets), `TilemapAnimator` and its tick, `TilemapAnimationClipLoader`, the animator's node descriptor |
-| `tilemap_serde`, `hydration`, `hydration_shared`, `plugin` | The `Tilemap2D` node descriptor; `hydrate_tilemap_tiles_system` over the 2D and 3D shared helper; `TilemapPlugin2D` |
+| `tilemap_serde`, `hydration`, `hydration_shared`, `plugin` | The `Tilemap2D` node descriptor; `hydrate_tilemap_2d_tiles_system` over the 2D and 3D shared helper; `TilemapPlugin2D` |
 | `visible_range`, `camera_viewport`, `frame_prep`, `sort` | `visible_tile_range`; `prepare_tilemap` and `prepare_tilemap_frame_system` into `TilemapPreparedFrame`, tile animation lookup tables (`src/frame_prep/animation.rs`); `encode_tilemap_sort_key` |
 | `pipeline`, `render_resources`, `atlas_upload`, `gpu_frame`, `render_contributor`, `render_plugin` | Pipelines and bind group layouts, `TilemapRenderResources`, tileset atlas upload, `TilemapGpuPreparedFrame` and each tilemap's resident cell grid (`src/gpu_frame/cell_grid.rs`), `TILEMAP_DRAW_CONTRIBUTOR`, `TilemapRenderPlugin2D` |
-| `collision`, `tile_merge`, `tile_geometry`, `navigation` | 2D colliders (`generate_tilemap_colliders_system`), the greedy solid merge, shared tile outlines, `tilemap_navigation_sources_system` |
+| `collision`, `tile_merge`, `tile_geometry`, `navigation` | 2D colliders (`generate_tilemap_2d_colliders_system`), the greedy solid merge, shared tile outlines, `tilemap_navigation_sources_system` |
 | `tilemap3d` | `Tilemap3D`, `TileCell3D`, `Chunk3D`, `TileData3D`, `CellOrientation`, `Tileset3D`, loaders, raycast, hydration, `TilemapPlugin3D`; `render` (`TilemapRenderPlugin3D`), `collision` (chunk trimeshes), `navigation` |
 | `src/shaders/` | `tilemap.wgsl`; `build.rs` minifies it and the shared `shaders/common` modules into `OUT_DIR` |
 
@@ -50,7 +50,7 @@ Package: `acacia-tilemap`, `acacia-tilemap3d`. Zone: runtime.
 
 1. `TilemapPlugin2D`: `tilemap_animator_tick_system` (`Update`) swaps frame
    `TileData2D` (`set_tile_data_frame`). `PreRender` runs
-   `hydrate_tilemap_tiles_system`, then `generate_tilemap_colliders_system`
+   `hydrate_tilemap_2d_tiles_system`, then `generate_tilemap_2d_colliders_system`
    (`physics-2d`) and `tilemap_navigation_sources_system` (`navigation-2d`).
 2. `TilemapRenderPlugin2D`, `PreRender`: build `TilemapRenderResources`,
    upload atlases into `SpriteAtlasTextures`, cull layers with
@@ -143,7 +143,7 @@ Package: `acacia-tilemap`, `acacia-tilemap3d`. Zone: runtime.
 - `TilemapPlugin2D`, `TilemapRenderPlugin2D`, `tilemap3d::TilemapPlugin3D`,
   `tilemap3d::TilemapRenderPlugin3D` (`acacia-runtime`, editor manifest,
   World Views).
-- `register_tilemap_descriptor`, `register_tilemap_animator_descriptor`,
+- `register_tilemap_2d_descriptor`, `register_tilemap_animator_descriptor`,
   `tilemap3d::register_tilemap_3d_descriptor` (`acacia-build`).
 - `TILEMAP_SHADER_VARIANTS`, `TILEMAP_DISPLAY_SHADER_VARIANTS`,
   `TILEMAP_LIT_SHADER_VARIANTS` (`acacia-tilemap-shader-aot`).

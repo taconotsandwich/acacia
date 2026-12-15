@@ -17,7 +17,7 @@ fn merges_all_solid_10x10_into_one_box() {
     let e = spawn_tilemap(&mut world, vec![TileCell2D::new(0); 100], UVec2::new(10, 10), tileset);
     world.add_component(e, make_static_body());
 
-    generate_tilemap_colliders_system(&mut world);
+    generate_tilemap_2d_colliders_system(&mut world);
 
     let kids = collider_children(&world, e);
     assert_eq!(kids.len(), 1, "expected exactly one merged box");
@@ -47,7 +47,7 @@ fn custom_shapes_emit_individual_polygons() {
     );
     world.add_component(e, make_static_body());
 
-    generate_tilemap_colliders_system(&mut world);
+    generate_tilemap_2d_colliders_system(&mut world);
 
     let kids = collider_children(&world, e);
     assert_eq!(kids.len(), 2, "two polygon children, no merge");
@@ -79,7 +79,7 @@ fn custom_shape_vertices_follow_cell_transforms() {
     );
     world.add_component(e, make_static_body());
 
-    generate_tilemap_colliders_system(&mut world);
+    generate_tilemap_2d_colliders_system(&mut world);
 
     let child = collider_children(&world, e).pop().expect("polygon child");
     let collider = world.get_component::<Collider2D>(child).unwrap();
@@ -117,7 +117,7 @@ fn colliders_sit_at_the_cells_of_shifted_bounds() {
     let e = spawn_tilemap_in(&mut world, tilemap_in(bounds, vec![TileCell2D::new(0)], tileset));
     world.add_component(e, make_static_body());
 
-    generate_tilemap_colliders_system(&mut world);
+    generate_tilemap_2d_colliders_system(&mut world);
 
     let kids = collider_children(&world, e);
     assert_eq!(kids.len(), 1);
@@ -135,7 +135,7 @@ fn iso_colliders_sit_at_the_cells_of_shifted_bounds() {
     let e = spawn_tilemap_in(&mut world, tilemap);
     world.add_component(e, make_static_body());
 
-    generate_tilemap_colliders_system(&mut world);
+    generate_tilemap_2d_colliders_system(&mut world);
 
     let kids = collider_children(&world, e);
     assert_eq!(kids.len(), 1);
@@ -151,7 +151,7 @@ fn iso_full_cell_emits_diamond_polygon_at_cell_centre() {
     let e = spawn_iso_tilemap(&mut world, vec![TileCell2D::new(0)], UVec2::new(1, 1), tileset);
     world.add_component(e, make_static_body());
 
-    generate_tilemap_colliders_system(&mut world);
+    generate_tilemap_2d_colliders_system(&mut world);
 
     let kids = collider_children(&world, e);
     assert_eq!(kids.len(), 1, "one Full cell → one polygon child");
@@ -177,7 +177,7 @@ fn iso_merged_block_emits_single_parallelogram() {
     let e = spawn_iso_tilemap(&mut world, vec![TileCell2D::new(0); 4], UVec2::new(2, 2), tileset);
     world.add_component(e, make_static_body());
 
-    generate_tilemap_colliders_system(&mut world);
+    generate_tilemap_2d_colliders_system(&mut world);
 
     let kids = collider_children(&world, e);
     assert_eq!(kids.len(), 1, "2x2 all-solid block must merge to one polygon");
@@ -211,7 +211,7 @@ fn iso_shape_child_sits_at_diamond_bbox_min() {
     );
     world.add_component(e, make_static_body());
 
-    generate_tilemap_colliders_system(&mut world);
+    generate_tilemap_2d_colliders_system(&mut world);
 
     let kids = collider_children(&world, e);
     assert_eq!(kids.len(), 1);
@@ -227,7 +227,7 @@ fn projection_change_regenerates_colliders() {
     let e = spawn_tilemap(&mut world, vec![TileCell2D::new(0)], UVec2::new(1, 1), tileset);
     world.add_component(e, make_static_body());
 
-    generate_tilemap_colliders_system(&mut world);
+    generate_tilemap_2d_colliders_system(&mut world);
     let kids = collider_children(&world, e);
     assert!(matches!(
         &*world.get_component::<Collider2D>(kids[0]).unwrap(),
@@ -238,7 +238,7 @@ fn projection_change_regenerates_colliders() {
     // replaced by the iso diamond.
     let tilemap = world.get_component::<Tilemap2D>(e).unwrap().clone();
     world.add_component(e, tilemap.with_projection(Projection::Isometric));
-    generate_tilemap_colliders_system(&mut world);
+    generate_tilemap_2d_colliders_system(&mut world);
 
     let kids = collider_children(&world, e);
     assert_eq!(kids.len(), 1);
@@ -269,7 +269,7 @@ fn mixed_full_and_shape_emit_correct_mix() {
     let e = spawn_tilemap(&mut world, tiles, UVec2::new(2, 2), tileset);
     world.add_component(e, make_static_body());
 
-    generate_tilemap_colliders_system(&mut world);
+    generate_tilemap_2d_colliders_system(&mut world);
 
     let kids = collider_children(&world, e);
     let mut boxes = 0;
@@ -294,7 +294,7 @@ fn no_rigidbody_means_no_colliders() {
     let e = spawn_tilemap(&mut world, vec![TileCell2D::new(0); 4], UVec2::new(2, 2), tileset);
     // No Rigidbody2D added.
 
-    generate_tilemap_colliders_system(&mut world);
+    generate_tilemap_2d_colliders_system(&mut world);
 
     assert!(collider_children(&world, e).is_empty(), "no body ⇒ no colliders");
     assert!(
@@ -315,7 +315,7 @@ fn empty_tilemap_emits_no_children() {
     world.add_component(e, tilemap);
     world.add_component(e, make_static_body());
 
-    generate_tilemap_colliders_system(&mut world);
+    generate_tilemap_2d_colliders_system(&mut world);
 
     assert!(collider_children(&world, e).is_empty());
     assert!(world.get_component::<TilemapColliderState>(e).is_none());
@@ -334,7 +334,7 @@ fn unloaded_tileset_skips() {
     );
     world.add_component(e, make_static_body());
 
-    generate_tilemap_colliders_system(&mut world);
+    generate_tilemap_2d_colliders_system(&mut world);
 
     assert!(collider_children(&world, e).is_empty());
     assert!(world.get_component::<TilemapColliderState>(e).is_none());
@@ -349,7 +349,7 @@ fn regenerates_when_tiles_change() {
     let e = spawn_tilemap(&mut world, vec![TileCell2D::new(0); 4], UVec2::new(2, 2), tileset);
     world.add_component(e, make_static_body());
 
-    generate_tilemap_colliders_system(&mut world);
+    generate_tilemap_2d_colliders_system(&mut world);
     let first_run = collider_children(&world, e).len();
     assert_eq!(first_run, 1, "2x2 all-solid → one merged box");
 
@@ -359,7 +359,7 @@ fn regenerates_when_tiles_change() {
         tilemap.set_tile(IVec2::new(1, 0), TileCell2D::new(1)).unwrap();
     }
 
-    generate_tilemap_colliders_system(&mut world);
+    generate_tilemap_2d_colliders_system(&mut world);
     let second_run = collider_children(&world, e);
     // The new mask is `[Full, _, Full, Full]` — three solid cells in an
     // L-shape. Greedy emits the bottom-row 2x1 box first, then a single
@@ -379,12 +379,12 @@ fn idempotent_when_unchanged() {
     let e = spawn_tilemap(&mut world, vec![TileCell2D::new(0); 4], UVec2::new(2, 2), tileset);
     world.add_component(e, make_static_body());
 
-    generate_tilemap_colliders_system(&mut world);
+    generate_tilemap_2d_colliders_system(&mut world);
     let kids_after_first = collider_children(&world, e);
     let snapshot: Vec<Entity> = kids_after_first.clone();
 
-    generate_tilemap_colliders_system(&mut world);
-    generate_tilemap_colliders_system(&mut world);
+    generate_tilemap_2d_colliders_system(&mut world);
+    generate_tilemap_2d_colliders_system(&mut world);
 
     let kids_now = collider_children(&world, e);
     assert_eq!(kids_now, snapshot, "rerun must not despawn or respawn children");
@@ -410,7 +410,7 @@ fn out_of_bounds_tile_id_is_skipped_silently() {
     );
     world.add_component(e, make_static_body());
 
-    generate_tilemap_colliders_system(&mut world);
+    generate_tilemap_2d_colliders_system(&mut world);
 
     // Only the three valid Full cells contribute; greedy_merge produces a
     // 2x1 box (bottom row) and a 1x1 box (top-right), total 2.
@@ -433,7 +433,7 @@ fn skips_a_disabled_tilemap_or_body() {
     world.set_component_enabled::<Rigidbody2D>(disabled_body, false);
     let enabled = spawn(&mut world);
 
-    generate_tilemap_colliders_system(&mut world);
+    generate_tilemap_2d_colliders_system(&mut world);
 
     assert!(collider_children(&world, disabled_map).is_empty());
     assert!(collider_children(&world, disabled_body).is_empty());
@@ -447,7 +447,7 @@ fn clears_generated_colliders_when_tilemap_becomes_empty() {
     let e = spawn_tilemap(&mut world, vec![TileCell2D::new(0)], UVec2::ONE, tileset.clone());
     world.add_component(e, make_static_body());
 
-    generate_tilemap_colliders_system(&mut world);
+    generate_tilemap_2d_colliders_system(&mut world);
     assert_eq!(collider_children(&world, e).len(), 1);
     assert!(world.get_component::<TilemapColliderState>(e).is_some());
 
@@ -456,7 +456,7 @@ fn clears_generated_colliders_when_tilemap_becomes_empty() {
         tilemap.resize_bounds(RectInt::new(IVec2::ZERO, IVec2::ZERO)).unwrap();
     }
 
-    generate_tilemap_colliders_system(&mut world);
+    generate_tilemap_2d_colliders_system(&mut world);
     assert!(collider_children(&world, e).is_empty());
     assert!(world.get_component::<TilemapColliderState>(e).is_none());
 }
@@ -470,7 +470,7 @@ fn a_cloned_tilemap_builds_its_own_collider_children() {
     let decoration = world.spawn();
     world.add_component(decoration, Transform2D::default());
     world.set_parent(decoration, tilemap);
-    generate_tilemap_colliders_system(&mut world);
+    generate_tilemap_2d_colliders_system(&mut world);
     let original_colliders = collider_children(&world, tilemap);
     assert_eq!(original_colliders.len(), 1);
 
@@ -485,7 +485,7 @@ fn a_cloned_tilemap_builds_its_own_collider_children() {
     assert!(world.get_component::<TilemapColliderState>(copy).is_none());
     assert_eq!(world.collect_descendants(copy).len(), 1, "the authored child is copied");
 
-    generate_tilemap_colliders_system(&mut world);
+    generate_tilemap_2d_colliders_system(&mut world);
 
     let copy_colliders = collider_children(&world, copy);
     assert_eq!(copy_colliders.len(), 1);

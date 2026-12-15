@@ -47,7 +47,7 @@ fn hydration_applies_the_bounds_and_cells_of_the_tile_data() {
     let entity = world.spawn();
     world.add_component(entity, unhydrated_tilemap(handle));
 
-    hydrate_tilemap_tiles_system(&mut world);
+    hydrate_tilemap_2d_tiles_system(&mut world);
 
     let m = world.get_component::<Tilemap2D>(entity).unwrap();
     assert_eq!(m.cell_bounds(), rect(-1, 2, 2, 2));
@@ -67,7 +67,7 @@ fn hydration_replaces_placeholder_bounds() {
         Tilemap2D::empty(Handle::<Tileset2D>::new(AssetId::new()), handle, rect(0, 0, 2, 2), 0, 0),
     );
 
-    hydrate_tilemap_tiles_system(&mut world);
+    hydrate_tilemap_2d_tiles_system(&mut world);
 
     let m = world.get_component::<Tilemap2D>(entity).unwrap();
     assert_eq!(m.cell_bounds(), rect(0, 0, 3, 1));
@@ -83,7 +83,7 @@ fn no_op_when_tile_data_handle_is_unloaded() {
     let entity = world.spawn();
     world.add_component(entity, unhydrated_tilemap(handle));
 
-    hydrate_tilemap_tiles_system(&mut world);
+    hydrate_tilemap_2d_tiles_system(&mut world);
 
     let m = world.get_component::<Tilemap2D>(entity).unwrap();
     assert!(m.is_empty());
@@ -99,7 +99,7 @@ fn a_tilemap_without_tile_data_keeps_its_cells() {
     let entity = world.spawn();
     world.add_component(entity, built);
 
-    hydrate_tilemap_tiles_system(&mut world);
+    hydrate_tilemap_2d_tiles_system(&mut world);
 
     let m = world.get_component::<Tilemap2D>(entity).unwrap();
     assert_eq!(m.cell_bounds(), rect(4, 4, 1, 1));
@@ -115,9 +115,9 @@ fn second_run_is_idempotent_after_initial_hydration() {
     let entity = world.spawn();
     world.add_component(entity, unhydrated_tilemap(handle));
 
-    hydrate_tilemap_tiles_system(&mut world);
-    hydrate_tilemap_tiles_system(&mut world);
-    hydrate_tilemap_tiles_system(&mut world);
+    hydrate_tilemap_2d_tiles_system(&mut world);
+    hydrate_tilemap_2d_tiles_system(&mut world);
+    hydrate_tilemap_2d_tiles_system(&mut world);
 
     let m = world.get_component::<Tilemap2D>(entity).unwrap();
     assert_eq!(m.tiles(), tiles);
@@ -131,13 +131,13 @@ fn hydrated_marker_keeps_later_edits_and_growth() {
     let entity = world.spawn();
     world.add_component(entity, unhydrated_tilemap(handle));
 
-    hydrate_tilemap_tiles_system(&mut world);
+    hydrate_tilemap_2d_tiles_system(&mut world);
     let mut edited = world.get_component::<Tilemap2D>(entity).unwrap().clone();
     edited.set_tile(IVec2::new(0, 0), TileCell2D::EMPTY).unwrap();
     edited.set_tile(IVec2::new(3, 0), TileCell2D::new(9)).unwrap();
     world.add_component(entity, edited);
 
-    hydrate_tilemap_tiles_system(&mut world);
+    hydrate_tilemap_2d_tiles_system(&mut world);
 
     let m = world.get_component::<Tilemap2D>(entity).unwrap();
     assert_eq!(m.cell_bounds(), rect(0, 0, 4, 2));
@@ -154,13 +154,13 @@ fn hydration_marker_invalidates_when_tile_data_handle_changes() {
     let second = make_loaded_tile_data_handle(rect(5, 5, 4, 1), second_tiles.clone());
     let entity = world.spawn();
     world.add_component(entity, unhydrated_tilemap(first));
-    hydrate_tilemap_tiles_system(&mut world);
+    hydrate_tilemap_2d_tiles_system(&mut world);
 
     let mut changed = world.get_component::<Tilemap2D>(entity).unwrap().clone();
     changed.set_tile_data(second.clone());
     world.add_component(entity, changed);
 
-    hydrate_tilemap_tiles_system(&mut world);
+    hydrate_tilemap_2d_tiles_system(&mut world);
 
     let m = world.get_component::<Tilemap2D>(entity).unwrap();
     assert_eq!(m.cell_bounds(), rect(5, 5, 4, 1));
