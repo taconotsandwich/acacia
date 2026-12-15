@@ -581,7 +581,7 @@ impl AudioState {
 pub mod source_velocity;
 pub use source_velocity::{AudioSourceVelocityCache, velocity_from_delta};
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
-pub use source_velocity::{AudioSourceVelocityCacheAccessInternal, CachedVoiceUpdate};
+pub use source_velocity::{AudioSourceVelocityCacheAccessInternal, CachedAttachedPose, CachedVoiceUpdate};
 
 impl AudioState {
     #[cfg(target_arch = "wasm32")]
