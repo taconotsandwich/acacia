@@ -151,6 +151,63 @@ fn network_schema_matches_weaver_for_dynamic_aggregate_reference_contract() {
 }
 
 #[test]
+fn canonical_network_schema_id_matches_script_binding_owner_type_id() {
+    let make_entry = |type_id| FieldBlobEntry {
+        network_schema_id: 0,
+        type_id,
+        layout_fingerprint: 0,
+        blob_size: 8,
+        blob_alignment: 8,
+        fields: vec![FieldEntry {
+            former_names: Vec::new(),
+            replication: ReplicationPolicy::replicated(false, false),
+            type_tag: FIELD_TAG_REFERENCE_RID,
+            ecs_offset: 0,
+            name: "Target".into(),
+        }],
+        dynamic_fields: Vec::new(),
+        default_blob: vec![0; 8],
+        dynamic_defaults: Vec::new(),
+    };
+    let contracts = vec![
+        ReferenceContract {
+            declared_type: "Contracts.IFirst".into(),
+            implementers: Vec::new(),
+        },
+        ReferenceContract {
+            declared_type: "Contracts.ISecond".into(),
+            implementers: Vec::new(),
+        },
+    ];
+    let mut bindings = vec![ReferenceBinding {
+        owner_kind: SerializedTypeOwnerKind::Script,
+        owner_type_id: 0x1001,
+        field_name: "Target".into(),
+        role: ReferenceFieldRole::Fixed,
+        contract_id: ReferenceContractId(0),
+    }];
+    let first_entry = make_entry(0x1001);
+    let second_entry = make_entry(0x1002);
+
+    assert!(
+        super::reflection::canonical_network_schema_id_with_contracts(&second_entry, &contracts, &bindings).is_err()
+    );
+
+    bindings.push(ReferenceBinding {
+        owner_kind: SerializedTypeOwnerKind::Script,
+        owner_type_id: 0x1002,
+        field_name: "Target".into(),
+        role: ReferenceFieldRole::Fixed,
+        contract_id: ReferenceContractId(1),
+    });
+    let first_schema =
+        super::reflection::canonical_network_schema_id_with_contracts(&first_entry, &contracts, &bindings).unwrap();
+    let second_schema =
+        super::reflection::canonical_network_schema_id_with_contracts(&second_entry, &contracts, &bindings).unwrap();
+    assert_ne!(first_schema, second_schema);
+}
+
+#[test]
 fn script_packet_layout_and_field_metadata_are_built_once_and_reused() {
     let entry = crate::field_map::reflection::seal_script_layout_fingerprint(FieldBlobEntry {
         network_schema_id: 0,

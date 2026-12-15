@@ -133,10 +133,8 @@ fn input_memory_limits_are_checked_before_allocating() {
     }
 }
 
-#[test]
-fn an_input_reads_its_queue_through_its_own_handle() {
-    let (audio, mut producer, reader) = setup(2);
-    let mut input = MidiInput {
+fn input_handle(audio: &TestHost, reader: Reader) -> MidiInput {
+    MidiInput {
         port: MidiPortInfo {
             id: "test-port".into(),
             name: "Test port".into(),
@@ -149,7 +147,13 @@ fn an_input_reads_its_queue_through_its_own_handle() {
             .memory()
             .reserve(acacia_audio_core::AudioMemoryCategory::Dsp, 0)
             .unwrap(),
-    };
+    }
+}
+
+#[test]
+fn an_input_reads_its_queue_through_its_own_handle() {
+    let (audio, mut producer, reader) = setup(2);
+    let mut input = input_handle(&audio, reader);
     producer.push(5, &[0x90, 60, 100]);
     assert_eq!(input.next_message_bytes(), 3);
     let mut bytes = [0; 3];
@@ -159,4 +163,15 @@ fn an_input_reads_its_queue_through_its_own_handle() {
     assert_eq!(input.next_message_bytes(), 0);
     assert!(input.read(&mut bytes).unwrap().is_none());
     assert!(!input.status().connected);
+}
+
+#[test]
+fn an_input_polls_buffered_events_through_its_own_handle() {
+    let (audio, mut producer, reader) = setup(2);
+    let mut input = input_handle(&audio, reader);
+    producer.push(9, &[0x90, 62, 99]);
+    let event = input.poll().expect("input poll returns buffered message");
+    assert_eq!(event.info.timestamp_micros, 9);
+    assert_eq!(event.message.as_bytes(), [0x90, 62, 99]);
+    assert!(input.poll().is_none());
 }

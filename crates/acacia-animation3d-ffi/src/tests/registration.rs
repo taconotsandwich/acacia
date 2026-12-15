@@ -18,3 +18,22 @@ fn register_wires_loaded_animation_clip_query() {
     assert_eq!(info.track_count, 0);
     release_asset_handle(handle).expect("release allocated handle");
 }
+
+#[test]
+fn register_wires_animator3d_component_probe() {
+    super::register();
+    let mut world = acacia_ecs::World::new();
+    let entity = world.spawn();
+    assert_eq!(
+        acacia_scripting_ffi::ffi::component_probe::managed_component_exists(&world, entity, 0),
+        Some(false)
+    );
+    world.insert(
+        entity,
+        acacia_animation3d::Animator3D::new(AssetId::NIL, 0, &acacia_animation3d::ParameterLayout::default()),
+    );
+    assert_eq!(
+        acacia_scripting_ffi::ffi::component_probe::managed_component_exists(&world, entity, 0),
+        Some(true)
+    );
+}

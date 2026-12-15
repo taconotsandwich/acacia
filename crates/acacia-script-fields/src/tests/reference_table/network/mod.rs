@@ -250,6 +250,9 @@ fn detached_graph_round_trip_preserves_alias_cycle_and_allocates_fresh_ids() {
         vec![1, 2, 1, 0]
     );
     assert_eq!(graph.nodes().len(), 2);
+    for node in graph.nodes() {
+        assert_eq!(node.concrete_type_id(), TYPE_A);
+    }
     let encoded = graph.encode(source.schema(), limits()).unwrap();
     assert_eq!(encoded, graph.encode(source.schema(), limits()).unwrap());
     let decoded = DetachedReferenceGraph::decode(&encoded, source.schema(), limits()).unwrap();

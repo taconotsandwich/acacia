@@ -641,3 +641,27 @@ fn transaction_replace_dynamic_field_and_resolve_target_among_multiple_fixed_rid
     tx.commit().unwrap();
     assert_eq!(table.get(source).unwrap().dynamic().get("Tags"), Some(&updated_tags));
 }
+
+#[test]
+fn drain_gc_handles_clears_installed_handles_and_bumps_graph_revision() {
+    let mut table = new_table();
+    let with_handle = table.create(TYPE_B).unwrap();
+    let without_handle = table.create(TYPE_B).unwrap();
+    table.try_install_gc_handle(with_handle, GCHandle(909)).unwrap();
+    let layout_id = table.get(with_handle).unwrap().layout_id();
+    let before_revision = table.graph_revision();
+
+    let drained = table.drain_gc_handles().unwrap();
+    assert_eq!(drained.len(), 1);
+    assert_eq!(drained[0].id(), with_handle);
+    assert_eq!(drained[0].concrete_type_id(), TYPE_B);
+    assert_eq!(drained[0].layout_id(), layout_id);
+    assert_eq!(drained[0].gc_handle(), GCHandle(909));
+    assert_eq!(table.get(with_handle).unwrap().gc_handle(), GCHandle(0));
+    assert_eq!(table.get(without_handle).unwrap().gc_handle(), GCHandle(0));
+    assert!(table.graph_revision() > before_revision);
+
+    let after_revision = table.graph_revision();
+    assert!(table.drain_gc_handles().unwrap().is_empty());
+    assert_eq!(table.graph_revision(), after_revision);
+}

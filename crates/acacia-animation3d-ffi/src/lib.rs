@@ -357,6 +357,10 @@ pub use skeleton::{acacia_skeleton_bone_count, acacia_skeleton_get_bone_index};
 #[path = "tests/timing.rs"]
 mod timing_tests;
 
+#[cfg(test)]
+#[path = "tests/root_motion.rs"]
+mod root_motion_tests;
+
 pub mod commands;
 mod registration;
 pub use registration::register;

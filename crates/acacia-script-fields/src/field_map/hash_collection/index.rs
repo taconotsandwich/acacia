@@ -27,9 +27,9 @@ pub(crate) fn build_hash_collection_index(
             Err(HashCollectionError::MalformedPayload)
         };
     }
-    if count < -1 {
+    let Ok(count) = usize::try_from(count) else {
         return Err(HashCollectionError::MalformedPayload);
-    }
+    };
 
     let minimum_entry_width = match spec {
         HashCollectionSpec::Dictionary { key_tag, value_tag } => {
@@ -38,14 +38,14 @@ pub(crate) fn build_hash_collection_index(
         HashCollectionSpec::Set { element_tag } => minimum_scalar_width(element_tag),
     };
     let maximum_possible_count = payload.len().saturating_sub(4) / minimum_entry_width;
-    if count as usize > maximum_possible_count {
+    if count > maximum_possible_count {
         return Err(HashCollectionError::MalformedPayload);
     }
 
     let mut index = HashCollectionIndex {
         spec,
-        entries: Vec::with_capacity(count as usize),
-        buckets: HashMap::with_capacity(count as usize),
+        entries: Vec::with_capacity(count),
+        buckets: HashMap::with_capacity(count),
     };
     let mut position = 4usize;
 

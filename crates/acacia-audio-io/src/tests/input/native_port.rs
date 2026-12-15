@@ -369,3 +369,29 @@ fn capture_port_budget_refusal_and_last_callback_owner_release() {
     drop(callback);
     assert_eq!(memory.usage(None).reserved_bytes, 0);
 }
+
+#[test]
+fn retire_stops_only_the_matching_active_port() {
+    let clock = Arc::new(acacia_audio_clock::DspClock::new(48_000));
+    let (writer, mut reader) =
+        capture_ring(32, 1, 48_000, clock.clone(), &acacia_audio_core::AudioMemory::default()).unwrap();
+    let (wake, _) = crossbeam_channel::bounded(1);
+    let port = CapturePort::new(writer, None, crate::session::Session::for_clock(&clock).clone(), wake).unwrap();
+
+    let old = port.next_id();
+    port.activate(old, port.session.device_epoch());
+    assert!(port.accepts(old));
+    port.retire(old);
+    assert!(!port.accepts(old));
+    port.write(old, &[0.25], timestamp());
+    assert_eq!(reader.pop_frames(&mut [0.0; 2]).frames, 0);
+
+    let replacement = port.next_id();
+    port.activate(replacement, port.session.device_epoch());
+    port.retire(old);
+    assert!(port.accepts(replacement));
+    port.write(replacement, &[0.5], timestamp());
+    let mut samples = [0.0; 2];
+    assert_eq!(reader.pop_frames(&mut samples).frames, 1);
+    assert_eq!(samples[0], 0.5);
+}

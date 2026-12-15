@@ -16,6 +16,7 @@ acacia-asset	crates/acacia-asset/src/registry.rs:289:81: replace != with == in A
 acacia-audio-analysis	crates/acacia-audio-analysis/src/spectrum.rs:122:80: replace / with * in SpectrumOptions::validate	equivalent	no output can differ
 acacia-audio-codec	crates/acacia-audio-codec/src/stream/vorbis.rs:67:50: replace > with == in <impl AudioDecoder for VorbisDecoder>::decode	production	dead guard: lewton caps a block at 4096 frames per channel
 acacia-audio-event	crates/acacia-audio-event/src/plugin/process.rs:344:65: delete ! in refresh_output_route	production	acacia-audio-mixer's stream_route returns None under cpal 0.18.2, so the function never gets past current_route()?
+acacia-audio-io	crates/acacia-audio-io/src/output/device/build.rs:49:32: replace > with == in build_stream	device	runs only inside a live cpal output stream callback, timed by a stopwatch it cannot inject
 acacia-audio-midi-io	crates/acacia-audio-midi-io/src/backend/native.rs:130:9: replace <impl Drop for NativeOutput>::drop with ()	equivalent	midir's own Drop runs the same close_internal(); listed twice (module declared under two cfgs)
 acacia-audio-mixer	crates/acacia-audio-mixer/src/backend.rs:12:5: replace stream_creation_timeout -> Option<std::time::Duration> with None	device	Some only for a cpal PulseAudio device, which needs a live PulseAudio or PipeWire server
 acacia-audio-monitor-editor	crates/acacia-audio-monitor-editor/src/live/views/analysis/show.rs:112:31: replace > with >= in graph_path	equivalent	at +-0.0 the -inf dB clamps to the same y
