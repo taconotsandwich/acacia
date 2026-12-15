@@ -5,7 +5,7 @@ namespace Acacia.Engine.Rendering;
 
 /// <summary>Base class for authorable renderer feature data assets.</summary>
 [IgnoreUnknownKeys]
-public abstract class AcaciaRendererFeatureAsset : AcaciaData
+public abstract class AcaciaRendererFeatureAsset : AcaciaDataAsset
 {
     [SerializeField]
     [Group("Feature")]

@@ -7,7 +7,7 @@ namespace Acacia.Engine;
 
 /// <summary>
 /// The 2D counterpart of <see cref="Zone3D"/>: a region that overrides engine
-/// settings near a 2D point. It shares <see cref="ZoneProfile"/>s and zone
+/// settings near a 2D point. It shares <see cref="ZoneProfileAsset"/>s and zone
 /// layers with <see cref="Zone3D"/>, and only 2D evaluation sees it.
 /// </summary>
 public sealed partial class Zone2D : Component2D
@@ -85,9 +85,9 @@ public sealed partial class Zone2D : Component2D
     }
 
     /// <summary>The overrides this zone applies. Empty is a zone without overrides.</summary>
-    public AssetRef<ZoneProfile> Profile
+    public AssetRef<ZoneProfileAsset> Profile
     {
-        get => AssetRef<ZoneProfile>.From(ReadHeader().Profile.ToGuid());
+        get => AssetRef<ZoneProfileAsset>.From(ReadHeader().Profile.ToGuid());
         set
         {
             Vector2[] points = ReadHeaderAndPoints(out FfiZone2D data);

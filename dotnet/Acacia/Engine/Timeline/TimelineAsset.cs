@@ -5,7 +5,7 @@ namespace Acacia.Engine.Timeline;
 /// hands the baked document tree to <see cref="TimelineTomlLoader.Load"/>, the construction path
 /// timeline TOML text uses, because generated data-asset fields cannot express polymorphic clips.
 /// </summary>
-public sealed class TimelineAsset : AcaciaData
+public sealed class TimelineAsset : AcaciaDataAsset
 {
     /// <summary>The <c>type</c> value of authored timeline <c>.acaciadata</c> documents.</summary>
     public const string AcaciaDataTypeName = nameof(TimelineAsset);

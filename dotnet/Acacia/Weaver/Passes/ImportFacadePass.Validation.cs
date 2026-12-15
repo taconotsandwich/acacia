@@ -115,7 +115,7 @@ public sealed partial class ImportFacadePass
     {
         foreach (TypeDefinition type in EnumerateTypes(module.Types))
         {
-            if (!type.IsInterface && InheritsEngineType(type, AcaciaDataFullName))
+            if (!type.IsInterface && InheritsEngineType(type, AcaciaDataAssetFullName))
             {
                 return true;
             }

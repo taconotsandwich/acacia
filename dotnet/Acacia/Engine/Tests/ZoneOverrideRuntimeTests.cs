@@ -45,7 +45,7 @@ public sealed partial class ZoneOverrideRuntimeTests
                 Anchor = ZoneValue<string>.Set("hero"),
             };
 
-            using var profile = new ZoneProfile().With(parity, input);
+            using var profile = new ZoneProfileAsset().With(parity, input);
             profile.Validate();
             var roundtripped = Assert.IsType<ParityZoneOverride>(profile.Get(parity));
             Assert.Equal(4.5f, roundtripped.Distance.Value);
@@ -87,7 +87,7 @@ public sealed partial class ZoneOverrideRuntimeTests
                     },
                 },
             });
-            using var decoded = ZoneProfile.Decode(wireColor);
+            using var decoded = ZoneProfileAsset.Decode(wireColor);
             var got = Assert.IsType<ParityZoneOverride>(decoded.Get(parity));
             Assert.Equal(new Color(0.25f, 0.5f, 0.75f, 1.0f), got.Tint.Value);
             Assert.Equal(ParitySampleMode.Soft, got.Mode.Value);
@@ -100,11 +100,11 @@ public sealed partial class ZoneOverrideRuntimeTests
             Assert.Equal(ZoneErrorCode.InvalidValue, badEnum.Code);
             Assert.Equal(before.Get("mode"), block.Get("mode"));
 
-            Assert.Equal(AssetId.Empty, ZoneProfile.Load(AssetId.Empty).Id);
+            Assert.Equal(AssetId.Empty, ZoneProfileAsset.Load(AssetId.Empty).Id);
             var noServer = Assert.Throws<ZoneError>(() => profile.Publish(AssetId.Empty));
             Assert.Equal(ZoneErrorCode.UnavailableContent, noServer.Code);
             byte[] encoded = profile.Encode();
-            using var redecoded = ZoneProfile.Decode(encoded);
+            using var redecoded = ZoneProfileAsset.Decode(encoded);
             Assert.Equal(profile.Get(parity), redecoded.Get(parity));
         });
     }
@@ -204,11 +204,11 @@ public sealed partial class ZoneOverrideRuntimeTests
                 ListenerMask = ZoneValue<uint>.Set(0x0Fu),
                 FadeSeconds = ZoneValue<float>.Set(0.25f),
             };
-            using var profile = new ZoneProfile().With(reverb, send);
+            using var profile = new ZoneProfileAsset().With(reverb, send);
             profile.Validate();
 
             byte[] encoded = profile.Encode();
-            using var decoded = ZoneProfile.Decode(encoded);
+            using var decoded = ZoneProfileAsset.Decode(encoded);
             var roundtripped = Assert.IsType<AudioReverbSend>(decoded.Get(reverb));
             Assert.Equal("HallVerb", roundtripped.Bus.Value);
             Assert.Equal(2.5f, roundtripped.Level.Value);

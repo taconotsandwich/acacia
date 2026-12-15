@@ -235,7 +235,7 @@ fn reference_none_row() -> ReferenceOptionRow {
 /// An empty `asset_kind` (a bare AssetRef or script reference) keeps every
 /// visible asset.
 ///
-/// `AssetRef<AcaciaData>` (expected key normalizing to "acaciadata", or the
+/// `AssetRef<AcaciaDataAsset>` (expected key normalizing to "acaciadataasset", or the
 /// catalog id `acacia.asset.data`) is the base data-asset reference: it accepts
 /// ANY data asset. Concrete game data
 /// types register under their own type name (e.g. "WeaponStatsData"), so an
@@ -257,7 +257,7 @@ pub fn asset_matches_kind(asset: &AssetEntry, asset_kind: &str) -> bool {
         return true;
     }
     let expected = normalize_asset_kind(asset_kind);
-    let wants_any_data = matches!(expected.as_str(), "acaciadata" | "acaciaassetdata");
+    let wants_any_data = matches!(expected.as_str(), "acaciadataasset" | "acaciaassetdata");
     let wants_any_material = expected == "material";
     let actual = normalize_asset_kind(&asset.kind);
     actual == expected

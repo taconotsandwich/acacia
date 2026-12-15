@@ -206,7 +206,7 @@ public partial class SourceGeneratorTests
                 public string Name = "";
             }
 
-            public sealed class WeaponData : AcaciaData
+            public sealed class WeaponData : AcaciaDataAsset
             {
                 public int Damage;
                 public long Serial;

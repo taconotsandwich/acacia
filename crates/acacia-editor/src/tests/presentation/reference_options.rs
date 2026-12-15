@@ -188,8 +188,8 @@ fn reference_options_kind_filter_stays_empty_when_nothing_matches() {
 
 #[test]
 fn reference_options_acacia_data_kind_matches_data_assets() {
-    // `AssetRef<AcaciaData>` is the explicit base data-asset reference, so a
-    // Data asset shows for an AcaciaData field.
+    // `AssetRef<AcaciaDataAsset>` is the explicit base data-asset reference, so a
+    // Data asset shows for an AcaciaDataAsset field.
     let mut state = crate::state::EditorState::default();
     state.set_assets(vec![
         AssetEntry::new("data-1", "Levels", "acacia.asset.data", "data/levels.acaciadata"),
@@ -197,7 +197,7 @@ fn reference_options_acacia_data_kind_matches_data_assets() {
     ]);
     let snapshot = state.snapshot();
 
-    let rows = reference_options(&snapshot, "asset", "AcaciaData", "", &no_collapsed());
+    let rows = reference_options(&snapshot, "asset", "AcaciaDataAsset", "", &no_collapsed());
     let leaf_values: Vec<String> = rows
         .iter()
         .filter(|row| !row.is_folder && !row.value.is_empty())

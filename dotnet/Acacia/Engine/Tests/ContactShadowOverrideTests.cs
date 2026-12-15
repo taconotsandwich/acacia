@@ -17,7 +17,7 @@ public sealed class ContactShadowOverrideTests
             using var contact = batch.Register<ContactShadowOverride>();
             batch.Commit();
 
-            using var baseProfile = new ZoneProfile().With(contact, new ContactShadowOverride
+            using var baseProfile = new ZoneProfileAsset().With(contact, new ContactShadowOverride
             {
                 Length = ZoneValue<float>.Set(2.5f),
                 Thickness = ZoneValue<float>.Set(0.3f),
@@ -53,7 +53,7 @@ public sealed class ContactShadowOverrideTests
                 },
             });
 
-            using var decoded = ZoneProfile.Decode(wire);
+            using var decoded = ZoneProfileAsset.Decode(wire);
             var decodedValue = Assert.IsType<ContactShadowOverride>(decoded.Get(contact));
             Assert.True(decodedValue.Length.Overrides);
             Assert.Equal(3.25f, decodedValue.Length.Value);
@@ -71,7 +71,7 @@ public sealed class ContactShadowOverrideTests
             using var contact = batch.Register<ContactShadowOverride>();
             batch.Commit();
 
-            using var profile = new ZoneProfile();
+            using var profile = new ZoneProfileAsset();
             foreach (var bad in new[]
             {
                 new ContactShadowOverride { Length = ZoneValue<float>.Set(-1f) },
@@ -103,14 +103,14 @@ public sealed class ContactShadowOverrideTests
                     },
                 },
             });
-            using var preservedUnknown = ZoneProfile.Decode(unknownWire);
+            using var preservedUnknown = ZoneProfileAsset.Decode(unknownWire);
             Assert.Contains("application.Other", preservedUnknown.TypeNames);
             byte[] reencoded = preservedUnknown.Encode();
-            using var reloadedUnknown = ZoneProfile.Decode(reencoded);
+            using var reloadedUnknown = ZoneProfileAsset.Decode(reencoded);
             Assert.Contains("application.Other", reloadedUnknown.TypeNames);
 
             var badAsset = Assert.Throws<ZoneError>(() =>
-                ZoneProfile.Decode(TestDataPayload.Encode("type = \"AcaciaContactShadowFeature\"")));
+                ZoneProfileAsset.Decode(TestDataPayload.Encode("type = \"AcaciaContactShadowFeature\"")));
             Assert.Equal(ZoneErrorCode.InvalidValue, badAsset.Code);
         });
     }

@@ -6,7 +6,7 @@ namespace Acacia.Engine.Rendering;
 
 /// <summary>Renderer asset containing the ordered render-feature list.</summary>
 [IgnoreUnknownKeys]
-public abstract partial class AcaciaRendererAsset : AcaciaData
+public abstract partial class AcaciaRendererAsset : AcaciaDataAsset
 {
     private enum PipelineSlotKind
     {

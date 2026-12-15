@@ -105,15 +105,15 @@ public partial class SourceGeneratorTests
             """
             using Acacia.Engine;
 
-            public sealed class GlobalData : AcaciaData { public int Value; }
+            public sealed class GlobalData : AcaciaDataAsset { public int Value; }
 
             namespace TypeIdData
             {
-                public sealed class TopData : AcaciaData { public int Value; }
+                public sealed class TopData : AcaciaDataAsset { public int Value; }
 
                 public static class Armory
                 {
-                    public sealed class Blade : AcaciaData { public int Damage; }
+                    public sealed class Blade : AcaciaDataAsset { public int Damage; }
                 }
             }
             """,

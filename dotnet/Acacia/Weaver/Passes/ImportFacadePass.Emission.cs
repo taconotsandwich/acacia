@@ -174,7 +174,7 @@ public sealed partial class ImportFacadePass
             return;
         throw new WeaverException(
             $"Acacia.Weaver : error ACACIAIMPORT002 : imported assembly " +
-            $"'{module.Assembly.Name.Name}' contains AcaciaData subclasses. Exact data metadata " +
+            $"'{module.Assembly.Name.Name}' contains AcaciaDataAsset subclasses. Exact data metadata " +
             "cannot be recovered from generatorless IL; rebuild the library from source inside " +
             "an Acacia project.");
     }
@@ -189,7 +189,7 @@ public sealed partial class ImportFacadePass
         }
         throw new WeaverException(
             $"Acacia.Weaver : error ACACIAIMPORT004 : imported assembly " +
-            $"'{module.Assembly.Name.Name}' contains source-generated AcaciaData metadata but " +
+            $"'{module.Assembly.Name.Name}' contains source-generated AcaciaDataAsset metadata but " +
             "does not expose its public AcaciaGeneratedModule facade. The exact generated data " +
             "registration and serializer entry points cannot be called safely; rebuild the " +
             "library from source with the current Acacia source generator.");

@@ -48,7 +48,7 @@ public sealed partial class ImportFacadePass : IWeaverPass
     private const string EngineAssemblyName = "Acacia.Engine";
     private const string ScriptRuntimeFullName = ManagedTypeNames.ScriptRuntime;
     private const string AcaciaScriptFullName = ManagedTypeNames.AcaciaScript;
-    private const string AcaciaDataFullName = ManagedTypeNames.AcaciaData;
+    private const string AcaciaDataAssetFullName = ManagedTypeNames.AcaciaDataAsset;
     private const string SerializeFieldAttributeFullName =
         ManagedTypeNames.SerializeFieldAttribute;
     private const string ExecutionOrderAttributeFullName =

@@ -45,7 +45,7 @@ public partial class SourceGeneratorTests
 
             namespace Game
             {
-                public abstract class BaseData : AcaciaData
+                public abstract class BaseData : AcaciaDataAsset
                 {
                     public int Kept;
                     public int Value;
@@ -84,7 +84,7 @@ public partial class SourceGeneratorTests
 
             namespace Game
             {
-                public sealed class Weapon : AcaciaData
+                public sealed class Weapon : AcaciaDataAsset
                 {
                     public Library.Loadout Gear = new();
                 }

@@ -53,7 +53,7 @@ public class AssetCatalogTypeIdentityTests
         var annotated = AnnotatedTypes().Select(entry => entry.Wrapper).ToHashSet();
         var unannotated = typeof(Asset).Assembly.GetTypes().Where(type =>
             type.IsClass && !type.IsAbstract && !type.ContainsGenericParameters
-            && typeof(Asset).IsAssignableFrom(type) && !typeof(AcaciaData).IsAssignableFrom(type)
+            && typeof(Asset).IsAssignableFrom(type) && !typeof(AcaciaDataAsset).IsAssignableFrom(type)
             && !annotated.Contains(type));
         Assert.Empty(unannotated);
     }

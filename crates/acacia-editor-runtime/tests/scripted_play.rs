@@ -97,7 +97,7 @@ fn coreclr_script_executes_and_mutates_transform() {
         r#"using System.Globalization;
 using Acacia.Engine;
 
-public sealed class StepData : AcaciaData
+public sealed class StepData : AcaciaDataAsset
 {
     public float Step;
 }

@@ -39,12 +39,12 @@ public partial class SourceGeneratorTests
     [InlineData(
         "[Serializable] public abstract class AbilityAction { } [Serializable] public sealed class Heal : AbilityAction { } " +
         "[Serializable, FormerlyNamed(\"Old.Heal\")] public sealed class Mend : AbilityAction { } " +
-        "public sealed class AbilityData : AcaciaData { [Reference] public List<AbilityAction> actions = new(); }",
+        "public sealed class AbilityData : AcaciaDataAsset { [Reference] public List<AbilityAction> actions = new(); }",
         "Heal", "Mend", "type")]
     [InlineData(
         "[Serializable] public abstract class AbilityAction { } [Serializable, FormerlyNamed(\"Old.Bolt\")] public sealed class Spark : AbilityAction { } " +
         "[Serializable, FormerlyNamed(\"Older.Bolt\")] public sealed class Zap : AbilityAction { } " +
-        "public sealed class AbilityData : AcaciaData { [Reference] public List<AbilityAction> actions = new(); }",
+        "public sealed class AbilityData : AcaciaDataAsset { [Reference] public List<AbilityAction> actions = new(); }",
         "Bolt", "Zap", "type")]
     [InlineData(
         "public partial class Mover : AcaciaScript { } [FormerlyNamed(\"Game.Mover\")] public partial class Walker : AcaciaScript { }",
@@ -95,7 +95,8 @@ public partial class SourceGeneratorTests
     [InlineData("public enum Weather { [FormerlyNamed(\"Rainy\", \"Drizzle\")] Rain, Snow }")]
     [InlineData(
         "[Serializable] public abstract class AbilityAction { } [Serializable, FormerlyNamed(\"Old.Heal\")] public sealed class Heal : AbilityAction { } " +
-        "public sealed class AbilityData : AcaciaData { [Reference] public List<AbilityAction> actions = new(); }")]
+        "public sealed class AbilityData : AcaciaDataAsset { " +
+        "[Reference] public List<AbilityAction> actions = new(); }")]
     [InlineData("[FormerlyNamed(\"Game.Mover\", \"Old.Mover\")] public partial class Walker : AcaciaScript { }")]
     public void FormerNames_NamesNothingElseUsesAreFine(string members)
     {

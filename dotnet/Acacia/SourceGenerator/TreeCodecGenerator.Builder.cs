@@ -41,7 +41,8 @@ namespace Acacia.SourceGenerator
                         continue;
                     if (AddWindowRoot(type, roots))
                         continue;
-                    bool dataAsset = type.TypeKind == TypeKind.Class && GeneratorTypes.InheritsFrom(type, "AcaciaData");
+                    bool dataAsset = type.TypeKind == TypeKind.Class
+                        && GeneratorTypes.InheritsFrom(type, "AcaciaDataAsset");
                     if (!dataAsset &&
                         (!GeneratorTypes.HasSerializableAttribute(type) || GeneratorTypes.InheritsFrom(type, "Component")))
                     {
@@ -161,7 +162,7 @@ namespace Acacia.SourceGenerator
             {
                 INamedTypeSymbol type = model.Symbol;
                 Func<INamedTypeSymbol, bool>? stopAt = model.DataAsset
-                    ? current => GeneratorTypes.IsExactEngineType(current, "AcaciaData")
+                    ? current => GeneratorTypes.IsExactEngineType(current, "AcaciaDataAsset")
                     : WindowStop(type);
                 List<IFieldSymbol> fields = GeneratorFields.Collect(type, _compilation.Assembly, stopAt);
                 fields.Sort((left, right) => CompareUtf8(left.Name, right.Name));
@@ -228,7 +229,8 @@ namespace Acacia.SourceGenerator
                     return Unsupported(type, "the type has no tree encoding");
                 if (named.SpecialType == SpecialType.System_Object || named.TypeKind == TypeKind.Delegate)
                     return Unsupported(type, "the type has no tree encoding");
-                if (GeneratorTypes.InheritsFrom(named, "AcaciaData") || GeneratorTypes.InheritsFrom(named, "Component"))
+                if (GeneratorTypes.InheritsFrom(named, "AcaciaDataAsset")
+                    || GeneratorTypes.InheritsFrom(named, "Component"))
                     return Unsupported(type, "an asset or component is stored by reference, not by value");
                 if (IsWindow(named))
                     return WindowValue(type);

@@ -85,9 +85,9 @@ public sealed partial class Zone3D : Component3D
     }
 
     /// <summary>The overrides this zone applies. Empty is a zone without overrides.</summary>
-    public AssetRef<ZoneProfile> Profile
+    public AssetRef<ZoneProfileAsset> Profile
     {
-        get => AssetRef<ZoneProfile>.From(ReadHeader().Profile.ToGuid());
+        get => AssetRef<ZoneProfileAsset>.From(ReadHeader().Profile.ToGuid());
         set
         {
             Vector3[] points = ReadHeaderAndPoints(out FfiZone3D data);
